@@ -82,17 +82,18 @@ describe('promoteAndWriteFinalPlan', () => {
     expect(written).toContain('Feature QA Plan')
   })
 
-  it('sets state.run.finalized_at as a side effect (consumed by the header it just wrote)', async () => {
+  it('sets state.run.plan_generated_at as a side effect (consumed by the header it just wrote)', async () => {
     runDir = makeRunDir()
     writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
     const state = baseState()
-    expect(state.run.finalized_at).toBeUndefined()
+    expect(state.run.plan_generated_at).toBeUndefined()
 
     await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
 
-    expect(state.run.finalized_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    expect(state.run.finalized_at).toBeUndefined()
+    expect(state.run.plan_generated_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     const written = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
-    expect(written).toContain(`| Plan Generated | ${state.run.finalized_at} |`)
+    expect(written).toContain(`| Plan Generated | ${state.run.plan_generated_at} |`)
   })
 
   it('archives a pre-existing qa_plan_final.md under a timestamped name instead of silently overwriting it', async () => {

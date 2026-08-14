@@ -35,20 +35,16 @@ describe('handleWikiInjectionResult — pending state', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
   it('emits SPAWN_MANIFEST and exits 0 when result.pending is true', async () => {
-    const writes = []
-    vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-      writes.push(String(chunk))
-      return true
-    })
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {})
 
-    await handleWikiInjectionResult(
+    await expect(handleWikiInjectionResult(
       { pending: true, manifestPath: '/fake/spawn_manifest_compile.json', llmOutputFile: '/fake/llm_output.md' },
       { featureId: 'BCDA-9155' }
-    )
+    )).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
 
-    expect(writes.some(w => w.includes('SPAWN_MANIFEST: /fake/spawn_manifest_compile.json'))).toBe(true)
-    expect(exitSpy).toHaveBeenCalledWith(0)
+    // The hook throws; runPhaseCli's outer catch still prints SPAWN_MANIFEST
+    // and exits 0. Do not restore process.exit in the hook.
+    expect(exitSpy).not.toHaveBeenCalled()
   })
 })
 

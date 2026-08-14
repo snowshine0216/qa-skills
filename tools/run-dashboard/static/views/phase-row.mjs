@@ -5,6 +5,7 @@ import { annotateButton } from './annotations-popover.mjs'
 import { annotationRow } from './annotations.mjs'
 import { fileList } from './artifact-links.mjs'
 import { annotationsAt, attemptBlock, styleOf } from './attempt-detail.mjs'
+import { wikiGenerationBlock } from './wiki-generation.mjs'
 import { wikiRetrievalBlock } from './wiki-retrieval.mjs'
 
 const phaseChips = (ctx, phase, style, notes) => [
@@ -101,6 +102,7 @@ const phaseNotices = (ctx, run, phase, notes, onAnnotate) => [
   ]) : null,
   outstandingBlock(ctx, phase),
   phase.stage === 'phase0' ? wikiRetrievalBlock(ctx, run) : null,
+  phase.stage === 'phase7' ? wikiGenerationBlock(ctx, run) : null,
 ].filter(Boolean)
 
 const declaredCounts = (phase) => phase.attempts.reduce((totals, attempt) => ({

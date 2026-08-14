@@ -91,4 +91,37 @@ describe('shouldProjectQpoArtifactOwnership', () => {
     expect(shouldProjectQpoArtifactOwnership(report('0.16.21.0'))).toBe(false)
     expect(shouldProjectQpoArtifactOwnership(report(null))).toBe(false)
   })
+
+  it('allows a finalized run marked recovered_from_legacy_pending', () => {
+    expect(shouldProjectQpoArtifactOwnership({
+      run: {
+        status: 'finalized',
+        provenance: { version_at_start: '0.16.44.2' },
+        wiki_generation: { recovered_from_legacy_pending: true },
+      },
+    })).toBe(true)
+  })
+
+  it('does not project a non-finalized or unmarked newer run even with the recovery field', () => {
+    expect(shouldProjectQpoArtifactOwnership({
+      run: {
+        status: 'running',
+        provenance: { version_at_start: '0.16.44.2' },
+        wiki_generation: { recovered_from_legacy_pending: true },
+      },
+    })).toBe(false)
+    expect(shouldProjectQpoArtifactOwnership({
+      run: {
+        status: 'finalized',
+        provenance: { version_at_start: '0.16.44.2' },
+        wiki_generation: { recovered_from_legacy_pending: false },
+      },
+    })).toBe(false)
+    expect(shouldProjectQpoArtifactOwnership({
+      run: {
+        status: 'finalized',
+        provenance: { version_at_start: '0.16.21.0' },
+      },
+    })).toBe(false)
+  })
 })
