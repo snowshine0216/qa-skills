@@ -36,7 +36,7 @@
           <li><strong>Decision</strong> — what changes next?</li>
         </ol>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Open with the outcome: teammates should leave able to inspect one run, review one knowledge item, interpret one evaluation, and explain the QPO decision. This is a workflow briefing, not a dashboard product launch.</p>
       </aside>
     </article>
@@ -55,7 +55,7 @@
         </ol>
         <p>Normal flow covers slides 1–19. Four optional deep dives remain available: <a href="#appendix-statistics">statistics</a>, <a href="#appendix-run-trace">Run Trace demo</a>, <a href="#appendix-knowledge-ops">Knowledge Ops demo</a>, and <a href="#appendix-evidence-map">experiment evidence</a>.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Set the expectation that appendix views are skipped unless questions require them. The through-line is evidence movement, not a tour of every control.</p>
       </aside>
     </article>
@@ -76,7 +76,7 @@
         </ul>
         <p>The consoles do not make a run correct. They make claims about correctness inspectable.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Avoid overclaiming observability. A complete trace can reveal a bad decision, but it cannot turn that decision into a good one.</p>
       </aside>
     </article>
@@ -97,7 +97,7 @@
         </div>
         <p>Measurement follows trace review because meaningful evals begin with the system’s actual failure modes.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Keep returning to this loop. The two consoles share evidence but have distinct responsibilities; neither is a duplicate view of the other.</p>
       </aside>
     </article>
@@ -117,7 +117,7 @@
         <span class="evidence-label">Operational guidance</span>
         <p><strong>Truth boundary:</strong> annotations are the only write surface. The console does not mutate or re-execute runs.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>If port 4317 is unavailable, use the next slide’s L0→L3 schematic. Emphasize the read-only truth boundary before demonstrating annotations.</p>
       </aside>
     </article>
@@ -143,7 +143,7 @@ Call + model + prompt + receipt
           ↓
 Exact artifact</pre>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Demonstrate one vertical slice rather than browsing randomly. Ask: can another teammate trace the displayed result back to its source artifact and runtime identity?</p>
       </aside>
     </article>
@@ -162,7 +162,7 @@ Exact artifact</pre>
           <li>Published</li><li>Processed</li><li>Rejected</li>
         </ul>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Call out that “present in the console” and “approved for use” are different statements. Read the explicit state before relying on an item.</p>
       </aside>
     </article>
@@ -187,7 +187,7 @@ Evaluations → Candidate Golden → Human promotion
                     ↓
               Retrieval Lab</pre>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>If port 4319 is unavailable, walk the schematic. For an evaluation case, ask the audience to name the query, expected result, dataset, cutoff, and pass gate before showing the answer.</p>
       </aside>
     </article>
@@ -211,7 +211,7 @@ Evaluations → Candidate Golden → Human promotion
         </ol>
         <p>The first domain-expert review discovers the business definition of quality; the LLM does not invent it.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Separate observation from taxonomy. Premature labels force novel failures into familiar buckets and make the eventual evaluator less useful.</p>
       </aside>
     </article>
@@ -229,7 +229,7 @@ Evaluations → Candidate Golden → Human promotion
         </ol>
         <p>Evaluation is a maintained product loop, not a one-time score attached after implementation.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Paraphrase the source; do not read it as a universal recipe. The transferable idea is that product failures should shape the evaluation set.</p>
       </aside>
     </article>
@@ -261,7 +261,7 @@ Evaluations → Candidate Golden → Human promotion
         <p><code>κ = (pₒ − pₑ) / (1 − pₑ)</code>. Raw agreement counts equal labels; kappa adjusts for agreement expected from the label distributions. The confusion matrix, TPR, and TNR reveal which errors an aggregate hides; confidence intervals show sampling precision.</p>
         <p><strong>Decision lesson:</strong> “above an 80% point threshold” is not the same as “precisely known and operationally trustworthy.” Interpret kappa with label balance, interval width, disagreement examples, and operational risk—not a universal adjective threshold.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Derived from output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json. The interval uses 20,000 paired-row bootstrap resamples, LCG seed 0x12345678, and endpoints at floor(p × (B − 1)). These are presentation derivations, not metrics emitted by the harness.</p>
       </aside>
     </article>
@@ -285,7 +285,7 @@ Evaluations → Candidate Golden → Human promotion
         <span class="evidence-label">Provisional judgment</span>
         <p>The 53 scenarios are still a <strong>candidate reference</strong>. Until human promotion, official evaluation scores remain <strong>unscored</strong>; leaderboard “quality” values are analyst judgments, not golden-plan truth.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Do not compare arms until the shared frame is explicit. “Same feature” is insufficient if source snapshots, reference status, gates, or cost accounting differ.</p>
       </aside>
     </article>
@@ -320,7 +320,7 @@ Evaluations → Candidate Golden → Human promotion
         </table>
         <p id="leaderboard-caveat"><strong>Provisional:</strong> the candidate reference is not human-promoted, so official scores are unscored. Incompatible cohort summaries are not silently averaged. “Unmeasured” tokens are unknown, not zero, and S4 includes evaluation calls that other arms omit.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Read across a row, not down one metric. Token records are estimates and are not directly comparable where evaluator calls differ or accounting is absent.</p>
       </aside>
     </article>
@@ -334,21 +334,21 @@ Evaluations → Candidate Golden → Human promotion
         <span class="evidence-label">Measured evidence</span>
         <h3>Ablation v4</h3>
         <p>Template-only used one call and finished fastest, but retained 46.10%, covered three coarse layers, and failed the title contract. Dynamic v4 used two calls and retained 48.98%, but still had three coarse layers and no Journey Synthesis Table.</p>
-        <p><a data-result-root href="../../../output/qa-plan-orchestrator-ablation-v4">output/qa-plan-orchestrator-ablation-v4</a></p>
+        <p><code data-result-root>output/qa-plan-orchestrator-ablation-v4</code></p>
       </section>
       <section class="evidence-card" data-evidence data-status="Measured evidence">
         <span class="evidence-label">Measured evidence</span>
         <h3>Dynamic template v5</h3>
         <p>Median retention reached 72.12%; all six source families, ten layers, nine coverage-lens dispositions, and Journey Synthesis were reproduced. All four calls were used in all three repeats, so review/refactor was not obsolete.</p>
-        <p><a data-result-root href="../../../output/qa-plan-orchestrator-dynamic-template-v5">output/qa-plan-orchestrator-dynamic-template-v5</a></p>
+        <p><code data-result-root>output/qa-plan-orchestrator-dynamic-template-v5</code></p>
       </section>
       <section class="evidence-card" data-evidence data-status="Measured evidence">
         <span class="evidence-label">Measured evidence</span>
         <h3>Static streamlined v6</h3>
         <p>No profile was selected. S4 was the best experimental skeleton at 56.60% median retention; S5 and S6 suffered severe canonical serialization/parser failures. Additional general audit calls did not repair output binding.</p>
-        <p><a data-result-root href="../../../output/qa-plan-orchestrator-static-streamlined-v6">output/qa-plan-orchestrator-static-streamlined-v6</a></p>
+        <p><code data-result-root>output/qa-plan-orchestrator-static-streamlined-v6</code></p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>These experiment roots are mutable run evidence. Use the committed reports in the appendix for durable conclusions and the roots for artifact-level inspection.</p>
       </aside>
     </article>
@@ -376,7 +376,7 @@ Evaluations → Candidate Golden → Human promotion
         </table>
         <p class="decision-line"><strong>Simplify contracts before deleting responsibilities.</strong></p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>“Reference candidate” means best reduced workflow tested, not production replacement or golden truth. Human promotion and declared exit gates still apply.</p>
       </aside>
     </article>
@@ -400,7 +400,7 @@ Evaluations → Candidate Golden → Human promotion
         <p>Each arm preserves an independent model identity, prompt digest, document digest, runtime receipt, cost, latency, and token provenance. Compare obligation recall, citation precision, unsupported-claim rate, disagreement taxonomy, agreement/kappa against humans, intervals, document family, and document length.</p>
         <p>Current Grok dispatch inherits <code>grok-4.6</code> only when it is the parent model and writes parent-attested runtime receipts. No existing DeepSeek Pro result is presented as evidence here.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>This is a proposal, not a QPO result. Independence means the two arms do not see each other’s answers before the deterministic diff.</p>
       </aside>
     </article>
@@ -421,7 +421,7 @@ Evaluations → Candidate Golden → Human promotion
         </ul>
         <p>The analogy is not an equivalence. QPO shares concerns around explicit capability contracts, runtime identity, trace evidence, and auditable event history. Product judgments remain the article author’s perspective; volatile pricing claims are intentionally omitted.</p>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>Use the article as an organizing analogy for modularity and event history. Do not imply that its architecture or product claims have been independently validated by the QPO experiments.</p>
       </aside>
     </article>
@@ -448,7 +448,7 @@ Evaluations → Candidate Golden → Human promotion
           <div><dt>Human governance</dt><dd>Golden promotion, review decisions, checkpoints, and accountable sign-off.</dd></div>
         </dl>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>The expanded equation is the close: model capability is only one term. Ask which owner and artifact would catch a plausible failure before it reaches a workflow decision.</p>
       </aside>
     </article>
@@ -482,7 +482,7 @@ Evaluations → Candidate Golden → Human promotion
           <li><code>output/qa-plan-orchestrator-dynamic-template-v5</code></li>
         </ul>
       </section>
-      <aside class="speaker-notes" role="note" aria-label="Presenter notes">
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
         <p>End on the decision standard, then invite questions. Use the appendix for derivation, demo, or provenance questions rather than reopening every slide.</p>
       </aside>
     </article>
@@ -550,9 +550,9 @@ Evaluations → Candidate Golden → Human promotion
         </ul>
         <h3>Mutable experiment roots</h3>
         <ul>
-          <li><a data-result-root href="../../../output/qa-plan-orchestrator-ablation-v4">output/qa-plan-orchestrator-ablation-v4</a></li>
-          <li><a data-result-root href="../../../output/qa-plan-orchestrator-dynamic-template-v5">output/qa-plan-orchestrator-dynamic-template-v5</a></li>
-          <li><a data-result-root href="../../../output/qa-plan-orchestrator-static-streamlined-v6">output/qa-plan-orchestrator-static-streamlined-v6</a></li>
+          <li><code data-result-root>output/qa-plan-orchestrator-ablation-v4</code></li>
+          <li><code data-result-root>output/qa-plan-orchestrator-dynamic-template-v5</code></li>
+          <li><code data-result-root>output/qa-plan-orchestrator-static-streamlined-v6</code></li>
         </ul>
       </section>
       <section class="evidence-card" data-evidence data-status="External source">
@@ -583,7 +583,7 @@ Evaluations → Candidate Golden → Human promotion
 
   <dialog id="keyboard-help" aria-labelledby="keyboard-help-title">
     <h2 id="keyboard-help-title">Keyboard help</h2>
-    <p>Use Arrow keys, Page Up/Page Down, or Space to move. Use Home and End for the first and last slides. Escape closes overview and notes.</p>
+    <p>Use Arrow keys, Page Up/Page Down, or Space to move. Use Home and End for the first and last slides. Press O for overview. Escape closes overview, notes, and help.</p>
     <button type="button" data-deck-help-close>Close help</button>
   </dialog>
 

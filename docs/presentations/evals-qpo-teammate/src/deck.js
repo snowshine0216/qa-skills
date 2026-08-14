@@ -1,5 +1,14 @@
 import { initJudgeEvidence } from './evidence.js';
+import {
+  actionForKey,
+  buildOverview,
+  isInteractive,
+  overviewFragmentFromTarget,
+  readAction,
+  scrollSelectedSlide,
+} from './deck-dom.js';
 const ACTIONS = new Set(['NEXT', 'PREVIOUS', 'FIRST', 'LAST', 'GOTO', 'TOGGLE_OVERVIEW', 'TOGGLE_NOTES', 'CLOSE_OVERLAYS']);
+const NAVIGATION_ACTIONS = new Set(['NEXT', 'PREVIOUS', 'FIRST', 'LAST', 'GOTO']);
 const clamp = (value, lower, upper) => Math.min(Math.max(value, lower), upper);
 const validSlideCount = (slideCount) => Number.isInteger(slideCount) && slideCount > 0;
 const validSlideNumber = (slideNumber, slideCount) => (
@@ -32,6 +41,7 @@ export const reduceDeckState = (state, action) => {
     ...state,
     slideNumber,
     isOverviewOpen: action.type === 'TOGGLE_OVERVIEW' ? !state.isOverviewOpen
+      : action.type === 'GOTO' ? false
       : action.type === 'CLOSE_OVERLAYS' ? false
         : state.isOverviewOpen,
     isNotesOpen: action.type === 'TOGGLE_NOTES' ? !state.isNotesOpen
@@ -46,34 +56,9 @@ export const slideNumberFromHash = (hash, slideCount) => {
 
   return validSlideNumber(slideNumber, slideCount) ? slideNumber : 1;
 };
-const isInteractive = (element) => element?.closest?.([
-  'a[href]', 'button', 'input', 'select', 'textarea', 'summary', '[tabindex]', '[contenteditable]',
-  'audio[controls]', 'video[controls]', '[role="button"]', '[role="link"]', '[role="textbox"]',
-  '[role="combobox"]', '[role="menuitem"]', '[role="menuitemcheckbox"]', '[role="menuitemradio"]',
-  '[role="checkbox"]', '[role="radio"]', '[role="switch"]', '[role="slider"]', '[role="spinbutton"]',
-  '[role="tab"]', '[role="option"]', '[role="treeitem"]', '[role="gridcell"]', '[role="listbox"]',
-].join(','));
-const actionForKey = (key) => ({
-  ArrowRight: 'NEXT',
-  ArrowDown: 'NEXT',
-  PageDown: 'NEXT',
-  ' ': 'NEXT',
-  Spacebar: 'NEXT',
-  ArrowLeft: 'PREVIOUS',
-  ArrowUp: 'PREVIOUS',
-  PageUp: 'PREVIOUS',
-  Home: 'FIRST',
-  End: 'LAST',
-}[key]);
-const readAction = (target) => {
-  const control = target.closest?.('[data-deck-action]');
-  if (!control) return null;
-  return control.dataset.deckAction === 'GOTO'
-    ? { type: 'GOTO', slideNumber: Number(control.dataset.slideNumber) }
-    : { type: control.dataset.deckAction };
-};
 export const initDeck = (document, window) => {
   const slides = [...document.querySelectorAll('[data-slide]')];
+  const appendices = [...document.querySelectorAll('[data-appendix]')];
   const deck = document.querySelector('.slide-deck');
   const controls = document.querySelector('.deck-controls');
   const counter = document.querySelector('[data-slide-counter]');
@@ -89,20 +74,6 @@ export const initDeck = (document, window) => {
     slideCount: slides.length,
     initialSlide: slideNumberFromHash(window.location.hash, slides.length),
   });
-  const buildOverview = () => {
-    const list = document.createElement('ol');
-    slides.forEach((slide, index) => {
-      const item = document.createElement('li');
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.deckAction = 'GOTO';
-      button.dataset.slideNumber = String(index + 1);
-      button.textContent = slide.querySelector('h1, h2')?.textContent ?? `Slide ${index + 1}`;
-      item.append(button);
-      list.append(item);
-    });
-    overview?.replaceChildren(list);
-  };
   const closeDialog = () => {
     if (!help?.open) return;
     if (typeof help.close === 'function') help.close();
@@ -127,7 +98,7 @@ export const initDeck = (document, window) => {
         slide.hidden = !active;
       }
       slide.querySelectorAll('.speaker-notes').forEach((note) => {
-        note.hidden = readingMode || !(active && state.isNotesOpen);
+        note.hidden = !(active && state.isNotesOpen);
       });
     });
     if (counter) counter.textContent = `${state.slideNumber} / ${state.slideCount}`;
@@ -147,22 +118,40 @@ export const initDeck = (document, window) => {
   };
 
   const dispatch = (action, updateHash = true) => {
+    const previousSlideNumber = state.slideNumber;
     state = reduceDeckState(state, action);
     render();
     if (updateHash) window.history.replaceState(null, '', hashForSlide(state.slideNumber));
+    if (readingViewport?.matches && NAVIGATION_ACTIONS.has(action.type)
+      && state.slideNumber !== previousSlideNumber) {
+      scrollSelectedSlide(slides, state.slideNumber);
+    }
   };
 
   const onClick = (event) => {
     if (event.target.closest?.('[data-deck-help-close]')) closeDialog();
     if (event.target.closest?.('[data-deck-help]')) openDialog();
+    const fragment = overviewFragmentFromTarget(event.target);
+    if (fragment) {
+      dispatch({ type: 'CLOSE_OVERLAYS' }, false);
+      window.location.hash = `#${fragment}`;
+      return;
+    }
     const action = readAction(event.target);
-    if (action) dispatch(action);
+    if (action) dispatch(action, NAVIGATION_ACTIONS.has(action.type));
   };
   const onKeydown = (event) => {
-    if (isInteractive(event.target) || isInteractive(document.activeElement)) return;
-    if (event.key === 'Escape') {
+    const overlayOpen = state.isOverviewOpen || state.isNotesOpen || help?.open;
+    if (event.key === 'Escape' && overlayOpen) {
+      event.preventDefault();
       dispatch({ type: 'CLOSE_OVERLAYS' }, false);
       closeDialog();
+      return;
+    }
+    if (isInteractive(event.target) || isInteractive(document.activeElement)) return;
+    if (event.key.toLowerCase() === 'o') {
+      event.preventDefault();
+      dispatch({ type: 'TOGGLE_OVERVIEW' }, false);
       return;
     }
     const action = actionForKey(event.key);
@@ -176,7 +165,7 @@ export const initDeck = (document, window) => {
     }
   };
   const onViewportChange = () => render();
-  if (overview) buildOverview();
+  buildOverview(document, overview, [...slides, ...appendices]);
   document.documentElement.classList.add('js');
   if (controls) controls.hidden = false;
   render();

@@ -144,15 +144,15 @@ describe('semantic presentation contract', () => {
     });
   });
 
-  it('preserves the three result roots verbatim and links them as local evidence', () => {
+  it('preserves the three result roots as visible, non-navigating coordinates', () => {
     expect(QPO_RESULT_ROOTS).toEqual(resultRoots);
 
     resultRoots.forEach((root) => {
       expect(document.body.textContent).toContain(root);
-      const localLink = [...document.querySelectorAll('a[data-result-root]')]
-        .find((link) => compactText(link) === root);
-      expect(localLink, `${root} is not linked`).toBeDefined();
-      expect(localLink.getAttribute('href')).not.toMatch(/^(?:https?:)?\/\//);
+      const coordinates = [...document.querySelectorAll('[data-result-root]')]
+        .filter((element) => compactText(element) === root);
+      expect(coordinates.length, `${root} is not exposed`).toBeGreaterThanOrEqual(1);
+      expect(coordinates.every((element) => element.tagName !== 'A')).toBe(true);
     });
   });
 
@@ -237,6 +237,13 @@ describe('visual-system accessibility contract', () => {
     });
   });
 
+  it('hides presenter-only notes in the no-JavaScript document', () => {
+    expect(slides.map((slide) => slide.querySelector('.speaker-notes').hidden))
+      .toEqual(Array(19).fill(true));
+    expect(slides.every((slide) => compactText(slide.querySelector('.evidence-card')) !== ''))
+      .toBe(true);
+  });
+
   it('reserves signal orange for accents instead of small text or focus rings', () => {
     const blocksContaining = (selector) => visualCss
       .split('}')
@@ -274,6 +281,7 @@ describe('visual-system accessibility contract', () => {
     expect(mobileCss).toMatch(/\.deck-controls button\s*\{[^}]*min-height:\s*2\.75rem/s);
     expect(mobileCss).toMatch(/\.deck-controls progress\s*\{[^}]*display:\s*none/s);
     expect(mobileCss).toMatch(/body\s*\{[^}]*padding-bottom:\s*4rem/s);
+    expect(mobileCss).toMatch(/\.speaker-notes:not\(\[hidden\]\)\s*\{[^}]*display:\s*block\s*!important/s);
   });
 
   it('distinguishes decorative and meaningful SVGs accessibly', () => {

@@ -148,9 +148,12 @@
     word-break: break-word;
   }
 
-  .speaker-notes,
-  .speaker-notes[hidden] {
+  .speaker-notes[hidden] { display: none !important; }
+
+  .speaker-notes:not([hidden]) {
     position: static;
-    display: none !important;
+    display: block !important;
+    max-height: none;
+    margin-top: 1.2rem;
   }
 }

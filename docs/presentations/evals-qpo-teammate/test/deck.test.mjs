@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -7,6 +8,8 @@ import {
   reduceDeckState,
   slideNumberFromHash,
 } from '../src/deck.js';
+
+const realHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
 const installResponsiveViewport = (window, initialMatches) => {
   let matches = initialMatches;
@@ -35,6 +38,8 @@ const makeDocument = ({ mobile = false } = {}) => {
       <article id="one" class="slide" data-slide="1"><h1>One</h1><aside class="speaker-notes">Note one</aside></article>
       <article id="two" class="slide" data-slide="2"><h2>Two</h2><aside class="speaker-notes">Note two</aside></article>
       <article id="three" class="slide" data-slide="3"><h2>Three</h2><aside class="speaker-notes">Note three</aside></article>
+      <section id="appendix-one" data-appendix><h2>Appendix One</h2></section>
+      <section id="appendix-two" data-appendix><h2>Appendix Two</h2></section>
     </main>
     <nav class="deck-controls" aria-label="Presentation controls" hidden>
       <button type="button" data-deck-action="PREVIOUS" aria-label="Previous slide">Previous</button>
@@ -49,8 +54,12 @@ const makeDocument = ({ mobile = false } = {}) => {
     <dialog id="keyboard-help" aria-labelledby="keyboard-help-title"><h2 id="keyboard-help-title">Keyboard help</h2><button type="button" data-deck-help-close>Close help</button></dialog>
   </body></html>`, { url: 'https://example.test/#slide=2' });
   const viewport = installResponsiveViewport(dom.window, mobile);
+  const scrollCalls = [];
+  dom.window.HTMLElement.prototype.scrollIntoView = function scrollIntoView(options) {
+    scrollCalls.push({ id: this.id, options });
+  };
 
-  return Object.assign(dom, { viewport });
+  return Object.assign(dom, { scrollCalls, viewport });
 };
 
 const keydown = (window, key, target = window.document) => {
@@ -121,6 +130,55 @@ describe('slide hashes', () => {
 });
 
 describe('deck DOM adapter', () => {
+  it('builds the exact 19-slide plus four-appendix overview from real HTML', () => {
+    const dom = new JSDOM(realHtml, { url: 'https://example.test/#slide=1' });
+    installResponsiveViewport(dom.window, false);
+    const session = initDeck(dom.window.document, dom.window);
+    sessions.push(session);
+    const buttons = [...dom.window.document.querySelectorAll('#slide-overview button')];
+
+    expect(buttons).toHaveLength(23);
+    expect(buttons.filter((button) => button.dataset.slideNumber)).toHaveLength(19);
+    expect(buttons.filter((button) => button.dataset.overviewFragment)).toHaveLength(4);
+    expect(buttons.at(-1).dataset.overviewFragment).toBe('appendix-evidence-map');
+  });
+
+  it('opens the overview with O or o when focus is not interactive', () => {
+    const dom = makeDocument();
+    const session = initDeck(dom.window.document, dom.window);
+    sessions.push(session);
+
+    keydown(dom.window, 'o');
+    expect(dom.window.document.querySelector('#slide-overview').hidden).toBe(false);
+    keydown(dom.window, 'O');
+    expect(dom.window.document.querySelector('#slide-overview').hidden).toBe(true);
+  });
+
+  it('lists every slide and appendix and closes after either kind of selection', () => {
+    const dom = makeDocument();
+    const session = initDeck(dom.window.document, dom.window);
+    sessions.push(session);
+    const { document, location } = dom.window;
+
+    keydown(dom.window, 'o');
+    expect(document.querySelectorAll('#slide-overview button')).toHaveLength(5);
+    expect([...document.querySelectorAll('#slide-overview button')].map(({ textContent }) => textContent))
+      .toEqual(['One', 'Two', 'Three', 'Appendix One', 'Appendix Two']);
+
+    document.querySelector('#slide-overview [data-slide-number="1"]').click();
+    expect(document.querySelector('#slide-overview').hidden).toBe(true);
+    expect(location.hash).toBe('#slide=1');
+
+    keydown(dom.window, 'o');
+    document.querySelector('#slide-overview [data-overview-fragment="appendix-two"]').click();
+    expect(document.querySelector('#slide-overview').hidden).toBe(true);
+    expect(location.hash).toBe('#appendix-two');
+
+    document.querySelector('[data-deck-action="TOGGLE_OVERVIEW"]').click();
+    expect(document.querySelector('#slide-overview').hidden).toBe(false);
+    expect(location.hash).toBe('#appendix-two');
+  });
+
   it('initializes itself when loaded by the presentation page', async () => {
     const dom = makeDocument();
     const previousDocument = globalThis.document;
@@ -176,6 +234,37 @@ describe('deck DOM adapter', () => {
 
     expect(slides.map(({ hidden }) => hidden)).toEqual([true, false, true]);
     expect(slides.map((slide) => slide.getAttribute('aria-hidden'))).toEqual(['true', 'false', 'true']);
+  });
+
+  it('scrolls mobile Previous and Next destinations into view', () => {
+    const dom = makeDocument({ mobile: true });
+    const session = initDeck(dom.window.document, dom.window);
+    sessions.push(session);
+    const { document } = dom.window;
+
+    document.querySelector('[data-deck-action="NEXT"]').click();
+    document.querySelector('[data-deck-action="PREVIOUS"]').click();
+
+    expect(dom.scrollCalls.map(({ id }) => id)).toEqual(['three', 'two']);
+    expect(dom.scrollCalls.every(({ options }) => options.block === 'start')).toBe(true);
+  });
+
+  it('shows only the selected presenter note when Notes is toggled on mobile', () => {
+    const dom = makeDocument({ mobile: true });
+    const session = initDeck(dom.window.document, dom.window);
+    sessions.push(session);
+    const { document } = dom.window;
+
+    document.querySelector('[data-deck-action="TOGGLE_NOTES"]').click();
+    expect([...document.querySelectorAll('.speaker-notes')].map(({ hidden }) => hidden))
+      .toEqual([true, false, true]);
+
+    document.querySelector('[data-deck-action="NEXT"]').click();
+    expect([...document.querySelectorAll('.speaker-notes')].map(({ hidden }) => hidden))
+      .toEqual([true, true, false]);
+
+    document.querySelector('[data-deck-action="TOGGLE_NOTES"]').click();
+    expect([...document.querySelectorAll('.speaker-notes')].every(({ hidden }) => hidden)).toBe(true);
   });
 
   it('navigates with supported keys and keeps the URL synchronized', () => {
@@ -236,6 +325,18 @@ describe('deck DOM adapter', () => {
     expect(document.querySelector('#keyboard-help').open).toBe(false);
   });
 
+  it('closes keyboard help with Escape from its close control', () => {
+    const dom = makeDocument();
+    const session = initDeck(dom.window.document, dom.window);
+    sessions.push(session);
+    const { document } = dom.window;
+
+    document.querySelector('[data-deck-help]').click();
+    keydown(dom.window, 'Escape', document.querySelector('[data-deck-help-close]'));
+
+    expect(document.querySelector('#keyboard-help').open).toBe(false);
+  });
+
   it('responds to a browser hash change', () => {
     const dom = makeDocument();
     const session = initDeck(dom.window.document, dom.window);
@@ -249,13 +350,24 @@ describe('deck DOM adapter', () => {
     expect(document.querySelector('[data-slide-counter]').textContent).toBe('1 / 3');
   });
 
-  it('leaves keyboard control with all interactive targets, including Escape', () => {
+  it('closes open overlays with Escape even from their interactive controls', () => {
+    const dom = makeDocument();
+    const session = initDeck(dom.window.document, dom.window);
+    sessions.push(session);
+    const { document } = dom.window;
+    document.querySelector('[data-deck-action="TOGGLE_OVERVIEW"]').click();
+    document.querySelector('[data-deck-action="TOGGLE_NOTES"]').click();
+    keydown(dom.window, 'Escape', document.querySelector('#slide-overview button'));
+
+    expect(document.querySelector('#slide-overview').hidden).toBe(true);
+    expect(document.querySelector('#two .speaker-notes').hidden).toBe(true);
+  });
+
+  it('leaves keyboard handling with interactive targets when no overlay is open', () => {
     const dom = makeDocument();
     const session = initDeck(dom.window.document, dom.window);
     sessions.push(session);
     const { document, location } = dom.window;
-    document.querySelector('[data-deck-action="TOGGLE_OVERVIEW"]').click();
-    document.querySelector('[data-deck-action="TOGGLE_NOTES"]').click();
     const targets = [
       '<a href="#detail">Link</a>',
       '<div tabindex="0">Tab stop</div>',
@@ -272,12 +384,12 @@ describe('deck DOM adapter', () => {
       const target = wrapper.firstElementChild;
       document.querySelector('#two').append(target);
       keydown(dom.window, 'ArrowRight', target);
+      keydown(dom.window, 'o', target);
       keydown(dom.window, 'Escape', target);
     });
 
     expect(location.hash).toBe('#slide=2');
-    expect(document.querySelector('#slide-overview').hidden).toBe(false);
-    expect(document.querySelector('#two .speaker-notes').hidden).toBe(false);
+    expect(document.querySelector('#slide-overview').hidden).toBe(true);
   });
 
   it('removes registered listeners during cleanup', () => {

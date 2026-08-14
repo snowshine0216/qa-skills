@@ -10,6 +10,7 @@ import {
 const fixture = JSON.parse(await readFile(
   new URL('./fixtures/s4-repeat-r3-3-pairs.json', import.meta.url),
 ));
+const realHtml = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 
 const makeDocument = ({ agreement = '43 / 53 = 81.13%' } = {}) => new JSDOM(`<!doctype html>
   <section data-judge-evidence>
@@ -23,6 +24,19 @@ const makeDocument = ({ agreement = '43 / 53 = 81.13%' } = {}) => new JSDOM(`<!d
   </section>`).window.document;
 
 describe('runtime judge evidence verification', () => {
+  it('verifies the exact visible status in the real presentation HTML', async () => {
+    const document = new JSDOM(realHtml).window.document;
+
+    const verified = await initJudgeEvidence(document, async () => fixture);
+    expect(verified).toEqual({ status: 'verified' });
+
+    document.querySelector('[data-judge-status]').textContent = 'Official';
+    const warning = await initJudgeEvidence(document, async () => fixture);
+    expect(warning.status).toBe('warning');
+    expect(document.querySelector('[data-judge-warning]').textContent)
+      .toMatch(/data-integrity.*status/i);
+  });
+
   it('independently verifies and renders the digest-bound fixture', async () => {
     const document = makeDocument();
 
