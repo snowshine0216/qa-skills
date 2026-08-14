@@ -36,7 +36,7 @@ The local tools are intentionally represented as schematics and checklists rathe
 - Run Trace (`:4317`) moves from feature board to run timeline, run detail, and artifact viewer.
 - Knowledge Ops (`:4319`) moves across inventory, review, sync, evaluations, golden plans, retrieval lab, glossary, and activity.
 
-The QPO evidence comes from the three output roots above plus repository evidence files. The S4 reliability panel is a transparent derived calculation from `output/qa-plan-orchestrator-static-streamlined-v6/s4-repeat-r3-3/semantic_comparison.json`, not an official benchmark headline.
+The QPO evidence comes from the three output roots above plus repository evidence files. The S4 reliability panel is a transparent derived calculation from `output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json`, not an official benchmark headline.
 
 ## Decisions likely to change
 
@@ -95,7 +95,7 @@ docs/presentations/evals-qpo-teammate/
 - Create: `docs/presentations/evals-qpo-teammate/src/statistics.js`
 - Create: `docs/presentations/evals-qpo-teammate/test/statistics.test.mjs`
 - Create: `docs/presentations/evals-qpo-teammate/test/fixtures/s4-repeat-r3-3-pairs.json`
-- Source: `output/qa-plan-orchestrator-static-streamlined-v6/s4-repeat-r3-3/semantic_comparison.json`
+- Source: `output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json`
 
 ### Step 1: Add the frozen fixture
 
