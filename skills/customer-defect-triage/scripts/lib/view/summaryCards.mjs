@@ -1,5 +1,6 @@
 import { anyMatchCorrectness } from '../proposal/precision.mjs'
 import { processorsOf } from './processed.mjs'
+import { inWindow } from './window.mjs'
 
 const generationKey = (row) => `${row.issueKey}\0${row.lifecycleGeneration ?? 1}\0${row.originProposalDecisionId ?? ''}`
 
@@ -44,3 +45,19 @@ export const uniqueGenerations = (rows) => {
   }
   return [...seen.values()]
 }
+
+const keyedInWindow = (rows, field, window) =>
+  (rows ?? []).filter((row) => inWindow(row?.[field], window))
+
+export const progressCard = (rows, window) => {
+  const progressed = keyedInWindow(rows, 'lastMeaningfulProgressAt', window)
+  return Object.freeze({
+    count: progressed.length,
+    issueKeys: Object.freeze(progressed.map((row) => row.issueKey)),
+  })
+}
+
+export const membershipCard = (rows, window) => Object.freeze({
+  entered: keyedInWindow(rows, 'enteredAt', window).length,
+  exited: keyedInWindow(rows, 'exitedAt', window).length,
+})

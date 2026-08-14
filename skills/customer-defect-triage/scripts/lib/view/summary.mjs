@@ -1,6 +1,9 @@
 import { CARRIED_FORWARD, SUMMARY_VIEW, TITLE } from './constants.mjs'
 import { processingAggregate } from './processed.mjs'
-import { assignmentCounts, correctnessCard, uniqueGenerations } from './summaryCards.mjs'
+import {
+  assignmentCounts, correctnessCard, membershipCard, progressCard, uniqueGenerations,
+} from './summaryCards.mjs'
+import { carriedUnsummarized, resolveCarriedActions } from './summaryCarry.mjs'
 import { buildMatrix } from './summaryMatrix.mjs'
 import { inWindow, primaryWindow } from './window.mjs'
 
@@ -14,9 +17,10 @@ export const buildSummaryViewModel = ({ projection, now } = {}) => {
   const window = primaryWindow(now)
   const movements = projection?.movements ?? []
   const primary = movements.filter((item) => inWindow(item.at, window))
-  const carriedIds = new Set((projection?.unsummarizedActions ?? []).map((item) => item.actionId))
-  const carried = movements.filter((item) =>
-    carriedIds.has(item.commandId) || !inWindow(item.at, window))
+  const carried = resolveCarriedActions(
+    carriedUnsummarized(projection?.unsummarizedActions, window),
+    movements,
+  )
   const aggregate = processingAggregate(rows)
   return Object.freeze({
     title: TITLE,
@@ -25,10 +29,7 @@ export const buildSummaryViewModel = ({ projection, now } = {}) => {
     freshness: projection?.health?.freshness ?? null,
     cards: Object.freeze({
       ticketsAssigned: assignmentCounts(primary.filter(isAssignment)),
-      meaningfulProgress: Object.freeze({
-        count: rows.filter((row) => row.lastMeaningfulProgressAt).length,
-        issueKeys: Object.freeze(rows.filter((row) => row.lastMeaningfulProgressAt).map((row) => row.issueKey)),
-      }),
+      meaningfulProgress: progressCard(rows, window),
       proposalCorrectness: correctnessCard(rows),
       humanProcessed: Object.freeze({
         count: aggregate.processed,
@@ -39,12 +40,12 @@ export const buildSummaryViewModel = ({ projection, now } = {}) => {
         unresolved: aggregate.unresolved,
         multiQe: aggregate.multiQe,
       }),
-      membership: Object.freeze({ entered: 0, exited: 0 }),
+      membership: membershipCard(rows, window),
     }),
     carriedForward: Object.freeze({
       label: CARRIED_FORWARD,
       count: carried.length,
-      actions: Object.freeze(carried.map((item) => Object.freeze({ ...item }))),
+      actions: carried,
     }),
     matrix: buildMatrix(rows),
     movements: Object.freeze(movements.map((item) => Object.freeze({ ...item }))),
