@@ -17,5 +17,7 @@ Commands:
   reconcile-proposal-metrics | verify-proposal-budgets | review-owner-ground-truth | render-proposal-evaluation
   replay-closures --fixture <path> --output-dir <dir>
   sync-knowledge --issue <key> --closure-revision <sha256> --output-dir <dir>
+  review-operator-directory --directory <path> --approval <path> --approved-by xuyin
+  verify-operator-directory --directory <path> --approval <path> --fixture <path> --output-dir <dir>
   help                                     Show this help
 `

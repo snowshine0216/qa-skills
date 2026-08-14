@@ -1,5 +1,8 @@
 export { USAGE } from './cli-usage.mjs'
 import { USAGE } from './cli-usage.mjs'
+import {
+  STAGE2_COMMANDS, STAGE3_COMMANDS, STAGE4_COMMANDS, STAGE5_COMMANDS, STAGE6_COMMANDS,
+} from './command-names.mjs'
 
 const commandFailure = (error) => ({ exitCode: error.type === 'USAGE_ERROR' ? 1 : 3, stdout: '', stderr: `${error.message}\n` })
 
@@ -141,17 +144,6 @@ const handleWriteGate = async (args, runtime) => {
 }
 
 const TRUST_COMMANDS = new Set(['write-gate', 'require-gate', 'capture-stage-promotion', 'verify-stage-promotion', 'review-stage-promotion'])
-const STAGE2_COMMANDS = Object.freeze([
-  'consolidate', 'evaluate-triage', 'verify-spawn-resume', 'prepare-real-observation-capture',
-  'resume-real-observation-capture', 'verify-real-spawn-resume', 'review-real-spawn-resume', 'render-triage-review',
-])
-const STAGE3_COMMANDS = Object.freeze(['replay-lifecycle', 'render-lifecycle-review'])
-const STAGE4_COMMANDS = Object.freeze([
-  'research-owner-history', 'review-owner-roster', 'adjudicate-owner-ground-truth', 'freeze-owner-evaluation',
-  'verify-real-owner-evaluation', 'verify-real-ranking-decisions', 'evaluate-proposals',
-  'reconcile-proposal-metrics', 'verify-proposal-budgets', 'review-owner-ground-truth', 'render-proposal-evaluation',
-])
-const STAGE5_COMMANDS = Object.freeze(['replay-closures', 'sync-knowledge'])
 const unprotectedHandlers = (handlers) => Object.fromEntries(Object.entries(handlers)
   .filter(([command]) => !TRUST_COMMANDS.has(command)))
 const domainHandler = (loader, label) => (command, runtime) => async (args) => {
@@ -163,6 +155,7 @@ const stage2Handler = domainHandler(async () => (await import('./stage2/runtime.
 const stage3Handler = domainHandler(async () => (await import('./stage3/runtime.mjs')).stage3DomainHandlers, 'Stage 3')
 const stage4Handler = domainHandler(async () => (await import('./stage4/runtime.mjs')).stage4DomainHandlers, 'Stage 4')
 const stage5Handler = domainHandler(async () => (await import('./stage5/runtime.mjs')).stage5DomainHandlers, 'Stage 5')
+const stage6Handler = domainHandler(async () => (await import('./stage6/runtime.mjs')).stage6DomainHandlers, 'Stage 6')
 
 const handlePromotion = async (handlerName, args, runtime) =>
   (await import('./stage-promotion-command.mjs'))[handlerName](args, runtime)
@@ -183,6 +176,7 @@ export const createCommandRegistry = (runtime, injectedHandlers = {}) => ({
   ...Object.fromEntries(STAGE3_COMMANDS.map((command) => [command, stage3Handler(command, runtime)])),
   ...Object.fromEntries(STAGE4_COMMANDS.map((command) => [command, stage4Handler(command, runtime)])),
   ...Object.fromEntries(STAGE5_COMMANDS.map((command) => [command, stage5Handler(command, runtime)])),
+  ...Object.fromEntries(STAGE6_COMMANDS.map((command) => [command, stage6Handler(command, runtime)])),
   ...unprotectedHandlers(injectedHandlers),
 })
 

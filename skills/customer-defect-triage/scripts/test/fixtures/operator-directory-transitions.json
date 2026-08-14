@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "customer-defect-triage/operator-directory-transitions/v1",
+  "cases": [
+    {
+      "name": "enabled-identity",
+      "action": "new",
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "want": "accept"
+    },
+    {
+      "name": "disabled-identity",
+      "action": "new",
+      "mutate": {
+        "disableAccountId": "5c6689ca27daf22edc5dc5be"
+      },
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "want": "reject",
+      "metric": "newCommandBypassCount"
+    },
+    {
+      "name": "unknown-identity",
+      "action": "new",
+      "accountId": "not-a-directory-account",
+      "want": "reject",
+      "metric": "newCommandBypassCount"
+    },
+    {
+      "name": "stale-version",
+      "action": "new",
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "directoryVersion": "0000000000000000000000000000000000000000000000000000000000000000",
+      "want": "reject",
+      "metric": "newCommandBypassCount"
+    },
+    {
+      "name": "browser-display-name",
+      "action": "new",
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "displayName": "not-from-directory",
+      "want": "reject",
+      "metric": "newCommandBypassCount"
+    },
+    {
+      "name": "missing-approval",
+      "action": "new",
+      "approval": null,
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "want": "reject",
+      "metric": "newCommandBypassCount"
+    },
+    {
+      "name": "resume-after-removal",
+      "action": "resume-after-removal",
+      "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40",
+      "want": "accept"
+    },
+    {
+      "name": "same-command-substitution",
+      "action": "substitute",
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "substituteAccountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06",
+      "want": "reject",
+      "metric": "sameCommandSubstitutionCount"
+    },
+    {
+      "name": "separate-repair-operator",
+      "action": "repair",
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "repairAccountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06",
+      "want": "accept"
+    }
+  ],
+  "routine": {
+    "previous": {
+      "rows": []
+    },
+    "next": {
+      "rows": [
+        {
+          "issueKey": "BCDA-3401",
+          "inTriage": true,
+          "category": "Unscheduled · Needs human review",
+          "priority": "Major",
+          "status": "Open",
+          "assignee": null,
+          "lastMeaningfulProgressAt": "2026-08-12T01:00:00.000Z",
+          "disposition": "human_review_required",
+          "proposedQePOC": null,
+          "processedBy": []
+        }
+      ]
+    }
+  },
+  "processedBy": {
+    "issueKey": "BCFR-201",
+    "project": "BCFR",
+    "lifecycleGeneration": 1,
+    "asOf": "2026-08-06T00:00:00.000Z",
+    "comment": {
+      "commentId": "one-xuyin",
+      "authorAccountId": "5c6689ca27daf22edc5dc5be",
+      "commentCreatedAt": "2026-08-05T05:10:00.000Z"
+    }
+  }
+}
