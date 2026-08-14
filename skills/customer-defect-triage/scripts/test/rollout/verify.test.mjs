@@ -1,4 +1,4 @@
-import { chmod, readFile } from 'node:fs/promises'
+import { chmod, readFile, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { sha256 } from '../../lib/sha256.mjs'
@@ -93,6 +93,73 @@ describe('verifyRealRollout', () => {
       expectedCommit: oid, versionBundlePath: seed.paths.bundle,
       realRoot: seed.paths.root, outputDir: seed.paths.verification,
     }, deps)).rejects.toThrow(/simulation/i)
+  })
+
+  it('rejects missing real-evidence guarantees instead of minting green', async () => {
+    const rewrite = async (path, mutate) => {
+      const value = await readJson(path)
+      await chmod(path, 0o644)
+      await writeJson(path, mutate(value))
+    }
+    const verify = (seed) => verifyRealRollout({
+      expectedCommit: oid, versionBundlePath: seed.paths.bundle,
+      realRoot: seed.paths.root, outputDir: seed.paths.verification,
+    }, deps)
+    const cases = [
+      {
+        name: 'zero-mutations',
+        error: /mutation|reread/i,
+        tamper: (seed) => rewrite(seed.paths.canary.evidence, (doc) => ({
+          ...doc, rereadConfirmedMutationCount: 0,
+        })),
+      },
+      {
+        name: 'legacy-overlap',
+        error: /legacy/i,
+        tamper: (seed) => rewrite(seed.paths.canary.evidence, (doc) => ({
+          ...doc, legacyNotifierOverlapCount: 3,
+        })),
+      },
+      {
+        name: 'missing-receipt',
+        error: /delivery|receipt|not found/i,
+        tamper: (seed) => unlink(seed.paths.canary.teamsHourly),
+      },
+      {
+        name: 'malformed-receipt',
+        error: /delivery|malformed|receipt/i,
+        tamper: (seed) => writeJson(seed.paths.canary.teamsDaily, { deliveryReceipt: false }),
+      },
+      {
+        name: 'rollback-not-preserved',
+        error: /preserved|rollback/i,
+        tamper: (seed) => rewrite(seed.paths.rollback.receipt, (doc) => ({
+          ...doc, journalsPreserved: false,
+        })),
+      },
+      {
+        name: 'nonzero-cutover',
+        error: /cutover|closure|unsafe/i,
+        tamper: (seed) => rewrite(seed.paths.cutover, (doc) => ({
+          ...doc,
+          cutoverBlockerClosure: {
+            unsafeMutationCount: 4, replayMismatchCount: 0, legacyNotifierOverlapCount: 0,
+          },
+        })),
+      },
+      {
+        name: 'missing-prior-binds',
+        error: /prior|hash|bind/i,
+        tamper: (seed) => rewrite(seed.paths.canary.approval, (doc) => ({
+          ...doc, priorApprovalSha256s: [], priorEvidenceSha256s: [],
+        })),
+      },
+    ]
+    for (const item of cases) {
+      const seed = await completeRollout(item.name)
+      await item.tamper(seed)
+      await expect(verify(seed), item.name).rejects.toThrow(item.error)
+    }
   })
 })
 

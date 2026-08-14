@@ -5,6 +5,7 @@ import {
   fileSha, hashBytes, hashDeliveryArtifacts, readExisting, readExistingJson, realPaths,
   rejectRealProvenance, writeResultJson,
 } from './io.mjs'
+import { observeCanaryDelivery, requireClosed, requireExercisedCanary, requirePreserved, requirePriorBinds } from './observation.mjs'
 import { assertNarrowCanary, assertOrderedWindows } from './state.mjs'
 
 const requireBound = (document, commit, tree, bundleSha, label) => {
@@ -60,6 +61,30 @@ const validateJenkins = async (docs, paths, commit, tree, bundleSha) => {
   }
 }
 
+const bindHashes = async (paths) => ({
+  shadowEvidence: await fileSha(paths.shadowEvidence, 'Shadow evidence'),
+  shadowApproval: await fileSha(paths.shadowApproval, 'Shadow approval'),
+  canaryEvidence: await fileSha(paths.canaryEvidence, 'Canary evidence'),
+  canaryApproval: await fileSha(paths.canaryApproval, 'Canary approval'),
+  rollbackReceipt: await fileSha(paths.rollbackReceipt, 'Rollback receipt'),
+  rollbackApproval: await fileSha(paths.rollbackApproval, 'Rollback approval'),
+  cutoverApproval: await fileSha(paths.cutoverApproval, 'Cutover approval'),
+})
+
+const rejectRealEvidence = async (docs, paths, realRoot) => {
+  await observeCanaryDelivery(realRoot)
+  requireExercisedCanary(docs.canaryEvidence, 'real rollout verification')
+  requirePreserved(docs.rollbackReceipt)
+  requireClosed(docs.cutover.cutoverBlockerClosure)
+  const hashes = await bindHashes(paths)
+  requirePriorBinds(docs.canaryApproval, [hashes.shadowApproval], [hashes.shadowEvidence], 'canary approval')
+  requirePriorBinds(docs.rollbackApproval, [hashes.shadowApproval, hashes.canaryApproval],
+    [hashes.shadowEvidence, hashes.canaryEvidence], 'rollback approval')
+  requirePriorBinds(docs.cutover, [hashes.shadowApproval, hashes.canaryApproval, hashes.rollbackApproval],
+    [hashes.shadowEvidence, hashes.canaryEvidence, hashes.rollbackReceipt], 'cutover approval')
+  return hashes
+}
+
 export const verifyRealRollout = async (input, deps = {}) => {
   rejectRealProvenance([input.versionBundlePath, input.realRoot, input.outputDir])
   const commit = deps.currentCommit()
@@ -81,15 +106,12 @@ export const verifyRealRollout = async (input, deps = {}) => {
   requireApproval(docs.rollbackApproval, 'rollback-rehearsal', APPROVAL_SCOPES['rollback-rehearsal'])
   if (docs.cutover.approvalScope !== APPROVAL_SCOPES.cutover) throw new Error('cutover approval scope is invalid')
   await validateJenkins(docs, paths, commit, tree, bundleSha)
-  const deliveryArtifactSha256s = await hashDeliveryArtifacts(input.realRoot)
-  const hashes = {
-    shadowApproval: await fileSha(paths.shadowApproval, 'Shadow approval'),
-    canaryApproval: await fileSha(paths.canaryApproval, 'Canary approval'),
-    rollbackApproval: await fileSha(paths.rollbackApproval, 'Rollback approval'),
-    cutoverApproval: await fileSha(paths.cutoverApproval, 'Cutover approval'),
-  }
-  const document = buildVerification({ commit, tree, bundleSha, hashes, deliveryArtifactSha256s })
-  const path = join(input.outputDir, 'result.json')
-  await writeResultJson(path, document)
+  const hashes = await rejectRealEvidence(docs, paths, input.realRoot)
+  const document = buildVerification({
+    commit, tree, bundleSha, hashes,
+    deliveryArtifactSha256s: await hashDeliveryArtifacts(input.realRoot),
+    cutoverBlockerClosure: docs.cutover.cutoverBlockerClosure,
+  })
+  await writeResultJson(join(input.outputDir, 'result.json'), document)
   return document
 }

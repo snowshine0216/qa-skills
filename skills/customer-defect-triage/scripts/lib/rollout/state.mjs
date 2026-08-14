@@ -1,10 +1,19 @@
 import { PROJECT_KEYS, PRESERVED_FIELDS } from './constants.mjs'
 
+const HEX64 = /^[a-f0-9]{64}$/
 const instant = (value) => Date.parse(value)
 const sameValues = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
+const scalarMatches = (actual, expected) => Object.entries(expected)
+  .filter(([key]) => key !== 'hashes')
+  .every(([key, value]) => actual[key] === value)
+
+const hashMatches = (actual, names = []) => names.every((name) => HEX64.test(actual[name] ?? ''))
+
 const approvalMatches = (actual, expected) => Boolean(actual && expected)
-  && Object.entries(expected).every(([key, value]) => actual[key] === value)
+  && scalarMatches(actual, expected)
+  && hashMatches(actual, expected.hashes)
+  && (actual.decision == null || actual.decision === 'approved')
 
 const windowsOrdered = (shadow, canary) => instant(shadow.startAt) < instant(shadow.endAt)
   && instant(shadow.endAt) <= instant(canary.startAt)

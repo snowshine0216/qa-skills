@@ -50,8 +50,7 @@ export const buildRollbackReceipt = ({ commit, tree, bundleSha, canaryEvidenceSh
     ...allPreserved(),
   })
 
-export const buildCutoverApproval = ({ commit, tree, bundleSha, hashes }) => {
-  const cutoverBlockerClosure = emptyClosure()
+export const buildCutoverApproval = ({ commit, tree, bundleSha, hashes, cutoverBlockerClosure }) => {
   if (!cutoverClosure(cutoverBlockerClosure)) throw new Error('cutover blocker closure is unsafe')
   return candidateDoc(SCHEMAS.cutover, 'cutover', commit, tree, bundleSha, {
     shadowApprovalSha256: hashes.shadowApproval,
@@ -66,8 +65,8 @@ export const buildCutoverApproval = ({ commit, tree, bundleSha, hashes }) => {
   })
 }
 
-export const buildVerification = ({ commit, tree, bundleSha, hashes, deliveryArtifactSha256s }) => {
-  const cutoverBlockerClosure = emptyClosure()
+export const buildVerification = ({ commit, tree, bundleSha, hashes, deliveryArtifactSha256s, cutoverBlockerClosure }) => {
+  if (!cutoverClosure(cutoverBlockerClosure)) throw new Error('cutover blocker closure is unsafe')
   return {
     schemaVersion: SCHEMAS.verification,
     candidateCommit: commit,

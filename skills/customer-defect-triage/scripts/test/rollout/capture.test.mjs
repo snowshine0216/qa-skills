@@ -112,4 +112,16 @@ describe('captureRolloutPhase', () => {
       windowPath: drift.paths.shadow.window, outputPath: drift.paths.shadow.evidence,
     }, { currentCommit: () => oid, currentTree: () => tree })).rejects.toThrow(/commit/i)
   })
+
+  it('does not invent canary success counts from malformed delivery receipts', async () => {
+    const seed = await seedRealInputs(await tempDir('no-observe'))
+    await capture(seed, 'shadow')
+    await reviewRolloutPhase({
+      phase: 'shadow', evidencePath: seed.paths.shadow.evidence, approvedBy: 'xuyin',
+      outputPath: seed.paths.shadow.approval,
+    }, { currentCommit: () => oid, currentTree: () => tree })
+    await writeJson(seed.paths.canary.teamsHourly, { deliveryReceipt: false })
+    await expect(capture(seed, 'canary', { priorApprovalPath: seed.paths.shadow.approval }))
+      .rejects.toThrow(/delivery|malformed|receipt/i)
+  })
 })

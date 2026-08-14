@@ -1,10 +1,10 @@
-import { readFile } from 'node:fs/promises'
+import { chmod, readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { sha256 } from '../../lib/sha256.mjs'
 import {
   approveCutover, captureRolloutPhase, rehearseRollback, reviewRollback, reviewRolloutPhase,
 } from '../../lib/rollout/index.mjs'
-import { PRESERVED_FIELDS, oid, readJson, seedRealInputs, tempDir, tree } from './fixtures.mjs'
+import { PRESERVED_FIELDS, oid, readJson, seedRealInputs, tempDir, tree, writeJson } from './fixtures.mjs'
 
 const deps = { currentCommit: () => oid, currentTree: () => tree }
 
@@ -138,5 +138,16 @@ describe('review and approval records', () => {
       sha256(await readFile(seed.paths.canary.evidence, 'utf8')),
       sha256(await readFile(seed.paths.rollback.receipt, 'utf8')),
     ])
+  })
+
+  it('does not invent rollback preservation when canary evidence is unexercised', async () => {
+    const seed = await seedThrough('unexercised', 'canary-evidence')
+    const evidence = await readJson(seed.paths.canary.evidence)
+    await chmod(seed.paths.canary.evidence, 0o644)
+    await writeJson(seed.paths.canary.evidence, { ...evidence, rereadConfirmedMutationCount: 0 })
+    await expect(rehearseRollback({
+      exactCommit: oid, versionBundlePath: seed.paths.bundle,
+      canaryEvidencePath: seed.paths.canary.evidence, outputPath: seed.paths.rollback.receipt,
+    }, deps)).rejects.toThrow(/mutation|exercis|preserved|evidence/i)
   })
 })

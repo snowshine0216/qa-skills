@@ -1,7 +1,8 @@
 import { dirname, join } from 'node:path'
-import { PRESERVED_FIELDS, PRODUCTION_APPROVER } from './constants.mjs'
+import { PRODUCTION_APPROVER } from './constants.mjs'
 import { buildApproval, buildCutoverApproval, buildRollbackReceipt } from './documents.mjs'
 import { fileSha, hashBytes, readExisting, readExistingJson, rejectRealProvenance, writeExclusiveJson } from './io.mjs'
+import { observedClosure, requireClosed, requireExercisedCanary, requirePreserved } from './observation.mjs'
 
 const requireApprover = (approvedBy, command) => {
   if (approvedBy !== PRODUCTION_APPROVER) {
@@ -68,6 +69,7 @@ export const rehearseRollback = async (input, deps = {}) => {
   const evidenceBytes = await readExisting(input.canaryEvidencePath, 'Canary evidence')
   const evidence = JSON.parse(evidenceBytes)
   rejectRealProvenance([input.canaryEvidencePath], [evidence])
+  requireExercisedCanary(evidence, 'rollback rehearsal')
   const document = buildRollbackReceipt({
     commit, tree,
     bundleSha: hashBytes(await readExisting(input.versionBundlePath, 'Version bundle')),
@@ -82,9 +84,7 @@ export const reviewRollback = async (input, deps = {}) => {
   requireApprover(input.approvedBy, 'review-real-rollback')
   const receiptBytes = await readExisting(input.receiptPath, 'Rollback receipt')
   const receipt = JSON.parse(receiptBytes)
-  if (!PRESERVED_FIELDS.every((name) => receipt[name] === true)) {
-    throw new Error('rollback receipt does not preserve required state')
-  }
+  requirePreserved(receipt)
   const { commit, tree } = requireCommit(input, deps)
   const prior = await priorFor('rollback-rehearsal', input.receiptPath)
   const document = buildApproval({
@@ -115,12 +115,17 @@ export const approveCutover = async (input, deps = {}) => {
   rejectRealProvenance(paths)
   requireApprover(input.approvedBy, 'approve-real-cutover')
   const { commit, tree } = requireCommit(input, deps)
-  await readExistingJson(input.rollbackReceiptPath, 'Rollback receipt')
+  const receipt = await readExistingJson(input.rollbackReceiptPath, 'Rollback receipt')
+  requirePreserved(receipt)
+  const canary = await readExistingJson(input.canaryEvidencePath, 'Canary evidence')
+  const cutoverBlockerClosure = observedClosure(canary)
+  requireClosed(cutoverBlockerClosure)
   const hashes = await cutoverHashes(input)
   const document = buildCutoverApproval({
     commit, tree,
     bundleSha: hashBytes(await readExisting(input.versionBundlePath, 'Version bundle')),
     hashes,
+    cutoverBlockerClosure,
   })
   await writeExclusiveJson(input.outputPath, document)
   return { path: input.outputPath, document }

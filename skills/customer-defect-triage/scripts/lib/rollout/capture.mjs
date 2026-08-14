@@ -1,7 +1,8 @@
 import { dirname, join } from 'node:path'
 import { APPROVAL_SCOPES, PHASE_MODE, PROJECT_KEYS, SOURCE_REAL } from './constants.mjs'
 import { buildEvidence } from './documents.mjs'
-import { fileSha, hashBytes, hashDeliveryArtifacts, readExisting, readExistingJson, rejectRealProvenance, writeExclusiveJson } from './io.mjs'
+import { fileSha, hashBytes, readExisting, readExistingJson, rejectRealProvenance, writeExclusiveJson } from './io.mjs'
+import { observeCanaryDelivery, requireExercisedCanary } from './observation.mjs'
 import { assertNarrowCanary, assertOrderedWindows } from './state.mjs'
 
 const requireExact = (actual, expected, label) => {
@@ -42,13 +43,11 @@ const validateCanary = async (input, scope, window) => {
   const shadow = await loadShadowPair(input.scopePath)
   assertNarrowCanary(shadow.scope, scope)
   assertOrderedWindows(shadow.window, window)
-  const root = dirname(dirname(input.scopePath))
-  const deliveryArtifactSha256s = await hashDeliveryArtifacts(root)
+  const observed = await observeCanaryDelivery(dirname(dirname(input.scopePath)))
+  requireExercisedCanary(observed, 'canary capture')
   return {
     priorApprovalSha256s: [await fileSha(input.priorApprovalPath, 'Prior approval')],
-    rereadConfirmedMutationCount: 1,
-    legacyNotifierOverlapCount: 0,
-    deliveryArtifactSha256s,
+    ...observed,
   }
 }
 

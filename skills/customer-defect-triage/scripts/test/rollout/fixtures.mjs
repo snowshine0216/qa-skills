@@ -13,6 +13,11 @@ export const PRESERVED_FIELDS = Object.freeze([
   'reconciliationPreserved', 'retentionHoldsPreserved', 'auditAccessPreserved', 'lastKnownGoodPreserved',
 ])
 export const FIXTURE_PATH = fileURLToPath(new URL('../fixtures/rollout-state-machine.json', import.meta.url))
+export const REAL_APPROVALS = Object.freeze({
+  support: '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-1/approvals/support-actor-allowlist.json',
+  roster: '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-4/approvals/final-eligible-roster.json',
+  operator: '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-6/approvals/operator-directory.json',
+})
 export const runtime = {
   currentCommit: () => oid,
   currentTree: () => tree,
@@ -47,9 +52,20 @@ export const POLICY = Object.freeze({
   approvedAt: '2026-08-09T00:00:00Z',
 })
 
-export const approvalStub = (kind, versionKey, version = 'v1') => ({
-  kind, [versionKey]: version,
-})
+const hex64 = (digit) => digit.repeat(64)
+
+export const approvalStub = (kind, versionKey, version = 'v1') => {
+  if (kind === 'support-actor-allowlist') {
+    return { decision: 'approved', approvedBy: 'xuyin', registryHash: hex64('a') }
+  }
+  if (kind === 'final-eligible-roster') {
+    return { approvedBy: 'xuyin', rosterPolicyVersion: hex64('b') }
+  }
+  if (kind === 'operator-directory') {
+    return { decision: 'approved', reviewedBy: 'xuyin', directorySha256: hex64('c') }
+  }
+  return { kind, [versionKey]: version }
+}
 
 const jenkins = (runId, buildNumber) => ({
   jenkinsAuthority: 'jenkins-controller-api/v1',

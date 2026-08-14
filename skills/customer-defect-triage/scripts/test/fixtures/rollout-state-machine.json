@@ -2,9 +2,9 @@
   "schemaVersion": "customer-defect-triage/rollout-state-machine/v1",
   "sourceKind": "simulation",
   "expectedApprovals": {
-    "support": { "kind": "support-actor-allowlist", "sourcePolicyVersion": "v1" },
-    "roster": { "kind": "final-eligible-roster", "rosterPolicyVersion": "v1" },
-    "operator": { "kind": "operator-directory", "operatorPolicyVersion": "v1" }
+    "support": { "approvedBy": "xuyin", "decision": "approved", "hashes": ["registryHash"] },
+    "roster": { "approvedBy": "xuyin", "hashes": ["rosterPolicyVersion"] },
+    "operator": { "reviewedBy": "xuyin", "decision": "approved", "hashes": ["directorySha256"] }
   },
   "baseline": {
     "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",

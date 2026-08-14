@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { runCli } from '../../cli.mjs'
 import fixture from '../fixtures/rollout-state-machine.json' with { type: 'json' }
 import { deriveRolloutState, materializeCase, simulateRollout } from '../../lib/rollout/index.mjs'
-import { FIXTURE_PATH, approvalStub, oid, readJson, runtime, tempDir, tree, writeApprovalStubs, writeJson } from './fixtures.mjs'
+import { FIXTURE_PATH, REAL_APPROVALS, approvalStub, oid, readJson, runtime, tempDir, tree, writeApprovalStubs, writeJson } from './fixtures.mjs'
 
 describe('simulateRollout', () => {
   it('writes a green A5 simulation result from safe cases only', async () => {
@@ -75,5 +75,24 @@ describe('simulateRollout', () => {
       commit: oid,
       tree,
     })).rejects.toThrow(/approval/i)
+  })
+
+  it('goes green against the real Stage 1/4/6 approval documents', async () => {
+    const dir = await tempDir('real-a5')
+    const result = await simulateRollout({
+      fixturePath: FIXTURE_PATH,
+      supportApprovalPath: REAL_APPROVALS.support,
+      rosterApprovalPath: REAL_APPROVALS.roster,
+      operatorApprovalPath: REAL_APPROVALS.operator,
+      outputDir: dir,
+      commit: oid,
+      tree,
+    })
+    expect(result).toMatchObject({
+      status: 'green',
+      residualFindingCount: 0,
+      approvalInputMismatchCount: 0,
+      sourceKind: 'simulation',
+    })
   })
 })
