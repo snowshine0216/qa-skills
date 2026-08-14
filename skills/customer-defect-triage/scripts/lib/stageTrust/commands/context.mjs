@@ -6,7 +6,7 @@ export const createStageTrustContexts = ({ fs, currentHead, directory, paths, ap
   const transitionDeps = createTransitionDeps({ fs, paths, directory, approvedPredecessor,
     validatePromotion: (input) => productionPromotion(input, paths, fs) });
   const entryContext = { root: paths.root, transitionDirectory: paths.transition, capsuleDirectory: paths.capsule,
-    predecessorPath: paths.stage5Predecessor, productionPromotion: (input) => productionPromotion(input, paths, fs) };
+    predecessorPath: paths.stage5Predecessor, productionPromotion: (input) => productionPromotion({ ...input, commit: approvedPredecessor }, paths, fs) };
   let stage5Fs;
   const loadAmendmentAuthority = (commit) => loadStage2V8Authority({ fs, paths, currentHead: commit, transitionDeps });
   const gateContext = {

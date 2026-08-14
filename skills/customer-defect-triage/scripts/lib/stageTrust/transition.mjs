@@ -130,7 +130,7 @@ export const buildClosureRegistry = async ({ root, stages, blobs, stage5Contract
     .map(([path, value]) => registryRecord(`repository:${path}`, "immutable-contract", path, value));
   const records = await schemaRecords(root,
     [...documents, ...evidence, ...results, ...stage1, ...seals, ...repository, ...immutable, ...bindings], deps);
-  return Object.freeze({ records, documents: stages.map(([, capsule]) => capsule), roots: ["stage-4:capsule:seal.json"] });
+  return Object.freeze({ records, documents: stages.map(([, capsule]) => capsule), roots: ["stage-4:capsule:seal.json", "stage-2:amendment-seal.json"] });
 };
 export async function captureSuccessor(input, deps) {
   if (input.stage !== 2 || !oid(input.predecessorCommit) || !oid(input.successorCommit)

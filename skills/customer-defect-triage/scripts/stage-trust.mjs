@@ -10,6 +10,7 @@ import { historicalTransitionDeps, runAmendmentCommand, validateExistingAmendmen
 import { loadStage2V8Authority } from "./lib/stageTrust/amendment/loader.mjs";
 import { runVersionedAmendment } from "./lib/stageTrust/amendment/commands.mjs";
 import { createStageTrustContexts } from "./lib/stageTrust/commands/context.mjs";
+import { omitStage5Outputs } from "./lib/stageTrust/commands/omitStage5Outputs.mjs";
 import { validateStage2RelocatedStorage } from "./lib/realEvidence/adapters/governedStorage.mjs";
 import { CANONICAL_REPOSITORY_ROOT } from "./lib/runtime/canonicalRoot.mjs"; export { CANONICAL_REPOSITORY_ROOT };
 const APPROVED_PREDECESSOR = "a6bd5b384612764636a973c64f3ed6ed453068e3";
@@ -76,7 +77,7 @@ export const productionPromotion = async ({ predecessorSeal, commit }, paths, fs
   const directory = dirname(paths.stage1PromotionSeal);
   const wrongSeal = predecessorSeal && !fs.canonicalDirectory(predecessorSeal, paths.stage1PromotionSeal);
   if (commit !== APPROVED_PREDECESSOR || wrongSeal) fail("PREDECESSOR_PROMOTION_MISMATCH");
-  await validateStage2RelocatedStorage(join(paths.root, "output/customer-defect-triage"), paths.root, fs, MIGRATION, STAGE2_POST_MIGRATION_FILES);
+  await validateStage2RelocatedStorage(join(paths.root, "output/customer-defect-triage"), paths.root, omitStage5Outputs(fs), MIGRATION, STAGE2_POST_MIGRATION_FILES);
   const [closureText, verificationText, approvalText, sealText] = await promotionDocuments(directory, fs, paths.root);
   const [closure, verification, approval, seal] = [closureText, verificationText, approvalText, sealText].map(JSON.parse);
   const closureSha256 = sha256(closureText), verificationSha256 = sha256(verificationText), approvalSha256 = sha256(approvalText);

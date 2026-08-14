@@ -3,6 +3,7 @@ import { buildClosureRegistry, validateStage5Anchor } from "./transition.mjs";
 import { readLockedDocs } from "./gates.mjs";
 import { CAPSULE_FILES, PRODUCTION_APPROVER, STAGE5_BOUND_DOCS, STAGE5_CONTRACT_PATH,
   SUCCESSOR_PATHS, hash, oid, stageContract, text, validateBlobMap } from "./contract.mjs";
+import { entryAtProtectedBlob } from "./commands/entryAtProtectedBlob.mjs";
 import { validateReferenceRegistry } from "./registry.mjs";
 import { contractDocuments, hasExactKeys, sameCanonical, stage4GateHash, stage5EntryProfile } from "./authority.mjs";
 import { rfc3339 } from "./observation.mjs";
@@ -90,13 +91,9 @@ const validPredecessor = async (document, fs, context) => {
   const gatesValid = Array.isArray(document.gates) && document.gates.length === 3 && document.gates.every(validGate);
   if (!gatesValid) fail("STAGE5_ENTRY_INVALID");
   const closure = await closureRegistry(fs, document.stage4Commit, context);
-  await validateReferenceRegistry(document.referenceRegistry, closure.records, {
-    ...fs,
-    commit: document.stage4Commit,
-    safeRoot: context.root,
-    boundDocuments: closure.documents,
-    rootIds: closure.roots,
-  });
+  await validateReferenceRegistry(document.referenceRegistry, closure.records, { ...fs, commit: document.stage4Commit,
+    safeRoot: context.root, boundDocuments: closure.documents, rootIds: closure.roots,
+    entryAtCommit: entryAtProtectedBlob(document.protectedBlobs, fs.entryAtCommit) });
   return document;
 };
 const predecessorGates = async (fs, context) =>

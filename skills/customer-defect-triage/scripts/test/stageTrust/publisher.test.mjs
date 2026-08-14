@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { STAGE_4_CONTRACT, SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS } from "../../lib/stageTrust/contract.mjs";
 import { createStageTrustFs } from "../../lib/stageTrust/fs.mjs";
 import { validateRelocatedArtifactTree } from "../../lib/stageTrust/transition.mjs";
+import { omitStage5Outputs } from "../../lib/stageTrust/commands/omitStage5Outputs.mjs";
 import { STAGE2_POST_MIGRATION_FILES } from "../../stage-trust.mjs";
 import { git, makeHistory } from "./gitFixtures.mjs";
 import { relocatedArtifactTree } from "./profileFixtures.mjs";
@@ -98,6 +99,16 @@ describe("descriptor-relative transition publication", () => {
   it("allows a listed Stage 3 evidence file and still rejects an unlisted extra", async () => {
     const fixture = await relocatedArtifactTree(), fs = createStageTrustFs();
     await writeExtra(fixture.root, "gates/stage-3/automated/A1/vitest.json");
+    await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs)).resolves.toBeUndefined();
+    await writeExtra(fixture.root, "gates/stage-3/unlisted-extra.json");
+    await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs))
+      .rejects.toThrow("RELOCATED_ARTIFACT_TREE_INVALID");
+  });
+
+  it("omits Stage 5 operational outputs from the Stage 2 relocated-tree comparison", async () => {
+    const fixture = await relocatedArtifactTree(), fs = omitStage5Outputs(createStageTrustFs());
+    await writeExtra(fixture.root, "gates/stage-5/preflight/stage-4-predecessor.json");
+    await writeExtra(fixture.root, `gates/promotion-seals/stage-5/${"a".repeat(64)}.json`);
     await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs)).resolves.toBeUndefined();
     await writeExtra(fixture.root, "gates/stage-3/unlisted-extra.json");
     await expect(validateRelocatedArtifactTree(fixture.root, migration(fixture), fs))

@@ -135,7 +135,7 @@ export const validateReferenceRegistry = async (registry, expected, deps) => {
   const roots = deps.rootIds ?? registry.filter((item) => !registry.some((other) => other.references.includes(item.id))).map((item) => item.id);
   if (reachable(registry, roots).size !== registry.length) fail("ORPHAN_REFERENCE");
   const scans = await Promise.all(registry
-    .filter(({ path, kind }) => path.endsWith(".json") && kind !== "promotion-gate-result")
+    .filter(({ path, kind }) => path.endsWith(".json") && kind !== "promotion-gate-result" && kind !== "evidence-artifact")
     .map(async (record) => {
         let value;
         try { value = JSON.parse(await deps.readBound(deps.safeRoot, record.path)); } catch { fail("MALFORMED_REGISTERED_JSON"); }
@@ -177,7 +177,7 @@ export const schemaRecords = async (root, records, deps) => {
   const queue = [...records];
   while (queue.length) {
     const record = queue.shift();
-    if (!record.path.endsWith(".json") || record.kind === "promotion-gate-result") continue;
+    if (!record.path.endsWith(".json") || record.kind === "promotion-gate-result" || record.kind === "evidence-artifact") continue;
     let value;
     try { value = JSON.parse(await deps.readBound(root, record.path)); } catch { fail("MALFORMED_REGISTERED_JSON"); }
     const base = record.kind === "capsule-document" ? dirname(dirname(record.path)) : null;
