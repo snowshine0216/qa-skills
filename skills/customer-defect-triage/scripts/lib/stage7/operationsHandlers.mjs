@@ -1,4 +1,5 @@
 import { optionValue } from '../cli-options.mjs'
+import { bindCompletenessRuntime, runVerifyCompletenessOrder } from '../completeness/index.mjs'
 import { runOnce } from '../operations/run-once.mjs'
 import { resumeRun } from '../operations/run-resume.mjs'
 import { runVerifyOperations } from '../operations/verify-operations.mjs'
@@ -45,10 +46,11 @@ const runInput = (args, runtime) => {
 
 const handleRunOnce = (runtime) => async (args) => {
   try {
-    const input = runInput(args, runtime)
+    const bound = bindCompletenessRuntime(runtime)
+    const input = runInput(args, bound)
     const result = args.includes('--resume')
-      ? await resumeRun(input, runtime)
-      : await runOnce(input, runtime)
+      ? await resumeRun(input, bound)
+      : await runOnce(input, bound)
     const path = result.manifestPath ?? result.runReportPath
     return { exitCode: 0, stdout: `${result.status}\n${path}\n`, stderr: '' }
   } catch (error) {
@@ -60,4 +62,5 @@ export const stage7OperationsHandlers = (runtime) => ({
   'run-once': handleRunOnce(runtime),
   'verify-operations': wrap(runVerifyOperations)(runtime),
   'verify-production-delivery': wrap(runVerifyProductionDelivery)(runtime),
+  'verify-completeness-order': wrap(runVerifyCompletenessOrder)(runtime),
 })
