@@ -15,5 +15,7 @@ Commands:
   research-owner-history | review-owner-roster | adjudicate-owner-ground-truth | freeze-owner-evaluation
   verify-real-owner-evaluation | verify-real-ranking-decisions | evaluate-proposals
   reconcile-proposal-metrics | verify-proposal-budgets | review-owner-ground-truth | render-proposal-evaluation
+  replay-closures --fixture <path> --output-dir <dir>
+  sync-knowledge --issue <key> --closure-revision <sha256> --output-dir <dir>
   help                                     Show this help
 `

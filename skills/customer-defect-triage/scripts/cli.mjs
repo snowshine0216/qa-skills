@@ -162,6 +162,7 @@ export const runtimeFor = (deps) => ({
   validatePromotion: deps.validatePromotion ?? validatePromotionLazy,
   currentCommit: deps.currentCommit ?? currentHeadCommit,
   currentTree: deps.currentTree ?? currentHeadTree,
+  entrySeal: deps.entrySeal,
   createReadOnlyJiraAdapter: deps.createReadOnlyJiraAdapter,
   jiraAdapter: deps.jiraAdapter,
   jiraConfig: deps.jiraConfig,

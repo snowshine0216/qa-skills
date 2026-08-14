@@ -151,6 +151,7 @@ const STAGE4_COMMANDS = Object.freeze([
   'verify-real-owner-evaluation', 'verify-real-ranking-decisions', 'evaluate-proposals',
   'reconcile-proposal-metrics', 'verify-proposal-budgets', 'review-owner-ground-truth', 'render-proposal-evaluation',
 ])
+const STAGE5_COMMANDS = Object.freeze(['replay-closures', 'sync-knowledge'])
 const unprotectedHandlers = (handlers) => Object.fromEntries(Object.entries(handlers)
   .filter(([command]) => !TRUST_COMMANDS.has(command)))
 const domainHandler = (loader, label) => (command, runtime) => async (args) => {
@@ -161,6 +162,7 @@ const domainHandler = (loader, label) => (command, runtime) => async (args) => {
 const stage2Handler = domainHandler(async () => (await import('./stage2/runtime.mjs')).stage2DomainHandlers, 'Stage 2')
 const stage3Handler = domainHandler(async () => (await import('./stage3/runtime.mjs')).stage3DomainHandlers, 'Stage 3')
 const stage4Handler = domainHandler(async () => (await import('./stage4/runtime.mjs')).stage4DomainHandlers, 'Stage 4')
+const stage5Handler = domainHandler(async () => (await import('./stage5/runtime.mjs')).stage5DomainHandlers, 'Stage 5')
 
 const handlePromotion = async (handlerName, args, runtime) =>
   (await import('./stage-promotion-command.mjs'))[handlerName](args, runtime)
@@ -180,6 +182,7 @@ export const createCommandRegistry = (runtime, injectedHandlers = {}) => ({
   ...Object.fromEntries(STAGE2_COMMANDS.map((command) => [command, stage2Handler(command, runtime)])),
   ...Object.fromEntries(STAGE3_COMMANDS.map((command) => [command, stage3Handler(command, runtime)])),
   ...Object.fromEntries(STAGE4_COMMANDS.map((command) => [command, stage4Handler(command, runtime)])),
+  ...Object.fromEntries(STAGE5_COMMANDS.map((command) => [command, stage5Handler(command, runtime)])),
   ...unprotectedHandlers(injectedHandlers),
 })
 
