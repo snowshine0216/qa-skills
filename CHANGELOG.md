@@ -1,3 +1,14 @@
+## [0.16.46.1] - 2026-08-14
+
+### Added
+
+- **Evals and QPO teammate presentation.** Added a self-contained white-theme briefing with 19 narrative slides, four appendices, presenter notes, keyboard navigation, mobile reading mode, print support, and every requested local and external source.
+- **Evidence-led QPO comparison.** Added reproducible agreement, Wilson confidence interval, Cohen's kappa, and paired-bootstrap derivations alongside the ablation, dynamic-template, and static-streamlined candidate results.
+
+### Fixed
+
+- **Presentation interaction contracts.** Covered overview and appendix navigation, focused Escape handling, mobile scrolling and notes, no-JavaScript readability, and explicit non-official evidence status with 65 focused tests.
+
 ## [0.16.46.0] - 2026-08-14
 
 ### Added
