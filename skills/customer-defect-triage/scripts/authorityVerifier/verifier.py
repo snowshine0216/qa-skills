@@ -179,11 +179,36 @@ def verify_package(payload):
         raise ValueError("sanitization")
     if not exact(approval, ("schemaVersion", "status", "approvedBy", "manifestHash", "attemptId", "verificationSha256")) or approval["schemaVersion"] != f"customer-defect-triage/real-e2-approval/{version}" or approval["status"] != "approved" or approval["approvedBy"] != "xuyin" or approval["manifestHash"] != manifest_hash or approval["attemptId"] != manifest["attemptId"] or approval["verificationSha256"] != digest(canonical(verification)):
         raise ValueError("approval")
+def verify_stage6_browser(payload):
+    keys = ("candidateCommit", "candidateTree", "artifacts", "captureHashes")
+    if not exact(payload, keys) and not exact(payload, (*keys[:3], "identifiers", keys[3])):
+        raise ValueError("payload")
+    artifacts = payload["artifacts"]
+    if not exact(artifacts, ("playwright", "accessibilityManifest")):
+        raise ValueError("artifacts")
+    artifact(artifacts["playwright"])
+    manifest = artifact(artifacts["accessibilityManifest"])
+    accessibility = manifest.get("accessibility", {})
+    if (manifest.get("schemaVersion") != "customer-defect-triage/playwright-capture-accessibility-manifest/v1"
+            or not OID.fullmatch(payload["candidateCommit"] or "")
+            or not OID.fullmatch(payload["candidateTree"] or "")
+            or not same(manifest.get("candidateCommit"), payload["candidateCommit"])
+            or not same(manifest.get("candidateTree"), payload["candidateTree"])
+            or not same(manifest.get("playwrightReportSha256"), artifacts["playwright"]["sha256"])
+            or not same(payload["captureHashes"], manifest.get("captures"))
+            or not integer(accessibility.get("seriousFindingCount"), 0)
+            or not integer(accessibility.get("criticalFindingCount"), 0)
+            or not integer(accessibility.get("scanCount"), 11)):
+        raise ValueError("stage6-browser")
 def main():
     text = sys.stdin.read()
     if not text.endswith("\n") or text.count("\n") != 1:
         raise ValueError("framing")
     request = parse(text)
+    if exact(request, ("schemaVersion", "authorityKind", "payload")) and request["schemaVersion"] == "customer-defect-triage/external-authority-request/v1" and request["authorityKind"] == "stage6-browser":
+        verify_stage6_browser(request["payload"])
+        sys.stdout.write(canonical({"schemaVersion": "customer-defect-triage/external-authority-decision/v1", "authorityKind": "stage6-browser", "payloadSha256": digest(canonical(request)), "decision": "approved"}) + "\n")
+        return
     if not exact(request, ("schemaVersion", "authorityKind", "payload")) or request["schemaVersion"] != "customer-defect-triage/external-authority-request/v1" or request["authorityKind"] != "real-e2":
         raise ValueError("request")
     verify_package(request["payload"])
