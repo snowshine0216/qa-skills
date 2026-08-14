@@ -62,7 +62,7 @@ export const validateApproval = (document, schema, hashes, scope, code) => {
 };
 
 const AUTHORITY_VERIFIER = "/usr/local/libexec/customer-defect-triage-authority-verifier";
-export const AUTHORITY_VERIFIER_SHA256 = "c26a446752a1bedd62961b4f8fa00dcf4f23a4d1b9400bc50d3f0a2176ee84ed";
+export const AUTHORITY_VERIFIER_SHA256 = "5a1e3ae38d120756892c3a4a4375f31a129812abfff143225b2f87c83f679956";
 const AUTHORITY_TIMEOUT_MS = 2_000;
 export const STAGE7_ROLLOUT_OPTION_KEYS = Object.freeze([
   "--shadow-scope", "--shadow-window", "--real-shadow", "--shadow-approval",
