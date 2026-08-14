@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A teammate presentation about inspectable runs, trustworthy evaluation, and evidence-led QPO workflow decisions.">
+  <link rel="icon" href="data:,">
+  <title>From Runs to Reliable Decisions</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#deck">Skip to presentation</a>
+
+  <nav class="source-rail" aria-label="Persistent sources">
+    <span class="source-rail__label">Live sources</span>
+    <a href="http://127.0.0.1:4317/" target="_blank" rel="noopener noreferrer">Run Trace ↗</a>
+    <a href="http://127.0.0.1:4319/" target="_blank" rel="noopener noreferrer">Knowledge Ops ↗</a>
+    <a href="https://hamel.dev/blog/posts/evals-faq/" target="_blank" rel="noopener noreferrer">Evals FAQ ↗</a>
+    <a href="https://hamel.dev/blog/posts/llm-judge/" target="_blank" rel="noopener noreferrer">LLM judge ↗</a>
+    <a href="https://mp.weixin.qq.com/s/xkC1aenHFNSH2BxyzLDfcA" target="_blank" rel="noopener noreferrer">DeepSeek Harness ↗</a>
+  </nav>
+
+  <main id="deck" class="slide-deck">
+    <article id="from-runs-to-reliable-decisions" class="slide" data-slide="1" aria-labelledby="slide-1-title">
+      <header>
+        <p class="kicker">Evals + QPO · teammate briefing · 25–30 minutes</p>
+        <h1 id="slide-1-title">From Runs to Reliable Decisions</h1>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <p class="lead">A model output becomes useful only when we can inspect, evaluate, compare, and govern it.</p>
+        <ol class="signal-terms" aria-label="Presentation motif">
+          <li><strong>Trace</strong> — what happened?</li>
+          <li><strong>Knowledge</strong> — what may we trust?</li>
+          <li><strong>Eval</strong> — how well did it work?</li>
+          <li><strong>Decision</strong> — what changes next?</li>
+        </ol>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Open with the outcome: teammates should leave able to inspect one run, review one knowledge item, interpret one evaluation, and explain the QPO decision. This is a workflow briefing, not a dashboard product launch.</p>
+      </aside>
+    </article>
+
+    <article id="todays-route" class="slide" data-slide="2" aria-labelledby="slide-2-title">
+      <header>
+        <p class="kicker">Route · three acts, one evidence chain</p>
+        <h2 id="slide-2-title">Today’s Route</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <ol class="route-list">
+          <li><strong>Make the system inspectable.</strong> Read traces and governing knowledge.</li>
+          <li><strong>Turn observations into measurements.</strong> Build product-specific evals and calibrate judges.</li>
+          <li><strong>Use controlled evidence to decide.</strong> Compare QPO candidates without hiding provenance.</li>
+        </ol>
+        <p>Normal flow covers slides 1–19. Four optional deep dives remain available: <a href="#appendix-statistics">statistics</a>, <a href="#appendix-run-trace">Run Trace demo</a>, <a href="#appendix-knowledge-ops">Knowledge Ops demo</a>, and <a href="#appendix-evidence-map">experiment evidence</a>.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Set the expectation that appendix views are skipped unless questions require them. The through-line is evidence movement, not a tour of every control.</p>
+      </aside>
+    </article>
+
+    <article id="why-we-built-this" class="slide" data-slide="3" aria-labelledby="slide-3-title">
+      <header>
+        <p class="kicker">Problem · outputs alone conceal the decision path</p>
+        <h2 id="slide-3-title">Why We Built This</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <ul>
+          <li>Agent and subagent decisions were opaque after the run.</li>
+          <li>Inputs, prompts, outputs, gates, costs, and model identity were scattered.</li>
+          <li>Knowledge items did not always expose review and publication state clearly.</li>
+          <li>Generic or uncalibrated quality scores could obscure product failures.</li>
+          <li>Workflow simplification could be argued from intuition instead of controlled evidence.</li>
+        </ul>
+        <p>The consoles do not make a run correct. They make claims about correctness inspectable.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Avoid overclaiming observability. A complete trace can reveal a bad decision, but it cannot turn that decision into a good one.</p>
+      </aside>
+    </article>
+
+    <article id="observation-loop" class="slide" data-slide="4" aria-labelledby="slide-4-title">
+      <header>
+        <p class="kicker">Organizing idea · evidence before optimization</p>
+        <h2 id="slide-4-title">The Observation Loop</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <ol class="flow" aria-label="Evidence-led improvement loop">
+          <li>Run</li><li>Inspect</li><li>Analyze</li><li>Measure</li><li>Improve</li><li>Re-run</li>
+        </ol>
+        <div class="two-responsibilities">
+          <p><strong>Run Trace asks:</strong> What happened in this run?</p>
+          <p><strong>Knowledge Ops asks:</strong> What knowledge and evaluation evidence may we trust?</p>
+        </div>
+        <p>Measurement follows trace review because meaningful evals begin with the system’s actual failure modes.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Keep returning to this loop. The two consoles share evidence but have distinct responsibilities; neither is a duplicate view of the other.</p>
+      </aside>
+    </article>
+
+    <article id="run-trace" class="slide" data-slide="5" aria-labelledby="slide-5-title">
+      <header>
+        <p class="kicker">Console 01 · run observability</p>
+        <h2 id="slide-5-title">Run Trace: What Happened?</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Measured evidence">
+        <span class="evidence-label">Measured evidence</span>
+        <p>Run Trace connects a feature-level board to a timeline, stage and gate evidence, calls, tokens, prompts, model identity, annotations, and exact artifacts.</p>
+        <p><a class="source-link" href="http://127.0.0.1:4317/" target="_blank" rel="noopener noreferrer">Open Run Trace console ↗</a></p>
+        <p><strong>Demonstration path:</strong> BCIN-8194, then the v4, v5, and v6 skill filters.</p>
+      </section>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <p><strong>Truth boundary:</strong> annotations are the only write surface. The console does not mutate or re-execute runs.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>If port 4317 is unavailable, use the next slide’s L0→L3 schematic. Emphasize the read-only truth boundary before demonstrating annotations.</p>
+      </aside>
+    </article>
+
+    <article id="check-a-run" class="slide" data-slide="6" aria-labelledby="slide-6-title">
+      <header>
+        <p class="kicker">Inspection checklist · move from cohort to byte</p>
+        <h2 id="slide-6-title">How to Check a Run</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <ol class="trace-ladder">
+          <li><strong>L0 · feature board:</strong> select BCIN-8194; filter by skill and status.</li>
+          <li><strong>L1 · run timeline:</strong> locate the stage, retry, gate, or transition of interest.</li>
+          <li><strong>L2 · run detail:</strong> verify stages, gates, calls, token source, prompts, model identity, receipts, and annotations.</li>
+          <li><strong>L3 · artifact viewer:</strong> open the exact input, intermediate artifact, or output behind the claim.</li>
+        </ol>
+        <pre aria-label="Run Trace fallback schematic">Feature / skill / status
+          ↓
+Run timeline → stage or gate
+          ↓
+Call + model + prompt + receipt
+          ↓
+Exact artifact</pre>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Demonstrate one vertical slice rather than browsing randomly. Ask: can another teammate trace the displayed result back to its source artifact and runtime identity?</p>
+      </aside>
+    </article>
+
+    <article id="knowledge-ops" class="slide" data-slide="7" aria-labelledby="slide-7-title">
+      <header>
+        <p class="kicker">Console 02 · evidence governance</p>
+        <h2 id="slide-7-title">Knowledge Ops: What Do We Know?</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Measured evidence">
+        <span class="evidence-label">Measured evidence</span>
+        <p>Knowledge Ops makes inventory, review, evaluation, golden-reference, and retrieval evidence navigable without collapsing their distinct approval states.</p>
+        <p><a class="source-link" href="http://127.0.0.1:4319/" target="_blank" rel="noopener noreferrer">Open Knowledge Ops Console ↗</a></p>
+        <ul class="status-vocabulary" aria-label="Knowledge status vocabulary">
+          <li>Draft</li><li>Needs review</li><li>Needs process</li><li>Changes requested</li>
+          <li>Published</li><li>Processed</li><li>Rejected</li>
+        </ul>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Call out that “present in the console” and “approved for use” are different statements. Read the explicit state before relying on an item.</p>
+      </aside>
+    </article>
+
+    <article id="check-knowledge" class="slide" data-slide="8" aria-labelledby="slide-8-title">
+      <header>
+        <p class="kicker">Inspection checklist · trust is stateful</p>
+        <h2 id="slide-8-title">How to Check Knowledge</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <dl class="inspection-grid">
+          <div><dt>Inventory</dt><dd>Confirm source, type, owner, status, and freshness.</dd></div>
+          <div><dt>Review Center</dt><dd>Read requested changes and the accountable decision.</dd></div>
+          <div><dt>Evaluations</dt><dd>Verify exact query, expected result, dataset, cutoff, and objective gates.</dd></div>
+          <div><dt>Golden Plans</dt><dd>Distinguish candidate references from approved references.</dd></div>
+          <div><dt>Retrieval Lab</dt><dd>Inspect what the query retrieves and what evidence was missed.</dd></div>
+        </dl>
+        <pre aria-label="Knowledge Ops fallback schematic">Inventory → Review Center → Published / Rejected
+                    ↓
+Evaluations → Candidate Golden → Human promotion
+                    ↓
+              Retrieval Lab</pre>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>If port 4319 is unavailable, walk the schematic. For an evaluation case, ask the audience to name the query, expected result, dataset, cutoff, and pass gate before showing the answer.</p>
+      </aside>
+    </article>
+
+    <article id="analyze-a-result" class="slide" data-slide="9" aria-labelledby="slide-9-title">
+      <header>
+        <p class="kicker">Playbook · human observation discovers the rubric</p>
+        <h2 id="slide-9-title">How to Analyze a Result</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <ol>
+          <li>Select a representative or failure-biased trace sample.</li>
+          <li>Inspect inputs, intermediate artifacts, decisions, outputs, and annotations.</li>
+          <li>Write observations before assigning categories.</li>
+          <li>Group observations into a product-specific failure taxonomy.</li>
+          <li>Rank categories by frequency, severity, and actionability.</li>
+          <li>Choose a deterministic assertion or a specialized judge.</li>
+          <li>Evaluate on held-out cases.</li>
+          <li>Fix, add a regression case, and re-run.</li>
+        </ol>
+        <p>The first domain-expert review discovers the business definition of quality; the LLM does not invent it.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Separate observation from taxonomy. Premature labels force novel failures into familiar buckets and make the eventual evaluator less useful.</p>
+      </aside>
+    </article>
+
+    <article id="evals-product-discipline" class="slide" data-slide="10" aria-labelledby="slide-10-title">
+      <header>
+        <p class="kicker">Act II · evaluation follows understanding</p>
+        <h2 id="slide-10-title">Evals as a Product Discipline</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="External source">
+        <span class="evidence-label">External source</span>
+        <p>Adapted from Hamel Husain and Shreya Shankar’s <a class="source-link" href="https://hamel.dev/blog/posts/evals-faq/" target="_blank" rel="noopener noreferrer">LLM Evals FAQ ↗</a>: begin with domain-expert trace review, discover application-specific failure modes, then prefer focused assertions and binary evaluators over generic metric sprawl.</p>
+        <ol class="flow" aria-label="Product evaluation loop">
+          <li>Error analysis</li><li>Targeted evals</li><li>Improvement</li><li>Regression protection</li>
+        </ol>
+        <p>Evaluation is a maintained product loop, not a one-time score attached after implementation.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Paraphrase the source; do not read it as a universal recipe. The transferable idea is that product failures should shape the evaluation set.</p>
+      </aside>
+    </article>
+
+    <article id="measure-the-judge" class="slide" data-slide="11" aria-labelledby="slide-11-title">
+      <header>
+        <p class="kicker">Judge reliability · agreement needs diagnostics</p>
+        <h2 id="slide-11-title">LLM-as-a-Judge: Measure the Judge</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="External source">
+        <span class="evidence-label">External source</span>
+        <p>Following the critique-shadowing approach in <a class="source-link" href="https://hamel.dev/blog/posts/llm-judge/" target="_blank" rel="noopener noreferrer">Using LLM-as-a-Judge For Evaluation ↗</a>:</p>
+        <ol class="flow" aria-label="Judge calibration sequence">
+          <li>Human pass/fail + critique</li><li>Prompt + examples</li><li>Held-out comparison</li><li>Error analysis</li><li>Refinement</li>
+        </ol>
+        <p>Use diverse cases, retain a held-out set, and revalidate after material model or prompt changes. Binary decisions plus critiques are usually more actionable than an arbitrary multi-axis 1–5 score.</p>
+      </section>
+      <section class="evidence-card" data-evidence data-judge-evidence data-status="Derived statistic">
+        <span class="evidence-label">Derived statistic</span>
+        <h3>Reliability panel · <span data-judge-status>Derived, non-official</span></h3>
+        <dl class="metric-grid">
+          <div><dt>Observed agreement</dt><dd data-judge-metric="agreement">43 / 53 = 81.13%</dd></div>
+          <div><dt>Wilson 95% interval</dt><dd data-judge-metric="wilson">68.64%–89.41%</dd></div>
+          <div><dt>Four-class Cohen’s kappa</dt><dd data-judge-metric="kappa">κ ≈ 0.713</dd></div>
+          <div><dt>Paired bootstrap 95% interval</dt><dd data-judge-metric="bootstrap">0.549–0.858</dd></div>
+        </dl>
+        <p data-judge-method>Derived from output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json. The interval uses 20,000 paired-row bootstrap resamples, LCG seed 0x12345678, and endpoints at floor(p × (B − 1)). These are presentation derivations, not metrics emitted by the harness.</p>
+        <p class="data-integrity-warning" data-judge-warning role="status" hidden></p>
+        <p><code>κ = (pₒ − pₑ) / (1 − pₑ)</code>. Raw agreement counts equal labels; kappa adjusts for agreement expected from the label distributions. The confusion matrix, TPR, and TNR reveal which errors an aggregate hides; confidence intervals show sampling precision.</p>
+        <p><strong>Decision lesson:</strong> “above an 80% point threshold” is not the same as “precisely known and operationally trustworthy.” Interpret kappa with label balance, interval width, disagreement examples, and operational risk—not a universal adjective threshold.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Derived from output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json. The interval uses 20,000 paired-row bootstrap resamples, LCG seed 0x12345678, and endpoints at floor(p × (B − 1)). These are presentation derivations, not metrics emitted by the harness.</p>
+      </aside>
+    </article>
+
+    <article id="qpo-current-workflow" class="slide" data-slide="12" aria-labelledby="slide-12-title">
+      <header>
+        <p class="kicker">Act III · simplify against a bounded comparison</p>
+        <h2 id="slide-12-title">QPO: Why the Current Workflow Exists</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Measured evidence">
+        <span class="evidence-label">Measured evidence</span>
+        <h3>Shared comparison frame</h3>
+        <ul>
+          <li>BCIN-8194 and the same frozen Jira, Confluence, GitHub/PR, Figma, wiki, and XF input families.</li>
+          <li>The same source snapshot identity where applicable.</li>
+          <li>A 53-scenario candidate reference, deterministic structural gates, and semantic comparison.</li>
+          <li>Repeated trials for v5 and v6 with time, call, token-source, and artifact evidence.</li>
+        </ul>
+      </section>
+      <section class="evidence-card" data-evidence data-status="Provisional judgment">
+        <span class="evidence-label">Provisional judgment</span>
+        <p>The 53 scenarios are still a <strong>candidate reference</strong>. Until human promotion, official evaluation scores remain <strong>unscored</strong>; leaderboard “quality” values are analyst judgments, not golden-plan truth.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Do not compare arms until the shared frame is explicit. “Same feature” is insufficient if source snapshots, reference status, gates, or cost accounting differ.</p>
+      </aside>
+    </article>
+
+    <article id="consolidated-leaderboard" class="slide" data-slide="13" aria-labelledby="slide-13-title">
+      <header>
+        <p class="kicker">Comparison · provenance stays in the table</p>
+        <h2 id="slide-13-title">Consolidated Leaderboard</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Provisional judgment">
+        <span class="evidence-label">Provisional judgment</span>
+        <table id="qpo-leaderboard">
+          <caption>QPO candidate comparison; quality uses provisional analyst scores against a candidate reference.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Candidate</th>
+              <th scope="col">Coverage / reference</th>
+              <th scope="col">Quality</th>
+              <th scope="col">Calls</th>
+              <th scope="col">Runtime</th>
+              <th scope="col">Estimated tokens</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Production control</th><td>100% reference</td><td>97/100</td><td>20</td><td>1h 59m 25s</td><td>60,049</td><td>Official control</td></tr>
+            <tr><th scope="row">Dynamic template v5</th><td>72.12% median</td><td>85/100</td><td>4</td><td>31m 02.675s</td><td>31,597 median</td><td>Reference candidate</td></tr>
+            <tr><th scope="row">Static S4 v6</th><td>56.60%</td><td>52.94/100</td><td>4 generation + 2 evaluation</td><td>56m 12.656s</td><td>75,009 median</td><td>Simplified candidate</td></tr>
+            <tr><th scope="row">Dynamic ablation v4</th><td>48.98%</td><td>62/100</td><td>2</td><td>7m 20s</td><td>Unmeasured</td><td>Ablation</td></tr>
+            <tr><th scope="row">Template-only</th><td>46.10%</td><td>55/100</td><td>1</td><td>5m 37s</td><td>Unmeasured</td><td>Title gate failed</td></tr>
+          </tbody>
+        </table>
+        <p id="leaderboard-caveat"><strong>Provisional:</strong> the candidate reference is not human-promoted, so official scores are unscored. Incompatible cohort summaries are not silently averaged. “Unmeasured” tokens are unknown, not zero, and S4 includes evaluation calls that other arms omit.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Read across a row, not down one metric. Token records are estimates and are not directly comparable where evaluator calls differ or accounting is absent.</p>
+      </aside>
+    </article>
+
+    <article id="simplification-lessons" class="slide" data-slide="14" aria-labelledby="slide-14-title">
+      <header>
+        <p class="kicker">Ablations · every candidate answers a narrower question</p>
+        <h2 id="slide-14-title">What Each Simplification Taught Us</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Measured evidence">
+        <span class="evidence-label">Measured evidence</span>
+        <h3>Ablation v4</h3>
+        <p>Template-only used one call and finished fastest, but retained 46.10%, covered three coarse layers, and failed the title contract. Dynamic v4 used two calls and retained 48.98%, but still had three coarse layers and no Journey Synthesis Table.</p>
+        <p><code data-result-root>output/qa-plan-orchestrator-ablation-v4</code></p>
+      </section>
+      <section class="evidence-card" data-evidence data-status="Measured evidence">
+        <span class="evidence-label">Measured evidence</span>
+        <h3>Dynamic template v5</h3>
+        <p>Median retention reached 72.12%; all six source families, ten layers, nine coverage-lens dispositions, and Journey Synthesis were reproduced. All four calls were used in all three repeats, so review/refactor was not obsolete.</p>
+        <p><code data-result-root>output/qa-plan-orchestrator-dynamic-template-v5</code></p>
+      </section>
+      <section class="evidence-card" data-evidence data-status="Measured evidence">
+        <span class="evidence-label">Measured evidence</span>
+        <h3>Static streamlined v6</h3>
+        <p>No profile was selected. S4 was the best experimental skeleton at 56.60% median retention; S5 and S6 suffered severe canonical serialization/parser failures. Additional general audit calls did not repair output binding.</p>
+        <p><code data-result-root>output/qa-plan-orchestrator-static-streamlined-v6</code></p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>These experiment roots are mutable run evidence. Use the committed reports in the appendix for durable conclusions and the roots for artifact-level inspection.</p>
+      </aside>
+    </article>
+
+    <article id="v5-reference-candidate" class="slide" data-slide="15" aria-labelledby="slide-15-title">
+      <header>
+        <p class="kicker">Decision · preserve responsibility, simplify mechanics</p>
+        <h2 id="slide-15-title">Why Dynamic Template v5 Is the Reference Candidate</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Provisional judgment">
+        <span class="evidence-label">Provisional judgment</span>
+        <table>
+          <caption>Responsibility disposition from the simplification evidence</caption>
+          <thead><tr><th scope="col">Responsibility</th><th scope="col">Disposition</th><th scope="col">Evidence-led reason</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Six-family intake</th><td>Retain</td><td>Source removal was not tested.</td></tr>
+            <tr><th scope="row">Coverage spine</th><td>Retain</td><td>Exact matrices and low-level contracts remained missing.</td></tr>
+            <tr><th scope="row">Coverage ledger</th><td>Retain; render deterministically</td><td>Generic lenses missed per-value and interaction obligations.</td></tr>
+            <tr><th scope="row">Canonical grouping</th><td>Make deterministic</td><td>Freeform serialization repeatedly failed.</td></tr>
+            <tr><th scope="row">XF audit</th><td>Retain</td><td>An empty frozen reservoir cannot prove the responsibility obsolete.</td></tr>
+            <tr><th scope="row">Review/refactor</th><td>Retain; route conditionally</td><td>V5 used repair in 3/3; no v6 profile passed after repair.</td></tr>
+            <tr><th scope="row">Checkpoint + quality governance</th><td>Retain</td><td>Generated prose is not accountable evidence approval.</td></tr>
+            <tr><th scope="row">Mechanical finalization</th><td>Automate deterministically</td><td>Digests, closure, completeness, and reporting do not need freeform generation.</td></tr>
+          </tbody>
+        </table>
+        <p class="decision-line"><strong>Simplify contracts before deleting responsibilities.</strong></p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>“Reference candidate” means best reduced workflow tested, not production replacement or golden truth. Human promotion and declared exit gates still apply.</p>
+      </aside>
+    </article>
+
+    <article id="per-document-model-comparison" class="slide" data-slide="16" aria-labelledby="slide-16-title">
+      <header>
+        <p class="kicker">Proposed experiment · paired, receipt-bound evidence</p>
+        <h2 id="slide-16-title">Per-Document DeepSeek Pro + Grok 4.6</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Proposed experiment">
+        <span class="evidence-label">Proposed experiment</span>
+        <pre aria-label="Paired per-document experiment">same frozen document + evidence packet
+  ├─ DeepSeek V4 Pro → facts · risks · obligations · citations · unknowns
+  └─ Grok 4.6       → facts · risks · obligations · citations · unknowns
+                              ↓
+                   deterministic diff
+                              ↓
+             human labels for high-impact disagreement
+                              ↓
+              per-document + cross-document evaluation</pre>
+        <p>Each arm preserves an independent model identity, prompt digest, document digest, runtime receipt, cost, latency, and token provenance. Compare obligation recall, citation precision, unsupported-claim rate, disagreement taxonomy, agreement/kappa against humans, intervals, document family, and document length.</p>
+        <p>Current Grok dispatch inherits <code>grok-4.6</code> only when it is the parent model and writes parent-attested runtime receipts. No existing DeepSeek Pro result is presented as evidence here.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>This is a proposal, not a QPO result. Independence means the two arms do not see each other’s answers before the deterministic diff.</p>
+      </aside>
+    </article>
+
+    <article id="deepseek-harness-analogy" class="slide" data-slide="17" aria-labelledby="slide-17-title">
+      <header>
+        <p class="kicker">Analogy · capability composition needs observable state</p>
+        <h2 id="slide-17-title">DeepSeek Harness: The Organizing Analogy</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="External source">
+        <span class="evidence-label">External source</span>
+        <p>The article <a class="source-link" href="https://mp.weixin.qq.com/s/xkC1aenHFNSH2BxyzLDfcA" target="_blank" rel="noopener noreferrer">从0到1带你速通 DeepSeek Harness ↗</a> organizes the system as <strong>Agent = Model + Harness</strong>.</p>
+        <ul>
+          <li>“Everything is a plugin”: tools and capabilities compose around a small Cordis kernel for loading, unloading, and dependency management.</li>
+          <li>Temporal composability concerns undoing a removed plugin’s effects; spatial composability concerns resolving dependencies as plugins change.</li>
+          <li>Sessions are append-only event logs from which model-visible history is derived.</li>
+          <li>Standard, PTC, Minimal, and Creation modes expose different harness compositions.</li>
+        </ul>
+        <p>The analogy is not an equivalence. QPO shares concerns around explicit capability contracts, runtime identity, trace evidence, and auditable event history. Product judgments remain the article author’s perspective; volatile pricing claims are intentionally omitted.</p>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>Use the article as an organizing analogy for modularity and event history. Do not imply that its architecture or product claims have been independently validated by the QPO experiments.</p>
+      </aside>
+    </article>
+
+    <article id="practical-team-workflow" class="slide" data-slide="18" aria-labelledby="slide-18-title">
+      <header>
+        <p class="kicker">Operating model · one loop, explicit owners</p>
+        <h2 id="slide-18-title">A Practical Team Workflow</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <ol class="team-workflow">
+          <li><strong>Operator:</strong> select a run and verify trace completeness.</li>
+          <li><strong>Domain expert:</strong> record observations and approve the failure taxonomy.</li>
+          <li><strong>Evaluator owner:</strong> encode deterministic gates or calibrate a focused judge.</li>
+          <li><strong>Experiment owner:</strong> freeze inputs, run paired candidates, and preserve receipts.</li>
+          <li><strong>Reviewer:</strong> promote golden evidence and approve workflow decisions.</li>
+        </ol>
+        <p class="equation"><strong>Reliable agent = Model + Harness + Evaluation + Human governance</strong></p>
+        <dl class="equation-map">
+          <div><dt>Model</dt><dd>DeepSeek V4 Pro, Grok 4.6, or the runtime-selected model.</dd></div>
+          <div><dt>Harness</dt><dd>Skills, tools, subagents, workflow, state, and receipts.</dd></div>
+          <div><dt>Evaluation</dt><dd>Frozen cases, deterministic gates, calibrated judges, kappa, and intervals.</dd></div>
+          <div><dt>Human governance</dt><dd>Golden promotion, review decisions, checkpoints, and accountable sign-off.</dd></div>
+        </dl>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>The expanded equation is the close: model capability is only one term. Ask which owner and artifact would catch a plausible failure before it reaches a workflow decision.</p>
+      </aside>
+    </article>
+
+    <article id="takeaways" class="slide" data-slide="19" aria-labelledby="slide-19-title">
+      <header>
+        <p class="kicker">Close · decisions and next actions</p>
+        <h2 id="slide-19-title">Takeaways and Discussion</h2>
+      </header>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <ol>
+          <li>Human-review and promote QPO reference obligations before calling scores official.</li>
+          <li>Add confidence intervals and Cohen’s kappa to cohort reporting while retaining raw agreement and the confusion matrix.</li>
+          <li>Run the paired per-document DeepSeek V4 Pro/Grok 4.6 experiment.</li>
+          <li>Maintain one consolidated, provenance-aware leaderboard.</li>
+          <li>Keep current QPO responsibilities until a replacement passes retention, structure, stability, audit closure, and human approval.</li>
+        </ol>
+      </section>
+      <section class="evidence-card reference-panel" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <h3>Sources at hand</h3>
+        <ul>
+          <li><a href="http://127.0.0.1:4317/" target="_blank" rel="noopener noreferrer">Run Trace ↗</a></li>
+          <li><a href="http://127.0.0.1:4319/" target="_blank" rel="noopener noreferrer">Knowledge Ops Console ↗</a></li>
+          <li><a href="https://hamel.dev/blog/posts/evals-faq/" target="_blank" rel="noopener noreferrer">LLM Evals FAQ ↗</a></li>
+          <li><a href="https://hamel.dev/blog/posts/llm-judge/" target="_blank" rel="noopener noreferrer">Using LLM-as-a-Judge ↗</a></li>
+          <li><a href="https://mp.weixin.qq.com/s/xkC1aenHFNSH2BxyzLDfcA" target="_blank" rel="noopener noreferrer">DeepSeek Harness article ↗</a></li>
+          <li><code>output/qa-plan-orchestrator-static-streamlined-v6</code></li>
+          <li><code>output/qa-plan-orchestrator-ablation-v4</code></li>
+          <li><code>output/qa-plan-orchestrator-dynamic-template-v5</code></li>
+        </ul>
+      </section>
+      <aside class="speaker-notes" role="note" aria-label="Presenter notes" hidden>
+        <p>End on the decision standard, then invite questions. Use the appendix for derivation, demo, or provenance questions rather than reopening every slide.</p>
+      </aside>
+    </article>
+
+    <section id="appendix-statistics" class="appendix" data-appendix aria-labelledby="appendix-statistics-title">
+      <p class="kicker">Appendix A · derived reliability</p>
+      <h2 id="appendix-statistics-title">Statistics Derivation</h2>
+      <section class="evidence-card" data-evidence data-status="Derived statistic">
+        <span class="evidence-label">Derived statistic</span>
+        <h3>Methods and exact source</h3>
+        <p><strong>Source:</strong> <code>output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json</code></p>
+        <ul>
+          <li>Observed agreement: equal paired labels divided by 53, yielding 43/53 = 81.13%.</li>
+          <li>Wilson 95% agreement interval: approximately 68.64%–89.41%.</li>
+          <li>Unweighted four-class Cohen’s kappa: <code>κ = (pₒ − pₑ) / (1 − pₑ)</code> ≈ 0.713.</li>
+          <li>Paired-row bootstrap: 20,000 deterministic resamples, LCG seed <code>0x12345678</code>, percentile endpoints <code>floor(p × (B − 1))</code>, yielding approximately 0.549–0.858.</li>
+        </ul>
+        <p>The confusion matrix counts expected versus observed labels. TPR and TNR should accompany aggregates when pass/fail risk is asymmetric. All values here are derived presentation statistics, not official harness metrics.</p>
+      </section>
+    </section>
+
+    <section id="appendix-run-trace" class="appendix" data-appendix aria-labelledby="appendix-run-trace-title">
+      <p class="kicker">Appendix B · local console checklist</p>
+      <h2 id="appendix-run-trace-title">Run Trace Demonstration Checklist</h2>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <p><a href="http://127.0.0.1:4317/" target="_blank" rel="noopener noreferrer">Open Run Trace ↗</a></p>
+        <ol>
+          <li><strong>L0:</strong> choose BCIN-8194; filter v4, v5, or v6 and confirm run status.</li>
+          <li><strong>L1:</strong> find retries, failed gates, stage duration, and transition order.</li>
+          <li><strong>L2:</strong> verify call count, tokens and their source, prompt digest, model identity, runtime receipt, gate result, and annotations.</li>
+          <li><strong>L3:</strong> open the exact artifact; compare the viewer path with the claim being discussed.</li>
+        </ol>
+        <p>Do not treat annotations as run mutation. Confirm the console remains an inspection surface.</p>
+      </section>
+    </section>
+
+    <section id="appendix-knowledge-ops" class="appendix" data-appendix aria-labelledby="appendix-knowledge-ops-title">
+      <p class="kicker">Appendix C · governance checklist</p>
+      <h2 id="appendix-knowledge-ops-title">Knowledge Ops Demonstration Checklist</h2>
+      <section class="evidence-card" data-evidence data-status="Operational guidance">
+        <span class="evidence-label">Operational guidance</span>
+        <p><a href="http://127.0.0.1:4319/" target="_blank" rel="noopener noreferrer">Open Knowledge Ops Console ↗</a></p>
+        <ol>
+          <li><strong>Inventory:</strong> source, owner, status, and freshness.</li>
+          <li><strong>Review Center:</strong> requested change, reviewer, and accountable disposition.</li>
+          <li><strong>Evaluations:</strong> exact query, expected result, dataset, cutoff, and objective gate.</li>
+          <li><strong>Golden Plans:</strong> candidate versus human-approved reference.</li>
+          <li><strong>Retrieval Lab:</strong> retrieved evidence, misses, and ranking behavior.</li>
+        </ol>
+      </section>
+    </section>
+
+    <section id="appendix-evidence-map" class="appendix" data-appendix aria-labelledby="appendix-evidence-map-title">
+      <p class="kicker">Appendix D · provenance and references</p>
+      <h2 id="appendix-evidence-map-title">Experiment Evidence Map</h2>
+      <section class="evidence-card" data-evidence data-status="Measured evidence">
+        <span class="evidence-label">Measured evidence</span>
+        <h3>Committed analyses</h3>
+        <ul>
+          <li><code>docs/superpowers/plans/evidence/qpo-ablation-v4/initial-analysis.md</code></li>
+          <li><code>docs/superpowers/plans/evidence/qpo-dynamic-template-v5/final-report.md</code></li>
+          <li><code>docs/superpowers/plans/evidence/qpo-static-streamlined-v6/final-report.md</code></li>
+          <li><code>docs/superpowers/plans/evidence/qpo-static-streamlined-v6/cohort-summary.json</code></li>
+        </ul>
+        <h3>Mutable experiment roots</h3>
+        <ul>
+          <li><code data-result-root>output/qa-plan-orchestrator-ablation-v4</code></li>
+          <li><code data-result-root>output/qa-plan-orchestrator-dynamic-template-v5</code></li>
+          <li><code data-result-root>output/qa-plan-orchestrator-static-streamlined-v6</code></li>
+        </ul>
+      </section>
+      <section class="evidence-card" data-evidence data-status="External source">
+        <span class="evidence-label">External source</span>
+        <h3>External and local references</h3>
+        <ul>
+          <li><a href="http://127.0.0.1:4317/" target="_blank" rel="noopener noreferrer">Run Trace — http://127.0.0.1:4317/ ↗</a></li>
+          <li><a href="http://127.0.0.1:4319/" target="_blank" rel="noopener noreferrer">Knowledge Ops — http://127.0.0.1:4319/ ↗</a></li>
+          <li><a href="https://hamel.dev/blog/posts/evals-faq/" target="_blank" rel="noopener noreferrer">Hamel Husain and Shreya Shankar, LLM Evals FAQ ↗</a></li>
+          <li><a href="https://hamel.dev/blog/posts/llm-judge/" target="_blank" rel="noopener noreferrer">Hamel Husain, Using LLM-as-a-Judge For Evaluation ↗</a></li>
+          <li><a href="https://mp.weixin.qq.com/s/xkC1aenHFNSH2BxyzLDfcA" target="_blank" rel="noopener noreferrer">数字生命卡兹克, 从0到1带你速通 DeepSeek Harness ↗</a></li>
+        </ul>
+      </section>
+    </section>
+  </main>
+
+  <nav class="deck-controls" aria-label="Presentation controls" hidden>
+    <button class="deck-controls__step" type="button" data-deck-action="PREVIOUS" aria-label="Previous slide">Previous</button>
+    <span data-slide-counter aria-live="polite" aria-atomic="true">1 / 19</span>
+    <progress data-deck-progress aria-label="Slide progress" max="19" value="1">1 of 19</progress>
+    <button class="deck-controls__step" type="button" data-deck-action="NEXT" aria-label="Next slide">Next</button>
+    <button class="deck-controls__utility" type="button" data-deck-action="TOGGLE_OVERVIEW" aria-controls="slide-overview" aria-expanded="false">Overview</button>
+    <button class="deck-controls__utility" type="button" data-deck-action="TOGGLE_NOTES" aria-pressed="false">Notes</button>
+    <button class="deck-controls__utility" type="button" data-deck-help aria-haspopup="dialog" aria-controls="keyboard-help">Keyboard help</button>
+  </nav>
+
+  <nav id="slide-overview" aria-label="Slide overview" hidden></nav>
+
+  <dialog id="keyboard-help" aria-labelledby="keyboard-help-title">
+    <h2 id="keyboard-help-title">Keyboard help</h2>
+    <p>Use Arrow keys, Page Up/Page Down, or Space to move. Use Home and End for the first and last slides. Press O for overview. Escape closes overview, notes, and help.</p>
+    <button type="button" data-deck-help-close>Close help</button>
+  </dialog>
+
+  <script type="module" src="src/deck.js"></script>
+</body>
+</html>
