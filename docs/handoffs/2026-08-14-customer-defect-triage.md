@@ -8,26 +8,27 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-customer-defect-triage-acceleration.md) on 2026-08-12.
 
-On resume: read this handoff first. Stage 6 is closed and fast-forwarded. Start Stage 7 from integration tip after this handoff. Entry gate is `require-gate --stage 6`.
+On resume: read this handoff first. Stage 7 is in progress on `codex/customer-defect-triage-s7`. Entry gate already passed. Three implementation lanes are in flight from predeclare `c1f017ba`.
 
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md`
 - Just closed: **Stage 6 — Unauthenticated table-first service, Jira commands, and delivery** (PR #717, fast-forwarded into `codex/customer-defect-triage` as `d3e33252`)
-- Next: **Stage 7 — Hourly orchestration, completeness, retention, and real cutover**
+- In progress: **Stage 7 — Hourly orchestration, completeness, retention, and real cutover**
   - Milestone: "Jenkins launches an idempotent outer-orchestrated `run-once` every hour while launchd independently supervises `serve`; incomplete/redacted candidates never publish or notify; exact retention holds apply; and immutable real shadow, canary, exercised rollback, and cutover evidence receive four separate approvals on one exact promoted cohort."
 - Remaining after that: final integration→base PR (open, do not merge).
-- Integration branch: `codex/customer-defect-triage` (worktree kept at `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`)
-- Lane worktrees (keep until integrator no longer needs them):
-  - `qa-skills-s6-a` / `codex/customer-defect-triage-s6-a` (Task 6.2, merged)
-  - `qa-skills-s6-b` / `codex/customer-defect-triage-s6-b` (Tasks 6.3–6.4, merged)
-  - `qa-skills-s6-c` / `codex/customer-defect-triage-s6-c` (Task 6.5, merged)
+- Integration branch: `codex/customer-defect-triage` (worktree kept at `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`, currently checked out as `codex/customer-defect-triage-s7`)
+- Lane worktrees:
+  - `qa-skills-s7-a` / `codex/customer-defect-triage-s7-a` (Task 7.1, then 7.2)
+  - `qa-skills-s7-b` / `codex/customer-defect-triage-s7-b` (Task 7.3)
+  - `qa-skills-s7-c` / `codex/customer-defect-triage-s7-c` (Task 7.4)
+  - Stage 6 lane worktrees still exist and can be removed after integrator no longer needs them.
 
 ## Branch + PR
 
-- Integration: `origin/codex/customer-defect-triage` at `d3e33252`.
+- Integration: `origin/codex/customer-defect-triage` at `9d4a8667`.
 - Stage 6: PR #717 https://github.com/xuyin_mstr/qa-skills/pull/717 — MERGED (fast-forward, not squash).
-- Stage 7: branch `codex/customer-defect-triage-s7` not created yet.
+- Stage 7: `codex/customer-defect-triage-s7` at `c1f017ba` (predeclare). No PR yet.
 
 ## Environment & ports
 
@@ -49,10 +50,18 @@ On resume: read this handoff first. Stage 6 is closed and fast-forwarded. Start 
 - [x] E1 confirmed. `docs/handoffs/evidence/s6/E1/browser-command-delivery-review.md` and 11 PNGs in `docs/handoffs/evidence/s6/E1/captures/`.
 - [x] E2 confirmed. `docs/handoffs/evidence/s6/E2/operator-directory.json` — approved by `xuyin`, 12 enabled IDs.
 - [x] PR #717 fast-forwarded into `codex/customer-defect-triage` at `d3e33252`.
+- [x] Stage 7 branch created. First `require-gate --stage 6` failed `DIRTY_BOUND_PATH` on leftover Playwright files; moved to `/tmp/cdt-s7-untracked-s6-playwright-20260814T203708`.
+- [x] `require-gate --stage 6` exit 0 after 613s on clean `9d4a8667`. Candidate `f21b36dd`, seal `8b067886ee3aa94864cf50c5af778b406c426ba51e9dd1c1998ca2f9208ab359`, next contract Stage 7 A1–A5/E1.
+- [x] Integrator predeclare `c1f017ba` — Stage 7 command names + empty handler modules.
+- [ ] Lane A Task 7.1 hourly `run-once` / Jenkins / launchd (in flight).
+- [ ] Lane B Task 7.3 retention (in flight).
+- [ ] Lane C Task 7.4 rollout verifier (in flight).
+- [ ] Lane A Task 7.2 completeness/publication after 7.1.
+- [ ] Integrate A/B/C, then Task 7.5 real shadow → canary → rollback → cutover with four approvals.
 
 ## Remaining (ordered)
 
-- [ ] Stage 7 on `codex/customer-defect-triage-s7`: hourly `run-once`, launchd `serve`, completeness/publication gates, retention, real shadow/canary/rollback/cutover with four separate approvals.
+- [ ] Finish Tasks 7.1–7.4 on the three lane worktrees, then Task 7.5 real rollout.
 - [ ] After Stage 7 closes: open the final integration→base PR. Do not merge it.
 - [ ] P5/P2 plan-hash amendment still open: Stage 5 contract file is `2fed4241…`; plan still expects `63d5aa41…`. Do not revert the Stage 5 contract.
 
@@ -76,13 +85,16 @@ On resume: read this handoff first. Stage 6 is closed and fast-forwarded. Start 
 - Gate evidence files must be mode `0400`; A5 repository Playwright files must stay mode `0644`.
 - `serve` starts a real listener. Do not invoke it from `cli.test.mjs`.
 - Production output only under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/`.
-- Stage 7 entry is `require-gate --stage 6`. The capsule candidate is `f21b36dd`; first-parent descendants (including `d3e33252`) are accepted.
+- Stage 7 entry is `require-gate --stage 6`. The capsule candidate is `f21b36dd`; first-parent descendants (including `d3e33252` and `9d4a8667`) are accepted.
 - The final integration→base PR is opened, never merged by this skill.
+- Installed authority verifier does not yet accept `authorityKind: "jenkins"`. Expect `JENKINS_AUTHORITY_INVALID` on Stage 7 write-gate until a separately approved privileged rebuild, same pattern as Stage 6 browser authority.
+- Production `runtime/version-bundles/promoted.json` does not exist yet; Task 7.5 capture commands require it.
 
 ## Next command to run
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-git checkout -B codex/customer-defect-triage-s7
-node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 6
+git branch --show-current   # expect codex/customer-defect-triage-s7
+# If lanes finished: inspect qa-skills-s7-{a,b,c} commits, merge A then B then C, then start Task 7.2 on lane A.
+# If lanes still running: do not implement on the integrator; wait for task-7.{1,3,4}-report.md under .superpowers/sdd/2026-08-09-customer-defect-triage-implementation/
 ```
