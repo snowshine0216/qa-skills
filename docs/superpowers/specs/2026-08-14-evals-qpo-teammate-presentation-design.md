@@ -344,7 +344,16 @@ The presentation is a dependency-free static artifact with focused files:
 ```text
 docs/presentations/evals-qpo-teammate/
 ├── index.html              # semantic stage shell and accessible controls
-├── styles.css              # visual system, layout, motion, and responsive behavior
+├── styles.css              # small local-import entry point
+├── styles/
+│   ├── tokens.css          # fonts, palette, and shared custom properties
+│   ├── base.css            # reset, typography, links, and focus treatment
+│   ├── layout.css          # stage, rails, slide grid, and shell geometry
+│   ├── components.css      # evidence, metrics, tables, callouts, and notes
+│   ├── diagrams.css        # flows, traces, schematics, and comparison visuals
+│   ├── overlays.css        # overview, dialogs, and presenter controls
+│   ├── responsive.css      # mobile reading and reduced-motion behavior
+│   └── print.css           # landscape one-slide-per-page output
 ├── src/
 │   ├── content.js          # immutable slide registry, source, and evidence data
 │   ├── deck.js             # navigation, overview, notes, and URL state
@@ -358,6 +367,8 @@ docs/presentations/evals-qpo-teammate/
 ```
 
 No substantial CSS or JavaScript is embedded in `index.html`. The presentation does not depend on a CDN, framework, build system, or external font request.
+
+Each CSS module stays within the repository's 200-line module gate. On mobile, JavaScript and CSS cooperate: all slides are visible and exposed to the accessibility tree, while returning to desktop restores the single-active-slide state.
 
 ## Data and claim boundaries
 

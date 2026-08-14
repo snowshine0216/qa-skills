@@ -74,6 +74,15 @@ The QPO evidence comes from the three output roots above plus repository evidenc
 docs/presentations/evals-qpo-teammate/
 ├── index.html
 ├── styles.css
+├── styles/
+│   ├── tokens.css
+│   ├── base.css
+│   ├── layout.css
+│   ├── components.css
+│   ├── diagrams.css
+│   ├── overlays.css
+│   ├── responsive.css
+│   └── print.css
 ├── src/
 │   ├── content.js
 │   ├── deck.js
@@ -346,8 +355,18 @@ git commit -m "feat: add accessible presentation navigation"
 **Files:**
 
 - Create: `docs/presentations/evals-qpo-teammate/styles.css`
+- Create: `docs/presentations/evals-qpo-teammate/styles/tokens.css`
+- Create: `docs/presentations/evals-qpo-teammate/styles/base.css`
+- Create: `docs/presentations/evals-qpo-teammate/styles/layout.css`
+- Create: `docs/presentations/evals-qpo-teammate/styles/components.css`
+- Create: `docs/presentations/evals-qpo-teammate/styles/diagrams.css`
+- Create: `docs/presentations/evals-qpo-teammate/styles/overlays.css`
+- Create: `docs/presentations/evals-qpo-teammate/styles/responsive.css`
+- Create: `docs/presentations/evals-qpo-teammate/styles/print.css`
 - Modify: `docs/presentations/evals-qpo-teammate/index.html`
 - Modify: `docs/presentations/evals-qpo-teammate/test/content.test.mjs`
+- Modify: `docs/presentations/evals-qpo-teammate/src/deck.js`
+- Modify: `docs/presentations/evals-qpo-teammate/test/deck.test.mjs`
 - Reuse: `tools/knowledge-dashboard/static/assets/fonts/*.woff2`
 
 ### Step 1: Extend the failing structural tests
@@ -360,6 +379,8 @@ Assert that:
 - every decorative SVG has `aria-hidden="true"`
 - all meaningful SVGs have an accessible title or text alternative
 - status is never conveyed by color alone
+- the default desktop CSS leaves the complete no-JavaScript document readable
+- mobile reading mode removes `hidden` and `aria-hidden` from every slide after JavaScript initializes, and returning to desktop restores one active slide
 
 ### Step 2: Implement the visual tokens and components
 
@@ -382,12 +403,15 @@ Reference Bricolage Grotesque and Source Code Pro from `../../../tools/knowledge
 - callouts, checklists, and speaker notes
 - overview grid and keyboard dialog
 
+Keep `styles.css` as a small local-import entry point. Split the visual system across the focused files under `styles/`; every CSS file must remain at or below 200 lines.
+
 Keep the page bright and editorial: large type, fine rules, visible evidence labels, restrained blue/orange accents, no gradients, no fake browser chrome, and no generic card wall.
 
 ### Step 3: Add responsive, motion, and print behavior
 
 - Desktop: centered 16:9 stage with no vertical clipping at 1440×900.
 - Mobile `<=760px`: switch to a continuous reading document, keep all links usable, hide nonessential deck chrome, and avoid horizontal overflow at 390×844.
+- Mobile accessibility: listen for breakpoint changes in `initDeck()`, expose all visible slides to the accessibility tree in reading mode, restore the desktop active-slide state when leaving it, and remove the media listener during cleanup.
 - Reduced motion: remove nonessential transitions.
 - Print: one slide per landscape page, full URLs visible in references, controls and notes excluded.
 - Keyboard focus: high-contrast `:focus-visible` ring on every interactive control.
@@ -396,10 +420,15 @@ Keep the page bright and editorial: large type, fine rules, visible evidence lab
 
 ```bash
 npx vitest run docs/presentations/evals-qpo-teammate/test/content.test.mjs
+npx vitest run docs/presentations/evals-qpo-teammate/test/deck.test.mjs
+find docs/presentations/evals-qpo-teammate -name '*.css' -print0 | xargs -0 wc -l
 git diff --check
 git add docs/presentations/evals-qpo-teammate/index.html \
   docs/presentations/evals-qpo-teammate/styles.css \
-  docs/presentations/evals-qpo-teammate/test/content.test.mjs
+  docs/presentations/evals-qpo-teammate/styles \
+  docs/presentations/evals-qpo-teammate/src/deck.js \
+  docs/presentations/evals-qpo-teammate/test/content.test.mjs \
+  docs/presentations/evals-qpo-teammate/test/deck.test.mjs
 git commit -m "style: add white lab-notebook presentation theme"
 ```
 
