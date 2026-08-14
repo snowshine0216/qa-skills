@@ -16,9 +16,19 @@ export const countMissedHourlyTriggers = (expected, actual) => {
   return (expected ?? []).filter((tick) => !seen.has(tick)).length
 }
 
-export const shanghaiHour = (iso) => {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: SHANGHAI_TZ, hour: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date(iso))
-  return Number(parts.find((part) => part.type === 'hour')?.value)
+const shanghaiParts = (iso, options) => new Intl.DateTimeFormat('en-GB', {
+  timeZone: SHANGHAI_TZ, ...options,
+}).formatToParts(new Date(iso))
+
+const partValue = (parts, type) => parts.find((part) => part.type === type)?.value
+
+export const shanghaiHour = (iso) => Number(partValue(shanghaiParts(iso, {
+  hour: '2-digit', hourCycle: 'h23',
+}), 'hour'))
+
+export const hourlyRunId = (iso) => {
+  const parts = shanghaiParts(iso, {
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+  })
+  return `run-${partValue(parts, 'year')}-${partValue(parts, 'month')}-${partValue(parts, 'day')}T${partValue(parts, 'hour')}`
 }

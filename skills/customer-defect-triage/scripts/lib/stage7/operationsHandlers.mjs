@@ -1,5 +1,6 @@
 import { optionValue } from '../cli-options.mjs'
 import { bindCompletenessRuntime, runVerifyCompletenessOrder } from '../completeness/index.mjs'
+import { hourlyRunId } from '../operations/schedule.mjs'
 import { runOnce } from '../operations/run-once.mjs'
 import { resumeRun } from '../operations/run-resume.mjs'
 import { runVerifyOperations } from '../operations/verify-operations.mjs'
@@ -29,13 +30,14 @@ const defaultBundle = (runtime) => createVersionBundle({
 
 const runInput = (args, runtime) => {
   const options = required(args, ['--output-dir'], 'run-once requires --output-dir <dir>')
-  const runId = optionValue(args, '--run-id') ?? 'run-once'
+  const now = runtime.now?.() ?? new Date().toISOString()
+  const runId = optionValue(args, '--run-id') ?? hourlyRunId(now)
   return {
     outputDir: options['--output-dir'],
     runId,
     ownerId: 'run-once',
     pid: process.pid,
-    now: runtime.now?.() ?? new Date().toISOString(),
+    now,
     versionBundle: defaultBundle(runtime),
     projects: [...EXACT_SOURCE_PROJECTS],
     fingerprints: [sha256(runId)],

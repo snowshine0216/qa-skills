@@ -80,4 +80,22 @@ describe('run-once CLI', () => {
     expect(resumed.exitCode).toBe(0)
     expect(resumed.stdout).toMatch(/complete|report\.json/)
   })
+
+  it('starts a new run for a later Shanghai hour when --run-id is omitted', async () => {
+    const outputDir = await tempOutput('hourly')
+    const hour16 = '2026-08-14T08:00:00.000Z'
+    const hour17 = '2026-08-14T09:00:00.000Z'
+    const runHour = (now) => stage7OperationsHandlers(fakeRuntime({ now: () => now }))['run-once']([
+      '--output-dir', outputDir,
+    ])
+    const reportFrom = (dispatched) => dispatched.stdout.trim().split('\n')[1]
+    const first = await runHour(hour16)
+    const sameHour = await runHour(hour16)
+    const laterHour = await runHour(hour17)
+    expect(first.exitCode).toBe(0)
+    expect(reportFrom(first)).toContain('run-2026-08-14T16')
+    expect(reportFrom(sameHour)).toBe(reportFrom(first))
+    expect(reportFrom(laterHour)).toContain('run-2026-08-14T17')
+    expect(reportFrom(laterHour)).not.toBe(reportFrom(first))
+  })
 })

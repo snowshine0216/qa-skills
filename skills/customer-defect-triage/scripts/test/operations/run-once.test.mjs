@@ -90,6 +90,24 @@ describe('runOnce', () => {
     expect(state.deliveryCursor.watermark).toBe('del-0')
   })
 
+  it('resumes a stored complete that has no report and still holds the lease', async () => {
+    const outputDir = await tempOutput('last-crash')
+    const input = baseInput(outputDir)
+    const lastPhase = PHASE_ORDER[PHASE_ORDER.length - 1]
+    await expect(runOnce(input, fakeRuntime({ crashAfterPhase: lastPhase })))
+      .rejects.toThrow(/crash/i)
+    const crashed = await readJson(join(outputDir, 'runs', input.runId, 'state.json'))
+    const held = await readRunLease(outputDir, fsDeps())
+    expect(crashed.status).toBe('complete')
+    expect(crashed.runReportPath).toBeNull()
+    expect(held.released).toBe(false)
+    expect(held.ownerId).toBe('run-once')
+    expect(held.pid).toBe(11)
+    const result = await runOnce(input, fakeRuntime())
+    expect(result).toEqual({ status: 'complete', runReportPath: reportPath(outputDir, input.runId) })
+    expect((await readRunLease(outputDir, fsDeps())).released).toBe(true)
+  })
+
   it('does not steal a projection lease held by a live owner', async () => {
     const outputDir = await tempOutput('proj')
     await acquireProjectionLease({

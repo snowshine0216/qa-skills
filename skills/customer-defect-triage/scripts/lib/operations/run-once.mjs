@@ -2,7 +2,7 @@ import { withFsDeps } from '../journal/io.mjs'
 import { validateVersionBundle } from '../version-bundle.mjs'
 import { finalizeComplete, runPhases } from './machine.mjs'
 import { createPhaseManifest } from './phase-manifest.mjs'
-import { acquireRunLease } from './run-lease.mjs'
+import { acquireRunLease, readRunLease } from './run-lease.mjs'
 import { createState, loadState } from './store.mjs'
 
 const stopResult = (state) => ({
@@ -12,12 +12,18 @@ const stopResult = (state) => ({
 const shouldReturnStop = (existing, input) =>
   existing?.status === 'awaiting_outer_orchestrator' && !input.resuming && !input.result
 
+const isTerminalComplete = async (existing, outputDir, deps) => {
+  if (existing?.status !== 'complete' || !existing.runReportPath) return false
+  const lease = await readRunLease(outputDir, deps)
+  return lease?.released === true
+}
+
 export const runOnce = async (input, runtime = {}) => {
   validateVersionBundle(input.versionBundle)
   const io = withFsDeps({ now: () => input.now, ...runtime })
   const existing = await loadState(input.outputDir, input.runId, io)
   if (shouldReturnStop(existing, input)) return stopResult(existing)
-  if (existing?.status === 'complete') {
+  if (await isTerminalComplete(existing, input.outputDir, io)) {
     return { status: 'complete', runReportPath: existing.runReportPath }
   }
   const lease = await acquireRunLease({
