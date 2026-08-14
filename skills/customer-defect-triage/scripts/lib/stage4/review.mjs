@@ -1,7 +1,16 @@
 import { dirname, join } from 'node:path'
 import { required } from './options.mjs'
 import { rejectFixturePaths } from './paths.mjs'
-import { loadJson, loadJsonl, writeMarkdown } from './persist.mjs'
+import { hashFile, loadJson, loadJsonl, writeMarkdown } from './persist.mjs'
+
+const GROUND_INPUTS = [
+  '--corpus-manifest', '--processor-ledger', '--roster-approval',
+  '--adjudication-manifest', '--frozen-evaluation-manifest',
+]
+const EVAL_HASH_KEYS = [
+  'corpusManifestSha256', 'processorLedgerSha256', 'rosterApprovalSha256',
+  'adjudicationManifestSha256', 'frozenEvaluationManifestSha256',
+]
 
 const loadMeasurements = async (runtime, adjudicationPath) => {
   try {
@@ -29,25 +38,28 @@ const frozenLines = (frozen) => [
   `- reviewers: ${(frozen.reviewers ?? []).join(', ')}`,
 ]
 
+const bindingSection = (hashes) => section('Bindings', hashes.filter(Boolean).map((hex) => `- ${hex}`))
+
 export const runGroundTruthReview = async (args, runtime) => {
   const options = required(args, [
-    '--corpus-manifest', '--processor-ledger', '--roster-approval',
-    '--adjudication-manifest', '--frozen-evaluation-manifest', '--approved-by', '--output-dir',
+    ...GROUND_INPUTS, '--approved-by', '--output-dir',
   ], 'review-owner-ground-truth requires corpus, ledger, roster, adjudication, frozen manifest, --approved-by, and --output-dir')
-  rejectFixturePaths([
-    options['--corpus-manifest'], options['--processor-ledger'], options['--roster-approval'],
-    options['--adjudication-manifest'], options['--frozen-evaluation-manifest'],
-  ])
-  const [corpus, ledger, roster, adjudication, frozen] = await Promise.all([
+  rejectFixturePaths(GROUND_INPUTS.map((key) => options[key]))
+  const [corpus, ledger, roster, , frozen, hashes] = await Promise.all([
     loadJson(runtime, options['--corpus-manifest'], 'Corpus manifest'),
     loadJsonl(runtime, options['--processor-ledger'], 'Processor ledger'),
     loadJson(runtime, options['--roster-approval'], 'Roster approval'),
     loadJson(runtime, options['--adjudication-manifest'], 'Adjudication manifest'),
     loadJson(runtime, options['--frozen-evaluation-manifest'], 'Frozen evaluation'),
+    Promise.all(GROUND_INPUTS.map((key) => hashFile(runtime, options[key]))),
   ])
   const commit = runtime.currentCommit()
   const tree = runtime.currentTree()
-  const shared = [...section('Approved roster', rosterLines(roster)), ...section('Frozen evaluation', frozenLines(frozen))]
+  const shared = [
+    ...section('Approved roster', rosterLines(roster)),
+    ...section('Frozen evaluation', frozenLines(frozen)),
+    ...bindingSection(hashes),
+  ]
   const ground = [
     ...header('# Owner Ground Truth Review', commit, tree), ...shared,
     ...section('Corpus', [
@@ -89,6 +101,7 @@ export const runProposalReview = async (args, runtime) => {
       `- crossCohortPoolCount: ${evaluation.crossCohortPoolCount ?? metrics.crossCohortPoolCount ?? 0}`,
       `- cohorts: ${(metrics.cohorts ?? evaluation.cohorts ?? []).length}`,
     ]),
+    ...bindingSection(EVAL_HASH_KEYS.map((key) => evaluation[key])),
   ].join('\n')
   const path = join(options['--output-dir'], 'proposal-evaluation.md')
   await writeMarkdown(path, markdown)

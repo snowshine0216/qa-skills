@@ -159,10 +159,9 @@ const validGroundProfile = (bytes, commit, tree, index, deps) => {
   const title = index ? "# Processing Evidence Review" : "# Owner Ground Truth Review";
   if (index < 2) return deps.namedReview(bytes, commit, tree, title, ["## Approved roster", "## Frozen evaluation"]);
   const rows = index === 3 ? bytes.trim().split("\n").map(deps.parse) : [deps.parse(bytes)];
-  const schemas = "owner-corpus-manifest pre-roster-processor-evidence final-eligible-roster-approval ".concat(
-    "owner-adjudication-manifest frozen-owner-evaluation-manifest").split(" ");
+  const ledger = "customer-defect-triage/comment-processor-ledger/v1";
   return rows.length > 0 && rows.every((value) => Boolean(value) && deps.safe(value) && deps.candidate(value, commit, tree)
-    && value.schemaVersion === `customer-defect-triage/${schemas[index - 2]}/v1`);
+    && (index !== 3 || value.schemaVersion === ledger));
 };
 export const validateStage4Profile = (profile, bytes, commit, tree, index, deps) => {
   if (profile === "stage4-owner-evaluation") return validOwnerProfile(bytes, commit, tree, index, deps);

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { createCommandRegistry, dispatchCommand } from '../../lib/command-registry.mjs'
 import { runCli } from '../../cli.mjs'
+import { sha256 } from '../../lib/sha256.mjs'
 import {
   AS_OF, BUDGET_FIXTURE, PROJECTS, ROSTER_POLICY, TEST_FIXTURE_JSON, UNIVERSE,
   oid, runtime, tree, writeHistory, writeJson, writeProposalDataset, writeSourceManifest,
@@ -419,6 +420,9 @@ describe('stage4 runtime commands', () => {
     ], runtime)
     const ground = await readFile(join(e1Dir, 'ground-truth-review.md'), 'utf8')
     const processing = await readFile(join(e1Dir, 'processing-review.md'), 'utf8')
+    const seedHashes = await Promise.all([
+      paths.corpus, paths.ledger, paths.roster, paths.adjudication, paths.frozen,
+    ].map(async (path) => sha256(await readFile(path))))
     expect(e1.exitCode).toBe(0)
     expect(ground).toContain('# Owner Ground Truth Review')
     expect(processing).toContain('# Processing Evidence Review')
@@ -428,17 +432,17 @@ describe('stage4 runtime commands', () => {
       expect(markdown).toContain(`candidateCommit: ${oid}`)
       expect(markdown).toContain(`candidateTree: ${tree}`)
       expect(markdown).toMatch(/status:\s*green\b/)
+      for (const hex of seedHashes) expect(markdown).toContain(hex)
     }
-    const dataset = await writeProposalDataset(dir)
     const a3 = join(dir, 'A3')
     await runCli([
-      'evaluate-proposals', '--dataset-manifest', dataset,
+      'evaluate-proposals', '--dataset-manifest', paths.frozen,
       '--threshold', '0.90', '--minimum-lower-bound', '0.85', '--output-dir', a3,
     ], runtime)
     const a4 = join(dir, 'A4')
     await runCli([
       'reconcile-proposal-metrics', '--evaluation', join(a3, 'result.json'),
-      '--frozen-evaluation-manifest', dataset, '--output-dir', a4,
+      '--frozen-evaluation-manifest', paths.frozen, '--output-dir', a4,
     ], runtime)
     const e2Dir = join(dir, 'E2')
     const e2 = await runCli([
@@ -451,6 +455,7 @@ describe('stage4 runtime commands', () => {
     expect(proposal).toContain('0.90')
     expect(proposal).toContain('0.85')
     expect(proposal).toContain('## Cohort isolation')
+    for (const hex of seedHashes) expect(proposal).toContain(hex)
   })
 
   it('registers Stage 4 verbs without overriding write-gate or require-gate', async () => {

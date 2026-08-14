@@ -89,6 +89,16 @@ it("preserves every Stage 4 frozen hash across groups", () => {
   expect(validStage4Cohesion(coherent)).toBe(true);
   expect(validStage4Cohesion({ ...coherent, A4: [JSON.stringify({ ...hashes, evaluationSha256: "f".repeat(64) })] })).toBe(false);
 });
+it("accepts persist-shaped Stage 4 ground documents and comment-processor ledger rows", () => {
+  const corpus = { candidateCommit: oid, candidateTree: tree, projects: ["BCFR"] };
+  const ledger = { schemaVersion: "customer-defect-triage/comment-processor-ledger/v1", candidateCommit: oid, candidateTree: tree };
+  const stale = { ...ledger, schemaVersion: "customer-defect-triage/pre-roster-processor-evidence/v1" };
+  expect(validEvidenceProfile("stage4-ground-truth-review", JSON.stringify(corpus), oid, tree, 2)).toBe(true);
+  expect(validEvidenceProfile("stage4-ground-truth-review", JSON.stringify(ledger), oid, tree, 3)).toBe(true);
+  expect(validEvidenceProfile("stage4-ground-truth-review", JSON.stringify(stale), oid, tree, 3)).toBe(false);
+  expect(validEvidenceProfile("stage4-ground-truth-review", JSON.stringify({ ...corpus, candidateCommit: "a".repeat(40) }), oid, tree, 2))
+    .toBe(false);
+});
 it("keeps Stage 5 plan paths and distinct review semantics", () => {
   expect([STAGE_5_CONTRACT.evidence.A4, STAGE_5_CONTRACT.evidence.A1]).toEqual([
     { paths: ["knowledge-sync-report.json", "knowledge-sync-report.md"], profile: "stage5-replay" },
