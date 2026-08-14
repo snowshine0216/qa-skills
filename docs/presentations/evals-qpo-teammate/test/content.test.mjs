@@ -10,6 +10,7 @@ import {
 } from '../src/content.js';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8').catch(() => '');
 const { document } = new JSDOM(html).window;
 const slides = [...document.querySelectorAll('article[data-slide]')];
 const appendices = [...document.querySelectorAll('section[data-appendix]')];
@@ -59,6 +60,19 @@ const expectedLeaderboard = [
 ];
 
 const compactText = (element) => element.textContent.replace(/\s+/g, ' ').trim();
+const accessibleName = (element) => {
+  const labelledBy = element.getAttribute('aria-labelledby');
+  if (labelledBy) {
+    return labelledBy
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ')
+      .trim();
+  }
+  return element.getAttribute('aria-label')?.trim()
+    || element.getAttribute('title')?.trim()
+    || compactText(element);
+};
 
 describe('semantic presentation contract', () => {
   it('keeps the approved 19-slide order readable in the document', () => {
@@ -160,6 +174,52 @@ describe('semantic presentation contract', () => {
 
     expect(resourceAttributes.every((value) => !/^(?:https?:)?\/\//.test(value))).toBe(true);
     expect(document.querySelectorAll('iframe, img').length).toBe(0);
+  });
+});
+
+describe('visual-system accessibility contract', () => {
+  it('loads one repository-local stylesheet for the presentation', () => {
+    const stylesheets = [...document.querySelectorAll('link[rel="stylesheet"]')];
+
+    expect(stylesheets).toHaveLength(1);
+    expect(stylesheets[0].getAttribute('href')).toBe('styles.css');
+    expect(css).toContain('--paper: #f6f4ed');
+  });
+
+  it('keeps the deck landmarks singular and explicitly named', () => {
+    expect(document.querySelectorAll('main')).toHaveLength(1);
+    expect(document.querySelectorAll('main.slide-deck')).toHaveLength(1);
+    expect(document.querySelectorAll('nav.source-rail[aria-label="Persistent sources"]')).toHaveLength(1);
+    expect(document.querySelectorAll('nav.deck-controls[aria-label="Presentation controls"]')).toHaveLength(1);
+  });
+
+  it('gives every presentation control an accessible name', () => {
+    const controls = [...document.querySelectorAll(
+      '.deck-controls button, .deck-controls progress, #keyboard-help button',
+    )];
+
+    expect(controls.length).toBeGreaterThan(0);
+    controls.forEach((control) => expect(accessibleName(control)).not.toBe(''));
+  });
+
+  it('distinguishes decorative and meaningful SVGs accessibly', () => {
+    const decorative = [...document.querySelectorAll('svg[data-decorative]')];
+    const meaningful = [...document.querySelectorAll('svg:not([data-decorative])')];
+
+    decorative.forEach((svg) => expect(svg.getAttribute('aria-hidden')).toBe('true'));
+    meaningful.forEach((svg) => {
+      const title = svg.querySelector('title')?.textContent.trim();
+      expect(svg.getAttribute('aria-label')?.trim() || title).toBeTruthy();
+    });
+  });
+
+  it('expresses every evidence status as text instead of color alone', () => {
+    document.querySelectorAll('[data-status]').forEach((element) => {
+      expect(compactText(element.querySelector('.evidence-label'))).toBe(element.dataset.status);
+    });
+    document.querySelectorAll('.status-vocabulary li').forEach((status) => {
+      expect(compactText(status)).not.toBe('');
+    });
   });
 });
 
