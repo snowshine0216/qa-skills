@@ -8,6 +8,10 @@ const OUTCOME_LESSON = Object.freeze({
 const lessonItem = (observation) => ({
   evidenceId: observation.evidenceId,
   excerpt: boundExcerpt(observation.excerpt),
+  authorKind: observation.authorKind ?? null,
+  environment: observation.environment ?? null,
+  sourceKind: observation.sourceKind ?? null,
+  ...(observation.fixReference ? { fixReference: observation.fixReference } : {}),
 })
 
 const acceptedFact = (fact) => ({
@@ -39,4 +43,6 @@ export const buildProvenance = (observations) => observations.map((observation) 
   evidenceId: observation.evidenceId,
   sourceKind: observation.sourceKind ?? null,
   createdAt: observation.createdAt ?? null,
+  authorKind: observation.authorKind ?? null,
+  environment: observation.environment ?? null,
 }))
