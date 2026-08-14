@@ -1,6 +1,7 @@
 import { channelHasInclusion } from '../notification/inclusion.mjs'
 import { countRoutineChannelNames } from '../operator/routine.mjs'
 import { distinctAccounts } from '../proposal/generations.mjs'
+import { processorKey } from './summary.mjs'
 
 const CHANNELS = Object.freeze(['teams', 'feishu'])
 
@@ -19,13 +20,25 @@ const groupCount = (rows, keyOf) => {
   return [...groups.values()]
 }
 
+const sentActionIds = (sent) => (sent ?? []).filter((entry) =>
+  entry.item.kind === 'hourly' && entry.receipt.sent === true && entry.receipt.status === 'success')
+  .flatMap((entry) => (entry.payload?.items ?? []).map((row) => row.actionId).filter(Boolean))
+
+const skippedPendingHourly = (sent) => (sent ?? []).filter((entry) =>
+  entry.item.kind === 'hourly'
+  && entry.item.channel === 'teams'
+  && (entry.item.actionIds ?? []).length > 0
+  && (entry.item.status === 'pending' || entry.item.retry?.eligible === true)
+  && entry.receipt.status === 'skipped').length
+
 const duplicateDeliveries = (sent, receipts) => {
   const extras = groupCount(
     sent.filter((entry) => entry.receipt.sent === true && entry.receipt.status === 'success'),
     (entry) => entry.item.dedupeKey,
   ).reduce((sum, group) => sum + Math.max(0, group.length - 1), 0)
   const keys = receipts.map((receipt) => `${receipt.actionId}:${receipt.channel}`)
-  return extras + keys.length - new Set(keys).size
+  const actionIds = sentActionIds(sent)
+  return extras + keys.length - new Set(keys).size + actionIds.length - new Set(actionIds).size
 }
 
 const missingWeekend = (items, weekendDates) => (weekendDates ?? []).reduce((count, date) =>
@@ -47,12 +60,12 @@ const leakCount = (outbox, sent) => {
 }
 
 const expectedProcessed = (issues) => {
-  const keys = (issues ?? []).filter((issue) => processorsOf(issue).length > 0).map((issue) => issue.issueKey)
+  const keys = (issues ?? []).filter((issue) => processorsOf(issue).length > 0).map(processorKey)
   const perQe = {}
   for (const issue of issues ?? []) {
     for (const accountId of processorsOf(issue)) {
       perQe[accountId] = perQe[accountId] ?? new Set()
-      perQe[accountId].add(issue.issueKey)
+      perQe[accountId].add(processorKey(issue))
     }
   }
   return {
@@ -86,6 +99,7 @@ export const scoreReplay = ({ outbox, sent, fixture, summary, directory } = {}) 
   const crossChannelReceiptLeakCount = leakCount(outbox ?? {}, sent)
   const residualFindingCount = duplicateLogicalDeliveryCount + missingWeekendSummaryCount
     + crossChannelReceiptLeakCount + countMismatch(summary, fixture) + nameCount(sent, directory)
+    + skippedPendingHourly(sent)
   return {
     outbox,
     sent,

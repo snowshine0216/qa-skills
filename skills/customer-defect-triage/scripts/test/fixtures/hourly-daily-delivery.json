@@ -16,6 +16,17 @@
       "proposedAccountId": null
     },
     {
+      "issueKey": "BCDA-3401",
+      "inTriage": true,
+      "lifecycleGeneration": 2,
+      "processedBy": [{ "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06" }],
+      "processingEvidenceStatus": "complete",
+      "comments": [
+        { "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06", "commentId": "c1b" }
+      ],
+      "proposedAccountId": null
+    },
+    {
       "issueKey": "BCDA-3402",
       "inTriage": true,
       "lifecycleGeneration": 1,
@@ -104,6 +115,94 @@
             "category": "Unscheduled · Needs human review",
             "processedBy": [],
             "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          },
+          {
+            "issueKey": "BCDA-3408",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          }
+        ],
+        "health": { "status": "ok" }
+      },
+      "deliveries": {
+        "hourly": { "status": "success" }
+      }
+    },
+    {
+      "name": "wed-hourly-uncertain",
+      "now": "2026-08-12T04:00:00.000Z",
+      "previous": {
+        "rows": [
+          {
+            "issueKey": "BCDA-3401",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          },
+          {
+            "issueKey": "BCDA-3408",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          }
+        ]
+      },
+      "next": {
+        "rows": [
+          {
+            "issueKey": "BCDA-3401",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          },
+          {
+            "issueKey": "BCDA-3408",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          },
+          {
+            "issueKey": "BCDA-3409",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T04:00:00.000Z"
+          }
+        ],
+        "health": { "status": "ok" }
+      },
+      "deliveries": {
+        "hourly": { "status": "uncertain", "reason": "timeout" }
+      }
+    },
+    {
+      "name": "wed-hourly-retry-moved",
+      "now": "2026-08-12T04:05:00.000Z",
+      "previous": {
+        "rows": [
+          {
+            "issueKey": "BCDA-9999",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T04:05:00.000Z"
+          }
+        ]
+      },
+      "next": {
+        "rows": [
+          {
+            "issueKey": "BCDA-9999",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T04:05:00.000Z"
           }
         ],
         "health": { "status": "ok" }

@@ -45,6 +45,7 @@ const deliverTick = async ({ outbox, tick, story, timezone }) => {
     const receipt = await deliverOutboxItem({
       item, story, health: tick.health ?? tick.next?.health ?? story?.health,
       previous: tick.previous, next: tick.next,
+      actions: state.unsummarizedActions,
       clients: fixtureClients(outcome), now: tick.now,
     })
     sent.push({ item, receipt, payload: receipt.payload })

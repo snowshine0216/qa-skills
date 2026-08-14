@@ -50,6 +50,11 @@ export const campaignIssues = () => [
     comments: [comment(XUYIN, 'c1'), comment(XUYIN, 'c2')],
   }),
   issue({
+    lifecycleGeneration: 2,
+    processedBy: [{ accountId: PCHEN }],
+    comments: [comment(PCHEN, 'c1b')],
+  }),
+  issue({
     issueKey: 'BCDA-3402',
     processedBy: [{ accountId: XUYIN }, { accountId: PCHEN }],
     comments: [comment(XUYIN, 'c3'), comment(PCHEN, 'c4')],
@@ -94,13 +99,13 @@ export const campaignAssignments = () => [
 export const expectedCampaignCounts = Object.freeze({
   assignedTicketCount: 2,
   assignmentActionCount: 3,
-  processedIssueCount: 5,
+  processedIssueCount: 6,
   multiQeProcessedCount: 2,
   unresolvedCount: 1,
   noProcessingObservedCount: 1,
   perQeProcessedCounts: Object.freeze({
     [XUYIN]: 3,
-    [PCHEN]: 3,
+    [PCHEN]: 4,
     [YAOLLI]: 1,
   }),
 })

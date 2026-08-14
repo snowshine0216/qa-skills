@@ -32,17 +32,34 @@ describe('deriveDeliverySummary', () => {
 
   it('keeps processor and correctness keys distinct', () => {
     const row = issue({ proposedAccountId: XUYIN, lifecycleGeneration: 2 })
-    expect(processorKey(row)).toBe('BCDA-3401')
+    expect(processorKey(row)).toBe('BCDA-3401\u00002')
     expect(correctnessKey(row)).toBe(`BCDA-3401\u00002\u0000${XUYIN}`)
     expect(processorKey(row)).not.toBe(correctnessKey(row))
     const summary = summarize()
     expect(summary.processorKeys).toEqual(expect.arrayContaining([
-      'BCDA-3401', 'BCDA-10700',
+      'BCDA-3401\u00001', 'BCDA-3401\u00002', 'BCDA-10700\u00001',
     ]))
     expect(summary.correctnessKeys).toEqual(expect.arrayContaining([
       correctnessKey(issue({ issueKey: 'BCDA-3405', proposedAccountId: XUYIN })),
     ]))
     expect(summary.processorKeys).not.toEqual(summary.correctnessKeys)
+  })
+
+  it('counts each lifecycle generation separately and does not union processors', () => {
+    const first = issue({
+      issueKey: 'BCDA-3410', lifecycleGeneration: 1,
+      processedBy: [{ accountId: XUYIN }], comments: [comment(XUYIN, 'g1')],
+    })
+    const second = issue({
+      issueKey: 'BCDA-3410', lifecycleGeneration: 2,
+      processedBy: [{ accountId: PCHEN }], comments: [comment(PCHEN, 'g2')],
+    })
+    expect(processorKey(first)).not.toBe(processorKey(second))
+    expect(summarize({ issues: [first, second], assignments: [] })).toMatchObject({
+      processedIssueCount: 2,
+      multiQeProcessedCount: 0,
+      perQeProcessedCounts: { [XUYIN]: 1, [PCHEN]: 1 },
+    })
   })
 
   it('counts overall processed issues once per issue across repeated comments', () => {
@@ -81,7 +98,7 @@ describe('deriveDeliverySummary', () => {
 
   it('includes non-triage source issues in processed counts', () => {
     const summary = summarize()
-    expect(summary.processorKeys).toContain('BCDA-10700')
+    expect(summary.processorKeys).toContain('BCDA-10700\u00001')
     expect(summary.perQeProcessedCounts[YAOLLI]).toBe(1)
     expect(summarize({
       issues: [issue({
@@ -98,7 +115,7 @@ describe('deriveDeliverySummary', () => {
       decidedCount: 2,
       correctCount: 1,
       incorrectCount: 1,
-      pendingCount: 5,
+      pendingCount: 6,
     })
     expect(summary.correctness.accuracy).toEqual({
       value: 0.5, numerator: 1, denominator: 2, sampleSize: 2,

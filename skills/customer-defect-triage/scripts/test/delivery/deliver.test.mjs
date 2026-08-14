@@ -5,7 +5,7 @@ import { deriveMaterialDeltas } from '../../lib/notification/delta.mjs'
 import { reduceOutboxState } from '../../lib/notification/outbox.mjs'
 import { countRoutineChannelNames } from '../../lib/operator/routine.mjs'
 import { expectedOperators } from '../operator/fixtures.mjs'
-import { SAT_DAILY, SUN_DAILY, WED_DAILY, WED_HOURLY, expectedCampaignCounts } from './fixtures.mjs'
+import { SAT_DAILY, SUN_DAILY, WED_DAILY, WED_HOURLY, WED_LATE, expectedCampaignCounts } from './fixtures.mjs'
 
 const row = (overrides = {}) => ({
   issueKey: 'BCDA-3401',
@@ -37,6 +37,25 @@ const recorder = () => {
 const pendingHourly = () => reduceOutboxState({
   deltas: [hourlyDelta()], now: WED_HOURLY,
 }).items.find((item) => item.kind === 'hourly')
+
+const twoActionHour = () => {
+  const prior = { rows: [], health: { status: 'ok' } }
+  const after = {
+    rows: [row(), row({ issueKey: 'BCDA-3402' })],
+    health: { status: 'ok' },
+  }
+  const outbox = reduceOutboxState({
+    deltas: deriveMaterialDeltas({ previous: prior, next: after })
+      .map((delta) => ({ ...delta, at: WED_HOURLY })),
+    now: WED_HOURLY,
+  })
+  return {
+    previous: prior,
+    next: after,
+    items: outbox.items.filter((item) => item.kind === 'hourly'),
+    actions: outbox.unsummarizedActions,
+  }
+}
 
 const pendingDaily = (now = WED_DAILY) => reduceOutboxState({
   outbox: reduceOutboxState({ deltas: [hourlyDelta()], now: WED_HOURLY }),
@@ -137,6 +156,51 @@ describe('deliverOutboxItem', () => {
     }).items[0]
     expect(retried.retry.eligible).toBe(true)
     expect(retried.uncertainty).toMatchObject({ status: 'uncertain' })
+  })
+
+  it('sends only the outbox item actionIds for each hourly item', async () => {
+    const { sent, clients } = recorder()
+    const { items, actions, previous: prior, next: after } = twoActionHour()
+    expect(items).toHaveLength(2)
+    const receipts = await Promise.all(items.map((item) => deliverOutboxItem({
+      item, previous: prior, next: after, actions, clients, now: WED_HOURLY,
+    })))
+    expect(receipts.every((receipt) => receipt.status === 'success' && receipt.sent)).toBe(true)
+    expect(sent.map((entry) => entry.payload.items.map((row) => row.actionId))).toEqual(
+      items.map((item) => [...item.actionIds]),
+    )
+    const sentActionIds = sent.flatMap((entry) => entry.payload.items.map((row) => row.actionId))
+    expect(sentActionIds).toHaveLength(2)
+    expect(sentActionIds).toEqual([...new Set(sentActionIds)])
+  })
+
+  it('retries a pending hourly item from its actionIds after the snapshot moves', async () => {
+    const { sent, clients } = recorder()
+    const item = pendingHourly()
+    const uncertain = await deliverOutboxItem({
+      item, previous, next, clients: {
+        postTeams: async () => {
+          throw Object.assign(new Error('timeout'), { type: 'SEND_FAILURE' })
+        },
+        sendFeishu: async () => {},
+      }, now: WED_HOURLY,
+    })
+    const retried = reduceOutboxState({
+      outbox: reduceOutboxState({ deltas: [hourlyDelta()], now: WED_HOURLY }),
+      deltas: [uncertain], now: WED_HOURLY,
+    })
+    const moved = {
+      rows: [row({ issueKey: 'BCDA-9999', lastMeaningfulProgressAt: WED_LATE })],
+      health: { status: 'ok' },
+    }
+    const receipt = await deliverOutboxItem({
+      item: retried.items[0], previous: moved, next: moved,
+      actions: retried.unsummarizedActions, clients, now: WED_LATE,
+    })
+    expect(retried.items[0].retry.eligible).toBe(true)
+    expect(receipt).toMatchObject({ status: 'success', sent: true })
+    expect(sent).toHaveLength(1)
+    expect(sent[0].payload.items.map((row) => row.actionId)).toEqual([...item.actionIds])
   })
 
   it('does not resend an already delivered item', async () => {

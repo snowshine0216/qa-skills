@@ -48,7 +48,7 @@ const sendPayload = async (item, payload, clients) => {
 }
 
 export const deliverOutboxItem = async ({
-  item, payload, previous, next, story, health, clients = {}, now,
+  item, payload, actions, previous, next, story, health, clients = {}, now,
 } = {}) => {
   if (!item) throw new Error('deliverOutboxItem requires an outbox item')
   if (item.kind === 'hourly' && item.channel !== 'teams') {
@@ -57,8 +57,8 @@ export const deliverOutboxItem = async ({
   if (item.status === 'delivered') {
     return receipt(item, { status: 'success', reason: 'already_delivered', sent: false })
   }
-  const built = payload ?? buildDeliveryPayload({ item, previous, next, story, health })
-  if (item.kind === 'hourly' && (built.items ?? []).length === 0) {
+  const built = payload ?? buildDeliveryPayload({ item, actions, previous, next, story, health })
+  if (item.kind === 'hourly' && (item.actionIds ?? []).length === 0) {
     return receipt(item, { status: 'skipped', reason: 'no_material_delta', sent: false, payload: built })
   }
   try {

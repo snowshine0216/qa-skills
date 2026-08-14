@@ -1,7 +1,8 @@
 import { distinctAccounts } from '../proposal/generations.mjs'
 import { anyMatchCorrectness, rate } from '../proposal/precision.mjs'
 
-export const processorKey = (issue) => issue?.issueKey ?? ''
+export const processorKey = (issue) =>
+  `${issue?.issueKey ?? ''}\0${issue?.lifecycleGeneration ?? ''}`
 
 export const correctnessKey = (issue) =>
   `${issue?.issueKey ?? ''}\0${issue?.lifecycleGeneration ?? ''}\0${issue?.proposedAccountId ?? ''}`

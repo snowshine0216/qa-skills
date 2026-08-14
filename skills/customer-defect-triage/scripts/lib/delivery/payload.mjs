@@ -1,5 +1,23 @@
 import { buildRoutineChannelPayload } from '../operator/routine.mjs'
 
+const hourlyItems = (item, { actions, previous, next } = {}) => {
+  const wanted = item.actionIds ?? []
+  const byId = new Map((actions ?? []).map((action) => [action.actionId, action]))
+  if (previous != null || next != null) {
+    for (const row of buildRoutineChannelPayload({ channel: item.channel, previous, next }).items) {
+      byId.set(row.actionId, row)
+    }
+  }
+  return wanted.map((actionId) => {
+    const action = byId.get(actionId)
+    return Object.freeze({
+      kind: action?.kind ?? null,
+      issueKey: action?.issueKey ?? null,
+      actionId,
+    })
+  })
+}
+
 const emptyCounts = () => Object.freeze({
   assignedTicketCount: 0,
   assignmentActionCount: 0,
@@ -26,9 +44,14 @@ const freezeCounts = (counts) => Object.freeze({
   perQeProcessedCounts: Object.freeze({ ...(counts.perQeProcessedCounts ?? {}) }),
 })
 
-export const buildDeliveryPayload = ({ item, previous, next, story, health } = {}) => {
+export const buildDeliveryPayload = ({ item, actions, previous, next, story, health } = {}) => {
   if (item?.kind === 'hourly') {
-    return buildRoutineChannelPayload({ channel: item.channel, previous, next })
+    return Object.freeze({
+      channel: item.channel,
+      kind: 'routine',
+      title: 'Customer Defect Triage',
+      items: Object.freeze(hourlyItems(item, { actions, previous, next })),
+    })
   }
   return Object.freeze({
     channel: item.channel,
