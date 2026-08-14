@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { createStageTrustContexts } from "../../lib/stageTrust/commands/context.mjs";
 import { entryAtProtectedBlob } from "../../lib/stageTrust/commands/entryAtProtectedBlob.mjs";
 import { omitStage5Outputs } from "../../lib/stageTrust/commands/omitStage5Outputs.mjs";
+import { SUCCESSOR_PATHS } from "../../lib/stageTrust/contract.mjs";
+import { exactSuccessorBlobs } from "../../lib/stageTrust/entry.mjs";
 import { schemaRecords, validateReferenceRegistry } from "../../lib/stageTrust/registry.mjs";
 import { buildClosureRegistry } from "../../lib/stageTrust/transition.mjs";
 import { sha256 } from "../../lib/sha256.mjs";
@@ -120,7 +122,30 @@ describe("Stage 5 first-commit entry wiring", () => {
     const source = await readFile(fileURLToPath(new URL("../../lib/stageTrust/entry.mjs", import.meta.url)), "utf8");
     expect(source).toContain("entryAtProtectedBlob");
   });
+
+  it("validates successor blobs at the Stage 4 commit and still pins bound docs to HEAD", async () => {
+    const stage4 = "0450e975d1e8538a48e4e637506833a96df83cf3";
+    const head = "aa74667c9428533e0169375a7be38f5a9489900c";
+    const recorded = { oid: "a".repeat(40), mode: "100644", type: "blob" };
+    const drifted = { oid: "b".repeat(40), mode: "100644", type: "blob" };
+    const blobs = Object.fromEntries(SUCCESSOR_PATHS.map((path) => [path, recorded]));
+    const seen = [];
+    const fs = {
+      entryAtCommit: async (commit, path) => {
+        seen.push(commit);
+        return commit === stage4 ? recorded : drifted;
+      },
+    };
+    await expect(exactSuccessorBlobs(stage4, blobs, fs)).resolves.toBeUndefined();
+    expect(new Set(seen)).toEqual(new Set([stage4]));
+    await expect(exactSuccessorBlobs(head, blobs, fs)).rejects.toThrow("STAGE5_ENTRY_INVALID");
+    const source = await readFile(fileURLToPath(new URL("../../lib/stageTrust/entry.mjs", import.meta.url)), "utf8");
+    expect(source).toContain("exactSuccessorBlobs(predecessor.stage4Commit, predecessor.protectedBlobs, fs)");
+    expect(source).toContain("exactBoundDocuments(currentHead, predecessor.boundDocuments, fs)");
+    expect(source).toContain("exactContract(currentHead, predecessor.stage5Contract, fs)");
+  });
 });
+
 
 
 

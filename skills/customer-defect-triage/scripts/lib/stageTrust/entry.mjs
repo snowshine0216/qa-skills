@@ -59,7 +59,7 @@ const exactBlobs = async (commit, blobs, fs, context) => {
   validateBlobMap(blobs, Object.keys(expected), "STAGE5_ENTRY_INVALID");
   if (!same(expected, blobs)) fail("STAGE5_ENTRY_INVALID");
 };
-const exactSuccessorBlobs = async (commit, blobs, fs) => {
+export const exactSuccessorBlobs = async (commit, blobs, fs) => {
   const expected = await protectedBlobs(commit, fs);
   const successors = Object.fromEntries(SUCCESSOR_PATHS.map((path) => [path, blobs[path]]));
   if (!same(expected, successors)) fail("STAGE5_ENTRY_INVALID");
@@ -190,7 +190,7 @@ export const requireStage5Entry = async (values, fs, currentHead, context) => {
   const raw = await lockedDocument(fs, context.root, join(values["--entry-seal-dir"], files[0]));
   await validateStage5Seal(raw.value, files[0], predecessor, predecessorRaw.text, values, currentHead, fs);
   await validateStage5Anchor(raw.value.anchorCommit, predecessor, raw.value.predecessorSha256, fs);
-  await exactSuccessorBlobs(currentHead, predecessor.protectedBlobs, fs);
+  await exactSuccessorBlobs(predecessor.stage4Commit, predecessor.protectedBlobs, fs);
   await exactBoundDocuments(currentHead, predecessor.boundDocuments, fs);
   await exactContract(currentHead, predecessor.stage5Contract, fs);
   return Object.freeze({ anchorCommit: raw.value.anchorCommit, stage4Commit: predecessor.stage4Commit });
