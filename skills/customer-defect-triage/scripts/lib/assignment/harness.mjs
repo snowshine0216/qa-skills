@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import directory from '../../../config/operator-directory.json' with { type: 'json' }
 import roster from '../../../config/eligible-roster.json' with { type: 'json' }
 import { canonicalJson } from '../canonical-json.mjs'
@@ -52,14 +55,23 @@ export const marker = (command, schema = ASSIGNMENT_MARKER, extra = {}) => ({
     }) }],
   }] },
 })
-export const fake = ({ reread = issue(YAOLLI, FRESH), comments = [], commentUncertain = false, addCommentError = null } = {}) => {
+export const fake = ({
+  reread = issue(YAOLLI, FRESH), comments = [], commentUncertain = false, addCommentError = null,
+  hidePostedComments = false, holdAssignee = null, putStatus = 204,
+} = {}) => {
   const writes = { assignee: 0, comment: 0 }
   let seen = [...comments]
   let flushCount = 0
   return {
     writes, get flushCount() { return flushCount }, serviceAccountId: SVC,
     flushLedger: async () => { flushCount += 1 },
-    setAssignee: async () => { writes.flushedBeforeAssignee = flushCount; writes.assignee += 1; return null },
+    setAssignee: async () => {
+      writes.flushedBeforeAssignee = flushCount
+      writes.assignee += 1
+      if (holdAssignee) await holdAssignee
+      if (putStatus >= 400) throw Object.assign(new Error('assignee rejected'), { status: putStatus })
+      return null
+    },
     getIssue: async () => reread,
     getAllIssueComments: async () => seen,
     addComment: async (_c, _k, body) => {
@@ -67,7 +79,7 @@ export const fake = ({ reread = issue(YAOLLI, FRESH), comments = [], commentUnce
       if (commentUncertain) throw Object.assign(new Error('timeout'), { type: 'TIMEOUT' })
       if (addCommentError) throw addCommentError
       const created = { id: `c-${writes.comment}`, author: { accountId: SVC }, body }
-      seen = [...seen, created]
+      if (!hidePostedComments) seen = [...seen, created]
       return created
     },
   }
@@ -80,7 +92,9 @@ export const depsFor = (jira, store = new Map()) => ({
     put: (record) => { store.set(record.commandId, record); return record },
     all: () => [...store.values()],
   },
-  now: () => NOW, serviceAccountId: SVC, ...jira, jira,
+  now: () => NOW, serviceAccountId: SVC, pid: 11, ownerId: 'a',
+  isProcessAlive: (pid) => pid === 11, outputDir: mkdtempSync(join(tmpdir(), 'assign-a4-')),
+  ...jira, jira,
 })
 export const request = (overrides = {}) => ({
   commandId: 'cmd-1', issueKey: ISSUE, actionKind: 'assign', selectedAccountId: YAOLLI,
@@ -96,7 +110,8 @@ export const commandOf = (overrides = {}) => ({
   commandId: 'cmd-reread', payloadHash: hashAssignmentPayload(payload()), actionKind: 'assign',
   state: 'requested', issueKey: ISSUE, selectedAccountId: YAOLLI, expectedSourceRevision: REV,
   rosterPolicyVersion: hashRosterPolicy(rosterPolicy()), overrideReason: null,
-  proposalDecisionFingerprint: FP, originProposalDecisionRef: FP, priorCommandId: null,
+  proposalDecisionFingerprint: FP, originProposalDecisionRef: FP, originAccountId: YAOLLI,
+  priorCommandId: null,
   operatorSnapshot: {
     accountId: XUYIN, directoryVersion: loaded().version, source: 'self_selected', verified: false,
   },

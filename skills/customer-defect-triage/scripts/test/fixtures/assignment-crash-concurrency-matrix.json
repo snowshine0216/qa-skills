@@ -10,6 +10,7 @@
     { "name": "lease-heartbeat-live", "kind": "lease-heartbeat-live" },
     { "name": "lease-dead-process", "kind": "lease-dead-process" },
     { "name": "lease-stale-fence", "kind": "lease-stale-fence" },
+    { "name": "crash-after-comment-post", "kind": "crash-after-comment-post" },
     { "name": "flush-before-write", "kind": "flush-before-write" },
     { "name": "stale-source", "kind": "stale-source" },
     { "name": "assign-idempotent", "kind": "assign-idempotent" },

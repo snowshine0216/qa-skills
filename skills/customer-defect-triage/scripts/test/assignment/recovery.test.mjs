@@ -3,7 +3,7 @@ import { createAssignmentCommand, repairAssignmentComment, resumeAssignmentComma
 import { RECOVERY_MARKER } from '../../lib/assignment/comment.mjs'
 import {
   COMMAND, FINGERPRINT, FRESH_REV, ISSUE_KEY, OLD, PCHEN, REV, SELECTED, YAOLLI, assignRequest,
-  baseDeps, fakeJira, hashPayload, loadedDirectory, markerComment, projectionsFor,
+  attachLease, baseDeps, fakeJira, hashPayload, loadedDirectory, markerComment, projectionsFor,
 } from './fixtures.mjs'
 
 describe('assignment partials and recovery', () => {
@@ -15,12 +15,12 @@ describe('assignment partials and recovery', () => {
     const result = await resumeAssignmentCommand({
       ...COMMAND,
       receipts: [{ kind: 'assignee', accountId: YAOLLI, observedRevision: FRESH_REV }],
-    }, jira)
+    }, attachLease(jira))
     expect(result.state).toBe('assigned_comment_pending')
     expect(result.completed).toBe(false)
     expect(jira.writes.assignee).toBe(0)
     const retry = fakeJira({ reread: SELECTED, comments: [] })
-    const second = await resumeAssignmentCommand(result, retry)
+    const second = await resumeAssignmentCommand(result, attachLease(retry))
     expect(retry.writes.comment).toBe(1)
     expect(retry.writes.assignee).toBe(0)
   })
@@ -30,11 +30,11 @@ describe('assignment partials and recovery', () => {
     const first = await resumeAssignmentCommand({
       ...COMMAND,
       receipts: [{ kind: 'assignee', accountId: YAOLLI, observedRevision: FRESH_REV }],
-    }, uncertain)
+    }, attachLease(uncertain))
     expect(first.commentOutcome).toBe('outcome_uncertain')
     expect(first.completed).toBe(false)
     const retry = fakeJira({ reread: SELECTED, comments: [] })
-    const second = await resumeAssignmentCommand(first, retry)
+    const second = await resumeAssignmentCommand(first, attachLease(retry))
     expect(retry.writes.comment).toBe(0)
     expect(second.completed).toBe(false)
   })
@@ -50,16 +50,16 @@ describe('assignment partials and recovery', () => {
       receipts: [{ kind: 'assignee', accountId: YAOLLI, observedRevision: FRESH_REV }],
       resumable: true,
     }
-    const result = await resumeAssignmentCommand(started, {
+    const result = await resumeAssignmentCommand(started, attachLease({
       ...fakeJira({ reread: SELECTED, comments: [] }),
       now: () => '2026-08-14T11:32:30.000Z',
       reconciliationIntervalMs: 60_000,
-    })
+    }))
     expect(result.state).toBe('assigned_comment_unconfirmed')
     expect(result.completed).toBe(false)
     expect(result.resumable).toBe(false)
     const retry = fakeJira({ reread: SELECTED, comments: [] })
-    const blocked = await resumeAssignmentCommand(result, retry)
+    const blocked = await resumeAssignmentCommand(result, attachLease(retry))
     expect(retry.writes.comment).toBe(0)
     expect(blocked.state).toBe('assigned_comment_unconfirmed')
   })
@@ -120,7 +120,7 @@ describe('assignment partials and recovery', () => {
       state: 'assigned_comment_unconfirmed',
       resumable: false,
       receipts: [{ kind: 'assignee', accountId: YAOLLI, observedRevision: FRESH_REV }],
-    }, fakeJira({ reread: SELECTED, comments }))
+    }, attachLease(fakeJira({ reread: SELECTED, comments })))
     expect(result.completed).toBe(true)
     expect(result.health).toBe('late_original_after_recovery')
     expect(result.logicalMovementCount).toBe(1)
@@ -177,5 +177,41 @@ describe('assignment partials and recovery', () => {
       directoryVersion: loadedDirectory().version,
     }, deps)).rejects.toThrow(/assignee|payload|match/i)
     expect(deps.jira.writes.comment).toBe(0)
+  })
+
+  it('treats an uncertain recovery write as terminal and refuses a second create', async () => {
+    const deps = baseDeps({ jira: fakeJira({ reread: SELECTED, comments: [], commentUncertain: true }) })
+    Object.assign(deps, deps.jira)
+    const original = {
+      ...COMMAND,
+      commandId: 'cmd-repair-uncertain',
+      payloadHash: hashPayload(),
+      state: 'assigned_comment_unconfirmed',
+      resumable: false,
+      commentOutcome: 'outcome_uncertain',
+      currentAssignee: YAOLLI,
+    }
+    deps.store.put(original)
+    const first = await repairAssignmentComment({
+      commandId: original.commandId,
+      recoveryCommandId: 'cmd-repair-u1',
+      operatorAccountId: PCHEN,
+      directoryVersion: loadedDirectory().version,
+    }, deps)
+    expect(first.recoveryOutcome).toBe('outcome_uncertain')
+    expect(first.resumable).toBe(false)
+    expect(first.completed).toBe(false)
+    expect(deps.jira.writes.comment).toBe(1)
+    expect((first.receipts ?? []).some((row) => row.kind === 'recovery' && row.phase === 'remote_write_started')).toBe(true)
+    const retry = fakeJira({ reread: SELECTED, comments: [] })
+    const second = await repairAssignmentComment({
+      commandId: original.commandId,
+      recoveryCommandId: 'cmd-repair-u2',
+      operatorAccountId: PCHEN,
+      directoryVersion: loadedDirectory().version,
+    }, { ...deps, ...retry, jira: retry })
+    expect(retry.writes.comment).toBe(0)
+    expect(second.recoveryOutcome).toBe('outcome_uncertain')
+    expect(second.completed).toBe(false)
   })
 })

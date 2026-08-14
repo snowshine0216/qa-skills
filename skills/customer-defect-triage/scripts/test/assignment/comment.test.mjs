@@ -4,8 +4,18 @@ import {
 } from '../../lib/assignment/comment.mjs'
 import { resumeAssignmentCommand } from '../../lib/assignment/command.mjs'
 import {
-  COMMAND, PCHEN, SERVICE_ACCOUNT, YAOLLI, fakeJira, markerComment,
+  COMMAND, FRESH_REV, PCHEN, SELECTED, SERVICE_ACCOUNT, YAOLLI, attachLease, createMemoryStore,
+  fakeJira, markerComment,
 } from './fixtures.mjs'
+
+const assigned = {
+  ...COMMAND,
+  receipts: [{ kind: 'assignee', accountId: YAOLLI, observedRevision: FRESH_REV }],
+}
+
+const startedComment = (command) => (command.receipts ?? []).some(
+  (row) => row.kind === 'comment' && row.phase === 'remote_write_started',
+)
 
 describe('assignment comment markers', () => {
   it('accepts only service-authored markers that match the durable payload', () => {
@@ -34,16 +44,41 @@ describe('assignment comment markers', () => {
     const present = fakeJira({
       comments: [markerComment({ payloadHash: COMMAND.payloadHash })],
     })
-    const first = await resumeAssignmentCommand(COMMAND, present)
+    const first = await resumeAssignmentCommand(COMMAND, attachLease(present))
     expect(present.writes.comment).toBe(0)
     expect(first.completed).toBe(true)
     const missing = fakeJira({ comments: [] })
-    const second = await resumeAssignmentCommand({
-      ...COMMAND,
-      receipts: [{ kind: 'assignee', accountId: YAOLLI, observedRevision: COMMAND.expectedSourceRevision }],
-    }, missing)
+    const second = await resumeAssignmentCommand(assigned, attachLease(missing))
     expect(missing.writes.comment).toBe(1)
     expect(second.writes ?? missing.writes.comment).toBe(1)
+  })
+
+  it('persists remote_write_started before addComment and never creates twice after crash', async () => {
+    const store = createMemoryStore({ [COMMAND.commandId]: assigned })
+    const posted = fakeJira({ reread: SELECTED, comments: [], hidePostedComments: true })
+    try {
+      await resumeAssignmentCommand(assigned, attachLease({
+        ...posted, store, crashAfter: 'comment',
+      }))
+    } catch {
+      // crash between POST and persist is the intended seam
+    }
+    const ledger = store.get(COMMAND.commandId)
+    expect(startedComment(ledger)).toBe(true)
+    const retry = fakeJira({ reread: SELECTED, comments: [] })
+    await resumeAssignmentCommand(ledger, attachLease({ ...retry, store }))
+    expect(posted.writes.comment + retry.writes.comment).toBe(1)
+  })
+
+  it('does not create a second comment after a successful but unhydrated write', async () => {
+    const store = createMemoryStore({ [COMMAND.commandId]: assigned })
+    const firstJira = fakeJira({ reread: SELECTED, comments: [], hidePostedComments: true })
+    const first = await resumeAssignmentCommand(assigned, attachLease({ ...firstJira, store }))
+    expect(firstJira.writes.comment).toBe(1)
+    expect(startedComment(store.get(COMMAND.commandId) ?? first)).toBe(true)
+    const retry = fakeJira({ reread: SELECTED, comments: [] })
+    await resumeAssignmentCommand(store.get(COMMAND.commandId) ?? first, attachLease({ ...retry, store }))
+    expect(retry.writes.comment).toBe(0)
   })
 
   it('normalizes the conditional override enum', () => {

@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { claimFenceToken } from '../journal/fence.mjs'
 import { guardedPath, readText, withFsDeps, writeAtomicJson } from '../journal/io.mjs'
+import { hasUnresolvedRemoteWrite } from './reconcile.mjs'
 
 export const ASSIGNMENT_LEASE_SCHEMA = 'customer-defect-triage/assignment-lease/v1'
 
@@ -58,13 +59,17 @@ export async function renewIssueLease({ outputDir, issueKey, fenceToken, pid, de
   return writeLease(outputDir, issueKey, { ...existing, heartbeatAt: io.now() }, io)
 }
 
+const ledgerFor = ({ command, store, commandId, existing }) =>
+  command ?? store?.get(existing?.commandId) ?? store?.get(commandId) ?? null
+
 export async function recoverIssueLease({
-  outputDir, issueKey, ownerId, pid, commandId, hasUnresolvedRemoteWrite, deps,
+  outputDir, issueKey, ownerId, pid, commandId, command, store, deps,
 } = {}) {
   const io = withFsDeps(deps)
   const existing = await readIssueLease(outputDir, issueKey, io)
   if (isLiveOwner(existing, io)) throw new Error('Issue assignment lease is held by a live owner')
-  if (hasUnresolvedRemoteWrite) {
+  const ledger = ledgerFor({ command, store, commandId, existing })
+  if (hasUnresolvedRemoteWrite(ledger) && ledger.commandId !== commandId) {
     throw new Error('Unresolved remote write requires read-only reconciliation')
   }
   return acquireIssueLease({ outputDir, issueKey, ownerId, pid, commandId, deps: io })
@@ -84,4 +89,61 @@ export const assertIssueFence = async ({ outputDir, issueKey, fenceToken, deps }
     throw new Error('Assignment fence token is stale')
   }
   return lease
+}
+
+export const guardIssueWrite = async (command, deps) => {
+  if (!deps?.outputDir || !deps?.fenceToken) throw new Error('Assignment fence token is stale')
+  await assertIssueFence({
+    outputDir: deps.outputDir, issueKey: command.issueKey, fenceToken: deps.fenceToken, deps,
+  })
+  return renewIssueLease({
+    outputDir: deps.outputDir, issueKey: command.issueKey, fenceToken: deps.fenceToken,
+    pid: deps.pid, deps,
+  })
+}
+
+const takeIssueLease = async (command, deps, io) => {
+  const existing = await readIssueLease(deps.outputDir, command.issueKey, io)
+  if (isLiveOwner(existing, io)) {
+    if (existing.pid === deps.pid && existing.commandId === command.commandId) return existing
+    throw new Error('Issue assignment lease is held by a live owner')
+  }
+  if (existing && !existing.released) {
+    return recoverIssueLease({
+      outputDir: deps.outputDir, issueKey: command.issueKey, ownerId: deps.ownerId,
+      pid: deps.pid, commandId: command.commandId, command, store: deps.store, deps: io,
+    })
+  }
+  return acquireIssueLease({
+    outputDir: deps.outputDir, issueKey: command.issueKey, ownerId: deps.ownerId,
+    pid: deps.pid, commandId: command.commandId, deps: io,
+  })
+}
+
+export const withIssueLease = async (command, deps, run) => {
+  if (!deps?.outputDir) throw new Error('Assignment writes require an output directory')
+  const io = withFsDeps({
+    now: deps.now, isProcessAlive: deps.isProcessAlive, startTime: deps.startTime, ...deps,
+  })
+  const ownerId = deps.ownerId ?? 'assignment-writer'
+  const pid = deps.pid ?? process.pid
+  const scoped = { ...deps, ownerId, pid }
+  let lease
+  try {
+    lease = deps.fenceToken
+      ? await assertIssueFence({
+        outputDir: deps.outputDir, issueKey: command.issueKey, fenceToken: deps.fenceToken, deps: io,
+      })
+      : await takeIssueLease(command, scoped, io)
+    await renewIssueLease({
+      outputDir: deps.outputDir, issueKey: command.issueKey, fenceToken: lease.fenceToken, pid, deps: io,
+    })
+    return await run({ ...scoped, fenceToken: lease.fenceToken })
+  } finally {
+    if (lease && !lease.released) {
+      await releaseIssueLease({
+        outputDir: deps.outputDir, issueKey: command.issueKey, fenceToken: lease.fenceToken, deps: io,
+      }).catch(() => null)
+    }
+  }
 }

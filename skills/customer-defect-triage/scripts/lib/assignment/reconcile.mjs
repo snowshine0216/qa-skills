@@ -5,6 +5,39 @@ export const observedRevision = (issue) => issue?.fields?.updated ?? issue?.upda
 
 const hasReceipt = (command, kind) => (command.receipts ?? []).some((receipt) => receipt.kind === kind)
 
+export const lastReceipt = (command, kind) => {
+  const rows = (command.receipts ?? []).filter((receipt) => receipt.kind === kind)
+  return rows.at(-1) ?? null
+}
+
+export const hasUnresolvedRemoteWrite = (command) => {
+  const kinds = [...new Set((command?.receipts ?? [])
+    .filter((row) => row.phase === 'remote_write_started')
+    .map((row) => row.kind))]
+  return kinds.some((kind) => {
+    const receipts = command.receipts ?? []
+    const lastStart = receipts.findLastIndex((row) => row.kind === kind && row.phase === 'remote_write_started')
+    const lastDone = receipts.findLastIndex((row) => row.kind === kind && row.phase !== 'remote_write_started')
+    return lastStart > lastDone
+  })
+}
+
+const isRetryableAssignee = (receipt) => {
+  if (!receipt || receipt.phase === 'remote_write_started') return true
+  if (receipt.accepted === true) return false
+  if (receipt.outcome === 'outcome_uncertain' || receipt.status == null) return true
+  return receipt.status >= 500
+}
+
+const commentCreateBlocked = (command) => {
+  if (command.commentOutcome === 'outcome_uncertain' || command.recoveryOutcome === 'outcome_uncertain') {
+    return true
+  }
+  const last = lastReceipt(command, 'comment')
+  if (!last) return false
+  return last.phase === 'remote_write_started' || last.accepted === true || last.outcome === 'outcome_uncertain'
+}
+
 export const isOwnRevision = (command, revision) =>
   (command.receipts ?? []).some((receipt) => receipt.observedRevision === revision)
 
@@ -85,13 +118,11 @@ export const reconcileState = (command, observed) => {
 }
 
 export const nextWritePlan = (command, observed) => {
-  if (command.resumable === false || command.commentOutcome === 'outcome_uncertain') {
-    return { assign: false, comment: false, stale: false }
-  }
+  if (command.resumable === false) return { assign: false, comment: false, stale: false }
   if (observed.stale) return { assign: false, comment: false, stale: true }
   return {
-    assign: !observed.assigneeMatches && !hasReceipt(command, 'assignee'),
-    comment: observed.assigneeMatches && !observed.marker,
+    assign: !observed.assigneeMatches && isRetryableAssignee(lastReceipt(command, 'assignee')),
+    comment: observed.assigneeMatches && !observed.marker && !commentCreateBlocked(command),
     stale: false,
   }
 }

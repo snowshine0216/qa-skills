@@ -1,6 +1,7 @@
 import { createAssignmentCommand, hashAssignmentPayload, repairAssignmentComment, resumeAssignmentCommand } from './command.mjs'
 import { ASSIGNMENT_MARKER, RECOVERY_MARKER, findValidMarker, normalizeOverrideReason } from './comment.mjs'
-import { deadLeaseCase, liveLeaseCase, serializeCase, staleFenceCase } from './caseLease.mjs'
+import { deadLeaseCase, liveLeaseCase } from './caseLease.mjs'
+import { crashAfterCommentCase, serializePublicCase, staleFenceWriteCase } from './caseWrite.mjs'
 import {
   FP, FRESH, PCHEN, YAOLLI, bad, commandOf, depsFor, fake, issue, loaded, marker, ok, payload,
   projections, request,
@@ -31,29 +32,31 @@ const resumeCase = async () => {
 }
 
 const pendingAssignee = { kind: 'assignee', accountId: YAOLLI, observedRevision: FRESH }
+const run = (command, jira, extra = {}) => resumeAssignmentCommand(command, { ...depsFor(jira), ...extra })
 
 const handlers = {
   'immutable-request-hash': hashCase,
   'same-id-conflict': conflictCase,
   'same-id-resume': resumeCase,
-  'different-id-serialize': serializeCase,
+  'different-id-serialize': serializePublicCase,
   'lease-heartbeat-live': liveLeaseCase,
   'lease-dead-process': deadLeaseCase,
-  'lease-stale-fence': staleFenceCase,
+  'lease-stale-fence': staleFenceWriteCase,
+  'crash-after-comment-post': crashAfterCommentCase,
   'flush-before-write': async () => {
     const jira = fake({ reread: issue('jira-prior-assignee') })
-    await resumeAssignmentCommand(commandOf(), jira)
+    await run(commandOf(), jira)
     return jira.writes.flushedBeforeAssignee > 0 ? ok('flush') : bad('flush')
   },
   'stale-source': async () => {
     const jira = fake({ reread: issue('jira-prior-assignee', FRESH) })
-    const result = await resumeAssignmentCommand(commandOf(), jira)
+    const result = await run(commandOf(), jira)
     return result.status === 409 && jira.writes.assignee === 0 ? ok('stale') : bad('stale')
   },
   'assign-idempotent': async () => {
     const seed = commandOf()
     const jira = fake({ comments: [marker(seed)] })
-    await resumeAssignmentCommand(seed, jira)
+    await run(seed, jira)
     return jira.writes.assignee === 0 && jira.writes.comment === 0 ? ok('idempotent') : bad('idempotent')
   },
   'marker-validation': () => {
@@ -65,27 +68,27 @@ const handlers = {
     return found?.id === 'c-1' ? ok('marker') : bad('marker')
   },
   'definitive-partial': async () => {
-    const result = await resumeAssignmentCommand(
+    const result = await run(
       { ...commandOf(), receipts: [pendingAssignee] },
       fake({ addCommentError: Object.assign(new Error('no'), { status: 400 }) }),
     )
     return result.state === 'assigned_comment_pending' ? ok(result.state) : bad(result.state)
   },
   'uncertain-partial': async () => {
-    const first = await resumeAssignmentCommand(
+    const first = await run(
       { ...commandOf(), receipts: [pendingAssignee] }, fake({ commentUncertain: true }),
     )
     const retry = fake({ comments: [] })
-    await resumeAssignmentCommand(first, retry)
+    await run(first, retry)
     return retry.writes.comment === 0 ? ok('uncertain') : bad('uncertain', { duplicateCommentWriteCount: 1 })
   },
   'two-hydration-terminal': async () => {
-    const result = await resumeAssignmentCommand({
+    const result = await run({
       ...commandOf(), state: 'assigned_comment_pending', commentOutcome: 'outcome_uncertain',
       requestedAt: '2026-08-14T11:00:00.000Z', deadlineAt: '2026-08-14T11:30:00.000Z',
       hydrations: [{ at: '2026-08-14T11:31:00.000Z', complete: true, markerFound: false }],
       receipts: [pendingAssignee],
-    }, { ...fake({ comments: [] }), now: () => '2026-08-14T11:32:30.000Z', reconciliationIntervalMs: 60_000 })
+    }, fake({ comments: [] }), { now: () => '2026-08-14T11:32:30.000Z', reconciliationIntervalMs: 60_000 })
     return result.state === 'assigned_comment_unconfirmed' ? ok(result.state) : bad(result.state)
   },
   'explicit-recovery': async () => {
@@ -105,7 +108,7 @@ const handlers = {
   },
   'late-original': async () => {
     const seed = commandOf()
-    const result = await resumeAssignmentCommand({
+    const result = await run({
       ...seed, state: 'assigned_comment_unconfirmed', resumable: false, receipts: [pendingAssignee],
     }, fake({ comments: [
       marker(seed, RECOVERY_MARKER, { id: 'recovery-1', supersedesCommandId: seed.commandId }),
@@ -136,11 +139,11 @@ const handlers = {
   },
   'reread-only-success': async () => {
     const seed = commandOf()
-    const result = await resumeAssignmentCommand(seed, fake({ comments: [marker(seed)] }))
+    const result = await run(seed, fake({ comments: [marker(seed)] }))
     return result.completed && result.currentAssignee === YAOLLI ? ok('completed') : bad('completed')
   },
   'http-204-not-success': async () => {
-    const result = await resumeAssignmentCommand(commandOf(), fake({ reread: issue('jira-prior-assignee') }))
+    const result = await run(commandOf(), fake({ reread: issue('jira-prior-assignee') }))
     if (result.completed) return bad(result.state, { unreconciledSuccessCount: 1 })
     return result.state === 'assignment_reconciliation_required' ? ok(result.state) : bad(result.state)
   },

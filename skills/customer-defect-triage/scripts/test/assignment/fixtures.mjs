@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import directory from '../../../config/operator-directory.json' with { type: 'json' }
 import roster from '../../../config/eligible-roster.json' with { type: 'json' }
 import { canonicalJson } from '../../lib/canonical-json.mjs'
@@ -88,6 +91,7 @@ export const COMMAND = Object.freeze({
   overrideReason: null,
   proposalDecisionFingerprint: FINGERPRINT,
   originProposalDecisionRef: FINGERPRINT,
+  originAccountId: YAOLLI,
   priorCommandId: null,
   operatorSnapshot: Object.freeze({
     accountId: XUYIN,
@@ -139,12 +143,24 @@ export const createMemoryStore = (seed = {}) => {
   }
 }
 
+export const newOutputDir = () => mkdtempSync(join(tmpdir(), 'assign-out-'))
+
+export const attachLease = (deps = {}) => ({
+  outputDir: newOutputDir(),
+  pid: 11,
+  ownerId: 'assigner-a',
+  isProcessAlive: (pid) => pid === (deps.pid ?? 11),
+  ...deps,
+})
+
 export const fakeJira = ({
   putStatus = 204,
   reread = SELECTED,
   comments = [],
   commentUncertain = false,
+  assigneeUncertain = false,
   addCommentError = null,
+  hidePostedComments = false,
   serviceAccountId = SERVICE_ACCOUNT,
   now = NOW,
 } = {}) => {
@@ -163,6 +179,9 @@ export const fakeJira = ({
     setAssignee: async () => {
       writes.flushedBeforeAssignee = flushCount
       writes.assignee += 1
+      if (assigneeUncertain) {
+        throw Object.assign(new Error('Jira assignee timed out'), { type: 'TIMEOUT' })
+      }
       if (putStatus >= 400) {
         throw Object.assign(new Error('Jira assignee rejected'), { status: putStatus })
       }
@@ -176,7 +195,7 @@ export const fakeJira = ({
       if (commentUncertain) throw Object.assign(new Error('Jira comment timed out'), { type: 'TIMEOUT' })
       if (addCommentError) throw addCommentError
       const created = { id: `c-${writes.comment}`, author: { accountId: serviceAccountId }, body }
-      seen = [...seen, created]
+      if (!hidePostedComments) seen = [...seen, created]
       return created
     },
   }
@@ -202,6 +221,7 @@ export const baseDeps = (overrides = {}) => {
     serviceAccountId: SERVICE_ACCOUNT,
     reconciliationIntervalMs: 60_000,
     commandDeadlineMs: 60_000,
+    outputDir: newOutputDir(),
     ...jira,
     jira,
     ...rest,

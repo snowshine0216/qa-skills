@@ -105,4 +105,28 @@ describe('assignment command identity', () => {
     expect(none.overrideReason).toBeNull()
     expect(rosterVersion()).toMatch(/^[a-f0-9]{64}$/)
   })
+
+  it('evaluates reassignment override against the prior command origin, not the current projection', async () => {
+    const deps = baseDeps()
+    deps.store.put({
+      ...COMMAND, commandId: 'cmd-1', state: 'completed', completed: true,
+      originAccountId: YAOLLI, originProposalDecisionRef: FINGERPRINT,
+    })
+    const changedProjection = projectionsFor({
+      proposalDecision: {
+        disposition: 'accepted', proposedQePOC: { accountId: PCHEN }, fingerprint: 'c'.repeat(64),
+      },
+    })
+    await expect(createAssignmentCommand(assignRequest({
+      commandId: 'cmd-reassign', actionKind: 'reassign', selectedAccountId: PCHEN,
+      priorCommandId: 'cmd-1', originProposalDecisionRef: FINGERPRINT, overrideReason: null,
+    }), changedProjection, deps)).rejects.toThrow(/override/i)
+    const overridden = await createAssignmentCommand(assignRequest({
+      commandId: 'cmd-reassign-ok', actionKind: 'reassign', selectedAccountId: PCHEN,
+      priorCommandId: 'cmd-1', originProposalDecisionRef: FINGERPRINT, overrideReason: 'capacity',
+    }), changedProjection, deps)
+    expect(overridden.overrideReason).toBe('capacity')
+    expect(overridden.originAccountId).toBe(YAOLLI)
+    expect(overridden.originProposalDecisionRef).toBe(FINGERPRINT)
+  })
 })

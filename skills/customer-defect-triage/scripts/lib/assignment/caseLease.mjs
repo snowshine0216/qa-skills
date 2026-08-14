@@ -1,23 +1,11 @@
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { acquireIssueLease, assertIssueFence, recoverIssueLease, renewIssueLease } from './lease.mjs'
+import { acquireIssueLease, recoverIssueLease, renewIssueLease } from './lease.mjs'
 import { ISSUE, NOW, bad, ok } from './harness.mjs'
 
-const live = { now: () => NOW, isProcessAlive: () => true }
 const dead = { now: () => NOW, isProcessAlive: () => false }
 const owned = { now: () => NOW, isProcessAlive: (pid) => pid === 11 }
-
-export const serializeCase = async () => {
-  const outputDir = await mkdtemp(join(tmpdir(), 'assign-case-serial-'))
-  await acquireIssueLease({ outputDir, issueKey: ISSUE, ownerId: 'a', pid: 11, commandId: 'cmd-a', deps: live })
-  try {
-    await acquireIssueLease({ outputDir, issueKey: ISSUE, ownerId: 'b', pid: 22, commandId: 'cmd-b', deps: live })
-    return bad('serialize')
-  } catch {
-    return ok('serialize')
-  }
-}
 
 export const liveLeaseCase = async () => {
   const outputDir = await mkdtemp(join(tmpdir(), 'assign-case-live-'))
@@ -45,29 +33,16 @@ export const deadLeaseCase = async () => {
   try {
     await recoverIssueLease({
       outputDir, issueKey: ISSUE, ownerId: 'b', pid: 22, commandId: 'cmd-b',
-      hasUnresolvedRemoteWrite: true, deps: dead,
+      command: { commandId: 'cmd-a', receipts: [{ kind: 'comment', phase: 'remote_write_started' }] },
+      deps: dead,
     })
   } catch {
     const recovered = await recoverIssueLease({
-      outputDir, issueKey: ISSUE, ownerId: 'b', pid: 22, commandId: 'cmd-b', deps: dead,
+      outputDir, issueKey: ISSUE, ownerId: 'b', pid: 22, commandId: 'cmd-b',
+      command: { commandId: 'cmd-a', receipts: [] },
+      deps: dead,
     })
     return recovered.pid === 22 ? ok('dead') : bad('dead')
   }
   return bad('dead')
-}
-
-export const staleFenceCase = async () => {
-  const outputDir = await mkdtemp(join(tmpdir(), 'assign-case-fence-'))
-  const first = await acquireIssueLease({
-    outputDir, issueKey: ISSUE, ownerId: 'a', pid: 11, commandId: 'cmd-a', deps: dead,
-  })
-  await recoverIssueLease({
-    outputDir, issueKey: ISSUE, ownerId: 'b', pid: 22, commandId: 'cmd-b', deps: dead,
-  })
-  try {
-    await assertIssueFence({ outputDir, issueKey: ISSUE, fenceToken: first.fenceToken, deps: { now: () => NOW } })
-    return bad('stale-fence', { staleFenceWriteCount: 1 })
-  } catch {
-    return ok('stale-fence')
-  }
 }

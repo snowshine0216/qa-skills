@@ -3,6 +3,7 @@ import { canonicalJson } from '../canonical-json.mjs'
 import { findEligibleCandidate } from '../owner/rosterPolicy.mjs'
 import { freezeOperatorSnapshot, repairOperatorCommand, resumeOperatorCommand } from '../operator/snapshot.mjs'
 import { normalizeOverrideReason, originAccountId } from './comment.mjs'
+import { withIssueLease } from './lease.mjs'
 import { executeAssignmentWrites } from './mutation.mjs'
 import { applyRepairComment } from './recovery.mjs'
 
@@ -23,7 +24,7 @@ const persist = (command, deps) => {
   return command
 }
 
-const bindPayload = (request, projections, snapshot, overrideReason) => {
+const bindPayload = (request, projections, snapshot, overrideReason, origin) => {
   const reassign = request.actionKind === 'reassign'
   const fingerprint = request.proposalDecisionFingerprint ?? projections.proposalDecision?.fingerprint ?? null
   return {
@@ -37,7 +38,8 @@ const bindPayload = (request, projections, snapshot, overrideReason) => {
     overrideReason,
     proposalDecisionFingerprint: reassign ? null : fingerprint,
     priorCommandId: reassign ? request.priorCommandId ?? null : null,
-    originProposalDecisionRef: reassign ? request.originProposalDecisionRef ?? null : null,
+    originProposalDecisionRef: reassign ? origin.originProposalDecisionRef : null,
+    originAccountId: origin.originAccountId ?? null,
   }
 }
 
@@ -50,10 +52,20 @@ const requireEligible = (request, projections, deps) => {
   if (!eligible) throw new Error('Selected account is not roster-eligible')
 }
 
-const requirePrior = (request, deps) => {
-  if (request.actionKind !== 'reassign') return
+const resolveOrigin = (request, projections, deps) => {
+  if (request.actionKind !== 'reassign') {
+    return {
+      originAccountId: originAccountId(projections.proposalDecision),
+      originProposalDecisionRef: request.proposalDecisionFingerprint
+        ?? projections.proposalDecision?.fingerprint ?? null,
+    }
+  }
   const prior = deps.store?.get(request.priorCommandId)
   if (!prior?.completed) throw new Error('Reassignment requires a completed prior command')
+  return {
+    originAccountId: prior.originAccountId ?? null,
+    originProposalDecisionRef: prior.originProposalDecisionRef ?? request.originProposalDecisionRef ?? null,
+  }
 }
 
 const requestedCommand = (request, payload, snapshot, deps) => {
@@ -70,6 +82,7 @@ const requestedCommand = (request, payload, snapshot, deps) => {
     overrideReason: payload.overrideReason,
     proposalDecisionFingerprint: payload.proposalDecisionFingerprint,
     originProposalDecisionRef: payload.originProposalDecisionRef ?? payload.proposalDecisionFingerprint,
+    originAccountId: payload.originAccountId ?? null,
     priorCommandId: payload.priorCommandId,
     operatorSnapshot: snapshot,
     completed: false,
@@ -87,7 +100,7 @@ export const resumeAssignmentCommand = async (command, deps = {}) => {
     && deps.accountId !== command.operatorSnapshot.accountId) {
     throw new Error('Same-command operator substitution is rejected')
   }
-  return executeAssignmentWrites(command, deps)
+  return withIssueLease(command, deps, (leased) => executeAssignmentWrites(command, leased))
 }
 
 export const createAssignmentCommand = async (request, projections, deps) => {
@@ -98,14 +111,14 @@ export const createAssignmentCommand = async (request, projections, deps) => {
     accountId: request.operatorAccountId,
     directoryVersion: request.directoryVersion,
   })
+  const origin = resolveOrigin(request, projections, deps)
   const overrideReason = normalizeOverrideReason({
     selectedAccountId: request.selectedAccountId,
-    originAccountId: originAccountId(projections.proposalDecision),
+    originAccountId: origin.originAccountId,
     overrideReason: request.overrideReason,
   })
   requireEligible(request, projections, deps)
-  requirePrior(request, deps)
-  const payload = bindPayload(request, projections, snapshot, overrideReason)
+  const payload = bindPayload(request, projections, snapshot, overrideReason, origin)
   const payloadHash = hashAssignmentPayload(payload)
   const existing = deps.store?.get(request.commandId)
   if (existing) {
@@ -136,6 +149,7 @@ export const repairAssignmentComment = async (request, deps) => {
     accountId: request.operatorAccountId,
     directoryVersion: request.directoryVersion,
   })
-  const next = await applyRepairComment(original, repaired.record.repair, request, deps)
+  const next = await withIssueLease(original, deps, (leased) =>
+    applyRepairComment(original, repaired.record.repair, request, leased))
   return persist(next, deps)
 }

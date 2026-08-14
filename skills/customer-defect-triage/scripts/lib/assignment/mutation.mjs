@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ASSIGNMENT_MARKER, buildAssignmentComment } from './comment.mjs'
-import { assertIssueFence } from './lease.mjs'
+import { guardIssueWrite } from './lease.mjs'
 import { hydrateObservation, isStaleSource, nextWritePlan, reconcileState } from './reconcile.mjs'
 import { applyLateOriginal, hydrationsQualify, markTerminalPartial, withHydration } from './recovery.mjs'
 
@@ -35,43 +35,56 @@ const observe = async (command, deps) => {
   }
 }
 
-const guardFence = async (command, deps) => {
-  if (deps.outputDir && deps.fenceToken) {
-    await assertIssueFence({
-      outputDir: deps.outputDir, issueKey: command.issueKey, fenceToken: deps.fenceToken, deps,
-    })
-  }
-}
-
-const writeAssignee = async (command, deps) => {
-  await flush(command, deps)
-  await guardFence(command, deps)
-  try {
-    await call(deps, 'setAssignee', command.issueKey, command.selectedAccountId)
-    return { kind: 'assignee', accountId: command.selectedAccountId, accepted: true }
-  } catch (error) {
-    return { kind: 'assignee', accepted: false, status: error?.status, outcome: 'failed' }
-  }
-}
-
-const writeComment = async (command, deps) => {
-  await flush(command, deps)
-  await guardFence(command, deps)
-  try {
-    const created = await call(deps, 'addComment', command.issueKey, buildAssignmentComment(command, ASSIGNMENT_MARKER))
-    return { kind: 'comment', id: created?.id, accepted: true }
-  } catch (error) {
-    if (error?.type === 'TIMEOUT' || error?.status == null) {
-      return { kind: 'comment', accepted: false, outcome: 'outcome_uncertain' }
-    }
-    return { kind: 'comment', accepted: false, outcome: 'failed', status: error.status }
-  }
-}
-
 const applyReceipt = (command, receipt, revision) => ({
   ...command,
   receipts: [...(command.receipts ?? []), { ...receipt, observedRevision: revision }],
 })
+
+const markWriteStarted = async (command, kind, deps) => {
+  const next = applyReceipt(command, { kind, phase: 'remote_write_started' })
+  persist(next, deps)
+  await flush(next, deps)
+  return next
+}
+
+const crashIfRequested = (deps, step) => {
+  if (deps.crashAfter === step) {
+    throw Object.assign(new Error(`crash after ${step} post`), { type: 'CRASH' })
+  }
+}
+
+const writeOutcome = (kind, error) => {
+  if (error?.type === 'TIMEOUT' || error?.status == null) {
+    return { kind, accepted: false, outcome: 'outcome_uncertain' }
+  }
+  return { kind, accepted: false, outcome: 'failed', status: error.status }
+}
+
+const writeAssignee = async (command, deps) => {
+  const started = await markWriteStarted(command, 'assignee', deps)
+  await guardIssueWrite(started, deps)
+  try {
+    await call(deps, 'setAssignee', started.issueKey, started.selectedAccountId)
+    crashIfRequested(deps, 'assignee')
+    return { command: started, receipt: { kind: 'assignee', accountId: started.selectedAccountId, accepted: true } }
+  } catch (error) {
+    if (error?.type === 'CRASH') throw error
+    return { command: started, receipt: writeOutcome('assignee', error) }
+  }
+}
+
+const writeComment = async (command, deps) => {
+  const started = await markWriteStarted(command, 'comment', deps)
+  await guardIssueWrite(started, deps)
+  try {
+    const created = await call(deps, 'addComment', started.issueKey, buildAssignmentComment(started, ASSIGNMENT_MARKER))
+    crashIfRequested(deps, 'comment')
+    return { command: started, receipt: { kind: 'comment', id: created?.id, accepted: true } }
+  } catch (error) {
+    if (error?.type === 'CRASH') throw error
+    return { command: started, receipt: writeOutcome('comment', error) }
+  }
+}
 
 export const writeReviewBundle = async (command, { before, after, outputRoot }) => {
   const dir = join(outputRoot, 'gates/stage-6/eyeball/E1/assignment-evidence', command.commandId)
@@ -123,8 +136,9 @@ export const executeAssignmentWrites = async (command, deps = {}) => {
   }
   const plan = nextWritePlan(next, first.observed)
   if (plan.assign) {
-    const receipt = await writeAssignee(next, deps)
-    next = applyReceipt(next, receipt, first.observed.revision)
+    const written = await writeAssignee(next, deps)
+    next = applyReceipt(written.command, written.receipt, first.observed.revision)
+    persist(next, deps)
     const afterAssign = await observe(next, deps)
     if (!afterAssign.observed.assigneeMatches) {
       return persist({ ...next, ...reconcileState(next, afterAssign.observed) }, deps)
@@ -133,14 +147,14 @@ export const executeAssignmentWrites = async (command, deps = {}) => {
   const mid = await observe(next, deps)
   const commentPlan = nextWritePlan(next, mid.observed)
   if (commentPlan.comment) {
-    const receipt = await writeComment(next, deps)
-    if (receipt.outcome === 'outcome_uncertain') {
+    const written = await writeComment(next, deps)
+    next = applyReceipt(written.command, written.receipt, mid.observed.revision)
+    if (written.receipt.outcome === 'outcome_uncertain') {
       next = { ...next, commentOutcome: 'outcome_uncertain', state: 'assigned_comment_pending', completed: false }
-    } else if (receipt.outcome === 'failed') {
+    } else if (written.receipt.outcome === 'failed') {
       next = { ...next, state: 'assigned_comment_pending', completed: false }
-    } else {
-      next = applyReceipt(next, receipt, mid.observed.revision)
     }
+    persist(next, deps)
   }
   const last = await observe(next, deps)
   return finish(next, last.observed, first.issue, deps)
