@@ -1,0 +1,238 @@
+{
+  "schemaVersion": "customer-defect-triage/redaction-retention-boundaries/v1",
+  "now": "2026-08-14T00:00:00.000Z",
+  "retentionHorizons": "90d/400d/24m",
+  "diskPressure": {
+    "active": true
+  },
+  "holds": [
+    {
+      "id": "hold-investigation",
+      "kind": "investigation",
+      "artifactId": "trace-held-investigation",
+      "resolved": false
+    },
+    {
+      "id": "hold-unresolved",
+      "kind": "unresolved",
+      "artifactId": "proposal-held-unresolved",
+      "resolved": false
+    },
+    {
+      "id": "hold-open",
+      "kind": "open",
+      "artifactId": "report-held-open",
+      "resolved": false
+    },
+    {
+      "id": "hold-resolved",
+      "kind": "investigation",
+      "artifactId": "trace-resolved-hold",
+      "resolved": true
+    }
+  ],
+  "deletionManifests": [
+    {
+      "schemaVersion": "customer-defect-triage/deletion-manifest/v1",
+      "class": "detailed-sanitized",
+      "eligibleRange": {
+        "start": "2026-05-15T23:59:59.999Z",
+        "end": "2026-05-16T00:00:00.000Z"
+      },
+      "count": 2,
+      "hashes": [
+        "1111111111111111111111111111111111111111111111111111111111111111",
+        "2222222222222222222222222222222222222222222222222222222222222222"
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "trace-90d-minus-1ms",
+      "kind": "sanitized-trace",
+      "eligibleAt": "2026-05-16T00:00:00.001Z",
+      "expected": "keep"
+    },
+    {
+      "id": "trace-90d-at",
+      "kind": "sanitized-trace",
+      "eligibleAt": "2026-05-16T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "trace-90d-plus-1ms",
+      "kind": "sanitized-trace",
+      "eligibleAt": "2026-05-15T23:59:59.999Z",
+      "expected": "delete"
+    },
+    {
+      "id": "cost-90d-at",
+      "kind": "sanitized-cost",
+      "eligibleAt": "2026-05-16T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "prompt-90d-at",
+      "kind": "prompt-input",
+      "eligibleAt": "2026-05-16T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "model-90d-at",
+      "kind": "structured-model-output",
+      "eligibleAt": "2026-05-16T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "proposal-400d-minus-1ms",
+      "kind": "proposal-outcome",
+      "closedAt": "2025-07-10T00:00:00.001Z",
+      "expected": "keep"
+    },
+    {
+      "id": "proposal-400d-at",
+      "kind": "proposal-outcome",
+      "closedAt": "2025-07-10T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "proposal-400d-plus-1ms",
+      "kind": "proposal-outcome",
+      "closedAt": "2025-07-09T23:59:59.999Z",
+      "expected": "delete"
+    },
+    {
+      "id": "override-400d-at",
+      "kind": "human-override",
+      "closedAt": "2025-07-10T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "processed-400d-at",
+      "kind": "processed-by",
+      "closedAt": "2025-07-10T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "receipt-400d-at",
+      "kind": "jira-receipt",
+      "closedAt": "2025-07-10T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "audit-400d-at",
+      "kind": "linked-audit",
+      "closedAt": "2025-07-10T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "report-24m-minus-1ms",
+      "kind": "aggregate-report",
+      "eligibleAt": "2024-08-14T00:00:00.001Z",
+      "expected": "keep"
+    },
+    {
+      "id": "report-24m-at",
+      "kind": "aggregate-report",
+      "eligibleAt": "2024-08-14T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "report-24m-plus-1ms",
+      "kind": "aggregate-report",
+      "eligibleAt": "2024-08-13T23:59:59.999Z",
+      "expected": "delete"
+    },
+    {
+      "id": "registry-24m-at",
+      "kind": "version-registry",
+      "eligibleAt": "2024-08-14T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "calibration-24m-at",
+      "kind": "calibration-summary",
+      "eligibleAt": "2024-08-14T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "prior-manifest-24m-at",
+      "kind": "deletion-manifest",
+      "eligibleAt": "2024-08-14T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "trace-held-investigation",
+      "kind": "sanitized-trace",
+      "eligibleAt": "2026-05-15T00:00:00.000Z",
+      "expected": "keep"
+    },
+    {
+      "id": "proposal-held-unresolved",
+      "kind": "proposal-outcome",
+      "closedAt": "2025-07-09T00:00:00.000Z",
+      "expected": "keep"
+    },
+    {
+      "id": "report-held-open",
+      "kind": "aggregate-report",
+      "eligibleAt": "2024-08-13T00:00:00.000Z",
+      "expected": "keep"
+    },
+    {
+      "id": "trace-resolved-hold",
+      "kind": "sanitized-trace",
+      "eligibleAt": "2026-05-15T00:00:00.000Z",
+      "expected": "delete"
+    },
+    {
+      "id": "unresolved-command-old",
+      "kind": "unresolved-command",
+      "eligibleAt": "2020-01-01T00:00:00.000Z",
+      "expected": "keep"
+    },
+    {
+      "id": "uncertain-write-old",
+      "kind": "uncertain-write",
+      "eligibleAt": "2020-01-01T00:00:00.000Z",
+      "expected": "keep"
+    },
+    {
+      "id": "open-lifecycle-old",
+      "kind": "open-lifecycle",
+      "eligibleAt": "2020-01-01T00:00:00.000Z",
+      "expected": "keep"
+    },
+    {
+      "id": "residual-secret",
+      "kind": "sanitized-trace",
+      "eligibleAt": "2026-05-15T00:00:00.000Z",
+      "expected": "quarantine",
+      "payload": {
+        "issueKey": "BCDA-1",
+        "token": "synthetic-token"
+      }
+    },
+    {
+      "id": "residual-allowlist",
+      "kind": "sanitized-trace",
+      "eligibleAt": "2026-05-15T00:00:00.000Z",
+      "expected": "quarantine",
+      "allowedPaths": ["issueKey"],
+      "payload": {
+        "issueKey": "BCDA-1",
+        "customerName": "Acme"
+      }
+    },
+    {
+      "id": "trace-content-must-not-leak",
+      "kind": "sanitized-trace",
+      "eligibleAt": "2026-05-16T00:00:00.000Z",
+      "expected": "delete",
+      "payload": {
+        "issueKey": "BCDA-2",
+        "note": "raw comment body about INC99999"
+      }
+    }
+  ]
+}
