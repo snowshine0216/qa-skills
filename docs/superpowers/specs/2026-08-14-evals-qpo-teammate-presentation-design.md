@@ -346,7 +346,7 @@ docs/presentations/evals-qpo-teammate/
 ├── index.html              # semantic stage shell and accessible controls
 ├── styles.css              # visual system, layout, motion, and responsive behavior
 ├── src/
-│   ├── content.js          # immutable slide, source, and evidence data
+│   ├── content.js          # immutable slide registry, source, and evidence data
 │   ├── deck.js             # navigation, overview, notes, and URL state
 │   └── statistics.js       # pure derivations used by tests and rendered evidence
 └── test/
@@ -361,7 +361,7 @@ No substantial CSS or JavaScript is embedded in `index.html`. The presentation d
 
 ## Data and claim boundaries
 
-- Slide content is defined in immutable data structures and rendered into semantic sections.
+- Slide body content is authored as semantic sections in `index.html`, so the complete presentation remains readable without JavaScript. `content.js` provides the immutable slide registry, source URLs, leaderboard records, evidence-status labels, and derived-statistic inputs used by enhancement code and tests.
 - Leaderboard values are copied from committed evidence reports and cohort summaries, not scraped from mutable dashboards at page load.
 - The statistical example is derived by tested pure functions from an embedded 53-row paired-verdict fixture copied from the named persisted comparison artifact. The fixture records its source digest.
 - The HTML never reads arbitrary local files and never calls either dashboard API.
