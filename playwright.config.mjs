@@ -1,10 +1,14 @@
 import { defineConfig, devices } from '@playwright/test'
 import { join } from 'node:path'
 import { resolveMainWorktreeRoot } from './lib/env.mjs'
+import { installPlaywrightJsonNormalizer } from './skills/customer-defect-triage/scripts/test/browser/normalize-report.mjs'
+
+if (process.env.PLAYWRIGHT_JSON_OUTPUT_FILE) installPlaywrightJsonNormalizer()
 
 const mainRoot = resolveMainWorktreeRoot({ allowFallback: true })
 const evidenceRoot = join(mainRoot, 'output', 'playwright', 'knowledge-ops', 'v1')
 const parityMatch = '**/designParity.browser.test.mjs'
+const triageMatch = '**/customer-defect-triage/scripts/test/browser/**'
 
 const chromiumProject = (name, viewport, theme) => ({
   name,
@@ -28,7 +32,15 @@ export default defineConfig({
   reporter: [['list'], ['./tools/knowledge-dashboard/test/browser/knowledgeOpsReporter.mjs', { outputRoot: evidenceRoot }]],
   use: { reducedMotion: 'reduce', screenshot: 'only-on-failure', trace: 'on-first-retry' },
   projects: [
-    { name: 'compatibility', testIgnore: parityMatch, use: { ...devices['Desktop Chrome'] } },
+    { name: 'compatibility', testIgnore: [parityMatch, triageMatch], use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      testDir: 'skills/customer-defect-triage/scripts/test/browser',
+      testMatch: 'customer-defect-triage.spec.mjs',
+      outputDir: 'output/playwright/customer-defect-triage',
+      fullyParallel: false,
+      use: { ...devices['Desktop Chrome'], screenshot: 'off', trace: 'off', video: 'off' },
+    },
     chromiumProject('MX-01', { width: 1440, height: 900 }, 'dark'),
     chromiumProject('MX-02', { width: 1440, height: 900 }, 'light'),
     chromiumProject('MX-03', { width: 768, height: 1000 }, 'dark'),

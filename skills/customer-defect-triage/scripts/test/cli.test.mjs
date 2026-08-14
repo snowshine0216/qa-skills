@@ -200,18 +200,17 @@ describe('customer-defect-triage CLI', () => {
 })
 
 describe('customer-defect-triage CLI', () => {
-  it('documents Stage 6 operator commands and leaves serve unimplemented until the UI lane', async () => {
+  it('documents Stage 6 operator, assignment, delivery, and serve commands', async () => {
     const help = await runCli(['help'])
-    const serve = await runCli(['serve'])
     const replay = await runCli(['replay-assignment-commands'])
     const notify = await runCli(['replay-notifications'])
 
     expect(help.exitCode).toBe(0)
     expect(help.stdout).toContain('review-operator-directory')
     expect(help.stdout).toContain('verify-operator-directory')
-    expect(serve).toEqual({
-      exitCode: 3, stdout: '', stderr: "Stage 6 command 'serve' is not implemented\n",
-    })
+    expect(help.stdout).toContain('replay-assignment-commands')
+    expect(help.stdout).toContain('replay-notifications')
+    expect(help.stdout).toContain('serve')
     expect(replay.exitCode).toBe(1)
     expect(replay.stderr).toContain('replay-assignment-commands requires')
     expect(notify.exitCode).toBe(1)

@@ -1,0 +1,137 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createReadHandlers } from '../../lib/http/reads.mjs'
+import { DEFAULT_BIND, createTriageServer } from '../../lib/http/server.mjs'
+import { runTriageServe } from '../../lib/http/serve.mjs'
+import { enabledOperators, forbiddenClients, snapshot, stubAdapter, trackingReader } from './fixtures.mjs'
+
+const opened = []
+const listen = async (options) => {
+  const server = await createTriageServer(options)
+  opened.push(server)
+  await new Promise((resolveListen, reject) => {
+    server.once('error', reject)
+    server.listen(options.port ?? 0, options.host ?? '127.0.0.1', resolveListen)
+  })
+  const address = server.address()
+  return { server, base: `http://127.0.0.1:${address.port}` }
+}
+
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((server) => new Promise((resolveClose) => server.close(resolveClose))))
+})
+
+const json = async (base, path, init) => {
+  const response = await fetch(`${base}${path}`, init)
+  const text = await response.text()
+  return { response, text, body: text ? JSON.parse(text) : null }
+}
+
+describe('triage HTTP server', () => {
+  it('defaults to an unauthenticated 0.0.0.0:4319 bind', () => {
+    expect(DEFAULT_BIND).toEqual({ host: '0.0.0.0', port: 4319 })
+  })
+
+  it('binds 0.0.0.0 and reports a discovered reachable address', async () => {
+    const { readProjection } = trackingReader()
+    const announced = []
+    const result = await runTriageServe({
+      args: ['--host', '0.0.0.0', '--port', '0'],
+      runtime: {
+        readProjection,
+        serveOnce: true,
+        announce: (line) => announced.push(line),
+      },
+    })
+    expect(result.exitCode).toBe(0)
+    expect(result.bind.host).toBe('0.0.0.0')
+    expect(result.stdout).toMatch(/0\.0\.0\.0:\d+/)
+    expect(result.stdout).toMatch(/reachable at http:\/\//)
+    expect(result.stdout).not.toMatch(/10\.197\.104\.237|172\.20\.0\.118/)
+    expect(announced.join('\n')).not.toMatch(/10\.197\.104\.237|172\.20\.0\.118/)
+  })
+
+  it('creates read handlers from a projection reader function only', () => {
+    expect(createReadHandlers.length).toBe(1)
+    const source = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), '../../lib/http/reads.mjs'),
+      'utf8',
+    )
+    expect(source).not.toMatch(/\bjira\b|\bmodel\b|\bteams\b|\bfeishu\b/i)
+    expect(() => createReadHandlers(forbiddenClients())).toThrow(/projection reader/i)
+  })
+
+  it('serves projection-only GET routes without calling Jira, model, or delivery clients', async () => {
+    const { readProjection, calls, payload } = trackingReader()
+    const clients = forbiddenClients()
+    const { base } = await listen({
+      readProjection, assignmentAdapter: stubAdapter(), ...clients, port: 0,
+    })
+    const health = await json(base, '/health')
+    const operators = await json(base, '/api/operators')
+    const triage = await json(base, '/api/triage')
+    const summary = await json(base, '/api/summary')
+    const journal = await json(base, '/api/journal')
+
+    expect([health, operators, triage, summary, journal].map((item) => item.response.status)).toEqual([
+      200, 200, 200, 200, 200,
+    ])
+    expect(health.body).toMatchObject({ status: 'ok', revision: payload.revision })
+    expect(operators.body.version).toBe(payload.operators.version)
+    expect(operators.body.operators).toEqual(enabledOperators)
+    expect(operators.body.operators.every((row) => Object.keys(row).join() === 'accountId,displayName')).toBe(true)
+    expect(triage.body.view).toBe('Live triage')
+    expect(summary.body.view).toBe('End-of-day summary')
+    expect(journal.body.view).toBe('Audit journal')
+    expect(calls.every((name) => name === 'readProjection')).toBe(true)
+  })
+
+  it('maps assignment adapter states without requiring auth', async () => {
+    const adapter = stubAdapter({
+      assign: async ({ issueKey, body }) => {
+        if (body?.stale) return { status: 409, body: { error: 'stale_revision', issueKey } }
+        if (body?.pending) return { status: 202, body: { issueKey, state: 'assignment_reconciliation_required' } }
+        return { status: 200, body: { issueKey, state: 'completed', selectedAccountId: body.selectedAccountId } }
+      },
+    })
+    const { base } = await listen({ ...trackingReader(), assignmentAdapter: adapter, port: 0 })
+    const headers = { 'content-type': 'application/json' }
+    const assigned = await json(base, '/api/issues/BCDA-22/assign', {
+      method: 'POST', headers, body: JSON.stringify({ selectedAccountId: 'qe-1' }),
+    })
+    const pending = await json(base, '/api/issues/BCDA-22/assign', {
+      method: 'POST', headers, body: JSON.stringify({ pending: true }),
+    })
+    const stale = await json(base, '/api/issues/BCDA-22/assign', {
+      method: 'POST', headers, body: JSON.stringify({ stale: true }),
+    })
+    const repaired = await json(base, '/api/issues/BCDA-22/repair-assignment-comment', {
+      method: 'POST', headers, body: JSON.stringify({ commandId: 'cmd-22' }),
+    })
+    expect(assigned.response.status).toBe(200)
+    expect(pending.response.status).toBe(202)
+    expect(stale.response.status).toBe(409)
+    expect(repaired.response.status).toBe(200)
+    expect(assigned.response.headers.get('www-authenticate')).toBeNull()
+  })
+
+  it('forwards triage query filters to the projection view model', async () => {
+    const { base } = await listen({ ...trackingReader(), port: 0 })
+    const live = await json(base, '/api/triage')
+    const processed = await json(base, '/api/triage?processing=processed')
+    expect(live.body.rows.some((row) => row.issueKey === 'BCDA-10700')).toBe(false)
+    expect(processed.body.rows.map((row) => row.issueKey)).toContain('BCDA-10700')
+    expect(processed.body.rows.find((row) => row.issueKey === 'BCDA-10700').membershipLabel)
+      .toBe('Not active triage')
+  })
+
+  it('forwards journal issue, eventType, operator, and time query params', async () => {
+    const { base } = await listen({ ...trackingReader(), port: 0 })
+    const matched = await json(base, '/api/journal?issue=BCDA-22&eventType=assignment')
+    const missing = await json(base, '/api/journal?issue=BCDA-1')
+    expect(matched.body.entries.map((entry) => entry.issueKey)).toEqual(['BCDA-22'])
+    expect(missing.body.entries).toEqual([])
+  })
+})

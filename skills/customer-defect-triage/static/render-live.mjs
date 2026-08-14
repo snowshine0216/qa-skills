@@ -1,0 +1,132 @@
+import { assignControls, comparisonCopy, formatWhen, OVERRIDE_REASONS } from './state.mjs'
+import { escape, optionHtml } from './render-shell.mjs'
+
+const COLUMNS = [
+  ['issue', 'Issue / company'],
+  ['status', 'Priority / status'],
+  ['assignee', 'Current assignee'],
+  ['comment', 'Latest comment'],
+  ['update', 'Last update'],
+  ['proposal', 'AI proposal'],
+  ['action', 'Action'],
+]
+
+const processorHtml = (item) => `
+  <li data-processor="${escape(item.accountId)}">
+    <span>${escape(item.accountId)}</span>
+    ${(item.reasons ?? []).map((reason) => `<span class="reason">${escape(reason)}</span>`).join('')}
+  </li>
+`
+
+const commentHtml = (comment) => {
+  if (comment?.copy === 'No comments yet') {
+    return `<p>No comments yet</p><p class="meta">${escape(formatWhen(comment.createdAt))}</p>`
+  }
+  return `<p class="excerpt">${escape(comment?.excerpt ?? '—')}</p>
+    <p class="meta">${escape(comment?.authorDisplayName ?? '')} · ${escape(formatWhen(comment?.at))}</p>`
+}
+
+const provenanceHtml = (row) => {
+  const command = row.assignmentCommand
+  if (command?.state === 'requested') {
+    return `<p class="state">Assigning in Jira…</p>
+      <p data-field="selected-account" data-account="${escape(command.selectedAccountId)}">Pending ${escape(command.selectedAccountId)}</p>`
+  }
+  if (command?.state !== 'completed') return ''
+  const name = command.recordedOperator?.displayName ?? command.recordedOperator?.accountId ?? 'unknown'
+  const compared = comparisonCopy(row)
+  return `<p class="badge">Human assigned</p>
+    <p>Recorded operator: ${escape(name)} · ${escape(formatWhen(command.completedAt))}</p>
+    ${compared ? `<p class="compare">${escape(compared)}</p>` : ''}`
+}
+
+const actionHtml = (row, roster, operator, draft) => {
+  const controls = assignControls({ row, operator, draft, roster })
+  return `
+    <label>
+      <span class="cell-label">QE</span>
+      <select data-field="assignee-select" aria-label="QE" ${controls.selectDisabled ? 'disabled' : ''}>
+        <option value="">Select QE</option>
+        ${(roster ?? []).map((item) => optionHtml(item.accountId, item.displayName, item.accountId === controls.selected)).join('')}
+      </select>
+    </label>
+    ${controls.override ? `<label>
+      <span class="cell-label">Override reason</span>
+      <select data-field="override-reason" aria-label="Override reason">
+        <option value="">Select reason</option>
+        ${OVERRIDE_REASONS.map(([value, label]) => optionHtml(value, label, draft?.overrideReason === value)).join('')}
+      </select>
+    </label>` : ''}
+    <button type="button" data-action="assign" ${controls.disabled ? 'disabled' : ''}>${escape(controls.label)}</button>
+    ${controls.reason ? `<p class="hint" data-assignment-policy="${escape(controls.code ?? '')}">${escape(controls.reason)}</p>` : ''}
+    ${draft?.error ? `<p class="error">${escape(draft.error)}</p><button type="button" data-action="refresh">Refresh</button>` : ''}
+  `
+}
+
+const cell = (field, label, inner, attrs = '') =>
+  `<div class="cell" data-field="${field}" data-label="${escape(label)}" ${attrs}><span class="cell-label">${escape(label)}</span>${inner}</div>`
+
+export const renderRow = (row, roster, operator, draft) => {
+  const assignee = row.currentAssignee
+  return `<article class="issue-row" data-issue="${escape(row.issueKey)}">
+    ${cell('issue', 'Issue / company', `
+      <a href="${escape(row.jiraUrl)}" target="_blank" rel="noreferrer"><span class="issue-key">${escape(row.issueKey)}</span> <span class="sr-only">(opens in a new tab)</span></a>
+      <p class="company">${escape(row.company ?? '—')}</p>
+      <p class="summary">${escape(row.summary ?? '')}</p>
+      <p class="category">${escape(row.membershipLabel ?? row.category ?? '')}</p>
+    `)}
+    ${cell('status', 'Priority / status', `
+      <p>${escape(row.priority ?? '—')}</p>
+      <p>${escape(row.status ?? '—')}</p>
+      <p>${escape(row.processingEvidenceStatus ?? '')}</p>
+      <ul class="processors">${(row.processedBy ?? []).map(processorHtml).join('')}</ul>
+    `)}
+    ${cell('assignee', 'Current assignee', `
+      <p>${escape(assignee?.displayName ?? 'Unassigned')}${assignee?.team ? ` · ${escape(assignee.team)}` : ''}</p>
+      ${provenanceHtml(row)}
+    `, `data-account="${escape(assignee?.accountId ?? '')}"`)}
+    ${cell('comment', 'Latest comment', commentHtml(row.latestComment))}
+    ${cell('update', 'Last update', `<time datetime="${escape(row.lastUpdate?.at ?? '')}" title="${escape(row.lastUpdate?.at ?? '')}">${escape(formatWhen(row.lastUpdate?.at))}</time>`)}
+    ${cell('proposal', 'AI proposal', `<p>${escape(row.proposal?.copy ?? 'No proposal')}</p>`)}
+    ${cell('action', 'Action', actionHtml(row, roster, operator, draft))}
+  </article>`
+}
+
+const filterOptions = (values, current) => ['', ...values].map((value) =>
+  optionHtml(value, value || 'All', value === current)).join('')
+
+export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
+  <section class="summaries" aria-label="Active triage summaries">
+    ${Object.entries(triage.summaries ?? {}).map(([label, item]) => `
+      <article data-summary="${escape(label)}">
+        <h2>${escape(label)}</h2>
+        <p class="count">${escape(item.count)}</p>
+      </article>
+    `).join('')}
+  </section>
+  <section class="processing" aria-label="Processing aggregate">
+    <p data-processing="processed">Processed by QE <span>${escape(triage.processingAggregate?.processed ?? 0)}</span></p>
+    <p data-processing="none">No QE processing observed <span>${escape(triage.processingAggregate?.noProcessingObserved ?? 0)}</span></p>
+    <p data-processing="unresolved">Unresolved <span>${escape(triage.processingAggregate?.unresolved ?? 0)}</span></p>
+    <p data-processing="multi">Multi-QE <span>${escape(triage.processingAggregate?.multiQe ?? 0)}</span></p>
+  </section>
+  <form class="filters" aria-label="Live filters">
+    <label>Search <input name="q" type="search" aria-label="Search" value="${escape(filters.q)}"></label>
+    <label>Project <select name="project" aria-label="Project">${filterOptions(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN'], filters.project)}</select></label>
+    <label>Priority <select name="priority" aria-label="Priority">${filterOptions(['Highest', 'High', 'Medium', 'Low'], filters.priority)}</select></label>
+    <label>Status <select name="status" aria-label="Status">${filterOptions(['Open', 'In Progress', 'Assignment reconciliation', 'Recently assigned'], filters.status)}</select></label>
+    <label>Last update <input name="updated" type="date" aria-label="Last update" value="${escape(filters.updated)}"></label>
+    <label>Processing
+      <select name="processing" aria-label="Processing">
+        ${[['live', 'Live rows'], ['processed', 'Processed by QE'], ['none', 'No QE processing observed'], ['unresolved', 'Unresolved']]
+          .map(([value, label]) => optionHtml(value, label, filters.processing === value)).join('')}
+      </select>
+    </label>
+  </form>
+  <div class="triage-board" data-layout="${escape(layout)}">
+    <div class="grid-header" data-grid-header>
+      ${COLUMNS.map(([, label]) => `<span>${escape(label)}</span>`).join('')}
+    </div>
+    ${(triage.rows ?? []).map((row) => renderRow(row, triage.roster, operator, drafts[row.issueKey])).join('') || '<p class="empty">No rows match the current filters.</p>'}
+  </div>
+`

@@ -1,0 +1,45 @@
+@media (max-width: 1279px) {
+  .summaries, .metrics, .processing, .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-header { display: none; }
+
+  .issue-row {
+    grid-template-columns: 1.3fr 0.8fr 0.85fr 1fr;
+    grid-template-areas:
+      "issue status assignee action"
+      "comment comment proposal update";
+  }
+
+  .issue-row [data-field="issue"] { grid-area: issue; }
+  .issue-row [data-field="status"] { grid-area: status; }
+  .issue-row [data-field="assignee"] { grid-area: assignee; }
+  .issue-row [data-field="comment"] { grid-area: comment; }
+  .issue-row [data-field="update"] { grid-area: update; }
+  .issue-row [data-field="proposal"] { grid-area: proposal; }
+  .issue-row [data-field="action"] { grid-area: action; }
+}
+
+@media (max-width: 620px) {
+  #app { padding: 0.75rem; }
+
+  .masthead, .views { display: block; }
+
+  .operator { min-width: 0; margin-top: 0.8rem; }
+
+  .summaries, .metrics, .processing, .filters, .issue-row {
+    grid-template-columns: 1fr;
+    grid-template-areas: none;
+  }
+
+  .issue-row [data-field] { grid-area: auto; }
+
+  .cell-label { display: block; }
+
+  .excerpt { white-space: normal; }
+}
+
+@media (min-width: 621px) {
+  .cell-label { display: none; }
+}
