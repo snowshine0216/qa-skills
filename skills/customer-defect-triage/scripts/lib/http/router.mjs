@@ -1,6 +1,7 @@
 import { createMutationHandlers, mutationResult } from './mutations.mjs'
 import { createReadHandlers } from './reads.mjs'
 import { hasJsonContentType, isSameOrigin, readJsonBody, writeError, writeJson } from './security.mjs'
+import { serveStatic } from './static.mjs'
 
 const ISSUE = /^\/api\/issues\/([^/]+)\/(assign|repair-assignment-comment)$/
 
@@ -52,6 +53,7 @@ export const handleRequest = async (request, response, options) => {
     const write = await dispatchMutation(mutations, request)
     if (write?.error) return writeError(response, write.status, write.error)
     if (write) return writeJson(response, write.status, write.body)
+    if (request.method === 'GET' && await serveStatic(parseUrl(request).pathname, response)) return
     return writeError(response, 404, 'not_found')
   } catch {
     return writeError(response, 500, 'internal_error')

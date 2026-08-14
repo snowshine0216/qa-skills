@@ -33,5 +33,7 @@ export const assignmentCommandOf = (row) => {
     state: command.state ?? null,
     actionKind: command.actionKind ?? null,
     recordedOperator: command.recordedOperator ?? null,
+    completedAt: command.completedAt ?? null,
+    overrideReason: command.overrideReason ?? null,
   })
 }

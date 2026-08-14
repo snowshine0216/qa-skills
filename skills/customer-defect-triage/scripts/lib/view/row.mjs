@@ -22,4 +22,6 @@ export const buildTriageRow = (row, jiraBaseUrl) => Object.freeze({
   lastUpdate: Object.freeze({ at: row.updatedAt ?? null }),
   proposal: proposalCopy(row),
   recentState: recentStateOf(row),
+  sourceRevision: row.sourceRevision ?? row.updatedAt ?? null,
+  proposalDecisionFingerprint: row.proposalDecisionFingerprint ?? row.originProposalDecisionId ?? null,
 })

@@ -1,0 +1,167 @@
+import { test, expect } from '@playwright/test'
+import { PCHEN, XUYIN, YAOLLI } from './fixtures.mjs'
+import { startFixtureServer } from './fixture-server.mjs'
+import {
+  assertColumns, assertKeyboardFocus, assertNewTabLink, assertNoClip, assertSummaries,
+  assertVisibleText, finishJourney, openView, prepareCaptureDir, recordOperator,
+  selectOperator, writeAccessibility,
+} from './journeys.mjs'
+
+let harness
+
+test.beforeAll(async () => {
+  await prepareCaptureDir()
+  harness = await startFixtureServer()
+})
+
+test.afterAll(async () => {
+  await writeAccessibility()
+  await harness?.close()
+})
+
+test.beforeEach(async ({ page }) => {
+  harness.reset()
+  await page.addInitScript(() => localStorage.removeItem('customer-defect-triage.recorded-operator.v1'))
+})
+
+const row = (page, key) => page.locator(`[data-issue="${key}"]`)
+
+test('triage-desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openView(page, harness.url)
+  await expect(page.getByRole('heading', { name: 'Customer Defect Triage' })).toBeVisible()
+  await expect(page.getByText('Live triage', { exact: true })).toBeVisible()
+  await expect(page.locator('#recorded-operator')).toBeVisible()
+  await expect(page.locator('[data-layout="desktop"]')).toBeVisible()
+  await assertSummaries(page)
+  await assertColumns(page)
+  await assertVisibleText(row(page, 'BCFR-9'), 'BCFR-9')
+  await assertVisibleText(row(page, 'BCFR-9'), 'Escalated')
+  await assertNewTabLink(page, 'BCDA-1')
+  await assertKeyboardFocus(page)
+  await assertNoClip(page)
+  await finishJourney(page, 'triage-desktop')
+})
+
+test('triage-medium', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 1000 })
+  await openView(page, harness.url)
+  await expect(page.locator('[data-layout="medium"]')).toBeVisible()
+  await expect(row(page, 'BCDA-1').getByText('BCDA-1')).toBeVisible()
+  await expect(row(page, 'BCDA-1').getByText('Open', { exact: true })).toBeVisible()
+  await expect(row(page, 'BCDA-1').locator('[data-field="assignee"]')).toBeVisible()
+  await expect(row(page, 'BCDA-1').locator('[data-field="comment"]')).toBeVisible()
+  await expect(row(page, 'BCDA-1').locator('[data-field="proposal"]')).toBeVisible()
+  await expect(row(page, 'BCDA-1').locator('[data-field="action"]')).toBeVisible()
+  await assertNoClip(page)
+  await finishJourney(page, 'triage-medium')
+})
+
+test('triage-mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openView(page, harness.url)
+  await expect(page.locator('[data-layout="narrow"]')).toBeVisible()
+  const card = row(page, 'BCDA-1')
+  for (const label of ['Issue / company', 'Priority / status', 'Current assignee', 'Latest comment', 'Last update', 'AI proposal', 'Action']) {
+    await expect(card.getByText(label, { exact: true })).toBeVisible()
+  }
+  await expect(card.getByText('BCDA-1')).toBeVisible()
+  await expect(card.getByText('No comments yet')).toBeVisible()
+  await assertNoClip(page)
+  await finishJourney(page, 'triage-mobile')
+})
+
+test('summary', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openView(page, harness.url, '/?view=summary')
+  await expect(page.getByRole('heading', { name: 'Customer Defect Triage' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'End-of-day summary' })).toBeVisible()
+  await expect(page.getByText('00:00–18:00 Asia/Shanghai')).toBeVisible()
+  await expect(page.getByText('Carried forward since prior summary')).toBeVisible()
+  await expect(page.getByText('Tickets assigned')).toBeVisible()
+  await finishJourney(page, 'summary')
+})
+
+test('needs-human-review', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openView(page, harness.url)
+  const issue = row(page, 'BCDA-1')
+  await expect(issue.getByText('Unscheduled · Needs human review')).toBeVisible()
+  await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeDisabled()
+  await expect(page.getByText('Select a recorded operator to continue').first()).toBeVisible()
+  await selectOperator(page)
+  await issue.locator('[data-field="assignee-select"]').selectOption(PCHEN)
+  await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeEnabled()
+  await finishJourney(page, 'needs-human-review')
+})
+
+test('assignment-pending', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  harness.use('pending')
+  await recordOperator(page)
+  await openView(page, harness.url)
+  const issue = row(page, 'BCDA-22')
+  await expect(issue.getByText('Assigning in Jira…')).toBeVisible()
+  await expect(issue.locator('[data-field="selected-account"]')).toHaveAttribute('data-account', PCHEN)
+  await expect(issue.locator('[data-field="assignee"]')).toHaveAttribute('data-account', YAOLLI)
+  await expect(issue.getByRole('button', { name: /Assign/ })).toBeDisabled()
+  await finishJourney(page, 'assignment-pending')
+})
+
+test('stale-revision', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  harness.use('stale')
+  await recordOperator(page)
+  await openView(page, harness.url)
+  const issue = row(page, 'BCED-4')
+  await issue.locator('[data-field="assignee-select"]').selectOption(XUYIN)
+  await issue.getByRole('button', { name: 'Assign & comment' }).click()
+  await expect(issue.getByText(/stale revision/i)).toBeVisible()
+  await expect(issue.getByRole('button', { name: 'Refresh' })).toBeVisible()
+  await finishJourney(page, 'stale-revision')
+})
+
+test('assignment-confirmed', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await recordOperator(page)
+  await openView(page, harness.url)
+  const issue = row(page, 'BCDA-40')
+  await expect(issue.getByText('Human assigned', { exact: true })).toBeVisible()
+  await expect(issue.getByText(/Recorded operator: xuyin/)).toBeVisible()
+  await expect(issue.locator('[data-field="assignee"]')).toHaveAttribute('data-account', XUYIN)
+  await expect(issue.getByText('AI proposed · Human assigned')).toBeVisible()
+  await expect(issue.getByRole('button', { name: 'Assigned' })).toBeDisabled()
+  await finishJourney(page, 'assignment-confirmed')
+})
+
+test('corrected-proposal', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openView(page, harness.url)
+  const issue = row(page, 'BCDA-41')
+  await expect(issue.getByText('Human assigned a different QE')).toBeVisible()
+  await expect(issue.getByText('xuyin · 93%')).toBeVisible()
+  await expect(issue.locator('[data-field="assignee"]')).toHaveAttribute('data-account', PCHEN)
+  await finishJourney(page, 'corrected-proposal')
+})
+
+test('no-proposal', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openView(page, harness.url)
+  const issue = row(page, 'BCDA-42')
+  await expect(issue.getByText('Human selected · No AI proposal')).toBeVisible()
+  await expect(issue.getByText(/No proposal · 62% < 90% gate/)).toBeVisible()
+  await finishJourney(page, 'no-proposal')
+})
+
+test('processed-non-triage', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await openView(page, harness.url, '/?processing=processed')
+  const issue = row(page, 'BCDA-10700')
+  await expect(issue).toBeVisible()
+  await expect(issue.getByText('Not active triage')).toBeVisible()
+  await expect(issue.getByText(PCHEN, { exact: true })).toBeVisible()
+  await expect(issue.getByText(XUYIN, { exact: true })).toBeVisible()
+  await expect(issue.getByText('roster_comment')).toHaveCount(2)
+  await expect(page.locator('[data-processing="processed"]')).toContainText(/1/)
+  await finishJourney(page, 'processed-non-triage')
+})

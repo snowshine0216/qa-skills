@@ -22,6 +22,7 @@ export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
     summaries: slimSummaries(deriveTriageSummaries(rows)),
     processingAggregate: processingAggregate(rows),
     filters: Object.freeze({ ...filters }),
+    roster: Object.freeze((projection?.roster ?? []).map((item) => Object.freeze({ ...item }))),
     rows: Object.freeze(visible.map((row) => buildTriageRow(row, projection?.jiraBaseUrl))),
   })
 }
