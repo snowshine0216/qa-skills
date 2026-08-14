@@ -9,7 +9,7 @@ import { syncClosedRecord } from '../lib/closed-inventory.mjs'
 import { buildClosedDefectRecord } from '../lib/closed-record.mjs'
 import { syncKnowledge } from '../lib/knowledge-sync.mjs'
 import { emptyBuiltInput, INPUT } from './knowledge/readinessFixtures.mjs'
-import { fsDeps, tempRoot } from './knowledge/inventoryFixtures.mjs'
+import { firstRecord, fsDeps, secondRecord, tempRoot } from './knowledge/inventoryFixtures.mjs'
 
 const SOURCE = 'customer-defect-triage'
 const knowledgeRoot = () => mkdtemp(join(tmpdir(), 'cdt-knowledge-sync-'))
@@ -27,8 +27,8 @@ const persist = async (record, outputRoot) => {
   return record
 }
 
-const rawNames = async (knowledgeDir, issueKey) => {
-  const dir = join(knowledgeDir, 'raw', SOURCE, issueKey)
+const rawNames = async (knowledgeDir, issueKey, closureRevision) => {
+  const dir = join(knowledgeDir, 'raw', SOURCE, issueKey, closureRevision)
   return existsSync(dir) ? readdir(dir) : []
 }
 
@@ -50,10 +50,9 @@ describe('syncKnowledge', () => {
     const articles = await articleFiles(knowledgeDir)
     const article = parse(await readFile(join(knowledgeDir, 'operational', articles[0]), 'utf8'))
     expect(result).toEqual({ rawCollected: true, draftCompiled: true, readiness: 'ready' })
-    expect(await rawNames(knowledgeDir, record.issueKey)).toEqual(expect.arrayContaining([
-      'closed_defect_record.json',
-      'closed-defect.md',
-    ]))
+    expect(await rawNames(knowledgeDir, record.issueKey, record.closureRevision)).toEqual(
+      expect.arrayContaining(['closed_defect_record.json', 'closed-defect.md']),
+    )
     expect(articles).toHaveLength(1)
     expect(article.frontmatter.status).toBe('draft')
   })
@@ -74,10 +73,9 @@ describe('syncKnowledge', () => {
       draftCompiled: false,
       readiness: 'incomplete',
     })
-    expect(await rawNames(knowledgeDir, record.issueKey)).toEqual(expect.arrayContaining([
-      'closed_defect_record.json',
-      'closed-defect.md',
-    ]))
+    expect(await rawNames(knowledgeDir, record.issueKey, record.closureRevision)).toEqual(
+      expect.arrayContaining(['closed_defect_record.json', 'closed-defect.md']),
+    )
     expect(await articleFiles(knowledgeDir)).toEqual([])
   })
 
@@ -109,5 +107,24 @@ describe('syncKnowledge', () => {
     expect(result.draftCompiled).toBe(true)
     expect(parse(text).frontmatter.status).toBe('draft')
     expect(text).not.toMatch(/^status:\s*reviewed\b/m)
+  })
+
+  it('collects two closures of the same issue into distinct raw destinations', async () => {
+    const outputRoot = await tempRoot()
+    const knowledgeDir = await knowledgeRoot()
+    const first = await persist(firstRecord(), outputRoot)
+    const second = await persist(secondRecord(), outputRoot)
+    const deps = syncDeps(outputRoot, knowledgeDir)
+    await syncKnowledge({ issueKey: first.issueKey, closureRevision: first.closureRevision }, deps)
+    await syncKnowledge({ issueKey: first.issueKey, closureRevision: first.closureRevision }, deps)
+    await syncKnowledge({ issueKey: second.issueKey, closureRevision: second.closureRevision }, deps)
+    const issueRaw = join(knowledgeDir, 'raw', SOURCE, first.issueKey)
+    const firstJson = join(issueRaw, first.closureRevision, 'closed_defect_record.json')
+    const secondJson = join(issueRaw, second.closureRevision, 'closed_defect_record.json')
+    expect(existsSync(firstJson)).toBe(true)
+    expect(existsSync(secondJson)).toBe(true)
+    expect(JSON.parse(await readFile(firstJson, 'utf8')).closureRevision).toBe(first.closureRevision)
+    expect(JSON.parse(await readFile(secondJson, 'utf8')).closureRevision).toBe(second.closureRevision)
+    expect(await readdir(issueRaw)).toEqual([first.closureRevision, second.closureRevision].sort())
   })
 })

@@ -1,5 +1,6 @@
 // I/O module: raw collector for strategy-knowledge ingest pipeline.
 // Copies source skill output files into knowledge/raw/<source>/<key>/.
+// Validated closed_defect_record.json dests to <key>/<closureRevision>/.
 // No LLM involved — pure file copy with validation.
 // Allowlisted JSON: knowledge_feedback_results.json and closed_defect_record.json.
 // Each is validated before copy; a failed sidecar is refused, never collected.
@@ -62,7 +63,7 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
     }
   }
 
-  const { files, warnings } = gatherCollectableFiles(sourceRunDir)
+  const { files, warnings, destSegment } = gatherCollectableFiles(sourceRunDir)
 
   if (files.length === 0) {
     return {
@@ -71,8 +72,7 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
     }
   }
 
-  // Create destination directory
-  const destDir = join(rawDir, source, runKey)
+  const destDir = destDirOf(rawDir, source, runKey, destSegment)
   mkdirSync(destDir, { recursive: true })
 
   // Copy files
@@ -89,6 +89,12 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
   return { collected, warnings }
 }
 
+function destDirOf(rawDir, source, runKey, destSegment) {
+  return destSegment
+    ? join(rawDir, source, runKey, destSegment)
+    : join(rawDir, source, runKey)
+}
+
 function gatherCollectableFiles(sourceRunDir) {
   const mdFiles = gatherMdFiles(sourceRunDir)
   const feedback = gatherFeedbackSidecar(sourceRunDir)
@@ -96,6 +102,7 @@ function gatherCollectableFiles(sourceRunDir) {
   return {
     files: [...mdFiles, ...feedback.files, ...closed.files],
     warnings: [...feedback.warnings, ...closed.warnings],
+    destSegment: closed.closureRevision ?? null,
   }
 }
 
@@ -115,7 +122,7 @@ function gatherValidatedJson(runDir, basename, validate, label) {
       warnings: [`Refused ${basename}: failed ${label} (${errors.slice(0, 3).join('; ')})`],
     }
   }
-  return { files: [{ srcPath, relativeName: basename }], warnings: [] }
+  return { files: [{ srcPath, relativeName: basename }], warnings: [], document }
 }
 
 function gatherClosedDefectSidecar(runDir) {
@@ -124,10 +131,13 @@ function gatherClosedDefectSidecar(runDir) {
   )
   if (result.files.length === 0) return result
   const mdPath = join(runDir, CLOSED_DEFECT_SUMMARY_BASENAME)
-  if (!existsSync(mdPath)) return result
+  const files = existsSync(mdPath)
+    ? [...result.files, { srcPath: mdPath, relativeName: CLOSED_DEFECT_SUMMARY_BASENAME }]
+    : result.files
   return {
-    files: [...result.files, { srcPath: mdPath, relativeName: CLOSED_DEFECT_SUMMARY_BASENAME }],
+    files,
     warnings: result.warnings,
+    closureRevision: result.document?.closureRevision ?? null,
   }
 }
 
