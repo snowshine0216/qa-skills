@@ -29,6 +29,9 @@ vi.mock('../../lib/notify/notify.mjs', () => ({
 vi.mock('../../lib/capability/capabilityDraftReview.mjs', () => ({
   finalizeConsumedDraftReview: vi.fn().mockResolvedValue(undefined),
 }))
+vi.mock('../../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mjs', () => ({
+  injectKnowledge: vi.fn().mockResolvedValue({ compiled: false, reason: 'no-files-collected' }),
+}))
 
 const { runPhase7, CAPABILITY_DRAFT_REVIEW_STEP, TEAMS_NOTIFY_STEP } =
   await import('../../lib/final/phase7Finalization.mjs')

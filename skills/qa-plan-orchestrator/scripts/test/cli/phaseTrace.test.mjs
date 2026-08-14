@@ -61,7 +61,7 @@ describe('beginPhaseTrace / endPhaseTrace — the three terminal shapes', () => 
       await endPhaseTrace(ctx, null)
 
       expect(readTrace(runDir).find((row) => row.kind === 'io' && row.path === output)).toMatchObject({
-        stage: 'phase7', direction: 'out', declared: true, present: true,
+        stage: 'phase7', direction: 'out', declared: false, present: true,
       })
     })
   })

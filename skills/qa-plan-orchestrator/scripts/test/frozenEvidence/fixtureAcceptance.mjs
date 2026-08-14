@@ -68,7 +68,7 @@ async function configureBoundRun({ featureId, runDir }) {
   await saveState(state)
 }
 
-function phaseSideEffects(runDir, featureId, knowledgeDir) {
+function phaseSideEffects(runDir, featureId) {
   return {
     phase0KnowledgeDiff: join(runDir, 'context', 'knowledge_diff_phase0.json'),
     spine: join(runDir, 'coverage_spine.json'),
@@ -88,7 +88,7 @@ function phaseSideEffects(runDir, featureId, knowledgeDir) {
     refineManifest: join(runDir, 'refine_evidence_manifest.json'),
     parityMap: join(process.env.FQPO_PARITY_MAP_DIR, `${featureId}.json`),
     wikiCompileStamp: join(
-      knowledgeDir, 'raw', 'qa-plan-orchestrator', featureId, '.compiled_from.json',
+      runDir, '.staging', 'wiki', 'qa-plan-orchestrator', featureId, '.compiled_from.json',
     ),
     phase7KnowledgeDiff: join(runDir, 'context', 'knowledge_diff_phase7.json'),
   }
@@ -132,7 +132,7 @@ export async function runFrozenFixtureAcceptance({
     githubCatalog: githubResponse.catalog,
     githubExcludedLedger: githubResponse.excludedLedger,
     siblingPlans: Object.freeze({ enabled: false, outcome: runtime?.families?.sibling ? 'unexpected' : 'disabled' }),
-    sideEffects: phaseSideEffects(runDir, featureId, knowledgeDir),
+    sideEffects: phaseSideEffects(runDir, featureId),
     relativeRunDir: relative(dirname(runDir), runDir),
     evalFixturesDir: process.env.EVAL_FIXTURES_DIR ?? null,
   })

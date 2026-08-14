@@ -1,5 +1,11 @@
 # TODOS
 
+## Error dashboard wiki finalization follow-ups (v0.16.46.0)
+
+- [ ] **Close Phase 7 cost lifecycle on `runPhase.mjs` recovery.** BCIN-9122 wiki is compiled but the dashboard still shows Phase 7 `paused` (`cost+trace`) because recovery invoked `runPhase.mjs` directly and never wrote a cost `end`. Display prefers the cost fold when both channels exist.
+- [ ] **Make a failed wiki compile retryable.** Terminal `failed`/`skipped` currently no-ops on `--resume` / `--force-wiki-compile`; recovering requires editing `run.json`.
+- [ ] **Keep the compile-skip stamp across runs.** Staging `rawDir` is per-run, so the next finalize of the same key has `no_stamp` and recompiles.
+
 ## QPO frozen-evidence single-lane reset (v0.16.44.2)
 
 - [ ] **Build one unified BCVE-6124 evidence package before relaunch.** In a

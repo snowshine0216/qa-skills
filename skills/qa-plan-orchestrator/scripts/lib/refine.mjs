@@ -16,6 +16,7 @@ import { commitRefinedRound } from './refine/commitRefinedRound.mjs'
 import { classifyRefineCliError } from './refine/classifyRefineCliError.mjs'
 import { prepareExecutionContract } from './execution/executionContractEmission.mjs'
 import { runWikiInjectionHook } from './final/wikiInjectionHook.mjs'
+import { isPendingWikiResume } from './final/wikiGenerationState.mjs'
 
 // ---------------------------------------------------------------------------
 // Task 5.5: `run.sh --refine` verb — runRefine edge fn + its pure helpers.
@@ -63,7 +64,7 @@ async function loadRefineBaseline(runDir) {
 // hook would strand the compile forever. Guarded on the pending marker so an
 // ordinary no-op round stays a no-op.
 async function finishPendingWikiCompile(featureId, runDir, state) {
-  if (!state.run?.wiki_pending_llm_output_file) return
+  if (!isPendingWikiResume(state.run)) return
   await runWikiInjectionHook({ featureId, runDir, state, phaseId: 'phase7' })
 }
 

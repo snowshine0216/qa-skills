@@ -91,6 +91,8 @@ describe('handleWikiInjectionResult — the skip branch', () => {
     await handleWikiInjectionResult(skipped, { featureId: 'BCIN-8194', runDir, state })
 
     const persisted = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(persisted.wiki_generation.status).toBe('skipped')
+    expect(persisted.wiki_generation.canonical_article_path).toBe('operational/lessons-BCIN-8194.md')
     expect(persisted.wiki_pending_llm_output_file).toBeNull()
     expect(persisted.wiki_compiled_article_path).toBe('operational/lessons-BCIN-8194.md')
   })

@@ -8,6 +8,8 @@
 // documents for phase4c's zero-groups branch.
 import { describe, it, expect } from 'vitest'
 import { join } from 'node:path'
+import { buildIoRecord, buildStageRecord } from '../../../../../lib/run-trace/events.mjs'
+import { checkCompleteness } from '../../../../../lib/run-trace/completeness.mjs'
 import { declaredPhaseIo, SPAWN_OUTPUT_PHASES } from '../../lib/cli/phaseDeclaredIo.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../../lib/promptDrafting/phasePaths.mjs'
 
@@ -62,9 +64,33 @@ describe('declaredPhaseIo — the non-spawn branches, each grounded in its write
       .toEqual([join(RUN_DIR, 'coverage_spine.json')])
   })
 
-  it('phase7 declares qa_plan_final.md', () => {
-    expect(outs(declaredPhaseIo('phase7', FEATURE, RUN_DIR, {})))
-      .toEqual([join(RUN_DIR, 'qa_plan_final.md')])
+  it('phase7 declares the final plan, wiki snapshot, and companions', () => {
+    const phase7Outs = declaredPhaseIo('phase7', FEATURE, RUN_DIR, {})
+      .filter((entry) => entry.direction === 'out')
+    expect(phase7Outs.map((entry) => entry.path)).toEqual([
+      join(RUN_DIR, 'qa_plan_final.md'),
+      join(RUN_DIR, 'context', `wiki_article_${FEATURE}.md`),
+      join(RUN_DIR, 'context', `finalization_record_${FEATURE}.md`),
+      join(RUN_DIR, 'context', `final_plan_summary_${FEATURE}.md`),
+      join(RUN_DIR, 'qa_plan_final.xmind'),
+      join(RUN_DIR, 'qa_plan_final.xmindmark'),
+      join(RUN_DIR, 'qa_execution_contract.json'),
+      join(RUN_DIR, 'objects_classifier_output.md'),
+      join(RUN_DIR, 'objects_to_create.json'),
+      join(RUN_DIR, 'refine_evidence_manifest.json'),
+    ])
+    expect(phase7Outs.map((entry) => [entry.path.slice(RUN_DIR.length + 1), entry.declared])).toEqual([
+      ['qa_plan_final.md', true],
+      [`context/wiki_article_${FEATURE}.md`, false],
+      [`context/finalization_record_${FEATURE}.md`, false],
+      [`context/final_plan_summary_${FEATURE}.md`, false],
+      ['qa_plan_final.xmind', false],
+      ['qa_plan_final.xmindmark', false],
+      ['qa_execution_contract.json', false],
+      ['objects_classifier_output.md', false],
+      ['objects_to_create.json', false],
+      ['refine_evidence_manifest.json', false],
+    ])
   })
 
   it('phase0 leads with the state files it creates', () => {
@@ -203,5 +229,36 @@ describe('declaredPhaseIo — purity', () => {
 
   it('survives a missing task without throwing', () => {
     expect(() => declaredPhaseIo('phase4a', FEATURE, RUN_DIR, undefined)).not.toThrow()
+  })
+})
+
+describe('declaredPhaseIo — Phase 7 companions do not fail completeness', () => {
+  it('a Phase 7 close with qa_plan_final.md and no wiki snapshot is not missing_declared_artifact', () => {
+    const ts = '2026-08-14T00:00:00.000Z'
+    const io = declaredPhaseIo('phase7', FEATURE, RUN_DIR, {})
+      .filter((entry) => entry.direction === 'out')
+      .map((entry) => buildIoRecord({
+        stage: 'phase7',
+        attempt: 1,
+        timestamp: ts,
+        direction: 'out',
+        path: entry.path,
+        declared: entry.declared,
+        present: entry.path === join(RUN_DIR, 'qa_plan_final.md'),
+      }))
+    const result = checkCompleteness({
+      pipeline: [{ gate: 'phase_7_finalization', stage: 'phase7', index: 0 }],
+      costEvents: [
+        { kind: 'start', stage: 'phase7', attempt: 1, timestamp: ts, lifecycle: 'open' },
+        { kind: 'end', stage: 'phase7', attempt: 1, timestamp: ts, lifecycle: 'close' },
+      ],
+      traceRecords: [
+        buildStageRecord({ stage: 'phase7', attempt: 1, timestamp: ts, lifecycle: 'open' }),
+        buildStageRecord({ stage: 'phase7', attempt: 1, timestamp: ts, lifecycle: 'close' }),
+        ...io,
+      ],
+      status: 'finalized',
+    })
+    expect(result.violations.filter((row) => row.type === 'missing_declared_artifact')).toEqual([])
   })
 })

@@ -124,7 +124,7 @@ describe('runRefine — post-finalization wiki hook (finding #3)', () => {
 
     runRefine()
 
-    const collected = join(knowledgeDir, 'raw', 'qa-plan-orchestrator', FEATURE_ID)
+    const collected = join(runDir, '.staging', 'wiki', 'qa-plan-orchestrator', FEATURE_ID)
     expect(existsSync(collected)).toBe(true)
     expect(existsSync(join(collected, 'qa_plan_final.md'))).toBe(true)
   })

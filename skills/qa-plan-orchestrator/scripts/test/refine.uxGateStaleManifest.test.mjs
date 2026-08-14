@@ -27,6 +27,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { runRefine } from '../lib/refine.mjs'
+import { OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
 
 const FID = 'BCIN-9501'
 const PROVISIONAL_FIGMA_CONTENT = 'Figma evidence deferred to --refine: DEFERRED EVIDENCE (access blocked at preflight).'
@@ -132,7 +133,9 @@ describe('runRefine — gate pass-path recapture vs the no-op check (review Find
     const logs = []
     vi.spyOn(console, 'log').mockImplementation((msg) => { logs.push(String(msg)) })
 
-    await runRefine(FID, runDir)
+    // Wiki spawn is after commit by design: the refine write lands first,
+    // then the hook throws OrchestratorSpawnSignal for the compiler dispatch.
+    await expect(runRefine(FID, runDir)).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
 
     const combined = logs.join('\n')
     expect(combined).not.toMatch(/REFINE_NOOP/)

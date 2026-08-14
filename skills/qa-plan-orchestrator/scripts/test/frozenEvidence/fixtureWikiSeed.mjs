@@ -4,8 +4,6 @@ import { loadState } from '../../lib/workflowState/runStateIO.mjs'
 import { selectPromotionSource } from '../../lib/final/phase7PlanPromotion.mjs'
 import { buildFinalPlanHeader } from '../../lib/final/finalPlanHeader.mjs'
 import { applyCapabilityPendingReviewNotice } from '../../lib/capability/capabilityPendingReviewNotice.mjs'
-import { stampFinalizeProvenance } from '../../../../../lib/run-trace/stampProvenance.mjs'
-import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { collect } from '../../../../strategy-knowledge/scripts/lib/ingest/rawCollector.mjs'
 import {
   COMPILE_STAMP_BASENAME,
@@ -25,7 +23,7 @@ async function rawDigestRows(rawRunDir) {
 }
 
 async function seedCurrentWikiCompile({ knowledgeDir, runDir, featureId }) {
-  const rawDir = join(knowledgeDir, 'raw')
+  const rawDir = join(runDir, '.staging', 'wiki')
   await collect('', 'qa-plan-orchestrator', featureId, rawDir, { sourceRunDir: runDir })
   const rawRunDir = join(rawDir, 'qa-plan-orchestrator', featureId)
   const slug = `fixture-${featureId.toLowerCase()}`
@@ -46,8 +44,10 @@ async function seedCurrentWikiCompile({ knowledgeDir, runDir, featureId }) {
 async function previewFinalPlan({ runDir, featureId }) {
   const state = await loadState(featureId, runDir)
   const sourcePath = await selectPromotionSource(runDir, state.task)
-  state.run.finalized_at = new Date().toISOString()
-  stampFinalizeProvenance(state.run, { mainRoot: resolveMainRepoRoot() })
+  // Match assembleFinalPlanContent: the header's Plan Generated row is
+  // plan_generated_at, stamped here so the collected digest equals the
+  // bytes Phase 7 will actually write before injectKnowledge re-collects.
+  if (!state.run.plan_generated_at) state.run.plan_generated_at = new Date().toISOString()
   const jiraBody = await readFile(join(runDir, 'context', `jira_issue_${featureId}.md`), 'utf8')
   const header = buildFinalPlanHeader({
     featureId, task: state.task, run: state.run,

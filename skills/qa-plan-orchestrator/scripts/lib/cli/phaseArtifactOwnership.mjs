@@ -38,8 +38,12 @@ const runSystemPaths = new Set([
 
 const pathRules = [
   [/^\.staging\/objects-to-create\//, 'phase7', 'diagnostic', 'phase7 classifier staging receipt'],
+  [/^\.staging\/wiki\//, 'phase7', 'diagnostic', 'phase7 wiki compile staging'],
+  [/^context\/wiki_article_[^/]+\.md$/, 'phase7', 'material', 'phase7 wiki article snapshot'],
   [/^context\/figma_frames\//, 'phase0', 'material', 'phase0 supplied Figma frame evidence', 'in'],
   [/^context\/figma_frames_manifest_.*\.json$/, 'phase0', 'supporting', 'phase0 supplied Figma frame manifest'],
+  [/^context\/recovery\/pre-capability-adoption-spine\//, 'phase2_5', 'diagnostic', 'phase2_5 pre-capability adoption spine'],
+  [/^context\/recovery\/stale-capability-reference-[^/]+\//, 'phase2_5', 'supporting', 'phase2_5 stale capability reference'],
   [/^context\/sibling_plans_[^/]+\/_fetch\.json$/, 'phase0', 'supporting', 'phase0 sibling evidence retrieval record'],
   [/^context\/developer_smoke_test_[^/]+\.md$/, 'phase7', 'supporting', 'phase7 developer smoke test'],
   [/^context\/final_plan_summary_[^/]+\.md$/, 'phase7', 'supporting', 'phase7 final plan summary'],
