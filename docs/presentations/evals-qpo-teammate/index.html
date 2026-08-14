@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A teammate presentation about inspectable runs, trustworthy evaluation, and evidence-led QPO workflow decisions.">
+  <link rel="icon" href="data:,">
   <title>From Runs to Reliable Decisions</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -246,15 +247,17 @@ Evaluations → Candidate Golden → Human promotion
         </ol>
         <p>Use diverse cases, retain a held-out set, and revalidate after material model or prompt changes. Binary decisions plus critiques are usually more actionable than an arbitrary multi-axis 1–5 score.</p>
       </section>
-      <section class="evidence-card" data-evidence data-status="Derived statistic">
+      <section class="evidence-card" data-evidence data-judge-evidence data-status="Derived statistic">
         <span class="evidence-label">Derived statistic</span>
-        <h3>Reliability panel · derived, non-official</h3>
+        <h3>Reliability panel · <span data-judge-status>Derived, non-official</span></h3>
         <dl class="metric-grid">
-          <div><dt>Observed agreement</dt><dd>43 / 53 = 81.13%</dd></div>
-          <div><dt>Wilson 95% interval</dt><dd>68.64%–89.41%</dd></div>
-          <div><dt>Four-class Cohen’s kappa</dt><dd>κ ≈ 0.713</dd></div>
-          <div><dt>Paired bootstrap 95% interval</dt><dd>0.549–0.858</dd></div>
+          <div><dt>Observed agreement</dt><dd data-judge-metric="agreement">43 / 53 = 81.13%</dd></div>
+          <div><dt>Wilson 95% interval</dt><dd data-judge-metric="wilson">68.64%–89.41%</dd></div>
+          <div><dt>Four-class Cohen’s kappa</dt><dd data-judge-metric="kappa">κ ≈ 0.713</dd></div>
+          <div><dt>Paired bootstrap 95% interval</dt><dd data-judge-metric="bootstrap">0.549–0.858</dd></div>
         </dl>
+        <p data-judge-method>Derived from output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json. The interval uses 20,000 paired-row bootstrap resamples, LCG seed 0x12345678, and endpoints at floor(p × (B − 1)). These are presentation derivations, not metrics emitted by the harness.</p>
+        <p class="data-integrity-warning" data-judge-warning role="status" hidden></p>
         <p><code>κ = (pₒ − pₑ) / (1 − pₑ)</code>. Raw agreement counts equal labels; kappa adjusts for agreement expected from the label distributions. The confusion matrix, TPR, and TNR reveal which errors an aggregate hides; confidence intervals show sampling precision.</p>
         <p><strong>Decision lesson:</strong> “above an 80% point threshold” is not the same as “precisely known and operationally trustworthy.” Interpret kappa with label balance, interval width, disagreement examples, and operational risk—not a universal adjective threshold.</p>
       </section>

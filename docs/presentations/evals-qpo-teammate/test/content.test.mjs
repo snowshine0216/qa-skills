@@ -191,6 +191,18 @@ describe('semantic presentation contract', () => {
     expect(resourceAttributes.every((value) => !/^(?:https?:)?\/\//.test(value))).toBe(true);
     expect(document.querySelectorAll('iframe, img').length).toBe(0);
   });
+
+  it('keeps browser-loaded assets inside the standalone presentation server root', async () => {
+    const fontUrls = [...visualCss.matchAll(/src: url\("(.+?)"\)/g)].map((match) => match[1]);
+
+    expect(fontUrls).toHaveLength(4);
+    expect(fontUrls.every((url) => url.startsWith('../assets/fonts/'))).toBe(true);
+    const fontBytes = await Promise.all(fontUrls.map((url) => (
+      readFile(new URL(`../styles/${url}`, import.meta.url))
+    )));
+    expect(fontBytes.every(({ byteLength }) => byteLength > 0)).toBe(true);
+    expect(document.querySelector('link[rel="icon"]')?.getAttribute('href')).toMatch(/^data:/);
+  });
 });
 
 describe('visual-system accessibility contract', () => {

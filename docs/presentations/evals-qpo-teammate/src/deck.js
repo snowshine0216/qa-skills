@@ -1,3 +1,4 @@
+import { initJudgeEvidence } from './evidence.js';
 const ACTIONS = new Set(['NEXT', 'PREVIOUS', 'FIRST', 'LAST', 'GOTO', 'TOGGLE_OVERVIEW', 'TOGGLE_NOTES', 'CLOSE_OVERLAYS']);
 const clamp = (value, lower, upper) => Math.min(Math.max(value, lower), upper);
 const validSlideCount = (slideCount) => Number.isInteger(slideCount) && slideCount > 0;
@@ -175,7 +176,6 @@ export const initDeck = (document, window) => {
     }
   };
   const onViewportChange = () => render();
-
   if (overview) buildOverview();
   document.documentElement.classList.add('js');
   if (controls) controls.hidden = false;
@@ -194,7 +194,7 @@ export const initDeck = (document, window) => {
     },
   });
 };
-
 if (typeof globalThis.document !== 'undefined' && typeof globalThis.window !== 'undefined') {
   initDeck(globalThis.document, globalThis.window);
+  initJudgeEvidence(globalThis.document);
 }

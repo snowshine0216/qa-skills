@@ -83,6 +83,13 @@
   text-decoration: none;
 }
 
+.data-integrity-warning {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--signal-orange);
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.72rem;
+}
+
 .decision-line {
   margin-top: 0.4rem;
   border-color: var(--signal-orange);
