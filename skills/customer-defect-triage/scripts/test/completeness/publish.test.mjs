@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { publishCompleteGeneration, validateCompleteness } from '../../lib/completeness/index.mjs'
-import { caseInput, loadFixture } from './fixtures.mjs'
+import { caseInput, loadFixture, withOpenLaterAttempt } from './fixtures.mjs'
 
 const tempDir = (label) => mkdtemp(join(tmpdir(), `cdt-complete-${label}-`))
 
@@ -50,6 +50,46 @@ describe('publishCompleteGeneration', () => {
     expect(result.lastKnownGood).toEqual(fixture.lastKnownGood)
     expect(result.notified).toBe(false)
     expect(result.releasedOutboxItems).toEqual([])
+    expect(result.headlineIncluded).toBe(false)
+  })
+
+  it('does not publish when a later cost attempt is still open', async () => {
+    const fixture = await loadFixture()
+    const result = await publish(
+      withOpenLaterAttempt(caseInput(fixture, 'complete-green')),
+      { lastKnownGood: fixture.lastKnownGood },
+    )
+    expect(result.published).toBe(false)
+    expect(result.publishedProjection).toBeUndefined()
+    expect(result.replacedLastKnownGood).toBe(false)
+    expect(result.lastKnownGood).toEqual(fixture.lastKnownGood)
+    expect(result.notified).toBe(false)
+    expect(result.releasedOutboxItems).toEqual([])
+    expect(result.headlineIncluded).toBe(false)
+  })
+
+  it('preserves last-known-good when oracle and candidate are absent', async () => {
+    const fixture = await loadFixture()
+    const result = await publishCompleteGeneration({
+      prePublicationReport: { schemaVersion: 'x' },
+      lastKnownGood: fixture.lastKnownGood,
+    })
+    expect(result.published).toBe(false)
+    expect(result.publishedProjection).toBeUndefined()
+    expect(result.replacedLastKnownGood).toBe(false)
+    expect(result.lastKnownGood).toEqual(fixture.lastKnownGood)
+    expect(result.notified).toBe(false)
+    expect(result.headlineIncluded).toBe(false)
+  })
+
+  it('does not replace last-known-good when the candidate projection is missing', async () => {
+    const fixture = await loadFixture()
+    const { candidateProjection: _omitted, ...input } = caseInput(fixture, 'complete-green')
+    const result = await publish(input, { lastKnownGood: fixture.lastKnownGood })
+    expect(result.published).toBe(false)
+    expect(result.replacedLastKnownGood).toBe(false)
+    expect(result.lastKnownGood).toEqual(fixture.lastKnownGood)
+    expect(result.notified).toBe(false)
     expect(result.headlineIncluded).toBe(false)
   })
 

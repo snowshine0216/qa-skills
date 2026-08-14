@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { stageExpectations } from '../../../../../lib/run-trace/completeness.mjs'
 import { PHASE_ORDER } from '../../lib/operations/phase-manifest.mjs'
 import { completenessPipeline, validateCompleteness } from '../../lib/completeness/index.mjs'
-import { caseInput, loadFixture } from './fixtures.mjs'
+import { caseInput, loadFixture, withOpenLaterAttempt } from './fixtures.mjs'
 
 const typesOf = (result) => (result.missingEvidence ?? []).map((row) => row.type)
 const DOMAIN = join(dirname(fileURLToPath(import.meta.url)), '../../lib/completeness')
@@ -46,6 +46,35 @@ describe('validateCompleteness', () => {
     expect(result.candidatePublishable).toBe(false)
     expect(result.health).toBe('degraded')
     expect(typesOf(result)).toContain(type)
+  })
+
+  it('treats a later open cost attempt as a lifecycle gap', async () => {
+    const fixture = await loadFixture()
+    const result = validateCompleteness(withOpenLaterAttempt(caseInput(fixture, 'complete-green')))
+    expect(result.status).toBe('incomplete')
+    expect(result.candidatePublishable).toBe(false)
+    expect(typesOf(result)).toContain('missing_lifecycle')
+  })
+
+  it.each(['phaseManifest', 'costEvents', 'candidateProjection'])(
+    'does not go green when %s is missing',
+    async (field) => {
+      const fixture = await loadFixture()
+      const { [field]: _omitted, ...input } = caseInput(fixture, 'complete-green')
+      const result = validateCompleteness(input)
+      expect(result.status).toBe('incomplete')
+      expect(result.candidatePublishable).toBe(false)
+    },
+  )
+
+  it('keeps an in-progress run unevaluated when oracle inputs are absent', () => {
+    const result = validateCompleteness({
+      runStatus: 'in_progress',
+      prePublicationReport: { schemaVersion: 'x' },
+    })
+    expect(result.status).toBe('not_yet_evaluated')
+    expect(result.evaluated).toBe(false)
+    expect(result.candidatePublishable).toBe(false)
   })
 
   it('does not let later delivery receipts repair an incomplete candidate', async () => {

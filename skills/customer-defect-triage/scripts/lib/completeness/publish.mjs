@@ -48,12 +48,15 @@ const releasedOutcome = ({ report, candidate, due }) => deepFreeze({
   health: 'ok',
 })
 
+const hasCandidate = (candidate) => Boolean(candidate) && typeof candidate === 'object'
+
 export const publishCompleteGeneration = async (input = {}) => {
   const report = freezeReport(input)
   if (input.writeJson && input.reportPath) await input.writeJson(input.reportPath, report)
   const verdict = input.completeness ?? validateCompleteness(input)
   const quarantine = quarantineFindings(input.residualFindings)
-  const blocked = verdict.status !== 'green' || quarantine.length > 0
+  const candidate = input.candidateProjection
+  const blocked = verdict.status !== 'green' || quarantine.length > 0 || !hasCandidate(candidate)
   if (blocked) {
     return blockedOutcome({
       report, verdict, lastKnownGood: input.lastKnownGood, quarantine,
@@ -61,7 +64,7 @@ export const publishCompleteGeneration = async (input = {}) => {
   }
   return releasedOutcome({
     report,
-    candidate: input.candidateProjection,
+    candidate,
     due: (input.outbox?.items ?? []).filter((item) => item.due === true),
   })
 }

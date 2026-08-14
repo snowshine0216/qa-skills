@@ -15,5 +15,23 @@ export const caseInput = (fixture, name) => {
   return applyFaultCase(fixture.complete, testCase)
 }
 
+export const withOpenLaterAttempt = (complete) => ({
+  ...complete,
+  costEvents: [
+    ...complete.costEvents,
+    {
+      kind: 'start', stage: 'ingest_jira', attempt: 2,
+      timestamp: '2026-08-14T15:08:00.000Z', lifecycle: 'open',
+    },
+  ],
+  traceRecords: [
+    ...complete.traceRecords,
+    {
+      kind: 'stage', stage: 'ingest_jira', attempt: 2,
+      lifecycle: 'open', ts: '2026-08-14T15:08:00.000Z',
+    },
+  ],
+})
+
 export const COMMIT = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 export const TREE = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'

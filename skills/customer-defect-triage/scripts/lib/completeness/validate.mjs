@@ -1,7 +1,7 @@
 import { deepFreeze } from '../observation/schema.mjs'
 import {
-  artifactGaps, decisionGaps, dispatchGaps, highWaterGaps, lifecycleGaps, reportGaps,
-  residualGaps, receiptGaps, traceGaps,
+  artifactGaps, decisionGaps, dispatchGaps, highWaterGaps, lifecycleGaps, oracleGaps,
+  reportGaps, residualGaps, receiptGaps, traceGaps,
 } from './checks.mjs'
 
 export { completenessPipeline } from './pipeline.mjs'
@@ -9,6 +9,7 @@ export { completenessPipeline } from './pipeline.mjs'
 const IN_PROGRESS = new Set(['in_progress', 'running', 'awaiting_outer_orchestrator'])
 
 const collectGaps = (input) => [
+  ...oracleGaps(input),
   ...lifecycleGaps(input),
   ...traceGaps(input),
   ...artifactGaps(input),

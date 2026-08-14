@@ -20,14 +20,28 @@ const dispatchReady = (dispatch) => Boolean(
   && ((dispatch.timing && dispatch.tokens) || text(dispatch.unmeasurableReason)),
 )
 
+const latestAttemptEnded = (expectations, stage) => {
+  const attempts = expectations.find((row) => row.stage === stage)?.attempts ?? []
+  return attempts.at(-1)?.ended === true
+}
+
+export const oracleGaps = ({ phaseManifest, costEvents, candidateProjection }) => [
+  ...(!phaseManifest || typeof phaseManifest !== 'object'
+    ? [finding('missing_phase_manifest', 'phaseManifest')] : []),
+  ...(!Array.isArray(costEvents)
+    ? [finding('missing_cost_events', 'costEvents')] : []),
+  ...(!candidateProjection || typeof candidateProjection !== 'object'
+    ? [finding('missing_candidate_projection', 'candidateProjection')] : []),
+]
+
 export const lifecycleGaps = ({ phaseManifest, costEvents = [] }) => {
   const expectations = stageExpectations({ pipeline: completenessPipeline(), costEvents })
   return (phaseManifest?.phases ?? []).flatMap((phase) => {
     if (!STARTED.has(phase.status)) return []
     if (phase.id === GATE_PHASE && phase.status === 'started') return []
-    const ended = (expectations.find((row) => row.stage === phase.id)?.attempts ?? [])
-      .some((attempt) => attempt.ended)
-    return ended ? [] : [finding('missing_lifecycle', phase.id)]
+    return latestAttemptEnded(expectations, phase.id)
+      ? []
+      : [finding('missing_lifecycle', phase.id)]
   })
 }
 
