@@ -75,7 +75,8 @@ describe("Stage 5 first-commit entry wiring", () => {
     const seal = `gates/promotion-seals/stage-5/${"b".repeat(64)}.json`;
     const wrapped = omitStage5Outputs({
       listBoundFiles: async () => ({ files: [
-        "gates/stage-5/preflight/stage-4-predecessor.json", seal, "unlisted-extra.json",
+        "gates/stage-5/preflight/stage-4-predecessor.json", seal,
+        "gates/stage-6/automated/A1/vitest.json", "unlisted-extra.json",
       ], snapshot: [] }),
     });
     await expect(wrapped.listBoundFiles(root)).resolves.toEqual({
