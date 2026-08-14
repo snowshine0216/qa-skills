@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "customer-defect-triage/hourly-daily-delivery/v1",
+  "timezone": "Asia/Shanghai",
+  "weekendDates": ["2026-08-15", "2026-08-16"],
+  "issues": [
+    {
+      "issueKey": "BCDA-3401",
+      "inTriage": true,
+      "lifecycleGeneration": 1,
+      "processedBy": [{ "accountId": "5c6689ca27daf22edc5dc5be" }],
+      "processingEvidenceStatus": "complete",
+      "comments": [
+        { "accountId": "5c6689ca27daf22edc5dc5be", "commentId": "c1" },
+        { "accountId": "5c6689ca27daf22edc5dc5be", "commentId": "c2" }
+      ],
+      "proposedAccountId": null
+    },
+    {
+      "issueKey": "BCDA-3402",
+      "inTriage": true,
+      "lifecycleGeneration": 1,
+      "processedBy": [
+        { "accountId": "5c6689ca27daf22edc5dc5be" },
+        { "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06" }
+      ],
+      "processingEvidenceStatus": "complete",
+      "comments": [
+        { "accountId": "5c6689ca27daf22edc5dc5be", "commentId": "c3" },
+        { "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06", "commentId": "c4" }
+      ],
+      "proposedAccountId": null
+    },
+    {
+      "issueKey": "BCDA-3403",
+      "inTriage": true,
+      "lifecycleGeneration": 1,
+      "processedBy": [],
+      "processingEvidenceStatus": "unresolved",
+      "comments": [],
+      "proposedAccountId": null
+    },
+    {
+      "issueKey": "BCDA-10700",
+      "inTriage": false,
+      "lifecycleGeneration": 1,
+      "processedBy": [{ "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40" }],
+      "processingEvidenceStatus": "complete",
+      "comments": [
+        { "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40", "commentId": "c5" }
+      ],
+      "proposedAccountId": null
+    },
+    {
+      "issueKey": "BCDA-3404",
+      "inTriage": true,
+      "lifecycleGeneration": 1,
+      "processedBy": [],
+      "processingEvidenceStatus": "complete",
+      "comments": [],
+      "proposedAccountId": null
+    },
+    {
+      "issueKey": "BCDA-3405",
+      "inTriage": true,
+      "lifecycleGeneration": 1,
+      "processedBy": [
+        { "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06" },
+        { "accountId": "5c6689ca27daf22edc5dc5be" }
+      ],
+      "processingEvidenceStatus": "complete",
+      "comments": [
+        { "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06", "commentId": "c6" },
+        { "accountId": "5c6689ca27daf22edc5dc5be", "commentId": "c7" }
+      ],
+      "proposedAccountId": "5c6689ca27daf22edc5dc5be"
+    },
+    {
+      "issueKey": "BCDA-3406",
+      "inTriage": true,
+      "lifecycleGeneration": 1,
+      "processedBy": [{ "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06" }],
+      "processingEvidenceStatus": "complete",
+      "comments": [
+        { "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06", "commentId": "c8" }
+      ],
+      "proposedAccountId": "5c6689ca27daf22edc5dc5be"
+    }
+  ],
+  "assignments": [
+    { "issueKey": "BCDA-3401", "actionId": "assign-1", "at": "2026-08-12T03:00:00.000Z" },
+    { "issueKey": "BCDA-3401", "actionId": "assign-2", "at": "2026-08-12T04:00:00.000Z" },
+    { "issueKey": "BCDA-3405", "actionId": "assign-3", "at": "2026-08-12T05:00:00.000Z" }
+  ],
+  "ticks": [
+    {
+      "name": "wed-hourly-enter",
+      "now": "2026-08-12T03:00:00.000Z",
+      "previous": { "rows": [] },
+      "next": {
+        "rows": [
+          {
+            "issueKey": "BCDA-3401",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          }
+        ],
+        "health": { "status": "ok" }
+      },
+      "deliveries": {
+        "hourly": { "status": "success" }
+      }
+    },
+    {
+      "name": "wed-daily",
+      "now": "2026-08-12T10:00:00.000Z",
+      "health": { "status": "ok" },
+      "deliveries": {
+        "2026-08-12:teams": { "status": "success" },
+        "2026-08-12:feishu": { "status": "uncertain", "reason": "timeout" }
+      }
+    },
+    {
+      "name": "wed-daily-feishu-retry",
+      "now": "2026-08-12T10:05:00.000Z",
+      "health": { "status": "ok" },
+      "deliveries": {
+        "2026-08-12:feishu": { "status": "success" }
+      }
+    },
+    {
+      "name": "wed-late-enter",
+      "now": "2026-08-12T10:30:00.000Z",
+      "previous": {
+        "rows": [
+          {
+            "issueKey": "BCDA-3401",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          }
+        ]
+      },
+      "next": {
+        "rows": [
+          {
+            "issueKey": "BCDA-3401",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T03:00:00.000Z"
+          },
+          {
+            "issueKey": "BCDA-3402",
+            "inTriage": true,
+            "category": "Unscheduled · Needs human review",
+            "processedBy": [],
+            "lastMeaningfulProgressAt": "2026-08-12T10:30:00.000Z"
+          }
+        ],
+        "health": { "status": "ok" }
+      },
+      "deliveries": {
+        "hourly": { "status": "success" }
+      }
+    },
+    {
+      "name": "thu-daily-carry",
+      "now": "2026-08-13T10:00:00.000Z",
+      "health": { "status": "ok" },
+      "deliveries": {
+        "2026-08-13:teams": { "status": "success" }
+      }
+    },
+    {
+      "name": "thu-feishu-receipt",
+      "now": "2026-08-13T10:10:00.000Z",
+      "health": { "status": "ok" },
+      "deliveries": {
+        "2026-08-13:feishu": { "status": "success" }
+      }
+    },
+    {
+      "name": "sat-weekend-daily",
+      "now": "2026-08-15T10:00:00.000Z",
+      "health": { "status": "ok" },
+      "deliveries": {
+        "2026-08-15:teams": { "status": "success" },
+        "2026-08-15:feishu": { "status": "success" }
+      }
+    },
+    {
+      "name": "sun-nodelta-health",
+      "now": "2026-08-16T10:00:00.000Z",
+      "health": { "status": "ok" },
+      "deliveries": {
+        "2026-08-16:teams": { "status": "success" },
+        "2026-08-16:feishu": { "status": "success" }
+      }
+    }
+  ]
+}
