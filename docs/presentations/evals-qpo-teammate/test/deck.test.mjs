@@ -26,7 +26,7 @@ const makeDocument = () => new JSDOM(`<!doctype html>
     </nav>
     <nav id="slide-overview" aria-label="Slide overview" hidden></nav>
     <dialog id="keyboard-help" aria-labelledby="keyboard-help-title"><h2 id="keyboard-help-title">Keyboard help</h2><button type="button" data-deck-help-close>Close help</button></dialog>
-  </body></html>`, { url: 'https://example.test/#slide-2' });
+  </body></html>`, { url: 'https://example.test/#slide=2' });
 
 const keydown = (window, key, target = window.document) => {
   target.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }));
@@ -83,11 +83,11 @@ describe('deck state', () => {
 
 describe('slide hashes', () => {
   it('uses one canonical hash for each slide number', () => {
-    expect(hashForSlide(12)).toBe('#slide-12');
-    expect(slideNumberFromHash('#slide-12', 19)).toBe(12);
+    expect(hashForSlide(12)).toBe('#slide=12');
+    expect(slideNumberFromHash('#slide=12', 19)).toBe(12);
   });
 
-  it.each(['', '#slide-', '#slide-0', '#slide--1', '#slide-20', '#overview', '#slide-02'])(
+  it.each(['', '#slide-', '#slide=0', '#slide=-1', '#slide=20', '#overview', '#slide=02', '#slide-2'])(
     'falls back to the first slide for invalid hash %s',
     (hash) => {
       expect(slideNumberFromHash(hash, 19)).toBe(1);
@@ -130,7 +130,7 @@ describe('deck DOM adapter', () => {
     expect(document.querySelector('[data-deck-progress]').textContent).toBe('2 of 3');
     expect(document.querySelector('[data-deck-action="TOGGLE_OVERVIEW"]').getAttribute('aria-expanded')).toBe('false');
     expect(document.querySelector('[data-deck-action="TOGGLE_NOTES"]').getAttribute('aria-pressed')).toBe('false');
-    expect(location.hash).toBe('#slide-2');
+    expect(location.hash).toBe('#slide=2');
   });
 
   it('navigates with supported keys and keeps the URL synchronized', () => {
@@ -140,16 +140,16 @@ describe('deck DOM adapter', () => {
     const { document, location } = dom.window;
 
     keydown(dom.window, 'ArrowRight');
-    expect(location.hash).toBe('#slide-3');
+    expect(location.hash).toBe('#slide=3');
     keydown(dom.window, 'Home');
-    expect(location.hash).toBe('#slide-1');
+    expect(location.hash).toBe('#slide=1');
     keydown(dom.window, 'PageDown');
-    expect(location.hash).toBe('#slide-2');
+    expect(location.hash).toBe('#slide=2');
     keydown(dom.window, ' ');
-    expect(location.hash).toBe('#slide-3');
+    expect(location.hash).toBe('#slide=3');
     keydown(dom.window, 'End');
     keydown(dom.window, 'PageUp');
-    expect(location.hash).toBe('#slide-2');
+    expect(location.hash).toBe('#slide=2');
     expect(document.querySelector('#two').classList.contains('is-active')).toBe(true);
   });
 
@@ -165,7 +165,7 @@ describe('deck DOM adapter', () => {
     click('[data-deck-action="TOGGLE_NOTES"]');
     click('[data-deck-help]');
 
-    expect(document.defaultView.location.hash).toBe('#slide-3');
+    expect(document.defaultView.location.hash).toBe('#slide=3');
     expect(document.querySelector('#slide-overview').hidden).toBe(false);
     expect(document.querySelector('#three .speaker-notes').hidden).toBe(false);
     expect(document.querySelector('[data-deck-action="TOGGLE_OVERVIEW"]').getAttribute('aria-expanded')).toBe('true');
@@ -174,7 +174,7 @@ describe('deck DOM adapter', () => {
 
     keydown(dom.window, 'Escape');
 
-    expect(document.defaultView.location.hash).toBe('#slide-3');
+    expect(document.defaultView.location.hash).toBe('#slide=3');
     expect(document.querySelector('#slide-overview').hidden).toBe(true);
     expect(document.querySelector('#three .speaker-notes').hidden).toBe(true);
   });
@@ -197,25 +197,42 @@ describe('deck DOM adapter', () => {
     sessions.push(session);
     const { document, location } = dom.window;
 
-    location.hash = '#slide-1';
+    location.hash = '#slide=1';
     dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange'));
 
     expect(document.querySelector('#one').classList.contains('is-active')).toBe(true);
     expect(document.querySelector('[data-slide-counter]').textContent).toBe('1 / 3');
   });
 
-  it('leaves interactive elements in control of their own keyboard input', () => {
+  it('leaves keyboard control with all interactive targets, including Escape', () => {
     const dom = makeDocument();
     const session = initDeck(dom.window.document, dom.window);
     sessions.push(session);
     const { document, location } = dom.window;
-    const link = document.createElement('a');
-    link.href = '#detail';
-    document.querySelector('#two').append(link);
+    document.querySelector('[data-deck-action="TOGGLE_OVERVIEW"]').click();
+    document.querySelector('[data-deck-action="TOGGLE_NOTES"]').click();
+    const targets = [
+      '<a href="#detail">Link</a>',
+      '<div tabindex="0">Tab stop</div>',
+      '<div contenteditable="true">Editable</div>',
+      '<audio controls></audio>',
+      '<video controls></video>',
+      '<div role="menuitem">Menu item</div>',
+      '<div role="checkbox">Checkbox</div>',
+    ];
 
-    keydown(dom.window, 'ArrowRight', link);
+    targets.forEach((markup) => {
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = markup;
+      const target = wrapper.firstElementChild;
+      document.querySelector('#two').append(target);
+      keydown(dom.window, 'ArrowRight', target);
+      keydown(dom.window, 'Escape', target);
+    });
 
-    expect(location.hash).toBe('#slide-2');
+    expect(location.hash).toBe('#slide=2');
+    expect(document.querySelector('#slide-overview').hidden).toBe(false);
+    expect(document.querySelector('#two .speaker-notes').hidden).toBe(false);
   });
 
   it('removes registered listeners during cleanup', () => {
@@ -224,10 +241,10 @@ describe('deck DOM adapter', () => {
     session.destroy();
 
     keydown(dom.window, 'ArrowRight');
-    dom.window.location.hash = '#slide-1';
+    dom.window.location.hash = '#slide=1';
     dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange'));
 
-    expect(dom.window.location.hash).toBe('#slide-1');
+    expect(dom.window.location.hash).toBe('#slide=1');
     expect(dom.window.document.querySelector('#two').classList.contains('is-active')).toBe(true);
   });
 });

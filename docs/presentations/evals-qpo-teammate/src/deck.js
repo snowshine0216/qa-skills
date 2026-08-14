@@ -41,19 +41,21 @@ export const reduceDeckState = (state, action) => {
         : state.isNotesOpen,
   });
 };
-export const hashForSlide = (slideNumber) => `#slide-${slideNumber}`;
+export const hashForSlide = (slideNumber) => `#slide=${slideNumber}`;
 
 export const slideNumberFromHash = (hash, slideCount) => {
-  const match = /^#slide-([1-9]\d*)$/.exec(hash);
+  const match = /^#slide=([1-9]\d*)$/.exec(hash);
   const slideNumber = match ? Number(match[1]) : Number.NaN;
 
   return validSlideNumber(slideNumber, slideCount) ? slideNumber : 1;
 };
 
 const isInteractive = (element) => element?.closest?.([
-  'a[href]', 'button', 'input', 'select', 'textarea', 'summary', '[contenteditable]',
-  '[role="button"]', '[role="link"]', '[role="textbox"]', '[role="combobox"]',
-  '[role="menuitem"]', '[role="slider"]',
+  'a[href]', 'button', 'input', 'select', 'textarea', 'summary', '[tabindex]', '[contenteditable]',
+  'audio[controls]', 'video[controls]', '[role="button"]', '[role="link"]', '[role="textbox"]',
+  '[role="combobox"]', '[role="menuitem"]', '[role="menuitemcheckbox"]', '[role="menuitemradio"]',
+  '[role="checkbox"]', '[role="radio"]', '[role="switch"]', '[role="slider"]', '[role="spinbutton"]',
+  '[role="tab"]', '[role="option"]', '[role="treeitem"]', '[role="gridcell"]', '[role="listbox"]',
 ].join(','));
 
 const actionForKey = (key) => ({
@@ -68,35 +70,6 @@ const actionForKey = (key) => ({
   Home: 'FIRST',
   End: 'LAST',
 }[key]);
-
-const buildOverview = (document, overview, slides) => {
-  const list = document.createElement('ol');
-
-  slides.forEach((slide, index) => {
-    const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.deckAction = 'GOTO';
-    button.dataset.slideNumber = String(index + 1);
-    button.textContent = slide.querySelector('h1, h2')?.textContent ?? `Slide ${index + 1}`;
-    item.append(button);
-    list.append(item);
-  });
-
-  overview.replaceChildren(list);
-};
-
-const closeDialog = (dialog) => {
-  if (!dialog?.open) return;
-  if (typeof dialog.close === 'function') dialog.close();
-  else dialog.removeAttribute('open');
-};
-
-const openDialog = (dialog) => {
-  if (!dialog || dialog.open) return;
-  if (typeof dialog.showModal === 'function') dialog.showModal();
-  else dialog.setAttribute('open', '');
-};
 
 const readAction = (target) => {
   const control = target.closest?.('[data-deck-action]');
@@ -123,6 +96,31 @@ export const initDeck = (document, window) => {
     slideCount: slides.length,
     initialSlide: slideNumberFromHash(window.location.hash, slides.length),
   });
+
+  const buildOverview = () => {
+    const list = document.createElement('ol');
+    slides.forEach((slide, index) => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.deckAction = 'GOTO';
+      button.dataset.slideNumber = String(index + 1);
+      button.textContent = slide.querySelector('h1, h2')?.textContent ?? `Slide ${index + 1}`;
+      item.append(button);
+      list.append(item);
+    });
+    overview?.replaceChildren(list);
+  };
+  const closeDialog = () => {
+    if (!help?.open) return;
+    if (typeof help.close === 'function') help.close();
+    else help.removeAttribute('open');
+  };
+  const openDialog = () => {
+    if (!help || help.open) return;
+    if (typeof help.showModal === 'function') help.showModal();
+    else help.setAttribute('open', '');
+  };
 
   const render = () => {
     slides.forEach((slide, index) => {
@@ -155,30 +153,30 @@ export const initDeck = (document, window) => {
   };
 
   const onClick = (event) => {
-    if (event.target.closest?.('[data-deck-help-close]')) closeDialog(help);
-    if (event.target.closest?.('[data-deck-help]')) openDialog(help);
+    if (event.target.closest?.('[data-deck-help-close]')) closeDialog();
+    if (event.target.closest?.('[data-deck-help]')) openDialog();
     const action = readAction(event.target);
     if (action) dispatch(action);
   };
   const onKeydown = (event) => {
+    if (isInteractive(event.target) || isInteractive(document.activeElement)) return;
     if (event.key === 'Escape') {
       dispatch({ type: 'CLOSE_OVERLAYS' }, false);
-      closeDialog(help);
+      closeDialog();
       return;
     }
-    if (isInteractive(event.target) || isInteractive(document.activeElement)) return;
     const action = actionForKey(event.key);
     if (!action) return;
     event.preventDefault();
     dispatch({ type: action });
   };
   const onHashchange = () => {
-    if (/^#slide-/.test(window.location.hash)) {
+    if (/^#slide=[1-9]\d*$/.test(window.location.hash)) {
       dispatch({ type: 'GOTO', slideNumber: slideNumberFromHash(window.location.hash, slides.length) }, false);
     }
   };
 
-  if (overview) buildOverview(document, overview, slides);
+  if (overview) buildOverview();
   document.documentElement.classList.add('js');
   if (controls) controls.hidden = false;
   render();
