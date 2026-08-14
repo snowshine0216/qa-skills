@@ -1,0 +1,198 @@
+import { readFile } from 'node:fs/promises';
+import { JSDOM } from 'jsdom';
+import { describe, expect, it } from 'vitest';
+import {
+  EVIDENCE_LABELS,
+  LEADERBOARD_ROWS,
+  QPO_RESULT_ROOTS,
+  REQUIRED_LINKS,
+  SLIDES,
+} from '../src/content.js';
+
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const { document } = new JSDOM(html).window;
+const slides = [...document.querySelectorAll('article[data-slide]')];
+const appendices = [...document.querySelectorAll('section[data-appendix]')];
+
+const expectedSlides = [
+  ['from-runs-to-reliable-decisions', 'From Runs to Reliable Decisions'],
+  ['todays-route', 'Today’s Route'],
+  ['why-we-built-this', 'Why We Built This'],
+  ['observation-loop', 'The Observation Loop'],
+  ['run-trace', 'Run Trace: What Happened?'],
+  ['check-a-run', 'How to Check a Run'],
+  ['knowledge-ops', 'Knowledge Ops: What Do We Know?'],
+  ['check-knowledge', 'How to Check Knowledge'],
+  ['analyze-a-result', 'How to Analyze a Result'],
+  ['evals-product-discipline', 'Evals as a Product Discipline'],
+  ['measure-the-judge', 'LLM-as-a-Judge: Measure the Judge'],
+  ['qpo-current-workflow', 'QPO: Why the Current Workflow Exists'],
+  ['consolidated-leaderboard', 'Consolidated Leaderboard'],
+  ['simplification-lessons', 'What Each Simplification Taught Us'],
+  ['v5-reference-candidate', 'Why Dynamic Template v5 Is the Reference Candidate'],
+  ['per-document-model-comparison', 'Per-Document DeepSeek Pro + Grok 4.6'],
+  ['deepseek-harness-analogy', 'DeepSeek Harness: The Organizing Analogy'],
+  ['practical-team-workflow', 'A Practical Team Workflow'],
+  ['takeaways', 'Takeaways and Discussion'],
+];
+
+const requiredLinks = [
+  'http://127.0.0.1:4317/',
+  'http://127.0.0.1:4319/',
+  'https://hamel.dev/blog/posts/evals-faq/',
+  'https://hamel.dev/blog/posts/llm-judge/',
+  'https://mp.weixin.qq.com/s/xkC1aenHFNSH2BxyzLDfcA',
+];
+
+const resultRoots = [
+  'output/qa-plan-orchestrator-static-streamlined-v6',
+  'output/qa-plan-orchestrator-ablation-v4',
+  'output/qa-plan-orchestrator-dynamic-template-v5',
+];
+
+const expectedLeaderboard = [
+  ['Production control', '100% reference', '97/100', '20', '1h 59m 25s', '60,049', 'Official control'],
+  ['Dynamic template v5', '72.12% median', '85/100', '4', '31m 02.675s', '31,597 median', 'Reference candidate'],
+  ['Static S4 v6', '56.60%', '52.94/100', '4 generation + 2 evaluation', '56m 12.656s', '75,009 median', 'Simplified candidate'],
+  ['Dynamic ablation v4', '48.98%', '62/100', '2', '7m 20s', 'Unmeasured', 'Ablation'],
+  ['Template-only', '46.10%', '55/100', '1', '5m 37s', 'Unmeasured', 'Title gate failed'],
+];
+
+const compactText = (element) => element.textContent.replace(/\s+/g, ' ').trim();
+
+describe('semantic presentation contract', () => {
+  it('keeps the approved 19-slide order readable in the document', () => {
+    expect(slides).toHaveLength(19);
+    expect(slides.map((slide) => slide.dataset.slide)).toEqual(
+      Array.from({ length: 19 }, (_, index) => String(index + 1)),
+    );
+    expect(slides.map((slide) => [slide.id, compactText(slide.querySelector('h1, h2'))]))
+      .toEqual(expectedSlides);
+  });
+
+  it('provides four separately addressable appendix views', () => {
+    expect(appendices).toHaveLength(4);
+    expect(appendices.map(({ id }) => id)).toEqual([
+      'appendix-statistics',
+      'appendix-run-trace',
+      'appendix-knowledge-ops',
+      'appendix-evidence-map',
+    ]);
+  });
+
+  it('gives every slide an accessible heading, kicker, and presenter notes', () => {
+    const ids = slides.map(({ id }) => id);
+
+    expect(new Set(ids).size).toBe(19);
+    slides.forEach((slide) => {
+      expect(slide.id).not.toBe('');
+      expect(compactText(slide.querySelector('h1, h2'))).not.toBe('');
+      expect(compactText(slide.querySelector('.kicker'))).not.toBe('');
+      expect(slide.querySelector('[role="note"][aria-label="Presenter notes"]')).not.toBeNull();
+    });
+  });
+
+  it('repeats every required live source in the narrative and appendix', () => {
+    expect(REQUIRED_LINKS.map(({ url }) => url)).toEqual(requiredLinks);
+
+    requiredLinks.forEach((url) => {
+      const narrativeLinks = slides.flatMap((slide) => [
+        ...slide.querySelectorAll(`a[href="${url}"]`),
+      ]);
+      const appendixLinks = appendices.flatMap((appendix) => [
+        ...appendix.querySelectorAll(`a[href="${url}"]`),
+      ]);
+
+      expect(narrativeLinks.length, `${url} missing from narrative`).toBeGreaterThanOrEqual(1);
+      expect(appendixLinks.length, `${url} missing from appendix`).toBeGreaterThanOrEqual(1);
+      [...narrativeLinks, ...appendixLinks].forEach((link) => {
+        expect(compactText(link)).not.toBe('');
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toContain('noopener');
+      });
+    });
+  });
+
+  it('preserves the three result roots verbatim and links them as local evidence', () => {
+    expect(QPO_RESULT_ROOTS).toEqual(resultRoots);
+
+    resultRoots.forEach((root) => {
+      expect(document.body.textContent).toContain(root);
+      const localLink = [...document.querySelectorAll('a[data-result-root]')]
+        .find((link) => compactText(link) === root);
+      expect(localLink, `${root} is not linked`).toBeDefined();
+      expect(localLink.getAttribute('href')).not.toMatch(/^(?:https?:)?\/\//);
+    });
+  });
+
+  it('exposes an allowed source or status label on every evidence card', () => {
+    const allowed = new Set([
+      'Measured evidence',
+      'Derived statistic',
+      'Provisional judgment',
+      'Proposed experiment',
+      'External source',
+      'Operational guidance',
+    ]);
+    const evidenceCards = [...document.querySelectorAll('[data-evidence]')];
+
+    expect(EVIDENCE_LABELS).toEqual([...allowed]);
+    expect(evidenceCards.length).toBeGreaterThanOrEqual(19);
+    evidenceCards.forEach((card) => {
+      expect(allowed.has(card.dataset.status)).toBe(true);
+      expect(compactText(card.querySelector('.evidence-label'))).toBe(card.dataset.status);
+    });
+  });
+
+  it('keeps narrative prose, evidence, and source links in static HTML', () => {
+    expect(document.querySelector('main')).not.toBeNull();
+    expect(document.querySelectorAll('h1, h2, h3').length).toBeGreaterThan(30);
+    expect(document.querySelectorAll('p').length).toBeGreaterThan(35);
+    expect(document.querySelectorAll('[data-evidence]').length).toBeGreaterThanOrEqual(19);
+    expect(document.querySelectorAll('a[href]').length).toBeGreaterThan(20);
+    expect(document.querySelector('nav[aria-label="Persistent sources"]')).not.toBeNull();
+  });
+
+  it('does not fetch executable, visual, or font resources from external URLs', () => {
+    const resourceAttributes = [...document.querySelectorAll(
+      'script[src], link[href], iframe[src], img[src], source[src], video[src], audio[src]',
+    )].map((element) => element.getAttribute('src') ?? element.getAttribute('href'));
+
+    expect(resourceAttributes.every((value) => !/^(?:https?:)?\/\//.test(value))).toBe(true);
+    expect(document.querySelectorAll('iframe, img').length).toBe(0);
+  });
+});
+
+describe('immutable content registry', () => {
+  it('matches the IDs and titles consumed by navigation', () => {
+    expect(SLIDES.map(({ id, title }) => [id, title])).toEqual(expectedSlides);
+    expect(SLIDES.map(({ id }) => id)).toEqual(slides.map(({ id }) => id));
+  });
+
+  it('freezes every exported collection and registry record', () => {
+    [SLIDES, LEADERBOARD_ROWS, REQUIRED_LINKS, QPO_RESULT_ROOTS, EVIDENCE_LABELS]
+      .forEach((value) => expect(Object.isFrozen(value)).toBe(true));
+    [...SLIDES, ...LEADERBOARD_ROWS, ...REQUIRED_LINKS]
+      .forEach((value) => expect(Object.isFrozen(value)).toBe(true));
+  });
+
+  it('keeps exact leaderboard facts and their provisional status visible', () => {
+    const registryRows = LEADERBOARD_ROWS.map((row) => [
+      row.candidate,
+      row.coverage,
+      row.quality,
+      row.calls,
+      row.runtime,
+      row.tokens,
+      row.status,
+    ]);
+    const tableRows = [...document.querySelectorAll('#qpo-leaderboard tbody tr')]
+      .map((row) => [...row.querySelectorAll('th, td')].map(compactText));
+
+    expect(registryRows).toEqual(expectedLeaderboard);
+    expect(tableRows).toEqual(expectedLeaderboard);
+    expect(compactText(document.querySelector('#leaderboard-caveat'))).toMatch(
+      /provisional.*candidate reference.*unscored.*not silently averaged/i,
+    );
+  });
+});
