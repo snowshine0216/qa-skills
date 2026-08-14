@@ -1,0 +1,188 @@
+.signal-terms,
+.flow,
+.status-vocabulary,
+.team-workflow {
+  padding: 0;
+  list-style: none;
+}
+
+.signal-terms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  border-block: 1px solid var(--ink);
+}
+
+.signal-terms li {
+  min-height: clamp(5.3rem, 10vw, 8rem);
+  margin: 0;
+  padding: 0.8rem;
+  border-right: 1px solid var(--hairline);
+  font-size: 0.8em;
+}
+
+.signal-terms li:last-child { border-right: 0; }
+
+.signal-terms strong {
+  display: block;
+  margin-bottom: 0.8rem;
+  color: var(--evidence-blue);
+  font-size: clamp(1rem, 0.85rem + 0.45vw, 1.4rem);
+  text-transform: uppercase;
+}
+
+.flow {
+  display: flex;
+  align-items: stretch;
+  margin: 0.7rem 0 1.1rem;
+  border-block: 1px solid var(--ink);
+}
+
+.flow li {
+  position: relative;
+  flex: 1;
+  margin: 0;
+  padding: 0.82rem 1.25rem 0.82rem 0.55rem;
+  font-family: "Source Code Pro", monospace;
+  font-size: clamp(0.6rem, 0.48rem + 0.25vw, 0.76rem);
+  text-align: center;
+}
+
+.flow li:not(:last-child)::after {
+  position: absolute;
+  top: 50%;
+  right: -0.18rem;
+  color: var(--signal-orange);
+  content: "→";
+  font-size: 1.15rem;
+  transform: translateY(-54%);
+}
+
+.two-responsibilities {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2rem;
+  margin: 0.8rem 0;
+}
+
+.two-responsibilities p {
+  padding-left: 0.8rem;
+  border-left: 0.22rem solid var(--evidence-blue);
+}
+
+.trace-ladder {
+  padding-left: 0;
+  counter-reset: trace-level;
+  list-style: none;
+}
+
+.trace-ladder li {
+  position: relative;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.42rem 0 0.6rem 3.1rem;
+  border-left: 1px solid var(--evidence-blue);
+  counter-increment: trace-level;
+}
+
+.trace-ladder li::before {
+  position: absolute;
+  top: 0.25rem;
+  left: -0.85rem;
+  display: grid;
+  width: 1.65rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--evidence-blue);
+  background: var(--paper);
+  color: var(--evidence-blue);
+  content: counter(trace-level, decimal-leading-zero);
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.6rem;
+}
+
+.status-vocabulary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  margin-top: 1rem;
+}
+
+.status-vocabulary li {
+  margin: 0;
+  padding: 0.3rem 0.48rem;
+  border: 1px solid var(--hairline);
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.68rem;
+}
+
+.status-vocabulary li::before { margin-right: 0.35rem; content: "○"; }
+.status-vocabulary li:nth-child(n + 5)::before { content: "●"; color: var(--evidence-blue); }
+.status-vocabulary li:last-child::before { content: "×"; color: var(--signal-orange); }
+
+.inspection-grid,
+.metric-grid,
+.equation-map {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--ink);
+}
+
+.inspection-grid > div,
+.metric-grid > div,
+.equation-map > div {
+  min-width: 0;
+  padding: 0.65rem 0.8rem;
+  border-right: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.inspection-grid > div:nth-child(even),
+.metric-grid > div:nth-child(even),
+.equation-map > div:nth-child(even) { border-right: 0; }
+
+dt {
+  color: var(--evidence-blue);
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+dd { margin: 0.3rem 0 0; }
+.metric-grid dd { font-size: clamp(1rem, 0.8rem + 0.65vw, 1.55rem); font-weight: 500; }
+
+.team-workflow {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid var(--ink);
+}
+
+.team-workflow li {
+  margin: 0;
+  padding: 0.7rem;
+  border-right: 1px solid var(--hairline);
+  font-size: 0.8em;
+}
+
+.team-workflow li:last-child { border-right: 0; }
+.team-workflow strong {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--evidence-blue);
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+}
+
+.equation {
+  margin: 0.85rem 0;
+  padding: 0.65rem 0;
+  border-top: 2px solid var(--signal-orange);
+  border-bottom: 1px solid var(--ink);
+  font-family: "Source Code Pro", monospace;
+  font-size: clamp(0.88rem, 0.65rem + 0.55vw, 1.3rem);
+  text-align: center;
+}

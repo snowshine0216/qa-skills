@@ -1,0 +1,46 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("../../../../tools/knowledge-dashboard/static/assets/fonts/bricolage-grotesque-latin-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("../../../../tools/knowledge-dashboard/static/assets/fonts/bricolage-grotesque-latin-500.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Code Pro";
+  src: url("../../../../tools/knowledge-dashboard/static/assets/fonts/source-code-pro-latin-400.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Code Pro";
+  src: url("../../../../tools/knowledge-dashboard/static/assets/fonts/source-code-pro-latin-500.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f6f4ed;
+  --ink: #121212;
+  --evidence-blue: #1457d9;
+  --signal-orange: #f05a28;
+  --graphite: #6d6a63;
+  --hairline: #cbc7bc;
+  --quiet-paper: #eeece4;
+  --white: #fffefa;
+  --stage-width: min(88vw, calc(177.7778dvh - 16rem), 80rem);
+  color-scheme: light;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-synthesis: none;
+}

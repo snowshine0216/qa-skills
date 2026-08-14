@@ -11,6 +11,22 @@ import {
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8').catch(() => '');
+const styleModuleNames = [
+  'tokens.css',
+  'base.css',
+  'layout.css',
+  'components.css',
+  'diagrams.css',
+  'overlays.css',
+  'responsive.css',
+  'print.css',
+];
+const styleModules = await Promise.all(styleModuleNames.map(async (name) => ({
+  name,
+  source: await readFile(new URL(`../styles/${name}`, import.meta.url), 'utf8').catch(() => ''),
+})));
+const moduleCss = styleModules.map(({ source }) => source).join('\n');
+const visualCss = styleModules.every(({ source }) => source !== '') ? moduleCss : css;
 const { document } = new JSDOM(html).window;
 const slides = [...document.querySelectorAll('article[data-slide]')];
 const appendices = [...document.querySelectorAll('section[data-appendix]')];
@@ -183,7 +199,42 @@ describe('visual-system accessibility contract', () => {
 
     expect(stylesheets).toHaveLength(1);
     expect(stylesheets[0].getAttribute('href')).toBe('styles.css');
-    expect(css).toContain('--paper: #f6f4ed');
+    expect(visualCss).toContain('--paper: #f6f4ed');
+  });
+
+  it('keeps the stylesheet entry point and focused modules within their contracts', () => {
+    const imports = [...css.matchAll(/@import url\("(.+?)"\);/g)].map((match) => match[1]);
+
+    expect(imports).toEqual(styleModuleNames.map((name) => `./styles/${name}`));
+    expect(css.replaceAll(/@import url\(".+?"\);/g, '').trim()).toBe('');
+    styleModules.forEach(({ name, source }) => {
+      expect(source, `${name} is missing`).not.toBe('');
+      expect(source.split(/\r?\n/).length, `${name} exceeds 200 lines`).toBeLessThanOrEqual(200);
+    });
+  });
+
+  it('leaves every slide and appendix readable before JavaScript enhancement', () => {
+    const noJsDom = new JSDOM(html);
+    const style = noJsDom.window.document.createElement('style');
+    style.textContent = visualCss;
+    noJsDom.window.document.head.append(style);
+
+    noJsDom.window.document.querySelectorAll('[data-slide], [data-appendix]').forEach((view) => {
+      expect(noJsDom.window.getComputedStyle(view).display, view.id).not.toBe('none');
+    });
+  });
+
+  it('reserves signal orange for accents instead of small text or focus rings', () => {
+    const blocksContaining = (selector) => visualCss
+      .split('}')
+      .filter((block) => block.includes(selector))
+      .join('}');
+
+    expect(blocksContaining(':focus-visible')).not.toContain('var(--signal-orange)');
+    expect(blocksContaining('.speaker-notes::before')).not.toContain('color: var(--signal-orange)');
+    expect(blocksContaining('#qpo-leaderboard tbody tr:last-child')).not.toContain(
+      'color: var(--signal-orange)',
+    );
   });
 
   it('keeps the deck landmarks singular and explicitly named', () => {

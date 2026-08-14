@@ -8,7 +8,28 @@ import {
   slideNumberFromHash,
 } from '../src/deck.js';
 
-const makeDocument = () => new JSDOM(`<!doctype html>
+const installResponsiveViewport = (window, initialMatches) => {
+  let matches = initialMatches;
+  const listeners = new Set();
+  const mediaQuery = {
+    media: '(max-width: 760px)',
+    get matches() { return matches; },
+    addEventListener: (type, listener) => { if (type === 'change') listeners.add(listener); },
+    removeEventListener: (type, listener) => { if (type === 'change') listeners.delete(listener); },
+  };
+  Object.defineProperty(window, 'matchMedia', { value: () => mediaQuery });
+
+  return Object.freeze({
+    listenerCount: () => listeners.size,
+    setMatches: (nextMatches) => {
+      matches = nextMatches;
+      listeners.forEach((listener) => listener({ matches, media: mediaQuery.media }));
+    },
+  });
+};
+
+const makeDocument = ({ mobile = false } = {}) => {
+  const dom = new JSDOM(`<!doctype html>
   <html><body>
     <main id="deck" class="slide-deck">
       <article id="one" class="slide" data-slide="1"><h1>One</h1><aside class="speaker-notes">Note one</aside></article>
@@ -27,6 +48,10 @@ const makeDocument = () => new JSDOM(`<!doctype html>
     <nav id="slide-overview" aria-label="Slide overview" hidden></nav>
     <dialog id="keyboard-help" aria-labelledby="keyboard-help-title"><h2 id="keyboard-help-title">Keyboard help</h2><button type="button" data-deck-help-close>Close help</button></dialog>
   </body></html>`, { url: 'https://example.test/#slide=2' });
+  const viewport = installResponsiveViewport(dom.window, mobile);
+
+  return Object.assign(dom, { viewport });
+};
 
 const keydown = (window, key, target = window.document) => {
   target.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }));
@@ -131,6 +156,26 @@ describe('deck DOM adapter', () => {
     expect(document.querySelector('[data-deck-action="TOGGLE_OVERVIEW"]').getAttribute('aria-expanded')).toBe('false');
     expect(document.querySelector('[data-deck-action="TOGGLE_NOTES"]').getAttribute('aria-pressed')).toBe('false');
     expect(location.hash).toBe('#slide=2');
+  });
+
+  it('enters mobile reading mode and restores the active desktop slide', () => {
+    const dom = makeDocument();
+    const session = initDeck(dom.window.document, dom.window);
+    sessions.push(session);
+    const slides = [...dom.window.document.querySelectorAll('[data-slide]')];
+
+    expect(slides.map(({ hidden }) => hidden)).toEqual([true, false, true]);
+    dom.viewport.setMatches(true);
+
+    slides.forEach((slide) => {
+      expect(slide.hidden).toBe(false);
+      expect(slide.hasAttribute('aria-hidden')).toBe(false);
+    });
+
+    dom.viewport.setMatches(false);
+
+    expect(slides.map(({ hidden }) => hidden)).toEqual([true, false, true]);
+    expect(slides.map((slide) => slide.getAttribute('aria-hidden'))).toEqual(['true', 'false', 'true']);
   });
 
   it('navigates with supported keys and keeps the URL synchronized', () => {
@@ -238,7 +283,9 @@ describe('deck DOM adapter', () => {
   it('removes registered listeners during cleanup', () => {
     const dom = makeDocument();
     const session = initDeck(dom.window.document, dom.window);
+    expect(dom.viewport.listenerCount()).toBe(1);
     session.destroy();
+    expect(dom.viewport.listenerCount()).toBe(0);
 
     keydown(dom.window, 'ArrowRight');
     dom.window.location.hash = '#slide=1';
