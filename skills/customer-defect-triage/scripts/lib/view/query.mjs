@@ -1,0 +1,63 @@
+import {
+  PROCESSING_LIVE, PROCESSING_NONE, PROCESSING_PROCESSED, PROCESSING_UNRESOLVED,
+} from './constants.mjs'
+import { isLiveRow, recentStateOf } from './assignment.mjs'
+import { latestCommentOf } from './comment.mjs'
+import { processingKind } from './processed.mjs'
+
+const PRIORITY_RANK = Object.freeze({
+  highest: 5, blocker: 5, high: 4, critical: 4, medium: 3, major: 3,
+  low: 2, minor: 2, lowest: 1, trivial: 1,
+})
+
+const named = (value) => (value && typeof value === 'object' ? value.name ?? value.key : value) ?? ''
+
+export const priorityRank = (row) => PRIORITY_RANK[String(named(row?.priority)).toLowerCase()] ?? 0
+
+export const projectKey = (row) => named(row?.project)
+
+export const sortRows = (rows) => [...rows].toSorted((left, right) =>
+  priorityRank(right) - priorityRank(left)
+  || String(left.lastMeaningfulProgressAt ?? '').localeCompare(String(right.lastMeaningfulProgressAt ?? ''))
+  || String(left.issueKey ?? '').localeCompare(String(right.issueKey ?? '')))
+
+const haystack = (row) => [
+  row.issueKey, row.company, row.summary,
+  row.currentAssignee?.displayName, row.currentAssignee?.accountId,
+  latestCommentOf(row).excerpt,
+].map((value) => String(value ?? '').toLowerCase()).join(' ')
+
+const matchesQuery = (row, q) => String(q ?? '').toLowerCase().trim().split(/\s+/)
+  .filter(Boolean).every((token) => haystack(row).includes(token))
+
+const processingScope = (row, processing) => {
+  if (!processing || processing === PROCESSING_LIVE) return isLiveRow(row)
+  if (processing === PROCESSING_PROCESSED) return processingKind(row) === 'processed'
+  if (processing === PROCESSING_NONE) return processingKind(row) === 'none'
+  if (processing === PROCESSING_UNRESOLVED) return processingKind(row) === 'unresolved'
+  return true
+}
+
+const matchesStatus = (row, status) => {
+  if (!status) return true
+  const name = named(row.status)
+  const recent = recentStateOf(row)
+  return name === status || recent === status || (status === 'Recently assigned' && String(recent ?? '').includes('Recently human'))
+}
+
+export const filterRows = (rows, filters = {}) => (rows ?? []).filter((row) =>
+  processingScope(row, filters.processing)
+  && matchesQuery(row, filters.q)
+  && (!filters.project || projectKey(row) === filters.project)
+  && (!filters.priority || named(row.priority) === filters.priority)
+  && matchesStatus(row, filters.status)
+  && (!filters.updated || String(row.updatedAt ?? '').startsWith(filters.updated)))
+
+export const parseTriageQuery = (params) => Object.freeze({
+  q: params.get('q') || undefined,
+  project: params.get('project') || undefined,
+  priority: params.get('priority') || undefined,
+  status: params.get('status') || undefined,
+  updated: params.get('updated') || undefined,
+  processing: params.get('processing') || PROCESSING_LIVE,
+})
