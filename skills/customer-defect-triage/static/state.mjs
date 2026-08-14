@@ -7,6 +7,8 @@ export const OVERRIDE_REASONS = Object.freeze([
   ['other', 'Other'],
 ])
 
+export const JOURNAL_KEYS = Object.freeze(['issue', 'eventType', 'operator', 'timeFrom', 'timeTo'])
+
 export const layoutOf = (width) => (width >= 1280 ? 'desktop' : width >= 621 ? 'medium' : 'narrow')
 
 export const parseView = (search) => {
@@ -20,13 +22,14 @@ export const parseView = (search) => {
     status: params.get('status') || '',
     updated: params.get('updated') || '',
     processing: params.get('processing') || 'live',
+    ...Object.fromEntries(JOURNAL_KEYS.map((key) => [key, params.get(key) || ''])),
   }
 }
 
 export const toSearch = (state) => {
   const params = new URLSearchParams()
   if (state.view && state.view !== 'live') params.set('view', state.view)
-  ;['q', 'project', 'priority', 'status', 'updated'].forEach((key) => {
+  ;['q', 'project', 'priority', 'status', 'updated', ...JOURNAL_KEYS].forEach((key) => {
     if (state[key]) params.set(key, state[key])
   })
   if (state.processing && state.processing !== 'live') params.set('processing', state.processing)
@@ -86,6 +89,71 @@ export const actionCopy = (row, selectedId) => {
 export const needsOverride = (row, selectedId) => {
   const proposed = row.proposal?.proposedQePOC?.accountId
   return Boolean(proposed && selectedId && selectedId !== proposed)
+}
+
+export const mutationAnnouncement = (status, issueKey, kind = 'assign') => {
+  const noun = kind === 'repair' ? 'repair' : 'assignment'
+  if (status === 200) return { reload: true, tone: 'pending-confirm', message: null }
+  if (status === 202) {
+    return { reload: false, tone: 'reconciling', message: `Reconciling ${noun} for ${issueKey}` }
+  }
+  if (status === 409) {
+    return { reload: false, tone: 'stale', message: `Stale revision for ${issueKey}` }
+  }
+  const label = kind === 'repair' ? 'Repair' : 'Assignment'
+  return { reload: false, tone: 'error', message: `${label} error for ${issueKey}` }
+}
+
+export const successAnnouncement = (row, selectedAccountId, issueKey) => (
+  row?.currentAssignee?.accountId === selectedAccountId
+    ? `Assigned ${issueKey}`
+    : `Reconciling assignment for ${issueKey}`
+)
+
+export const selectedAccountOf = (row, draft) =>
+  draft?.selectedAccountId || row.assignmentCommand?.selectedAccountId || ''
+
+export const assignControls = ({ row, operator, draft, roster }) => {
+  const selected = selectedAccountOf(row, draft)
+  const action = actionCopy(row, selected)
+  const policy = row.assignmentPolicy ?? { allowed: true, reason: null, code: null }
+  const eligible = (roster ?? []).some((item) => item.accountId === selected)
+  const override = needsOverride(row, selected)
+  const disabled = !policy.allowed || !operator || !selected || !eligible
+    || action.disabled || Boolean(override && !draft?.overrideReason)
+  return {
+    label: action.label,
+    selected,
+    disabled,
+    reason: policy.allowed ? null : policy.reason,
+    code: policy.allowed ? null : policy.code,
+    override,
+    selectDisabled: !policy.allowed || row.assignmentCommand?.state === 'requested',
+  }
+}
+
+export const assignBody = (row, { selectedAccountId, overrideReason, operator, commandId }) => {
+  const priorCommandId = row.assignmentCommand?.commandId
+  const reassign = row.assignmentCommand?.state === 'completed' && Boolean(priorCommandId)
+  const shared = {
+    selectedAccountId,
+    expectedSourceRevision: row.sourceRevision,
+    recordedOperatorAccountId: operator.accountId,
+    operatorDirectoryVersion: operator.operatorDirectoryVersion,
+    commandId,
+    overrideReason: needsOverride(row, selectedAccountId) ? overrideReason ?? null : null,
+  }
+  if (!reassign) {
+    return { ...shared, actionKind: 'assign', proposalDecisionFingerprint: row.proposalDecisionFingerprint }
+  }
+  return {
+    ...shared,
+    actionKind: 'reassign',
+    priorCommandId,
+    originProposalDecisionRef: row.assignmentCommand.originProposalDecisionRef
+      ?? row.originProposalDecisionRef
+      ?? row.proposalDecisionFingerprint,
+  }
 }
 
 export const formatWhen = (value) => {

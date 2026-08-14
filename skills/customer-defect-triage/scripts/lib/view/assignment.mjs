@@ -25,15 +25,43 @@ export const categoryOf = (row) =>
 
 export const recentStateOf = (row) => overlayOf(row)?.visible ? overlayOf(row).presentation : null
 
+export const POLICY_EXCEPTION = 'qe_poc_not_applicable_policy_exception'
+
+export const assignmentPolicyOf = (row) => {
+  if (membershipLabel(row) === NOT_ACTIVE) {
+    return Object.freeze({
+      allowed: false,
+      code: 'not_active_triage',
+      reason: 'Not active triage — ordinary assignment is unavailable',
+    })
+  }
+  if ((row?.escalated === true && row?.unscheduled === true)
+    || row?.disposition === POLICY_EXCEPTION) {
+    return Object.freeze({
+      allowed: false,
+      code: POLICY_EXCEPTION,
+      reason: 'Policy exception — ordinary assignment is unavailable',
+    })
+  }
+  return Object.freeze({ allowed: true, code: null, reason: null })
+}
+
+const originRefOf = (row, command) => command?.originProposalDecisionRef
+  ?? row?.originProposalDecisionRef
+  ?? row?.originProposalDecisionId
+  ?? null
+
 export const assignmentCommandOf = (row) => {
-  const command = row?.assignmentCommand
+  const command = row?.assignmentCommand ?? row?.command
   if (!command) return null
   return Object.freeze({
-    selectedAccountId: command.selectedAccountId ?? null,
+    selectedAccountId: command.selectedAccountId ?? row?.currentAssignee?.accountId ?? null,
     state: command.state ?? null,
     actionKind: command.actionKind ?? null,
+    commandId: command.commandId ?? row?.command?.commandId ?? null,
+    originProposalDecisionRef: originRefOf(row, command),
     recordedOperator: command.recordedOperator ?? null,
-    completedAt: command.completedAt ?? null,
+    completedAt: command.completedAt ?? row?.command?.completedAt ?? null,
     overrideReason: command.overrideReason ?? null,
   })
 }

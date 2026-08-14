@@ -4,7 +4,8 @@ import { buildTriageViewModel } from '../../lib/view/triage.mjs'
 import {
   JIRA_BASE, NOW, PCHEN, SUMMARY_KEYS, TITLE, XUYIN, YAOLLI,
   acceptedRow, completeEmptyRow, escalatedRow, noProgressRow, nonTriageProcessed,
-  pendingAssignRow, processor, projection, recentAssignedRow, sourceRow, unresolvedRow,
+  pendingAssignRow, policyExceptionRow, processor, projection, recentAssignedRow,
+  sourceRow, unresolvedRow,
 } from './fixtures.mjs'
 
 const liveRows = () => [escalatedRow(), acceptedRow(), sourceRow(), noProgressRow()]
@@ -170,5 +171,30 @@ describe('buildTriageViewModel', () => {
     expect(view.rows.map((row) => row.issueKey)).toEqual(['BCFR-2'])
     expect(counts(view.summaries)['Unscheduled · Needs human review']).toBe(2)
     expect(model(rows, { q: 'no-such' }).rows).toEqual([])
+  })
+
+  it('disables ordinary assignment for non-triage and escalated-plus-unscheduled exception', () => {
+    const hidden = model([nonTriageProcessed()], { processing: 'processed' }).rows[0]
+    expect(hidden.assignmentPolicy).toMatchObject({
+      allowed: false,
+      code: 'not_active_triage',
+    })
+    expect(hidden.assignmentPolicy.reason).toMatch(/Not active triage/i)
+    const exception = model([policyExceptionRow()]).rows[0]
+    expect(exception.assignmentPolicy).toMatchObject({
+      allowed: false,
+      code: 'qe_poc_not_applicable_policy_exception',
+    })
+    expect(exception.assignmentPolicy.reason).toMatch(/policy exception/i)
+    expect(model([escalatedRow()]).rows[0].assignmentPolicy.allowed).toBe(true)
+    expect(model([sourceRow()]).rows[0].assignmentPolicy.allowed).toBe(true)
+  })
+
+  it('exposes prior completed command id and origin proposal ref for reassignment', () => {
+    const row = model([recentAssignedRow()]).rows[0]
+    expect(row.assignmentCommand.commandId).toBe('cmd-30')
+    expect(row.assignmentCommand.originProposalDecisionRef).toBe('prop-30')
+    expect(row.originProposalDecisionRef).toBe('prop-30')
+    expect(row.sourceRevision).toBe('rev-30')
   })
 })

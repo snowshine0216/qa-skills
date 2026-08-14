@@ -4,9 +4,10 @@ import { formatWhen } from './state.mjs'
 const card = (title, body) => `<article class="metric"><h2>${escape(title)}</h2>${body}</article>`
 
 const ratio = (value) => {
-  if (!value) return '<p>0 / 0</p>'
-  const shown = value.value == null ? 'null' : `${value.numerator} / ${value.denominator}`
-  return `<p>${escape(shown)}</p>`
+  if (!value || value.denominator === 0 || value.value == null) {
+    return '<p data-correctness="pending">Pending</p>'
+  }
+  return `<p>${escape(`${value.numerator} / ${value.denominator}`)}</p>`
 }
 
 const matrixRow = (row) => `<tr>

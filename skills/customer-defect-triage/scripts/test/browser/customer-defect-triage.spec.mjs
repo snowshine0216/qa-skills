@@ -37,6 +37,11 @@ test('triage-desktop', async ({ page }) => {
   await assertColumns(page)
   await assertVisibleText(row(page, 'BCFR-9'), 'BCFR-9')
   await assertVisibleText(row(page, 'BCFR-9'), 'Escalated')
+  await expect(row(page, 'BCFR-9').getByText(/ordinary assignment is unavailable/i)).toHaveCount(0)
+  const exception = row(page, 'BCFR-11')
+  await expect(exception.getByText(/policy exception/i)).toBeVisible()
+  await expect(exception.getByRole('button', { name: /Assign/ })).toBeDisabled()
+  await expect(exception.locator('[data-assignment-policy="qe_poc_not_applicable_policy_exception"]')).toBeVisible()
   await assertNewTabLink(page, 'BCDA-1')
   await assertKeyboardFocus(page)
   await assertNoClip(page)
@@ -79,7 +84,13 @@ test('summary', async ({ page }) => {
   await expect(page.getByText('00:00–18:00 Asia/Shanghai')).toBeVisible()
   await expect(page.getByText('Carried forward since prior summary')).toBeVisible()
   await expect(page.getByText('Tickets assigned')).toBeVisible()
+  await expect(page.getByText('null', { exact: true })).toHaveCount(0)
+  await expect(page.getByText(/Pending|—/).first()).toBeVisible()
   await finishJourney(page, 'summary')
+  await openView(page, harness.url, '/?view=journal&issue=BCDA-1')
+  await expect(page.locator('input[name="issue"]')).toHaveValue('BCDA-1')
+  await expect(page.locator('[data-event="evt-bcda-1"]')).toBeVisible()
+  await expect(page.locator('[data-event="evt-1"]')).toHaveCount(0)
 })
 
 test('needs-human-review', async ({ page }) => {
@@ -90,9 +101,21 @@ test('needs-human-review', async ({ page }) => {
   await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeDisabled()
   await expect(page.getByText('Select a recorded operator to continue').first()).toBeVisible()
   await selectOperator(page)
+  await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeDisabled()
   await issue.locator('[data-field="assignee-select"]').selectOption(PCHEN)
   await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeEnabled()
   await finishJourney(page, 'needs-human-review')
+  const [request] = await Promise.all([
+    page.waitForRequest((item) => item.url().includes('/assign') && item.method() === 'POST'),
+    issue.getByRole('button', { name: 'Assign & comment' }).click(),
+  ])
+  expect(request.postDataJSON()).toMatchObject({
+    actionKind: 'assign',
+    selectedAccountId: PCHEN,
+  })
+  expect(request.postDataJSON().priorCommandId).toBeUndefined()
+  await expect(page.locator('[data-live-region]')).toHaveText(`Assigned BCDA-1`)
+  await expect(issue.locator('[data-field="assignee"]')).toHaveAttribute('data-account', PCHEN)
 })
 
 test('assignment-pending', async ({ page }) => {
@@ -118,6 +141,8 @@ test('stale-revision', async ({ page }) => {
   await issue.getByRole('button', { name: 'Assign & comment' }).click()
   await expect(issue.getByText(/stale revision/i)).toBeVisible()
   await expect(issue.getByRole('button', { name: 'Refresh' })).toBeVisible()
+  await expect(page.locator('[data-live-region]')).toContainText(/stale/i)
+  await expect(page.locator('[data-live-region]')).not.toContainText(/Assigned|Submitted/i)
   await finishJourney(page, 'stale-revision')
 })
 
@@ -132,6 +157,19 @@ test('assignment-confirmed', async ({ page }) => {
   await expect(issue.getByText('AI proposed · Human assigned')).toBeVisible()
   await expect(issue.getByRole('button', { name: 'Assigned' })).toBeDisabled()
   await finishJourney(page, 'assignment-confirmed')
+  await issue.locator('[data-field="assignee-select"]').selectOption(PCHEN)
+  await issue.locator('[data-field="override-reason"]').selectOption('domain_mismatch')
+  const [request] = await Promise.all([
+    page.waitForRequest((item) => item.url().includes('/assign') && item.method() === 'POST'),
+    issue.getByRole('button', { name: 'Reassign & comment' }).click(),
+  ])
+  expect(request.postDataJSON()).toMatchObject({
+    actionKind: 'reassign',
+    priorCommandId: 'cmd-40',
+    originProposalDecisionRef: 'prop-40',
+    expectedSourceRevision: 'rev-40',
+    selectedAccountId: PCHEN,
+  })
 })
 
 test('corrected-proposal', async ({ page }) => {
@@ -158,10 +196,13 @@ test('processed-non-triage', async ({ page }) => {
   await openView(page, harness.url, '/?processing=processed')
   const issue = row(page, 'BCDA-10700')
   await expect(issue).toBeVisible()
-  await expect(issue.getByText('Not active triage')).toBeVisible()
+  await expect(issue.getByText('Not active triage', { exact: true })).toBeVisible()
   await expect(issue.getByText(PCHEN, { exact: true })).toBeVisible()
   await expect(issue.getByText(XUYIN, { exact: true })).toBeVisible()
   await expect(issue.getByText('roster_comment')).toHaveCount(2)
   await expect(page.locator('[data-processing="processed"]')).toContainText(/1/)
+  await expect(issue.getByRole('button', { name: /Assign/ })).toBeDisabled()
+  await expect(issue.locator('[data-assignment-policy="not_active_triage"]')).toBeVisible()
+  await expect(issue.getByText(/ordinary assignment is unavailable/i)).toBeVisible()
   await finishJourney(page, 'processed-non-triage')
 })

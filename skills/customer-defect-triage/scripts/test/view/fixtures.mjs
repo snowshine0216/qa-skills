@@ -135,6 +135,18 @@ export const pendingAssignRow = () => sourceRow({
   },
 })
 
+export const policyExceptionRow = () => sourceRow({
+  issueKey: 'BCFR-11',
+  project: { key: 'BCFR' },
+  escalated: true,
+  unscheduled: true,
+  disposition: 'qe_poc_not_applicable_policy_exception',
+  proposedQePOC: null,
+  proposalConfidence: null,
+  abstentionReason: null,
+  priority: { id: '1', name: 'Highest' },
+})
+
 export const recentAssignedRow = () => sourceRow({
   issueKey: 'BCDA-30',
   inTriage: false,
@@ -142,10 +154,13 @@ export const recentAssignedRow = () => sourceRow({
   disposition: 'accepted',
   proposedQePOC: { accountId: XUYIN, displayName: 'xuyin' },
   proposalConfidence: 0.91,
+  originProposalDecisionId: 'prop-30',
+  sourceRevision: 'rev-30',
   command: {
     commandId: 'cmd-30', actionKind: 'assign', state: 'completed',
     remoteWrites: { assignee: true, serviceComment: true },
     completedAt: '2026-08-14T01:00:00.000Z',
+    selectedAccountId: XUYIN,
   },
   receipts: [],
   currentAssignee: { accountId: XUYIN, displayName: 'xuyin', team: 'Triage' },

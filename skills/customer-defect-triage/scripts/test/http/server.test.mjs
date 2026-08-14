@@ -126,4 +126,12 @@ describe('triage HTTP server', () => {
     expect(processed.body.rows.find((row) => row.issueKey === 'BCDA-10700').membershipLabel)
       .toBe('Not active triage')
   })
+
+  it('forwards journal issue, eventType, operator, and time query params', async () => {
+    const { base } = await listen({ ...trackingReader(), port: 0 })
+    const matched = await json(base, '/api/journal?issue=BCDA-22&eventType=assignment')
+    const missing = await json(base, '/api/journal?issue=BCDA-1')
+    expect(matched.body.entries.map((entry) => entry.issueKey)).toEqual(['BCDA-22'])
+    expect(missing.body.entries).toEqual([])
+  })
 })

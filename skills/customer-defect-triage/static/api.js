@@ -20,9 +20,17 @@ const query = (params) => {
   return encoded ? `?${encoded}` : ''
 }
 
+export const journalQuery = (filters = {}) => query({
+  issue: filters.issue,
+  eventType: filters.eventType,
+  operator: filters.operator,
+  timeFrom: filters.timeFrom,
+  timeTo: filters.timeTo,
+})
+
 export const loadOperators = () => getJson('/api/operators')
 export const loadTriage = (filters) => getJson(`/api/triage${query(filters)}`)
 export const loadSummary = () => getJson('/api/summary')
-export const loadJournal = (filters) => getJson(`/api/journal${query(filters)}`)
+export const loadJournal = (filters) => getJson(`/api/journal${journalQuery(filters)}`)
 
 export const assignIssue = (issueKey, body) => postJson(`/api/issues/${encodeURIComponent(issueKey)}/assign`, body)

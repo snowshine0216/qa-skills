@@ -1,4 +1,6 @@
-import { assignmentCommandOf, categoryOf, membershipLabel, recentStateOf } from './assignment.mjs'
+import {
+  assignmentCommandOf, assignmentPolicyOf, categoryOf, membershipLabel, recentStateOf,
+} from './assignment.mjs'
 import { latestCommentOf, proposalCopy } from './comment.mjs'
 import { processorsOf } from './processed.mjs'
 import { issueUrl } from './url.mjs'
@@ -18,10 +20,15 @@ export const buildTriageRow = (row, jiraBaseUrl) => Object.freeze({
   processedBy: processorsOf(row),
   currentAssignee: row.currentAssignee ?? null,
   assignmentCommand: assignmentCommandOf(row),
+  assignmentPolicy: assignmentPolicyOf(row),
   latestComment: latestCommentOf(row),
   lastUpdate: Object.freeze({ at: row.updatedAt ?? null }),
   proposal: proposalCopy(row),
   recentState: recentStateOf(row),
   sourceRevision: row.sourceRevision ?? row.updatedAt ?? null,
   proposalDecisionFingerprint: row.proposalDecisionFingerprint ?? row.originProposalDecisionId ?? null,
+  originProposalDecisionRef: row.originProposalDecisionRef
+    ?? row.originProposalDecisionId
+    ?? row.proposalDecisionFingerprint
+    ?? null,
 })

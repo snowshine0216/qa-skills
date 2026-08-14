@@ -4,8 +4,8 @@ import { renderLive } from './render-live.mjs'
 import { renderShell } from './render-shell.mjs'
 import { renderSummary } from './render-summary.mjs'
 import {
-  actionCopy, layoutOf, needsOverride, parseView, readOperator, resolveOperator,
-  toSearch, writeOperator,
+  assignBody, assignControls, layoutOf, mutationAnnouncement, parseView, readOperator,
+  resolveOperator, successAnnouncement, toSearch, writeOperator,
 } from './state.mjs'
 
 const app = document.getElementById('app')
@@ -79,25 +79,29 @@ const setDraft = (issueKey, patch) => {
 const submitAssign = async (issueKey) => {
   const row = state.triage.rows.find((item) => item.issueKey === issueKey)
   const draft = state.drafts[issueKey] ?? {}
-  const selectedAccountId = draft.selectedAccountId || row.assignmentCommand?.selectedAccountId
-  if (!state.operator || !selectedAccountId) return
-  if (needsOverride(row, selectedAccountId) && !draft.overrideReason) return
-  const result = await assignIssue(issueKey, {
-    selectedAccountId,
-    expectedSourceRevision: row.sourceRevision,
-    proposalDecisionFingerprint: row.proposalDecisionFingerprint,
-    overrideReason: needsOverride(row, selectedAccountId) ? draft.overrideReason : null,
-    recordedOperatorAccountId: state.operator.accountId,
-    operatorDirectoryVersion: state.operator.operatorDirectoryVersion,
-    commandId: crypto.randomUUID(),
+  const controls = assignControls({
+    row, operator: state.operator, draft, roster: state.triage.roster,
   })
-  if (result.response.status === 409) {
-    setDraft(issueKey, { error: 'Stale revision — review the refreshed Jira state.' })
-    announce(`Stale revision for ${issueKey}`)
+  if (controls.disabled) return
+  const result = await assignIssue(issueKey, assignBody(row, {
+    selectedAccountId: controls.selected,
+    overrideReason: draft.overrideReason,
+    operator: state.operator,
+    commandId: crypto.randomUUID(),
+  }))
+  const outcome = mutationAnnouncement(result.response.status, issueKey)
+  if (!outcome.reload) {
+    setDraft(issueKey, {
+      error: outcome.tone === 'stale'
+        ? 'Stale revision — review the refreshed Jira state.'
+        : outcome.message,
+    })
+    announce(outcome.message)
     return
   }
-  announce(actionCopy(row, selectedAccountId).label === 'Assigned' ? `Assigned ${issueKey}` : `Submitted assignment for ${issueKey}`)
   await load()
+  const confirmed = state.triage.rows.find((item) => item.issueKey === issueKey)
+  announce(successAnnouncement(confirmed, controls.selected, issueKey))
 }
 
 const onClick = (event) => {

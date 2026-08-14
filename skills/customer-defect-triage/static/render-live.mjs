@@ -1,4 +1,4 @@
-import { actionCopy, comparisonCopy, formatWhen, needsOverride, OVERRIDE_REASONS } from './state.mjs'
+import { assignControls, comparisonCopy, formatWhen, OVERRIDE_REASONS } from './state.mjs'
 import { escape, optionHtml } from './render-shell.mjs'
 
 const COLUMNS = [
@@ -41,26 +41,24 @@ const provenanceHtml = (row) => {
 }
 
 const actionHtml = (row, roster, operator, draft) => {
-  const selected = draft?.selectedAccountId || row.assignmentCommand?.selectedAccountId || ''
-  const action = actionCopy(row, selected)
-  const override = needsOverride(row, selected)
-  const blocked = !operator || action.disabled || (override && !draft?.overrideReason)
+  const controls = assignControls({ row, operator, draft, roster })
   return `
     <label>
       <span class="cell-label">QE</span>
-      <select data-field="assignee-select" aria-label="QE" ${action.disabled ? 'disabled' : ''}>
+      <select data-field="assignee-select" aria-label="QE" ${controls.selectDisabled ? 'disabled' : ''}>
         <option value="">Select QE</option>
-        ${(roster ?? []).map((item) => optionHtml(item.accountId, item.displayName, item.accountId === selected)).join('')}
+        ${(roster ?? []).map((item) => optionHtml(item.accountId, item.displayName, item.accountId === controls.selected)).join('')}
       </select>
     </label>
-    ${override ? `<label>
+    ${controls.override ? `<label>
       <span class="cell-label">Override reason</span>
       <select data-field="override-reason" aria-label="Override reason">
         <option value="">Select reason</option>
         ${OVERRIDE_REASONS.map(([value, label]) => optionHtml(value, label, draft?.overrideReason === value)).join('')}
       </select>
     </label>` : ''}
-    <button type="button" data-action="assign" ${blocked ? 'disabled' : ''}>${escape(action.label)}</button>
+    <button type="button" data-action="assign" ${controls.disabled ? 'disabled' : ''}>${escape(controls.label)}</button>
+    ${controls.reason ? `<p class="hint" data-assignment-policy="${escape(controls.code ?? '')}">${escape(controls.reason)}</p>` : ''}
     ${draft?.error ? `<p class="error">${escape(draft.error)}</p><button type="button" data-action="refresh">Refresh</button>` : ''}
   `
 }
