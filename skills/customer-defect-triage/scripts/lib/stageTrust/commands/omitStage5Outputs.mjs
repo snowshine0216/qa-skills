@@ -1,4 +1,7 @@
-const PREFIXES = Object.freeze(["gates/stage-5/", "gates/promotion-seals/stage-5/", "gates/stage-6/"]);
+const PREFIXES = Object.freeze([
+  "gates/stage-5/", "gates/promotion-seals/stage-5/", "gates/stage-6/",
+  "gates/stage-7/", "runtime/", "runs/",
+]);
 const omitted = (path) => PREFIXES.some((prefix) => path.startsWith(prefix));
 
 export const omitStage5Outputs = (fs) => ({

@@ -85,6 +85,20 @@ describe("Stage 5 first-commit entry wiring", () => {
     expect(productionPromotion.toString()).toContain("omitStage5Outputs");
   });
 
+  it("drops Stage 7 gate, runtime, and run paths from the relocated-tree listing", async () => {
+    const wrapped = omitStage5Outputs({
+      listBoundFiles: async () => ({ files: [
+        "gates/stage-7/automated/A1/result.json",
+        "runtime/version-bundles/promoted.json",
+        "runs/run-2026-08-15T14/state.json",
+        "unlisted-extra.json",
+      ], snapshot: [] }),
+    });
+    await expect(wrapped.listBoundFiles(root)).resolves.toEqual({
+      files: ["unlisted-extra.json"], snapshot: [],
+    });
+  });
+
   it("accepts the Stage 2 amendment seal as a sibling authority root and still rejects a true orphan", async () => {
     const digest = "c".repeat(64);
     const record = (id, kind, path, references = []) => ({ id, kind, path, sha256: digest, references });
