@@ -1,9 +1,10 @@
+import { runAssignmentReplay } from '../assignment/replay.mjs'
 import { runOperatorReview } from '../operator/review.mjs'
 import { runOperatorVerify } from '../operator/verify.mjs'
 import { failure } from '../stage4/options.mjs'
 
 export const STAGE6_IMPLEMENTED_COMMANDS = Object.freeze([
-  'review-operator-directory', 'verify-operator-directory',
+  'review-operator-directory', 'verify-operator-directory', 'replay-assignment-commands',
 ])
 
 const wrap = (fn) => (runtime) => async (args) => {
@@ -18,4 +19,5 @@ const wrap = (fn) => (runtime) => async (args) => {
 export const stage6DomainHandlers = (runtime) => ({
   'review-operator-directory': wrap(runOperatorReview)(runtime),
   'verify-operator-directory': wrap(runOperatorVerify)(runtime),
+  'replay-assignment-commands': wrap(runAssignmentReplay)(runtime),
 })

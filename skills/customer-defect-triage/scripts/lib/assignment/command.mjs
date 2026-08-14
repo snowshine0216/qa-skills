@@ -1,0 +1,141 @@
+import { sha256 } from '../sha256.mjs'
+import { canonicalJson } from '../canonical-json.mjs'
+import { findEligibleCandidate } from '../owner/rosterPolicy.mjs'
+import { freezeOperatorSnapshot, repairOperatorCommand, resumeOperatorCommand } from '../operator/snapshot.mjs'
+import { normalizeOverrideReason, originAccountId } from './comment.mjs'
+import { executeAssignmentWrites } from './mutation.mjs'
+import { applyRepairComment } from './recovery.mjs'
+
+const PAYLOAD_KEYS = Object.freeze([
+  'issueKey', 'actionKind', 'selectedAccountId', 'expectedSourceRevision',
+  'rosterPolicyVersion', 'operatorAccountId', 'directoryVersion', 'overrideReason',
+  'proposalDecisionFingerprint', 'priorCommandId', 'originProposalDecisionRef',
+])
+
+export const hashAssignmentPayload = (payload) => sha256(canonicalJson(
+  Object.fromEntries(PAYLOAD_KEYS.map((key) => [key, payload[key] ?? null])),
+))
+
+const clock = (deps) => (deps?.now ?? (() => new Date().toISOString()))()
+
+const persist = (command, deps) => {
+  deps.store?.put(command)
+  return command
+}
+
+const bindPayload = (request, projections, snapshot, overrideReason) => {
+  const reassign = request.actionKind === 'reassign'
+  const fingerprint = request.proposalDecisionFingerprint ?? projections.proposalDecision?.fingerprint ?? null
+  return {
+    issueKey: request.issueKey,
+    actionKind: request.actionKind ?? 'assign',
+    selectedAccountId: request.selectedAccountId,
+    expectedSourceRevision: request.expectedSourceRevision,
+    rosterPolicyVersion: request.rosterPolicyVersion,
+    operatorAccountId: snapshot.accountId,
+    directoryVersion: snapshot.directoryVersion,
+    overrideReason,
+    proposalDecisionFingerprint: reassign ? null : fingerprint,
+    priorCommandId: reassign ? request.priorCommandId ?? null : null,
+    originProposalDecisionRef: reassign ? request.originProposalDecisionRef ?? null : null,
+  }
+}
+
+const requireEligible = (request, projections, deps) => {
+  if (!deps.rosterPolicy) return
+  const eligible = findEligibleCandidate(
+    deps.rosterPolicy, request.selectedAccountId, clock(deps),
+    { project: projections.project, issueKey: request.issueKey },
+  )
+  if (!eligible) throw new Error('Selected account is not roster-eligible')
+}
+
+const requirePrior = (request, deps) => {
+  if (request.actionKind !== 'reassign') return
+  const prior = deps.store?.get(request.priorCommandId)
+  if (!prior?.completed) throw new Error('Reassignment requires a completed prior command')
+}
+
+const requestedCommand = (request, payload, snapshot, deps) => {
+  const now = clock(deps)
+  return {
+    commandId: request.commandId,
+    payloadHash: hashAssignmentPayload(payload),
+    actionKind: payload.actionKind,
+    state: 'requested',
+    issueKey: request.issueKey,
+    selectedAccountId: request.selectedAccountId,
+    expectedSourceRevision: request.expectedSourceRevision,
+    rosterPolicyVersion: payload.rosterPolicyVersion,
+    overrideReason: payload.overrideReason,
+    proposalDecisionFingerprint: payload.proposalDecisionFingerprint,
+    originProposalDecisionRef: payload.originProposalDecisionRef ?? payload.proposalDecisionFingerprint,
+    priorCommandId: payload.priorCommandId,
+    operatorSnapshot: snapshot,
+    completed: false,
+    resumable: true,
+    assignmentCommand: { selectedAccountId: request.selectedAccountId },
+    currentAssignee: null,
+    receipts: [],
+    requestedAt: now,
+    deadlineAt: new Date(Date.parse(now) + (deps.commandDeadlineMs ?? 60_000)).toISOString(),
+  }
+}
+
+export const resumeAssignmentCommand = async (command, deps = {}) => {
+  if (deps.accountId && command.operatorSnapshot
+    && deps.accountId !== command.operatorSnapshot.accountId) {
+    throw new Error('Same-command operator substitution is rejected')
+  }
+  return executeAssignmentWrites(command, deps)
+}
+
+export const createAssignmentCommand = async (request, projections, deps) => {
+  const snapshot = freezeOperatorSnapshot({
+    directory: deps.directory,
+    approval: deps.approval,
+    directoryBytes: deps.directoryBytes,
+    accountId: request.operatorAccountId,
+    directoryVersion: request.directoryVersion,
+  })
+  const overrideReason = normalizeOverrideReason({
+    selectedAccountId: request.selectedAccountId,
+    originAccountId: originAccountId(projections.proposalDecision),
+    overrideReason: request.overrideReason,
+  })
+  requireEligible(request, projections, deps)
+  requirePrior(request, deps)
+  const payload = bindPayload(request, projections, snapshot, overrideReason)
+  const payloadHash = hashAssignmentPayload(payload)
+  const existing = deps.store?.get(request.commandId)
+  if (existing) {
+    if (existing.payloadHash !== payloadHash) {
+      return {
+        commandId: request.commandId, payloadHash: existing.payloadHash,
+        status: 409, state: 'conflict', completed: false,
+      }
+    }
+    return resumeAssignmentCommand(existing, deps)
+  }
+  return resumeAssignmentCommand(persist(requestedCommand(request, payload, snapshot, deps), deps), deps)
+}
+
+export const repairAssignmentComment = async (request, deps) => {
+  const original = deps.store?.get(request.commandId)
+  if (!original) throw new Error('Assignment command not found')
+  if (request.accountId) {
+    resumeOperatorCommand({ [request.commandId]: original }, {
+      commandId: request.commandId, accountId: request.accountId,
+    })
+  }
+  const repaired = repairOperatorCommand({ [request.commandId]: original }, {
+    commandId: request.commandId,
+    directory: deps.directory,
+    approval: deps.approval,
+    directoryBytes: deps.directoryBytes,
+    accountId: request.operatorAccountId,
+    directoryVersion: request.directoryVersion,
+  })
+  const next = await applyRepairComment(original, repaired.record.repair, request, deps)
+  return persist(next, deps)
+}

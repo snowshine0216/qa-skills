@@ -1,0 +1,95 @@
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import {
+  acquireIssueLease, assertIssueFence, recoverIssueLease, releaseIssueLease, renewIssueLease,
+} from '../../lib/assignment/lease.mjs'
+import { ISSUE_KEY } from './fixtures.mjs'
+
+const now = () => '2026-08-14T12:00:00.000Z'
+const later = () => '2026-08-14T13:00:00.000Z'
+const fsDeps = (overrides = {}) => ({
+  now, isProcessAlive: (pid) => pid === 11, ...overrides,
+})
+
+describe('per-issue assignment lease', () => {
+  it('serializes different command ids on one exclusive issue lease', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'assign-lease-serial-'))
+    const first = await acquireIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-a', pid: 11, commandId: 'cmd-a',
+      deps: fsDeps(),
+    })
+    await expect(acquireIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-b', pid: 22, commandId: 'cmd-b',
+      deps: fsDeps({ isProcessAlive: () => true }),
+    })).rejects.toThrow(/live/i)
+    expect(first.fenceToken).toEqual(expect.any(String))
+    expect(first.commandId).toBe('cmd-a')
+    expect(first.heartbeatAt).toBe(now())
+  })
+
+  it('renews a live heartbeat and never yields to wall-clock expiry', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'assign-lease-heart-'))
+    const first = await acquireIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-a', pid: 11, commandId: 'cmd-a',
+      deps: fsDeps(),
+    })
+    const renewed = await renewIssueLease({
+      outputDir, issueKey: ISSUE_KEY, fenceToken: first.fenceToken, pid: 11,
+      deps: fsDeps({ now: later }),
+    })
+    expect(renewed.heartbeatAt).toBe(later())
+    await expect(recoverIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-b', pid: 22, commandId: 'cmd-b',
+      deps: fsDeps({ now: later, isProcessAlive: (pid) => pid === 11 }),
+    })).rejects.toThrow(/live/i)
+  })
+
+  it('lets a dead process yield only when no unresolved remote write remains', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'assign-lease-dead-'))
+    const first = await acquireIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-a', pid: 99, commandId: 'cmd-a',
+      deps: fsDeps({ isProcessAlive: () => false }),
+    })
+    await expect(recoverIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-b', pid: 22, commandId: 'cmd-b',
+      hasUnresolvedRemoteWrite: true,
+      deps: fsDeps({ isProcessAlive: () => false }),
+    })).rejects.toThrow(/unresolved|read-only|reconcil/i)
+    const recovered = await recoverIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-b', pid: 22, commandId: 'cmd-b',
+      hasUnresolvedRemoteWrite: false,
+      deps: fsDeps({ isProcessAlive: () => false }),
+    })
+    expect(recovered.fenceToken).not.toBe(first.fenceToken)
+    expect(recovered.pid).toBe(22)
+    await expect(assertIssueFence({
+      outputDir, issueKey: ISSUE_KEY, fenceToken: first.fenceToken, deps: fsDeps(),
+    })).rejects.toThrow(/stale/i)
+  })
+
+  it('rejects a stale fence before a write and after release', async () => {
+    const outputDir = await mkdtemp(join(tmpdir(), 'assign-lease-fence-'))
+    const first = await acquireIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-a', pid: 11, commandId: 'cmd-a',
+      deps: fsDeps({ isProcessAlive: () => false }),
+    })
+    await recoverIssueLease({
+      outputDir, issueKey: ISSUE_KEY, ownerId: 'writer-b', pid: 22, commandId: 'cmd-b',
+      deps: fsDeps({ isProcessAlive: () => false }),
+    })
+    await expect(assertIssueFence({
+      outputDir, issueKey: ISSUE_KEY, fenceToken: first.fenceToken, deps: fsDeps(),
+    })).rejects.toThrow(/stale/i)
+    const released = await releaseIssueLease({
+      outputDir, issueKey: ISSUE_KEY, fenceToken: String(Number(first.fenceToken) + 1),
+      deps: fsDeps({ isProcessAlive: (pid) => pid === 22 }),
+    })
+    expect(released.released).toBe(true)
+    const lease = JSON.parse(await readFile(join(outputDir, 'assignment', 'leases', ISSUE_KEY, 'lease.json'), 'utf8'))
+    expect(lease.schemaVersion).toBe('customer-defect-triage/assignment-lease/v1')
+    await mkdir(join(outputDir, 'assignment', 'leases', ISSUE_KEY), { recursive: true })
+    await writeFile(join(outputDir, 'assignment', 'leases', ISSUE_KEY, 'lease.json'), `${JSON.stringify(lease)}\n`)
+  })
+})
