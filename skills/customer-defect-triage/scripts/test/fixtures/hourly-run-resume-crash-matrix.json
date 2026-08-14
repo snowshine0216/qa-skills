@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "customer-defect-triage/hourly-run-resume-crash-matrix/v1",
+  "timezone": "Asia/Shanghai",
+  "schedule": {
+    "cron": "0 * * * *",
+    "timezone": "Asia/Shanghai",
+    "weekStart": "2026-08-10T16:00:00.000Z",
+    "weekEnd": "2026-08-17T16:00:00.000Z",
+    "expectedTickCount": 168,
+    "includesWeekends": true,
+    "daysOfWeek": [0, 1, 2, 3, 4, 5, 6]
+  },
+  "firedTicks": {
+    "start": "2026-08-10T16:00:00.000Z",
+    "count": 168
+  },
+  "versionBundle": {
+    "codeRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "reducerVersion": "proposal-reducer-v1",
+    "contractVersion": "proposal-contract-v1",
+    "requestedProvider": "codex",
+    "requestedModel": "gpt-5.6-terra",
+    "requestedReasoning": "medium"
+  },
+  "issueFingerprint": "3f2c0f0a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789",
+  "cases": [
+    {
+      "name": "hourly-asia-shanghai-24x7",
+      "kind": "schedule"
+    },
+    {
+      "name": "missed-trigger",
+      "kind": "missed-trigger",
+      "expectedTicks": ["2026-08-14T16:00:00.000Z", "2026-08-14T17:00:00.000Z"],
+      "actualTicks": ["2026-08-14T16:00:00.000Z"],
+      "detectableMissedCount": 1
+    },
+    {
+      "name": "duplicate-reservation",
+      "kind": "duplicate-reservation",
+      "proposalNeeded": true
+    },
+    {
+      "name": "crash-after-acquire_lease_bind_bundle",
+      "kind": "crash",
+      "afterPhase": "acquire_lease_bind_bundle"
+    },
+    {
+      "name": "crash-after-reconcile_prior",
+      "kind": "crash",
+      "afterPhase": "reconcile_prior"
+    },
+    {
+      "name": "crash-after-ingest_jira",
+      "kind": "crash",
+      "afterPhase": "ingest_jira"
+    },
+    {
+      "name": "crash-after-replay_state",
+      "kind": "crash",
+      "afterPhase": "replay_state"
+    },
+    {
+      "name": "crash-after-emit_manifests_or_stop",
+      "kind": "crash",
+      "afterPhase": "emit_manifests_or_stop",
+      "proposalNeeded": true
+    },
+    {
+      "name": "crash-after-resume_validate_decide",
+      "kind": "crash",
+      "afterPhase": "resume_validate_decide",
+      "proposalNeeded": true,
+      "hasResult": true
+    },
+    {
+      "name": "crash-after-reduce_projection_plan",
+      "kind": "crash",
+      "afterPhase": "reduce_projection_plan"
+    },
+    {
+      "name": "crash-after-finalize_completeness",
+      "kind": "crash",
+      "afterPhase": "finalize_completeness"
+    },
+    {
+      "name": "crash-after-publish_release_outbox",
+      "kind": "crash",
+      "afterPhase": "publish_release_outbox"
+    },
+    {
+      "name": "crash-after-reconcile_delivery_release_lease",
+      "kind": "crash",
+      "afterPhase": "reconcile_delivery_release_lease"
+    },
+    {
+      "name": "stale-wall-clock-takeover",
+      "kind": "stale-takeover"
+    },
+    {
+      "name": "source-cursor-before-durable-write",
+      "kind": "source-cursor"
+    },
+    {
+      "name": "separate-delivery-cursor",
+      "kind": "delivery-cursor"
+    },
+    {
+      "name": "projection-lease-live-owner",
+      "kind": "projection-lease"
+    },
+    {
+      "name": "repeated-resume",
+      "kind": "repeated-resume",
+      "proposalNeeded": true
+    },
+    {
+      "name": "reused-fingerprint-bundle",
+      "kind": "budget-reuse"
+    },
+    {
+      "name": "proposal-needed-stop",
+      "kind": "stop",
+      "proposalNeeded": true
+    }
+  ]
+}

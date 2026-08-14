@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.qa-skills.customer-defect-triage</string>
+    <key>KeepAlive</key>
+    <true/>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>-lc</string>
+        <string>source "$HOME/.nvm/nvm.sh" &amp;&amp; nvm use 22 &amp;&amp; cd "$QA_SKILLS_HOME" &amp;&amp; bash skills/customer-defect-triage/scripts/run.sh serve --host 0.0.0.0 --port 4319</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>QA_SKILLS_HOME</key>
+        <string>/Users/xuyin/Documents/Repository/qa-skills</string>
+        <key>TZ</key>
+        <string>Asia/Shanghai</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/tmp/qa-skills-customer-defect-triage.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/qa-skills-customer-defect-triage.err</string>
+</dict>
+</plist>

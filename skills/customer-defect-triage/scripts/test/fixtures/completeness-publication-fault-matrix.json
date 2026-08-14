@@ -1,0 +1,157 @@
+{
+  "schemaVersion": "customer-defect-triage/completeness-publication-fault-matrix/v1",
+  "lastKnownGood": {
+    "generationId": "lkg-gen",
+    "highWaterMarks": {
+      "source": "src-0",
+      "proposal": "prop-0"
+    }
+  },
+  "complete": {
+    "runId": "run-complete",
+    "runStatus": "finalized",
+    "now": "2026-08-14T16:00:00.000Z",
+    "phaseManifest": {
+      "schemaVersion": "customer-defect-triage/phase-manifest/v1",
+      "runId": "run-complete",
+      "versionBundleId": "bundle-1",
+      "phases": [
+        { "id": "acquire_lease_bind_bundle", "status": "completed", "reason": null },
+        { "id": "reconcile_prior", "status": "completed", "reason": null },
+        { "id": "ingest_jira", "status": "completed", "reason": null },
+        { "id": "replay_state", "status": "completed", "reason": null },
+        { "id": "emit_manifests_or_stop", "status": "completed", "reason": null },
+        { "id": "resume_validate_decide", "status": "completed", "reason": null },
+        { "id": "reduce_projection_plan", "status": "completed", "reason": null },
+        { "id": "finalize_completeness", "status": "started", "reason": null },
+        { "id": "publish_release_outbox", "status": "pending", "reason": null },
+        { "id": "reconcile_delivery_release_lease", "status": "pending", "reason": null }
+      ]
+    },
+    "costEvents": [
+      { "kind": "start", "stage": "acquire_lease_bind_bundle", "attempt": 1, "timestamp": "2026-08-14T15:00:00.000Z", "lifecycle": "open" },
+      { "kind": "end", "stage": "acquire_lease_bind_bundle", "attempt": 1, "timestamp": "2026-08-14T15:01:00.000Z", "lifecycle": "close" },
+      { "kind": "start", "stage": "reconcile_prior", "attempt": 1, "timestamp": "2026-08-14T15:01:00.000Z", "lifecycle": "open" },
+      { "kind": "end", "stage": "reconcile_prior", "attempt": 1, "timestamp": "2026-08-14T15:02:00.000Z", "lifecycle": "close" },
+      { "kind": "start", "stage": "ingest_jira", "attempt": 1, "timestamp": "2026-08-14T15:02:00.000Z", "lifecycle": "open" },
+      { "kind": "end", "stage": "ingest_jira", "attempt": 1, "timestamp": "2026-08-14T15:03:00.000Z", "lifecycle": "close" },
+      { "kind": "start", "stage": "replay_state", "attempt": 1, "timestamp": "2026-08-14T15:03:00.000Z", "lifecycle": "open" },
+      { "kind": "end", "stage": "replay_state", "attempt": 1, "timestamp": "2026-08-14T15:04:00.000Z", "lifecycle": "close" },
+      { "kind": "start", "stage": "emit_manifests_or_stop", "attempt": 1, "timestamp": "2026-08-14T15:04:00.000Z", "lifecycle": "open" },
+      { "kind": "end", "stage": "emit_manifests_or_stop", "attempt": 1, "timestamp": "2026-08-14T15:05:00.000Z", "lifecycle": "close" },
+      { "kind": "start", "stage": "resume_validate_decide", "attempt": 1, "timestamp": "2026-08-14T15:05:00.000Z", "lifecycle": "open" },
+      { "kind": "end", "stage": "resume_validate_decide", "attempt": 1, "timestamp": "2026-08-14T15:06:00.000Z", "lifecycle": "close" },
+      { "kind": "start", "stage": "reduce_projection_plan", "attempt": 1, "timestamp": "2026-08-14T15:06:00.000Z", "lifecycle": "open" },
+      { "kind": "end", "stage": "reduce_projection_plan", "attempt": 1, "timestamp": "2026-08-14T15:07:00.000Z", "lifecycle": "close" }
+    ],
+    "traceRecords": [
+      { "kind": "stage", "stage": "acquire_lease_bind_bundle", "attempt": 1, "lifecycle": "open", "ts": "2026-08-14T15:00:00.000Z" },
+      { "kind": "stage", "stage": "acquire_lease_bind_bundle", "attempt": 1, "lifecycle": "close", "ts": "2026-08-14T15:01:00.000Z" },
+      { "kind": "stage", "stage": "reconcile_prior", "attempt": 1, "lifecycle": "open", "ts": "2026-08-14T15:01:00.000Z" },
+      { "kind": "stage", "stage": "reconcile_prior", "attempt": 1, "lifecycle": "close", "ts": "2026-08-14T15:02:00.000Z" },
+      { "kind": "stage", "stage": "ingest_jira", "attempt": 1, "lifecycle": "open", "ts": "2026-08-14T15:02:00.000Z" },
+      { "kind": "stage", "stage": "ingest_jira", "attempt": 1, "lifecycle": "close", "ts": "2026-08-14T15:03:00.000Z" },
+      { "kind": "stage", "stage": "replay_state", "attempt": 1, "lifecycle": "open", "ts": "2026-08-14T15:03:00.000Z" },
+      { "kind": "stage", "stage": "replay_state", "attempt": 1, "lifecycle": "close", "ts": "2026-08-14T15:04:00.000Z" },
+      { "kind": "stage", "stage": "emit_manifests_or_stop", "attempt": 1, "lifecycle": "open", "ts": "2026-08-14T15:04:00.000Z" },
+      { "kind": "stage", "stage": "emit_manifests_or_stop", "attempt": 1, "lifecycle": "close", "ts": "2026-08-14T15:05:00.000Z" },
+      { "kind": "stage", "stage": "resume_validate_decide", "attempt": 1, "lifecycle": "open", "ts": "2026-08-14T15:05:00.000Z" },
+      { "kind": "stage", "stage": "resume_validate_decide", "attempt": 1, "lifecycle": "close", "ts": "2026-08-14T15:06:00.000Z" },
+      { "kind": "stage", "stage": "reduce_projection_plan", "attempt": 1, "lifecycle": "open", "ts": "2026-08-14T15:06:00.000Z" },
+      { "kind": "stage", "stage": "reduce_projection_plan", "attempt": 1, "lifecycle": "close", "ts": "2026-08-14T15:07:00.000Z" }
+    ],
+    "journals": [
+      { "id": "source", "highWaterMark": "src-42" },
+      { "id": "proposal", "highWaterMark": "prop-7" }
+    ],
+    "artifacts": [
+      {
+        "path": "runs/run-complete/candidate-projection.json",
+        "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "exists": true,
+        "actualHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "dispatches": [
+      {
+        "id": "dispatch-1",
+        "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "manifest": { "id": "manifest-1" },
+        "receipt": { "id": "receipt-1", "status": "completed" },
+        "terminalFailure": null,
+        "validatedOutput": "valid",
+        "timing": { "totalElapsedMs": 12 },
+        "tokens": { "inputTokens": 8, "outputTokens": 4 },
+        "unmeasurableReason": null
+      }
+    ],
+    "fingerprints": [
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "decisions": [
+      {
+        "issueFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "disposition": "accepted"
+      }
+    ],
+    "mutations": [
+      { "mutationId": "jira-1" }
+    ],
+    "receipts": [
+      { "mutationId": "jira-1", "durable": true, "state": "terminal" }
+    ],
+    "projections": [
+      {
+        "id": "candidate",
+        "highWaterMarks": { "source": "src-42", "proposal": "prop-7" }
+      }
+    ],
+    "prePublicationReport": {
+      "schemaVersion": "customer-defect-triage/pre-publication-report/v1",
+      "runId": "run-complete",
+      "highWaterMarks": { "source": "src-42", "proposal": "prop-7" },
+      "writtenAt": "2026-08-14T15:07:30.000Z"
+    },
+    "residualFindings": [],
+    "candidateProjection": {
+      "generationId": "cand-gen",
+      "highWaterMarks": { "source": "src-42", "proposal": "prop-7" }
+    },
+    "outbox": {
+      "items": [
+        { "id": "hourly-1", "due": true, "channel": "teams" }
+      ]
+    }
+  },
+  "cases": [
+    { "name": "complete-green", "kind": "complete" },
+    { "name": "missing-lifecycle", "kind": "missing-lifecycle", "omitCostEndFor": "ingest_jira" },
+    { "name": "missing-trace", "kind": "missing-trace", "omitTraceFor": "ingest_jira" },
+    { "name": "missing-decision", "kind": "missing-decision" },
+    { "name": "missing-receipt", "kind": "missing-receipt" },
+    { "name": "missing-artifact", "kind": "missing-artifact" },
+    { "name": "missing-high-water-mark", "kind": "missing-high-water-mark" },
+    { "name": "missing-dispatch", "kind": "missing-dispatch" },
+    { "name": "missing-pre-publication-report", "kind": "missing-report" },
+    { "name": "in-progress-unevaluated", "kind": "in-progress" },
+    {
+      "name": "residual-redaction",
+      "kind": "residual-redaction",
+      "residualFindings": [
+        {
+          "category": "token",
+          "path": "$.headers.authorization",
+          "value": "Bearer leaked-secret-token"
+        }
+      ]
+    },
+    {
+      "name": "post-publication-delivery-cannot-repair",
+      "kind": "missing-lifecycle",
+      "omitCostEndFor": "ingest_jira",
+      "deliveryReceipts": [
+        { "id": "delivery-after", "status": "success", "writtenAfterPublication": true }
+      ]
+    }
+  ]
+}
