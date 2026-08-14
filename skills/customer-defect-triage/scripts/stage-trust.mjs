@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path";
 import { sha256 } from "./lib/sha256.mjs";
 import { parseStageTrustArgs, routeStageTrustVerb, requireStageGate, stageTrustPaths, writeStageGate, validateStage7Options } from "./lib/stageTrust/core.mjs";
-import { CAPSULE_FILES, STAGE_2_CONTRACT, STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, STAGE_2_CONTRACT_V4, STAGE_2_CONTRACT_V5, STAGE_2_CONTRACT_V6, STAGE_3_CONTRACT, TRANSITION_FILES } from "./lib/stageTrust/contract.mjs";
+import { CAPSULE_FILES, STAGE_2_CONTRACT, STAGE_2_CONTRACT_V2, STAGE_2_CONTRACT_V3, STAGE_2_CONTRACT_V4, STAGE_2_CONTRACT_V5, STAGE_2_CONTRACT_V6, STAGE_3_CONTRACT, STAGE_4_CONTRACT, TRANSITION_FILES } from "./lib/stageTrust/contract.mjs";
 import { createStageTrustFs } from "./lib/stageTrust/fs.mjs";
 import { requireStage5Entry, recordPredecessor, sealEntry } from "./lib/stageTrust/entry.mjs";
 import { REAL_ARTIFACT_NAMES, fail } from "./lib/stageTrust/registry.mjs";
@@ -44,6 +44,9 @@ export const STAGE2_POST_MIGRATION_FILES = Object.freeze([
   ].map((path) => `gates/stage-2/${path}`),
   ...Object.values(STAGE_3_CONTRACT.evidence).flatMap(({ paths }) => paths.map((path) => `gates/stage-3/${path}`)),
   ...["gate-result.json", ...CAPSULE_FILES.map((name) => `gate-capsule/${name}`)].map((path) => `gates/stage-3/${path}`),
+  ...Object.values(STAGE_4_CONTRACT.evidence).flatMap(({ paths }) => paths.map((path) => `gates/stage-4/${path}`)),
+  ...["gate-result.json", ...CAPSULE_FILES.map((name) => `gate-capsule/${name}`)].map((path) => `gates/stage-4/${path}`),
+  "gates/stage-4/real-owner-evaluation/adjudication/measurements.json",
 ]);
 const MIGRATION = Object.freeze({ manifestSha256: "fc1789f767023f54027cca1e56f54bf8aea46009fafba076d38b125bd74c8c4e", count: 140,
   closureSha256: "c789aa53f72e1983a2493c4de4ec5f4ce6846a996e4afe4ee9d5b0f05a60eb84",

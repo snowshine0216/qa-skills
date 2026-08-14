@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS } from "../../lib/stageTrust/contract.mjs";
+import { STAGE_4_CONTRACT, SUCCESSOR_CHANGED_PATHS, SUCCESSOR_PATHS } from "../../lib/stageTrust/contract.mjs";
 import { createStageTrustFs } from "../../lib/stageTrust/fs.mjs";
 import { validateRelocatedArtifactTree } from "../../lib/stageTrust/transition.mjs";
 import { STAGE2_POST_MIGRATION_FILES } from "../../stage-trust.mjs";
@@ -40,6 +40,21 @@ it('lists the Stage 3 evidence paths and the v8 amendment package on the relocat
     .map((name) => `gates/stage-2/trust-amendments/v8/${name}`)
   expect(STAGE2_POST_MIGRATION_FILES).toEqual(expect.arrayContaining(stage3))
   expect(STAGE2_POST_MIGRATION_FILES).toEqual(expect.arrayContaining(v8))
+})
+
+it('lists the Stage 4 evidence paths, measurements sidecar, and gate capsule on the relocated-tree allowlist', () => {
+  const evidence = Object.values(STAGE_4_CONTRACT.evidence).flatMap(({ paths }) =>
+    paths.map((path) => `gates/stage-4/${path}`))
+  const extras = [
+    'gates/stage-4/real-owner-evaluation/adjudication/measurements.json',
+    'gates/stage-4/gate-result.json',
+    'gates/stage-4/gate-capsule/contract.json',
+    'gates/stage-4/gate-capsule/verification.json',
+    'gates/stage-4/gate-capsule/approval.json',
+    'gates/stage-4/gate-capsule/seal.json',
+  ]
+  expect(STAGE2_POST_MIGRATION_FILES).toEqual(expect.arrayContaining(evidence))
+  expect(STAGE2_POST_MIGRATION_FILES).toEqual(expect.arrayContaining(extras))
 })
 const writeExtra = async (root, path) => {
   const target = join(root, path);
