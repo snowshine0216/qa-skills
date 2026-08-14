@@ -1,11 +1,18 @@
+import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { runAssignmentReplay } from '../assignment/replay.mjs'
+import { replayNotifications } from '../delivery/replay.mjs'
+import { writeDeliveryReport } from '../delivery/report.mjs'
 import { runOperatorReview } from '../operator/review.mjs'
 import { runOperatorVerify } from '../operator/verify.mjs'
-import { failure } from '../stage4/options.mjs'
+import { failure, required } from '../stage4/options.mjs'
 
 export const STAGE6_IMPLEMENTED_COMMANDS = Object.freeze([
-  'review-operator-directory', 'verify-operator-directory', 'replay-assignment-commands',
+  'review-operator-directory', 'verify-operator-directory',
+  'replay-assignment-commands', 'replay-notifications',
 ])
+
+const OPERATOR_DIRECTORY = fileURLToPath(new URL('../../../config/operator-directory.json', import.meta.url))
 
 const wrap = (fn) => (runtime) => async (args) => {
   try {
@@ -16,8 +23,32 @@ const wrap = (fn) => (runtime) => async (args) => {
   }
 }
 
+const handleReplayNotifications = (runtime) => async (args) => {
+  try {
+    const options = required(args, ['--fixture', '--output-dir'],
+      'replay-notifications requires --fixture <path> --output-dir <dir>')
+    const [fixture, directory] = await Promise.all([
+      runtime.readJson(options['--fixture']),
+      runtime.readJson(OPERATOR_DIRECTORY),
+    ])
+    if (!fixture) throw new Error(`Fixture not found: ${options['--fixture']}`)
+    const replayed = await replayNotifications({ fixture, directory })
+    const report = await writeDeliveryReport({
+      replayed,
+      outputDir: options['--output-dir'],
+      commit: runtime.currentCommit(),
+      tree: runtime.currentTree(),
+    })
+    if (report.status !== 'green') throw new Error('notification replay is not green')
+    return { exitCode: 0, stdout: `${join(options['--output-dir'], 'result.json')}\n`, stderr: '' }
+  } catch (error) {
+    return failure(error)
+  }
+}
+
 export const stage6DomainHandlers = (runtime) => ({
   'review-operator-directory': wrap(runOperatorReview)(runtime),
   'verify-operator-directory': wrap(runOperatorVerify)(runtime),
   'replay-assignment-commands': wrap(runAssignmentReplay)(runtime),
+  'replay-notifications': handleReplayNotifications(runtime),
 })
