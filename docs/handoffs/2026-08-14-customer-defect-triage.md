@@ -8,69 +8,60 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-customer-defect-triage-acceleration.md) on 2026-08-12.
 
-On resume: read this handoff first. Stage 4 is blocked on a sealed `validGroundProfile` vs persist-document contradiction. Do not start Stage 5. Do not invent a v9 trust amendment.
+On resume: read this handoff first. Stage 4 is closed and fast-forwarded. Start Stage 5 from exact capsule candidate `0450e975`. Do not start from integration tip `26c11025`.
 
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md`
-- Just closed: **Stage 3** (unchanged). Capsule candidate `94fb207ace3b1bbe1f9b04cfe1fe2c0303aae2b6`, seal `5e357b823ffee8d0f9d2386f9e7f431c349a0a3927d8225688e447013fbabfdb`.
-- In progress: **Stage 4 — Real owner research, calibrated proposals, and Stage 5 trust machinery**
-  - Milestone: "A real sanitized five-project corpus and body-free raw pre-roster processor ledger lead to a separately approved 12-person roster disposition, post-approval multi-QE `processedBy[]` measurements with explicit complete/unresolved status, separate Jira-derived `currentAssignee`, a frozen evaluation, reconciled overall/per-QE/multi-QE statistics, eligible-only calibrated proposal decisions, isolated metrics/budgets, and tested Stage 5 predecessor/seal commands ready before Stage 5 starts."
-- Remaining after that: Stage 5 closed-knowledge sync; Stage 6 service/UI/delivery; Stage 7 rollout.
+- Just closed: **Stage 4 — Real owner research, calibrated proposals, and Stage 5 trust machinery** (PR #714, fast-forwarded into `codex/customer-defect-triage` as `26c11025`; capsule candidate remains `0450e975d1e8538a48e4e637506833a96df83cf3`, tree `9a162953eefb8621bb0aba7cbd10e567bb387db9`, seal `c163f0219d1bb84cff5a241a7ce5eed0b8412e98c8a6390084b4634199368b15`)
+- Next: **Stage 5 — Sealed-entry closed-defect knowledge synchronization**
+  - Milestone: "From a one-time exact-Stage-4 preflight and protected first-commit seal, every closure synchronizes idempotently into operational/raw knowledge, only evidence-ready lessons become drafts, reopen/reclosure preserves history, and later Stage 5 commits validate the same immutable upstream closure without an exact-current-HEAD deadlock."
+- Remaining after that: Stage 6 service/UI/delivery; Stage 7 rollout.
 - Integration branch: `codex/customer-defect-triage` (worktree kept at `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`)
-- Stage 4 branch: `codex/customer-defect-triage-s4` at `3559a7c8e7744ed8bf4734601602912338328c99` (tree `04b49338151424223a29584144e1e759df3a6b7b`). No Stage 4 PR yet.
-
-Lane worktrees `qa-skills-s4-a/b/c` still exist and are fully merged. SDD ledger: `.superpowers/sdd/2026-08-09-customer-defect-triage-implementation/progress.md`.
+- Stage 5 branch to create: `codex/customer-defect-triage-s5` from `0450e975d1e8538a48e4e637506833a96df83cf3` only.
 
 ## Branch + PR
 
-- Integration: `origin/codex/customer-defect-triage` still at Stage 3 close (`fb1092f5` plus prior). Do not fast-forward until Stage 4 write-gate is green.
-- Stage 4: `codex/customer-defect-triage-s4` local only. No PR.
+- Integration: `origin/codex/customer-defect-triage` at `26c11025`.
+- Stage 4 PR: https://github.com/xuyin_mstr/qa-skills/pull/714 — MERGED by fast-forward (not squash).
+- Stage 5: none yet.
 
 ## Environment & ports
 
 - Node.js `v25.8.1`. Service `0.0.0.0:4319` not running.
 - Only production root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`.
-- Jira: load `/Users/xuyin/Documents/Repository/qa-skills/.env` (`JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`). Live research is `--live --read-only`.
-- Stage 1 as-of used for the bound ledger is the Stage 2 inventory cutoff `2026-08-10T01:33:05.412Z`, not reconciliation `generatedAt`.
+- Stage 4 capsule: `gates/stage-4/gate-capsule/` mode `0500`/`0400`. Stage 4 parent dir is `0700`.
+- Jira: load `/Users/xuyin/Documents/Repository/qa-skills/.env`. Live research is `--live --read-only`.
+- Stage 1 as-of for the bound ledger is inventory cutoff `2026-08-10T01:33:05.412Z`.
 
 ## Done (with evidence)
 
-- [x] `require-gate --stage 3` green on `codex/customer-defect-triage-s4` (candidate `94fb207a`).
-- [x] Tasks 4.1–4.5 implemented on isolated lanes, reviewed, and merged.
-- [x] Stage 4 CLI verbs registered via `stage4/runtime.mjs`.
-- [x] Live five-project research: 33 issues / 216 comments, identities match Stage 2 `full-comment-inventory.json`. Nine Jira-moved issues keep Stage 1 keys.
-- [x] Diagnosed `RELOCATED_ARTIFACT_TREE_INVALID`: Stage 4 files were extra vs `migration-manifest.sha256` + `STAGE2_POST_MIGRATION_FILES`. No symlink, no hash mismatch, no missing manifest rows. v4–v7 durable-records are governed separately.
-- [x] Fixed RELOCATED without a new amendment. v8 `compareHeadMap` does not re-bind successor blobs at descendant HEAD. Commit `3559a7c8` admits `STAGE_4_CONTRACT` evidence + `measurements.json` + Stage 4 `gate-result.json` / `gate-capsule/*`. Focused publisher test RED then GREEN (1/1). `stage-trust.mjs` is 197 lines.
-- [x] Recaptured persist writers + A1/A2 vitest + `gate-result.json` onto `3559a7c8` / tree `04b49338`. A1 25/25, A2 13/13. All Stage 4 files mode `0400`.
-- [x] `write-gate --stage 4 --approved-by xuyin` at `3559a7c8` no longer hits RELOCATED (241s). Exit 3 `EVIDENCE_PROFILE_INVALID`.
-- [x] Per-artifact profile diagnostic: A1–A5 and E1 markdown + E2 pass. E1 indices 2–6 fail `validGroundProfile` schema names.
-- [x] Cohesion diagnostic on the same bytes: `validCorpus` / `validLedger` / `validRoster` / adjudication match / frozen exact keys / hash `linked()` all true. Inventory 216/216. `validStage4Cohesion` true. `validStage4Artifacts` false only because E1/E2 markdown omit the five binding SHA-256s (`reviewEvidenceBinds`).
+- [x] Stage 4 A1 this turn: 25/25 + verify green (12 candidates, roster approved, 0 hash/pre-approval/unreviewed).
+- [x] Stage 4 A2 this turn: 13/13 + ranking green (all mismatch counts 0).
+- [x] Stage 4 A3–A5 this turn: green (0.90/0.85, no cross-cohort pool, metric/budget/attempt mismatches 0).
+- [x] P1 this turn: 28/28 predecessor/seal/gate-command.
+- [x] `require-gate --stage 4` this turn: exit 0, candidate `0450e975`, seal `c163f021…`.
+- [x] E1/E2 confirmed by user at stage-done. Artifacts: `docs/handoffs/evidence/s4/`.
+- [x] PR #714 fast-forwarded. Integration tip `26c11025`. Capsule commit `0450e975` is a first-parent ancestor.
 
 ## Remaining (ordered)
 
-- [ ] **AUTONOMY-STOP:** user must approve a targeted `stageTrust/stage4.mjs` `validGroundProfile` alignment. Persist cannot satisfy both checkers: cohesion `fields()` rejects document-level `schemaVersion`, while `validGroundProfile` requires `owner-corpus-manifest` / `pre-roster-processor-evidence` / `final-eligible-roster-approval` / `owner-adjudication-manifest` / `frozen-owner-evaluation-manifest`. Ledger rows already use `comment-processor-ledger/v1` (`validLedger`); profile index 3 wants `pre-roster-processor-evidence/v1`. This is not a v9 amendment (v8 does not re-check this blob at descendant HEAD). Smallest fix: make `validGroundProfile` accept the already-tested cohesion/persist shapes.
-- [ ] Persist follow-on (after or with that approval): include the five binding hashes in E1/E2 markdown so `reviewEvidenceBinds` passes. Then restamp/recapture at the new HEAD, rewrite `gate-result.json`, `chmod 0400`, retry `write-gate`.
-- [ ] After write-gate is green: `require-gate --stage 4`.
-- [ ] Resolve P2: plan still expects Stage 5 contract SHA-256 `63d5aa41…`; file is `2fed4241…` after approved relocation `a6bd5b38`. Do not revert the file. Needs a plan-hash amendment.
-- [ ] Human E1/E2 and roster confirmation (all 12 currently eligible, including `lizhu` manager caveat and `shuanwang` OOO caveat).
-- [ ] `stage-done` into integration with fast-forward only. Preserve the exact Stage 4 commit for Stage 5 entry.
+- [ ] Stage 5: branch `codex/customer-defect-triage-s5` from `0450e975` (no intermediate commit).
+- [ ] Stage 5 entry: run Stage 4 A1–A5/E1–E2 exact-HEAD validation once, then `record-predecessor`, then Task 5.1 as the first Stage 5 commit with the two required trailers, then `seal-entry`.
+- [ ] P2 plan-hash amendment still open: file is `2fed42417af00c01f2a060d14d33f3b5b3b82695aa906d0be001589974314ed7`; plan still expects `63d5aa41…`. Do not revert the Stage 5 contract file.
+- [ ] Stages 6–7 after Stage 5 closes.
 
 ## Deviations
 
-- Parallel lanes A/B/C per the approved acceleration plan, then serial 4.6.
-- Live research hydrates Stage 1 reconciliation keys, pins requested issue keys after Jira moves, and binds `sourceRevision`/`asOfCutoff` from the Stage 2 inventory. Cutoff is inventory `2026-08-10T01:33:05.412Z`.
-- Gate persist documents drop extra keys because sealed `fields()` is an exact key set. Issue-level `processedBy[]` measurements live in `adjudication/measurements.json` and are allowlisted but not on `STAGE_4_CONTRACT`.
-- Comment-level gate `processedBy` is `[authorAccountId]` or `[]`. Issue-level object arrays remain in measurements.
-- Recapture after `3559a7c8` restamped existing corpus/ledger and re-ran persist writers; did not re-hit live Jira.
-- `write-gate --stage 4` is not green. Do not claim Stage 4 closed.
+- Parallel lanes A/B/C, then serial 4.6.
+- `validGroundProfile` aligned to persist/cohesion shapes by user approval. Not a v9 amendment.
+- Recapture restamped existing corpus/ledger; did not re-hit live Jira after the first live research.
+- Stage-done merged with `--ff-only`, not squash, so the Stage 5 parent OID stays `0450e975`.
+- A3 sealed run has no scored ranking rows; gates were recorded at 0.90/0.85 with empty cohorts.
 
 ## Awaiting human confirmation
 
-- Approve targeted `validGroundProfile` alignment in `skills/customer-defect-triage/scripts/lib/stageTrust/stage4.mjs` (no v9 package). Recommended: accept cohesion/persist shapes — document-level E1 JSON is candidate-bound and body-free without a second schema name; JSONL rows stay `comment-processor-ledger/v1`.
-- E1: `gates/stage-4/eyeball/E1/ground-truth-review.md` and `processing-review.md` plus the frozen manifest. Confirm 12 mappings/caveats, all-12 eligibility (or name a smaller eligible subset), `BCDA-10700` processors + non-triage, no pre-approval reduction.
-- E2: `gates/stage-4/eyeball/E2/proposal-evaluation.md`. Confirm 0.90/0.85 wording and cohort isolation.
-- P2 plan-hash amendment vs relocated Stage 5 contract bytes.
+- P2 plan-hash amendment vs relocated Stage 5 contract bytes. User closed Stage 4 with this gap visible.
 
 ## Gotchas & landmines
 
@@ -79,22 +70,15 @@ Lane worktrees `qa-skills-s4-a/b/c` still exist and are fully merged. SDD ledger
 - Do not squash-merge into `codex/customer-defect-triage`. Fast-forward only.
 - Do not treat `run.sh require-gate` as authority. Only `node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage N`.
 - Do not edit `docs/design/customer-defect-triage/stage-5-closed-knowledge-sync.md`.
-- Recapture after every candidate-changing commit. Live artifacts currently bind `3559a7c8`. A later handoff-only commit makes them stale for write-gate (candidate is current HEAD).
-- Jira now redirects 9 Stage 1 keys to new projects; persist the requested Stage 1 key.
-- Adding `schemaVersion` to persist corpus/roster/adjudication/frozen would pass `validGroundProfile` and then fail `validStage4Artifacts` `fields()`. Do not try that path.
-- Production output only under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-4/`. Evidence files must be mode `0400` (`readBound`).
-- `publisher.test.mjs` "shared temp root" case can fail in isolation (`BOUND_ANCESTOR_RACED`); pre-existing, not this change.
+- Stage 5 must start from `0450e975`, not `26c11025` or any later handoff commit.
+- `chmod 0500` on `gates/stage-4` itself makes later writes `TRANSITION_WRITE_UNSAFE`. Leave the parent `0700`; lock only the capsule.
+- Production output only under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/`.
 
 ## Next command to run
 
-After the user approves the `validGroundProfile` alignment (TDD in `profiles.test.mjs` / `stage4` tests, then persist hash-binding in `stage4/review.mjs`):
-
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-git checkout codex/customer-defect-triage-s4
+git checkout -B codex/customer-defect-triage-s5 0450e975d1e8538a48e4e637506833a96df83cf3
 git log -1 --oneline
-# implement approved stage4.mjs + review hash binding, commit, restamp/recapture, then:
-node skills/customer-defect-triage/scripts/stage-trust.mjs write-gate --stage 4 --approved-by xuyin
+node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 4
 ```
-
-If approval is refused, stop. There is no persist-only path through both sealed checkers.
