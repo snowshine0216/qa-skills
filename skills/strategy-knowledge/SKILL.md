@@ -174,10 +174,12 @@ unscored. Baseline changes require a separate digest-bound adjudication. See
 Copy `.md` output files from a source skill run into `knowledge/raw/<source>/<key>/`.
 Also mirrors the `context/` subdirectory if present.
 
-- `--source`: source skill name (`qa-browser-test`, `qa-plan-orchestrator`, `defects-analysis`)
+- `--source`: source skill name (`qa-browser-test`, `qa-plan-orchestrator`, `defects-analysis`, `customer-defect-triage`)
 - `--run`: Jira issue key (e.g. `BCIN-1234`)
 
 After a successful collect, prints an advisory with the next `compile` command.
+
+Closed customer-defect records are an accepted collect source (`customer-defect-triage`). Collection copies `closed_defect_record.json` only after fail-closed schema, secret-scan, and `validateClosedDefectRecord` checks, together with the paired `closed-defect.md` when that JSON is valid. Incomplete closures stay in raw inventory; only ready records compile to `status: draft`. Reviewed promotion remains the existing human `promote` workflow and is never written by collect or compile.
 
 ### `compile --source <skill> --run <key>`
 
