@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "customer-defect-triage/assignment-command-replay/v1",
+  "candidateCommit": "1f17a19ebff90a1a66b1b62bdc9a4028f275bda7",
+  "candidateTree": "0f45a20345ff3f717bf7733279b48a8200706704",
+  "status": "green",
+  "residualFindingCount": 0,
+  "metrics": {
+    "caseCount": 22
+  },
+  "duplicateLogicalMovementCount": 0,
+  "duplicateCommentWriteCount": 0,
+  "staleFenceWriteCount": 0,
+  "unreconciledSuccessCount": 0,
+  "commandJournalSha256": "d59f9f95e3616ad14c76a0c6bad1419f7b17ddecb6330d6a3302f7be414c3505",
+  "reconciliationSha256": "048add98c4b84fcc94fc3dceeb95b03e37e60e54e98ab091a795c744250339a7"
+}

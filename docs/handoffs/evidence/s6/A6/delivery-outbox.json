@@ -1,0 +1,500 @@
+{
+  "schemaVersion": "customer-defect-triage/delivery-outbox/v1",
+  "items": [
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786503600000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786503600000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "72c4e295dce700c48e45e346a45d1e9035d49b9120ab7e4de336fafbb2ad51c7"
+      ],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "hourly",
+      "channel": "teams",
+      "dedupeKey": "hourly:teams:72c4e295dce700c48e45e346a45d1e9035d49b9120ab7e4de336fafbb2ad51c7"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786503600000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786503600000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "b6b3ab8d7c3296b7d6273b886f1ac2124af46c23b8ed1f9930dc0a57795721aa"
+      ],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "hourly",
+      "channel": "teams",
+      "dedupeKey": "hourly:teams:b6b3ab8d7c3296b7d6273b886f1ac2124af46c23b8ed1f9930dc0a57795721aa"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786503600000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786503600000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "3a3e8e1afe45be6758c4033d19704fcb9393dd19883a33a119c11423520f4bd6"
+      ],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "hourly",
+      "channel": "teams",
+      "dedupeKey": "hourly:teams:3a3e8e1afe45be6758c4033d19704fcb9393dd19883a33a119c11423520f4bd6"
+    },
+    {
+      "attempts": [
+        {
+          "status": "uncertain",
+          "reason": "SEND_FAILURE",
+          "at": 1786507200000
+        },
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786507500000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "uncertain",
+            "reason": "SEND_FAILURE",
+            "at": 1786507200000
+          },
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786507500000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "2abbb30dfbb02001e6626d02cf1f6c3ccf9e13d294d6c005cfaccc196923dc85"
+      ],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "hourly",
+      "channel": "teams",
+      "dedupeKey": "hourly:teams:2abbb30dfbb02001e6626d02cf1f6c3ccf9e13d294d6c005cfaccc196923dc85"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786528800000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786528800000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "72c4e295dce700c48e45e346a45d1e9035d49b9120ab7e4de336fafbb2ad51c7",
+        "b6b3ab8d7c3296b7d6273b886f1ac2124af46c23b8ed1f9930dc0a57795721aa",
+        "3a3e8e1afe45be6758c4033d19704fcb9393dd19883a33a119c11423520f4bd6",
+        "2abbb30dfbb02001e6626d02cf1f6c3ccf9e13d294d6c005cfaccc196923dc85"
+      ],
+      "primaryActionIds": [
+        "72c4e295dce700c48e45e346a45d1e9035d49b9120ab7e4de336fafbb2ad51c7",
+        "b6b3ab8d7c3296b7d6273b886f1ac2124af46c23b8ed1f9930dc0a57795721aa",
+        "3a3e8e1afe45be6758c4033d19704fcb9393dd19883a33a119c11423520f4bd6",
+        "2abbb30dfbb02001e6626d02cf1f6c3ccf9e13d294d6c005cfaccc196923dc85"
+      ],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 4,
+      "carriedForwardCount": 0,
+      "kind": "daily-summary",
+      "channel": "teams",
+      "summaryDate": "2026-08-12",
+      "dedupeKey": "2026-08-12:teams"
+    },
+    {
+      "attempts": [
+        {
+          "status": "uncertain",
+          "reason": "SEND_FAILURE",
+          "at": 1786528800000
+        },
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786529100000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "uncertain",
+            "reason": "SEND_FAILURE",
+            "at": 1786528800000
+          },
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786529100000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "72c4e295dce700c48e45e346a45d1e9035d49b9120ab7e4de336fafbb2ad51c7",
+        "b6b3ab8d7c3296b7d6273b886f1ac2124af46c23b8ed1f9930dc0a57795721aa",
+        "3a3e8e1afe45be6758c4033d19704fcb9393dd19883a33a119c11423520f4bd6",
+        "2abbb30dfbb02001e6626d02cf1f6c3ccf9e13d294d6c005cfaccc196923dc85"
+      ],
+      "primaryActionIds": [
+        "72c4e295dce700c48e45e346a45d1e9035d49b9120ab7e4de336fafbb2ad51c7",
+        "b6b3ab8d7c3296b7d6273b886f1ac2124af46c23b8ed1f9930dc0a57795721aa",
+        "3a3e8e1afe45be6758c4033d19704fcb9393dd19883a33a119c11423520f4bd6",
+        "2abbb30dfbb02001e6626d02cf1f6c3ccf9e13d294d6c005cfaccc196923dc85"
+      ],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 4,
+      "carriedForwardCount": 0,
+      "kind": "daily-summary",
+      "channel": "feishu",
+      "summaryDate": "2026-08-12",
+      "dedupeKey": "2026-08-12:feishu"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786530600000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786530600000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "c579ca78a5a62285f7ad51f45bc3a8f00d3cad6c8060352e21d949fca1ff3b8b"
+      ],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "hourly",
+      "channel": "teams",
+      "dedupeKey": "hourly:teams:c579ca78a5a62285f7ad51f45bc3a8f00d3cad6c8060352e21d949fca1ff3b8b"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786615200000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786615200000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "c579ca78a5a62285f7ad51f45bc3a8f00d3cad6c8060352e21d949fca1ff3b8b"
+      ],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [
+        "c579ca78a5a62285f7ad51f45bc3a8f00d3cad6c8060352e21d949fca1ff3b8b"
+      ],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 1,
+      "kind": "daily-summary",
+      "channel": "teams",
+      "summaryDate": "2026-08-13",
+      "dedupeKey": "2026-08-13:teams"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786615800000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786615800000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [
+        "c579ca78a5a62285f7ad51f45bc3a8f00d3cad6c8060352e21d949fca1ff3b8b"
+      ],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [
+        "c579ca78a5a62285f7ad51f45bc3a8f00d3cad6c8060352e21d949fca1ff3b8b"
+      ],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 1,
+      "kind": "daily-summary",
+      "channel": "feishu",
+      "summaryDate": "2026-08-13",
+      "dedupeKey": "2026-08-13:feishu"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786788000000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786788000000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "daily-summary",
+      "channel": "teams",
+      "summaryDate": "2026-08-15",
+      "dedupeKey": "2026-08-15:teams"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786788000000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786788000000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "daily-summary",
+      "channel": "feishu",
+      "summaryDate": "2026-08-15",
+      "dedupeKey": "2026-08-15:feishu"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786874400000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786874400000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "daily-summary",
+      "channel": "teams",
+      "summaryDate": "2026-08-16",
+      "dedupeKey": "2026-08-16:teams"
+    },
+    {
+      "attempts": [
+        {
+          "status": "success",
+          "reason": null,
+          "at": 1786874400000
+        }
+      ],
+      "uncertainty": null,
+      "retry": {
+        "eligible": false,
+        "history": [
+          {
+            "status": "success",
+            "reason": null,
+            "at": 1786874400000
+          }
+        ]
+      },
+      "status": "delivered",
+      "actionIds": [],
+      "primaryActionIds": [],
+      "carriedForwardActionIds": [],
+      "primaryWindowCount": 0,
+      "carriedForwardCount": 0,
+      "kind": "daily-summary",
+      "channel": "feishu",
+      "summaryDate": "2026-08-16",
+      "dedupeKey": "2026-08-16:feishu"
+    }
+  ],
+  "unsummarizedActions": [
+    {
+      "actionId": "72c4e295dce700c48e45e346a45d1e9035d49b9120ab7e4de336fafbb2ad51c7",
+      "issueKey": "BCDA-3401",
+      "kind": "membership",
+      "at": 1786503600000,
+      "includedBy": [
+        "teams",
+        "feishu"
+      ]
+    },
+    {
+      "actionId": "b6b3ab8d7c3296b7d6273b886f1ac2124af46c23b8ed1f9930dc0a57795721aa",
+      "issueKey": "BCDA-3408",
+      "kind": "membership",
+      "at": 1786503600000,
+      "includedBy": [
+        "teams",
+        "feishu"
+      ]
+    },
+    {
+      "actionId": "3a3e8e1afe45be6758c4033d19704fcb9393dd19883a33a119c11423520f4bd6",
+      "issueKey": null,
+      "kind": "health",
+      "at": 1786503600000,
+      "includedBy": [
+        "teams",
+        "feishu"
+      ]
+    },
+    {
+      "actionId": "2abbb30dfbb02001e6626d02cf1f6c3ccf9e13d294d6c005cfaccc196923dc85",
+      "issueKey": "BCDA-3409",
+      "kind": "membership",
+      "at": 1786507200000,
+      "includedBy": [
+        "teams",
+        "feishu"
+      ]
+    },
+    {
+      "actionId": "c579ca78a5a62285f7ad51f45bc3a8f00d3cad6c8060352e21d949fca1ff3b8b",
+      "issueKey": "BCDA-3402",
+      "kind": "membership",
+      "at": 1786530600000,
+      "includedBy": [
+        "teams",
+        "feishu"
+      ]
+    }
+  ]
+}

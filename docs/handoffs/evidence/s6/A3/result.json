@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "customer-defect-triage/operator-directory-verification/v1",
+  "candidateCommit": "1f17a19ebff90a1a66b1b62bdc9a4028f275bda7",
+  "candidateTree": "0f45a20345ff3f717bf7733279b48a8200706704",
+  "status": "green",
+  "residualFindingCount": 0,
+  "metrics": {
+    "caseCount": 9
+  },
+  "approvalHashMismatchCount": 0,
+  "newCommandBypassCount": 0,
+  "sameCommandSubstitutionCount": 0,
+  "routineChannelNameCount": 0,
+  "directoryApproved": true,
+  "directorySha256": "756b7d1bd9cb2a7332304e87651142815e0dc92426beef431572ea47a92384b5",
+  "approvalSha256": "a07a3d94626fc17563d5e0ddfce2b9601631613408b78e67b1872eb6dbc77262"
+}
