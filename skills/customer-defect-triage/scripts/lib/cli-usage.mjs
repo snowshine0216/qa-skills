@@ -24,5 +24,13 @@ Commands:
   serve
   write-stage-6-browser-manifest --exact-commit <oid> --exact-tree <oid> --playwright-report <path> --accessibility-report <path> --capture-dir <dir> --output <path>
   render-stage-6-review --playwright-dir <dir> --mutation-report <path> --delivery-report <path> --output-dir <dir>
+  run-once [--resume] [--output-dir <dir>]
+  verify-operations --fixture <path> --jenkins-config <path> --launchd-plist <path> --output-dir <dir>
+  verify-production-delivery --fixture <path> --timezone Asia/Shanghai --output-dir <dir>
+  verify-completeness-order --fixture <path> --output-dir <dir>
+  verify-retention --fixture <path> --output-dir <dir>
+  simulate-rollout --fixture <path> --support-approval <path> --roster-approval <path> --operator-approval <path> --output-dir <dir>
+  capture-real-rollout-phase | review-real-rollout-phase | rehearse-real-rollback | review-real-rollback
+  approve-real-cutover | verify-real-rollout | render-rollout-dossier
   help                                     Show this help
 `

@@ -2,6 +2,7 @@ export { USAGE } from './cli-usage.mjs'
 import { USAGE } from './cli-usage.mjs'
 import {
   STAGE2_COMMANDS, STAGE3_COMMANDS, STAGE4_COMMANDS, STAGE5_COMMANDS, STAGE6_COMMANDS,
+  STAGE7_COMMANDS,
 } from './command-names.mjs'
 
 const commandFailure = (error) => ({ exitCode: error.type === 'USAGE_ERROR' ? 1 : 3, stdout: '', stderr: `${error.message}\n` })
@@ -156,6 +157,7 @@ const stage3Handler = domainHandler(async () => (await import('./stage3/runtime.
 const stage4Handler = domainHandler(async () => (await import('./stage4/runtime.mjs')).stage4DomainHandlers, 'Stage 4')
 const stage5Handler = domainHandler(async () => (await import('./stage5/runtime.mjs')).stage5DomainHandlers, 'Stage 5')
 const stage6Handler = domainHandler(async () => (await import('./stage6/runtime.mjs')).stage6DomainHandlers, 'Stage 6')
+const stage7Handler = domainHandler(async () => (await import('./stage7/runtime.mjs')).stage7DomainHandlers, 'Stage 7')
 
 const handlePromotion = async (handlerName, args, runtime) =>
   (await import('./stage-promotion-command.mjs'))[handlerName](args, runtime)
@@ -177,6 +179,7 @@ export const createCommandRegistry = (runtime, injectedHandlers = {}) => ({
   ...Object.fromEntries(STAGE4_COMMANDS.map((command) => [command, stage4Handler(command, runtime)])),
   ...Object.fromEntries(STAGE5_COMMANDS.map((command) => [command, stage5Handler(command, runtime)])),
   ...Object.fromEntries(STAGE6_COMMANDS.map((command) => [command, stage6Handler(command, runtime)])),
+  ...Object.fromEntries(STAGE7_COMMANDS.map((command) => [command, stage7Handler(command, runtime)])),
   ...unprotectedHandlers(injectedHandlers),
 })
 

@@ -13,3 +13,9 @@ export const STAGE6_COMMANDS = Object.freeze([
   'review-operator-directory', 'verify-operator-directory', 'replay-assignment-commands',
   'write-stage-6-browser-manifest', 'render-stage-6-review', 'replay-notifications', 'serve',
 ])
+export const STAGE7_COMMANDS = Object.freeze([
+  'run-once', 'verify-operations', 'verify-production-delivery', 'verify-completeness-order',
+  'verify-retention', 'simulate-rollout', 'capture-real-rollout-phase', 'review-real-rollout-phase',
+  'rehearse-real-rollback', 'review-real-rollback', 'approve-real-cutover', 'verify-real-rollout',
+  'render-rollout-dossier',
+])
