@@ -8,66 +8,60 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 The user approved [Parallel-Lane Acceleration](../superpowers/plans/2026-08-12-customer-defect-triage-acceleration.md) on 2026-08-12.
 
-On resume: read this handoff first. Stage 4 capsule is written and `require-gate --stage 4` is green. Do **not** start Stage 5. Do **not** run `stage-done` until the user confirms E1/E2 and the P2 plan-hash amendment.
+On resume: read this handoff first. Stage 4 is closed and fast-forwarded. Start Stage 5 from exact capsule candidate `0450e975`. Do not start from integration tip `26c11025`.
 
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md`
-- Just closed (pending user E1/E2 + P2 + `stage-done`): **Stage 4 — Real owner research, calibrated proposals, and Stage 5 trust machinery**
-  - Milestone: "A real sanitized five-project corpus and body-free raw pre-roster processor ledger lead to a separately approved 12-person roster disposition, post-approval multi-QE `processedBy[]` measurements with explicit complete/unresolved status, separate Jira-derived `currentAssignee`, a frozen evaluation, reconciled overall/per-QE/multi-QE statistics, eligible-only calibrated proposal decisions, isolated metrics/budgets, and tested Stage 5 predecessor/seal commands ready before Stage 5 starts."
-  - Stage 4 candidate: `0450e975d1e8538a48e4e637506833a96df83cf3` (tree `9a162953eefb8621bb0aba7cbd10e567bb387db9`).
-  - Capsule: written and required. Seal SHA-256 `c163f0219d1bb84cff5a241a7ce5eed0b8412e98c8a6390084b4634199368b15`. Predecessor Stage 3 seal `5e357b823ffee8d0f9d2386f9e7f431c349a0a3927d8225688e447013fbabfdb`. Next contract is Stage 5 A1–A4/E1–E2.
-- Next after `stage-done`: **Stage 5 — Sealed-entry closed-defect knowledge synchronization**
+- Just closed: **Stage 4 — Real owner research, calibrated proposals, and Stage 5 trust machinery** (PR #714, fast-forwarded into `codex/customer-defect-triage` as `26c11025`; capsule candidate remains `0450e975d1e8538a48e4e637506833a96df83cf3`, tree `9a162953eefb8621bb0aba7cbd10e567bb387db9`, seal `c163f0219d1bb84cff5a241a7ce5eed0b8412e98c8a6390084b4634199368b15`)
+- Next: **Stage 5 — Sealed-entry closed-defect knowledge synchronization**
+  - Milestone: "From a one-time exact-Stage-4 preflight and protected first-commit seal, every closure synchronizes idempotently into operational/raw knowledge, only evidence-ready lessons become drafts, reopen/reclosure preserves history, and later Stage 5 commits validate the same immutable upstream closure without an exact-current-HEAD deadlock."
 - Remaining after that: Stage 6 service/UI/delivery; Stage 7 rollout.
 - Integration branch: `codex/customer-defect-triage` (worktree kept at `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills`)
-- Stage 4 branch: `codex/customer-defect-triage-s4`. Fast-forward only into integration. PR: none yet.
-
-Lane worktrees `qa-skills-s4-a/b/c` still exist and are fully merged. SDD ledger: `.superpowers/sdd/2026-08-09-customer-defect-triage-implementation/progress.md`.
+- Stage 5 branch to create: `codex/customer-defect-triage-s5` from `0450e975d1e8538a48e4e637506833a96df83cf3` only.
 
 ## Branch + PR
 
-- Integration: `origin/codex/customer-defect-triage` still at Stage 3 close. Do not fast-forward until the user confirms E1/E2 + P2 and `stage-done`.
-- Stage 4: `codex/customer-defect-triage-s4` local only. No PR.
+- Integration: `origin/codex/customer-defect-triage` at `26c11025`.
+- Stage 4 PR: https://github.com/xuyin_mstr/qa-skills/pull/714 — MERGED by fast-forward (not squash).
+- Stage 5: none yet.
 
 ## Environment & ports
 
 - Node.js `v25.8.1`. Service `0.0.0.0:4319` not running.
 - Only production root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`.
-- Bound Stage 4 evidence is mode `0400`; `gate-capsule/` is `0500`/`0400`. The Stage 4 parent directory is `0700` so the publisher could create the capsule.
+- Stage 4 capsule: `gates/stage-4/gate-capsule/` mode `0500`/`0400`. Stage 4 parent dir is `0700`.
 - Jira: load `/Users/xuyin/Documents/Repository/qa-skills/.env`. Live research is `--live --read-only`.
-- Stage 1 as-of for the bound ledger is the Stage 2 inventory cutoff `2026-08-10T01:33:05.412Z`.
+- Stage 1 as-of for the bound ledger is inventory cutoff `2026-08-10T01:33:05.412Z`.
 
 ## Done (with evidence)
 
-- [x] `require-gate --stage 3` green (candidate `94fb207a`).
-- [x] Tasks 4.1–4.5 implemented, reviewed, merged.
-- [x] Live five-project research: 33 issues / 216 comments, Stage 2 inventory identity match. Nine Jira-moved issues keep Stage 1 keys.
-- [x] Diagnosed `RELOCATED_ARTIFACT_TREE_INVALID` as Stage 4 extras vs `STAGE2_POST_MIGRATION_FILES`. Fixed without v9: commit `3559a7c8`.
-- [x] User approved aligning `validGroundProfile` to persist/cohesion shapes (2026-08-14). Commit `0450e975`: JSONL stays `comment-processor-ledger/v1`; corpus/roster/adjudication/frozen have no second document schema; E1/E2 markdown bind the five file SHA-256s. Focused 3 files / 47 tests green.
-- [x] Recaptured persist + A1 25/25 + A2 13/13 + `gate-result.json` at `0450e975`.
-- [x] `write-gate --stage 4 --approved-by xuyin` exit 0 (221s) after unlocking `gates/stage-4` to `0700` (`TRANSITION_WRITE_UNSAFE` when the parent was `0500`).
-- [x] `require-gate --stage 4` exit 0 (232s). Candidate `0450e975`, seal `c163f021…`, next contract Stage 5.
+- [x] Stage 4 A1 this turn: 25/25 + verify green (12 candidates, roster approved, 0 hash/pre-approval/unreviewed).
+- [x] Stage 4 A2 this turn: 13/13 + ranking green (all mismatch counts 0).
+- [x] Stage 4 A3–A5 this turn: green (0.90/0.85, no cross-cohort pool, metric/budget/attempt mismatches 0).
+- [x] P1 this turn: 28/28 predecessor/seal/gate-command.
+- [x] `require-gate --stage 4` this turn: exit 0, candidate `0450e975`, seal `c163f021…`.
+- [x] E1/E2 confirmed by user at stage-done. Artifacts: `docs/handoffs/evidence/s4/`.
+- [x] PR #714 fast-forwarded. Integration tip `26c11025`. Capsule commit `0450e975` is a first-parent ancestor.
 
 ## Remaining (ordered)
 
-- [ ] Human E1/E2 and roster confirmation (all 12 currently eligible, including `lizhu` manager caveat and `shuanwang` OOO caveat).
-- [ ] Resolve P2: plan still expects Stage 5 contract SHA-256 `63d5aa41…`; file is `2fed42417af00c01f2a060d14d33f3b5b3b82695aa906d0be001589974314ed7` after approved relocation `a6bd5b38`. Do not revert the file. Needs a plan-hash amendment before calling Stage 4 closed in the plan checkbox sense.
-- [ ] `stage-done` into integration with fast-forward only. Preserve exact Stage 4 commit `0450e975` for Stage 5 entry. A later handoff-only descendant is fine for `require-gate`; Stage 5 must branch from the exact capsule candidate.
+- [ ] Stage 5: branch `codex/customer-defect-triage-s5` from `0450e975` (no intermediate commit).
+- [ ] Stage 5 entry: run Stage 4 A1–A5/E1–E2 exact-HEAD validation once, then `record-predecessor`, then Task 5.1 as the first Stage 5 commit with the two required trailers, then `seal-entry`.
+- [ ] P2 plan-hash amendment still open: file is `2fed42417af00c01f2a060d14d33f3b5b3b82695aa906d0be001589974314ed7`; plan still expects `63d5aa41…`. Do not revert the Stage 5 contract file.
+- [ ] Stages 6–7 after Stage 5 closes.
 
 ## Deviations
 
 - Parallel lanes A/B/C, then serial 4.6.
-- Recapture restamped existing corpus/ledger and re-ran persist writers; did not re-hit live Jira after the first live research.
 - `validGroundProfile` aligned to persist/cohesion shapes by user approval. Not a v9 amendment.
-- Stage 4 parent dir left `0700` after capsule write so later recapture can write; capsule itself is `0500`.
-- P2 plan hash is still the relocated contract. Do not edit the Stage 5 contract file.
+- Recapture restamped existing corpus/ledger; did not re-hit live Jira after the first live research.
+- Stage-done merged with `--ff-only`, not squash, so the Stage 5 parent OID stays `0450e975`.
+- A3 sealed run has no scored ranking rows; gates were recorded at 0.90/0.85 with empty cohorts.
 
 ## Awaiting human confirmation
 
-- E1: `gates/stage-4/eyeball/E1/ground-truth-review.md` and `processing-review.md` plus the frozen manifest. Confirm 12 mappings/caveats, all-12 eligibility (or name a smaller eligible subset), `BCDA-10700` processors + non-triage, no pre-approval reduction.
-- E2: `gates/stage-4/eyeball/E2/proposal-evaluation.md`. Confirm 0.90/0.85 wording and cohort isolation.
-- P2 plan-hash amendment vs relocated Stage 5 contract bytes.
-- `stage-done` / fast-forward into `codex/customer-defect-triage`. Not confirmed.
+- P2 plan-hash amendment vs relocated Stage 5 contract bytes. User closed Stage 4 with this gap visible.
 
 ## Gotchas & landmines
 
@@ -76,18 +70,15 @@ Lane worktrees `qa-skills-s4-a/b/c` still exist and are fully merged. SDD ledger
 - Do not squash-merge into `codex/customer-defect-triage`. Fast-forward only.
 - Do not treat `run.sh require-gate` as authority. Only `node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage N`.
 - Do not edit `docs/design/customer-defect-triage/stage-5-closed-knowledge-sync.md`.
-- Stage 5 must start from exact candidate `0450e975`. Do not use a later handoff commit as the Stage 5 parent.
-- Jira redirects 9 Stage 1 keys; persist the requested Stage 1 key.
-- Production output only under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/gates/stage-4/`.
-- `chmod 0500` on `gates/stage-4` itself makes `write-gate` fail `TRANSITION_WRITE_UNSAFE` (cannot mkdir `gate-capsule`). Leave the parent `0700`; lock only the capsule.
+- Stage 5 must start from `0450e975`, not `26c11025` or any later handoff commit.
+- `chmod 0500` on `gates/stage-4` itself makes later writes `TRANSITION_WRITE_UNSAFE`. Leave the parent `0700`; lock only the capsule.
+- Production output only under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/`.
 
 ## Next command to run
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-git checkout codex/customer-defect-triage-s4
-# After the user confirms E1/E2 and the P2 plan-hash amendment:
-#   inspect gates/stage-4/eyeball/E1 and E2
-#   then run the stage-done skill (fast-forward only into codex/customer-defect-triage)
-#   Stage 5 branch must start at 0450e975d1e8538a48e4e637506833a96df83cf3
+git checkout -B codex/customer-defect-triage-s5 0450e975d1e8538a48e4e637506833a96df83cf3
+git log -1 --oneline
+node skills/customer-defect-triage/scripts/stage-trust.mjs require-gate --stage 4
 ```
