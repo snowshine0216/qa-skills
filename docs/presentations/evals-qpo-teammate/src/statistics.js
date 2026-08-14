@@ -23,11 +23,11 @@ const validatePairs = (pairs) => {
 
 const labelFrequencies = (pairs, field) => pairs.reduce((frequencies, pair) => {
   const label = pair[field];
-  return { ...frequencies, [label]: (frequencies[label] ?? 0) + 1 };
-}, {});
+  return new Map(frequencies).set(label, (frequencies.get(label) ?? 0) + 1);
+}, new Map());
 
 const labelsFor = (expected, observed) => Object.freeze(
-  [...new Set([...Object.keys(expected), ...Object.keys(observed)])].sort(),
+  [...new Set([...expected.keys(), ...observed.keys()])].sort(),
 );
 
 const observedAgreement = (pairs) => pairs.reduce(
@@ -36,7 +36,7 @@ const observedAgreement = (pairs) => pairs.reduce(
 );
 
 const expectedAgreement = (expected, observed, labels, total) => labels.reduce(
-  (agreement, label) => agreement + ((expected[label] ?? 0) * (observed[label] ?? 0)) / (total ** 2),
+  (agreement, label) => agreement + ((expected.get(label) ?? 0) * (observed.get(label) ?? 0)) / (total ** 2),
   0,
 );
 
@@ -45,6 +45,8 @@ const validateCount = (value, name) => {
     throw new TypeError(`${name} must be a non-negative integer`);
   }
 };
+
+const isQuantile = (value) => Number.isFinite(value) && value >= 0 && value <= 1;
 
 const validateBootstrapOptions = (options) => {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
@@ -57,10 +59,10 @@ const validateBootstrapOptions = (options) => {
   if (!Number.isInteger(seed) || seed < 0 || seed >= UINT32_RANGE) {
     throw new TypeError('seed must be an unsigned 32-bit integer');
   }
-  if (!(lowerQuantile >= 0 && lowerQuantile <= 1)) {
+  if (!isQuantile(lowerQuantile)) {
     throw new TypeError('lowerQuantile must be between zero and one');
   }
-  if (!(upperQuantile >= 0 && upperQuantile <= 1 && lowerQuantile <= upperQuantile)) {
+  if (!isQuantile(upperQuantile) || lowerQuantile > upperQuantile) {
     throw new TypeError('upperQuantile must be between lowerQuantile and one');
   }
 };

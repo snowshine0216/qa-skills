@@ -67,6 +67,32 @@ describe('derived judge statistics', () => {
     ])).toMatchObject({ kappa: 1, expectedAgreement: 1 });
   });
 
+  it('counts labels that collide with Object prototype properties', () => {
+    const result = cohenKappa([
+      { id: 'one', expected: '__proto__', observed: '__proto__' },
+      { id: 'two', expected: 'constructor', observed: 'constructor' },
+      { id: 'three', expected: 'toString', observed: 'toString' },
+    ]);
+
+    expect(result).toMatchObject({
+      agreements: 3,
+      total: 3,
+      observedAgreement: 1,
+      expectedAgreement: 1 / 3,
+      kappa: 1,
+    });
+    expect(result.labels).toEqual(['__proto__', 'constructor', 'toString']);
+  });
+
+  it('rejects coercible bootstrap quantiles', () => {
+    const validOptions = { iterations: 1, seed: 1, lowerQuantile: 0, upperQuantile: 1 };
+
+    expect(() => bootstrapKappaInterval(pairs, { ...validOptions, lowerQuantile: null }))
+      .toThrow(/lowerQuantile/i);
+    expect(() => bootstrapKappaInterval(pairs, { ...validOptions, upperQuantile: '1' }))
+      .toThrow(/upperQuantile/i);
+  });
+
   it('does not mutate inputs and freezes result objects', () => {
     const originalPairs = structuredClone(pairs);
     const options = { iterations: 10, seed: 4, lowerQuantile: 0.1, upperQuantile: 0.9 };
