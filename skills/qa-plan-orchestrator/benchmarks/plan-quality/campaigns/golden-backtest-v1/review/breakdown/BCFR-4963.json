@@ -1,0 +1,37 @@
+{
+  "case_id": "BCFR-4963",
+  "measured": [
+    {
+      "trial": 1,
+      "attempt": 1
+    },
+    {
+      "trial": 2,
+      "attempt": 1
+    },
+    {
+      "trial": 3,
+      "attempt": 1
+    }
+  ],
+  "golden_recall": {
+    "covered": 121,
+    "eligible": 348,
+    "ratio": 0.34770114942528735
+  },
+  "p0_recall": {
+    "covered": 0,
+    "eligible": 0,
+    "ratio": 0.0
+  },
+  "p1_recall": {
+    "covered": 0,
+    "eligible": 0,
+    "ratio": 0.0
+  },
+  "post_cutoff_defect_recall": {
+    "covered": 13,
+    "eligible": 31,
+    "ratio": 0.41935483870967744
+  }
+}

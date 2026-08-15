@@ -94,6 +94,7 @@ families have no source bytes and retain their exact reason in
 4. [Knowledge and parity ledger](knowledge-and-parity-ledger.md)
 5. [Output path dossier](output-path-dossier.md)
 6. [QPO consumption dossier](qpo-consumption-dossier.md)
+7. [Stage 4 per-ticket recall breakdown](breakdown/README.md)
 
 Stage 2 produced no trial attempt, QA plan, answer set, or semantic evaluation.
 
@@ -118,6 +119,12 @@ attempt 1 remains bound to the superseded lock and is not exact-scored.
 `CANARY-ACCEPTANCE: ACCEPT — BCVE-6124 / unified / trial 1 / attempt 3`
 
 Recorded against the replacement canary after Stage 2 A1–A7. Attempt 1 remains
-`REJECT — missing causal runtime receipt`. Attempt 2 was not created. This
-acceptance unblocks a later parent-plan Stage 4; it does not open `s4` or a PR
-to `main`.
+`REJECT — missing causal runtime receipt`. Attempt 2 was not created.
+
+## STAGE-4-REPORT (2026-08-15)
+
+Campaign report digest
+`a7705790ff0b46a099aa9ddd97199b4027dbf6d350fe8fd76d3b2aafe7b914ea`.
+Nine measured rows are scored; BCVE 1/3 stays `unscored_canary`. Per-ticket
+covered/missed lists are in [breakdown/](breakdown/README.md). Those files
+reprint issued reconciliation receipts. They are not a new measurement.
