@@ -153,6 +153,7 @@ export async function runWikiInjectionHook({ featureId, runDir, state, phaseId =
         })
       } catch (error) {
         if (error instanceof OrchestratorSpawnSignal) throw error
+        if (!String(error?.message ?? '').includes('exactly one named qa-wiki-compiler')) throw error
       }
     }
     const { injectKnowledge } = await import('../../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mjs')
