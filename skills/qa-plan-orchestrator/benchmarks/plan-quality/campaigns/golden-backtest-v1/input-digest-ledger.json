@@ -1,12 +1,12 @@
 {
   "schema_version": 2,
   "campaign": "golden-backtest-v1",
-  "corpus_tree_digest": "50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a",
+  "corpus_tree_digest": "a23c93106fe4ba6a3da3e94bb6a36d0140586b49da25660775ecb8ca7cff1880",
   "files": [
     {
       "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/ledger/lane-lock.json",
-      "sha256": "918b882cfd383b18fff938ef7585f6c0add923ed6a4ae558c67fdce299493c1f",
-      "byte_size": 32565
+      "sha256": "cf834decb9efa46a15a359869dec7c10cb3f581faef1bcbde4f4d76b0f7ac6bc",
+      "byte_size": 32591
     },
     {
       "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/capability.json",
@@ -1664,6 +1664,11 @@
       "byte_size": 24501
     },
     {
+      "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/research-bodies/supplemental-0e26901337dd6cf14b56b5c9f05f3c3159cea42b5b2663c001573b5a35d7a482.txt",
+      "sha256": "0e26901337dd6cf14b56b5c9f05f3c3159cea42b5b2663c001573b5a35d7a482",
+      "byte_size": 21119
+    },
+    {
       "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/supplemental_research.json",
       "sha256": "296ad56f18271941ff276229d659d57773b7a2af5abb6c835b785a4f66c744cc",
       "byte_size": 4191
@@ -1680,18 +1685,18 @@
     },
     {
       "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/trial-1.manifest.json",
-      "sha256": "2ef1027ab017b928351fba625d9a4d1eb947299b7c1867b2e971f1db982a16c8",
-      "byte_size": 15433
+      "sha256": "6ea824ab3eee209d73ff05e1db71dd26187ed8632042a376b52b7395ab94a8b0",
+      "byte_size": 15446
     },
     {
       "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/trial-2.manifest.json",
-      "sha256": "608fdd9b0032a6d98ad020795fe495679c4ec36e39eb2b3d3fa7797600a0fbd5",
-      "byte_size": 15433
+      "sha256": "6dd895574c6f7b9b0f41d6748608091450beb51b30b81776d6b21863e07412fb",
+      "byte_size": 15446
     },
     {
       "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/trial-3.manifest.json",
-      "sha256": "7ee1315ee419d70a56b11f13c2f125194a7c098f3d0a373105242223db06491b",
-      "byte_size": 15433
+      "sha256": "405c0bd599776df27371cae03428a43a46ba553e6e3eb47081e3e16d3ed9cd4e",
+      "byte_size": 15446
     },
     {
       "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/wiki_knowledge.json",

@@ -91,11 +91,18 @@ generator pin predates forward-only review, ownership-aware convergence, and
 the causal-runtime prevention stages. A pin-only rewrite on 2026-08-13 moved
 lock-owned `qpo_commit` to
 `c7ba95e616c3045425c3b4adcbadafedf85288f7` (r5+r6). Family payloads were not
+recaptured. That successor lock digest
+`488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425` / tree
+`50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a` is now
+superseded. A 2026-08-15 rematerialize copied the BCED research body
+`0e26901337dd6cf14b56b5c9f05f3c3159cea42b5b2663c001573b5a35d7a482` onto a
+distinct supplemental `source_path` so exact evaluation can key mappings
+one-to-one. `qpo_commit` stayed
+`c7ba95e616c3045425c3b4adcbadafedf85288f7`. Family payloads were not
 recaptured. The successor lock digest is
-`488f9638a34f3c75553ea7c91f173da3f82e40cde29256be2c4d401ecf2a6425` and the
+`189f6d369bb32fc7ba7917af6acb82820c51f735a3eb61a988cfa95cb1ddaa12` and the
 successor corpus-tree digest is
-`50d8f5ef2e412f1b47ae1609a1112525c8fdccb436cc43fca765123d111b299a`. Stop at a
-new `INPUT-LOCK-APPROVAL` before any replacement canary.
+`a23c93106fe4ba6a3da3e94bb6a36d0140586b49da25660775ecb8ca7cff1880`.
 
 The replacement capture must publish the complete sanitized corpus here, pass
 `verify-frozen-corpus.mjs`, and pass clean-checkout replay before new
