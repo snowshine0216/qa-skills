@@ -19,11 +19,13 @@ const isKnowledgePath = path => {
   const value = unquotePorcelainPath(path)
   return value === 'knowledge' || value.startsWith('knowledge/')
 }
+const isParityMapShardPath = path => /^skills\/qa-plan-orchestrator\/references\/parity-map\/[^/]+\.json$/.test(unquotePorcelainPath(path))
+const isAllowedDirtyPath = path => isKnowledgePath(path) || isParityMapShardPath(path)
 const porcelainPaths = line => {
   const payload = line.slice(3)
   return line.startsWith('R') && payload.includes(' -> ') ? payload.split(' -> ') : [payload]
 }
-const dirtyOutsideKnowledge = porcelain => porcelain.split('\n').filter(Boolean).some(line => !porcelainPaths(line).every(isKnowledgePath))
+const dirtyOutsideAllowed = porcelain => porcelain.split('\n').filter(Boolean).some(line => !porcelainPaths(line).every(isAllowedDirtyPath))
 
 export const workspaceExecutionReceiptPath = qpoRunDir => join(qpoRunDir, 'workspace-execution-receipt.json')
 
@@ -53,7 +55,7 @@ export const inspectWorkspaceExecution = async ({ git, realpath, hashTree, works
     const workspace_head = String((await git(['-C', workspacePath, 'rev-parse', 'HEAD'])).stdout ?? '').trim()
     if (!COMMIT.test(workspace_head)) failure('workspace HEAD is not a 40-hex commit')
     const dirty = String((await git(['-C', workspacePath, 'status', '--porcelain', '--untracked-files=no'])).stdout ?? '')
-    if (dirtyOutsideKnowledge(dirty)) failure('workspace is dirty')
+    if (dirtyOutsideAllowed(dirty)) failure('workspace is dirty')
     const tree_digest = await hashTree(workspace_path)
     if (!SHA.test(tree_digest)) failure('workspace tree digest is invalid')
     return Object.freeze({ workspace_head, workspace_path, tree_digest })

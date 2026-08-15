@@ -33,7 +33,18 @@ const hashTree = async root => {
   return hashWorkspaceTree({ root, readdir, readFile })
 }
 
-const gitWorkspace = async ({ dirty = false, dirtyKnowledge = false } = {}) => {
+const PARITY_MAP_SHARD = 'skills/qa-plan-orchestrator/references/parity-map/BCFR-4963.json'
+const DESIGN_MAP_SHARD = 'skills/qa-plan-orchestrator/references/design-map/BCFR-4963.json'
+
+const commitThenDirty = async (workspacePath, relativePath, committed, dirty) => {
+  await mkdir(join(workspacePath, relativePath, '..'), { recursive: true })
+  await writeFile(join(workspacePath, relativePath), committed)
+  git(workspacePath, ['add', relativePath])
+  git(workspacePath, ['commit', '-m', relativePath])
+  await writeFile(join(workspacePath, relativePath), dirty)
+}
+
+const gitWorkspace = async ({ dirty = false, dirtyKnowledge = false, dirtyParityMap = false, dirtyDesignMap = false } = {}) => {
   const root = await tempRoot('workspace-execution-')
   const workspacePath = join(root, 'workspace')
   await mkdir(workspacePath, { recursive: true })
@@ -49,6 +60,8 @@ const gitWorkspace = async ({ dirty = false, dirtyKnowledge = false } = {}) => {
     git(workspacePath, ['add', 'knowledge/article.md'])
     git(workspacePath, ['commit', '-m', 'knowledge'])
   }
+  if (dirtyParityMap) await commitThenDirty(workspacePath, PARITY_MAP_SHARD, '{"committed":true}\n', '{"phase-7":true}\n')
+  if (dirtyDesignMap) await commitThenDirty(workspacePath, DESIGN_MAP_SHARD, '{"committed":true}\n', '{"unsigned":true}\n')
   const head = git(workspacePath, ['rev-parse', 'HEAD']).trim()
   if (dirty) await writeFile(join(workspacePath, 'sealed.txt'), 'unsigned-edit\n')
   if (dirtyKnowledge) await writeFile(join(workspacePath, 'knowledge', 'article.md'), 'mounted-snapshot\n')
@@ -147,6 +160,26 @@ describe('workspace execution receipt', () => {
     await expect(inspect(fixture.workspacePath)).resolves.toMatchObject({
       workspace_head: fixture.head,
     })
+  })
+
+  it('allows a tracked dirty Phase 7 parity-map shard because persist is intended', async () => {
+    const fixture = await gitWorkspace({ dirtyParityMap: true })
+
+    await expect(inspect(fixture.workspacePath)).resolves.toMatchObject({
+      workspace_head: fixture.head,
+    })
+  })
+
+  it('refuses a dirty workspace even when the Phase 7 parity-map shard is also dirty', async () => {
+    const fixture = await gitWorkspace({ dirty: true, dirtyParityMap: true })
+
+    await expect(inspect(fixture.workspacePath)).rejects.toThrow(/dirty/i)
+  })
+
+  it('refuses a dirty design-map shard so references/ is not ignored wholesale', async () => {
+    const fixture = await gitWorkspace({ dirtyDesignMap: true })
+
+    await expect(inspect(fixture.workspacePath)).rejects.toThrow(/dirty/i)
   })
 
   it('wraps git failures as WORKSPACE_EXECUTION rather than a raw command failure', async () => {
