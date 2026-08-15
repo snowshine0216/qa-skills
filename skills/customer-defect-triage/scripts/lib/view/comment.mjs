@@ -49,7 +49,12 @@ export const proposalCopy = (row) => {
     })
   }
   const pct = row?.proposalConfidence == null ? null : Math.round(row.proposalConfidence * 100)
-  const gate = pct == null ? 'No proposal' : `No proposal · ${pct}% < 90% gate`
+  const suggested = row?.proposedQePOC?.displayName ?? row?.proposedQePOC?.accountId ?? null
+  const gate = pct == null
+    ? 'No proposal'
+    : suggested
+      ? `No proposal · ${suggested} · ${pct}% < 90% gate`
+      : `No proposal · ${pct}% < 90% gate`
   return Object.freeze({
     copy: gate,
     proposedQePOC: null,

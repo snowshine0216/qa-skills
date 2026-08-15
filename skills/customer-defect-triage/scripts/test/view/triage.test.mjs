@@ -123,6 +123,13 @@ describe('buildTriageViewModel', () => {
     })
     expect(view.rows[0].lastUpdate.at).toBe('2026-08-10T12:00:00.000Z')
     expect(view.rows[0].proposal.copy).toMatch(/No proposal · 62% < 90% gate/)
+    const named = model([sourceRow({
+      issueKey: 'BCDA-62',
+      proposedQePOC: { accountId: XUYIN, displayName: 'xuyin' },
+      proposalConfidence: 0.62,
+      abstentionReason: 'below_threshold',
+    })]).rows[0]
+    expect(named.proposal.copy).toBe('No proposal · xuyin · 62% < 90% gate')
   })
 
   it('labels policy-exception and missing-evidence proposals without inventing a QE', () => {
