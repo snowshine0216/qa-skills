@@ -1,4 +1,5 @@
 import { deriveRecentAssignment } from '../lifecycle/recentAssignment.mjs'
+import { needsAttention } from './attention.mjs'
 import { AI_PROPOSED, ESCALATED, MOVED_OUT, NEEDS_REVIEW, NOT_ACTIVE } from './constants.mjs'
 import { processorsOf } from './processed.mjs'
 
@@ -40,7 +41,7 @@ export const assignmentPolicyOf = (row) => {
       reason: 'Moved out of the five customer-defect projects — assignment is unavailable',
     })
   }
-  if (membershipLabel(row) === NOT_ACTIVE) {
+  if (membershipLabel(row) === NOT_ACTIVE && !needsAttention(row)) {
     return Object.freeze({
       allowed: false,
       code: 'not_active_triage',

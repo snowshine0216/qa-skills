@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { listSummaryDates, putTodaySummary, readSummaryDate } from '../../lib/view/summaryArchive.mjs'
+import { listSummaryDates, putTodaySummary, readSummaryDate, writeTodaySummary } from '../../lib/view/summaryArchive.mjs'
 
 describe('summaryArchive', () => {
+  it('always includes today even when the archive is empty', () => {
+    expect(listSummaryDates({}, '2026-08-15')).toEqual(['2026-08-15'])
+    expect(listSummaryDates({ '2026-08-14': { date: '2026-08-14' } }, '2026-08-15'))
+      .toEqual(['2026-08-15', '2026-08-14'])
+  })
+
+  it('writes only the Shanghai day for now and leaves past dates intact', () => {
+    const prior = putTodaySummary({}, '2026-08-14', { cards: { movedOut: { count: 1 } } })
+    const next = writeTodaySummary(prior, '2026-08-14T16:00:00.000Z', { cards: { movedOut: { count: 9 } } })
+    expect(prior['2026-08-14'].cards.movedOut.count).toBe(1)
+    expect(next['2026-08-14'].cards.movedOut.count).toBe(1)
+    expect(next['2026-08-15'].cards.movedOut.count).toBe(9)
+  })
+
   it('lists at most 90 dates and does not mutate a past day when writing today', () => {
     const prior = putTodaySummary({}, '2026-08-14', { cards: { movedOut: { count: 1 } } })
     const next = putTodaySummary(prior, '2026-08-15', { cards: { movedOut: { count: 3 } } })

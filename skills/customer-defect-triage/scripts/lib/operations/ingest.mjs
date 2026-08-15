@@ -3,7 +3,9 @@ import { join } from 'node:path'
 import { getJiraConfig } from '../../../../../lib/env.mjs'
 import commentAuthorPolicy from '../../../config/comment-author-policy.json' with { type: 'json' }
 import sourceDefaults from '../../../config/jira-source.json' with { type: 'json' }
-import { fetchCompleteIssues } from '../jira-source.mjs'
+import { fetchCompleteIssues, fetchStaleIssues } from '../jira-source.mjs'
+import { isNoProgress14Days } from '../lifecycle/identity.mjs'
+import { buildIngestSummarySnapshot } from '../view/summary.mjs'
 import { buildCommentRows } from '../owner/commentRows.mjs'
 import { deriveProcessedBy } from '../owner/processedBy.mjs'
 import { decideProposal } from '../proposal/decision.mjs'
@@ -115,8 +117,26 @@ const decisionRow = (row) => ({
   disposition: row.decision.disposition,
 })
 
+const issueKeyOf = (bundle) => bundle?.issue?.key ?? null
+
+const unionIssuesByKey = (openIssues, staleIssues) => {
+  const merged = new Map()
+  for (const bundle of [...(openIssues ?? []), ...(staleIssues ?? [])]) {
+    const key = issueKeyOf(bundle)
+    if (key && !merged.has(key)) merged.set(key, bundle)
+  }
+  return [...merged.values()]
+}
+
+const tagIngestRow = (row, { sourceRevision, staleKeys, now }) => ({
+  ...row,
+  noProgress14Days: isNoProgress14Days({ lastMeaningfulProgressAt: sourceRevision, now }),
+  stale14d: staleKeys.has(row.issueKey),
+})
+
 export async function ingestJira({
-  state, input = {}, fetchCompleteIssues: fetchIssues, writeSourceRecord: writeRecord = writeSourceRecord,
+  state, input = {}, fetchCompleteIssues: fetchIssues, fetchStaleIssues: fetchStale,
+  writeSourceRecord: writeRecord = writeSourceRecord,
   sourceConfig, jiraConfig = {}, rosterPolicy, deriveProcessedBy: derive, buildCommentRows: buildRows,
   now, outputDir,
 } = {}) {
@@ -126,16 +146,24 @@ export async function ingestJira({
   const fetched = await fetchIssues(jiraConfig, activeConfig, {
     since: parseableSince(state?.sourceCursor?.watermark, at),
   })
+  const staleFetched = typeof fetchStale === 'function'
+    ? await fetchStale(jiraConfig, activeConfig, { days: 14 })
+    : { issues: [] }
+  const staleKeys = new Set((staleFetched.issues ?? []).map(issueKeyOf).filter(Boolean))
   const sourceDir = join(outputDir ?? state.outputDir, 'runtime', 'source')
-  const rows = await Promise.all((fetched.issues ?? []).map(async (bundle) => {
+  const rows = await Promise.all(unionIssuesByKey(fetched.issues, staleFetched.issues).map(async (bundle) => {
     const persisted = await persistOne(sourceDir, bundle, activeConfig, writeRecord)
-    return decideOne({ bundle, ...persisted, sourceConfig: activeConfig, rosterPolicy, now: at, derive, buildRows })
+    return tagIngestRow(
+      decideOne({ bundle, ...persisted, sourceConfig: activeConfig, rosterPolicy, now: at, derive, buildRows }),
+      { sourceRevision: persisted.record.sourceRevision ?? bundle.issue?.fields?.updated, staleKeys, now: at },
+    )
   }))
   return {
     sourceWrite: sourceWriteOf(rows, at),
     issues: rows,
     eligibleFingerprints: rows.filter((row) => row.eligible).map((row) => row.fingerprint),
     decisions: rows.filter((row) => !row.eligible).map(decisionRow),
+    summarySnapshot: buildIngestSummarySnapshot({ issues: rows, now: at }),
   }
 }
 
@@ -153,6 +181,7 @@ export const createDefaultIngest = (runtime = {}) => async ({ state, input }) =>
   state,
   input: { ...input, projects: [...EXACT_SOURCE_PROJECTS] },
   fetchCompleteIssues: runtime.fetchCompleteIssues ?? fetchCompleteIssues,
+  fetchStaleIssues: runtime.fetchStaleIssues ?? (runtime.fetchCompleteIssues ? undefined : fetchStaleIssues),
   writeSourceRecord: runtime.writeSourceRecord ?? writeSourceRecord,
   sourceConfig: runtime.sourceConfig ?? { ...sourceDefaults, projects: [...EXACT_SOURCE_PROJECTS] },
   jiraConfig: runtime.jiraConfig ?? (runtime.fetchCompleteIssues ? {} : getJiraConfig()),

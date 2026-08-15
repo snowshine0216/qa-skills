@@ -6,7 +6,7 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 ## Acceleration directive — start here in every session
 
-**Next job: implement [dashboard and candidate-set fixes](../superpowers/plans/2026-08-15-customer-defect-triage-dashboard-fixes.md).** User reviewed `run-2026-08-15T13` and blocked `--proposal-needed`, Assign, rollback, Jenkins, and Stage 7 close-out until those fixes are on `:4319`.
+**Dashboard-fix plan is implemented. Stop for `xuyin` to review http://127.0.0.1:4319/.** Do not start `--proposal-needed`, ranking, rollback, Jenkins, or Stage 7 close-out until that review.
 
 ## Locked user rules (2026-08-15) — do not re-litigate
 
@@ -36,7 +36,7 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 - Plan: `docs/superpowers/plans/2026-08-09-customer-defect-triage-implementation.md`
 - Surface plan: `docs/superpowers/plans/2026-08-15-customer-defect-triage-surface-clarity.md` (implemented)
-- Dashboard-fix plan: `docs/superpowers/plans/2026-08-15-customer-defect-triage-dashboard-fixes.md` (**next, not implemented**)
+- Dashboard-fix plan: `docs/superpowers/plans/2026-08-15-customer-defect-triage-dashboard-fixes.md` (**implemented; awaiting review**)
 - Just closed: **Stage 6** (PR #717 → `d3e33252`)
 - In progress: **Stage 7**. Shadow + canary approved. Prod hour driven. **AI proposal / ranking parked.**
 - Integration: `codex/customer-defect-triage` (worktree `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills` on `codex/customer-defect-triage-s7-surface`)
@@ -50,7 +50,7 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 ## Environment & ports
 
-- Hour page: http://127.0.0.1:4319/ — PID **71173**, `0.0.0.0:4319`, reads `runtime/hours/run-2026-08-15T13/projection.json`. Log `/tmp/qa-skills-customer-defect-triage-hour-T13.log`. Restart after `scripts/lib/**/*.mjs` edits.
+- Hour page: http://127.0.0.1:4319/ — rebuilt projection `runtime/hours/run-2026-08-15T14/projection.json`. Log `/tmp/qa-skills-customer-defect-triage-hour-T14.log`. Restart after `scripts/lib/**/*.mjs` edits.
 - Knowledge dashboard: :4318.
 - Production root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`.
 - New promoted file (do not overwrite sealed): `runtime/version-bundles/promoted-0d151d4d.json` SHA-256 `33c8c0fa…`.
@@ -69,15 +69,14 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 - [x] Stage 6, 7.1–7.4, shadow, canary.
 - [x] Surface + eligibility + ingest wiring. Candidate `0d151d4d`. Fresh A1–A5 green under `gates/stage-7/candidates/0d151d4d…/`.
 - [x] Prod hour `run-2026-08-15T13` on :4319. User reviewed and filed the dashboard defects above.
-- [x] Dashboard-fix plan written. Ranking parked.
+- [x] Dashboard-fix plan written and implemented (attention section + stale tab + overlay + dated summary). Ranking parked.
 
 ## Remaining (ordered)
 
-**This next session (dashboard plan — implement after user accepts the decisions table)**
+**Stopped for `xuyin` dashboard review**
 
-- [ ] Implement `docs/superpowers/plans/2026-08-15-customer-defect-triage-dashboard-fixes.md` TDD, parent orchestrator, `implementer` slices.
-- [ ] Rebuild the hour projection / re-ingest stale keys. Restart :4319. Capture E1–E5.
-- [ ] Stop for `xuyin` to confirm totals, `BCVE-9108` name, no-progress tab, summary Day, Unresolved copy.
+- [ ] Review http://127.0.0.1:4319/ : All tickets 25; attention section (`BCFR-5960` Select QE on, `BCVE-9909` off); customer names; **No progress ≥14 days** tab (28, includes `BCIN-9182` / `BCVE-9312`); Unresolved copy; summary Day.
+- [ ] Confirm 28 stale (not 22) is acceptable.
 
 **Only after that yes**
 
@@ -111,8 +110,6 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-# Branch: codex/customer-defect-triage-s7-surface @ 46f572ad
-# Plan: docs/superpowers/plans/2026-08-15-customer-defect-triage-dashboard-fixes.md
-# Page: http://127.0.0.1:4319/  (PID 71173, hour T13)
-# After the user accepts the plan decisions: implement that plan. Do not rank.
+# Page: http://127.0.0.1:4319/  (hour T14 projection)
+# STOP for xuyin dashboard review. Do not rank.
 ```

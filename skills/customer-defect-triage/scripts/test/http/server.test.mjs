@@ -6,6 +6,7 @@ import { createReadHandlers } from '../../lib/http/reads.mjs'
 import { DEFAULT_BIND, createTriageServer } from '../../lib/http/server.mjs'
 import { runTriageServe } from '../../lib/http/serve.mjs'
 import { primaryWindow } from '../../lib/view/window.mjs'
+import { movement } from '../view/fixtures.mjs'
 import { enabledOperators, forbiddenClients, snapshot, stubAdapter, trackingReader } from './fixtures.mjs'
 
 const opened = []
@@ -174,5 +175,34 @@ describe('triage HTTP server', () => {
     expect(stale.body).toMatchObject({ error: 'not_found' })
     expect(absent.response.status).toBe(404)
     expect(absent.body).toMatchObject({ error: 'not_found' })
+    const datedToday = await json(base, `/api/summary?date=${today}`)
+    expect(datedToday.response.status).toBe(200)
+    expect(datedToday.body).toEqual(archive[today])
+  })
+
+  it('lists today and falls back to the live windowed summary when the archive misses today', async () => {
+    const today = primaryWindow().date
+    const { base } = await listen({
+      ...trackingReader(snapshot({
+        summaryArchive: {},
+        movements: [
+          movement(),
+          movement({ commandId: 'cmd-old', at: '2020-01-01T00:00:00.000Z' }),
+        ],
+      })),
+      port: 0,
+    })
+    const listed = await json(base, '/api/summaries')
+    const datedToday = await json(base, `/api/summary?date=${today}`)
+    const live = await json(base, '/api/summary')
+
+    expect(listed.body.dates).toEqual([today])
+    expect(datedToday.response.status).toBe(200)
+    expect(datedToday.body.view).toBe('End-of-day summary')
+    expect(datedToday.body.window.date).toBe(today)
+    expect(datedToday.body.error).toBeUndefined()
+    expect(live.body.movements.every((item) =>
+      item.at >= live.body.window.start && item.at <= live.body.window.end)).toBe(true)
+    expect(live.body.movements.map((item) => item.commandId)).not.toContain('cmd-old')
   })
 })

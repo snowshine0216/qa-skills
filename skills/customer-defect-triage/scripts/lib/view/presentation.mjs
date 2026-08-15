@@ -1,3 +1,4 @@
+import { adfToText } from '../../../../../lib/jira/adf.mjs'
 import { PROJECT_KEYS } from '../rollout/constants.mjs'
 
 const walk = (node, visit) => {
@@ -16,9 +17,19 @@ export const mentionDisplayNames = (adf) => {
   return Object.freeze([...new Set(names)])
 }
 
+const isAdf = (value) => Boolean(
+  value && typeof value === 'object' && !Array.isArray(value) && value.type === 'doc',
+)
+
+const fromAdf = (value) => {
+  const text = adfToText(value).replace(/\s+/g, ' ').trim()
+  return text || null
+}
+
 export const affectedCustomersText = (value) => {
   if (value == null || value === '') return null
   if (typeof value === 'string') return value
+  if (isAdf(value)) return fromAdf(value)
   if (Array.isArray(value)) {
     const parts = value.map((item) => {
       if (typeof item === 'string') return item
@@ -32,6 +43,7 @@ export const affectedCustomersText = (value) => {
 export const latestStatusText = (value) => {
   if (value == null || value === '') return null
   if (typeof value === 'string') return value
+  if (isAdf(value)) return fromAdf(value)
   return value.value ?? value.name ?? null
 }
 

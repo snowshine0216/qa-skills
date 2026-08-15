@@ -40,14 +40,16 @@ export const createReadHandlers = (readProjection) => {
       const snap = await load()
       const today = primaryWindow(filters?.now).date
       if (filters?.date) {
-        return readSummaryDate(snap.summaryArchive, filters.date, today)
-          ?? { error: 'not_found', date: filters.date }
+        const archived = readSummaryDate(snap.summaryArchive, filters.date, today)
+        if (archived) return archived
+        if (filters.date === today) return buildSummaryViewModel({ projection: snap, now: filters?.now })
+        return { error: 'not_found', date: filters.date }
       }
       return buildSummaryViewModel({ projection: snap, now: filters?.now })
     },
-    summaries: async () => {
+    summaries: async (filters) => {
       const snap = await load()
-      return { dates: listSummaryDates(snap.summaryArchive, primaryWindow().date) }
+      return { dates: listSummaryDates(snap.summaryArchive, primaryWindow(filters?.now).date) }
     },
     journal: async (filters) => buildJournalViewModel({ projection: await load(), filters }),
     parseTriageQuery,

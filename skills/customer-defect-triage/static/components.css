@@ -46,12 +46,16 @@
 
 .summaries, .metrics, .processing {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.6rem;
   margin: 0.75rem 0;
 }
 
-.summaries article, .metric, .processing p, .issue-row, .journal-entry, .carry {
+.summaries { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.metrics, .processing { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.processing .hint { grid-column: 1 / -1; }
+
+.summaries article, .metric, .processing p:not(.hint), .issue-row, .journal-entry, .carry {
   background: var(--panel);
   border: 1px solid var(--rule);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
@@ -87,7 +91,12 @@
   align-items: start;
 }
 
-.cell { min-width: 0; overflow: hidden; }
+.cell { min-width: 0; overflow: visible; overflow-wrap: anywhere; }
+
+.board-section {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.95rem;
+}
 
 .grid-header {
   padding: 0.45rem 0.7rem;

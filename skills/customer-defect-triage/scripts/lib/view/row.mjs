@@ -1,7 +1,9 @@
+import { needsAttention } from './attention.mjs'
 import {
   assignmentCommandOf, assignmentPolicyOf, categoryOf, membershipLabel, recentStateOf,
 } from './assignment.mjs'
 import { latestCommentOf, proposalCopy } from './comment.mjs'
+import { affectedCustomersText, latestStatusText } from './presentation.mjs'
 import { processingLabel, processorsOf } from './processed.mjs'
 import { issueUrl } from './url.mjs'
 
@@ -29,10 +31,11 @@ export const buildTriageRow = (row, jiraBaseUrl) => Object.freeze({
   projectName: row.projectName ?? named(row.project),
   projectKey: named(row.project),
   summary: row.summary ?? null,
-  affectedCustomers: row.affectedCustomers ?? null,
-  latestStatus: row.latestStatus ?? null,
+  affectedCustomers: affectedCustomersText(row.affectedCustomers),
+  latestStatus: latestStatusText(row.latestStatus),
   category: categoryOf(row),
   membershipLabel: membershipLabel(row),
+  needsAttention: needsAttention(row),
   priority: named(row.priority),
   status: named(row.status),
   processingEvidenceStatus: row.processingEvidenceStatus ?? null,

@@ -1,5 +1,7 @@
+import { needsAttention } from './attention.mjs'
 import {
-  PROCESSING_ALL, PROCESSING_LIVE, PROCESSING_NONE, PROCESSING_PROCESSED, PROCESSING_UNRESOLVED,
+  PROCESSING_ALL, PROCESSING_LIVE, PROCESSING_NONE, PROCESSING_PROCESSED,
+  PROCESSING_UNRESOLVED, PROCESSING_UNSEEN,
 } from './constants.mjs'
 import { categoryOf, isLiveRow, recentStateOf } from './assignment.mjs'
 import { latestCommentOf } from './comment.mjs'
@@ -19,7 +21,8 @@ export const projectKey = (row) => named(row?.project)
 const updatedAt = (row) => row?.updatedAt ?? row?.lastUpdate?.at ?? row?.lastMeaningfulProgressAt ?? ''
 
 export const sortRows = (rows) => [...rows].toSorted((left, right) =>
-  String(updatedAt(right)).localeCompare(String(updatedAt(left)))
+  Number(needsAttention(right)) - Number(needsAttention(left))
+  || String(updatedAt(right)).localeCompare(String(updatedAt(left)))
   || priorityRank(right) - priorityRank(left)
   || String(left.issueKey ?? '').localeCompare(String(right.issueKey ?? '')))
 
@@ -38,6 +41,7 @@ const processingScope = (row, processing) => {
   if (processing === PROCESSING_PROCESSED) return processingKind(row) === 'processed'
   if (processing === PROCESSING_NONE) return processingKind(row) === 'none'
   if (processing === PROCESSING_UNRESOLVED) return processingKind(row) === 'unresolved'
+  if (processing === PROCESSING_UNSEEN) return needsAttention(row)
   return true
 }
 
@@ -65,4 +69,5 @@ export const parseTriageQuery = (params) => Object.freeze({
   updated: params.get('updated') || undefined,
   category: params.get('category') || undefined,
   processing: params.get('processing') || PROCESSING_ALL,
+  view: params.get('view') || undefined,
 })

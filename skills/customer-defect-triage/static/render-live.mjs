@@ -96,12 +96,12 @@ export const renderRow = (row, roster, operator, draft) => {
     ${cell('scope', 'Key / project', `
       <p data-field="key-trail">${escape(keyTrail(row))}</p>
       <p>${escape(row.projectName ?? row.projectKey ?? '—')}</p>
-      <p>Affected Customers ${escape(row.affectedCustomers ?? '—')}</p>
+      <p>${escape(row.affectedCustomers ?? '—')}</p>
     `)}
     ${cell('status', 'Priority / status', `
       <p>${escape(row.priority ?? '—')}</p>
       <p>${escape(row.status ?? '—')}</p>
-      <p>Latest status ${escape(row.latestStatus ?? '—')}</p>
+      <p>${escape(row.latestStatus ?? '—')}</p>
       <p>${escape(row.processingLabel ?? '')}</p>
       <ul class="processors">${(row.processedBy ?? []).map((item) => processorHtml(item, names)).join('')}</ul>
     `)}
@@ -119,11 +119,32 @@ export const renderRow = (row, roster, operator, draft) => {
 const filterOptions = (values, current) => ['', ...values].map((value) =>
   optionHtml(value, value || 'All', value === current)).join('')
 
+const emptyBoard = '<p class="empty">No rows match the current filters.</p>'
+
+const renderRows = (rows, roster, operator, drafts) =>
+  (rows ?? []).map((row) => renderRow(row, roster, operator, drafts?.[row.issueKey])).join('')
+
+const renderBoard = (triage, operator, drafts) => {
+  const attention = triage.attentionRows ?? []
+  const other = triage.otherRows ?? []
+  if (!attention.length) return renderRows(triage.rows, triage.roster, operator, drafts) || emptyBoard
+  return `<h2 class="board-section">Needs AI or human schedule</h2>
+    ${renderRows(attention, triage.roster, operator, drafts)}
+    <h2 class="board-section">Other tickets</h2>
+    ${renderRows(other, triage.roster, operator, drafts)}`
+}
+
 export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
   <section class="summaries" aria-label="Active triage summaries">
+    <article data-summary="All tickets">
+      <h2>All tickets</h2>
+      <p class="count">${escape(triage.totalCount ?? 0)}</p>
+    </article>
     ${Object.entries(triage.summaries ?? {}).map(([label, item]) => `
       <article data-summary="${escape(label)}">
-        <h2>${escape(label)}</h2>
+        <h2>${label === 'No progress ≥14 days'
+    ? `<a href="/?view=no-progress" data-view-link="no-progress">${escape(label)}</a>`
+    : escape(label)}</h2>
         <p class="count">${escape(item.count)}</p>
       </article>
     `).join('')}
@@ -131,8 +152,9 @@ export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
   <section class="processing" aria-label="Processing aggregate">
     <p data-processing="processed">Processed by QE <span>${escape(triage.processingAggregate?.processed ?? 0)}</span></p>
     <p data-processing="none">No QE processing observed <span>${escape(triage.processingAggregate?.noProcessingObserved ?? 0)}</span></p>
-    <p data-processing="unresolved">Unresolved <span>${escape(triage.processingAggregate?.unresolved ?? 0)}</span></p>
+    <p data-processing="unresolved">Processing evidence incomplete <span>${escape(triage.processingAggregate?.unresolved ?? 0)}</span></p>
     <p data-processing="multi">Multi-QE <span>${escape(triage.processingAggregate?.multiQe ?? 0)}</span></p>
+    <p class="hint">Comment authors missing or roster match could not be evaluated — not Jira status.</p>
   </section>
   <form class="filters" aria-label="Live filters">
     <label>Search <input name="q" type="search" aria-label="Search" value="${escape(filters.q)}"></label>
@@ -148,7 +170,7 @@ export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
     </label>
     <label>Processing
       <select name="processing" aria-label="Processing">
-        ${[['all', 'All tickets'], ['live', 'Active triage only'], ['processed', 'Has rostered QE comment'], ['none', 'No rostered QE comment'], ['unresolved', 'Processing evidence incomplete']]
+        ${[['all', 'All tickets'], ['live', 'Active triage only'], ['processed', 'Has rostered QE comment'], ['none', 'No rostered QE comment'], ['unseen', 'No user has processed'], ['unresolved', 'Processing evidence incomplete']]
           .map(([value, label]) => optionHtml(value, label, (filters.processing || 'all') === value)).join('')}
       </select>
     </label>
@@ -157,6 +179,6 @@ export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
     <div class="grid-header" data-grid-header>
       ${COLUMNS.map(([, label]) => `<span>${escape(label)}</span>`).join('')}
     </div>
-    ${(triage.rows ?? []).map((row) => renderRow(row, triage.roster, operator, drafts[row.issueKey])).join('') || '<p class="empty">No rows match the current filters.</p>'}
+    ${renderBoard(triage, operator, drafts)}
   </div>
 `

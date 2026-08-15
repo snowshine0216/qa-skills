@@ -67,6 +67,17 @@ export const buildChangedScopeJql = (config, since) => [
   'ORDER BY updated ASC, key ASC',
 ].join(' AND ').replace(' AND ORDER BY', ' ORDER BY')
 
+const staleDays = (days) => Number.isFinite(days) && days > 0 ? Math.trunc(days) : 14
+
+export const buildStaleScopeJql = (config, { days = 14 } = {}) => [
+  `issuetype = ${quoteJql(config.issueType)}`,
+  'statusCategory != Done',
+  `${quoteJql(jqlFieldName(config.requiredFields.affectedCustomers))} IS NOT EMPTY`,
+  projectClause(config),
+  `updated <= -${staleDays(days)}d`,
+  'ORDER BY updated ASC, key ASC',
+].join(' AND ').replace(' AND ORDER BY', ' ORDER BY')
+
 const distinctKeys = (...groups) => [
   ...new Set(groups.flat().map((item) => typeof item === 'string' ? item : item?.key).filter(Boolean)),
 ]
@@ -86,32 +97,57 @@ const byRevisionAndKey = (left, right) => {
   return leftRevision.localeCompare(rightRevision) || left.issue.key.localeCompare(right.issue.key)
 }
 
+const searchRequest = (jql) => ({ jql, fields: ['key'], maxResults: 100 })
+
+const hydrateKeys = async (jiraConfig, keys, deps) => {
+  const issues = await Promise.all(keys.map((key) => hydrateIssue(jiraConfig, key, deps)))
+  return [...issues].sort(byRevisionAndKey)
+}
+
+const sourceReads = (overrides) => ({
+  getJiraFields, searchJqlPages, getIssue, getAllIssueComments, getAllIssueChangelog,
+  ...overrides,
+})
+
 export async function fetchCompleteIssues(jiraConfig, sourceConfig, options, overrides = {}) {
-  const deps = {
-    getJiraFields, searchJqlPages, getIssue, getAllIssueComments, getAllIssueChangelog,
-    ...overrides,
-  }
+  const deps = sourceReads(overrides)
   const jiraFields = await deps.getJiraFields(jiraConfig)
   const fieldIds = resolveRequiredFields(jiraFields, sourceConfig.requiredFields)
-  const searchRequest = (jql) => ({ jql, fields: ['key'], maxResults: 100 })
-  const open = await deps.searchJqlPages(
-    jiraConfig,
-    searchRequest(buildOpenScopeJql(sourceConfig))
-  )
+  const open = await deps.searchJqlPages(jiraConfig, searchRequest(buildOpenScopeJql(sourceConfig)))
   const changed = await deps.searchJqlPages(
     jiraConfig,
-    searchRequest(buildChangedScopeJql(sourceConfig, options.since))
+    searchRequest(buildChangedScopeJql(sourceConfig, options.since)),
   )
-  const keys = distinctKeys(open.issues, changed.issues, options.trackedOpenKeys ?? [])
-  const issues = await Promise.all(keys.map((key) => hydrateIssue(jiraConfig, key, deps)))
-
+  const extra = options.extraJql
+    ? await deps.searchJqlPages(jiraConfig, searchRequest(options.extraJql))
+    : { issues: [] }
+  const keys = distinctKeys(
+    open.issues, changed.issues, extra.issues,
+    options.trackedOpenKeys ?? [], options.additionalKeys ?? [],
+  )
   return {
     fieldIds,
-    issues: [...issues].sort(byRevisionAndKey),
+    issues: await hydrateKeys(jiraConfig, keys, deps),
     queryEvidence: {
       openPages: open.pageCount,
       changedPages: changed.pageCount,
       distinctKeys: keys.length,
     },
+  }
+}
+
+export async function fetchStaleIssues(jiraConfig, sourceConfig, options = {}, overrides = {}) {
+  const deps = sourceReads(overrides)
+  const jiraFields = await deps.getJiraFields(jiraConfig)
+  const fieldIds = resolveRequiredFields(jiraFields, sourceConfig.requiredFields)
+  const stale = await deps.searchJqlPages(
+    jiraConfig,
+    searchRequest(buildStaleScopeJql(sourceConfig, { days: options.days ?? 14 })),
+  )
+  const keys = distinctKeys(stale.issues, options.additionalKeys ?? [])
+  return {
+    fieldIds,
+    issues: await hydrateKeys(jiraConfig, keys, deps),
+    queryEvidence: { stalePages: stale.pageCount, distinctKeys: keys.length },
   }
 }

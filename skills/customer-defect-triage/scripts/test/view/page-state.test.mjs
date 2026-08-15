@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { journalQuery } from '../../../static/api.js'
 import { renderLive } from '../../../static/render-live.mjs'
+import { renderShell } from '../../../static/render-shell.mjs'
 import { renderSummary } from '../../../static/render-summary.mjs'
 import {
   assignBody, assignControls, mutationAnnouncement, parseView, successAnnouncement,
@@ -185,10 +186,81 @@ describe('page assignment and journal state', () => {
     )?.[1].trim().split(/\s+/)
     expect(tracks).toHaveLength(8)
     expect(desktop).toMatch(/\.cell\s*\{[^}]*min-width:\s*0/s)
+    expect(desktop).toMatch(/\.cell\s*\{[^}]*overflow:\s*visible/s)
     expect(desktop).toMatch(
       /\.filters\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(10rem,\s*1fr\)\)/s,
     )
     expect(medium).toMatch(/\[data-field="scope"\][^{]*\{\s*grid-area:\s*scope/)
     expect(medium).toMatch(/\.grid-header\s*\{\s*display:\s*none;/)
+  })
+
+  it('parses no-progress as a fourth live board view', () => {
+    expect(parseView('?view=no-progress')).toMatchObject({ view: 'no-progress' })
+    expect(toSearch({ view: 'no-progress' })).toBe('?view=no-progress')
+    const shell = renderShell({ view: 'no-progress', operators: [], operator: null, freshness: 'now' })
+    expect(shell).toContain('data-view-link="no-progress"')
+    expect(shell).toContain('No progress ≥14 days')
+    expect(shell).toMatch(/data-view-link="no-progress"[^>]*aria-current="page"/)
+  })
+
+  it('renders overlay values without prefixes, unseen filter, and unresolved evidence copy', () => {
+    const live = renderLive({
+      triage: {
+        totalCount: 25,
+        summaries: { Escalated: { count: 4 } },
+        processingAggregate: { unresolved: 2 },
+        roster: [],
+        rows: [{
+          issueKey: 'BCVE-9108',
+          jiraUrl: 'https://example.test/BCVE-9108',
+          affectedCustomers: '{MSN Healthcare Solutions - CS1058449}',
+          latestStatus: 'Waiting on customer confirmation of the reproduced path',
+        }],
+        attentionRows: [],
+        otherRows: [],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all' },
+    })
+    expect(live).toContain('data-summary="All tickets"')
+    expect(live).toContain('>25<')
+    expect(live).toContain('{MSN Healthcare Solutions - CS1058449}')
+    expect(live).toContain('Waiting on customer confirmation of the reproduced path')
+    expect(live).not.toMatch(/Affected Customers/)
+    expect(live).not.toMatch(/Latest status/)
+    expect(live).toContain('data-processing="unresolved"')
+    expect(live).toContain('Processing evidence incomplete')
+    expect(live).not.toMatch(/>Unresolved\s/)
+    expect(live).toMatch(/Comment authors missing or roster match could not be evaluated — not Jira status/)
+    expect(live).toContain('value="unseen"')
+    expect(live).toContain('No user has processed')
+  })
+
+  it('splits attention rows into a scheduled section above the rest', () => {
+    const live = renderLive({
+      triage: {
+        totalCount: 2,
+        summaries: {},
+        processingAggregate: {},
+        roster: [],
+        rows: [
+          { issueKey: 'BCFR-5960', jiraUrl: 'https://example.test/BCFR-5960', needsAttention: true },
+          { issueKey: 'BCVE-9909', jiraUrl: 'https://example.test/BCVE-9909', needsAttention: false },
+        ],
+        attentionRows: [
+          { issueKey: 'BCFR-5960', jiraUrl: 'https://example.test/BCFR-5960', needsAttention: true },
+        ],
+        otherRows: [
+          { issueKey: 'BCVE-9909', jiraUrl: 'https://example.test/BCVE-9909', needsAttention: false },
+        ],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all' },
+    })
+    expect(live).toContain('Needs AI or human schedule')
+    expect(live).toContain('Other tickets')
+    expect(live.indexOf('Needs AI or human schedule')).toBeLessThan(live.indexOf('BCFR-5960'))
+    expect(live.indexOf('BCFR-5960')).toBeLessThan(live.indexOf('Other tickets'))
+    expect(live.indexOf('Other tickets')).toBeLessThan(live.indexOf('BCVE-9909'))
   })
 })

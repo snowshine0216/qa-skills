@@ -56,6 +56,17 @@ describe('buildSummaryViewModel', () => {
     expect(view.movements).toHaveLength(2)
   })
 
+  it('returns only primary-window movements, not all-time movements', () => {
+    const view = model({
+      rows: [accepted('BCDA-9', XUYIN, [{ accountId: XUYIN }])],
+      movements: [
+        movement({ issueKey: 'BCDA-9', commandId: 'cmd-today', at: '2026-08-13T06:00:00.000Z' }),
+        movement({ issueKey: 'BCDA-8', commandId: 'cmd-yesterday', at: '2026-08-12T06:00:00.000Z' }),
+      ],
+    })
+    expect(view.movements.map((item) => item.commandId)).toEqual(['cmd-today'])
+  })
+
   it('counts moved-out tickets and their QE processing once', () => {
     const view = model({
       rows: [

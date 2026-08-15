@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   buildChangedScopeJql,
   buildOpenScopeJql,
+  buildStaleScopeJql,
   fetchCompleteIssues,
+  fetchStaleIssues,
   resolveRequiredFields,
 } from '../lib/jira-source.mjs'
 import { getAllIssueChangelog, getAllIssueComments, searchJqlPages } from '../../../../lib/jira/client.mjs'
@@ -110,6 +112,18 @@ describe('source JQL', () => {
     const special = { ...SOURCE, projects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCXX'] }
     expect(() => buildOpenScopeJql(special)).toThrow('Source scope must be exactly')
   })
+
+  it('builds the stale 14-day customer-defect scope without escalation or unscheduled filters', () => {
+    expect(buildStaleScopeJql(SOURCE, { days: 14 })).toBe(
+      'issuetype = "Defect" AND statusCategory != Done ' +
+      'AND "affected customers[paragraph]" IS NOT EMPTY ' +
+      'AND project IN (BCFR, BCED, BCDA, BCVE, BCIN) ' +
+      'AND updated <= -14d ORDER BY updated ASC, key ASC'
+    )
+    expect(buildStaleScopeJql(SOURCE, { days: 14 })).not.toContain('Executive Escalation')
+    expect(buildStaleScopeJql(SOURCE, { days: 14 })).not.toContain('Unscheduled')
+    expect(buildStaleScopeJql(SOURCE)).toBe(buildStaleScopeJql(SOURCE, { days: 14 }))
+  })
 })
 
 describe('fetchCompleteIssues', () => {
@@ -191,5 +205,70 @@ describe('fetchCompleteIssues', () => {
     expect(search).toHaveBeenCalledTimes(2)
     expect(search.mock.calls[1][1].jql).not.toContain('statusCategory')
     expect(result.queryEvidence).toEqual({ openPages: 1, changedPages: 2, distinctKeys: 4 })
+  })
+
+  it('hydrates extra JQL hits and additional keys without changing the default two-search path', async () => {
+    const search = vi.fn()
+      .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+      .mockResolvedValueOnce({ issues: [{ key: 'BCDA-2' }], pageCount: 1 })
+      .mockResolvedValueOnce({ issues: [{ key: 'BCIN-9182' }], pageCount: 1 })
+    const getIssue = vi.fn(async (_config, key) => ({ key, fields: { updated: '2026-07-20T00:00:00.000Z' } }))
+    const deps = {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: search,
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    }
+
+    const extra = await fetchCompleteIssues({}, SOURCE, {
+      since: '2026-08-03T00:00:00.000Z',
+      extraJql: buildStaleScopeJql(SOURCE, { days: 14 }),
+      additionalKeys: ['BCVE-9312'],
+    }, deps)
+    expect(search).toHaveBeenCalledTimes(3)
+    expect(search.mock.calls[2][1].jql).toContain('updated <= -14d')
+    expect(search.mock.calls[2][1].jql).not.toContain('Executive Escalation')
+    expect(extra.issues.map(({ issue }) => issue.key).toSorted())
+      .toEqual(['BCDA-1', 'BCDA-2', 'BCIN-9182', 'BCVE-9312'])
+
+    search.mockClear()
+    search
+      .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+      .mockResolvedValueOnce({ issues: [{ key: 'BCDA-2' }], pageCount: 1 })
+    const baseline = await fetchCompleteIssues({}, SOURCE, {
+      since: '2026-08-03T00:00:00.000Z',
+    }, deps)
+    expect(search).toHaveBeenCalledTimes(2)
+    expect(baseline.issues.map(({ issue }) => issue.key).toSorted()).toEqual(['BCDA-1', 'BCDA-2'])
+  })
+})
+
+describe('fetchStaleIssues', () => {
+  it('searches only the stale JQL and hydrates those keys', async () => {
+    const search = vi.fn().mockResolvedValue({ issues: [{ key: 'BCIN-9182' }, { key: 'BCVE-9312' }], pageCount: 1 })
+    const getIssue = vi.fn(async (_config, key) => ({ key, fields: { updated: '2026-07-20T00:00:00.000Z' } }))
+    const result = await fetchStaleIssues({}, SOURCE, { days: 14 }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: search,
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })
+
+    expect(search).toHaveBeenCalledTimes(1)
+    expect(search.mock.calls[0][1].jql).toBe(buildStaleScopeJql(SOURCE, { days: 14 }))
+    expect(result.issues.map(({ issue }) => issue.key)).toEqual(['BCIN-9182', 'BCVE-9312'])
+    expect(getIssue.mock.calls.map((call) => call[1]).sort()).toEqual(['BCIN-9182', 'BCVE-9312'])
   })
 })

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { bodyFree } from '../../lib/owner/bodyFree.mjs'
+import { PROCESSING_UNSEEN } from '../../lib/view/constants.mjs'
+import { parseTriageQuery } from '../../lib/view/query.mjs'
 import { buildTriageViewModel } from '../../lib/view/triage.mjs'
 import {
   JIRA_BASE, NOW, PCHEN, SUMMARY_KEYS, TITLE, XUYIN, YAOLLI,
-  acceptedRow, completeEmptyRow, escalatedRow, noProgressRow, nonTriageProcessed,
-  pendingAssignRow, policyExceptionRow, processor, projection, recentAssignedRow,
-  sourceRow, unresolvedRow,
+  acceptedRow, botOnlyRow, completeEmptyRow, escalatedRow, humanLookedRow,
+  noProgressRow, nonTriageProcessed, pendingAssignRow, policyExceptionRow,
+  processor, projection, recentAssignedRow, sourceRow, unresolvedRow,
 } from './fixtures.mjs'
 
 const liveRows = () => [escalatedRow(), acceptedRow(), sourceRow(), noProgressRow()]
@@ -72,7 +74,7 @@ describe('buildTriageViewModel', () => {
       ...liveRows(), nonTriageProcessed(), recentAssignedRow(), completeEmptyRow(),
     ], { processing: 'live' })
     expect(liveOnly.rows.map((row) => row.issueKey)).toEqual([
-      'BCFR-9', 'BCED-4', 'BCDA-1', 'BCDA-30', 'BCVE-2',
+      'BCED-4', 'BCDA-1', 'BCDA-30', 'BCVE-2', 'BCFR-9',
     ])
     const filtered = model([nonTriageProcessed(), ...liveRows()], { processing: 'processed' })
     expect(filtered.rows).toHaveLength(1)
@@ -272,5 +274,113 @@ describe('buildTriageViewModel', () => {
     expect(row.assignmentCommand.originProposalDecisionRef).toBe('prop-30')
     expect(row.originProposalDecisionRef).toBe('prop-30')
     expect(row.sourceRevision).toBe('rev-30')
+  })
+
+  it('exposes unfiltered totalCount without stuffing All tickets into the four summaries', () => {
+    const rows = [...liveRows(), nonTriageProcessed()]
+    const view = model(rows)
+    expect(view.totalCount).toBe(rows.length)
+    expect(Object.keys(view.summaries)).toEqual([...SUMMARY_KEYS])
+    expect(Object.keys(view.summaries)).not.toContain('All tickets')
+    const filtered = model(rows, { processing: 'processed' })
+    expect(filtered.totalCount).toBe(rows.length)
+    expect(filtered.rows).toHaveLength(1)
+  })
+
+  it('projects ADF overlay fields as trimmed plain text', () => {
+    const row = model([sourceRow({
+      affectedCustomers: {
+        type: 'doc',
+        content: [{
+          type: 'paragraph',
+          content: [{ type: 'text', text: '{Emirates - CS1055286}' }],
+        }],
+      },
+      latestStatus: {
+        type: 'doc',
+        content: [{
+          type: 'paragraph',
+          content: [{ type: 'text', text: '  C5 - Dev Evaluation  ' }],
+        }],
+      },
+    })]).rows[0]
+    expect(row.affectedCustomers).toBe('{Emirates - CS1055286}')
+    expect(row.latestStatus).toBe('C5 - Dev Evaluation')
+  })
+
+  it('separates needs-attention rows, sorts them first, and allows Assign when unseen', () => {
+    const view = model([
+      humanLookedRow({ updatedAt: '2026-08-14T00:00:00.000Z' }),
+      botOnlyRow({ updatedAt: '2026-08-10T00:00:00.000Z' }),
+    ])
+    expect(view.rows.map((row) => row.issueKey)).toEqual(['BCFR-5960', 'BCVE-9909'])
+    expect(view.attentionRows.map((row) => row.issueKey)).toEqual(['BCFR-5960'])
+    expect(view.otherRows.map((row) => row.issueKey)).toEqual(['BCVE-9909'])
+    expect(view.rows[0]).toMatchObject({
+      needsAttention: true,
+      membershipLabel: 'Not active triage',
+      assignmentPolicy: { allowed: true },
+    })
+    expect(view.rows[1]).toMatchObject({
+      needsAttention: false,
+      membershipLabel: 'Not active triage',
+      assignmentPolicy: { allowed: false, code: 'not_active_triage' },
+    })
+  })
+
+  it('keeps only needsAttention rows for processing=unseen', () => {
+    const rows = [botOnlyRow(), humanLookedRow(), escalatedRow(), nonTriageProcessed()]
+    const unseen = model(rows, { processing: PROCESSING_UNSEEN })
+    expect(unseen.rows.map((row) => row.issueKey)).toEqual(['BCFR-5960'])
+    expect(unseen.rows[0].needsAttention).toBe(true)
+    expect(parseTriageQuery(new URLSearchParams('processing=unseen')).processing)
+      .toBe(PROCESSING_UNSEEN)
+  })
+
+  it('keeps scheduled stale tickets off live triage and on the no-progress view', () => {
+    const scheduledStale = sourceRow({
+      issueKey: 'BCIN-9182',
+      project: { key: 'BCIN' },
+      inTriage: false,
+      unscheduled: false,
+      stale14d: true,
+      noProgress14Days: true,
+    })
+    const live = model([sourceRow(), scheduledStale])
+    expect(live.rows.map((row) => row.issueKey)).toEqual(['BCDA-1'])
+    expect(live.totalCount).toBe(1)
+    expect(live.rows.some((row) => row.issueKey === 'BCIN-9182')).toBe(false)
+  })
+
+  it('scopes no-progress view to tagged stale rows and keeps chrome when none are tagged', () => {
+    const scheduledStale = sourceRow({
+      issueKey: 'BCIN-9182',
+      project: { key: 'BCIN' },
+      inTriage: false,
+      unscheduled: false,
+      noProgress14Days: true,
+    })
+    const aliasStale = sourceRow({
+      issueKey: 'BCVE-9312',
+      project: { key: 'BCVE' },
+      inTriage: false,
+      unscheduled: false,
+      stale14d: true,
+    })
+    const view = model([
+      noProgressRow(), sourceRow(), scheduledStale, aliasStale,
+    ], { view: 'no-progress' })
+    expect(view.view).toBe('No progress ≥14 days')
+    expect(view.totalCount).toBe(3)
+    expect(view.rows.map((row) => row.issueKey).toSorted()).toEqual([
+      'BCIN-9182', 'BCVE-2', 'BCVE-9312',
+    ])
+    expect(parseTriageQuery(new URLSearchParams('view=no-progress')).view).toBe('no-progress')
+    const empty = model([sourceRow()], { view: 'no-progress' })
+    expect(empty.view).toBe('No progress ≥14 days')
+    expect(empty.totalCount).toBe(0)
+    expect(empty.rows).toEqual([])
+    expect(empty.attentionRows).toEqual([])
+    expect(empty.otherRows).toEqual([])
   })
 })

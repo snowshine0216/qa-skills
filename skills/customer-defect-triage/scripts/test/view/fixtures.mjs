@@ -85,6 +85,38 @@ export const noProgressRow = () => sourceRow({
   priority: { id: '4', name: 'Low' },
 })
 
+export const JIRA_INTEGRATION = Object.freeze({
+  accountId: '712020:82dc7a64-83b7-48c8-9fe6-ce896a320b6c',
+  displayName: 'Jira Integration',
+  accountType: 'app',
+})
+
+export const botOnlyRow = (overrides = {}) => sourceRow({
+  issueKey: 'BCFR-5960',
+  project: { key: 'BCFR' },
+  inTriage: false,
+  unscheduled: false,
+  comments: [{ author: JIRA_INTEGRATION }],
+  latestComment: { authorDisplayName: 'Jira Integration', excerpt: 'synced', at: NOW },
+  ...overrides,
+})
+
+export const humanLookedRow = (overrides = {}) => sourceRow({
+  issueKey: 'BCVE-9909',
+  project: { key: 'BCVE' },
+  inTriage: false,
+  unscheduled: false,
+  comments: [{
+    author: {
+      accountId: 'person-xiaoning',
+      displayName: 'Xiaoning Cui',
+      accountType: 'atlassian',
+    },
+  }],
+  latestComment: { authorDisplayName: 'Xiaoning Cui', excerpt: 'triaged', at: NOW },
+  ...overrides,
+})
+
 export const nonTriageProcessed = () => sourceRow({
   issueKey: 'BCDA-10700',
   inTriage: false,

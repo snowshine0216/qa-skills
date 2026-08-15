@@ -1,5 +1,5 @@
 import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
-import { LIVE_VIEW, SUMMARY_KEYS, TITLE } from './constants.mjs'
+import { LIVE_VIEW, NO_PROGRESS, SUMMARY_KEYS, TITLE } from './constants.mjs'
 import { processingAggregate } from './processed.mjs'
 import { filterRows, sortRows } from './query.mjs'
 import { buildTriageRow } from './row.mjs'
@@ -11,18 +11,43 @@ const slimSummaries = (summaries) => Object.freeze(Object.fromEntries(
   })]),
 ))
 
+const isNoProgressView = (filters) => filters?.view === 'no-progress'
+
+const isNoProgressRow = (row) => row?.noProgress14Days === true || row?.stale14d === true
+
+const isStaleOnly = (row) =>
+  isNoProgressRow(row) && row?.escalated !== true && row?.unscheduled !== true
+
+const viewRowsOf = (rows, filters) => {
+  if (isNoProgressView(filters)) return rows.filter(isNoProgressRow)
+  return rows.filter((row) => !isStaleOnly(row))
+}
+
 export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
-  const rows = Array.isArray(projection?.rows) ? projection.rows : []
-  const visible = sortRows(filterRows(rows, filters))
+  const fetched = Array.isArray(projection?.rows) ? projection.rows : []
+  const rows = viewRowsOf(fetched, filters)
+  const visible = sortRows(filterRows(rows, filters)).map((row) =>
+    buildTriageRow(row, projection?.jiraBaseUrl))
+  const stale = fetched.filter(isNoProgressRow)
+  const summaries = {
+    ...slimSummaries(deriveTriageSummaries(rows)),
+    [NO_PROGRESS]: Object.freeze({
+      count: stale.length,
+      issueKeys: Object.freeze(stale.map((row) => row.issueKey)),
+    }),
+  }
   return Object.freeze({
     title: TITLE,
-    view: LIVE_VIEW,
+    view: isNoProgressView(filters) ? NO_PROGRESS : LIVE_VIEW,
     freshness: projection?.health?.freshness ?? projection?.freshness ?? null,
     revision: projection?.revision ?? projection?.health?.revision ?? null,
-    summaries: slimSummaries(deriveTriageSummaries(rows)),
+    totalCount: rows.length,
+    summaries,
     processingAggregate: processingAggregate(rows),
     filters: Object.freeze({ ...filters }),
     roster: Object.freeze((projection?.roster ?? []).map((item) => Object.freeze({ ...item }))),
-    rows: Object.freeze(visible.map((row) => buildTriageRow(row, projection?.jiraBaseUrl))),
+    rows: Object.freeze(visible),
+    attentionRows: Object.freeze(visible.filter((row) => row.needsAttention)),
+    otherRows: Object.freeze(visible.filter((row) => !row.needsAttention)),
   })
 }

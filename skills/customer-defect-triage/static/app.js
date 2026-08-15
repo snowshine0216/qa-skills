@@ -69,7 +69,9 @@ const load = async () => {
     state.summary = (await loadSummary(state.query.date)).body ?? {}
   }
   else if (state.query.view === 'journal') state.journal = (await loadJournal(state.query)).body ?? { entries: [] }
-  else state.triage = (await loadTriage(state.query)).body ?? state.triage
+  else if (state.query.view === 'live' || state.query.view === 'no-progress') {
+    state.triage = (await loadTriage(state.query)).body ?? state.triage
+  }
   paint()
 }
 

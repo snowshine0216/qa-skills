@@ -50,4 +50,24 @@ describe('presentation overlay', () => {
     expect(latestStatusText({ value: 'C5 - Dev Evaluation' })).toBe('C5 - Dev Evaluation')
     expect(latestStatusText('Waiting customer')).toBe('Waiting customer')
   })
+
+  it('reads Affected Customers and latest status from Atlassian ADF', () => {
+    const customers = {
+      type: 'doc',
+      content: [{
+        type: 'paragraph',
+        content: [{ type: 'text', text: '{Emirates - CS1055286}' }],
+      }],
+    }
+    const status = {
+      type: 'doc',
+      content: [{
+        type: 'paragraph',
+        content: [{ type: 'text', text: '  C5 - Dev Evaluation  ' }],
+      }],
+    }
+    expect(affectedCustomersText(customers)).toBe('{Emirates - CS1055286}')
+    expect(latestStatusText(status)).toBe('C5 - Dev Evaluation')
+    expect(affectedCustomersText({ type: 'doc', content: [] })).toBe(null)
+  })
 })

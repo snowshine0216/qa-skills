@@ -51,7 +51,25 @@ export const buildSummaryViewModel = ({ projection, now } = {}) => {
       actions: carried,
     }),
     matrix: buildMatrix(rows),
-    movements: Object.freeze(movements.map((item) => Object.freeze({ ...item }))),
+    movements: Object.freeze(primary.map((item) => Object.freeze({ ...item }))),
     health: projection?.health ?? null,
   })
 }
+
+export const buildIngestSummarySnapshot = ({
+  issues = [], now, movements = [], unsummarizedActions = [],
+} = {}) => buildSummaryViewModel({
+  projection: {
+    rows: issues.map((issue) => ({
+      issueKey: issue.issueKey,
+      processedBy: issue.processedBy ?? [],
+      lastMeaningfulProgressAt: issue.sourceRevision ?? issue.lastMeaningfulProgressAt,
+      updatedAt: issue.sourceRevision ?? issue.updatedAt,
+      noProgress14Days: issue.noProgress14Days === true,
+      stale14d: issue.stale14d === true,
+    })),
+    movements,
+    unsummarizedActions,
+  },
+  now,
+})

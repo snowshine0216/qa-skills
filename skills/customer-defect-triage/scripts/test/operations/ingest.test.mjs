@@ -71,6 +71,31 @@ const processedIssue = hydrated({
     body: 'affectedCustomersText must not persist',
   }],
 })
+const alreadyProcessedLive = hydrated({
+  key: 'BCVE-9108',
+  fields: {
+    updated: '2026-08-14T16:02:00.000Z',
+    project: { id: '13', key: 'BCVE', name: 'BI-VE', projectTypeKey: 'software' },
+    [FIELDS.release.fieldId]: { id: '30', name: 'Unscheduled', released: false, archived: false },
+    [FIELDS.executiveEscalation.fieldId]: { value: 'No' },
+  },
+  comments: [{
+    id: 'c-xuyin-9108',
+    author: { accountId: CANDIDATE_ACCOUNT_IDS.xuyin, accountType: 'atlassian', displayName: 'Hidden QE' },
+    created: '2026-08-05T05:10:00.000Z',
+    updated: '2026-08-05T05:10:00.000Z',
+    body: 'already processed live ticket',
+  }],
+})
+const staleScheduled = hydrated({
+  key: 'BCIN-9182',
+  fields: {
+    updated: new Date(Date.parse(NOW) - 20 * 24 * 60 * 60 * 1000).toISOString(),
+    project: { id: '12', key: 'BCIN', name: 'BI-IN', projectTypeKey: 'software' },
+    [FIELDS.release.fieldId]: { id: '40', name: 'Urgent Research', released: false, archived: false },
+    [FIELDS.executiveEscalation.fieldId]: { value: 'No' },
+  },
+})
 
 const fingerprintOf = (bundle) => sha256(`${bundle.issue.key}:${bundle.issue.fields.updated}`)
 
@@ -84,6 +109,11 @@ const fetchCapturingSince = (issues, captured) => async (_jiraConfig, sourceConf
   expect(sourceConfig.projects).toEqual(PROJECTS)
   captured.since = options.since
   return { fieldIds: {}, issues, queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: issues.length } }
+}
+
+const fetchStaleOf = (...issues) => async (_jiraConfig, sourceConfig) => {
+  expect(sourceConfig.projects).toEqual(PROJECTS)
+  return { fieldIds: {}, issues, queryEvidence: { stalePages: 1, distinctKeys: issues.length } }
 }
 
 const runIngest = (outputDir, issues, overrides = {}) => ingestJira({
@@ -224,6 +254,73 @@ describe('ingestJira', () => {
       { projects: ['BCFR'] },
       {},
     )).rejects.toThrow('Source scope must be exactly BCFR,BCED,BCDA,BCVE,BCIN')
+  })
+
+  it('skips the stale search when fetchStaleIssues is not injected', async () => {
+    const outputDir = await tempOutput('no-stale')
+    const ingested = await runIngest(outputDir, [alreadyProcessedLive], { rosterPolicy: approvedRoster() })
+    expect(ingested.issues.map((row) => row.issueKey)).toEqual(['BCVE-9108'])
+    expect(ingested.issues[0].stale14d).toBe(false)
+    expect(ingested.issues[0].noProgress14Days).toBe(false)
+  })
+
+  it('unions a scheduled Urgent Research stale ticket and tags no-progress separately from a live processed row', async () => {
+    const outputDir = await tempOutput('stale-union')
+    const ingested = await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: PROJECTS, now: NOW },
+      fetchCompleteIssues: fetchOf(alreadyProcessedLive),
+      fetchStaleIssues: fetchStaleOf(staleScheduled, alreadyProcessedLive),
+      sourceConfig: SOURCE_CONFIG,
+      now: NOW,
+      rosterPolicy: approvedRoster(),
+    })
+    const stale = ingested.issues.find((row) => row.issueKey === 'BCIN-9182')
+    const live = ingested.issues.find((row) => row.issueKey === 'BCVE-9108')
+
+    expect(stale).toMatchObject({ noProgress14Days: true, stale14d: true })
+    expect(live).toMatchObject({ noProgress14Days: false, stale14d: true })
+    expect(ingested.issues).toHaveLength(2)
+  })
+
+  it('returns a Shanghai-day summary snapshot without rewriting a past archive date', async () => {
+    const { putTodaySummary, writeTodaySummary } = await import('../../lib/view/summaryArchive.mjs')
+    const outputDir = await tempOutput('summary-snap')
+    const ingested = await runIngest(outputDir, [eligibleIssue])
+    const prior = putTodaySummary({}, '2026-08-14', { cards: { movedOut: { count: 1 } } })
+    const archived = writeTodaySummary(prior, NOW, ingested.summarySnapshot)
+
+    expect(ingested.summarySnapshot.view).toBe('End-of-day summary')
+    expect(ingested.summarySnapshot.window.date).toBe('2026-08-15')
+    expect(ingested.summarySnapshot.movements).toEqual([])
+    expect(prior['2026-08-14'].cards.movedOut.count).toBe(1)
+    expect(archived['2026-08-14'].cards.movedOut.count).toBe(1)
+    expect(archived['2026-08-15']).toBe(ingested.summarySnapshot)
+  })
+
+  it('createDefaultIngest hydrates both open and stale fetches when they are wired', async () => {
+    const { createDefaultIngest } = await import('../../lib/operations/ingest.mjs')
+    const outputDir = await tempOutput('default-both')
+    const ingest = createDefaultIngest({
+      fetchCompleteIssues: fetchOf(alreadyProcessedLive),
+      fetchStaleIssues: fetchStaleOf(staleScheduled),
+      sourceConfig: SOURCE_CONFIG,
+      jiraConfig: {},
+      rosterPolicy: approvedRoster(),
+    })
+    const ingested = await ingest({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: PROJECTS, now: NOW },
+    })
+    const keys = ingested.issues.map((row) => row.issueKey).toSorted()
+    expect(keys).toEqual(['BCIN-9182', 'BCVE-9108'])
+    expect(ingested.issues.find((row) => row.issueKey === 'BCIN-9182')).toMatchObject({
+      noProgress14Days: true, stale14d: true,
+    })
+    expect(ingested.issues.find((row) => row.issueKey === 'BCVE-9108')).toMatchObject({
+      noProgress14Days: false, stale14d: false,
+    })
+    expect(ingested.summarySnapshot.window.date).toBe('2026-08-15')
   })
 })
 

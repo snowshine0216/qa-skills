@@ -18,11 +18,13 @@ export const PROCESSING_LIVE = 'live'
 export const PROCESSING_PROCESSED = 'processed'
 export const PROCESSING_NONE = 'none'
 export const PROCESSING_UNRESOLVED = 'unresolved'
+export const PROCESSING_UNSEEN = 'unseen'
 export const PROCESSING_LABELS = Object.freeze([
   [PROCESSING_ALL, 'All tickets'],
   [PROCESSING_LIVE, 'Active triage only'],
   [PROCESSING_PROCESSED, 'Has rostered QE comment'],
   [PROCESSING_NONE, 'No rostered QE comment'],
+  [PROCESSING_UNSEEN, 'No user has processed'],
   [PROCESSING_UNRESOLVED, 'Processing evidence incomplete'],
 ])
 export const CATEGORY_ALL = ''

@@ -30,6 +30,7 @@ export const renderShell = ({ view, operators, operator, freshness, live }) => `
   </header>
   <nav class="views" aria-label="Triage views">
     <a href="/" data-view-link="live" aria-current="${view === 'live' ? 'page' : 'false'}">Live triage</a>
+    <a href="/?view=no-progress" data-view-link="no-progress" aria-current="${view === 'no-progress' ? 'page' : 'false'}">No progress ≥14 days</a>
     <a href="/?view=summary" data-view-link="summary" aria-current="${view === 'summary' ? 'page' : 'false'}">End-of-day summary</a>
     <a href="/?view=journal" data-view-link="journal" aria-current="${view === 'journal' ? 'page' : 'false'}">Audit journal</a>
   </nav>

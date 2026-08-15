@@ -57,6 +57,12 @@ What the page does today:
   only the assignment card uses the Shanghai 00:00–18:00 window. That is why
   the summary looks like “everything we captured.”
 
+- Live triage mixes “nobody has looked” with already-human-triaged rows and
+  sorts newest-first. `BCFR-5960` has only a `Jira Integration` comment
+  (no human look-in) but Assign is off because `inTriage === false`.
+  `BCVE-9909` has human comments (Xiaoning Cui, Chen Zhou, Yihong Xiang)
+  and is already triaged; it must not sit in the attention queue.
+
 AI ranking / `--proposal-needed` stays parked until this plan is implemented
 and the user accepts the page.
 
@@ -73,6 +79,9 @@ and the user accepts the page.
 | Affected Customers / Latest status | Drop the `Affected Customers` / `Latest status` prefixes. Render ADF via `adfToText`. Allow wrap (remove clip, or clip only the comment excerpt). v2 records stay body-free; overlay only. | Keep prefix, widen the column | Low. |
 | Unresolved copy | Relabel the strip to **Processing evidence incomplete** and add a one-line hint: “Comment authors missing or roster match could not be evaluated — not Jira status.” Keep the `unresolved` query value. | Remove the metric | Low. |
 | Summary day | Hour ingest writes `runtime/summaries/daily/YYYY-MM-DD.json` (today only; past dates immutable). Projection carries `summaryArchive` for the last 90 Shanghai days. Dropdown lists those dates. `/api/summary?date=` returns that snapshot only. Default today filters movements and day-scoped cards to 00:00–18:00 Asia/Shanghai. | Filter the live projection in memory and never persist days | Medium. Without a store the dropdown cannot show yesterday after a refresh. |
+| Needs AI / human schedule | A ticket **needs attention** when it is not escalated, not moved out of scope, has no rostered QE `processedBy`, and no **human** comment (`classifyAuthor` === `human`; `Jira Integration` / `Gamma AI` / `Automation for Jira` do not count). Live triage renders these in a **separate section above** the rest of the table. Default sort: attention first, then newest `updated`. | Mix them in one table with only a badge | Low. |
+| Processing filter | New value `unseen` labeled **No user has processed** (needs attention). Existing `none` stays “No rostered QE comment.” | Reuse `none` | Low. |
+| Assign for unseen | `assignmentPolicyOf` **allows** Assign when `needsAttention` is true, even if Stage 1 `inTriage` is false. `BCFR-5960` Select QE enabled. Escalated / rostered-QE-processed / moved stay off. Already-human-triaged (`BCVE-9909`) stays off. | Enable Assign for every unscheduled row | High if we assign over an in-flight human thread. |
 
 ## Assumptions & open questions (required)
 
@@ -101,14 +110,15 @@ and the user accepts the page.
 
 ### Stage 1 — Dashboard copy, stale tab, candidate coverage, dated summary
 
-**Milestone:** `:4319` shows a total-ticket card; Affected Customers and Latest status render full Jira text without those labels and without clipping; `BCVE-9108` remains on Live triage with customer name visible; a **No progress ≥14 days** tab lists the stale customer-defect set including `BCIN-9182` and `BCVE-9312`; Unresolved is labeled as processing-evidence incomplete; the End-of-day Day dropdown lists archived Shanghai dates and each date shows only that day’s snapshot.
+**Milestone:** `:4319` shows a total-ticket card; Affected Customers and Latest status render full Jira text without those labels and without clipping; `BCVE-9108` remains on Live triage with customer name visible; a **No progress ≥14 days** tab lists the stale customer-defect set including `BCIN-9182` and `BCVE-9312`; Unresolved is labeled as processing-evidence incomplete; the End-of-day Day dropdown lists archived Shanghai dates and each date shows only that day’s snapshot; tickets no human has looked at (`BCFR-5960`) sit in a **Needs AI or human schedule** section at the top with Select QE enabled; already-human-triaged tickets (`BCVE-9909`) stay out of that section; a processing filter **No user has processed** selects that set.
 
 **Branch:** `codex/customer-defect-triage-s7-surface` (continue on the existing surface branch; do not commit onto `11d7a013`)
 
 **Files touched:**
 - `scripts/lib/view/presentation.mjs` (+ ADF via `lib/jira/adf.mjs`)
+- `scripts/lib/view/attention.mjs` (human look-in / needsAttention)
 - `scripts/lib/view/processed.mjs` (hint copy)
-- `scripts/lib/view/constants.mjs`, `query.mjs`, `triage.mjs`
+- `scripts/lib/view/constants.mjs`, `query.mjs`, `triage.mjs`, `assignment.mjs`
 - `scripts/lib/lifecycle/summaries.mjs` (total + stale count)
 - `scripts/lib/view/summary.mjs`, `summaryArchive.mjs`
 - `scripts/lib/http/reads.mjs`, `router.mjs`
@@ -124,6 +134,7 @@ and the user accepts the page.
 | A2 | Live view model exposes total count and no-progress rows | `npx vitest run skills/customer-defect-triage/scripts/test/view/triage.test.mjs skills/customer-defect-triage/scripts/test/view/page-state.test.mjs skills/customer-defect-triage/scripts/test/triage-summaries.test.mjs` | Exit 0; total equals row count; stale rows include a scheduled-not-escalated fixture |
 | A3 | Summary date archive isolates days | `npx vitest run skills/customer-defect-triage/scripts/test/view/summary.test.mjs skills/customer-defect-triage/scripts/test/view/summaryArchive.test.mjs skills/customer-defect-triage/scripts/test/http/server.test.mjs` | Exit 0; `/api/summaries` lists archive dates; `/api/summary?date=` returns that day only; default today does not include another day’s movements |
 | A4 | Ingest hydrates open-scope **and** stale-14d keys | `npx vitest run skills/customer-defect-triage/scripts/test/operations/ingest.test.mjs` | Exit 0; fixture with Release `Urgent Research` + old updated is ingested for the stale set; `BCVE-9108`-shaped already-processed row stays on the live set |
+| A5 | Attention section, unseen filter, Assign for unseen only | `npx vitest run skills/customer-defect-triage/scripts/test/view/triage.test.mjs skills/customer-defect-triage/scripts/test/view/page-state.test.mjs` | Exit 0; bot-only comment row is `needsAttention`, sorts first, Assign allowed; human-comment row is not; `processing=unseen` keeps only attention rows |
 
 **Verification — eyeball (human, evidence pre-captured)**
 
@@ -134,6 +145,7 @@ and the user accepts the page.
 | E3 | Unresolved copy | Live processing strip | Label is `Processing evidence incomplete` plus the hint; no bare `Unresolved` | `docs/handoffs/evidence/s7/dashboard-fixes/E3-processing-strip.png` |
 | E4 | Summary day dropdown | http://127.0.0.1:4319/?view=summary then pick another listed day | Each day shows only that day’s cards/movements; empty day is an empty snapshot, not “all time” | `docs/handoffs/evidence/s7/dashboard-fixes/E4-summary-day.png` |
 | E5 | Mobile | 390×844 on live + no-progress | Customer name and latest status readable; no clipped mid-word labels | `docs/handoffs/evidence/s7/dashboard-fixes/E5-mobile.png` |
+| E6 | Attention section + Assign | http://127.0.0.1:4319/ and `?processing=unseen` | `BCFR-5960` is in **Needs AI or human schedule** at the top; Select QE enabled (after recorded operator). `BCVE-9909` is below, Assign still off | `docs/handoffs/evidence/s7/dashboard-fixes/E6-attention.png` |
 
 **Coverage map**
 
@@ -145,3 +157,5 @@ and the user accepts the page.
 | Stale tab includes scheduled tickets `BCIN-9182`, `BCVE-9312` | A2, A4, E2 |
 | Unresolved means processing-evidence incomplete | A2, E3 |
 | Summary Day dropdown isolates one Shanghai day | A3, E4 |
+| Needs-attention tickets are a top section and an unseen filter | A5, E6 |
+| `BCFR-5960` Assign on; `BCVE-9909` Assign off | A5, E6 |
