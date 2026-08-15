@@ -59,6 +59,18 @@ describe('QPO invocation', () => {
     expect(environment).not.toHaveProperty('JIRA_TOKEN')
   })
 
+  it('forwards FQPO_FEATURE_TYPE and still strips collapse confirmation', () => {
+    const environment = qpoEnvironment({
+      PATH: '/bin',
+      FQPO_FEATURE_TYPE: 'feature_type=parity-port capability_applicability=not-applicable',
+      FQPO_CONFIRM_COLLAPSE: 'yes',
+      JIRA_TOKEN: 'secret',
+    }, { generatorRoot: '/generator', qpoRunDir: '/trial/qpo', knowledgeDir: '/trial/knowledge', identity })
+    expect(environment.FQPO_FEATURE_TYPE).toBe('feature_type=parity-port capability_applicability=not-applicable')
+    expect(environment).not.toHaveProperty('FQPO_CONFIRM_COLLAPSE')
+    expect(environment).not.toHaveProperty('JIRA_TOKEN')
+  })
+
   it('maps an explicit receipt-bound design exclusion to the QPO skip environment without enabling live retrieval', () => {
     const environment = frozenDesignEnvironment({
       designEvidence: 'excluded',

@@ -3,7 +3,7 @@ import { isAbsolute, join, relative } from 'node:path'
 import { promisify } from 'node:util'
 
 const execFile = promisify(execFileCallback)
-const SAFE_ENV = new Set(['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'NODE_OPTIONS', 'NVM_DIR', 'CI'])
+const SAFE_ENV = new Set(['PATH', 'HOME', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'NODE_OPTIONS', 'NVM_DIR', 'CI', 'FQPO_FEATURE_TYPE'])
 const SECRET = /(?:JIRA|GITHUB|CONFLUENCE|TAVILY|FEISHU|TEAMS).*(?:TOKEN|SECRET|WEBHOOK|KEY|PASSWORD|AUTH)/i
 const SHA = /^[0-9a-f]{64}$/
 const same = (left, right) => ['campaign', 'case_id', 'lane', 'trial', 'attempt'].every(key => left?.[key] === right?.[key])
