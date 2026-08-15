@@ -20,15 +20,14 @@ export const DEFAULT_ROSTER_APPROVAL_PATH = join(
   CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT, 'gates', 'stage-4', 'approvals', 'final-eligible-roster.json',
 )
 
-const EPOCH = '1970-01-01T00:00:00.000Z'
 const IDENTITY = Object.freeze({
   requestedProvider: 'codex', observedProvider: 'codex',
   requestedModel: 'gpt-5.6-terra', observedModel: 'gpt-5.6-terra',
   requestedReasoning: 'medium', observedReasoning: 'medium',
 })
 
-const parseableSince = (watermark) =>
-  typeof watermark === 'string' && Number.isFinite(Date.parse(watermark)) ? watermark : EPOCH
+const parseableSince = (watermark, fallback) =>
+  typeof watermark === 'string' && Number.isFinite(Date.parse(watermark)) ? watermark : fallback
 
 const fingerprintFor = (issueKey, sourceRevision) => sha256(`${issueKey}:${sourceRevision}`)
 
@@ -125,7 +124,7 @@ export async function ingestJira({
   const activeConfig = { ...sourceConfig, projects }
   const at = now ?? input.now ?? new Date().toISOString()
   const fetched = await fetchIssues(jiraConfig, activeConfig, {
-    since: parseableSince(state?.sourceCursor?.watermark),
+    since: parseableSince(state?.sourceCursor?.watermark, at),
   })
   const sourceDir = join(outputDir ?? state.outputDir, 'runtime', 'source')
   const rows = await Promise.all((fetched.issues ?? []).map(async (bundle) => {

@@ -80,6 +80,12 @@ const fetchOf = (...issues) => async (_jiraConfig, sourceConfig, options) => {
   return { fieldIds: {}, issues, queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: issues.length } }
 }
 
+const fetchCapturingSince = (issues, captured) => async (_jiraConfig, sourceConfig, options) => {
+  expect(sourceConfig.projects).toEqual(PROJECTS)
+  captured.since = options.since
+  return { fieldIds: {}, issues, queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: issues.length } }
+}
+
 const runIngest = (outputDir, issues, overrides = {}) => ingestJira({
   state: { outputDir, sourceCursor: { watermark: null } },
   input: { projects: PROJECTS, now: NOW },
@@ -90,6 +96,20 @@ const runIngest = (outputDir, issues, overrides = {}) => ingestJira({
 })
 
 describe('ingestJira', () => {
+  it('uses the hour clock as changed-since when the source cursor is empty', async () => {
+    const outputDir = await tempOutput('since')
+    const captured = {}
+    await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: PROJECTS, now: NOW },
+      fetchCompleteIssues: fetchCapturingSince([eligibleIssue], captured),
+      sourceConfig: SOURCE_CONFIG,
+      now: NOW,
+    })
+    expect(captured.since).toBe(NOW)
+    expect(captured.since).not.toBe('1970-01-01T00:00:00.000Z')
+  })
+
   it('hydrates the exact five projects and writes body-free v2 records', async () => {
     const outputDir = await tempOutput('hydrate')
     const ingested = await runIngest(outputDir, [eligibleIssue])
