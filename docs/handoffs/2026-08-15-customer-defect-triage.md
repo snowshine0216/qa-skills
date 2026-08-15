@@ -2,125 +2,123 @@
 
 ## Goal
 
-Implement the approved [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md) through the test-first [implementation plan](../superpowers/plans/2026-08-09-customer-defect-triage-implementation.md).
+Implement the approved [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md). **Next work is the QE-lens / calibrate plan**, not more T15 vibe ranking and not Stage 7 write-gate.
 
 ## Acceleration directive — start here in every session
 
-**`--proposal-needed` T15 is complete. Stop for `xuyin` to review http://127.0.0.1:4319/.** Do not Assign, do not send Teams/Feishu, do not treat any proposal as accepted, do not start rollback / Jenkins / Stage 7 write-gate until that review.
+**Implement** [docs/superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md](../superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md) starting at **Stage 1**. Parent stays orchestrator; spawn `implementer` for each stage. TDD. Do not start Stage 2+ until Stage 1 A1/E1 can be shown. Do not auto-assign. Do not send Teams. Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`).
 
-## Locked user rules (2026-08-15) — do not re-litigate
+## Locked user rules — do not re-litigate
 
 | Rule | Meaning |
 |---|---|
 | Escalated ⇒ no human or AI assign | Includes scheduled `BCFR-5847` |
 | Rostered QE comments ⇒ not proposal-eligible | `BCDA-10857` / `BCVE-9108` stay Assign-off |
-| Affected Customers / Latest status | Live Jira overlay only. No prefixes. v2 stays body-free |
-| Default live table | `processing=all`, newest Jira `updated` first |
-| No Teams / no auto-assign | Still in force. T15 `notified: false` |
-| First live ranking | Observe-only. Scores shown; none accepted (no cohort lower bound) |
+| Affected Customers | Live Jira overlay. No prefix. v2 body-free |
+| Latest Status | Overlay only. **Stage 1:** link + modal when text exists; **no link and no “—” when empty** |
+| Current assignee **column** | **No change.** Show Jira as-is (null stays null / Unassigned). No QE overlay |
+| QE filter | **One** dropdown (`All` + live roster). Inclusion is **OR**: proposed QE **or** exact Jira Current assignee **or** rostered QE commenter. Sort: proposed → current-assignee → comment-only → updated → priority |
+| “Current assignee” in that filter | Not a dropdown. Read-only match on the existing column’s `accountId` |
+| Recorded operator masthead | **Remove.** Assign identity is a per-click modal (Stage 3) |
+| No Teams / no auto-assign | Still in force |
+| Ranker (Stage 4) | Meeting Note ownership + CSS→QE + history. Score &lt; 0.60 → `lizhu` + reason. Still no `accepted` without 0.90 and 0.85 |
+| `nwang` | Live roster only (`5c044c2fd8fae3561c1966c0`). Do **not** rewrite the sealed 12-name Stage 4 universe |
 
 ## Stage status
 
-- Dashboard-fix plan: implemented (six-card strip + attention queue + stale tab).
-- In progress: **Stage 7**. Shadow + canary approved. Prod hours T13 (no rank) and **T15 (`--proposal-needed`)** driven. Ranking is observe-only.
-- Integration: `codex/customer-defect-triage` at `ebfc1585` (worktree on `codex/customer-defect-triage-s7-surface`).
-- Sealed skeleton: `11d7a013`. Do not amend. Do not rewrite sealed shadow/canary or `promoted.json`.
+- Plan to execute: `docs/superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md` (grill settled; last revisions: OR filter, Current assignee column untouched)
+- Dashboard-fix plan: implemented (six-card strip + attention + stale tab)
+- Just closed: Stage 6 (PR #717). Stage 7 shadow/canary approved. Prod hours T13 (no rank) and T15 (`--proposal-needed`) driven
+- Next: **Stage 1 — Latest Status modal**
+  - Milestone (verbatim): “Live rows with Latest Status text show a “Latest status” link; the modal shows that text; rows without text have no link and no “—”.”
+- After that: Stage 2 QE filter + masthead removal → Stage 3 Assign identity modal → Stage 4 live `nwang` + ownership ranker on :4319
+- Integration: `codex/customer-defect-triage` (worktree `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills` on `codex/customer-defect-triage-s7-surface`)
 
 ## Branch + PR
 
-- Live work: `codex/customer-defect-triage-s7-surface`. Metric-strip commit `84c07ec1`. Handoff tip was `ebfc1585`.
-- Below-gate proposal copy (`No proposal · {qe} · {pct}% < 90% gate`) is **uncommitted** in the worktree (`scripts/lib/view/comment.mjs` + triage test). Needed so T15 scores are reviewable.
-- No surface PR. Fast-forward only; never squash.
+- Branch: `codex/customer-defect-triage-s7-surface` at **`9a0782bb`** plus this handoff/plan commit.
+- Integration: `origin/codex/customer-defect-triage` last fast-forwarded to `ebfc1585` (metric strip). Surface is **ahead** (`9a0782bb` = T15 handoff + below-gate proposal copy). Fast-forward only; never squash.
+- No implementation PR for the QE-lens plan yet.
+- Sealed skeleton: `11d7a013`. Do not amend.
 
 ## Environment & ports
 
-- Hour page: http://127.0.0.1:4319/ — **T15** projection `runtime/hours/run-2026-08-15T15/projection.json`. Serve PID last started as `60020`. Restart after `scripts/lib/**/*.mjs` or `static/**` edits.
-- Production root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`.
-- T15 run: `runs/run-2026-08-15T15/` (`spawn-manifest.json`, `result.json`, `report.json`, `ranking/scored.json`, `ranking/decisions.json`).
-- Run lease file is **released**.
+- Page: http://127.0.0.1:4319/ — T15 projection `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json`. Last serve PID `60020`. Restart after `scripts/lib/**/*.mjs` or `static/**` edits. Static must not import `scripts/`.
+- Production root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`
+- T15 run: `runs/run-2026-08-15T15/` (spawn-manifest, result, report, `ranking/scored.json`, `ranking/decisions.json`)
+- Run lease **released**
+- Meeting Note (ranker tables): https://microstrategy.atlassian.net/wiki/spaces/CQT/pages/4877648545/Meeting+Note
 
-## T15 `--proposal-needed` (2026-08-15)
+## Name / domain map (for Stage 4; do not invent)
 
-1. `run-once --proposal-needed` → `awaiting_outer_orchestrator` with 17 fingerprints.
-2. Parent ranked all 17 roster-eligible tickets (12 QEs each). `rankEligibleCandidates` valid. `decideProposal` kept all as `human_review_required` / `below_threshold` because live lowerBound is null (new cohort; do not inherit Stage 4 0.85).
-3. Resume with `disposition: human_review_required`. Completeness **incomplete**. **`notified: false`**. No Assign, no Teams.
-4. Projection rebuilt from T14 overlay + T15 ingest + ranking. 49 rows.
-
-Eligible ranked (live table shows these in the AI proposal column):
-
-| Issue | Suggested QE | rawScore |
+| Meeting | Roster | Domain / CSS |
 |---|---|---|
-| BCVE-9871 | yihu | 0.82 |
-| BCVE-9645 | yihu | 0.80 |
-| BCVE-9836 | pchen | 0.79 |
-| BCIN-8640 | xuyin | 0.78 |
-| BCVE-9883 | pchen | 0.76 |
-| BCDA-10775 | xuyin | 0.74 |
-| BCFR-5960 | sxiong | 0.73 |
-| BCED-6593 | sxiong | 0.73 |
-| BCDA-9931 | xuyin | 0.72 |
-| BCDA-11122 | xuezhang | 0.71 |
-| BCDA-10742 | xuezhang | 0.70 |
-| BCFR-5851 | xuyin | 0.69 |
-| BCDA-10743 | sxiong | 0.68 |
-| BCVE-9908 | yihu | 0.67 |
-| BCVE-9510 | pchen | 0.66 |
-| BCED-6647 | xuyin | 0.62 |
-| BCVE-9909 | xuyin | 0.61 |
+| Yaoli | `yaolli` | RWD / SelectorBackend. CSS: Xiaoning, Mengyuan, Nshen |
+| Shuai | `sxiong` | Grids / Auth. CSS: Qiong, Irene, Menglu |
+| Xue Yin / Snow | `xuyin` | Report, Android/iOS Library (partial), Library Home, Snapshot |
+| Emma | `pchen` | Viz |
+| Xuejie | `xuezhang` | Transaction, iOS Library, BI Web GUI |
+| Hu Yi | `yihu` | Export, URL API |
+| Bingjie | `bizhu` | Workflow, PromptBackend |
+| Yanping | `yatong` | Dataset Panel, Theme, Panel Stack |
+| Lingping | `lizhu` | Collaboration + **fallback &lt;0.60** |
+| Shuang | `shuanwang` | BI Web |
+| Xu Bin | `bxu` | Report, Android Library (partial), Android Mobile, iOS RWD widgets/GM, Application / Content group |
+| Min | `miyan` | iOS, Cache, SelectorGUI, PromptGUI, BI Web, Panel Stack (Jira assignee history, not the 4-row ledger) |
+| Wang Ning | `nwang` | Auth / Library-Web-Mobile server (not session). Live roster only. Account `5c044c2fd8fae3561c1966c0` |
 
-`BCFR-5960` Select QE still on (needs attention). `BCVE-9909` Assign still off (human already looked). Escalated still unranked / Assign-off.
+Unmapped CSS (Jing Sun, Jian Li, Junjuan Qian, Sergio, Yixin Yang, Mingkang Fan, Mengru Gao) → `lizhu` + reason until named.
 
-## T15 live metric strip
+## T15 snapshot (replace in Stage 4; do not treat as truth)
 
-| Card | Count | Note |
-|---|---|---|
-| All tickets | 25 | Live open-scope |
-| Escalated | 4 | Unchanged |
-| Needs AI or human schedule | 5 | Unchanged |
-| AI proposed | 0 | Stage 3 card counts only `inTriage` + `disposition=accepted`. The 17 ranked keys are unscheduled but **not support-only**, so `inTriage=false` |
-| Needs Human review | 0 | Same membership filter |
-| No progress ≥14 days | 28 | Stale tab |
+Vibe-ranked 17 keys, all `human_review_required` / `below_threshold`. Completeness incomplete, `notified: false`. Cards: All 25 / Escalated 4 / Needs AI or human schedule 5 / AI proposed **0** / Needs Human review **0** / No progress 28. AI proposed card stays 0 because Stage 3 counts `inTriage` only — **out of scope** to change that in this plan.
 
-Review the **AI proposal column**, not the two Unscheduled cards.
+Eyeball Latest Status: `BCDA-10857` has text; `BCFR-5960` does not.
 
 ## Done (with evidence)
 
-- [x] Dashboard strip + attention queue + stale tab.
-- [x] T15 `--proposal-needed` stop/resume. Report `completeness: incomplete`, `notified: false`.
-- [x] 17/17 rankings validated and served. Sample: `BCFR-5960` → `No proposal · sxiong · 73% < 90% gate`.
+- [x] Dashboard strip, attention queue, stale tab, dated-summary wiring.
+- [x] T15 `--proposal-needed` stop/resume. No Teams, no Assign.
+- [x] Below-gate copy `No proposal · {qe} · {pct}% < 90% gate` (`9a0782bb`).
+- [x] Grill + plan written and revised (OR filter; Current assignee column untouched).
 
 ## Remaining (ordered)
 
-- [ ] `xuyin` reviews T15 proposals on http://127.0.0.1:4319/.
-- [ ] Confirm whether unscheduled-not-support-only tickets should count on the AI proposed / Needs Human review cards.
-- [ ] Confirm whether any below-gate suggestion should be accepted, discarded, or re-ranked.
-- [ ] Commit the below-gate proposal-copy change if the copy is accepted.
-- [ ] Rollback / Jenkins / `verify-real-rollout` / Stage 7 write-gate — only if asked.
-- [ ] Feishu secret rotation. P5/P2 Stage 5 plan-hash amendment.
+- [ ] **Stage 1** Latest Status modal (plan A1/E1).
+- [ ] **Stage 2** Remove `#recorded-operator`. Add **QE** filter with OR + sort. Do not change the Current assignee column.
+- [ ] **Stage 3** Assign modal (Acting as / Assign to / required reason + note). Persist on command + append-only outcomes journal. Escalated still blocked.
+- [ ] **Stage 4** Live roster + `nwang`. Deterministic ownership ranker. Rebuild hour projection onto :4319. Sealed 12-name universe unchanged.
+- [ ] Fast-forward integration when a stage is ready (never squash).
+- [ ] Rollback / Jenkins / Stage 7 write-gate / Feishu rotation — only if asked.
 
 ## Deviations
 
-- Operations resume still stamps one ledger disposition for every fingerprint. Per-ticket ranking lives on `result.json` + the hour projection, not as 17 distinct ledger decision shapes.
-- First live ranking is a new cohort. Stage 4 transform / 0.85 lower bound were **not** inherited, so nothing is `accepted`.
-- AI proposed / Needs Human review cards stay 0 because Stage 3 summaries require `inTriage`.
+- T15 ranking was an uncalibrated LLM pass. Stage 4 of this plan **replaces** those scores.
+- Operations resume still stamps one ledger disposition for every fingerprint. Per-ticket ranking lives on `result.json` + the hour projection.
+- `nwang` is live-roster only so Stage 4 historical gates stay on 12 names.
 
 ## Awaiting human confirmation
 
-- Are the 17 suggested QEs plausible?
-- Keep observe-only, or change membership/card rules so ranked unscheduled tickets appear on the two Unscheduled cards?
+- Ning Wang account `5c044c2fd8fae3561c1966c0` — change if wrong before Stage 4 live-roster approval.
+- Unmapped CSS owners — optional; until named they go to `lizhu`.
+- none for Stage 1–3 product rules (grill closed).
 
 ## Gotchas & landmines
 
-- Do not mark these 17 as `accepted` without a calibrated lower bound.
-- Do not Assign from this session.
-- Do not overwrite `promoted.json` (`11d7a013`).
-- v2 source records stay body-free. Ranking input omitted customer names.
-- Completeness-green can notify. T15 stayed incomplete on purpose.
+- Parent orchestrator; `implementer` for code; TDD; tests in `scripts/test/…` mirroring `scripts/lib/…`.
+- `static/render-live.mjs` must not import `scripts/` (browser static root).
+- Do not mutate `CANDIDATE_ORDER`, `OWNER_UNIVERSE`, `qe-candidate-universe.json`, or `gates/stage-4/approvals/final-eligible-roster.json`.
+- Do not overwrite `promoted.json` / sealed shadow/canary (`11d7a013`).
+- Do not change Current assignee column renderer.
+- Completeness-green can notify; keep hours incomplete or skip outbox.
+- Browser journeys still look for `#recorded-operator` — Stage 2 must update those tests.
+- Assign today requires recorded operator; after Stage 2 that path is broken until Stage 3 lands. Prefer finishing 2 and 3 in the same session if both are in scope.
 
 ## Next command to run
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-# Page: http://127.0.0.1:4319/  (hour T15 ranked projection)
-# STOP for xuyin ranking review. Do not assign. Do not send Teams.
+# Read docs/superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md
+# Implement Stage 1 only (Latest Status modal). TDD. Spawn implementer for the code.
+# Page: http://127.0.0.1:4319/  (T15 projection)
 ```
