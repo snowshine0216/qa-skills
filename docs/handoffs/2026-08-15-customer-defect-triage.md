@@ -46,8 +46,8 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 ## Branch + PR
 
-- Live work: `codex/customer-defect-triage-s7-surface` at **`b87214d0`** (metric strip). Fast-forwarded onto `codex/customer-defect-triage`.
-- Integration: `origin/codex/customer-defect-triage` at **`b87214d0`** (was `9d4a8667` before the Stage 7 hour + dashboard commits).
+- Live work: `codex/customer-defect-triage-s7-surface`. Metric-strip commit is **`84c07ec1`**.
+- Integration: `codex/customer-defect-triage` — fast-forwarded from `9d4a8667` to this branch tip in the same session. Never squash.
 - Stage 6: PR #717 — MERGED (fast-forward).
 - Sealed skeleton: `11d7a013`. Do not amend. Do not rewrite sealed shadow/canary or `promoted.json`.
 - No surface PR. Stage PRs fast-forward into integration; never squash.
