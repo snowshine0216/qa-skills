@@ -441,6 +441,11 @@ Column header (must match exactly):
    NOT substitute for model-state assertions (`` `layoutMode` `` equals 1).
    Both forms are required.
 
+Put design-vocabulary tokens such as `msDynamicUCAffectedViews` on an
+indent-4 subcategory heading (`- Execution round and <token>`). Never put
+them on a `* <P?>` scenario-title line (indent-8). `validateExecutableSteps`
+treats that line as an action step.
+
 The post-validation `phase5a_internal_state_invariants` check surfaces the
 same missing tokens as a warning. When that warning fires, the reviewer
 cannot mark `INTERNAL_MODEL_PARITY` as `pass` — the warning IS the evidence

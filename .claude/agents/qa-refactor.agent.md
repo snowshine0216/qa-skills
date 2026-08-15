@@ -31,6 +31,7 @@ Your task prompt names absolute paths for:
    - Scenario rename: update the scenario title AND every `→`-separated chain segment in the `## Journey Synthesis Table` that referenced the old title (see journey-synthesis-contract.md).
    - Missing canonical layer: add a stub section (see references/phase4b-contract.md → "Stub-When-No-Evidence Rule").
    - Banned token at leaf depth: rewrite the leaf step in plain user-observable language.
+   - Design-vocabulary tokens such as `msDynamicUCAffectedViews`: put them on an indent-4 subcategory heading (`- Execution round and <token>`). Never put them on a `* <P?>` scenario-title line (indent-8). `validateExecutableSteps` treats that line as an action step.
    - Missing AC mapping: add an `[ACn]`-tagged EndToEnd scenario.
    - Missing Out-of-Scope rationale: add a row to `## Out of Scope / Assumptions`.
 5. Self-check: every rewrite request listed in the review notes is reflected in the new draft.

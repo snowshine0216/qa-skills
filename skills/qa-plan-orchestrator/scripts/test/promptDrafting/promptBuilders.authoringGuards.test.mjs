@@ -45,6 +45,11 @@ describe('phase4a authoring prompt guards (Tier 2)', () => {
     expect(prompt).toMatch(/assert each verbatim/i)
     expect(prompt).toContain('`library`')
     expect(prompt).toContain('`layoutMode`')
+    expect(prompt).toContain('indent-4 subcategory heading')
+    expect(prompt).toContain('- Execution round and <token>')
+    expect(prompt).toContain('* <P?>')
+    expect(prompt).toContain('indent-8')
+    expect(prompt).toMatch(/Never put them on a `\* <P\?>` scenario-title line \(indent-8\)/)
   })
 
   it('item 5: no invariant block when no design_contracts file exists', async () => {
