@@ -2,9 +2,10 @@
 
 ## Goal
 
-Close parent-plan Stage 4: nine measured unified trials (exact-before-semantic
-evaluation) plus a digest-bound campaign report. The replacement canary stays
-unscored. No PR to `main` until the operator asks.
+Stage 4 measurement is closed (nine scored unified rows + digest-bound
+report). Post-campaign landmines 0–4 are implemented on
+`codex/qpo-golden-v1-post-campaign`. Do not re-score the nine Stage 4 rows
+under the new pin. No PR to `main` until the operator asks.
 
 ## Stage status
 
@@ -25,23 +26,24 @@ unscored. No PR to `main` until the operator asks.
   `a7705790ff0b46a099aa9ddd97199b4027dbf6d350fe8fd76d3b2aafe7b914ea`.
   Score denominator 1821. Canary visible as `unscored_canary` and excluded from
   denominators. No `cutoff_clean` / `design_shadow` directories.
-- There is no Stage 4 merge and no PR. The worktree stays on `s4`.
-- Remaining after Stage 4: none in the parent plan. Operator asked to
-  commit rematerialize + this handoff on `s4`, then review the post-campaign
-  landmine plan. An integration→`main` PR is opened only if the operator
-  asks (never merge it from this campaign).
-- Integration branch: `codex/qpo-golden-v1-unified-s3`
-- Stage branch: `codex/qpo-golden-v1-unified-s4` (this worktree)
+- There is no Stage 4 merge and no PR to `main`.
+- Post-campaign landmine plan approved and implemented (Stages 1–5).
+  Generator pin can move on a later campaign; the nine scored rows stay
+  the Stage 4 result.
+- Integration branch (landmines): `codex/qpo-golden-v1-post-campaign`
+- Measurement snapshot: `codex/qpo-golden-v1-unified-s4` at `256c97a9`
+- Parent campaign integration: `codex/qpo-golden-v1-unified-s3`
 
 ## Branch + PR
 
-- Current branch: `codex/qpo-golden-v1-unified-s4` at `898c642c` plus the
-  rematerialize+handoff commit made after Stage 4 measurement closed.
-- This commit records the rematerialize lock/README/review index, the Stage 4
-  handoff, and `.scratch/rematerialize-bced-source-path.mjs`. It does **not**
-  include BCIN leftovers or `.scratch/figma_metadata_BCIN-9016.md`.
+- Current branch: `codex/qpo-golden-v1-post-campaign` at `b3bb5ae5`.
+- Measurement snapshot: `codex/qpo-golden-v1-unified-s4` at `256c97a9`
+  (rematerialize lock + Stage 4 handoff + rematerialize script).
+- Landmine stage branches (merged ff-only into post-campaign):
+  `…-s1` `77f7d3cf`, `…-s2` `758f63b9`, `…-s3` `9fe1d2a5`,
+  `…-s4` `cdd1cd0b`, `…-s5` `b3bb5ae5`.
 - Open PR to `s3`: **none**.
-- Open PR to `main`: **none**. Do not create one from Stage 4.
+- Open PR to `main`: **none**. Do not create one unless the operator asks.
 - Closed integration PRs: #700, #701, #702, #703, #704, #706, #708, #709,
   #711.
 
@@ -135,6 +137,14 @@ unscored. No PR to `main` until the operator asks.
 - [x] Campaign `report --campaign golden-backtest-v1` printed
   `REPORT_READY`. Attempt ledger: nine measured `canonical` rows plus
   BCVE 1/3 `unscored_canary`. No two-lane metrics.
+- [x] Rematerialize + Stage 4 handoff committed on `s4` as `256c97a9`.
+- [x] Post-campaign landmine plan approved and implemented on
+  `codex/qpo-golden-v1-post-campaign`:
+  1. `77f7d3cf` ignore Phase 7 parity-map porcelain
+  2. `758f63b9` halt 5a on `return phase5a` (`phase5a-review-return`)
+  3. `9fe1d2a5` design-vocab tokens on indent-4, never `* <P?>`
+  4. `cdd1cd0b` Phase 6 paste `transitions[]` verbatim
+  5. `b3bb5ae5` forward `FQPO_FEATURE_TYPE` through campaign SAFE_ENV
 
 Campaign metrics (from `reports/preliminary.json` / reprint):
 
@@ -168,14 +178,11 @@ Measured-row reconciliation (eligible = rows minus `needs_human_review`):
 
 ## Remaining (ordered)
 
-1. Review the post-campaign landmine plan at
-   `docs/superpowers/plans/2026-08-15-qpo-golden-v1-post-campaign-landmines.md`.
-   Do not implement until that plan is approved.
-2. After approval, implement landmines 0–4 on a new integration branch off
-   this rematerialize commit. Do not re-score the nine measured rows under
-   the new pin as if they were the same measurement.
-3. Do not open a PR to `main` until the operator asks after reviewing the
-   report.
+1. Do not re-score the nine Stage 4 rows under the new pin.
+2. Do not open a PR to `main` until the operator asks.
+3. Leave BCIN-9016 / 9122 / 8194 leftovers uncommitted.
+4. Optional: operator review of the five landmine commits on
+   `codex/qpo-golden-v1-post-campaign`.
 
 ## Deviations
 
@@ -239,11 +246,10 @@ Measured-row reconciliation (eligible = rows minus `needs_human_review`):
 ## Post-campaign fixes (after nine measured trials)
 
 Nine measured `TRIAL_VALID`/`FEATURE_VALID` rows and the campaign report now
-exist. The operator asked to plan landmines 0–4 after the rematerialize
-commit. A prompt or validator change in QPO would change what later trials
-emit versus the already-scored rows. The generator is still pinned at
-`qpo_commit` `c7ba95e616c3045425c3b4adcbadafedf85288f7` until landmine
-implementation moves it.
+exist. Landmines 0–4 are implemented on `codex/qpo-golden-v1-post-campaign`
+(HEAD `b3bb5ae5`). A later campaign that measures against this tree must
+re-pin `qpo_commit`. Do not mix those new scores into the Stage 4
+denominator.
 
 ### 0a. Frozen BCED research-body listed twice — DONE in corpus
 
@@ -340,13 +346,10 @@ as path-keyed; do not weaken it.
 
 ## Awaiting human confirmation
 
-- Stage 4 report is issued. Eyeball the metrics table and attempt ledger
-  in `output/plan-quality/golden-backtest-v1/reports/preliminary.md`
-  (digest `a7705790…914ea`) if a human sign-off is wanted.
-- Review and approve
-  `docs/superpowers/plans/2026-08-15-qpo-golden-v1-post-campaign-landmines.md`
-  before any QPO prompt or validator change.
+- Landmine plan was approved and implemented. Eyeball the five commits on
+  `codex/qpo-golden-v1-post-campaign` if a human sign-off is wanted.
 - No `main` PR until explicitly asked.
+- Do not treat the nine Stage 4 scores as a new-pin measurement.
 
 ## Gotchas & landmines
 
@@ -394,8 +397,8 @@ as path-keyed; do not weaken it.
 ## Next command to run
 
 ```
-# Rematerialize + Stage 4 handoff are committed on s4.
-# Review the landmine plan, then implement only after approval.
+# Landmines 0–4 are on codex/qpo-golden-v1-post-campaign (b3bb5ae5).
+# Do not re-score Stage 4. No main PR unless asked.
 
-less docs/superpowers/plans/2026-08-15-qpo-golden-v1-post-campaign-landmines.md
+git log --oneline 256c97a9..codex/qpo-golden-v1-post-campaign
 ```
