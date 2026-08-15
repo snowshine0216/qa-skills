@@ -1,3 +1,9 @@
+## [0.16.46.3] - 2026-08-15
+
+### Docs
+
+- **Stage 4 per-ticket recall breakdown.** Tracked covered/missed lists for BCVE-6124, BCFR-4963, and BCED-5432 reprint issued reconciliation receipts. Not a re-score.
+
 ## [0.16.46.2] - 2026-08-15
 
 ### Added

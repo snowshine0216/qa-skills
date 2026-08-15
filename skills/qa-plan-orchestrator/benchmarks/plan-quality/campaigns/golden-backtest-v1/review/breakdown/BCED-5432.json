@@ -1,0 +1,37 @@
+{
+  "case_id": "BCED-5432",
+  "measured": [
+    {
+      "trial": 1,
+      "attempt": 2
+    },
+    {
+      "trial": 2,
+      "attempt": 1
+    },
+    {
+      "trial": 3,
+      "attempt": 1
+    }
+  ],
+  "golden_recall": {
+    "covered": 292,
+    "eligible": 496,
+    "ratio": 0.5887096774193549
+  },
+  "p0_recall": {
+    "covered": 0,
+    "eligible": 0,
+    "ratio": 0.0
+  },
+  "p1_recall": {
+    "covered": 119,
+    "eligible": 158,
+    "ratio": 0.7531645569620253
+  },
+  "post_cutoff_defect_recall": {
+    "covered": 3,
+    "eligible": 39,
+    "ratio": 0.07692307692307693
+  }
+}
