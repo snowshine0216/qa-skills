@@ -257,4 +257,19 @@ describe('runSpawnPhase — Phase 5a review return dispatches the next round', (
       task: expect.any(Object),
     })
   })
+
+  it('fails closed if the next 5a round returns without a spawn signal', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5A-REVIEW-RETURN-NO-SPAWN'
+    runDir = buildFixture(featureId, { current_phase: 'phase_5a_review_refactor' })
+
+    const { Phase5aReviewReturn } = await import('../../lib/postValidate/phase5aCompletionPolicy.mjs')
+    const { runPostValidation } = await import('../../lib/postValidate/runPostValidation.mjs')
+    const reviewModule = await import('../../lib/reviewLoop/runReviewRefactorRound.mjs')
+    vi.mocked(runPostValidation).mockRejectedValueOnce(new Phase5aReviewReturn())
+    vi.spyOn(reviewModule, 'runReviewRefactorRound').mockResolvedValue(undefined)
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5a')).rejects.toThrow(
+      /expected SPAWN_MANIFEST for the next review round/,
+    )
+  })
 })
