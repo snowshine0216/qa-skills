@@ -36,7 +36,7 @@ import {
 import { listContextAuditRequirements } from '../reviewContracts/foundationalEvidenceInputs.mjs'
 import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
 import { isLegacyBoundaryReplay, shouldCertifyPhase5a } from '../reviewLoop/legacyBoundaryReplayPolicy.mjs'
-import { decidePhase5aCompletion } from './phase5aCompletionPolicy.mjs'
+import { decidePhase5aCompletion, Phase5aReviewReturn } from './phase5aCompletionPolicy.mjs'
 
 export function logBypassEntries(run, phaseId, reviewDeltaContent) {
   if (!run || typeof run !== 'object') return
@@ -128,14 +128,8 @@ async function finalizePhase5aSuccess({ featureId, runDir, state, afterPath, rev
   if (completion.announceComplete) {
     console.log('PHASE_5A_COMPLETE')
   }
-  if (completion.haltReason) {
-    throw new Error(formatStructuredHalt({
-      phaseId: 'phase5a',
-      reason: completion.haltReason,
-      expectedInput: afterPath,
-      expectedOutput: `${afterPath} remains the current Phase 5a draft; do not enter phase5b`,
-      nextAction: 'Review still returned phase5a. Run with --resume to dispatch the next phase5a review round.',
-    }))
+  if (completion.dispatchNextRound) {
+    throw new Phase5aReviewReturn()
   }
 }
 

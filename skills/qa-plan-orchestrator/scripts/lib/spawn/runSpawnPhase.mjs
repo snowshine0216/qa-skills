@@ -11,6 +11,7 @@ import { runReviewRefactorRound } from '../reviewLoop/runReviewRefactorRound.mjs
 import { writeRoundFeedbackArtifact } from '../postValidate/validationRunner.mjs'
 import { archiveFailedRoundOutputs } from '../postValidate/roundArchival.mjs'
 import { runPostValidation } from '../postValidate/runPostValidation.mjs'
+import { Phase5aReviewReturn } from '../postValidate/phase5aCompletionPolicy.mjs'
 import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from '../postValidate/postValidatePhase3.mjs'
 import { findLatestPhaseDraftPath, resolvePreviousDraftPath, seedOutputDraftCopy } from '../draftPaths/draftPathResolver.mjs'
 import { emitGestureLintArtifact } from './gestureLintArtifact.mjs'
@@ -162,8 +163,13 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
   const entry = await prepareSpawnPhaseEntry(featureId, runDir, phaseId)
   if (entry.done) return
   const phaseDurationMs = await dispatchSpawnPhase(featureId, runDir, phaseId, entry)
-  // Post-validation (replaces --post callback in source)
-  await runPostValidation(featureId, runDir, phaseId, phaseDurationMs)
+  try {
+    await runPostValidation(featureId, runDir, phaseId, phaseDurationMs)
+  } catch (error) {
+    if (!(error instanceof Phase5aReviewReturn)) throw error
+    const { task } = await loadState(featureId, runDir)
+    await runReviewRefactorRound({ phaseId: 'phase5a', featureId, runDir, task })
+  }
 }
 
 // Cached 4a/4c spawn errors used to skip archive + attempt + feedback, so

@@ -25,6 +25,11 @@ vi.mock('../../lib/spawnAgents.mjs', async (importOriginal) => {
   return { ...actual }
 })
 
+vi.mock('../../lib/reviewLoop/runReviewRefactorRound.mjs', async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual }
+})
+
 vi.mock('../../lib/postValidate/runPostValidation.mjs', () => ({ runPostValidation: vi.fn().mockResolvedValue(undefined) }))
 
 async function withEnvOverride(overrides, fn) {
@@ -219,5 +224,37 @@ describe('runSpawnPhase — repairPoisonedCacheOnError leaves a FRESH (non-cache
     // inside the (skipped) repair block.
     const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(taskAfter.phase4c_attempts).toBe(1)
+  })
+})
+
+describe('runSpawnPhase — Phase 5a review return dispatches the next round', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    vi.restoreAllMocks()
+  })
+
+  it('propagates OrchestratorSpawnSignal from the next 5a review round', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5A-REVIEW-RETURN'
+    runDir = buildFixture(featureId, { current_phase: 'phase_5a_review_refactor' })
+
+    const { Phase5aReviewReturn } = await import('../../lib/postValidate/phase5aCompletionPolicy.mjs')
+    const { runPostValidation } = await import('../../lib/postValidate/runPostValidation.mjs')
+    const { OrchestratorSpawnSignal } = await import('../../lib/spawnAgents.mjs')
+    const reviewModule = await import('../../lib/reviewLoop/runReviewRefactorRound.mjs')
+    const spawnSignal = new OrchestratorSpawnSignal('/tmp/phase5a-r2.json')
+    vi.mocked(runPostValidation).mockRejectedValueOnce(new Phase5aReviewReturn())
+    const reviewSpy = vi.spyOn(reviewModule, 'runReviewRefactorRound')
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(spawnSignal)
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5a')).rejects.toBe(spawnSignal)
+    expect(reviewSpy).toHaveBeenCalled()
+    expect(reviewSpy).toHaveBeenLastCalledWith({
+      phaseId: 'phase5a',
+      featureId,
+      runDir,
+      task: expect.any(Object),
+    })
   })
 })

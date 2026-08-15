@@ -567,7 +567,7 @@ describe('postValidatePhase5a — return phase5a stays in 5a', () => {
     expect(shouldCertifyPhase5a({}, { action: 'advance' })).toBe(true)
   })
 
-  it('finalizePhase5aSuccess gates PHASE_5A_COMPLETE and halts after saveState', () => {
+  it('finalizePhase5aSuccess gates PHASE_5A_COMPLETE and dispatches after saveState', () => {
     const { source, finalize } = readFinalizePhase5aSuccessSource()
     expect(source).toContain("from './phase5aCompletionPolicy.mjs'")
     expect(finalize).toContain('decidePhase5aCompletion')
@@ -575,9 +575,10 @@ describe('postValidatePhase5a — return phase5a stays in 5a', () => {
     expect(finalize.indexOf('await saveState')).toBeLessThan(finalize.indexOf('decidePhase5aCompletion'))
     expect(finalize).toMatch(/if \(completion\.announceComplete\)/)
     expect(finalize).toContain("console.log('PHASE_5A_COMPLETE')")
-    expect(finalize).toContain('completion.haltReason')
-    expect(finalize).toContain('formatStructuredHalt')
-    expect(finalize).toContain('--resume')
+    expect(finalize).toContain('completion.dispatchNextRound')
+    expect(finalize).toContain('Phase5aReviewReturn')
+    expect(finalize).not.toContain('formatStructuredHalt')
+    expect(finalize).not.toContain('completion.haltReason')
     expect(finalize).not.toMatch(/completeRefactorRepair\([\s\S]*?\)\s*\n\s*console\.log\('PHASE_5A_COMPLETE'\)\s*\n\}/)
   })
 })
