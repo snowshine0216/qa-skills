@@ -194,8 +194,10 @@ describe('Phase 7 wiki resume', () => {
       expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
 
       const compiled = compiledResult(knowledgeRoot)
+      const pending = pendingResult(runDir)
+      writeFileSync(pending.llmOutputFile, ARTICLE)
       injectKnowledge.mockImplementation(async (_source, _key, _runDir, opts) => {
-        expect(opts.llmOutputFile).toBe(pendingResult(runDir).llmOutputFile)
+        expect(opts.llmOutputFile).toBe(pending.llmOutputFile)
         return compiled
       })
       notifyFeishu.mockClear()
@@ -250,6 +252,7 @@ describe('Phase 7 wiki resume', () => {
     const runDir = seedRunDir()
     const finalizedAt = '2026-08-12T07:18:04.000Z'
     const pending = pendingResult(runDir)
+    writeFileSync(pending.llmOutputFile, ARTICLE)
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({
       ...readRun(runDir),
       finalized_at: finalizedAt,

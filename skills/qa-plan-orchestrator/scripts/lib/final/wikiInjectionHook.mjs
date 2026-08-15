@@ -10,8 +10,10 @@ import { relayOrThrowPending, relayPendingWikiCompile } from './wikiCompileRelay
 import {
   assignWikiGeneration,
   confineRunRelativePath,
+  isPendingWikiResume,
   isTerminalWikiStatus,
   migrateLegacyWikiGeneration,
+  pendingWikiCompileCoords,
   resolveWikiLlmOutputFile,
   sanitizePersistedError,
 } from './wikiGenerationState.mjs'
@@ -79,13 +81,29 @@ async function markWikiPending(state, result, runDir) {
     llm_output_path: confineRunRelativePath(runDir, result.llmOutputFile),
     now: new Date().toISOString(),
   })
-  if (!state.run.wiki_generation.llm_output_path && result.llmOutputFile) {
+  if (result.llmOutputFile) {
     state.run.wiki_pending_llm_output_file = result.llmOutputFile
   }
-  if (!state.run.wiki_generation.manifest_path && result.manifestPath) {
+  if (result.manifestPath) {
     state.run.wiki_pending_manifest_path = result.manifestPath
   }
   await persistWikiState(state)
+}
+
+async function relayPendingWikiIfReady(state, runDir, phaseId) {
+  if (!state?.run || !isPendingWikiResume(state.run)) return
+  const { manifestPath, outputFile } = pendingWikiCompileCoords(state.run, runDir)
+  if (!manifestPath || !outputFile) return
+  if (!await fileExists(outputFile)) {
+    await relayOrThrowPending({ manifestPath, outputFile, runDir, phaseId })
+    return
+  }
+  try {
+    await relayPendingWikiCompile({ manifestPath, outputFile, runDir, phaseId })
+  } catch (error) {
+    if (error instanceof OrchestratorSpawnSignal) throw error
+    if (!String(error?.message ?? '').includes('exactly one named qa-wiki-compiler')) throw error
+  }
 }
 
 /**
@@ -143,19 +161,7 @@ export async function runWikiInjectionHook({ featureId, runDir, state, phaseId =
     if (isTerminalWikiStatus(state.run.wiki_generation.status)) return
   }
   try {
-    if (state?.run?.wiki_pending_manifest_path && state?.run?.wiki_pending_llm_output_file) {
-      try {
-        await relayPendingWikiCompile({
-          manifestPath: state.run.wiki_pending_manifest_path,
-          outputFile: state.run.wiki_pending_llm_output_file,
-          runDir,
-          phaseId,
-        })
-      } catch (error) {
-        if (error instanceof OrchestratorSpawnSignal) throw error
-        if (!String(error?.message ?? '').includes('exactly one named qa-wiki-compiler')) throw error
-      }
-    }
+    await relayPendingWikiIfReady(state, runDir, phaseId)
     const { injectKnowledge } = await import('../../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mjs')
     const opts = {
       sourceRunDir: runDir,

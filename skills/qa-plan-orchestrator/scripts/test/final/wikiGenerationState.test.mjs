@@ -7,7 +7,9 @@ import {
   isTerminalWikiStatus,
   mapLegacyWikiFields,
   migrateLegacyWikiGeneration,
+  pendingWikiCompileCoords,
   resolveWikiLlmOutputFile,
+  resolveWikiManifestPath,
   sanitizePersistedError,
 } from '../../lib/final/wikiGenerationState.mjs'
 
@@ -139,6 +141,45 @@ describe('legacy pending-field migration', () => {
       wiki_pending_llm_output_file: null,
       wiki_pending_manifest_path: null,
       wiki_compiled_article_path: 'operational/library-sql-view.md',
+    })
+  })
+})
+
+describe('pending wiki compile coords', () => {
+  it('resolves confined-only pending paths as absolute joins under runDir', () => {
+    const run = {
+      wiki_generation: {
+        status: 'pending',
+        ...pendingPaths,
+      },
+    }
+    expect(resolveWikiManifestPath(run, runDir)).toBe(join(runDir, pendingPaths.manifest_path))
+    expect(resolveWikiLlmOutputFile(run, runDir)).toBe(join(runDir, pendingPaths.llm_output_path))
+    expect(pendingWikiCompileCoords(run, runDir)).toEqual({
+      manifestPath: join(runDir, pendingPaths.manifest_path),
+      outputFile: join(runDir, pendingPaths.llm_output_path),
+    })
+  })
+
+  it('falls back to legacy wiki_pending_* when confined paths are absent', () => {
+    const run = {
+      wiki_pending_manifest_path: join(runDir, 'legacy-manifest.json'),
+      wiki_pending_llm_output_file: join(runDir, 'legacy-llm.md'),
+    }
+    expect(resolveWikiManifestPath(run, runDir)).toBe(run.wiki_pending_manifest_path)
+    expect(resolveWikiLlmOutputFile(run, runDir)).toBe(run.wiki_pending_llm_output_file)
+    expect(pendingWikiCompileCoords(run, runDir)).toEqual({
+      manifestPath: run.wiki_pending_manifest_path,
+      outputFile: run.wiki_pending_llm_output_file,
+    })
+  })
+
+  it('returns null coords when run is missing', () => {
+    expect(resolveWikiManifestPath(undefined, runDir)).toBeNull()
+    expect(resolveWikiLlmOutputFile(undefined, runDir)).toBeNull()
+    expect(pendingWikiCompileCoords(null, runDir)).toEqual({
+      manifestPath: null,
+      outputFile: null,
     })
   })
 })

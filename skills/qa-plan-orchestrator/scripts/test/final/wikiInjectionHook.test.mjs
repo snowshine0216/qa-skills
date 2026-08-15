@@ -247,6 +247,130 @@ describe('runWikiInjectionHook', () => {
     }
   })
 
+  it('persists confined pending paths and absolute wiki_pending_* together', async () => {
+    const runDir = newRunDir()
+    const rawDir = join(runDir, '.staging', 'wiki', 'qa-plan-orchestrator', 'BCIN-1')
+    mkdirSync(rawDir, { recursive: true })
+    const outputFile = join(rawDir, 'llm_compile_output.md')
+    const legacyManifestPath = join(rawDir, 'spawn_manifest_compile.json')
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+    writeLegacyCompileManifest(legacyManifestPath, outputFile)
+    const state = {
+      ...buildState(),
+      taskPath: join(runDir, 'task.json'),
+      runPath: join(runDir, 'run.json'),
+    }
+    try {
+      await expect(handleWikiInjectionResult(
+        { pending: true, manifestPath: legacyManifestPath, llmOutputFile: outputFile },
+        { state, featureId: 'BCIN-1', runDir, phaseId: 'phase7' },
+      )).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+
+      expect(state.run.wiki_generation.status).toBe('pending')
+      expect(state.run.wiki_generation.manifest_path).toBe(
+        '.staging/wiki/qa-plan-orchestrator/BCIN-1/spawn_manifest_compile.json',
+      )
+      expect(state.run.wiki_generation.llm_output_path).toBe(
+        '.staging/wiki/qa-plan-orchestrator/BCIN-1/llm_compile_output.md',
+      )
+      expect(state.run.wiki_pending_manifest_path).toBe(legacyManifestPath)
+      expect(state.run.wiki_pending_llm_output_file).toBe(outputFile)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('relays a confined-only pending resume without wiki_pending_* and does not stamp failed', async () => {
+    const runDir = newRunDir()
+    const rawDir = join(runDir, '.staging', 'wiki', 'qa-plan-orchestrator', 'BCIN-1')
+    mkdirSync(rawDir, { recursive: true })
+    const outputFile = join(rawDir, 'llm_compile_output.md')
+    const legacyManifestPath = join(rawDir, 'spawn_manifest_compile.json')
+    const canonicalManifestPath = join(runDir, '.orch-phase7-wiki-compile-manifest.json')
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+    writeLegacyCompileManifest(legacyManifestPath, outputFile)
+    const state = {
+      ...buildState(),
+      taskPath: join(runDir, 'task.json'),
+      runPath: join(runDir, 'run.json'),
+    }
+    try {
+      await expect(handleWikiInjectionResult(
+        { pending: true, manifestPath: legacyManifestPath, llmOutputFile: outputFile },
+        { state, featureId: 'BCIN-1', runDir, phaseId: 'phase7' },
+      )).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+
+      delete state.run.wiki_pending_manifest_path
+      delete state.run.wiki_pending_llm_output_file
+      expect(state.run.wiki_generation.status).toBe('pending')
+      expect(state.run.wiki_pending_manifest_path).toBeUndefined()
+      expect(state.run.wiki_pending_llm_output_file).toBeUndefined()
+
+      let resumeSignal
+      try {
+        await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
+      } catch (error) {
+        resumeSignal = error
+      }
+
+      expect(resumeSignal).toBeInstanceOf(OrchestratorSpawnSignal)
+      expect(resumeSignal.manifestPath).toBe(canonicalManifestPath)
+      expect(injectKnowledge).not.toHaveBeenCalled()
+      expect(state.run.wiki_generation.status).toBe('pending')
+      expect(state.run.wiki_generation.status).not.toBe('failed')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('closes then injects a confined-only pending resume when the output already exists', async () => {
+    const runDir = newRunDir()
+    const rawDir = join(runDir, '.staging', 'wiki', 'qa-plan-orchestrator', 'BCIN-1')
+    mkdirSync(rawDir, { recursive: true })
+    const outputFile = join(rawDir, 'llm_compile_output.md')
+    const legacyManifestPath = join(rawDir, 'spawn_manifest_compile.json')
+    const canonicalManifestPath = join(runDir, '.orch-phase7-wiki-compile-manifest.json')
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+    writeLegacyCompileManifest(legacyManifestPath, outputFile)
+    injectKnowledge.mockResolvedValue({ compiled: false, reason: 'no-files-collected' })
+    const state = {
+      ...buildState(),
+      taskPath: join(runDir, 'task.json'),
+      runPath: join(runDir, 'run.json'),
+    }
+    try {
+      await expect(handleWikiInjectionResult(
+        { pending: true, manifestPath: legacyManifestPath, llmOutputFile: outputFile },
+        { state, featureId: 'BCIN-1', runDir, phaseId: 'phase7' },
+      )).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+
+      writeFileSync(outputFile, '# Compiled wiki article\n')
+      delete state.run.wiki_pending_manifest_path
+      delete state.run.wiki_pending_llm_output_file
+
+      await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
+
+      expect(injectKnowledge).toHaveBeenCalledWith(
+        'qa-plan-orchestrator', 'BCIN-1', runDir,
+        {
+          sourceRunDir: runDir,
+          force: false,
+          rawDir: join(runDir, '.staging', 'wiki'),
+          llmOutputFile: outputFile,
+        },
+      )
+      expect(readTrace(runDir)).toContainEqual(expect.objectContaining({
+        kind: 'llm', lifecycle: 'completed', manifest_path: canonicalManifestPath,
+      }))
+      expect(state.run.wiki_generation.status).not.toBe('failed')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('does not persist compiled when compile returns no article bytes', async () => {
     const runDir = newRunDir()
     try {
