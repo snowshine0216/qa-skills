@@ -15,6 +15,11 @@
   into attempt `1`; retain the never-throws fallback only for non-critical trace
   reads, or move migration outside that helper.
 
+## Post-campaign landmine follow-ups (v0.16.46.2)
+
+- [ ] **Close wiki compiler on generation-state resume.** After `markWikiPending` confines paths, resume should still call `relayPendingWikiCompile` when only `wiki_generation` is set (not just legacy `wiki_pending_*`).
+- [ ] **Do not rewrite invalid compile manifests as SPAWN_MANIFEST.** `relayOrThrowPending` currently turns validation/I/O failures into `OrchestratorSpawnSignal`.
+
 ## Error dashboard wiki finalization follow-ups (v0.16.46.0)
 
 - [ ] **Close Phase 7 cost lifecycle on `runPhase.mjs` recovery.** BCIN-9122 wiki is compiled but the dashboard still shows Phase 7 `paused` (`cost+trace`) because recovery invoked `runPhase.mjs` directly and never wrote a cost `end`. Display prefers the cost fold when both channels exist.

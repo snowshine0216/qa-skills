@@ -1,3 +1,21 @@
+## [0.16.46.2] - 2026-08-15
+
+### Added
+
+- **Unified golden-backtest-v1 rematerialize.** BCED supplemental research now has its own `source_path` so exact evaluation can key mappings one-to-one. Lock digest `189f6d36…` / tree `a23c9310…`; `qpo_commit` unchanged.
+
+### Changed
+
+- **Campaign dirty check.** Tracked `parity-map/<KEY>.json` porcelain is ignored the same way as `knowledge/`, so Phase 7 persist no longer blocks resume.
+- **Campaign `SAFE_ENV`.** `FQPO_FEATURE_TYPE` is forwarded; `FQPO_CONFIRM_COLLAPSE` stays stripped.
+
+### Fixed
+
+- **Phase 5a `return phase5a`.** A green self-loop no longer prints `PHASE_5A_COMPLETE` or walks into 5b without a certificate.
+- **Design-vocab placement.** Tokens go on indent-4 subcategory headings, never on `* <P?>` titles.
+- **Phase 6 risk transitions.** The task text requires each claimed `transitions[]` string verbatim.
+- **Wiki merge with main.** Canonical compile relay is kept beside the generation-state machine; unexpected resume relay faults fail closed.
+
 ## [0.16.46.1] - 2026-08-14
 
 ### Added
