@@ -98,8 +98,11 @@ describe('handleWikiInjectionResult — the skip branch', () => {
   })
 
   it('records the compiled branch as terminal hook evidence', async () => {
+    const articlePath = join(runDir, 'operational', 'x.md')
+    mkdirSync(join(runDir, 'operational'), { recursive: true })
+    writeFileSync(articlePath, '# Compiled article\n')
     await handleWikiInjectionResult(
-      { compiled: true, articlePath: 'operational/x.md' },
+      { compiled: true, articlePath },
       { featureId: 'BCIN-8194', runDir },
     )
 

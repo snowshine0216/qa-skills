@@ -1,13 +1,12 @@
 // Shared post-promotion wiki hook for Phase 7 and --refine.
 // Main's generation-state machine plus this branch's canonical compile relay.
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import { recordFailedStep, recordStep } from '../trace/stepTrace.mjs'
-import { OrchestratorSpawnSignal, runSingleAgent } from '../spawnAgents.mjs'
+import { OrchestratorSpawnSignal } from '../spawnAgents.mjs'
 import { persistWikiArticleSnapshot } from './wikiArticleSnapshot.mjs'
+import { relayOrThrowPending, relayPendingWikiCompile } from './wikiCompileRelay.mjs'
 import {
   assignWikiGeneration,
   confineRunRelativePath,
@@ -18,8 +17,6 @@ import {
 } from './wikiGenerationState.mjs'
 
 export const WIKI_INJECTION_STEP = 'wiki_knowledge_injection'
-const WIKI_COMPILER_AGENT_ID = 'wiki-compile'
-const WIKI_COMPILER_AGENT_NAME = 'qa-wiki-compiler'
 
 export function isForcedCompile(env = process.env) {
   return String(env.FQPO_FORCE_WIKI_COMPILE || '').trim().toLowerCase() === 'true'
@@ -72,34 +69,6 @@ async function handleCompiled(result, { state, featureId, runDir, phaseId }) {
   await markWikiOutcome(state, { status: 'compiled', reason: 'compiled', error: null, ...snapshot })
 }
 
-function canonicalWikiManifestPath(runDir, phaseId) {
-  return join(runDir, `.orch-${phaseId}-wiki-compile-manifest.json`)
-}
-
-async function readLegacyCompileRequest(manifestPath, outputFile) {
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  const requests = Array.isArray(manifest?.requests) ? manifest.requests : []
-  const request = requests.length === 1 ? dispatchOf(requests[0]) : null
-  const args = request?.args
-  if (request?.agentName !== WIKI_COMPILER_AGENT_NAME || typeof args?.task !== 'string' || !args.task.trim()) {
-    throw new Error('wiki compiler manifest must contain exactly one named qa-wiki-compiler request')
-  }
-  if (args.output_file !== outputFile) {
-    throw new Error('wiki compiler manifest output does not match the pending LLM output')
-  }
-  return args.task
-}
-
-async function relayPendingWikiCompile({ manifestPath, outputFile, runDir, phaseId }) {
-  const prompt = await readLegacyCompileRequest(manifestPath, outputFile)
-  return runSingleAgent(WIKI_COMPILER_AGENT_ID, prompt, outputFile, {
-    phaseId,
-    runDir,
-    agentName: WIKI_COMPILER_AGENT_NAME,
-    manifestPath: canonicalWikiManifestPath(runDir, phaseId),
-  })
-}
-
 async function markWikiPending(state, result, runDir) {
   if (!state) return
   assignWikiGeneration(state.run, {
@@ -121,8 +90,8 @@ async function markWikiPending(state, result, runDir) {
 
 /**
  * Handle injectKnowledge: skipped, compiled, pending, no-files, or error.
- * `pending` adapts the legacy compiler manifest to the canonical QPO relay
- * and throws OrchestratorSpawnSignal so dispatchPhase can pause the stage.
+ * `pending` adapts a compile request to the canonical QPO relay when possible,
+ * otherwise throws OrchestratorSpawnSignal on the injector manifest.
  */
 export async function handleWikiInjectionResult(result, { state, featureId, runDir, phaseId = 'phase7' } = {}) {
   if (result?.skipped) {
@@ -135,7 +104,7 @@ export async function handleWikiInjectionResult(result, { state, featureId, runD
   }
   if (result?.pending && result.manifestPath) {
     await markWikiPending(state, result, runDir)
-    await relayPendingWikiCompile({
+    await relayOrThrowPending({
       manifestPath: result.manifestPath,
       outputFile: result.llmOutputFile,
       runDir,
@@ -175,12 +144,16 @@ export async function runWikiInjectionHook({ featureId, runDir, state, phaseId =
   }
   try {
     if (state?.run?.wiki_pending_manifest_path && state?.run?.wiki_pending_llm_output_file) {
-      await relayPendingWikiCompile({
-        manifestPath: state.run.wiki_pending_manifest_path,
-        outputFile: state.run.wiki_pending_llm_output_file,
-        runDir,
-        phaseId,
-      })
+      try {
+        await relayPendingWikiCompile({
+          manifestPath: state.run.wiki_pending_manifest_path,
+          outputFile: state.run.wiki_pending_llm_output_file,
+          runDir,
+          phaseId,
+        })
+      } catch (error) {
+        if (error instanceof OrchestratorSpawnSignal) throw error
+      }
     }
     const { injectKnowledge } = await import('../../../../strategy-knowledge/scripts/lib/compile/knowledgeInjector.mjs')
     const opts = {

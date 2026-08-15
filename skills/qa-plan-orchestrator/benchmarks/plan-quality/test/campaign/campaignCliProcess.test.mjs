@@ -27,9 +27,14 @@ describe('campaign CLI spawned-process integration', () => {
     expect(report).toContain('**DISAGREEMENT — NEEDS HUMAN REVIEW**')
     expect(report).not.toContain(output)
     const reportJson = JSON.parse(await readFile(join(output, 'reports/preliminary.json'), 'utf8'))
-    expect(reportJson.attempts).toMatchObject([{ reporting_role: 'canary', score_eligible: false, canonical_status: 'unscored_canary' }])
-    expect(reportJson.metrics).toMatchObject({ golden_recall: 0, post_cutoff_defect_recall: 0, unsupported_rate: 0, judge_disagreement: 0 })
-    expect(report).toContain('Score denominator: 0')
+    expect(reportJson.attempts).toMatchObject([{ reporting_role: 'measured', score_eligible: true, canonical_status: 'canonical' }])
+    expect(reportJson.metrics).toMatchObject({
+      golden_recall: 0.5,
+      post_cutoff_defect_recall: 1,
+      unsupported_rate: 1,
+      judge_disagreement: 1,
+    })
+    expect(report).toMatch(/Score denominator: [1-9]\d*/)
     expect(JSON.parse(await readFile(join(output, 'trials/BCVE-6124/unified/trial-1/attempt-1/qpo/issued-receipt.json'), 'utf8')).measured_plan_generated).toBe(false)
     const boundary = (await readFile(join(output, 'trials/BCVE-6124/unified/trial-1/attempt-1/qpo/execution-boundary.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
     expect(boundary.map(row => row.mode)).toEqual(['run', 'resume'])

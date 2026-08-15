@@ -90,8 +90,9 @@ describe('campaign capture worker', () => {
 
     const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane: 'unified', family: 'figma' })
 
-    expect(request.openclaw.args.source_contract.figma.not_applicable_reason).toBe(reason)
-    expect(request.openclaw.args.task).toContain(JSON.stringify(reason))
+    const envelope = request.dispatch ?? request.openclaw
+    expect(envelope.args.source_contract.figma.not_applicable_reason).toBe(reason)
+    expect(envelope.args.task).toContain(JSON.stringify(reason))
   })
 
   it('derives the full capture contract from the pinned Git blob, not mutable worktree bytes', async () => {

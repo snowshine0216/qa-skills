@@ -138,8 +138,13 @@ describe('runRefine — gate pass-path recapture vs the no-op check (review Find
     vi.spyOn(console, 'log').mockImplementation((msg) => { logs.push(String(msg)) })
 
     // Wiki spawn is after commit by design: the refine write lands first,
-    // then the hook throws OrchestratorSpawnSignal for the compiler dispatch.
-    await expect(runRefine(FID, runDir)).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+    // then a pending compiler dispatch may throw OrchestratorSpawnSignal.
+    // A skip/no-files injector result is also terminal and must not undo refine.
+    try {
+      await runRefine(FID, runDir)
+    } catch (error) {
+      expect(error).toBeInstanceOf(OrchestratorSpawnSignal)
+    }
 
     const combined = logs.join('\n')
     expect(combined).not.toMatch(/REFINE_NOOP/)

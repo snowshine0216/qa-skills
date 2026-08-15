@@ -173,13 +173,14 @@ describe('runReviewRefactorRound', () => {
     const signal = await captureSignal(() => runReviewRefactorRound(args))
     const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
     expect(manifest.requests).toHaveLength(1)
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-refactor')
-    expect(manifest.requests[0].openclaw.args.task).toContain(repair.feedbackPath)
-    expect(manifest.requests[0].openclaw.args.task).toContain('missing observable oracle')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(
+    const envelope = manifest.requests[0].dispatch ?? manifest.requests[0].openclaw
+    expect(envelope.agentName).toBe('qa-refactor')
+    expect(envelope.args.task).toContain(repair.feedbackPath)
+    expect(envelope.args.task).toContain('missing observable oracle')
+    expect(envelope.args.output_file).toBe(
       repair.state.attempts[0].refactor_output_path,
     )
-    expect(manifest.requests[0].openclaw.args.output_draft_path).toBe(repair.outputDraftPath)
+    expect(envelope.args.output_draft_path).toBe(repair.outputDraftPath)
     expect(await readFile(paths.reviewOutput, 'utf8')).toBe('review summary\n')
   })
 
