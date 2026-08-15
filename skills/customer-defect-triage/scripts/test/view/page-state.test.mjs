@@ -236,6 +236,64 @@ describe('page assignment and journal state', () => {
     expect(live).toContain('No user has processed')
   })
 
+  it('renders the six-card metric strip with short labels and internal keys', () => {
+    const live = renderLive({
+      triage: {
+        totalCount: 25,
+        attentionCount: 5,
+        summaries: {
+          Escalated: { count: 4 },
+          'Unscheduled · AI proposed': { count: 1 },
+          'Unscheduled · Needs human review': { count: 2 },
+          'No progress ≥14 days': { count: 28 },
+        },
+        processingAggregate: {},
+        roster: [],
+        rows: [],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all' },
+    })
+    const section = live.match(/<section class="summaries"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? ''
+    const visible = section.replace(/<[^>]+>/g, ' ')
+    expect(visible.replace(/\s+/g, ' ')).toMatch(
+      /All tickets[\s\S]*Escalated[\s\S]*Needs AI or human schedule[\s\S]*AI proposed[\s\S]*Needs Human review[\s\S]*No progress ≥14 days/,
+    )
+    expect([...section.matchAll(/<h2>([\s\S]*?)<\/h2>/g)].map(([, inner]) =>
+      inner.replace(/<[^>]+>/g, '').trim())).toEqual([
+      'All tickets',
+      'Escalated',
+      'Needs AI or human schedule',
+      'AI proposed',
+      'Needs Human review',
+      'No progress ≥14 days',
+    ])
+    expect(section).not.toMatch(/>(Unscheduled · AI proposed|Unscheduled · Needs human review)</)
+    expect(visible).not.toContain('Unscheduled · AI proposed')
+    expect(visible).not.toContain('Unscheduled · Needs human review')
+    expect([...section.matchAll(/data-summary="([^"]+)"/g)].map(([, key]) => key)).toEqual([
+      'All tickets',
+      'Escalated',
+      'Needs AI or human schedule',
+      'Unscheduled · AI proposed',
+      'Unscheduled · Needs human review',
+      'No progress ≥14 days',
+    ])
+    expect([...section.matchAll(/<p class="count">([^<]*)<\/p>/g)].map(([, count]) => count))
+      .toEqual(['25', '4', '5', '1', '2', '28'])
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../static')
+    const desktop = readFileSync(resolve(root, 'components.css'), 'utf8')
+    const tracks = desktop.match(
+      /\.grid-header,\s*\.issue-row\s*\{[^}]*grid-template-columns:\s*([^;]+);/s,
+    )?.[1].trim().split(/\s+/)
+    expect(tracks).toHaveLength(8)
+    expect(desktop).toMatch(
+      /\.summaries\s*\{\s*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/,
+    )
+    const liveSource = readFileSync(resolve(root, 'render-live.mjs'), 'utf8')
+    expect(liveSource).not.toMatch(/from ['"][^'"]*scripts\//)
+  })
+
   it('splits attention rows into a scheduled section above the rest', () => {
     const live = renderLive({
       triage: {

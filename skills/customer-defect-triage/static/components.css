@@ -50,7 +50,7 @@
   margin: 0.75rem 0;
 }
 
-.summaries { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.summaries { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .metrics, .processing { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 .processing .hint { grid-column: 1 / -1; }

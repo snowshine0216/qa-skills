@@ -287,6 +287,41 @@ describe('buildTriageViewModel', () => {
     expect(filtered.rows).toHaveLength(1)
   })
 
+  it('exposes attentionCount without stuffing it into the four summaries', () => {
+    const view = model([botOnlyRow(), humanLookedRow(), escalatedRow()])
+    expect(view.attentionCount).toBe(1)
+    expect(Object.keys(view.summaries)).toEqual([...SUMMARY_KEYS])
+    expect(Object.keys(view.summaries)).not.toContain('All tickets')
+    expect(Object.keys(view.summaries)).not.toContain('Needs AI or human schedule')
+    expect(view.metricStrip.map((card) => card.label)).toEqual([
+      'All tickets',
+      'Escalated',
+      'Needs AI or human schedule',
+      'AI proposed',
+      'Needs Human review',
+      'No progress ≥14 days',
+    ])
+    expect(view.metricStrip.map((card) => card.key)).toEqual([
+      'All tickets',
+      'Escalated',
+      'Needs AI or human schedule',
+      'Unscheduled · AI proposed',
+      'Unscheduled · Needs human review',
+      'No progress ≥14 days',
+    ])
+    expect(view.metricStrip.find((card) => card.key === 'Needs AI or human schedule').count).toBe(1)
+  })
+
+  it('does not change attentionCount when processing filters shrink visible rows', () => {
+    const rows = [botOnlyRow(), humanLookedRow(), escalatedRow()]
+    const view = model(rows)
+    const filtered = model(rows, { processing: 'processed' })
+    expect(view.attentionCount).toBe(1)
+    expect(filtered.attentionCount).toBe(view.attentionCount)
+    expect(filtered.totalCount).toBe(view.totalCount)
+    expect(filtered.rows.length).toBeLessThan(view.rows.length)
+  })
+
   it('projects ADF overlay fields as trimmed plain text', () => {
     const row = model([sourceRow({
       affectedCustomers: {

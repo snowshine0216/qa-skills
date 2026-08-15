@@ -82,6 +82,7 @@ and the user accepts the page.
 | Needs AI / human schedule | A ticket **needs attention** when it is not escalated, not moved out of scope, has no rostered QE `processedBy`, and no **human** comment (`classifyAuthor` === `human`; `Jira Integration` / `Gamma AI` / `Automation for Jira` do not count). Live triage renders these in a **separate section above** the rest of the table. Default sort: attention first, then newest `updated`. | Mix them in one table with only a badge | Low. |
 | Processing filter | New value `unseen` labeled **No user has processed** (needs attention). Existing `none` stays “No rostered QE comment.” | Reuse `none` | Low. |
 | Assign for unseen | `assignmentPolicyOf` **allows** Assign when `needsAttention` is true, even if Stage 1 `inTriage` is false. `BCFR-5960` Select QE enabled. Escalated / rostered-QE-processed / moved stay off. Already-human-triaged (`BCVE-9909`) stays off. | Enable Assign for every unscheduled row | High if we assign over an in-flight human thread. |
+| Top metric strip | Six cards, attention immediately after Escalated: **All tickets**, **Escalated**, **Needs AI or human schedule**, **AI proposed**, **Needs Human review**, **No progress ≥14 days**. Stage 3 reducer keys stay internal (`Unscheduled · AI proposed` / `Unscheduled · Needs human review`). Category filter values stay the internal strings. | Keep the long Unscheduled · labels and omit the attention count | Low. |
 
 ## Assumptions & open questions (required)
 

@@ -121,6 +121,30 @@ const filterOptions = (values, current) => ['', ...values].map((value) =>
 
 const emptyBoard = '<p class="empty">No rows match the current filters.</p>'
 
+const summaryHeading = (card) => card.key === 'No progress ≥14 days'
+  ? `<a href="/?view=no-progress" data-view-link="no-progress">${escape(card.label)}</a>`
+  : escape(card.label)
+
+const countOf = (summaries, key) => summaries?.[key]?.count ?? 0
+
+const fallbackStrip = (triage) => [
+  { key: 'All tickets', label: 'All tickets', count: triage.totalCount ?? 0 },
+  { key: 'Escalated', label: 'Escalated', count: countOf(triage.summaries, 'Escalated') },
+  { key: 'Needs AI or human schedule', label: 'Needs AI or human schedule', count: triage.attentionCount ?? 0 },
+  { key: 'Unscheduled · AI proposed', label: 'AI proposed', count: countOf(triage.summaries, 'Unscheduled · AI proposed') },
+  { key: 'Unscheduled · Needs human review', label: 'Needs Human review', count: countOf(triage.summaries, 'Unscheduled · Needs human review') },
+  { key: 'No progress ≥14 days', label: 'No progress ≥14 days', count: countOf(triage.summaries, 'No progress ≥14 days') },
+]
+
+const cardsOf = (triage) => triage.metricStrip ?? fallbackStrip(triage)
+
+const renderMetricStrip = (triage) => cardsOf(triage).map((card) => `
+    <article data-summary="${escape(card.key)}">
+      <h2>${summaryHeading(card)}</h2>
+      <p class="count">${escape(card.count)}</p>
+    </article>
+  `).join('')
+
 const renderRows = (rows, roster, operator, drafts) =>
   (rows ?? []).map((row) => renderRow(row, roster, operator, drafts?.[row.issueKey])).join('')
 
@@ -136,18 +160,7 @@ const renderBoard = (triage, operator, drafts) => {
 
 export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
   <section class="summaries" aria-label="Active triage summaries">
-    <article data-summary="All tickets">
-      <h2>All tickets</h2>
-      <p class="count">${escape(triage.totalCount ?? 0)}</p>
-    </article>
-    ${Object.entries(triage.summaries ?? {}).map(([label, item]) => `
-      <article data-summary="${escape(label)}">
-        <h2>${label === 'No progress ≥14 days'
-    ? `<a href="/?view=no-progress" data-view-link="no-progress">${escape(label)}</a>`
-    : escape(label)}</h2>
-        <p class="count">${escape(item.count)}</p>
-      </article>
-    `).join('')}
+    ${renderMetricStrip(triage)}
   </section>
   <section class="processing" aria-label="Processing aggregate">
     <p data-processing="processed">Processed by QE <span>${escape(triage.processingAggregate?.processed ?? 0)}</span></p>

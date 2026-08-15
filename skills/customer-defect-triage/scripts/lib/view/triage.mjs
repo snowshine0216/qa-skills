@@ -1,5 +1,7 @@
 import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
+import { needsAttention } from './attention.mjs'
 import { LIVE_VIEW, NO_PROGRESS, SUMMARY_KEYS, TITLE } from './constants.mjs'
+import { metricStripOf } from './metricStrip.mjs'
 import { processingAggregate } from './processed.mjs'
 import { filterRows, sortRows } from './query.mjs'
 import { buildTriageRow } from './row.mjs'
@@ -36,12 +38,16 @@ export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
       issueKeys: Object.freeze(stale.map((row) => row.issueKey)),
     }),
   }
+  const totalCount = rows.length
+  const attentionCount = rows.filter((row) => needsAttention(row)).length
   return Object.freeze({
     title: TITLE,
     view: isNoProgressView(filters) ? NO_PROGRESS : LIVE_VIEW,
     freshness: projection?.health?.freshness ?? projection?.freshness ?? null,
     revision: projection?.revision ?? projection?.health?.revision ?? null,
-    totalCount: rows.length,
+    totalCount,
+    attentionCount,
+    metricStrip: metricStripOf({ totalCount, attentionCount, summaries }),
     summaries,
     processingAggregate: processingAggregate(rows),
     filters: Object.freeze({ ...filters }),
