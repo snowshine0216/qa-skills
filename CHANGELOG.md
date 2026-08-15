@@ -11,10 +11,11 @@
 
 ### Fixed
 
-- **Phase 5a `return phase5a`.** A green self-loop no longer prints `PHASE_5A_COMPLETE` or walks into 5b without a certificate.
+- **Phase 5a `return phase5a`.** A green self-loop no longer prints `PHASE_5A_COMPLETE` or walks into 5b without a certificate. The same process now dispatches r2 through `SPAWN_MANIFEST`; if that dispatch returns without a spawn, the run fails closed instead of completing into 5b.
 - **Design-vocab placement.** Tokens go on indent-4 subcategory headings, never on `* <P?>` titles.
 - **Phase 6 risk transitions.** The task text requires each claimed `transitions[]` string verbatim.
 - **Wiki merge with main.** Canonical compile relay is kept beside the generation-state machine; unexpected resume relay faults fail closed.
+- **Confined wiki pending resume.** `wiki_generation` pending coords are enough to re-relay compile. Missing compiler output re-emits `SPAWN_MANIFEST`; existing output closes the call and injects.
 
 ## [0.16.46.1] - 2026-08-14
 
