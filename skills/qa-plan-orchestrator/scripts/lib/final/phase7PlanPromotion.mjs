@@ -42,15 +42,7 @@ export async function selectPromotionSource(runDir, task = null) {
 // bytes BEFORE any disk mutation so the Task-6 refusal rules (and the
 // sidecar's plan_sha256) see exactly what will land on disk.
 async function assembleFinalPlanContent({ featureId, runDir, state, pendingReview, sourcePath }) {
-  // Set finalized_at before building the header so it renders correctly
-  state.run.finalized_at = new Date().toISOString()
-  // The second provenance stamp. VERSION moves several times a day and
-  // non-monotonically, so a run that started at 08:46 and finalized at 13:23
-  // (BCIN-8194) may have run under three different versions; recording both
-  // ends plus a version_drifted tag says so instead of picking one.
-  const { resolveMainRepoRoot } = await import('../../../../../lib/run-trace/paths.mjs')
-  const { stampFinalizeProvenance } = await import('../../../../../lib/run-trace/stampProvenance.mjs')
-  stampFinalizeProvenance(state.run, { mainRoot: resolveMainRepoRoot() })
+  if (!state.run.plan_generated_at) state.run.plan_generated_at = new Date().toISOString()
   const { buildFinalPlanHeader } = await import('./finalPlanHeader.mjs')
   const jiraIssueArtifactPath = join(runDir, 'context', `jira_issue_${featureId}.md`)
   const jiraIssueArtifactBody = (await fileExists(jiraIssueArtifactPath))
@@ -105,16 +97,21 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
     console.log(`PHASE_7_COMPLETE_EXECUTION_CONTRACT: ${sidecarPath}`)
   }
 
-  // The `latest` pointer moves HERE and nowhere else: only after the final plan
-  // is on disk. That is what lets read consumers (publish.sh, qa-summary) treat
-  // it as a stable path — it can never name a half-written run. It is also
-  // deliberately off the correctness path: pointLatestAtRun writes nothing for
-  // an FQPO_RUN_DIR override or a pre-migration flat directory.
-  const { pointLatestAtRun } = await import('../../../../../lib/run-trace/stampProvenance.mjs')
-  const pointed = pointLatestAtRun(runDir)
-  if (pointed) console.log(`PHASE_7_LATEST_POINTER: ${pointed.feature}/latest -> ${pointed.runId}`)
-
   return { sourcePath, finalPath, archiveTimestamp }
+}
+
+// Finalize provenance and `latest` move only after wiki is terminal. A pending
+// compile must not look finished to --resume or to publish.sh.
+export async function completePhase7Finalization({ runDir, state }) {
+  if (!state.run.finalized_at) {
+    state.run.finalized_at = new Date().toISOString()
+    const { resolveMainRepoRoot } = await import('../../../../../lib/run-trace/paths.mjs')
+    const { stampFinalizeProvenance, pointLatestAtRun } = await import('../../../../../lib/run-trace/stampProvenance.mjs')
+    stampFinalizeProvenance(state.run, { mainRoot: resolveMainRepoRoot() })
+    const pointed = pointLatestAtRun(runDir)
+    if (pointed) console.log(`PHASE_7_LATEST_POINTER: ${pointed.feature}/latest -> ${pointed.runId}`)
+  }
+  state.task.overall_status = 'completed'
 }
 
 // Writes the finalization record, the final plan summary, the objects manifest,

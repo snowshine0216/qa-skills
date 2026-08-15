@@ -1,0 +1,148 @@
+.source-rail {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 50%;
+  display: flex;
+  width: var(--stage-width);
+  min-height: 3.1rem;
+  align-items: center;
+  gap: clamp(0.7rem, 1.5vw, 1.5rem);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--quiet-paper);
+  transform: translateX(-50%);
+  font-family: "Source Code Pro", monospace;
+  font-size: clamp(0.58rem, 0.52rem + 0.13vw, 0.7rem);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.source-rail__label {
+  margin-right: auto;
+  color: var(--graphite);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.source-rail__label::before {
+  margin-right: 0.55rem;
+  color: var(--signal-orange);
+  content: "●";
+}
+
+.source-rail a { color: var(--ink); text-decoration: none; }
+.source-rail a:hover { color: var(--evidence-blue); }
+
+.evidence-card {
+  position: relative;
+  min-width: 0;
+  padding: clamp(0.78rem, 1.3vw, 1.15rem) 0 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.slide > .evidence-card:first-of-type,
+.appendix > .evidence-card:first-of-type { border-top-color: transparent; }
+
+.evidence-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.72rem;
+  color: var(--graphite);
+}
+
+.evidence-label::before {
+  width: 0.72rem;
+  color: var(--evidence-blue);
+  content: "◆";
+  text-align: center;
+}
+
+[data-status="Derived statistic"] .evidence-label::before { content: "≈"; color: var(--signal-orange); }
+[data-status="Provisional judgment"] .evidence-label::before { content: "△"; color: var(--signal-orange); }
+[data-status="Proposed experiment"] .evidence-label::before { content: "→"; color: var(--signal-orange); }
+[data-status="External source"] .evidence-label::before { content: "↗"; }
+[data-status="Operational guidance"] .evidence-label::before { content: "✓"; color: var(--ink); }
+
+.lead {
+  max-width: 25ch;
+  margin-bottom: clamp(1.2rem, 2.5vw, 2.3rem);
+  font-size: clamp(1.35rem, 1rem + 1vw, 2.2rem);
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.source-link,
+.decision-line {
+  display: inline-block;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid currentColor;
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.74rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.data-integrity-warning {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--signal-orange);
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.72rem;
+}
+
+.decision-line {
+  margin-top: 0.4rem;
+  border-color: var(--signal-orange);
+  color: var(--ink);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(0.56rem, 0.48rem + 0.18vw, 0.72rem);
+  line-height: 1.25;
+}
+
+caption {
+  margin-bottom: 0.5rem;
+  color: var(--graphite);
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.63rem;
+  text-align: left;
+}
+
+th, td {
+  padding: clamp(0.3rem, 0.45vw, 0.52rem);
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  border-block: 1px solid var(--ink);
+  color: var(--graphite);
+  font-family: "Source Code Pro", monospace;
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+tbody th { color: var(--ink); font-weight: 500; }
+#qpo-leaderboard tbody tr:nth-child(2) th { color: var(--evidence-blue); }
+
+#qpo-leaderboard tbody tr:last-child th {
+  box-shadow: inset 0.2rem 0 0 var(--signal-orange);
+  color: var(--ink);
+}
+
+#leaderboard-caveat {
+  margin-top: 0.6rem;
+  padding-left: 0.75rem;
+  border-left: 0.22rem solid var(--signal-orange);
+  font-size: 0.82em;
+}
+
+.reference-panel ul { columns: 2; column-gap: 2rem; }
+.reference-panel li,
+#appendix-evidence-map li { overflow-wrap: anywhere; break-inside: avoid; }

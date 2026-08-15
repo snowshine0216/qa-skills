@@ -54,6 +54,8 @@
 .blk{margin-top:14px}
 .wiki-rejected-panel{margin-top:14px}
 .wiki-rejected-panel>summary{cursor:pointer;list-style-position:inside}
+.wiki-generation{overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+.wiki-generation .wiki-meta,.wiki-generation .note,.wiki-generation pre{overflow-wrap:anywhere;word-break:break-word}
 .blk h4{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dimmer);
   margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--rule)}
 .io{display:grid;grid-template-columns:1fr 1fr;gap:14px}

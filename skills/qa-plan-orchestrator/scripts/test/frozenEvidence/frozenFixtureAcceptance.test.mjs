@@ -95,12 +95,8 @@ describe('frozen fixture acceptance', () => {
     expect(phase7KnowledgeDiff).toMatchObject({ phase: 'phase7', scope: 'trial_local' })
     expect(phase0KnowledgeDiff.change_count).toBeGreaterThan(0)
     expect(phase7KnowledgeDiff).toMatchObject({
-      added: [
-        'raw/qa-plan-orchestrator/BCVE-6124/context/developer_smoke_test_BCVE-6124.md',
-        'raw/qa-plan-orchestrator/BCVE-6124/context/final_plan_summary_BCVE-6124.md',
-        'raw/qa-plan-orchestrator/BCVE-6124/context/finalization_record_BCVE-6124.md',
-      ],
-      changed: [], removed: [], change_count: 3,
+      added: [],
+      changed: [], removed: [], change_count: 0,
     })
     const spawned = readdirSync(input.runDir, { recursive: true })
       .filter((path) => String(path).includes('SPAWN_MANIFEST') || String(path).includes('.orch-'))

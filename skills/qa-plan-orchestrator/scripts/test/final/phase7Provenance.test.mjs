@@ -11,7 +11,12 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promoteAndWriteFinalPlan } from '../../lib/final/phase7PlanPromotion.mjs'
+import { completePhase7Finalization, promoteAndWriteFinalPlan } from '../../lib/final/phase7PlanPromotion.mjs'
+
+async function promoteThenFinalize(runDir, state) {
+  await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+  await completePhase7Finalization({ runDir, state })
+}
 
 const FEATURE_ID = 'BCIN-9001'
 const PLAN_BODY = [
@@ -62,7 +67,7 @@ describe('phase 7 stamps the finalize end of provenance', () => {
     const runDir = makeManagedRunDir()
     const state = { task: { latest_draft_path: null }, run: {} }
 
-    await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+    await promoteThenFinalize(runDir, state)
 
     expect(state.run.finalized_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     expect(state.run.version_at_finalize).toMatch(/^\d+\.\d+/)
@@ -72,7 +77,7 @@ describe('phase 7 stamps the finalize end of provenance', () => {
     const runDir = makeManagedRunDir()
     const state = { task: { latest_draft_path: null }, run: { version_at_start: '0.0.0-not-the-current-version' } }
 
-    await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+    await promoteThenFinalize(runDir, state)
 
     expect(state.run.version_drifted).toBe(true)
   })
@@ -81,7 +86,7 @@ describe('phase 7 stamps the finalize end of provenance', () => {
     const runDir = makeManagedRunDir()
     const state = { task: { latest_draft_path: null }, run: {} }
 
-    await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+    await promoteThenFinalize(runDir, state)
 
     expect(state.run.version_drifted).toBe(false)
   })
@@ -92,7 +97,7 @@ describe('phase 7 moves the latest pointer', () => {
     const runDir = makeManagedRunDir()
     const state = { task: { latest_draft_path: null }, run: {} }
 
-    await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+    await promoteThenFinalize(runDir, state)
 
     expect(readFileSync(latestPointerPath(), 'utf8').trim()).toBe('20260724T084616Z-bd9fc994')
   })
@@ -101,7 +106,7 @@ describe('phase 7 moves the latest pointer', () => {
     const runDir = makeManagedRunDir()
     const state = { task: { latest_draft_path: null }, run: {} }
 
-    await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+    await promoteThenFinalize(runDir, state)
 
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
     expect(existsSync(latestPointerPath())).toBe(true)
@@ -109,18 +114,14 @@ describe('phase 7 moves the latest pointer', () => {
 
   it('re-points to the newer run when a second run finalizes', async () => {
     const first = makeManagedRunDir('20260101T000000Z-aaaa0000')
-    await promoteAndWriteFinalPlan({
-      featureId: FEATURE_ID, runDir: first, state: { task: { latest_draft_path: null }, run: {} }, pendingReview: null,
-    })
+    await promoteThenFinalize(first, { task: { latest_draft_path: null }, run: {} })
     expect(readFileSync(latestPointerPath(), 'utf8').trim()).toBe('20260101T000000Z-aaaa0000')
 
     const second = join(sandbox, 'output', 'qa-plan-orchestrator', FEATURE_ID, 'runs', '20260202T000000Z-bbbb1111')
     mkdirSync(join(second, 'drafts'), { recursive: true })
     mkdirSync(join(second, 'context'), { recursive: true })
     writeFileSync(join(second, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
-    await promoteAndWriteFinalPlan({
-      featureId: FEATURE_ID, runDir: second, state: { task: { latest_draft_path: null }, run: {} }, pendingReview: null,
-    })
+    await promoteThenFinalize(second, { task: { latest_draft_path: null }, run: {} })
 
     expect(readFileSync(latestPointerPath(), 'utf8').trim()).toBe('20260202T000000Z-bbbb1111')
     // The first run's plan is untouched — a new run never clobbers a baseline.
@@ -131,7 +132,7 @@ describe('phase 7 moves the latest pointer', () => {
     const runDir = makeUnmanagedRunDir()
     const state = { task: { latest_draft_path: null }, run: {} }
 
-    await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state, pendingReview: null })
+    await promoteThenFinalize(runDir, state)
 
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
     expect(existsSync(join(sandbox, 'latest'))).toBe(false)

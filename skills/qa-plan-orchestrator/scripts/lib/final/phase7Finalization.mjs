@@ -15,9 +15,12 @@ import { resolveParityMapDir } from '../capability/parityMapStore.mjs'
 import { notifyFeishu, notifyTeams } from '../notify/notify.mjs'
 import { recordNonLlmUsage } from '../../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { fileExists } from '../../../../../lib/json-io.mjs'
-import { selectPromotionSource, promoteAndWriteFinalPlan, writeFinalizationCompanions } from './phase7PlanPromotion.mjs'
+import { selectPromotionSource, promoteAndWriteFinalPlan, writeFinalizationCompanions, completePhase7Finalization } from './phase7PlanPromotion.mjs'
 import { recordFailedStep } from '../trace/stepTrace.mjs'
 import { clearPhaseHalt, persistPhaseHalt } from '../workflowState/phaseHaltPersistence.mjs'
+import { OrchestratorSpawnSignal } from '../spawnAgents.mjs'
+import { runWikiInjectionHook } from './wikiInjectionHook.mjs'
+import { isPendingWikiResume, isTerminalWikiStatus, migrateLegacyWikiGeneration, sanitizePersistedError } from './wikiGenerationState.mjs'
 
 export { selectPromotionSource }
 
@@ -36,33 +39,38 @@ export async function runPhase7(featureId, runDir, dryRun = false) {
   try {
     await finalizePhase7({ featureId, runDir, dryRun, state })
   } catch (error) {
-    state.run.finalized_at = priorFinalizedAt
+    if (!(error instanceof OrchestratorSpawnSignal)) state.run.finalized_at = priorFinalizedAt
     await persistPhaseHalt({ featureId, runDir, phaseId: 'phase7', state, error })
     throw error
   }
 }
 
 async function finalizePhase7({ featureId, runDir, dryRun, state }) {
-  // Item 5.5: read ONCE, pass explicitly through every finalization surface
-  // below (the committed plan text, the final summary, and both notification
-  // cards) — never re-derived per surface.
+  state.run.wiki_generation = migrateLegacyWikiGeneration(state.run, runDir)
+  if (!isPendingWikiResume(state.run) && !state.run.phase7_core_completed_at) {
+    await runPhase7Core({ featureId, runDir, dryRun, state })
+  }
+  await runWikiInjectionHook({ featureId, runDir, state, phaseId: 'phase7' })
+  if (!isTerminalWikiStatus(state.run.wiki_generation?.status)) return
+  await completePhase7Finalization({ runDir, state })
+  await saveState(state)
+  await logPhase7Completion({ featureId, runDir })
+}
+
+async function runPhase7Core({ featureId, runDir, dryRun, state }) {
   const pendingReview = state.task.capability_draft_pending_review ?? null
   await assertRequestFulfillmentReady(featureId, runDir, state.run)
-
   const promoted = await promoteAndWriteFinalPlan({ featureId, runDir, state, pendingReview })
-  const companions = await writeFinalizationCompanions({ featureId, runDir, pendingReview, ...promoted })
-
+  await writeFinalizationCompanions({ featureId, runDir, pendingReview, ...promoted })
   state.task.current_phase = 'phase_7_finalization'
   clearPhaseHalt({ phaseId: 'phase7', state })
-  state.task.overall_status = 'completed'
-
   await applyPostFinalizationHooks({ featureId, runDir, state, pendingReview })
-
   await sendPhase7Notifications({ featureId, runDir, state, dryRun, pendingReview })
-
+  const stamped = new Date().toISOString()
+  state.run.phase7_core_completed_at = stamped
+  if (!state.run.plan_generated_at) state.run.plan_generated_at = stamped
   await saveState(state)
   await recordNonLlmUsage('phase7', 1, runDir)
-  await logPhase7Completion({ featureId, finalPath: promoted.finalPath, ...companions })
 }
 
 // Parity-map persist + capability-draft-review promote gate + refine-evidence
@@ -124,11 +132,11 @@ async function sendPhase7Notifications({ featureId, runDir, state, dryRun, pendi
     await notifyFeishu(featureId, runDir, dryRun, pendingReview)
     state.run.notification_pending = false
   } catch (error) {
-    const notifyWarning = `FEISHU_NOTIFY_FAILED: ${error.message}`
+    const notifyWarning = `FEISHU_NOTIFY_FAILED: ${sanitizePersistedError(error)}`
     state.run.notification_pending = {
       feature_id: featureId,
       channel: 'feishu',
-      error: error.message,
+      error: sanitizePersistedError(error),
       queued_at: new Date().toISOString(),
     }
     console.log(notifyWarning)
@@ -147,14 +155,14 @@ async function sendPhase7Notifications({ featureId, runDir, state, dryRun, pendi
 
 // Final completion log lines. Split out of runPhase7 (batch-8) purely to
 // bring it under the 50-line function limit.
-async function logPhase7Completion({ featureId, finalPath, xmindmarkWritten, xmindmarkPath }) {
+async function logPhase7Completion({ featureId, runDir }) {
+  const finalPath = join(runDir, 'qa_plan_final.md')
   console.log(`PHASE_7_COMPLETE: ${finalPath}`)
-  if (xmindmarkWritten) {
+  const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
+  if (await fileExists(xmindmarkPath)) {
     console.log(`PHASE_7_COMPLETE_XMINDMARK: ${xmindmarkPath}`)
     const xmindPath = xmindmarkPath.replace(/\.xmindmark$/, '.xmind')
-    if (await fileExists(xmindPath)) {
-      console.log(`PHASE_7_COMPLETE_XMIND: ${xmindPath}`)
-    }
+    if (await fileExists(xmindPath)) console.log(`PHASE_7_COMPLETE_XMIND: ${xmindPath}`)
   }
   console.log('[wiki] Ingest advisory: run the following to feed lessons back into the wiki:')
   console.log(`[wiki]   bash skills/strategy-knowledge/scripts/run.sh collect --source qa-plan-orchestrator --run ${featureId}`)

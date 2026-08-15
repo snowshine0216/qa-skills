@@ -9,7 +9,7 @@
 // skipped it because S10 rewires this exact surface; instrumenting it first
 // would have instrumented code that no longer exists.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
@@ -66,7 +66,9 @@ describe('runWikiInjectionHook', () => {
     try {
       injectKnowledge.mockResolvedValue({ compiled: false, reason: 'no-files-collected' })
       await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state: buildState(), phaseId: 'phase7' })
-      expect(injectKnowledge).toHaveBeenCalledWith('qa-plan-orchestrator', 'BCIN-1', runDir, { sourceRunDir: runDir, force: false })
+      expect(injectKnowledge).toHaveBeenCalledWith('qa-plan-orchestrator', 'BCIN-1', runDir, {
+        sourceRunDir: runDir, force: false, rawDir: join(runDir, '.staging', 'wiki'),
+      })
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }
@@ -110,7 +112,12 @@ describe('runWikiInjectionHook', () => {
       await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
       expect(injectKnowledge).toHaveBeenCalledWith(
         'qa-plan-orchestrator', 'BCIN-1', runDir,
-        { sourceRunDir: runDir, force: false, llmOutputFile: '/raw/llm_compile_output.md' },
+        {
+          sourceRunDir: runDir,
+          force: false,
+          rawDir: join(runDir, '.staging', 'wiki'),
+          llmOutputFile: '/raw/llm_compile_output.md',
+        },
       )
     } finally {
       rmSync(runDir, { recursive: true, force: true })
@@ -170,7 +177,12 @@ describe('runWikiInjectionHook', () => {
 
       expect(injectKnowledge).toHaveBeenCalledWith(
         'qa-plan-orchestrator', 'BCVE-6124', runDir,
-        { sourceRunDir: runDir, force: false, llmOutputFile: outputFile },
+        {
+          sourceRunDir: runDir,
+          force: false,
+          rawDir: join(runDir, '.staging', 'wiki'),
+          llmOutputFile: outputFile,
+        },
       )
       expect(readTrace(runDir)).toContainEqual(expect.objectContaining({
         kind: 'llm', lifecycle: 'completed', manifest_path: canonicalManifestPath,
@@ -217,13 +229,35 @@ describe('runWikiInjectionHook', () => {
   it('stamps the compiled article path onto run state', async () => {
     const runDir = newRunDir()
     try {
-      injectKnowledge.mockResolvedValue({ compiled: true, articlePath: '/knowledge/domain/x.md' })
+      mkdirSync(join(runDir, 'context'), { recursive: true })
+      const articlePath = join(runDir, 'canonical-article.md')
+      writeFileSync(articlePath, '# Compiled article\n')
+      injectKnowledge.mockResolvedValue({ compiled: true, articlePath })
       const state = buildState()
       state.feature_id = 'BCIN-1'
       vi.spyOn(console, 'log').mockImplementation(() => {})
       await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
-      expect(state.run.wiki_compiled_article_path).toBe('/knowledge/domain/x.md')
+      expect(state.run.wiki_generation.status).toBe('compiled')
+      expect(state.run.wiki_generation.canonical_article_path).toBe(articlePath)
+      expect(state.run.wiki_generation.article_snapshot_path).toBe('context/wiki_article_BCIN-1.md')
+      expect(state.run.wiki_compiled_article_path).toBe(articlePath)
       expect(state.run.wiki_pending_llm_output_file).toBeNull()
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('does not persist compiled when compile returns no article bytes', async () => {
+    const runDir = newRunDir()
+    try {
+      injectKnowledge.mockResolvedValue({ compiled: true, articlePath: join(runDir, 'missing-article.md') })
+      const state = buildState()
+      state.feature_id = 'BCIN-1'
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+      await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
+      expect(state.run.wiki_generation.status).toBe('failed')
+      expect(state.run.wiki_generation.error).toMatch(/no article bytes/i)
+      expect(state.run.wiki_generation.article_snapshot_path).toBeNull()
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

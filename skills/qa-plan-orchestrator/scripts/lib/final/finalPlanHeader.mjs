@@ -63,7 +63,7 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
     rows.push(['UX / Figma', task.seed_figma_url])
   }
 
-  rows.push(['Plan Generated', run?.finalized_at || '(unknown)'])
+  rows.push(['Plan Generated', run?.plan_generated_at || '(unknown)'])
 
   if (task?.latest_draft_path) {
     const rel = task.latest_draft_path.split('/').slice(-2).join('/')

@@ -15,6 +15,12 @@
   into attempt `1`; retain the never-throws fallback only for non-critical trace
   reads, or move migration outside that helper.
 
+## Error dashboard wiki finalization follow-ups (v0.16.46.0)
+
+- [ ] **Close Phase 7 cost lifecycle on `runPhase.mjs` recovery.** BCIN-9122 wiki is compiled but the dashboard still shows Phase 7 `paused` (`cost+trace`) because recovery invoked `runPhase.mjs` directly and never wrote a cost `end`. Display prefers the cost fold when both channels exist.
+- [ ] **Make a failed wiki compile retryable.** Terminal `failed`/`skipped` currently no-ops on `--resume` / `--force-wiki-compile`; recovering requires editing `run.json`.
+- [ ] **Keep the compile-skip stamp across runs.** Staging `rawDir` is per-run, so the next finalize of the same key has `no_stamp` and recompiles.
+
 ## QPO frozen-evidence single-lane reset (v0.16.44.2)
 
 - [ ] **Build one unified evidence package per configured ticket before relaunch.**
@@ -2068,6 +2074,9 @@ index declare itself non-promotable via frontmatter.
 
 # Ship review follow-ups
 
+- [ ] Provide a supported interactive launcher or bundled fallback for opening the Evals/QPO presentation directly over `file://`; browsers block its ES-module enhancement outside a local HTTP server.
+- [ ] Bind the Evals/QPO judge projection bytes to their own digest instead of treating the source artifact's declared SHA as projection-integrity proof.
+- [ ] Surface a document-level integrity warning when the Evals/QPO evidence panel exists but is missing a required child hook.
 - [ ] Define separate, non-conflicting triage and Wayfinding state fields for local Markdown tickets, and require a ticket path or `<effort>/<NN>` identifier rather than a bare issue number.
 - [ ] Add atomic or explicit single-writer claiming guidance before concurrent agents use local Markdown Wayfinding queues.
 - [ ] Make phase-2.5 sibling resolver retries invalidate an attempt that later fails final validation, so resume dispatches a fresh attempt.

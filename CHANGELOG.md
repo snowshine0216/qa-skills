@@ -1,3 +1,33 @@
+## [0.16.46.1] - 2026-08-14
+
+### Added
+
+- **Evals and QPO teammate presentation.** Added a self-contained white-theme briefing with 19 narrative slides, four appendices, presenter notes, keyboard navigation, mobile reading mode, print support, and every requested local and external source.
+- **Evidence-led QPO comparison.** Added reproducible agreement, Wilson confidence interval, Cohen's kappa, and paired-bootstrap derivations alongside the ablation, dynamic-template, and static-streamlined candidate results.
+
+### Fixed
+
+- **Presentation interaction contracts.** Covered overview and appendix navigation, focused Escape handling, mobile scrolling and notes, no-JavaScript readability, and explicit non-official evidence status with 65 focused tests.
+
+## [0.16.46.0] - 2026-08-14
+
+### Added
+
+- **Resumable Phase 7 wiki generation.** `run.wiki_generation` tracks `not_started | pending | compiled | skipped | failed`. Pending compile pauses through `OrchestratorSpawnSignal` instead of `process.exit`. Finalization (`finalized_at`, `latest`, `overall_status=completed`) waits until wiki is terminal.
+- **Run-local wiki snapshot.** Compiled articles are copied to `context/wiki_article_<KEY>.md` and opened in the error dashboard through the existing confined `/api/artifact?view=rendered` viewer.
+- **Dashboard wiki card.** Phase 7 shows compiled/pending/skipped/failed state, title, SHA, and a View generated article link. Trace-only phases render as executed instead of `not run`.
+
+### Changed
+
+- **Wiki workspace.** Manifest, prompt, and compiler output live under `<runDir>/.staging/wiki/` so a removed worktree cannot strand a pending compile.
+- **Phase 7 declared outputs.** Only `qa_plan_final.md` is required. Companions (wiki snapshot, XMind, contract, objects) are optional so a skip or omitted companion does not fail completeness.
+- **Feishu client logging.** The SDK logger emits a short redacted message and never serializes Axios request config, headers, or credentials.
+
+### Fixed
+
+- **BCIN-9016 Phase 6/7 truth.** Dashboard attempts are the union of cost lifecycle and `kind=stage` trace records, labeled `lifecycle_source`.
+- **BCIN-9122 wiki recovery.** Legacy pending fields migrate to `wiki_generation` with `recovered_from_legacy_pending=true` and consume the existing compiler output without re-promoting the plan.
+
 ## [0.16.45.0] - 2026-08-13
 
 ### Added
