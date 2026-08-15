@@ -41,7 +41,7 @@ function makeFixture() {
     schema_version: 1,
     manifest_path: manifestPath,
     feature_id: 'BCVE-6124',
-    lane: 'cutoff_clean',
+    lane: 'unified',
     trial: 1,
     as_of: '2026-07-20T00:00:00.000Z',
     qpo_commit: 'b'.repeat(40),
@@ -89,7 +89,7 @@ describe('materializeFrozenEvidence', () => {
     expect(result.manifestDigest).toMatch(/^[0-9a-f]{64}$/)
     await expect(readFrozenRuntime({ runDir: fixture.runDir, verifyBinding: false })).resolves.toEqual({
       manifestPath: fixture.manifestPath, manifestDigest: result.manifestDigest,
-      featureId: 'BCVE-6124', lane: 'cutoff_clean', trial: 1,
+      featureId: 'BCVE-6124', lane: 'unified', trial: 1,
       asOf: '2026-07-20T00:00:00.000Z', families: fixture.manifest.families,
     })
   })
@@ -156,7 +156,7 @@ describe('materializeFrozenEvidence', () => {
 
   it('refuses a supplied manifest object that differs from the bound on-disk manifest', async () => {
     const fixture = makeFixture()
-    fixture.manifest.lane = 'design_shadow'
+    fixture.manifest.lane = 'other'
 
     await expect(materializeFrozenEvidence(fixture)).rejects.toThrow(/manifest.*object.*match|manifest.*mismatch/i)
     expect(existsSync(fixture.targetPath)).toBe(false)

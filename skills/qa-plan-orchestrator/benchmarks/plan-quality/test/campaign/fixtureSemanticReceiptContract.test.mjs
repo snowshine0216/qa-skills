@@ -8,8 +8,8 @@ import { command, config, fixtureDir, invoke } from './campaignCliProcessSupport
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const common = ['--campaign', config.id]
 const attempt = command('evaluate', 1)
-const receiptPath = output => join(output, 'evaluations/BCVE-6124/cutoff_clean/trial-1/attempt-1/semantic-receipts.json')
-const issuedPath = output => join(output, 'evaluations/BCVE-6124/cutoff_clean/trial-1/attempt-1/issued-receipts.json')
+const receiptPath = output => join(output, 'evaluations/BCVE-6124/unified/trial-1/attempt-1/semantic-receipts.json')
+const issuedPath = output => join(output, 'evaluations/BCVE-6124/unified/trial-1/attempt-1/issued-receipts.json')
 
 const evaluateFixture = async output => {
   const env = { PLAN_QUALITY_FIXTURES_DIR: fixtureDir, PLAN_QUALITY_OUTPUT_ROOT: output }

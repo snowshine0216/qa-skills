@@ -4,7 +4,7 @@
 // lost or stale task.json.
 import { readdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { fileExists } from '../../../../../lib/json-io.mjs'
+import { fileExists, readJson } from '../../../../../lib/json-io.mjs'
 import { ROUND_TRACKED_PHASES } from './phaseOrder.mjs'
 
 export function updateLatestDraftMetadata(task, filename, phaseId = null) {
@@ -14,7 +14,7 @@ export function updateLatestDraftMetadata(task, filename, phaseId = null) {
     task.latest_draft_version = Number(versionMatch[1])
   }
 
-  const phaseMatch = basenameValue.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)(?:_reconciled)?\.md$/)
+  const phaseMatch = basenameValue.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)(?:_repair_a\d+)?(?:_reconciled)?\.md$/)
   if (phaseMatch) {
     const normalizedPhase = phaseId || phaseMatch[1]
     task.latest_draft_phase = normalizedPhase
@@ -43,7 +43,7 @@ function normalizeDraftPhase(rawPhase) {
 }
 
 function parseRoundFromDraftName(name) {
-  const match = String(name || '').match(/_r(\d+)(?:_reconciled)?\.md$/)
+  const match = String(name || '').match(/_r(\d+)(?:_repair_a\d+)?(?:_reconciled)?\.md$/)
   return match ? Number(match[1]) : 0
 }
 
@@ -53,17 +53,21 @@ async function listLatestDraftsByPhase(runDir) {
   const latest = new Map()
 
   for (const name of entries) {
-    const match = name.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)(_reconciled)?\.md$/)
+    const match = name.match(/^qa_plan_(phase\d+(?:_\d+)?[abc]?|subcategory)_r(\d+)(?:_repair_a(\d+))?(_reconciled)?\.md$/)
     if (!match) continue
     const phaseId = normalizeDraftPhase(match[1])
     const round = Number(match[2])
     const current = latest.get(phaseId)
-    const reconciled = Boolean(match[3])
+    const repair = Number(match[3] || 0)
+    const reconciled = Boolean(match[4])
     if (reconciled && !(await fileExists(join(draftsDir, `${name}.accepted.json`)))) continue
-    if (!current || round > current.round || (round === current.round && reconciled && !current.reconciled)) {
+    if (!current || round > current.round ||
+      (round === current.round && reconciled && !current.reconciled) ||
+      (round === current.round && reconciled === current.reconciled && repair > current.repair)) {
       latest.set(phaseId, {
         phaseId,
         round,
+        repair,
         reconciled,
         relativePath: join('drafts', name),
       })
@@ -93,6 +97,19 @@ function findLatestDiscoveredDraft(draftsByPhase) {
   return latest
 }
 
+async function completedRepairRound(runDir, draft) {
+  if (!draft?.repair) return null
+  const state = await readJson(
+    join(runDir, 'eval', `${draft.phaseId}_refactor_repairs_r${draft.round}.json`),
+    null,
+  )
+  const expectedPath = join(runDir, draft.relativePath)
+  const passed = state?.attempts?.some((attempt) =>
+    attempt.status === 'passed' && attempt.output_draft_path === expectedPath)
+  if (state?.status !== 'completed' || state.output_draft_path !== expectedPath || !passed) return null
+  return draft.round
+}
+
 export async function syncTaskDraftState(task, runDir) {
   const draftsByPhase = await listLatestDraftsByPhase(runDir)
 
@@ -102,8 +119,14 @@ export async function syncTaskDraftState(task, runDir) {
     if (rerunPhase && rerunPhase === phaseId) continue // preserve orchestrator-set state during active rerun
     const key = `${phaseId}_disk_round`
     const existingDiskRound = Number(task?.[key] || 0)
-    const discoveredRound = draftsByPhase.get(phaseId)?.round || 0
+    const discovered = draftsByPhase.get(phaseId)
+    const discoveredRound = discovered?.round || 0
     task[key] = Math.max(existingDiskRound, discoveredRound)
+    const repairRound = await completedRepairRound(runDir, discovered)
+    if (repairRound !== null) {
+      const roundKey = `${phaseId}_round`
+      task[roundKey] = Math.max(Number(task[roundKey] || 0), repairRound)
+    }
   }
 
   const latestPhase = String(task?.latest_draft_phase || '').trim()

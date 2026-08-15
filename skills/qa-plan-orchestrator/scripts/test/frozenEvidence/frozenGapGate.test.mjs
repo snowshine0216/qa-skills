@@ -6,7 +6,7 @@ import { assertFrozenPostValidationGate } from '../../lib/frozenEvidence/frozenG
 
 const runtime = (families = {}) => ({
   manifestPath: '/locked/manifest.json', manifestDigest: 'a'.repeat(64), featureId: 'BCVE-6124',
-  lane: 'cutoff_clean', trial: 1, asOf: '2026-08-01T00:00:00.000Z', families,
+  lane: 'unified', trial: 1, asOf: '2026-08-01T00:00:00.000Z', families,
 })
 
 describe('assertFrozenPostValidationGate', () => {

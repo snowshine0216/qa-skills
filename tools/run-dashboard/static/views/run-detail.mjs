@@ -4,7 +4,7 @@ import { openAnnotationPopover } from './annotations-popover-lifecycle.mjs'
 import { annotationCard, renderAnnotations } from './annotations.mjs'
 import { artifactCard, renderArtifacts } from './artifact-table.mjs'
 import { renderPhases, toggleAllPhases } from './phase-ledger.mjs'
-import { executionContractBanner, headlineCallout, healthBanner, noticeBanner, provenanceBanner } from './run-banners.mjs'
+import { executionContractBanner, headlineCallout, healthBanner, noticeBanner, provenanceBanner, trialBadges, trialIdentityBanner } from './run-banners.mjs'
 import { runRecordCard } from './run-record-card.mjs'
 import { findingsSummaryCard, operatorRequestCard, runtimeEvidenceCard } from './run-record.mjs'
 import { completenessCard, metricsCard } from './run-summary.mjs'
@@ -58,10 +58,12 @@ export function renderL2(ctx) {
   root.appendChild(el(ctx, 'div', { cls: 'sect' }, [
     el(ctx, 'div', { cls: 'sect-hd' }, [
       el(ctx, 'h2', { text: view.run.run_id }),
+      ...trialBadges(ctx, view.run),
       el(ctx, 'span', { cls: 'cnt', text: view.run.feature + ' · ' + view.run.skill + ' · ' + view.headline.phases_total + ' phases · ' + view.headline.llm_calls + ' llm calls · ' + view.artifacts.length + ' artifacts' }),
       el(ctx, 'span', { cls: 'spacer' }),
       phaseFilters(ctx),
     ]),
+    trialIdentityBanner(ctx, view.run),
     healthBanner(ctx, view.headline, view.trace_health, view.run),
     noticeBanner(ctx, ctx.state.detailNotice),
     provenanceBanner(ctx, ctx.state.detailProvenance),

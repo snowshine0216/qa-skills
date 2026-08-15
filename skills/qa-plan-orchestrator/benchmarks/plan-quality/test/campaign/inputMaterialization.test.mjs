@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import * as nativeFs from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createImmutablePublisher } from '../../lib/campaign/immutablePublication.mjs'
 import { createInputMaterializer } from '../../lib/campaign/inputMaterialization.mjs'
@@ -10,7 +10,7 @@ import { bindFrozenEvidence } from '../../../../scripts/lib/frozenEvidence/phase
 import { runPhase0 } from '../../../../scripts/lib/phase0/runPhase0.mjs'
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
-const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'design_shadow', trial: 1, attempt: 1 })
+const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
 const canonical = value => `${JSON.stringify(value, null, 2)}\n`
 const roots = []
 const knowledgeDigest = async root => {
@@ -112,6 +112,24 @@ describe('input materialization', () => {
     const publisher = createImmutablePublisher({ fs: publicationFs([]), hashBytes: sha, canonicalJson: canonical })
     const production = createInputMaterializer({ fs: nativeFs, publisher, hashBytes: sha })
     await expect(production.materialize({ approvedInputs: fixture.approvedInputs, identity, attemptRoot: fixture.attemptRoot })).rejects.toThrow(/schema v2 portable corpus/i)
+  })
+
+  it('rejects a production-locked manifest without the required schema version', async () => {
+    const fixture = await frozenPhase0Fixture()
+    const manifestPath = fixture.approvedInputs.lane.manifest_path
+    const manifest = JSON.parse(await nativeFs.readFile(manifestPath, 'utf8'))
+    delete manifest.schema_version
+    const manifestBytes = Buffer.from(canonical(manifest))
+    await nativeFs.writeFile(manifestPath, manifestBytes)
+    const approvedInputs = {
+      ...fixture.approvedInputs,
+      lock: { schema_version: 2, frozen_root: dirname(manifestPath) },
+      lane: { ...fixture.approvedInputs.lane, manifest_coordinate: manifestPath, manifest_digest: sha(manifestBytes) },
+    }
+    const publisher = createImmutablePublisher({ fs: publicationFs([]), hashBytes: sha, canonicalJson: canonical })
+    const production = createInputMaterializer({ fs: nativeFs, publisher, hashBytes: sha, resolveTrackedPath: async ({ path }) => path })
+
+    await expect(production.materialize({ approvedInputs, identity, attemptRoot: fixture.attemptRoot })).rejects.toThrow(/manifest schema version/i)
   })
 
   it('copies only approved bytes into the attempt and emits a deterministic receipt-bound manifest', async () => {

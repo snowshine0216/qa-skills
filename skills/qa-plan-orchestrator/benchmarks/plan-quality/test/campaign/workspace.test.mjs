@@ -10,7 +10,7 @@ import { createAnswerKeyFirewall } from '../../lib/campaign/answerKeyFirewall.mj
 
 const execFile = promisify(execFileCallback)
 const commit = '0123456789abcdef0123456789abcdef01234567'
-const identity = Object.freeze({ case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 2 })
+const identity = Object.freeze({ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 2 })
 const git = async args => execFile('git', args)
 const resolveCommit = async (repoPath, revision) => (await execFile('git', ['-C', repoPath, 'rev-parse', '--verify', `${revision}^{commit}`])).stdout.trim()
 const cloneDirectoryNoReplace = (source, target) => cp(source, target, { recursive: true, errorOnExist: true, force: false })

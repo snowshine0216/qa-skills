@@ -93,6 +93,21 @@ describe('verifyReviewCenterEvidence', () => {
     await expect(verify(root)).resolves.toMatchObject({ ok: true, acceptanceIds: Array.from({ length: 32 }, (_, index) => index + 1) })
   })
 
+  it('resolves the main evidence root once per verification', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    let resolutions = 0
+
+    await expect(verify(root, {
+      resolveMainRoot: () => {
+        resolutions += 1
+        return process.cwd()
+      },
+    })).resolves.toMatchObject({ ok: true })
+
+    expect(resolutions).toBe(1)
+  })
+
   it('rejects a bare valid a11y flag without the required accessibility evidence', async () => {
     const root = freshRoot()
     writeFixture(root)

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { buildDispatchRequest, dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { validateParentDispatchReceipt } from './capture/captureRequest.mjs'
 import { buildPinnedResearchSelectors } from './capture/qpoResearchSelector.mjs'
+import { designEvidenceExcluded, resolveDesignEvidence } from './designEvidencePolicy.mjs'
 
 export const CAPTURE_FAMILIES = Object.freeze(['jira_catalog', 'github_eligible_capture', 'confluence_se', 'figma', 'wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge', 'input_lock'])
 
@@ -36,8 +37,11 @@ const researchInstruction = ({ caseId, family, sourceContract, providerResponseP
 }
 const providerAcquisitionInstruction = ({ outputRoot, caseId, lane, family, sourceContract, providerResponsePath }) => {
   const root = join(laneRoot(outputRoot, caseId, lane), 'provider-artifacts')
-  if (lane === 'cutoff_clean' && (family === 'confluence_se' || family === 'figma')) return `Write ${providerResponsePath} with payload={not_applicable:true,reason:"The cutoff-clean lane excludes current design evidence."}; do not retrieve current design bytes.`
-  if (family === 'figma' && !sourceContract.figma.source_url) return `Write ${providerResponsePath} with payload={not_applicable:true,reason:"No Figma source is authorized for this case."}; do not retrieve or invent design bytes.`
+  if (designEvidenceExcluded({ lane, laneContract: sourceContract.lane_contract }) && (family === 'confluence_se' || family === 'figma')) return `Write ${providerResponsePath} with payload={not_applicable:true,reason:"The configured policy excludes design evidence."}; do not retrieve current design bytes.`
+  if (family === 'figma' && !sourceContract.figma.source_url) {
+    const reason = sourceContract.figma.not_applicable_reason ?? 'No Figma source is authorized for this case.'
+    return `Write ${providerResponsePath} with payload={not_applicable:true,reason:${JSON.stringify(reason)}}; do not retrieve or invent design bytes.`
+  }
   if (family === 'confluence_se') {
     const path = join(root, 'confluence', 'exported-body.md')
     return `Export the complete rendered body from exactly ${sourceContract.confluence.source_url} to ${path}. Write ${providerResponsePath} with payload.source_url and payload.exported_body={path,sha256,byte_size,complete:true}, where the digest and size describe those exact local bytes.`
@@ -69,7 +73,7 @@ const sourceContractFor = ({ config, caseId, lane, family }) => {
     as_of: capture.as_of ?? null,
     jira: Object.freeze({ root_key: caseId }),
     confluence: Object.freeze({ source_url: design.se_url ?? null }),
-    figma: Object.freeze({ source_url: design.figma_url ?? null, requested_view_ids: design.figma_views ?? [] }),
+    figma: Object.freeze({ source_url: design.figma_url ?? null, requested_view_ids: design.figma_views ?? [], ...(design.figma_not_applicable_reason ? { not_applicable_reason: design.figma_not_applicable_reason } : {}) }),
     research: Object.freeze({
       ...research,
       ...selectedResearch,
@@ -140,8 +144,9 @@ export const buildCampaignCaptureManifest = async ({ config, outputRoot, manifes
 const collectLane = async ({ config, outputRoot, caseId, lane }) => {
   const path = outputFor(outputRoot, caseId, lane, 'input_lock'); const receiptPath = `${path}.dispatch-receipt.json`
   const [bytes, receipt, attestation] = await Promise.all([readFile(path), readFile(receiptPath, 'utf8').then(JSON.parse), readFile(`${path}.output-attestation.json`, 'utf8').then(JSON.parse)])
-  const value = JSON.parse(bytes); const required = ['manifest_ledger', 'as_of', 'qpo_commit', 'knowledge_root', 'knowledge_digest', 'knowledge_provenance_id', 'families', 'github', 'labels', 'figma']
-  if (value.case_id !== caseId || value.lane !== lane || required.some(key => value[key] == null)) throw new Error(`CAMPAIGN_CAPTURE: incomplete lane lock ${caseId}/${lane}`)
+  const value = JSON.parse(bytes); const required = ['design_evidence', 'manifest_ledger', 'as_of', 'qpo_commit', 'knowledge_root', 'knowledge_digest', 'knowledge_provenance_id', 'families', 'github', 'labels', 'figma']
+  const expectedDesign = resolveDesignEvidence({ lane, laneContract: config.laneContracts?.[lane] })
+  if (value.case_id !== caseId || value.lane !== lane || value.design_evidence !== expectedDesign || required.some(key => value[key] == null)) throw new Error(`CAMPAIGN_CAPTURE: incomplete lane lock ${caseId}/${lane}`)
   const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane, family: 'input_lock' })
   const envelope = dispatchOf(request)
   try { validateParentDispatchReceipt({ receipt, attestation, outputPath: path, outputDigest: sha(bytes), agentId: envelope.args.label, agentType: envelope.agentName }) } catch { throw new Error(`CAMPAIGN_CAPTURE: invalid lane lock receipt ${caseId}/${lane}`) }

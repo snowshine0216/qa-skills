@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "kind": "qpo-portable-publication-receipt",
+  "source_receipt_digest": "686f83b0b720a0113f08e1084d2741a7a8bd4d4fdfec19c272213fc5c1bf6502",
+  "source_output_digest": null,
+  "projected_output": {
+    "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/ledger/lane-lock.json",
+    "sha256": "e43abc878df8ad88de9d97e12cd894ab546dbaa45f70eaf202e8bcb9ab0cac8a",
+    "byte_size": 32565
+  },
+  "runtime_attestation": {
+    "runtime": "codex",
+    "agent_id": "frozen-BCED-5432-unified-input_lock",
+    "agent_type": "qa-frozen-evidence-capture",
+    "model": "gpt-5.6-terra",
+    "model_source": "parent_attested_runtime",
+    "profile_digest": "b94384c35bd221a06741e99b3c66289072fbfba33daa3f3c6d04dbfb2732c135",
+    "dispatched_at": "2026-08-11T23:42:19.000Z"
+  }
+}

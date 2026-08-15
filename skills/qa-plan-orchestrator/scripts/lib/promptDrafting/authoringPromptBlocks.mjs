@@ -129,7 +129,7 @@ export function formatInvariantAssertionBlock(tokens) {
   const bullets = tokens.slice(0, INVARIANT_ASSERTION_CAP).map((t) => `- \`${t}\``).join('\n')
   return `
 
-DESIGN-CONTRACT INVARIANTS — assert each verbatim (post-validator INTERNAL_MODEL_PARITY; see references/coverage-completeness-lenses.md). Each identifier below is a design_contracts internal-state invariant. Each MUST appear verbatim in at least one leaf assertion of this draft; if a token cannot be a verification leaf, place it in a subcategory title at indent 4 and add a leaf describing its observable effect. Do not paraphrase these away — the draft fails the internal-state-invariant check when any is missing:
+DESIGN-CONTRACT INVARIANTS — assert each verbatim (post-validator INTERNAL_MODEL_PARITY; see references/coverage-completeness-lenses.md). Each identifier below is a design_contracts internal-state invariant. Each MUST appear verbatim in at least one leaf assertion of this draft; if a token cannot be a verification leaf, add a leaf describing its observable effect. Put design-vocabulary tokens such as \`msDynamicUCAffectedViews\` on an indent-4 subcategory heading (\`- Execution round and <token>\`). Never put them on a \`* <P?>\` scenario-title line (indent-8). \`validateExecutableSteps\` treats that line as an action step. Do not paraphrase these away — the draft fails the internal-state-invariant check when any is missing:
 ${bullets}`
 }
 

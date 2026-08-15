@@ -35,12 +35,12 @@ const researchAuthorities = Object.freeze(Object.fromEntries(genericResearchFami
 const trustedSelectors = Object.freeze(Object.fromEntries(genericResearchFamilies.map(family => [family, { parent_attested: true, qpo_commit: COMMIT, output_sha256: researchAuthorities[family].selector_provenance.output_sha256 }])))
 const exists = path => fs.access(path).then(() => true, () => false)
 const fixtureConfig = Object.freeze({
-  id: 'fixture-campaign', cases: ['BCVE-6124'], lanes: ['design_shadow'], qpoCommit: COMMIT,
+  id: 'fixture-campaign', cases: ['BCVE-6124'], lanes: ['unified'], qpoCommit: COMMIT,
   answerSets: { cases_manifest: '/fixtures/cases.json', golden_root: '/fixtures/golden' },
-  laneContracts: { design_shadow: { trials_required: 1, additional_trials_on_delta: 2 } },
+  laneContracts: { unified: { trials_required: 3, design_evidence: 'retrospective' } },
   designSources: { 'BCVE-6124': { se_url: 'https://example.test/se', figma_url: 'https://example.test/figma', figma_views: ['overview'] } },
   captureContracts: { 'BCVE-6124': { as_of: AS_OF, google_maps_research: { provider: 'tavily', query: 'Google Maps JavaScript API documentation site:developers.google.com/maps', source_url_prefix: 'https://developers.google.com/maps/' }, research: { ...researchAuthorities, trusted_selector: trustedSelectors } } },
-  laneTrialCount: () => 1, laneMaxTrialCount: () => 3,
+  laneTrialCount: () => 3, laneMaxTrialCount: () => 3,
 })
 const roles = Object.freeze({ jira_catalog: 'qa-evidence-jira', github_eligible_capture: 'qa-evidence-github', confluence_se: 'qa-evidence-confluence', figma: 'qa-evidence-figma', wiki_knowledge: 'qa-frozen-evidence-capture', capability: 'qa-frozen-evidence-capture', knowledge_pack: 'qa-frozen-evidence-capture', deep_research: 'qa-frozen-evidence-capture', supplemental_research: 'qa-frozen-evidence-capture', xf_knowledge: 'qa-frozen-evidence-capture', input_lock: 'qa-frozen-evidence-capture' })
 const writePin = async root => {
@@ -56,7 +56,7 @@ const attest = async ({ request, digest }) => {
   await fs.writeFile(args.output_attestation_path, canonical({ schema_version: 1, issuer: 'plan-quality-codex-parent', status: 'completed', no_replace: true, output_path: args.output_file, output_digest: digest }))
 }
 const providerPayload = ({ family, knowledgeSourceRoot }) => {
-  if (family === 'jira_catalog') return { tree: { root_key: 'BCVE-6124', edges: [] }, issues: [{ key: 'BCVE-6124', fields: { description: null, created: '2026-08-01T00:00:00.000Z', issuetype: { name: 'Feature' } }, description_complete: true, comments_complete: true, comments: [], comment_pagination: { complete: true, page_ledger: [{ page: 1, status: 'terminal' }] }, labels: ['design_shadow'] }], pagination: { complete: true, page_ledger: [{ page: 1, status: 'terminal' }] }, source_partition: { as_of: '2026-08-10T00:00:00.000Z', status: 'ok', rows: [{ key: 'BCVE-6124', type: 'Feature', created: '2026-08-01T00:00:00.000Z', excluded: false, reason: null, note: 'feature under test — never excluded' }], included_keys: ['BCVE-6124'], excluded_keys: [], unresolved_keys: [] }, truncated: false }
+  if (family === 'jira_catalog') return { tree: { root_key: 'BCVE-6124', edges: [] }, issues: [{ key: 'BCVE-6124', fields: { description: null, created: '2026-08-01T00:00:00.000Z', issuetype: { name: 'Feature' } }, description_complete: true, comments_complete: true, comments: [], comment_pagination: { complete: true, page_ledger: [{ page: 1, status: 'terminal' }] }, labels: ['unified'] }], pagination: { complete: true, page_ledger: [{ page: 1, status: 'terminal' }] }, source_partition: { as_of: '2026-08-10T00:00:00.000Z', status: 'ok', rows: [{ key: 'BCVE-6124', type: 'Feature', created: '2026-08-01T00:00:00.000Z', excluded: false, reason: null, note: 'feature under test — never excluded' }], included_keys: ['BCVE-6124'], excluded_keys: [], unresolved_keys: [] }, truncated: false }
   if (family === 'github_eligible_capture') return { eligible_issue_keys: ['BCVE-6124'], search_ledger: [{ issue_key: 'BCVE-6124', status: 'zero_matches', matches: [] }], included_ledger: [], excluded_ledger: [] }
   if (family === 'confluence_se') return { source_url: 'https://example.test/se' }
   if (family === 'figma') return { source_url: 'https://example.test/figma', requested_view_ids: ['overview'], views: [{ requested_view: 'overview', captured_view: 'overview', bytes_sha256: 'c'.repeat(64) }] }
@@ -85,7 +85,7 @@ const captureProviderPayload = async ({ request, knowledgeSourceRoot }) => {
 }
 const buildRelay = async ({ root, name = 'capture-manifest.json' }) => {
   const preparation = buildCampaignCapturePreparation({ outputRoot: root, config: fixtureConfig })
-  const requests = CAPTURE_FAMILIES.map(family => buildCampaignCaptureRequest({ outputRoot: root, config: fixtureConfig, caseId: 'BCVE-6124', lane: 'design_shadow', family, preparation }))
+  const requests = CAPTURE_FAMILIES.map(family => buildCampaignCaptureRequest({ outputRoot: root, config: fixtureConfig, caseId: 'BCVE-6124', lane: 'unified', family, preparation }))
   const path = join(root, 'preparation', name)
   await fs.mkdir(dirname(path), { recursive: true }); await writePin(root); await fs.writeFile(capturePreparationPath(root), canonical(preparation)); await fs.writeFile(path, canonical({ schema_version: 1, requests }))
   return { path, requests, preparation }
@@ -131,7 +131,7 @@ const executeNegatives = async root => {
     negativeCase({ root, name: 'coherent-relay-rewrite', family: 'figma', mutate: async ({ caseRoot, relay }) => {
       const foreignConfig = { ...fixtureConfig, designSources: { 'BCVE-6124': { ...fixtureConfig.designSources['BCVE-6124'], figma_url: 'https://example.test/foreign-figma' } } }
       const anchoredPreparation = buildCampaignCapturePreparation({ outputRoot: caseRoot, config: fixtureConfig })
-      const rewritten = buildCampaignCaptureRequest({ outputRoot: caseRoot, config: foreignConfig, caseId: 'BCVE-6124', lane: 'design_shadow', family: 'figma', preparation: anchoredPreparation })
+      const rewritten = buildCampaignCaptureRequest({ outputRoot: caseRoot, config: foreignConfig, caseId: 'BCVE-6124', lane: 'unified', family: 'figma', preparation: anchoredPreparation })
       await fs.writeFile(relay.path, canonical({ schema_version: 1, requests: [rewritten] }))
     } }),
     negativeCase({ root, name: 'pin-tamper', family: 'jira_catalog', mutate: async ({ request }) => fs.writeFile(join(dirname(dirname(dispatchOf(request).args.output_file)), '..', '..', 'preparation', 'qpo-commit.json'), canonical({ schema_version: 1, qpo_commit: 'f'.repeat(40), no_replace: true })) }),
@@ -160,7 +160,7 @@ const firstFileBelow = async root => {
   return null
 }
 const knowledgeTamperAfterLaneValidation = async ({ root, approved, knowledgeRoot }) => {
-  const identity = { campaign: fixtureConfig.id, case_id: 'BCVE-6124', lane: 'design_shadow', trial: 1, attempt: 2 }
+  const identity = { campaign: fixtureConfig.id, case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 2 }
   const receipt = await writeAttemptReceipt({ root, identity, name: 'knowledge-race' })
   let laneValidated = 0; let protectedPublications = 0
   const runtime = createProductionQpoRuntime({
@@ -180,10 +180,10 @@ const knowledgeTamperAfterLaneValidation = async ({ root, approved, knowledgeRoo
   return Object.freeze({ rejected: result.rejected, lane_validated: laneValidated === 1, publication_blocked: protectedPublications === 0, message: result.message })
 }
 const buildE4 = async ({ root, lock }) => {
-  const lockPath = join(root, 'inputs.lock.json'); const aggregate = { schema_version: 1, campaign_id: fixtureConfig.id, frozen_root: root, cases: { 'BCVE-6124': { lanes: { design_shadow: lock } } } }; const lockBytes = Buffer.from(canonical(aggregate)); await fs.writeFile(lockPath, lockBytes)
+  const lockPath = join(root, 'inputs.lock.json'); const aggregate = { schema_version: 1, campaign_id: fixtureConfig.id, frozen_root: root, cases: { 'BCVE-6124': { lanes: { unified: lock } } } }; const lockBytes = Buffer.from(canonical(aggregate)); await fs.writeFile(lockPath, lockBytes)
   const canonicalValidation = await createInputVerifier(root, fixtureConfig.id, { allowLegacyFixture: true })(aggregate)
-  validateLaneLock({ lock, caseId: 'BCVE-6124', lane: 'design_shadow', expectedTrials: 3 })
-  const identity = { campaign: fixtureConfig.id, case_id: 'BCVE-6124', lane: 'design_shadow', trial: 1, attempt: 1 }
+  validateLaneLock({ lock, caseId: 'BCVE-6124', lane: 'unified', expectedTrials: 3 })
+  const identity = { campaign: fixtureConfig.id, case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
   const row = lock.manifest_ledger.find(value => value.trial === identity.trial); const receipt = await writeAttemptReceipt({ root, identity, name: 'accepted' })
   const approved = { lockPath, lockDigest: sha(lockBytes), lock: aggregate, lane: { ...lock, manifest_path: row.manifest_path, manifest_digest: row.manifest_digest } }
   const materializer = createInputMaterializer({ fs, publisher: publisher(), hashBytes: sha, allowLegacyFixture: true })
@@ -212,7 +212,7 @@ const productionTrace = async root => {
   const first = await runtime.execute([]); const manifestPath = first.prepared.spawn_manifests[0]; const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8')); const request = manifest.requests[0]
   const preparation = JSON.parse(await fs.readFile(capturePreparationPath(outputRoot), 'utf8'))
   await execute({ root: outputRoot, request, manifestPath, preparation }); const second = await runtime.execute([]); const next = JSON.parse(await fs.readFile(second.prepared.spawn_manifests[0], 'utf8')).requests
-  return { first_status: first.status, second_status: second.status, first_family: request.family, next_family: next[0]?.family, advanced_exactly_one: next.length === 1 && next[0]?.family === CAPTURE_FAMILIES[1], live_boundary_counters: counters, trials_absent: !await exists(join(outputRoot, 'trials')), attempt_receipts_absent: !await exists(join(outputRoot, 'trials', 'BCVE-6124', 'design_shadow', 'trial-1', 'attempt-1')), persisted_pin: JSON.parse(await fs.readFile(join(outputRoot, 'preparation', 'qpo-commit.json'), 'utf8')).qpo_commit === COMMIT }
+  return { first_status: first.status, second_status: second.status, first_family: request.family, next_family: next[0]?.family, advanced_exactly_one: next.length === 1 && next[0]?.family === CAPTURE_FAMILIES[1], live_boundary_counters: counters, trials_absent: !await exists(join(outputRoot, 'trials')), attempt_receipts_absent: !await exists(join(outputRoot, 'trials', 'BCVE-6124', 'unified', 'trial-1', 'attempt-1')), persisted_pin: JSON.parse(await fs.readFile(join(outputRoot, 'preparation', 'qpo-commit.json'), 'utf8')).qpo_commit === COMMIT }
 }
 const markdown = evidence => ({
   'relay-contract-matrix.md': `# E1 — Relay contract matrix\n\n| Family | Role | Standard receipt | Output attestation | Persisted pin | Authoritative cutoff |\n| --- | --- | --- | --- | --- | --- |\n${evidence.e1.families.map(row => `| ${row.family} | ${row.role} | ${row.standard_receipt} | ${row.output_attestation} | ${row.persisted_pin} | ${row.as_of} |`).join('\n')}\n`,

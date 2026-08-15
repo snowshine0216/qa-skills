@@ -1,4 +1,5 @@
 import { dirname, join, relative, resolve } from 'node:path'
+import { validateFrozenManifest } from '../../../../scripts/lib/frozenEvidence/manifestSchema.mjs'
 
 const SHA = /^[0-9a-f]{64}$/
 const canonicalJson = value => `${JSON.stringify(value, null, 2)}\n`
@@ -73,6 +74,12 @@ export const createInputMaterializer = ({ fs, publisher, hashBytes, resolveTrack
     if (approvedManifestDigest !== lane.manifest_digest) failure('approved manifest drift')
     let manifest
     try { manifest = JSON.parse(Buffer.from(approvedManifestBytes).toString('utf8')) } catch { failure('approved manifest is not valid JSON') }
+    if (manifest?.schema_version !== 1) {
+      if (v2 || manifest?.schema_version !== undefined) failure('approved manifest schema version must be 1')
+    } else {
+      const schema = validateFrozenManifest({ ...manifest, manifest_path: approvedManifestPath }, { manifestPath: approvedManifestPath })
+      if (schema.ok !== true) failure(`approved manifest schema is invalid: ${schema.failures.join('; ')}`)
+    }
     if (manifest?.feature_id !== identity?.case_id || manifest?.lane !== identity?.lane || manifest?.trial !== identity?.trial) failure('approved manifest identity is foreign')
     const snapshotRoot = join(attemptRoot, 'approved-inputs'); const rows = sourceRows({ manifest, manifestPath: approvedManifestPath }).map(row => ({ ...row, sourceRoot: dirname(approvedManifestPath) }))
     if (rows.some(row => !SHA.test(row.digest ?? '') || !contained(dirname(approvedManifestPath), row.source) || !contained(snapshotRoot, join(snapshotRoot, row.relativePath)))) failure('approved manifest contains an unsafe source coordinate')

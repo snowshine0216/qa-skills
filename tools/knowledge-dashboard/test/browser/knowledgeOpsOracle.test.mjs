@@ -164,17 +164,18 @@ describe('artifact detail rendering oracle', () => {
     const html = renderArtifact(artifact())
 
     expect([...html.matchAll(/role="tab"[^>]*>([^<]+)</g)].map(match => match[1])).toEqual([
-      'Knowledge content', 'Lineage', 'Review &amp; feedback',
+      'Knowledge content', 'Lineage',
     ])
     expect(html).toContain('data-tab="content" role="tab" aria-selected="true"')
     expect(html).not.toContain('>Summary<')
+    expect(html).not.toContain('data-tab="review"')
   })
 
-  test('shows append-only feedback for every status and governance only when explicit', () => {
+  test('keeps feedback absent and renders governance inline only when explicit', () => {
     for (const status of ['processed', 'needs-review', 'draft', 'rejected', 'current', 'unexpected-status']) {
-      const html = renderArtifact(artifact({ status }), { tab: 'review' })
-      expect(html, status).toContain('data-action="review-center-action"')
-      expect(html, status).toContain('data-review-action="feedback"')
+      const html = renderArtifact(artifact({ status }))
+      expect(html, status).not.toContain('data-action="review-center-action"')
+      expect(html, status).not.toContain('data-review-action="feedback"')
       expect(html, status).not.toContain('id="artifact-feedback-note"')
       expect(html, status).not.toContain('data-action="submit-artifact-feedback"')
       expect(html, status).not.toContain('data-action="artifact-review"')
@@ -183,11 +184,12 @@ describe('artifact detail rendering oracle', () => {
     const governable = renderArtifact(artifact({
       status: 'needs-review',
       review: { status: 'needs-review', governable: true, active_change_request: null, available_actions: ['approve', 'request-changes', 'reject'] },
-    }), { tab: 'review' })
+    }))
     expect(governable).toContain('data-review-action="approve"')
-    expect(governable).toContain('data-action="review-center-action"')
+    expect(governable).toContain('data-action="inline-review-action"')
     expect(governable).toContain('data-review-action="request-changes"')
     expect(governable).toContain('data-review-action="reject"')
+    expect(governable).not.toContain('data-review-action="feedback"')
   })
 
   test('renders escaped candidate publication before bounded proposal JSON with fallback disclosure', () => {

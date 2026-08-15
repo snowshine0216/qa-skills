@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createSemanticArchiveReader } from '../../lib/campaign/semanticArchiveReader.mjs'
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
-const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 })
+const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
 const judge = 'generated-vs-golden'
 const role = 'qa-plan-comparator'
 

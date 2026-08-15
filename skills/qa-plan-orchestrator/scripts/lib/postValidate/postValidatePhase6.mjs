@@ -13,7 +13,6 @@
 // steps 14/16/17.
 import { join } from 'node:path'
 import { resolvePreviousDraftPath, resolveDraftPath } from '../draftPaths/draftPathResolver.mjs'
-import { updateLatestDraftMetadata } from '../workflowState/draftDiscovery.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import { normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { validateDraftCoveragePreservation } from '../coveragePreservation/coveragePreservationContract.mjs'
@@ -31,7 +30,6 @@ import { runValidations } from './validationRunner.mjs'
 import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary, autoStripDeadFixtures } from './draftBoundaryHelpers.mjs'
 import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
-import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
 import { resolveFeatureClassification } from './featureClassificationContext.mjs'
 import { buildRiskTraceabilityChecks } from './riskTraceabilityGate.mjs'
 import { loadCoverageSpine, loadCoverageLedgerDocument, resolveSpineMappingTable, buildSpineValidationChecks } from '../spine/coverageLedgerMapping.mjs'
@@ -39,6 +37,7 @@ import { parseQaPlan } from '../../../../qa-browser-test/scripts/lib/test-plan/p
 import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 import { stampPreservationAuditState } from './materialOutputState.mjs'
 import { validateScenarioExecutionTargets } from '../execution/executionTargetPreflight.mjs'
+import { buildPhase6CompletionState } from './reviewCompletionState.mjs'
 
 async function resolvePhase6Content(featureId, runDir, state) {
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase6')
@@ -127,14 +126,14 @@ export async function postValidatePhase6(runDir, state) {
   const ctx = await resolvePhase6Content(featureId, runDir, state)
   await runValidations('phase6', runDir, buildPhase6ValidationChecks(state, ctx))
 
-  state.task.current_phase = 'phase_6_quality_refactor'
-  state.task.return_to_phase = extractReturnToPhase(ctx.qualityDeltaContent, ['## Verdict'])
-  updateLatestDraftMetadata(state.task, ctx.draftPath, 'phase6')
-  state.run.refactor_completed_at = new Date().toISOString()
+  const nextState = buildPhase6CompletionState(state, {
+    draftPath: ctx.draftPath,
+    completedAt: new Date().toISOString(),
+  })
   await stampPreservationAuditState({
-    phaseId: 'phase6', featureId, runDir, task: state.task, round: parseRoundFromDraftPath(ctx.draftPath),
+    phaseId: 'phase6', featureId, runDir, task: nextState.task, round: parseRoundFromDraftPath(ctx.draftPath),
   })
   await writeArtifactLookup(featureId, runDir)
-  await saveState(state)
+  await saveState(nextState)
   console.log('PHASE_6_COMPLETE')
 }

@@ -4,7 +4,7 @@ import { buildCampaignReport } from '../../lib/campaign/reportBuilder.mjs'
 import { repetitionStatus } from '../../lib/campaign/reportRepository.mjs'
 import { deriveReconciliationProjection, receiptFromSnapshot } from '../../lib/campaign/reconciliationProjection.mjs'
 
-const identity = (attempt, overrides = {}) => ({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt, ...overrides })
+const identity = (attempt, overrides = {}) => ({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt, ...overrides })
 const coordinate = path => ({ path, digest: 'a'.repeat(64), line: 1, ordinal: 1, title: 'scenario' })
 const snapshotVerdict = (row, run) => row.disposition === 'missing' ? 'missing' : row.disposition === 'needs_human_review' && run === 2 ? 'missing' : 'covered'
 const snapshotsFor = (value, rows) => [...new Set(rows.filter(row => ['golden', 'defect'].includes(row.kind)).flatMap(row => row.judges ?? ['generated-vs-golden']))].flatMap(judge => [1, 2].map(run => ({ validation: { schema_version: 1, reader: 'semantic-archive-reader', current_bytes: true }, receipt: { schema_version: 1, issuer: 'plan-quality-semantic-archive', status: 'issued', identity: value, judge, run, role: judge === 'generated-vs-golden' ? 'qa-plan-comparator' : 'qa-gap-analyzer', created: true, no_replace: true, destination: `/archive/${judge}/${run}`, source: `/source/${judge}/${run}`, source_digest: 'a'.repeat(64), destination_digest: 'a'.repeat(64), artifact: { path: `/archive/${judge}/${run}/result.json`, digest: 'a'.repeat(64) } }, directoryDigest: 'a'.repeat(64), results: { role: judge === 'generated-vs-golden' ? 'qa-plan-comparator' : 'qa-gap-analyzer', verdicts: Object.fromEntries(rows.filter(row => row.judges?.includes(judge)).map(row => [row.id, snapshotVerdict(row, run)])) } })))
@@ -68,7 +68,7 @@ describe('attempt score eligibility', () => {
     expect(classified).toMatchObject({ score_eligible: false, canonical_status: 'ineligible' })
     expect(eligibleRows(classified, 'golden_recall')).toEqual([])
     expect(buildCampaignReport({ attempts: [value] }).json.metrics).toMatchObject({ golden_recall: 0, exact_credit: 0 })
-    const config = { cases: ['BCVE-6124'], lanes: ['cutoff_clean'], laneTrialCount: () => 1, laneMaxTrialCount: () => 1 }
+    const config = { cases: ['BCVE-6124'], lanes: ['unified'], laneTrialCount: () => 1 }
     expect(repetitionStatus({ attempts: [value], config, case_id: 'BCVE-6124' }).complete).toBe(false)
   })
 
@@ -187,19 +187,20 @@ describe('metric-specific eligibility', () => {
 
   it('uses canonical eligible trial identities for repetition only', () => {
     const attempts = classifyAttempts([attempt(1, { exact: 'invalid' }), attempt(2), attempt(3), attempt(1, { identity: { trial: 2 } })])
-    const config = { cases: ['BCVE-6124'], lanes: ['cutoff_clean'], laneTrialCount: () => 2, laneMaxTrialCount: () => 2 }
+    const config = { cases: ['BCVE-6124'], lanes: ['unified'], laneTrialCount: () => 2 }
     expect(repetitionStatus({ attempts, config, case_id: 'BCVE-6124' }).rows[0]).toMatchObject({ observed: 2, complete: true })
   })
 
   it('catches the production break where an arbitrary later trial satisfies a missing configured trial identity', () => {
     const attempts = classifyAttempts([attempt(1, { identity: { trial: 2 } }), attempt(1, { identity: { trial: 3 } })])
-    const config = { cases: ['BCVE-6124'], lanes: ['cutoff_clean'], laneTrialCount: () => 2, laneMaxTrialCount: () => 2 }
+    const config = { cases: ['BCVE-6124'], lanes: ['unified'], laneTrialCount: () => 2 }
     expect(repetitionStatus({ attempts, config, case_id: 'BCVE-6124' }).rows[0]).toMatchObject({ observed: 2, required_trials: [1, 2], complete: false })
   })
 
-  it('returns null design-shadow delta unless both lanes have canonical eligible rows', () => {
-    const attempts = classifyAttempts([attempt(1), attempt(1, { identity: { lane: 'design_shadow' }, snapshots: [{ complete: false }] })])
-    expect(buildCampaignReport({ attempts }).json.metrics.design_shadow_delta).toBeNull()
+  it('reports lane-neutral metrics without a retired comparison delta', () => {
+    const report = buildCampaignReport({ attempts: classifyAttempts([attempt(1)]) })
+    expect(JSON.stringify(report.json.metrics)).not.toMatch(/delta|primary|shadow/i)
+    expect(JSON.stringify(report.json)).not.toMatch(/primary|shadow/i)
   })
 
   it('keeps ineligible and duplicate attempts visible in JSON and Markdown', () => {

@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import { resolveDesignEvidence } from '../../../../scripts/lib/frozenEvidence/designEvidencePolicy.mjs'
 
 const FAMILIES = Object.freeze(['jira', 'github', 'confluence', 'figma', 'wiki_knowledge', 'capability', 'knowledge_pack', 'deep_research', 'supplemental_research', 'xf_knowledge'])
 const sha = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
@@ -8,12 +9,13 @@ const filesFor = family => Array.isArray(family?.files) ? family.files : family?
 const validFile = file => typeof file?.path === 'string' && sha(file.sha256)
 const justified = family => family?.status === 'not_applicable' && typeof family.reason === 'string' && family.reason.trim().length >= 8
 const frozen = family => family?.status === 'frozen' && filesFor(family).length > 0
-const designRule = (lock, name, family) => {
+const designRule = (lock, name, family, policy) => {
   if (!['confluence', 'figma'].includes(name)) return true
-  if (lock.lane === 'cutoff_clean') return justified(family)
+  if (!policy) return false
+  if (policy === 'excluded') return justified(family)
+  if (policy === 'required') return frozen(family)
   if (name === 'confluence') return frozen(family)
-  if (lock.case_id === 'BCFR-4963') return frozen(family) || justified(family)
-  return frozen(family)
+  return frozen(family) || justified(family)
 }
 const githubRows = github => Array.isArray(github?.search_ledger) && Array.isArray(github?.included_ledger) && Array.isArray(github?.excluded_ledger)
 const EXCLUSIONS = new Set(['excluded_defect', 'excluded_mixed_defect', 'excluded_unmerged', 'open_non_citable'])
@@ -42,10 +44,12 @@ const laneRows = lock => lock?.schema_version === 2
 const validateSemanticLane = async ({ lock, verifyFrozenFile, verifyGithubPartition, scanAnswerSets, root, resolvePath }) => {
   const failures = []; const verifiedFigmaDigests = []
   if (typeof root !== 'string') failures.push('frozen root is required')
-  if (typeof lock?.case_id !== 'string' || !['cutoff_clean', 'design_shadow'].includes(lock?.lane)) failures.push('case and lane are required')
+  let designEvidence
+  try { designEvidence = resolveDesignEvidence({ lane: lock?.lane, designEvidence: lock?.design_evidence }) } catch { failures.push('case, lane, and design evidence are required') }
+  if (typeof lock?.case_id !== 'string' || typeof lock?.lane !== 'string' || !/^[a-z][a-z0-9_]*$/.test(lock.lane)) failures.push('case and lane are required')
   for (const name of FAMILIES) {
     const family = lock?.families?.[name]
-    if ((!frozen(family) && !justified(family)) || !designRule(lock, name, family)) { failures.push(`invalid family ${name}`); continue }
+    if ((!frozen(family) && !justified(family)) || !designRule(lock, name, family, designEvidence)) { failures.push(`invalid family ${name}`); continue }
     if (justified(family)) continue
     for (const file of filesFor(family)) {
       const path = validFile(file) ? resolvePath(file.path) : null
@@ -56,7 +60,7 @@ const validateSemanticLane = async ({ lock, verifyFrozenFile, verifyGithubPartit
   }
   const githubReceipt = await verifyGithubPartition({ root, github: lock?.github })
   if (!githubPartitionValid(lock?.github) || githubReceipt?.ok !== true || githubReceipt.root !== root) failures.push('GitHub partition is incomplete')
-  const figmaRequired = lock?.lane === 'design_shadow' && lock?.case_id !== 'BCFR-4963'
+  const figmaRequired = designEvidence === 'required' || frozen(lock?.families?.figma)
   const figmaDigests = lock?.figma?.digests
   if (!Array.isArray(lock?.labels) || !lock.labels.includes(lock?.lane) || !Array.isArray(figmaDigests) || (figmaRequired && figmaDigests.length === 0) || figmaDigests.some(value => !sha(value) || !verifiedFigmaDigests.includes(value))) failures.push('design provenance is invalid')
   const scanned = await scanAnswerSets({ root })

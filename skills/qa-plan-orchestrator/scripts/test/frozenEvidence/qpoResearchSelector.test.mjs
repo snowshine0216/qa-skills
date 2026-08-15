@@ -48,12 +48,12 @@ describe('pinned QPO research selectors', () => {
 
   it('wires the pinned selector and parent attestation into every capture source contract', () => {
     const config = {
-      id: 'fixture', qpoCommit: commit, cases: ['BCVE-6124'], lanes: ['cutoff_clean'], laneContracts: { cutoff_clean: {} }, designSources: {},
+      id: 'fixture', qpoCommit: commit, cases: ['BCVE-6124'], lanes: ['unified'], laneContracts: { unified: {} }, designSources: {},
       captureContracts: { 'BCVE-6124': { as_of: '2026-08-10T00:00:00.000Z', research_selector_input: {
         raw_decision: JSON.stringify({ schema_version: 1, feature_key: 'BCVE-6124', entry: { feature_type: 'net-new', capability_applicability: 'not-applicable' } }), task: {},
       } } },
     }
-    const contract = captureRelayContract({ outputRoot: '/tmp/frozen', config, caseId: 'BCVE-6124', lane: 'cutoff_clean', family: 'wiki_knowledge' })
+    const contract = captureRelayContract({ outputRoot: '/tmp/frozen', config, caseId: 'BCVE-6124', lane: 'unified', family: 'wiki_knowledge' })
     expect(contract.source_contract.research.wiki_knowledge.selector_provenance.qpo_commit).toBe(commit)
     expect(contract.source_contract.research.trusted_selector.wiki_knowledge.parent_attested).toBe(true)
     expect(contract.source_contract.research.capability).toMatchObject({ not_applicable: true })

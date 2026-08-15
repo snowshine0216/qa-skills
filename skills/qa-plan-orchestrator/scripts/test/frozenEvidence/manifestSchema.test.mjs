@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FROZEN_EVIDENCE_FAMILIES, validateFrozenManifest } from '../../lib/frozenEvidence/manifestSchema.mjs'
 
-const MANIFEST_PATH = '/tmp/frozen-inputs/BCVE-6124/cutoff_clean/frozen-evidence-manifest.json'
+const MANIFEST_PATH = '/tmp/frozen-inputs/BCVE-6124/unified/frozen-evidence-manifest.json'
 const SHA = 'a'.repeat(64)
 const notApplicableFamilies = Object.fromEntries(FROZEN_EVIDENCE_FAMILIES
   .filter((family) => family !== 'jira' && family !== 'github')
@@ -11,7 +11,7 @@ const validDocument = (overrides = {}) => ({
   schema_version: 1,
   manifest_path: MANIFEST_PATH,
   feature_id: 'BCVE-6124',
-  lane: 'cutoff_clean',
+  lane: 'unified',
   trial: 1,
   as_of: '2026-07-20T00:00:00.000Z',
   qpo_commit: 'b'.repeat(40),

@@ -10,11 +10,11 @@ For every request in `manifest.requests`:
 2. When `request.dispatch.agentName` is present, require the matching project
    role in `.codex/agents/<agentName>.toml`; if it is unavailable, stop rather
    than falling back to a general-purpose agent. Only an entry with no
-   `agentName` uses a general-purpose Codex subagent. **Exception:** do not
-   dispatch `qa-capability-summarizer` or `qa-capability-draft-resolver` through
-   Codex. Their `tools: []` contracts are provenance trust boundaries, which
-   Codex's inherited tools cannot enforce; keep those lanes on the existing
-   hardened runtime until a parent-level tool denial is available.
+   `agentName` uses a general-purpose Codex subagent. Every named role is eligible
+   for native dispatch through the active Codex session's matching project role;
+   no role requires a different model provider. A source `tools: []` declaration remains a
+   behavioral contract when the native runtime inherits parent tools: the child
+   must stay response-only and the parent remains the sole artifact/receipt writer.
 3. Before publishing any subagent response, write the parent-attested receipt
    at `request.dispatch.args.dispatch_receipt_path`. The child must not author
    this file. Write JSON with exactly these coordinates and provenance fields:

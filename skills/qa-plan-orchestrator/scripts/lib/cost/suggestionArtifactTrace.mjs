@@ -27,6 +27,18 @@ export async function suggestionArtifactReadiness(runDir, path) {
   }
 }
 
+export async function hasSuggestionCompletion(runDir, path) {
+  try {
+    return (await traceText(runDir)).split('\n').filter(Boolean).some((line) => {
+      const row = JSON.parse(line)
+      return row.kind === 'llm' && row.stage === 'phase7' && row.lifecycle === 'completed' && row.output_path === path
+    })
+  } catch (error) {
+    void error
+    return false
+  }
+}
+
 async function traceText(runDir) {
   const path = join(runDir, 'trace.jsonl')
   try {

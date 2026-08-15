@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { expectedSemanticGroups } from '../../lib/campaign/semanticContract.mjs'
 
-const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const exact = rows => ({ status: 'valid', identity, rows })
 const rows = [
   { id: 'g-2', kind: 'golden', judges: ['generated-vs-golden'] },

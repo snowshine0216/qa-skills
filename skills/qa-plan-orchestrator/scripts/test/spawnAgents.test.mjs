@@ -326,6 +326,25 @@ describe('runSingleAgent — orchestrator mode', () => {
     expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'dispatched', manifest_path: signal.manifestPath, manifest_digest: createHash('sha256').update(bytes).digest('hex') }))
   })
 
+  it('writes a single-agent manifest at the caller-owned canonical path', async () => {
+    const outputFile = join(tmpDir, 'external', 'relay.md')
+    const manifestPath = join(tmpDir, '.orch-phase7-wiki-compile-manifest.json')
+    let signal
+    try {
+      await runSingleAgent('wiki-compile', 'compile task', outputFile, {
+        phaseId: 'phase7',
+        runDir: tmpDir,
+        agentName: 'qa-wiki-compiler',
+        manifestPath,
+      })
+    } catch (error) { signal = error }
+
+    expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(signal.manifestPath).toBe(manifestPath)
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(outputFile)
+  })
+
   it('reuses an existing single-agent output and does not emit a manifest', async () => {
     const outputFile = join(tmpDir, 'out.md')
     await writeFile(outputFile, 'precomputed output\n', 'utf8')

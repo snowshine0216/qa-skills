@@ -14,7 +14,6 @@
 // step 14's postValidatePhase4c split. The try/catch is LIFTED WHOLE into
 // reconcilePhase5b, never re-nested — signal-propagation invariant preserved.
 import { resolvePreviousDraftPath, resolveDraftPath, findLatestPhaseDraftPath } from '../draftPaths/draftPathResolver.mjs'
-import { updateLatestDraftMetadata } from '../workflowState/draftDiscovery.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import {
   loadRequestFulfillment,
@@ -23,7 +22,7 @@ import {
 import { collectRequiredAnalogRowIds, collectUnresolvedBlockingAnalogRowIds } from '../coveragePreservation/coverageLedger.mjs'
 import { validateDraftCoveragePreservation } from '../coveragePreservation/coveragePreservationContract.mjs'
 import { validateCheckpointAudit } from '../reviewContracts/checkpointAuditContract.mjs'
-import { validateCheckpointDelta } from '../reviewContracts/checkpointDeltaContract.mjs'
+import { validateCheckpointDelta, validateCheckpointResolutionConsistency } from '../reviewContracts/checkpointDeltaContract.mjs'
 import { validateJourneySynthesisTablePreservation } from '../reviewContracts/journeySynthesisContract.mjs'
 import { validateExecutableSteps, validateNoDraftUsageSection } from '../reviewContracts/executableStepsContract.mjs'
 import { validateRoundProgression, parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
@@ -35,21 +34,26 @@ import {
 } from '../reviewLoop/reviewRoundPaths.mjs'
 import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 import { stampPreservationAuditState } from './materialOutputState.mjs'
-import { runValidations, formatStructuredHalt } from './validationRunner.mjs'
+import { runValidations } from './validationRunner.mjs'
+import { formatStructuredHalt } from './structuredHalt.mjs'
 import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary } from './draftBoundaryHelpers.mjs'
 import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
-import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
+import { extractDisposition } from './reviewDispositionParsing.mjs'
+import { decideReviewTransition } from '../reviewLoop/reviewTransition.mjs'
 import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
 import { runPhase5bReconciliation } from '../runPhase5bReconciliation.mjs'
 import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mjs'
-
+import { buildPhase5bCompletionState } from './reviewCompletionState.mjs'
+import { assertPhase5FoundationReady } from '../reviewContracts/foundationalReadinessStore.mjs'
+import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
 async function runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath }) {
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
   const designVocab = await loadDesignVocabulary(runDir, featureId)
-  const phase5bAuditSidecar = await loadAuditSidecar(runDir, 'phase5b', parseRoundFromDraftPath(draftPath))
   const round = parseRoundFromDraftPath(draftPath)
   const roundPaths = reviewRoundPaths({ phaseId: 'phase5b', featureId, runDir, round })
+  const repairOutputs = await pendingRefactorRepairOutputFiles({ phaseId: 'phase5b', runDir, round })
+  const phase5bAuditSidecar = await loadAuditSidecar(runDir, 'phase5b', round, repairOutputs)
   await runValidations('phase5b', runDir, [
     { label: 'phase5b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
@@ -59,19 +63,20 @@ async function runPhase5bValidations(featureId, runDir, state, { checkpointAudit
       requiredAnalogRowIds: collectRequiredAnalogRowIds(coverageLedger?.candidates || []),
       unresolvedBlockingAnalogRowIds: collectUnresolvedBlockingAnalogRowIds(coverageLedger?.candidates || []),
     }) },
-    { label: 'phase5b checkpoint delta', result: validateCheckpointDelta(checkpointDeltaContent) },
+    { label: 'phase5b checkpoint delta', owner: 'phase5b-reviewer', result: validateCheckpointDelta(checkpointDeltaContent, { requireOwnership: true }) },
+    { label: 'phase5b checkpoint audit/delta consistency', owner: 'phase5b-reviewer', result: validateCheckpointResolutionConsistency(checkpointAuditContent, checkpointDeltaContent) },
     { label: 'phase5b draft usage section', result: validateNoDraftUsageSection(afterContent) },
     ...buildAuditSidecarShapeCheck('phase5b audit sidecar shape', phase5bAuditSidecar),
   ], {
-    failedOutputFiles: Object.values(roundPaths),
+    failedOutputFiles: [...Object.values(roundPaths), ...repairOutputs],
   })
   const requestFulfillment = await loadRequestFulfillment(featureId, runDir)
   const unsatisfiedBlockingRequirements = collectUnsatisfiedBlockingRequirements(requestFulfillment)
   if (unsatisfiedBlockingRequirements.length > 0) {
     throw new Error(`phase5b cannot recommend shipment while blocking request requirements remain unsatisfied: ${unsatisfiedBlockingRequirements.join(', ')}`)
   }
+  return Object.values(roundPaths).concat(repairOutputs)
 }
-
 // Task 3.4b: "phase 5b reconciliation surfaces the round's merges to the
 // operator" (spec §4). The merges are the phase5a round's own
 // coverage-preservation audit sidecar — the review/refactor loop that just
@@ -120,15 +125,37 @@ async function reconcilePhase5b(featureId, runDir, state, draftPath, checkpointD
     return draftPath
   }
 }
-
 export function resolveAcceptedPhase5bDraftPath({
   draftPath,
   reconciledDraftPath,
 }) {
   return String(reconciledDraftPath || '').trim() || draftPath
 }
+async function enforcePhase5bDraftChange({
+  beforeContent,
+  afterContent,
+  checkpointDeltaContent,
+  checkpointAuditPath,
+  checkpointDeltaPath,
+  beforePath,
+  draftPath,
+  featureId,
+  runDir,
+}) {
+  if (beforeContent !== afterContent || /^\s*[-*]\s*accept\s*$/mi.test(checkpointDeltaContent)) return
+  await archiveReviewRoundMaterials({ phaseId: 'phase5b', featureId, runDir, round: parseDraftRound(draftPath) })
+  throw new Error(formatStructuredHalt({
+    phaseId: 'phase5b',
+    reason: 'phase5b-no-diff',
+    expectedInput: beforePath,
+    expectedOutput: `${draftPath} (must differ from EXPECTED_INPUT when the disposition is not 'accept')`,
+    nextAction: `Either edit ${draftPath} to address findings in ${checkpointAuditPath}, or set the Final Disposition in ${checkpointDeltaPath} to '- accept', then run with --resume.`,
+  }))
+}
 
 export async function postValidatePhase5b(featureId, runDir, state) {
+  const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
+  await assertPhase5FoundationReady({ featureId, runDir, draftPath: phase5aDraftPath })
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase5b')
   const { reviewNotes: checkpointAuditPath, reviewDelta: checkpointDeltaPath } =
     await resolveReadableReviewRoundPaths({
@@ -144,36 +171,30 @@ export async function postValidatePhase5b(featureId, runDir, state) {
     readRequiredText(beforePath),
     readRequiredText(draftPath),
   ])
-  // Item 5.5: injected BEFORE the no-diff check below (same reasoning as
-  // phase5a — a round that only dropped the pending-review row must still
-  // read as "no real change").
   const afterContent = await applyPendingReviewNoticeAtBoundary(draftPath, rawAfterContent, state.task, featureId)
   // On 'accept' verdict (e.g. "- accept" in Final Disposition) the orchestrator may pass through the draft unchanged
-  if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(checkpointDeltaContent)) {
-    await archiveReviewRoundMaterials({ phaseId: 'phase5b', featureId, runDir, round: parseDraftRound(draftPath) })
-    throw new Error(formatStructuredHalt({
-      phaseId: 'phase5b',
-      reason: 'phase5b-no-diff',
-      expectedInput: beforePath,
-      expectedOutput: `${draftPath} (must differ from EXPECTED_INPUT when the disposition is not 'accept')`,
-      nextAction: `Either edit ${draftPath} to address findings in ${checkpointAuditPath}, or set the Final Disposition in ${checkpointDeltaPath} to '- accept', then run with --resume.`,
-    }))
-  }
+  await enforcePhase5bDraftChange({
+    beforeContent, afterContent, checkpointDeltaContent, checkpointAuditPath,
+    checkpointDeltaPath, beforePath, draftPath, featureId, runDir,
+  })
 
-  await runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath })
+  const validatedOutputFiles = await runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath })
   const reconciledDraftPath = await reconcilePhase5b(featureId, runDir, state, draftPath, checkpointDeltaPath)
 
-  state.task.current_phase = 'phase_5b_checkpoint_refactor'
-  state.task.return_to_phase = extractReturnToPhase(checkpointDeltaContent, ['## Final Disposition'])
-  updateLatestDraftMetadata(state.task, resolveAcceptedPhase5bDraftPath({
-    draftPath,
-    reconciledDraftPath,
-  }), 'phase5b')
-  state.run.review_completed_at = new Date().toISOString()
+  const transition = decideReviewTransition({
+    currentPhase: 'phase5b',
+    disposition: extractDisposition(checkpointDeltaContent, ['## Final Disposition']),
+  })
+  if (transition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${transition.reasonCode}`)
+  const nextState = buildPhase5bCompletionState(state, {
+    transition, completedAt: new Date().toISOString(),
+    draftPath: resolveAcceptedPhase5bDraftPath({ draftPath, reconciledDraftPath }),
+  })
   await stampPreservationAuditState({
-    phaseId: 'phase5b', featureId, runDir, task: state.task, round: parseDraftRound(draftPath),
+    phaseId: 'phase5b', featureId, runDir, task: nextState.task, round: parseDraftRound(draftPath),
   })
   await writeArtifactLookup(featureId, runDir)
-  await saveState(state)
+  await saveState(nextState)
+  await completeRefactorRepair({ phaseId: 'phase5b', runDir, outputFiles: validatedOutputFiles })
   console.log('PHASE_5B_COMPLETE')
 }

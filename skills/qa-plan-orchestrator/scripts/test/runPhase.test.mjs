@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { applyEvalFixtureIssueFilter } from '../lib/spawn/evalFixtureIssueFilter.mjs'
 import { countLedgerRows } from '../lib/spine/coverageLedgerMapping.mjs'
-import { handleWikiInjectionResult } from '../lib/cli/phaseDispatch.mjs'
 import { isPhase3ResumeAfterDispatch } from '../lib/postValidate/postValidatePhase3.mjs'
 import { logBypassEntries } from '../lib/postValidate/postValidatePhase5a.mjs'
 import { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, runSpawnPhase } from '../lib/spawn/runSpawnPhase.mjs'
@@ -29,23 +28,6 @@ vi.mock('../lib/spawnAgents.mjs', async (importOriginal) => {
     ...actual,
     // runSourceFamilyAgents is overridden per-test via vi.spyOn()
   }
-})
-
-describe('handleWikiInjectionResult — pending state', () => {
-  afterEach(() => { vi.restoreAllMocks() })
-
-  it('emits SPAWN_MANIFEST and exits 0 when result.pending is true', async () => {
-    const exitSpy = vi.spyOn(process, 'exit').mockImplementation(() => {})
-
-    await expect(handleWikiInjectionResult(
-      { pending: true, manifestPath: '/fake/spawn_manifest_compile.json', llmOutputFile: '/fake/llm_output.md' },
-      { featureId: 'BCDA-9155' }
-    )).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
-
-    // The hook throws; runPhaseCli's outer catch still prints SPAWN_MANIFEST
-    // and exits 0. Do not restore process.exit in the hook.
-    expect(exitSpy).not.toHaveBeenCalled()
-  })
 })
 
 describe('runValidations', () => {

@@ -43,6 +43,19 @@ export function resolveWikiLlmOutputFile(run, runDir) {
   return run?.wiki_pending_llm_output_file || null
 }
 
+export function resolveWikiManifestPath(run, runDir) {
+  const confined = run?.wiki_generation?.manifest_path
+  if (confined) return join(runDir, confined)
+  return run?.wiki_pending_manifest_path || null
+}
+
+export function pendingWikiCompileCoords(run, runDir) {
+  return {
+    manifestPath: resolveWikiManifestPath(run, runDir),
+    outputFile: resolveWikiLlmOutputFile(run, runDir),
+  }
+}
+
 export function mapLegacyWikiFields(run) {
   const gen = run?.wiki_generation
   if (!gen || gen.status === 'not_started') {

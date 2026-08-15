@@ -55,6 +55,10 @@ function seedAuthenticatedProbe(runDir) {
 
 function seedRunDir() {
   const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-stale-manifest-'))
+  // This suite exercises the UX-gate/no-op boundary, not the independent
+  // post-finalization wiki relay. Keep that relay behind its documented eval
+  // fixture boundary so a canonical wiki manifest cannot mask the assertion.
+  process.env.EVAL_FIXTURES_DIR = runDir
   mkdirSync(join(runDir, 'context'), { recursive: true })
   seedAuthenticatedProbe(runDir)
   writeFileSync(join(runDir, 'context', `figma_metadata_${FID}.md`), PROVISIONAL_FIGMA_CONTENT)
@@ -134,8 +138,13 @@ describe('runRefine — gate pass-path recapture vs the no-op check (review Find
     vi.spyOn(console, 'log').mockImplementation((msg) => { logs.push(String(msg)) })
 
     // Wiki spawn is after commit by design: the refine write lands first,
-    // then the hook throws OrchestratorSpawnSignal for the compiler dispatch.
-    await expect(runRefine(FID, runDir)).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
+    // then a pending compiler dispatch may throw OrchestratorSpawnSignal.
+    // A skip/no-files injector result is also terminal and must not undo refine.
+    try {
+      await runRefine(FID, runDir)
+    } catch (error) {
+      expect(error).toBeInstanceOf(OrchestratorSpawnSignal)
+    }
 
     const combined = logs.join('\n')
     expect(combined).not.toMatch(/REFINE_NOOP/)

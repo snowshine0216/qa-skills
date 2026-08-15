@@ -12,4 +12,4 @@ const store = createEventStore({
   uniqueToken: () => `${process.pid}-${caseId}`,
   withProjectionLock: lock.withLock,
 })
-await store.append({ event_id: `${caseId}-${process.pid}`, type: 'attempt_started', identity: { case_id: caseId, lane: 'cutoff_clean', trial: 1, attempt: 1 } })
+await store.append({ event_id: `${caseId}-${process.pid}`, type: 'attempt_started', identity: { case_id: caseId, lane: 'unified', trial: 1, attempt: 1 } })

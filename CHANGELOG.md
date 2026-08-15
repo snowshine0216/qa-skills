@@ -1,3 +1,22 @@
+## [0.16.46.2] - 2026-08-15
+
+### Added
+
+- **Unified golden-backtest-v1 rematerialize.** BCED supplemental research now has its own `source_path` so exact evaluation can key mappings one-to-one. Lock digest `189f6d36…` / tree `a23c9310…`; `qpo_commit` unchanged.
+
+### Changed
+
+- **Campaign dirty check.** Tracked `parity-map/<KEY>.json` porcelain is ignored the same way as `knowledge/`, so Phase 7 persist no longer blocks resume.
+- **Campaign `SAFE_ENV`.** `FQPO_FEATURE_TYPE` is forwarded; `FQPO_CONFIRM_COLLAPSE` stays stripped.
+
+### Fixed
+
+- **Phase 5a `return phase5a`.** A green self-loop no longer prints `PHASE_5A_COMPLETE` or walks into 5b without a certificate. The same process now dispatches r2 through `SPAWN_MANIFEST`; if that dispatch returns without a spawn, the run fails closed instead of completing into 5b.
+- **Design-vocab placement.** Tokens go on indent-4 subcategory headings, never on `* <P?>` titles.
+- **Phase 6 risk transitions.** The task text requires each claimed `transitions[]` string verbatim.
+- **Wiki merge with main.** Canonical compile relay is kept beside the generation-state machine; unexpected resume relay faults fail closed.
+- **Confined wiki pending resume.** `wiki_generation` pending coords are enough to re-relay compile. Missing compiler output re-emits `SPAWN_MANIFEST`; existing output closes the call and injects.
+
 ## [0.16.46.1] - 2026-08-14
 
 ### Added
@@ -40,6 +59,20 @@
 
 - **Spawn request key.** Canonical envelope is `dispatch`. Readers still accept leftover `openclaw` manifests. Claude and Codex role model pins are unchanged.
 - **Operator map.** Root README is a project-level skill and tool map. QPO, qa-browser-test, and strategy-test have short READMEs. ADR 0029 records the envelope and inherit decisions.
+
+## [0.16.44.3] - 2026-08-11
+
+### Added
+
+- **Canonical frozen canary contract.** Added the immutable `golden-backtest-v2` skeleton for exactly one BCVE-6124 canonical trial with mandatory design evidence and public CLI campaign selection.
+
+### Changed
+
+- **Contract-driven frozen evidence.** Capture, publication, materialization, exact evaluation, and QPO launch now derive design behavior from the lane contract while preserving the ten-family portable lock and twelve-family QPO manifest.
+
+### Fixed
+
+- **Fail-closed canonical boundaries.** Required Figma, manifest schema versions, manifest-only Google Maps/reference dispositions, and staging design policy are now validated before immutable publication or execution.
 
 ## [0.16.44.2] - 2026-08-11
 

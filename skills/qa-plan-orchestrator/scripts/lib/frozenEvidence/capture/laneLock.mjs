@@ -6,6 +6,7 @@ import { validateAuthoritativeGoogleMapsResearch } from './knowledgeResearchCapt
 import { createTrustedKnowledgeSnapshot } from './trustedKnowledgeSnapshot.mjs'
 import { projectDesignManifestFiles } from './designStorage.mjs'
 import { projectQpoPhase1Files } from './qpoPhase1Projection.mjs'
+import { resolveDesignEvidence } from '../designEvidencePolicy.mjs'
 import { materializeQpoResearchProjection } from './qpoResearchProjection.mjs'
 
 const SHA = /^[0-9a-f]{64}$/
@@ -16,9 +17,9 @@ const canonical = value => Buffer.from(`${JSON.stringify(normalize(value), null,
 const fail = message => { throw new Error(`CAMPAIGN_CAPTURE: lane lock ${message}`) }
 const contained = (root, path) => { const child = relative(resolve(root), resolve(path)); return child && !child.startsWith('..') && !child.startsWith('/') }
 const maxTrials = laneContract => {
-  const base = laneContract?.trials_required; const extra = laneContract?.additional_trials_on_delta ?? 0
-  if (!Number.isInteger(base) || base < 1 || !Number.isInteger(extra) || extra < 0) fail('lane contract trial count is invalid')
-  return base + extra
+  const count = laneContract?.trials_required
+  if (!Number.isInteger(count) || count < 1) fail('lane contract trial count is invalid')
+  return count
 }
 const captures = Object.freeze({ jira: 'jira_catalog', github: 'github_eligible_capture', confluence: 'confluence_se', figma: 'figma', wiki_knowledge: 'wiki_knowledge', capability: 'capability', knowledge_pack: 'knowledge_pack', deep_research: 'deep_research', supplemental_research: 'supplemental_research', xf_knowledge: 'xf_knowledge' })
 const captureRoles = Object.freeze({ jira_catalog: 'qa-evidence-jira', github_eligible_capture: 'qa-evidence-github', confluence_se: 'qa-evidence-confluence', figma: 'qa-evidence-figma', wiki_knowledge: 'qa-frozen-evidence-capture', capability: 'qa-frozen-evidence-capture', knowledge_pack: 'qa-frozen-evidence-capture', deep_research: 'qa-frozen-evidence-capture', supplemental_research: 'qa-frozen-evidence-capture', xf_knowledge: 'qa-frozen-evidence-capture' })
@@ -83,16 +84,16 @@ const familyManifest = async ({ family, output, laneRoot, phase1 }) => output.va
   ? notApplicable(output.value.provider.reason)
   : Object.freeze({ status: 'frozen', files: [...(['jira', 'github'].includes(family) ? [] : [manifestFile({ output, laneRoot, family })]), ...await providerFiles({ family, output, laneRoot, phase1 })] })
 const sourceFamilyLedger = async ({ outputs, laneRoot, phase1 }) => Object.fromEntries(await Promise.all(Object.entries(captures).map(async ([family, capture]) => [family, await familyManifest({ family, output: outputs[capture], laneRoot, phase1: phase1[family] })])))
-const completeFamilies = async ({ outputs, laneRoot, caseId, googleMaps, phase1 }) => ({
+const completeFamilies = async ({ outputs, laneRoot, googleMaps, phase1 }) => ({
   ...await sourceFamilyLedger({ outputs, laneRoot, phase1 }),
-  google_maps_research: caseId === 'BCVE-6124'
+  google_maps_research: googleMaps
     ? Object.freeze({ status: 'frozen', files: [manifestFile({ output: googleMaps, laneRoot, family: 'google_maps_research' })] })
-    : notApplicable('No Google Maps capture is in the approved Stage 4 family contract for this case.'),
+    : notApplicable('No Google Maps capture is in the configured family contract for this case.'),
   reference_research: notApplicable('No reference-research capture is in the approved Stage 4 family contract.'),
 })
-const requireGoogleMapsResearch = output => {
+const requireGoogleMapsResearch = (output, authority) => {
   const provider = output.value?.provider
-  validateAuthoritativeGoogleMapsResearch({ payload: provider, authority: provider?.authoritative_google_maps })
+  validateAuthoritativeGoogleMapsResearch({ payload: provider, authority })
   return output
 }
 const inputLockFiles = async ({ outputs, laneRoot, phase1 }) => Object.fromEntries(await Promise.all(lockFamilies.map(async family => {
@@ -138,12 +139,12 @@ export const validateLaneLock = ({ lock, caseId, lane, expectedTrials }) => {
   return Object.freeze(structuredClone(lock))
 }
 
-export const buildLaneLock = async ({ outputRoot, caseId, lane, laneContract, asOf, capturedAt = asOf, qpoCommit, repositoryRoot, readPinnedGitTree }) => {
+export const buildLaneLock = async ({ outputRoot, caseId, lane, laneContract, googleMapsResearch = null, asOf, capturedAt = asOf, qpoCommit, repositoryRoot, readPinnedGitTree }) => {
   if (!isAbsolute(outputRoot) || !COMMIT.test(qpoCommit ?? '') || typeof asOf !== 'string' || !Number.isFinite(Date.parse(asOf)) || typeof capturedAt !== 'string' || !Number.isFinite(Date.parse(capturedAt))) fail('requires absolute output root, cutoff, capture time, and pinned commit')
   const laneRoot = join(outputRoot, 'frozen-inputs', caseId, lane)
   const outputs = Object.fromEntries(await Promise.all(Object.values(captures).map(async family => [family, await verifyReceipt({ path: join(laneRoot, `${family}.json`), caseId, lane, family })])))
   const providers = Object.fromEntries(Object.entries(outputs).map(([family, output]) => [family, output.value.provider]))
-  const phase1Rows = await projectQpoPhase1Files({ laneRoot, caseId, lane, providers })
+  const phase1Rows = await projectQpoPhase1Files({ laneRoot, caseId, lane, laneContract, providers })
   const phase1 = Object.fromEntries(Object.keys(captures).map(family => [family, []]))
   phase1.jira.push(...phase1Rows.filter(row => row.target_path.startsWith(`context/jira_`)))
   phase1.github.push(...phase1Rows.filter(row => row.target_path.startsWith(`context/github_`)))
@@ -156,14 +157,14 @@ export const buildLaneLock = async ({ outputRoot, caseId, lane, laneContract, as
   }
   const knowledgeRoot = join(laneRoot, 'knowledge-snapshot')
   const knowledgeSnapshot = await createTrustedKnowledgeSnapshot({ repositoryRoot, qpoCommit, outputs, targetRoot: knowledgeRoot, readPinnedGitTree })
-  const googleMaps = caseId === 'BCVE-6124'
-    ? (() => { const source = requireGoogleMapsResearch(outputs.deep_research); return Object.freeze({ ...source, path: join(laneRoot, 'google_maps_research.json') }) })()
+  const googleMaps = googleMapsResearch
+    ? (() => { const source = requireGoogleMapsResearch(outputs.deep_research, googleMapsResearch); return Object.freeze({ ...source, path: join(laneRoot, 'google_maps_research.json') }) })()
     : null
   if (googleMaps) await deriveNoReplace({ path: googleMaps.path, bytes: googleMaps.bytes, source: outputs.deep_research.path })
-  const families = await completeFamilies({ outputs, laneRoot, caseId, googleMaps, phase1 })
+  const families = await completeFamilies({ outputs, laneRoot, googleMaps, phase1 })
   const manifestLedger = buildTrialManifestLedger({ frozenRoot: laneRoot, caseId, lane, laneContract, asOf, capturedAt, qpoCommit, families })
   await Promise.all(manifestLedger.map(async row => writeFile(row.manifest_path, canonical(row.manifest), { flag: 'wx' })))
   const jira = outputs.jira_catalog.value.provider; const github = outputs.github_eligible_capture.value.provider; const figma = outputs.figma
-  const lock = { case_id: caseId, lane, frozen_root: outputRoot, as_of: asOf, captured_at: capturedAt, qpo_commit: qpoCommit, knowledge_root: knowledgeRoot, knowledge_digest: knowledgeSnapshot.sourceDigest, knowledge_provenance_id: knowledgeSnapshot.provenanceId, families: await inputLockFiles({ outputs, laneRoot, phase1 }), github: buildGithubLedger(github), labels: [...new Set([lane, ...(jira?.issues ?? []).flatMap(issue => issue.labels ?? [])])].sort(), figma: figmaLedger(figma), manifest_ledger: manifestLedger.map(({ manifest, ...row }) => row) }
+  const lock = { case_id: caseId, lane, design_evidence: resolveDesignEvidence({ lane, laneContract }), frozen_root: outputRoot, as_of: asOf, captured_at: capturedAt, qpo_commit: qpoCommit, knowledge_root: knowledgeRoot, knowledge_digest: knowledgeSnapshot.sourceDigest, knowledge_provenance_id: knowledgeSnapshot.provenanceId, families: await inputLockFiles({ outputs, laneRoot, phase1 }), github: buildGithubLedger(github), labels: [...new Set([lane, ...(jira?.issues ?? []).flatMap(issue => issue.labels ?? [])])].sort(), figma: figmaLedger(figma), manifest_ledger: manifestLedger.map(({ manifest, ...row }) => row) }
   return validateLaneLock({ lock, caseId, lane, expectedTrials: maxTrials(laneContract) })
 }

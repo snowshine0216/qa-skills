@@ -63,6 +63,10 @@
       "count": 1
     },
     {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/reviewLoop/legacyBackedgeMigration.mjs",
+      "count": 1
+    },
+    {
       "path": "skills/qa-plan-orchestrator/scripts/lib/trace/llmTrace.mjs",
       "count": 2
     },

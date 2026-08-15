@@ -13,7 +13,7 @@ describe('plan-quality case manifest', () => {
   it('pins the approved three-case cohort without mutable execution state', async () => {
     const manifest = await readJson(manifestPath)
     expect(manifest.cases.map(({ case_id: id }) => id)).toEqual(['BCVE-6124', 'BCFR-4963', 'BCED-5432'])
-    expect(manifest.defaults.diagnostic_lane).toBe('design_shadow')
+    expect(manifest.defaults.diagnostic_lane).toBe('unified')
     for (const record of manifest.cases) {
       expect(record).not.toHaveProperty('generation')
       expect(record).not.toHaveProperty('semantic_judges')
@@ -32,7 +32,7 @@ describe('plan-quality case manifest', () => {
     }
   })
 
-  it('pins the authorized canonical Figma source for each design-shadow case', async () => {
+  it('pins the authorized canonical Figma source for each campaign case', async () => {
     const campaign = await readJson(campaignPath)
     expect(campaign.design_sources).toMatchObject({
       'BCVE-6124': {

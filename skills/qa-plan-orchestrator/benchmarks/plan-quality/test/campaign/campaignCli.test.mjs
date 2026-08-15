@@ -13,8 +13,8 @@ const fixturePath = fileURLToPath(new URL('../fixtures/campaign/golden-backtest-
 const fixtureDir = dirname(fixturePath)
 const repoRoot = fileURLToPath(new URL('../../../../../../', import.meta.url))
 const executable = 'skills/qa-plan-orchestrator/benchmarks/plan-quality/run-campaign.mjs'
-const identity = { case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
-const config = { id: 'golden-backtest-v1', cases: ['BCVE-6124'], lanes: ['cutoff_clean'], laneTrialCount: () => 1 }
+const identity = { case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
+const config = { id: 'golden-backtest-v1', cases: ['BCVE-6124'], lanes: ['unified'], laneTrialCount: () => 1 }
 const args = command => [command, '--campaign', config.id, '--case', identity.case_id, '--lane', identity.lane, '--trial', '1', '--attempt', '1']
 const parse = argv => ({ command: argv[0], campaign: config.id, identity: argv[0] === 'report' ? undefined : identity, inputsOnly: argv.includes('--inputs-only'), parentReceiptPath: '/fixtures/parent-receipt.json' })
 const invoke = (env, argv) => spawnSync(process.execPath, [executable, ...argv], { cwd: repoRoot, env: { ...process.env, ...env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
@@ -27,7 +27,7 @@ const expectSuccess = (result, text) => {
 const runtime = () => {
   const calls = []
   const events = []
-  const eventStore = { append: async event => { events.push(event); return { attempts: {} } }, replay: async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) } } }) }
+  const eventStore = { append: async event => { events.push(event); return { attempts: {} } }, replay: async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) } } }) }
   const lease = { acquire: async () => calls.push('lease.acquire'), release: async () => calls.push('lease.release') }
   const services = {
     prepare: async ({ mode }) => { calls.push(`prepare:${mode}`); return { lock: 'trusted-lock' } },
@@ -56,15 +56,23 @@ describe('campaign CLI fixture integration', () => {
     expect(result.stderr).not.toContain('PLAN_QUALITY_FIXTURES_DIR')
   })
 
+  it('rejects an unsafe campaign path before reading a tracked campaign', () => {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('PLAN_QUALITY_')))
+    const result = spawnSync(process.execPath, [executable, 'run', '--campaign', '../escape', '--case', 'BCFR-4963', '--lane', 'unified', '--trial', '1', '--attempt', '1'], { cwd: repoRoot, env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('unsupported campaign id')
+  })
+
   it('runs all six commands against fixture-only trusted boundaries without a live adapter or measured plan', async () => {
     const dependencies = runtime()
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'fixture', ...dependencies })
     await expect(cli.execute(['prepare', '--campaign', config.id])).resolves.toMatchObject({ status: 'INPUTS_PREPARED' })
     await expect(cli.execute(['verify', '--campaign', config.id, '--inputs-only'])).resolves.toMatchObject({ status: 'INPUTS_VALID' })
     await expect(cli.execute(args('run'))).resolves.toMatchObject({ status: 'QPO_TRIAL_COMPLETE' })
-    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_paused', terminal: false } } })
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_paused', terminal: false } } })
     await expect(cli.execute(args('resume'))).resolves.toMatchObject({ status: 'QPO_TRIAL_COMPLETE' })
-    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) } } })
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) } } })
     await expect(cli.execute(args('evaluate'))).resolves.toMatchObject({ status: 'EVALUATION_COMPLETE' })
     await expect(cli.execute(['report', '--campaign', config.id])).resolves.toMatchObject({ status: 'REPORT_READY' })
     expect(dependencies.calls).toEqual(expect.arrayContaining(['prepare:fixture', 'verify', 'run', 'resume:1', 'bind', 'exact', 'semantic', 'reconcile', 'report']))
@@ -95,7 +103,7 @@ describe('campaign CLI fixture integration', () => {
 
   it('uses an attempt-qualified lease and events, and evaluates exact evidence before semantic evidence', async () => {
     const dependencies = runtime()
-    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) } } })
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) } } })
     dependencies.services.openEvaluation = async () => { dependencies.calls.push('firewall'); return { binding_digest: 'a'.repeat(64), evaluatorPath: '/evaluator', answerSetPath: '/answers' } }
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'fixture', ...dependencies })
     await cli.execute(args('evaluate'))
@@ -118,7 +126,7 @@ describe('campaign CLI fixture integration', () => {
     let projection = { attempts: {} }
     dependencies.eventStore.append = async event => {
       dependencies.events.push(event)
-      if (event.type === 'qpo_completed') projection = { attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: event.binding_digest } } }
+      if (event.type === 'qpo_completed') projection = { attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: event.binding_digest } } }
       return projection
     }
     dependencies.eventStore.replay = async () => projection
@@ -141,7 +149,7 @@ describe('campaign CLI fixture integration', () => {
   it('abandons a pre-start lease after preparation fails so the same live process can retry', async () => {
     const dependencies = runtime(); let attempts = 0
     dependencies.services.prepareQpoAttempt = async () => { attempts += 1; if (attempts === 1) throw new Error('preparation failed') }
-    dependencies.services.resolveQpoRunId = async () => '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo'
+    dependencies.services.resolveQpoRunId = async () => '/output/trials/BCVE-6124/unified/trial-1/attempt-1/qpo'
     dependencies.leaseFor = () => ({ acquire: async () => dependencies.calls.push('lease.acquire'), release: async () => dependencies.calls.push('lease.release'), abort: async () => dependencies.calls.push('lease.abort') })
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
 
@@ -153,7 +161,7 @@ describe('campaign CLI fixture integration', () => {
   it('records the canonical same-attempt QPO run when a live QPO boundary throws after startup', async () => {
     const dependencies = runtime()
     dependencies.services.prepareQpoAttempt = async () => {}
-    dependencies.services.resolveQpoRunId = async () => '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo'
+    dependencies.services.resolveQpoRunId = async () => '/output/trials/BCVE-6124/unified/trial-1/attempt-1/qpo'
     dependencies.services.runQpo = async () => { throw new Error('HALT_DESIGN_LINK_UNCONFIRMED') }
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
 
@@ -161,17 +169,44 @@ describe('campaign CLI fixture integration', () => {
     expect(dependencies.events.at(-1)).toMatchObject({
       type: 'qpo_paused',
       identity,
-      qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo',
+      qpo_run_id: '/output/trials/BCVE-6124/unified/trial-1/attempt-1/qpo',
     })
   })
 
   it('does not enter semantic evaluation when exact evidence is invalid', async () => {
     const dependencies = runtime()
-    dependencies.services.exactEvaluate = async () => ({ status: 'invalid', identity, checks: [], rows: [] })
+    dependencies.services.exactEvaluate = async () => ({ status: 'invalid', identity, checks: [], rows: [], issued_receipt: { digest: 'b'.repeat(64) } })
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'fixture', ...dependencies })
     await expect(cli.execute(args('evaluate'))).resolves.toMatchObject({ status: 'EXACT_INVALID' })
     expect(dependencies.calls).not.toContain('semantic')
     expect(dependencies.events.map(event => event.type)).toEqual(['evaluation_started', 'evaluation_terminal'])
+    expect(dependencies.events.at(-1)).toMatchObject({ exact_digest: 'b'.repeat(64) })
+  })
+
+  it('records an exact-reader exception as retryable instead of freezing the attempt', async () => {
+    const dependencies = runtime()
+    dependencies.services.exactEvaluate = async () => { throw new Error('EXACT_ATTEMPT: source mismatch') }
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'fixture', ...dependencies })
+
+    await expect(cli.execute(args('evaluate'))).rejects.toThrow('EXACT_ATTEMPT: source mismatch')
+    expect(dependencies.events.map(event => event.type)).toEqual(['evaluation_started', 'evaluation_failed'])
+  })
+
+  it('freezes an exact-reader exception after a valid exact receipt was already bound', async () => {
+    const dependencies = runtime()
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': {
+      stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64),
+      exact_digest: 'b'.repeat(64), exact: 'valid',
+    } } })
+    dependencies.services.openEvaluation = async () => ({
+      binding_digest: 'a'.repeat(64), evaluatorPath: '/evaluator', answerSetPath: '/answers',
+    })
+    dependencies.services.exactEvaluate = async () => { throw new Error('EXACT_ATTEMPT: existing exact receipt changed') }
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'fixture', ...dependencies })
+
+    await expect(cli.execute(args('evaluate'))).rejects.toThrow('existing exact receipt changed')
+    expect(dependencies.events.map(event => event.type)).toEqual(['evaluation_started', 'evaluation_terminal'])
+    expect(dependencies.events.at(-1)).toMatchObject({ terminal: 'invalid', exact_digest: 'b'.repeat(64) })
   })
 
   it('keeps a semantic judge manifest nonterminal and resumable on the same attempt', async () => {
@@ -185,18 +220,67 @@ describe('campaign CLI fixture integration', () => {
 
   it('resumes only a persisted nonterminal exact attempt without a second start event', async () => {
     const dependencies = runtime()
-    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': { stage: 'qpo_paused', terminal: false } } })
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_paused', terminal: false } } })
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'fixture', ...dependencies })
     await cli.execute(args('resume'))
     expect(dependencies.calls).toContain('resume:1')
     expect(dependencies.events.map(event => event.type)).toEqual(['qpo_resume_authorized', 'qpo_bound', 'qpo_completed'])
   })
 
+  it('returns the existing terminal result when the exact public resume is replayed', async () => {
+    const dependencies = runtime()
+    dependencies.services.verifyBinding = async ({ bindingDigest }) => {
+      dependencies.calls.push(`verify-binding:${bindingDigest}`)
+      return { ok: true }
+    }
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': {
+      stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64),
+    } } })
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
+
+    await expect(cli.execute(args('resume'))).resolves.toMatchObject({
+      status: 'QPO_TRIAL_COMPLETE',
+      binding: { binding_digest: 'a'.repeat(64) },
+    })
+    expect(dependencies.calls).toEqual([
+      'lease.acquire', `verify-binding:${'a'.repeat(64)}`, 'lease.release',
+    ])
+    expect(dependencies.events).toEqual([])
+  })
+
+  it('fails a completed public resume when its durable binding no longer verifies', async () => {
+    const dependencies = runtime()
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': {
+      stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64),
+    } } })
+    dependencies.services.verifyBinding = async () => ({ ok: false })
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
+
+    await expect(cli.execute(args('resume'))).rejects.toThrow(/binding/i)
+    expect(dependencies.calls).toEqual(['lease.acquire', 'lease.release'])
+    expect(dependencies.events).toEqual([])
+  })
+
+  it('forwards an explicit execution-gate assignment source to the QPO resume boundary', async () => {
+    const dependencies = runtime()
+    let received
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_paused', terminal: false } } })
+    dependencies.services.resumeQpo = async value => { received = value; return { receipt: 'issued-resume' } }
+    const parseResume = () => ({
+      command: 'resume', campaign: config.id, identity, inputsOnly: false,
+      parentReceiptPath: '/fixtures/parent-receipt.json', executionGateAssignmentsPath: '/approved/gates.json',
+    })
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parseResume, mode: 'fixture', ...dependencies })
+
+    await expect(cli.execute(args('resume'))).resolves.toMatchObject({ status: 'QPO_TRIAL_COMPLETE' })
+    expect(received).toMatchObject({ executionGateAssignmentsPath: '/approved/gates.json' })
+  })
+
   it('resumes an already-authorized spawn-manifest relay without requesting another operator decision', async () => {
     const dependencies = runtime()
-    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': {
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': {
       stage: 'qpo_paused', terminal: false, pause_reason: 'spawn_manifest', receipt_digest: 'b'.repeat(64),
-      authorization_halted_event_id: 'halt', qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo',
+      authorization_halted_event_id: 'halt', qpo_run_id: '/output/trials/BCVE-6124/unified/trial-1/attempt-1/qpo',
     } } })
     dependencies.services.readResumeAuthorization = async () => { throw new Error('must not request another operator decision') }
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })
@@ -207,8 +291,8 @@ describe('campaign CLI fixture integration', () => {
 
   it('does not append a second pause when resume authorization fails before QPO is invoked', async () => {
     const dependencies = runtime()
-    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/cutoff_clean/1/1': {
-      stage: 'qpo_paused', terminal: false, lastEventId: 'halt', qpo_run_id: '/output/trials/BCVE-6124/cutoff_clean/trial-1/attempt-1/qpo',
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': {
+      stage: 'qpo_paused', terminal: false, lastEventId: 'halt', qpo_run_id: '/output/trials/BCVE-6124/unified/trial-1/attempt-1/qpo',
     } } })
     dependencies.services.readResumeAuthorization = async () => { throw new Error('authorization missing') }
     const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'live', ...dependencies })

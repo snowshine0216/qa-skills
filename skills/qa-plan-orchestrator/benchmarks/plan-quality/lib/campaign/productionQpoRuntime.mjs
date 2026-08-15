@@ -5,7 +5,8 @@ import { dirname, isAbsolute, join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import { createAnswerKeyFirewall } from './answerKeyFirewall.mjs'
 import { validateChildReceipts, validateOrchestratorReceipt } from './orchestratorReceipt.mjs'
-import { buildQpoCommand, createQpoInvocation, frozenDesignEnvironment, qpoEnvironment, qpoExitFailure } from './qpoInvocation.mjs'
+import { createQpoInvocation, executeQpo, frozenDesignEnvironment } from './qpoInvocation.mjs'
+import { publishProductionWorkspaceExecutionReceipt, workspaceExecutionCoordinate } from './workspaceExecutionReceipt.mjs'
 import { createRelayClaimStore } from './relayClaim.mjs'
 import { createOwnerLock } from './ownerLock.mjs'
 import { hostname } from 'node:os'
@@ -15,6 +16,8 @@ import { createImmutablePublisher } from './immutablePublication.mjs'
 import { createInputMaterializer } from './inputMaterialization.mjs'
 import { resolvePortableCorpusPath } from './portableFrozenCorpus.mjs'
 import { createDurableBindingVerifier, createProductionQpoBinding } from './productionQpoBinding.mjs'
+import { generateRunReport } from '../../../../../../lib/run-trace/reportIo.mjs'
+import { TRACE_PIPELINE } from '../../../../scripts/lib/workflowState/phasePipeline.mjs'
 
 const execFile = promisify(execFileCallback)
 const SHA = /^[0-9a-f]{64}$/
@@ -27,6 +30,17 @@ const rootFor = (root, identity) => join(root, 'trials', identity.case_id, ident
 const same = (left, right) => ['campaign', 'case_id', 'lane', 'trial', 'attempt'].every(key => left?.[key] === right?.[key])
 const stageNames = Object.freeze(['phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase3', 'phase4a', 'phase4c', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6', 'phase7'])
 const isLocalProcessAlive = pid => { try { process.kill(pid, 0); return true } catch (error) { return error?.code !== 'ESRCH' } }
+
+export const refreshTrialRunReport = ({ qpoRunDir, generatedAt } = {}) => generateRunReport({
+  runDir: qpoRunDir,
+  pipeline: TRACE_PIPELINE,
+  generatedAt,
+})
+const reportBoundaryOf = state => ['paused', 'halted', 'failed'].includes(state) ? state : 'completed'
+const attachReportDiagnostic = (error, reportRefresh) => Object.assign(
+  new Error(error?.message ?? String(error), { cause: error }),
+  { name: error?.name ?? 'Error', code: error?.code, report_refresh: reportRefresh },
+)
 
 const filesBelow = async root => {
   const walk = async path => (await Promise.all((await readdir(path, { withFileTypes: true })).map(async entry => entry.isDirectory() ? walk(join(path, entry.name)) : [join(path, entry.name)]))).flat()
@@ -49,6 +63,23 @@ const resolveCommit = async (root, revision) => (await git(['-C', root, 'rev-par
 
 const laneFor = (lock, identity) => lock.cases?.[identity.case_id]?.lanes?.[identity.lane]
   ?? (lock.case_id === identity.case_id && lock.lane === identity.lane ? lock : null)
+const resolveFrozenDesignUrl = async ({ manifest, snapshotRoot }) => {
+  const family = manifest?.families?.confluence
+  if (family?.status !== 'frozen') return undefined
+  const file = family.files?.find(row => row?.target_path === 'context/confluence.json')
+  if (!file || !SHA.test(file.sha256 ?? '') || !Number.isInteger(file.byte_size)) throw new Error('CAMPAIGN_RUNTIME: frozen design source contract is missing')
+  const path = join(snapshotRoot, file.source_path ?? '')
+  const info = await lstat(path).catch(() => null)
+  if (!contained(snapshotRoot, path) || !info?.isFile() || info.isSymbolicLink()) throw new Error('CAMPAIGN_RUNTIME: frozen design source is unsafe')
+  const bytes = await readFile(path)
+  if (bytes.length !== file.byte_size || sha(bytes) !== file.sha256) throw new Error('CAMPAIGN_RUNTIME: frozen design source drift')
+  let source
+  try { source = JSON.parse(bytes).provider?.source_url } catch { throw new Error('CAMPAIGN_RUNTIME: frozen design source is malformed') }
+  let url
+  try { url = new URL(String(source ?? '').trim()) } catch { throw new Error('CAMPAIGN_RUNTIME: frozen design source URL is malformed') }
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('CAMPAIGN_RUNTIME: frozen design source URL must be http/https')
+  return url.href
+}
 export const manifestMatchesAttempt = ({ manifest, manifestDigest, lane, identity, task, run, materialization }) => [task?.frozen_evidence, run?.frozen_evidence].every(value => value?.manifest_path === lane?.manifest_path && value?.manifest_digest === manifestDigest && value?.lane === identity?.lane && value?.trial === identity?.trial
   && value?.approved_manifest_path === materialization?.approvedManifestPath && value?.approved_manifest_digest === materialization?.approvedManifestDigest
   && value?.derived_manifest_path === materialization?.manifestPath && value?.derived_manifest_digest === materialization?.manifestDigest
@@ -114,23 +145,21 @@ const contained = (root, path) => {
   return child !== '' && !child.startsWith('..') && !child.startsWith('/')
 }
 
-const workspaceStateFailure = message => new Error(`CAMPAIGN_RUNTIME: workspace state ${message}`)
+export const projectTerminalPhaseRows = (traceRows, { draftingMode } = {}) => stageNames.map((stage, index) => ({
+  phase: QPO_PHASE_ROWS[index],
+  status: traceRows.some(row => row.kind === 'stage' && row.stage === stage && row.lifecycle === 'close')
+    || (stage === 'phase4c' && draftingMode === 'legacy')
+    ? 'terminal'
+    : 'missing',
+}))
 
-const executeQpo = async ({ identity, resume, workspace, qpoRunDir, lane }) => {
-  const built = buildQpoCommand({ identity, generatorRoot: workspace.workspacePath, manifestPath: lane.manifest_path, receiptPath: lane.orchestrator_receipt_path, asOf: lane.as_of, resume, noDesign: lane.design_environment?.FQPO_DESIGN_INGESTION === 'skipped' })
-  const environment = { ...qpoEnvironment(process.env, { generatorRoot: workspace.workspacePath, qpoRunDir, knowledgeDir: workspace.knowledgePath, identity }), ...lane.design_environment }
-  const result = await execFile(built.command, built.args, { cwd: workspace.workspacePath, env: { ...environment, ...built.env } }).catch(error => ({ stdout: error.stdout ?? '', stderr: error.stderr ?? '', exitCode: error.code }))
-  const spawn_manifests = String(result.stdout ?? '').split('\n').flatMap(line => /^SPAWN_MANIFEST:\s*(\S+)/.exec(line)?.[1] ?? [])
-  if (spawn_manifests.length) return { state: 'paused', reason: 'spawn_manifest', stdout: result.stdout }
-  if (result.exitCode) throw qpoExitFailure(result)
-  return { state: 'completed', stdout: result.stdout }
-}
+const workspaceStateFailure = message => new Error(`CAMPAIGN_RUNTIME: workspace state ${message}`)
 
 const terminalDiscovery = async ({ qpoRunDir, identity, repoRoot, lane, inputLockPath, materialization }) => {
   const taskPath = join(qpoRunDir, 'task.json'); const runPath = join(qpoRunDir, 'run.json'); const tracePath = join(qpoRunDir, 'trace.jsonl'); const planPath = join(qpoRunDir, 'qa_plan_final.md')
   const [task, run, traceText] = await Promise.all([readJson(taskPath), readJson(runPath), readFile(tracePath, 'utf8'), readFile(planPath)])
   const traceRows = traceText.trim().split('\n').filter(Boolean).map(JSON.parse)
-  const trace = stageNames.map((stage, index) => ({ phase: QPO_PHASE_ROWS[index], status: traceRows.some(row => row.kind === 'stage' && row.stage === stage && row.lifecycle === 'close') ? 'terminal' : 'missing' }))
+  const trace = projectTerminalPhaseRows(traceRows, { draftingMode: task.drafting_mode })
   const frozen = task.frozen_evidence ?? run.frozen_evidence; const manifest = await readJson(lane.manifest_path); const manifestDigest = await hashFile(lane.manifest_path)
   const frozenBound = manifestMatchesAttempt({ manifest, manifestDigest, lane, identity, task, run, materialization })
   const terminal = task.feature_id === identity.case_id && frozen?.lane === identity.lane && frozen?.trial === identity.trial
@@ -155,15 +184,44 @@ const archiveChildren = async ({ qpoRunDir, outputRoot, identity, childCalls }) 
   return { source, destination, bytes, source_digest: digest, destination_digest: digest, created: true, no_replace: true, identity }
 }
 
-export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedInputs, createWorkspaceBoundary = createWorkspace, afterWorkspaceIntentBoundary = async () => {}, afterWorkspaceCreatedBoundary = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = executeQpo, disposeWorkspaceBoundary, materializerBoundary, materializationFs = { readFile, writeFile, mkdir, readdir, lstat, realpath }, materializationPublisherHooks = {}, relaySpawnManifest, allowLegacyFixture = false } = {}) => {
+export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedInputs, createWorkspaceBoundary = createWorkspace, afterWorkspaceIntentBoundary = async () => {}, afterWorkspaceCreatedBoundary = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = executeQpo, publishWorkspaceExecutionReceiptBoundary = publishProductionWorkspaceExecutionReceipt, refreshRunReportBoundary = refreshTrialRunReport, disposeWorkspaceBoundary, materializerBoundary, materializationFs = { readFile, writeFile, mkdir, readdir, lstat, realpath }, materializationPublisherHooks = {}, relaySpawnManifest, allowLegacyFixture = false } = {}) => {
   const syncFile = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
   const syncDirectory = async path => { const handle = await open(path, 'r'); try { await handle.sync() } finally { await handle.close() } }
   const publicationDependencies = { fs: { readFile, writeFile, mkdir, link, unlink, syncFile, syncDirectory }, hashBytes: sha, canonicalJson }
+  const refreshReport = async args => {
+    try {
+      await refreshRunReportBoundary(args)
+      return { status: 'published', boundary: args.boundary }
+    } catch (error) {
+      return { status: 'failed', boundary: args.boundary, reason: String(error?.message ?? error) }
+    }
+  }
   const publisher = createImmutablePublisher(publicationDependencies)
   const materializationPublisher = createImmutablePublisher({ ...publicationDependencies, ...materializationPublisherHooks })
   if (typeof readApprovedInputs !== 'function') throw new Error('CAMPAIGN_RUNTIME: approved input reader is required')
   const resolveTrackedPath = ({ lock, path }) => resolvePortableCorpusPath({ repositoryRoot: repoRoot, lock, path })
   const materializer = materializerBoundary ?? createInputMaterializer({ fs: materializationFs, publisher: materializationPublisher, hashBytes: sha, resolveTrackedPath, allowLegacyFixture })
+  const publishBacktestDesignMap = async ({ identity, manifest, materialization, designUrl }) => {
+    if (!designUrl) return undefined
+    const mapDir = join(rootFor(outputRoot, identity), 'backtest-design-map')
+    const destination = join(mapDir, `${identity.case_id}.json`)
+    const decidedAt = String(manifest.captured_at ?? manifest.as_of ?? '').trim()
+    if (!decidedAt) throw new Error('CAMPAIGN_RUNTIME: frozen design decision timestamp is missing')
+    const document = {
+      schema_version: 1,
+      feature_key: identity.case_id,
+      entry: {
+        design_ingestion: 'ingest', seed_confluence_url: designUrl,
+        decided_by: `frozen-evidence-backtest:${identity.campaign}`, decided_at: decidedAt,
+        source_sha256: manifest.families.confluence.files.find(row => row?.target_path === 'context/confluence.json').sha256,
+        approved_manifest_digest: materialization.approvedManifestDigest,
+        materialization_receipt_digest: materialization.receiptDigest,
+      },
+    }
+    const bytes = Buffer.from(canonicalJson(document))
+    await publisher.publish({ destination, receiptPath: `${destination}.receipt`, expectedBytes: bytes, receipt: { destination, destination_digest: sha(bytes), identity, no_replace: true } })
+    return mapDir
+  }
   const relayRoot = join(outputRoot, 'relay-claims')
   const withClaimLock = async (key, operation) => {
     const lock = createOwnerLock({ fs: { open, readFile, stat: lstat, rename, rm, unlink, link }, path: join(relayRoot, `${key}.lock`), now: () => new Date().toISOString(), hostname: hostname(), pid: process.pid, isLocalProcessAlive })
@@ -293,7 +351,9 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     const approvedLane = validated.lane
     if (await hashFile(materialization.manifestPath) !== materialization.manifestDigest) throw new Error('CAMPAIGN_RUNTIME: materialized manifest differs from its receipt-bound digest')
     const materializedManifest = await readJson(materialization.manifestPath)
-    const design_environment = frozenDesignEnvironment({ approvedLane, materializedManifest, inputLockDigest: approved.lockDigest, materializationReceiptDigest: materialization.receiptDigest })
+    const designUrl = await resolveFrozenDesignUrl({ manifest: materializedManifest, snapshotRoot: materialization.snapshotRoot })
+    const designMapDir = await publishBacktestDesignMap({ identity, manifest: materializedManifest, materialization, designUrl })
+    const design_environment = frozenDesignEnvironment({ approvedLane, materializedManifest, designEvidence: approvedLane.design_evidence, designMapDir, inputLockDigest: approved.lockDigest, materializationReceiptDigest: materialization.receiptDigest })
     const lane = { ...approvedLane, manifest_path: materialization.manifestPath, materialization_receipt_path: materialization.receiptPath, materialization_receipt_digest: materialization.receiptDigest, design_environment, ...(materialization.orchestratorReceiptPath ? { orchestrator_receipt_path: materialization.orchestratorReceiptPath } : {}), ...(materialization.knowledgeRoot ? { knowledge_root: materialization.knowledgeRoot } : {}) }
     const { trialRoot, qpoRunDir } = attemptPaths(identity); await mkdir(trialRoot, { recursive: true }); await mkdir(qpoRunDir, { recursive: true })
     const statePath = statePathFor(identity); const intentPath = `${statePath}.intent.json`
@@ -330,11 +390,24 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
       : await persistWorkspaceState({ identity, workspace: intent?.state === 'created' ? await orphan() : await created(), qpoRunDir: await realpath(qpoRunDir) })
     return Object.freeze({ ...prepared, lane, receipt, receiptPath, inputLockPath, materialization })
   }
-  const runQpo = async ({ identity, resumeIdentity, parentReceiptPath }) => {
+  const runQpo = async ({ identity, resumeIdentity, parentReceiptPath, executionGateAssignmentsPath }) => {
     const prepared = await prepareQpoAttempt({ identity, parentReceiptPath, requireExisting: Boolean(resumeIdentity) })
     const { workspace, qpoRunDir, lane, receipt, inputLockPath, materialization } = prepared
-    const raw = await executeQpoBoundary({ identity, resume: Boolean(resumeIdentity), workspace, qpoRunDir, lane })
-    if (!/SPAWN_MANIFEST:\s*\S+/.test(String(raw.stdout ?? ''))) return { ...raw, relay_claims: [], qpo_run_dir: qpoRunDir, workspace, receipt, receipt_path: materialization.orchestratorReceiptPath ?? lane.orchestrator_receipt_path, lane, input_lock_path: inputLockPath, materialization }
+    let raw
+    try {
+      const frozenBound = await exists(join(qpoRunDir, 'context', 'frozen_evidence_runtime.json'))
+      await publishWorkspaceExecutionReceiptBoundary({ identity, workspace, qpoRunDir, lane })
+      raw = await executeQpoBoundary({ identity, resume: Boolean(resumeIdentity) && frozenBound, workspace, qpoRunDir, lane, executionGateAssignmentsPath })
+    } catch (error) {
+      const reportRefresh = await refreshReport({ qpoRunDir, identity, boundary: 'failed' })
+      throw attachReportDiagnostic(error, reportRefresh)
+    }
+    const shared = { qpo_run_dir: qpoRunDir, workspace, receipt, receipt_path: materialization.orchestratorReceiptPath ?? lane.orchestrator_receipt_path, lane, input_lock_path: inputLockPath, materialization }
+    if (!/SPAWN_MANIFEST:\s*\S+/.test(String(raw.stdout ?? ''))) {
+      const result = { ...raw, relay_claims: [], ...shared }
+      const reportRefresh = await refreshReport({ qpoRunDir, identity, boundary: reportBoundaryOf(result.state) })
+      return { ...result, report_refresh: reportRefresh }
+    }
     const invocation = createQpoInvocation({
       runQpo: async () => raw,
       realpath,
@@ -356,9 +429,11 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
       },
       requireDurableRelay: true,
     })
-    const relayed = await invocation.invoke({ identity, resumeIdentity, generatorRoot: workspace.workspacePath, qpoRunDir, knowledgeDir: workspace.knowledgePath, environment: process.env })
+    const relayed = await invocation.invoke({ identity, resumeIdentity, workspace, generatorRoot: workspace.workspacePath, qpoRunDir, knowledgeDir: workspace.knowledgePath, environment: process.env })
     const halted = relayed.relay_claims.find(claim => claim.state === 'halted')
-    return { ...raw, ...(halted ? { state: 'halted', reason: 'confirmed_not_dispatched', claim_digest: halted.claim_digest } : {}), relay_claims: relayed.relay_claims, qpo_run_dir: qpoRunDir, workspace, receipt, receipt_path: materialization.orchestratorReceiptPath ?? lane.orchestrator_receipt_path, lane, input_lock_path: inputLockPath, materialization }
+    const result = { ...raw, ...(halted ? { state: 'halted', reason: 'confirmed_not_dispatched', claim_digest: halted.claim_digest } : {}), relay_claims: relayed.relay_claims, ...shared }
+    const reportRefresh = await refreshReport({ qpoRunDir, identity, boundary: reportBoundaryOf(result.state) })
+    return { ...result, report_refresh: reportRefresh }
   }
   const bindingPath = identity => join(rootFor(outputRoot, identity), 'qpo-binding.json')
   const publication = (destination, bytes, identity) => ({ destination, receiptPath: `${destination}.receipt.json`, expectedBytes: bytes, receipt: { destination, destination_digest: sha(bytes), identity, no_replace: true } })
@@ -369,16 +444,17 @@ export const createProductionQpoRuntime = ({ outputRoot, repoRoot, readApprovedI
     const diffPublication = publication(destination, bytes, identity); const digest = sha(bytes)
     const diff = { destination, source_digest: digest, destination_digest: digest, created: true, no_replace: true, identity }
     const sources = { ...discovery.sources, receipt: { identity, path: qpo.receipt_path, digest: qpo.receipt_path ? await hashFile(qpo.receipt_path) : null } }
+    const workspace_execution = await workspaceExecutionCoordinate({ qpoRunDir: qpo.qpo_run_dir, identity, hashFile })
     const materializationProof = { approved_manifest_digest: qpo.materialization.approvedManifestDigest, manifest: { identity, path: qpo.materialization.manifestPath, digest: qpo.materialization.manifestDigest }, receipt: { identity, path: qpo.materialization.receiptPath, digest: qpo.materialization.receiptDigest }, snapshot_root: qpo.materialization.snapshotRoot }
     const raw = { complete: true, identity, trace: discovery.trace, hook: discovery.hook, child_receipt_validation: discovery.child_receipt_validation, sources, materialization: materializationProof }
     const discoveryPublication = publication(join(qpo.qpo_run_dir, 'discovery.json'), Buffer.from(canonicalJson(raw)), identity)
     const issuedPublication = publication(join(qpo.qpo_run_dir, 'issued-receipt.json'), Buffer.from(canonicalJson({ receipt: qpo.receipt, measured_plan_generated: true })), identity)
     const childPublication = publication(child.destination, child.bytes, identity)
-    const binding = { ok: true, identity, hook: discovery.hook, sources, materialization: materializationProof, publications: { discovery: { path: discoveryPublication.destination, digest: sha(discoveryPublication.expectedBytes), receipt_path: discoveryPublication.receiptPath }, issued_receipt: { path: issuedPublication.destination, digest: sha(issuedPublication.expectedBytes), receipt_path: issuedPublication.receiptPath } }, child_receipt_validation: discovery.child_receipt_validation, archives: { child_receipts: { ...child, receipt_path: childPublication.receiptPath }, knowledge_diff: { ...diff, receipt_path: diffPublication.receiptPath } } }
+    const binding = { ok: true, identity, hook: discovery.hook, sources, materialization: materializationProof, workspace_execution, publications: { discovery: { path: discoveryPublication.destination, digest: sha(discoveryPublication.expectedBytes), receipt_path: discoveryPublication.receiptPath }, issued_receipt: { path: issuedPublication.destination, digest: sha(issuedPublication.expectedBytes), receipt_path: issuedPublication.receiptPath } }, child_receipt_validation: discovery.child_receipt_validation, archives: { child_receipts: { ...child, receipt_path: childPublication.receiptPath }, knowledge_diff: { ...diff, receipt_path: diffPublication.receiptPath } } }
     const bindingBytes = Buffer.from(canonicalJson(binding))
     return { bytes: bindingBytes, receipt: { destination: bindingPath(identity), destination_digest: sha(bindingBytes), identity, no_replace: true }, publications: [childPublication, diffPublication, discoveryPublication, issuedPublication], result: { ...binding, issued_receipt: { path: bindingPath(identity), digest: sha(bindingBytes), issued: true } } }
   }
-  const verifyDurableBinding = createDurableBindingVerifier({ readJson, hashFile, phaseRows: QPO_PHASE_ROWS })
+  const verifyDurableBinding = createDurableBindingVerifier({ readJson, readFile, hashFile, phaseRows: QPO_PHASE_ROWS })
   const verifyTrial = async ({ identity }) => {
     try { const path = bindingPath(identity); return await verifyDurableBinding({ identity, bindingDigest: await hashFile(path), path }) } catch { return { ok: false } }
   }

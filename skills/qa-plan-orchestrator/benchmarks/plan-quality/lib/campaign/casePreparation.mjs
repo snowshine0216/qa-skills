@@ -40,6 +40,7 @@ const assertPinnedRequest = ({ campaign, caseId, request }) => {
     : { not_applicable: true }
   const requestedFigma = request.figma.not_applicable === true ? { not_applicable: true } : { url: request.figma.url, view_ids: request.figma.view_ids }
   if (!same(requestedFigma, approvedFigma)) failure('requested Figma capture differs from the approved Stage-4 contract')
+  if (request.figma.not_applicable === true && design.figma_not_applicable_reason && request.figma.reason !== design.figma_not_applicable_reason) failure('requested Figma N/A reason differs from the approved Stage-4 contract')
   if (request.research_hints !== undefined && !confirms(request.research_hints, capture.research_selector_input.task)) failure('requested research selector differs from the approved Stage-4 contract')
   return request
 }

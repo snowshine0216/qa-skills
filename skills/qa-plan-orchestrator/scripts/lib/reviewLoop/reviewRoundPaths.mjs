@@ -79,6 +79,8 @@ export async function resolveReadableReviewRoundPaths(args, options = {}) {
 }
 
 export async function resolveNextReviewRound({ phaseId, runDir, task }) {
+  if (phaseId === 'phase5a' && task?.review_transition?.action === 'revalidate_current' &&
+    task.review_transition.currentPhase === 'phase5a') return Number(task.phase5a_round)
   const taskRound = getNextPhaseRound(task, phaseId)
   const escapedPhase = String(phaseId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const rejectedPattern = new RegExp(`^${escapedPhase}_review_output_r(\\d+)\\.md\\.rejected-`)
@@ -88,10 +90,14 @@ export async function resolveNextReviewRound({ phaseId, runDir, task }) {
       return match ? [Number(match[1])] : []
     })
   const nextAfterRejected = rejectedRounds.length > 0 ? Math.max(...rejectedRounds) + 1 : 1
-  return Math.max(taskRound, nextAfterRejected)
+  const needsFreshLegacyPhase5b = phaseId === 'phase5b' &&
+    task?.legacy_review_backedge_migration?.status === 'boundary_revalidated' &&
+    Number(task?.phase5b_round) === 0 && Number(task?.phase5b_attempts) >= 1 &&
+    (await fileExists(join(runDir, 'phase5b_review_output_r1.md')))
+  return Math.max(taskRound, nextAfterRejected, needsFreshLegacyPhase5b ? 2 : 1)
 }
 
 export function parseDraftRound(path) {
-  const match = String(path || '').match(/qa_plan_phase5[ab]_r(\d+)(?:_reconciled)?\.md$/)
+  const match = String(path || '').match(/qa_plan_phase5[ab]_r(\d+)(?:_reconciled|_repair_a\d+)?\.md$/)
   return match ? Number(match[1]) : 1
 }

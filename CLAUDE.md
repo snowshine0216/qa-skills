@@ -131,7 +131,8 @@ run hit exactly that.
 **Codex (native project roles):**
 - `.claude/agents/<name>.agent.md` is migrated into `.codex/agents/<name>.toml`; the Codex role is additive and does not replace either existing runtime
 - Map `haiku` to `gpt-5.6-terra` / `low`, `sonnet` to `gpt-5.6-terra` / `medium`, and `opus` to `gpt-5.6-sol` / `high`
-- `tools:` and `allowed-tools:` are source capability hints. Codex roles inherit the parent session's tools; use `sandbox_mode` and the role instructions to constrain work, and never claim that `tools: []` is a hard denial
+- Every named role is eligible for dispatch through the active session's matching native project role; no role is pinned to a different model provider
+- `tools:` and `allowed-tools:` are source capability hints. Codex roles inherit the parent session's tools; use `sandbox_mode` and the role instructions to constrain work, treat `tools: []` as a response-only behavioral contract, and never claim that it is a hard denial
 - At `SPAWN_MANIFEST:`, use the matching Codex role when it is available, forward `args.task` verbatim, persist the required artifact, then use the manifest's documented resume command
 - `SUBAGENT_RUNTIME` remains limited to the existing Copilot/Claude dispatchers. Do not make scripts shell out to Codex; see `docs/reference/codex-subagent-dispatch.md`
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { deriveReconciliationProjection, receiptFromSnapshot } from '../../lib/campaign/reconciliationProjection.mjs'
 
 const digest = 'a'.repeat(64)
-const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const coordinate = path => ({ path, digest, line: 1, ordinal: 1, title: 'scenario' })
 const rowFor = (kind, id, judge) => ({ id, kind, priority: 'P0', status: 'missing', post_cutoff: kind === 'defect', unsupported: false, generated_coordinate: coordinate(`/plan/${id}`), answer_coordinate: coordinate(`/answer/${id}`), support_coordinates: [], support_refs: [], judges: [judge] })
 const receiptFor = verdict => ({ judge: 'generated-vs-golden', run: 1, verdict })

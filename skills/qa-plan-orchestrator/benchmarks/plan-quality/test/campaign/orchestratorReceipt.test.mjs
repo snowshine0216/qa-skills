@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validateChildReceipts, validateOrchestratorReceipt } from '../../lib/campaign/orchestratorReceipt.mjs'
 
 const commit = '1'.repeat(40)
-const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const receipt = () => ({ schema_version: 1, runtime: 'codex', model: 'gpt-5.6-sol', reasoning_effort: 'high', model_source: 'parent_attested_runtime', ...identity, qpo_commit: commit, session_started_at: '2026-08-09T00:00:00.000Z' })
 
 describe('orchestrator receipt', () => {

@@ -48,7 +48,7 @@ as narrative context — they do not affect validation.
 ```
 
 Do NOT write the disposition itself as narrative prose. The first `- ` line must be exactly one
-of: `accept`, `return phase5a`, `return phase5b`.
+of: `accept` or the current phase's allowed self-loop disposition.
 
 ---
 
@@ -204,7 +204,6 @@ If no advisory findings, write `- None.` as a bullet (matched by `\bnone\b`).
 - Are resolution sections written as row-like bullets, not prose-only paragraphs?
 - Does `## Final Disposition` end with exactly one bullet:
   - `accept`
-  - `return phase5a`
   - `return phase5b`
 - Does `## Release Recommendation` exist with at least one non-empty bullet?
 

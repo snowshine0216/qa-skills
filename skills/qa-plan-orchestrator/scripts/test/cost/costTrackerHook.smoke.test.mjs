@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { chmod, mkdtemp, writeFile, readFile, rm, mkdir } from 'node:fs/promises'
+import { chmod, mkdtemp, writeFile, readFile, realpath, rm, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -101,20 +101,27 @@ describe('costTrackerHook subprocess', () => {
       }), 'utf8')
       await writeFile(join(runDir, 'qa_plan_final.md'), '# Final', 'utf8')
 
-      const result = runHook(['suggest', runDir, '--run-id', 'BCIN-1'])
+      const relayIdentity = { campaign: 'golden-backtest-v1', case_id: 'BCIN-1', lane: 'unified', trial: 1, attempt: 1 }
+      const result = runHook(['suggest', runDir, '--run-id', 'BCIN-1'], {
+        env: { QPO_RELAY_IDENTITY: JSON.stringify(relayIdentity) },
+      })
       expect(result.status).toBe(0)
       expect(result.stdout).toMatch(/^SPAWN_MANIFEST: /m)
       const manifestPath = result.stdout.match(/^SPAWN_MANIFEST: (\S+)/m)[1]
+      expect(manifestPath).toBe(join(runDir, '.orch-phase7-improvement-suggester-manifest.json'))
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+      expect(manifest).toMatchObject({ qpo_run_dir: await realpath(runDir), status: 'pending', identity: relayIdentity })
       expect(manifest.requests[0].dispatch.agentName).toBe('improvement-suggester')
       expect(manifest.requests[0].dispatch.args.output_file).toMatch(/improvement_suggestions\.md$/)
       const trace = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
-      expect(trace.find((row) => row.path === manifestPath)).toMatchObject({
-        kind: 'io', stage: 'phase7', direction: 'out', declared: true, present: true,
+      expect(trace.find((row) => row.manifest_path === manifestPath)).toMatchObject({
+        kind: 'llm', stage: 'phase7', lifecycle: 'dispatched', agent_name: 'improvement-suggester',
       })
-      expect(runHook(['suggest', runDir, '--run-id', 'BCIN-1']).status).toBe(0)
+      expect(runHook(['suggest', runDir, '--run-id', 'BCIN-1'], {
+        env: { QPO_RELAY_IDENTITY: JSON.stringify(relayIdentity) },
+      }).status).toBe(0)
       const repeated = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
-      expect(repeated.filter((row) => row.path === manifestPath)).toHaveLength(1)
+      expect(repeated.filter((row) => row.path === join(runDir, 'suggestion_manifest.json'))).toHaveLength(1)
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
@@ -135,6 +142,8 @@ describe('costTrackerHook subprocess', () => {
       expect(runHook(['suggest', runDir, '--run-id', 'BCIN-1']).status).toBe(0)
       const repeated = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
       expect(repeated.filter((row) => row.path === join(runDir, 'improvement_suggestions.md'))).toHaveLength(1)
+      expect(repeated.filter((row) => row.kind === 'llm' && row.lifecycle === 'completed'
+        && row.output_path === join(runDir, 'improvement_suggestions.md'))).toHaveLength(1)
       await writeFile(join(runDir, 'improvement_suggestions.md'), '## 2. done\n', 'utf8')
       expect(runHook(['suggest', runDir, '--run-id', 'BCIN-1']).status).toBe(0)
       const changed = (await readFile(join(runDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)

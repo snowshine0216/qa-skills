@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { buildCampaignCaptureManifest, buildCampaignCapturePreparation, buildCampaignCaptureRequest, CAPTURE_FAMILIES, captureManifestPath, capturePreparationPath } from '../../../../scripts/lib/frozenEvidence/campaignCapture.mjs'
 
 const config = Object.freeze({
-  id: 'fixture-campaign', cases: ['BCVE-6124'], lanes: ['design_shadow'],
-  laneContracts: { design_shadow: { trials_required: 1, additional_trials_on_delta: 2 } },
+  id: 'fixture-campaign', cases: ['BCVE-6124'], lanes: ['unified'],
+  laneContracts: { unified: { trials_required: 3, design_evidence: 'retrospective' } },
   designSources: { 'BCVE-6124': { se_url: 'https://example.test/se', figma_url: 'https://example.test/figma', figma_views: ['16:100'] } },
   captureContracts: { 'BCVE-6124': { as_of: '2026-08-10T00:00:00.000Z', google_maps_research: { provider: 'tavily', query: 'Google Maps JavaScript API documentation site:developers.google.com/maps', source_url_prefix: 'https://developers.google.com/maps/' } } },
   qpoCommit: 'a'.repeat(40),
@@ -16,7 +16,7 @@ describe('campaign capture relay manifest', () => {
     const manifestPath = captureManifestPath(outputRoot, caseId)
     const preparationPath = capturePreparationPath(outputRoot, caseId)
     const preparation = buildCampaignCapturePreparation({ config, outputRoot, manifestPath, preparationPath })
-    const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane: 'design_shadow', family: 'jira_catalog', preparation, manifestPath, preparationPath })
+    const request = buildCampaignCaptureRequest({ config, outputRoot, caseId, lane: 'unified', family: 'jira_catalog', preparation, manifestPath, preparationPath })
     const manifest = await buildCampaignCaptureManifest({ config, outputRoot, preparation, manifestPath, preparationPath })
 
     expect(request.dispatch.args.manifest_path).toBe('/tmp/capture-contract/preparation/cases/BCVE-6124/capture-manifest.json')
@@ -33,7 +33,7 @@ describe('campaign capture relay manifest', () => {
 
     expect(manifest.requests).toHaveLength(1)
     for (const family of CAPTURE_FAMILIES) {
-      const request = buildCampaignCaptureRequest({ config, outputRoot, caseId: 'BCVE-6124', lane: 'design_shadow', family })
+      const request = buildCampaignCaptureRequest({ config, outputRoot, caseId: 'BCVE-6124', lane: 'unified', family })
       const args = request.dispatch.args
       expect(args).toMatchObject({
         manifest_path: '/tmp/capture-contract/preparation/capture-manifest.json', provider_response_path: expect.stringContaining('.provider-response.json'),
@@ -53,7 +53,7 @@ describe('campaign capture relay manifest', () => {
       expect(args.task).toMatch(/Never write, modify, or attest a dispatch receipt/i)
       expect(args.task).not.toMatch(/cases_manifest|answer.?sets?/i)
       expect(args.task).toContain(args.relay_contract.request_digest)
-      expect(args.source_coordinates).toEqual(expect.objectContaining({ campaign: 'fixture-campaign', case_id: 'BCVE-6124', lane: 'design_shadow', family: request.family, qpo_commit: 'a'.repeat(40) }))
+      expect(args.source_coordinates).toEqual(expect.objectContaining({ campaign: 'fixture-campaign', case_id: 'BCVE-6124', lane: 'unified', family: request.family, qpo_commit: 'a'.repeat(40) }))
       expect(args.source_contract).toEqual(expect.objectContaining({ as_of: '2026-08-10T00:00:00.000Z', jira: { root_key: 'BCVE-6124' } }))
       if (family === 'figma') expect(args.source_contract.figma).toEqual({ source_url: 'https://example.test/figma', requested_view_ids: ['16:100'] })
       if (family === 'deep_research') expect(args.source_contract.research).toEqual({ google_maps: { provider: 'tavily', query: 'Google Maps JavaScript API documentation site:developers.google.com/maps', source_url_prefix: 'https://developers.google.com/maps/' } })
@@ -70,12 +70,12 @@ describe('campaign capture relay manifest', () => {
     }
   })
 
-  it('instructs cutoff-clean design captures to publish an explicit justified N/A', () => {
-    const cutoffConfig = { ...config, lanes: ['cutoff_clean'], laneContracts: { cutoff_clean: { trials_required: 3 } } }
+  it('instructs an explicitly excluded design capture to publish a justified N/A', () => {
+    const excludedConfig = { ...config, laneContracts: { unified: { trials_required: 3, design_evidence: 'excluded' } } }
     for (const family of ['confluence_se', 'figma']) {
-      const task = buildCampaignCaptureRequest({ config: cutoffConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'cutoff_clean', family }).dispatch.args.task
+      const task = buildCampaignCaptureRequest({ config: excludedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'unified', family }).dispatch.args.task
       expect(task).toContain('not_applicable:true')
-      expect(task).toContain('cutoff-clean lane excludes current design evidence')
+      expect(task).toContain('configured policy excludes design evidence')
     }
   })
 
@@ -87,15 +87,15 @@ describe('campaign capture relay manifest', () => {
         task: { wiki_query_sources: [{ source: 'feature_key', text: 'BCVE-6124' }], wiki_selected_source_ids: ['maps-article'], supplemental_confluence_jira_keys: ['BCVE-6124'], supplemental_confluence_page_ids: ['12345'] },
       } } },
     }
-    const wiki = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'wiki_knowledge' }).dispatch.args.task
+    const wiki = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'unified', family: 'wiki_knowledge' }).dispatch.args.task
     expect(wiki).toContain('BCVE-6124')
     expect(wiki).toContain('maps-article')
     expect(wiki).toContain('payload.articles')
     expect(wiki).toContain('body_text')
-    const supplemental = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'supplemental_research' }).dispatch.args.task
+    const supplemental = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'unified', family: 'supplemental_research' }).dispatch.args.task
     expect(supplemental).toContain('12345')
     expect(supplemental).toContain('ordinary_artifacts')
-    const capability = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'design_shadow', family: 'capability' }).dispatch.args.task
+    const capability = buildCampaignCaptureRequest({ config: selectedConfig, outputRoot: '/tmp/capture-contract', caseId: 'BCVE-6124', lane: 'unified', family: 'capability' }).dispatch.args.task
     expect(capability).toContain('not_applicable:true')
     expect(capability).toContain('capability_applicability=not-applicable')
   })

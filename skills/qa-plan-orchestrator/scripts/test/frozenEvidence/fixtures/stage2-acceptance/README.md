@@ -16,8 +16,12 @@ exercise the real `article_already_current` no-dispatch branch.
 directory to a temporary absolute root and rewrites only the manifest's own
 location before binding. The committed task/run/trace snapshots remain a
 coherent review archive: 12 materialized sources, 14 stage opens and closes,
-59 passing postvalidators across Phases 4a–6, zero unsatisfied request
-requirements, and one terminal skipped wiki-injection step. The two files under
+59 historically passing postvalidators across Phases 4a–6, zero unsatisfied
+request requirements, and one terminal skipped wiki-injection step. Replaying
+that archive under the current contracts records 68 passing validators because
+Phase 5a adds seven foundational-readiness checks, risk ownership is split into
+reviewer/refactor checks, and Phase 5b cross-reconciles audit failures to its
+delta. The two files under
 `evidence/` are generated before/after diffs of the isolated knowledge clone;
 they are outputs of the run, not frozen manifest inputs. The Phase 7 snapshot
 starts after deterministic wiki seeding, isolating the three finalization files

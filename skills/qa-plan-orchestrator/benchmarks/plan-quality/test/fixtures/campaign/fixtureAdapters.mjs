@@ -157,13 +157,9 @@ export const createFixturePreparation = ({ io, outputRoot, fixture, boundaries, 
       const byStep = Object.fromEntries(records.map(record => [record.step, record]))
       const github = JSON.parse(await readFile(byStep.github_eligible_capture.files[0].path, 'utf8'))
       const families = Object.fromEntries(records.map(record => [familyName(record.step), { status: 'frozen', files: record.files }]))
-      if (fixture.prepare_identity.lane === 'cutoff_clean') {
-        families.confluence = { status: 'not_applicable', reason: 'current design is excluded from cutoff_clean' }
-        families.figma = { status: 'not_applicable', reason: 'current design is excluded from cutoff_clean' }
-      }
       const figmaDigest = byStep.figma.files[0].sha256
       const figma = JSON.parse(await readFile(byStep.figma.files[0].path, 'utf8'))
-      const lock = { case_id: fixture.prepare_identity.case_id, lane: fixture.prepare_identity.lane, as_of: '2026-07-31', qpo_commit: fixture.parent_receipt.qpo_commit, frozen_root: outputRoot, families, github, labels: [fixture.prepare_identity.lane], figma: { digests: fixture.prepare_identity.lane === 'cutoff_clean' ? [] : [figmaDigest] } }
+      const lock = { case_id: fixture.prepare_identity.case_id, lane: fixture.prepare_identity.lane, design_evidence: 'retrospective', as_of: '2026-07-31', qpo_commit: fixture.parent_receipt.qpo_commit, frozen_root: outputRoot, families, github, labels: [fixture.prepare_identity.lane], figma: { digests: [figmaDigest] } }
       const checked = await verifier.validate(lock); if (!checked.ok) throw new Error(`FIXTURE_SOURCE: input lock rejected: ${checked.failures.join(',')}`)
       await writeFile(lockPath, JSON.stringify(lock)); return { ...checked, lock_path: lockPath }
     },

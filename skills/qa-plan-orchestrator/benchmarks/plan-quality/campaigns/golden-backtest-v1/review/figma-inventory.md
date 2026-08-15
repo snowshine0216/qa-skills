@@ -1,32 +1,10 @@
-# Figma evidence inventory
+# Figma inventory
 
-The capture order is now authenticated Codex in-app Browser first, authenticated
-external Chrome second, and headed persistent Playwright third. This preserves
-the user's remembered authorization and avoids a forced login on every capture.
-`FQPO_UX_TIER=browser` remains an explicit bypass of both session-reuse tiers.
+| Case | Disposition | Declared views | Runtime output digest |
+|---|---|---:|---|
+| BCVE-6124 | Frozen | 6 | `90e03a8ae50e0237994048cc67197001b198c9eb312499d36fbc564c5e15ec20` |
+| BCFR-4963 | N/A — no Figma source is authorized | 0 | No bytes |
+| BCED-5432 | Frozen | 6 | `b6330f3f46df35bf8e96f69bbf501745a38c5d7ab10982775a6e7abda3327056` |
 
-`cutoff_clean` excludes current design evidence for all cases. BCFR-4963 also
-has an authorized Figma N/A in `design_shadow`. The following 12 approved PNGs
-are frozen and hash-bound:
-
-## BCVE-6124 design shadow — in-app Browser
-
-- [overview](../frozen-inputs/BCVE-6124/design_shadow/source/provider-artifacts/figma/overview.png)
-- [entry point](../frozen-inputs/BCVE-6124/design_shadow/source/provider-artifacts/figma/entry-point.png)
-- [popover](../frozen-inputs/BCVE-6124/design_shadow/source/provider-artifacts/figma/popover.png)
-- [Library main view](../frozen-inputs/BCVE-6124/design_shadow/source/provider-artifacts/figma/library-main-view.png)
-- [Google Maps styles](../frozen-inputs/BCVE-6124/design_shadow/source/provider-artifacts/figma/googlemaps-styles.png)
-- [Google map](../frozen-inputs/BCVE-6124/design_shadow/source/provider-artifacts/figma/google-map.png)
-
-## BCED-5432 design shadow — authenticated Chrome fallback
-
-- [overview](../frozen-inputs/BCED-5432/design_shadow/source/provider-artifacts/figma/overview.png)
-- [save location comments](../frozen-inputs/BCED-5432/design_shadow/source/provider-artifacts/figma/save-location-comments.png)
-- [save comments-only dialog](../frozen-inputs/BCED-5432/design_shadow/source/provider-artifacts/figma/save-comments-only-dialog.png)
-- [required comment enforcement](../frozen-inputs/BCED-5432/design_shadow/source/provider-artifacts/figma/required-comment-enforcement.png)
-- [application comments toggle](../frozen-inputs/BCED-5432/design_shadow/source/provider-artifacts/figma/application-comments-toggle.png)
-- [application enforcement states](../frozen-inputs/BCED-5432/design_shadow/source/provider-artifacts/figma/application-enforcement-states.png)
-
-Each `figma.json` maps the exact requested view name to the captured PNG path,
-byte size, and SHA-256 digest. No design bytes were inferred from an inaccessible
-screen or login wall.
+The lock records a SHA-256 for every requested view. PNGs and the normalized
+Figma catalog are tracked below each case's `unified/source/qpo-phase1/` tree.

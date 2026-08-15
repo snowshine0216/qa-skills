@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 import { buildRawDiffIndexRows, renderRawDiffIndex, splitPatch } from '../../evidence/rawDiffSplit.mjs'
 import { renderExclusionTable } from '../../evidence/backtestCutoff.mjs'
+import { designEvidenceExcluded } from '../designEvidencePolicy.mjs'
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const markdown = value => String(value ?? '').replace(/\r\n/g, '\n')
@@ -86,9 +87,9 @@ const designFiles = async ({ laneRoot, caseId, providers }) => {
 }
 
 /** Projects attested provider payloads into QPO's ordinary Phase-1 context contract. */
-export const projectQpoPhase1Files = async ({ laneRoot, caseId, lane, providers }) => {
+export const projectQpoPhase1Files = async ({ laneRoot, caseId, lane, laneContract, providers }) => {
   if (!laneRoot || !caseId || !providers) throw new Error('QPO Phase-1 projection requires lane root, case id, and providers')
   const base = [...await jiraFiles({ laneRoot, caseId, provider: providers.jira_catalog }), ...await githubFiles({ laneRoot, caseId, provider: providers.github_eligible_capture })]
-  if (lane === 'cutoff_clean') return Object.freeze(base)
+  if (designEvidenceExcluded({ lane, laneContract })) return Object.freeze(base)
   return Object.freeze([...base, ...await designFiles({ laneRoot, caseId, providers })])
 }

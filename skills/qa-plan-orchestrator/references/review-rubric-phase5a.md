@@ -44,6 +44,8 @@ Review the draft against the real `context/` artifact set, prove no coverage lea
 - Phase 5a Acceptance Gate: `accept` is forbidden while any round-integrity or coverage-preservation item remains `rewrite_required` or otherwise unresolved.
 - `accept` is forbidden while any required pack-backed row in `coverage_ledger_<feature-id>.json` remains `unmapped`.
 - `accept` is forbidden while any advisory finding listed in `## Advisory Findings` of `review_notes_<feature-id>.md` lacks a terminal-status entry in `## Advisory Findings Resolution` of `review_delta_<feature-id>.md`.
+- `accept` is forbidden until the orchestrator's shared foundational-readiness contract passes source/ledger accounting, contradiction adjudication, required analog gates, exact Standard QA checklist shape, integration/i18n/regression coverage, prior-round coverage preservation, executable language, and draft/ledger lineage. Only then does the orchestrator write `context/foundational_readiness_<feature-id>.json`, digest-binding the accepted draft, ledger, reviewer notes, prior draft, preservation/risk evidence, and audited context-source inventory and bytes for Phase 5b.
+- A draft-only validation failure keeps the review notes and delta digest-pinned and enters at most two refactor-only repairs in the same reviewer round. Reviewer/schema failures consume the next reviewer round; operator-owned source invariants halt.
 
 ## Required Sections
 
@@ -438,6 +440,11 @@ Column header (must match exactly):
 4. UI-behavioral coverage ("the new panel is in free-form layout mode") does
    NOT substitute for model-state assertions (`` `layoutMode` `` equals 1).
    Both forms are required.
+
+Put design-vocabulary tokens such as `msDynamicUCAffectedViews` on an
+indent-4 subcategory heading (`- Execution round and <token>`). Never put
+them on a `* <P?>` scenario-title line (indent-8). `validateExecutableSteps`
+treats that line as an action step.
 
 The post-validation `phase5a_internal_state_invariants` check surfaces the
 same missing tokens as a warning. When that warning fires, the reviewer

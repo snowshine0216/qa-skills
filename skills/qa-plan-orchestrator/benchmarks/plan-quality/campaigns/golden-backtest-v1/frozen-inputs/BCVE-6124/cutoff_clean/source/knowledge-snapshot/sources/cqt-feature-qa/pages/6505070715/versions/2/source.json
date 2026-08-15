@@ -1,8 +1,0 @@
-{
-  "artifact_id": "cqt-feature-qa:page:6505070715@v2",
-  "source_id": "cqt-feature-qa",
-  "page_id": "6505070715",
-  "page_version": 2,
-  "title": "BCFR-4963 Improve dynamic filter performance when the connect-live based dashboard is configured as “load page on demand”",
-  "content_sha256": "0979d2c0e864a0722899e644adc8abb65e20be1d0c31756c966b20cd3264cdee"
-}

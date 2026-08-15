@@ -8,8 +8,8 @@ const semanticRows = rows => rows.map(row => `| ${row.id ?? 'unknown'} | ${row.d
 const covered = row => ['covered_exact', 'covered_semantic'].includes(row.disposition)
 const ratio = (numerator, denominator) => denominator === 0 ? 0 : numerator / denominator
 const recall = rows => ratio(rows.filter(covered).length, rows.length)
-const reportAttempt = attempt => Object.freeze({ identity: attempt.identity, score_eligible: attempt.score_eligible, canonical_status: attempt.canonical_status, exact: attempt.exact, reconciliation: { ...attempt.reconciliation, rows: (attempt.reconciliation?.rows ?? []).map(reportReconciliationProjection) }, semantic_archives: (attempt.semantic_archives ?? []).map(({ destination, judge, run, role, identity, digest, results }) => ({ destination, judge, run, role, identity, digest, results })) })
-const attemptRows = attempts => attempts.map(attempt => `| ${attempt.identity?.case_id ?? 'unknown'} | ${attempt.identity?.lane ?? 'unknown'} | ${attempt.identity?.trial ?? 'unknown'} | ${attempt.identity?.attempt ?? 'unknown'} | ${attempt.score_eligible} | ${attempt.canonical_status} |`)
+const reportAttempt = attempt => Object.freeze({ identity: attempt.identity, reporting_role: attempt.reporting_role ?? 'measured', score_eligible: attempt.score_eligible, canonical_status: attempt.canonical_status, exact: attempt.exact, reconciliation: { ...attempt.reconciliation, rows: (attempt.reconciliation?.rows ?? []).map(reportReconciliationProjection) }, semantic_archives: (attempt.semantic_archives ?? []).map(({ destination, judge, run, role, identity, digest, results }) => ({ destination, judge, run, role, identity, digest, results })) })
+const attemptRows = attempts => attempts.map(attempt => `| ${attempt.identity?.case_id ?? 'unknown'} | ${attempt.identity?.lane ?? 'unknown'} | ${attempt.identity?.trial ?? 'unknown'} | ${attempt.identity?.attempt ?? 'unknown'} | ${attempt.reporting_role ?? 'measured'} | ${attempt.score_eligible} | ${attempt.canonical_status} |`)
 
 const aggregateMetrics = attempts => {
   const selected = classifyAttempts(attempts)
@@ -18,17 +18,15 @@ const aggregateMetrics = attempts => {
   const golden = recalled.filter(row => row.kind === 'golden')
   const defects = recalled.filter(row => row.kind === 'defect' && row.post_cutoff === true)
   const generated = metricRows('unsupported_rate')
-  const primary = selected.filter(attempt => attempt.identity?.lane === 'cutoff_clean' && attempt.canonical_status === 'canonical')
-  const shadow = selected.filter(attempt => attempt.identity?.lane === 'design_shadow' && attempt.canonical_status === 'canonical')
-  const primaryRates = primary.map(attempt => recall(eligibleRows(attempt, 'recall').filter(row => row.kind === 'golden')))
-  const variance = primaryRates.length ? Math.max(...primaryRates) - Math.min(...primaryRates) : 0
+  const canonical = selected.filter(attempt => attempt.canonical_status === 'canonical')
+  const trialRates = canonical.map(attempt => recall(eligibleRows(attempt, 'recall').filter(row => row.kind === 'golden')))
+  const variance = trialRates.length ? Math.max(...trialRates) - Math.min(...trialRates) : 0
   return Object.freeze({
     golden_recall: recall(golden), p0_recall: recall(golden.filter(row => row.priority === 'P0')), p1_recall: recall(golden.filter(row => row.priority === 'P1')),
     post_cutoff_defect_recall: recall(defects), exact_credit: metricRows('exact_credit').length,
     semantic_credit: metricRows('semantic_credit').length, unsupported_rate: ratio(generated.filter(row => row.unsupported === true).length, generated.length),
-    contamination_count: attempts.reduce((total, attempt) => total + (attempt.exact?.measurements?.contamination_count ?? 0), 0),
-    judge_disagreement: metricRows('judge_disagreement').length, primary_variance: variance,
-    design_shadow_delta: shadow.length && primary.length ? recall(shadow.flatMap(attempt => eligibleRows(attempt, 'recall')).filter(row => row.kind === 'golden')) - recall(primary.flatMap(attempt => eligibleRows(attempt, 'recall')).filter(row => row.kind === 'golden')) : null,
+    contamination_count: selected.filter(attempt => attempt.reporting_role !== 'canary').reduce((total, attempt) => total + (attempt.exact?.measurements?.contamination_count ?? 0), 0),
+    judge_disagreement: metricRows('judge_disagreement').length, trial_variance: variance,
   })
 }
 
@@ -49,7 +47,7 @@ export const buildCampaignReport = ({ exact = {}, reconciliation = {}, semantic_
     '## Exact evidence', '', '| Check | Status | Artifacts |', '|---|---|---|', ...exactRows(selected.exact), '',
     '## Semantic evidence', '', '| Row | Reconciliation | Judge artifacts |', '|---|---|---|', ...semanticRows(selected.reconciliation?.rows ?? []), '',
     '## Semantic archives', '', ...(selected.semantic_archives ?? []).map(archive => `- ${archive.judge ?? 'judge'}: ${link({ path: archive.destination })}`), '',
-    '## Attempt ledger', '', '| Case | Lane | Trial | Attempt | Score eligible | Status |', '|---|---|---:|---:|---|---|', ...attemptRows(aggregate), '',
+    '## Attempt ledger', '', '| Case | Lane | Trial | Attempt | Role | Score eligible | Status |', '|---|---|---:|---:|---|---|---|', ...attemptRows(aggregate), '',
     `Score denominator: ${scoreDenominator(aggregate)}; invalid and disagreement rows are excluded.`, '', `Report digest: ${digest}`,
   ].join('\n')
   return Object.freeze({ markdown, json, digest })

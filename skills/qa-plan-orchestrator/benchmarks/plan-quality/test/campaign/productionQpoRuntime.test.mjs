@@ -4,14 +4,31 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createProductionQpoRuntime } from '../../lib/campaign/productionQpoRuntime.mjs'
+import * as productionQpoRuntime from '../../lib/campaign/productionQpoRuntime.mjs'
+import { executeQpo, sealedGeneratorRoot } from '../../lib/campaign/qpoInvocation.mjs'
 import { OrchestratorSpawnSignal, runSingleAgent } from '../../../../scripts/lib/spawnAgents.mjs'
 import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 
-const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 })
+const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const canonical = value => `${JSON.stringify(value, null, 2)}\n`
 const roots = []
+const { createProductionQpoRuntime } = productionQpoRuntime
+
+describe('terminal QPO trace projection', () => {
+  it('treats Phase 4c as terminal only when a legacy run intentionally skipped it', () => {
+    expect(productionQpoRuntime.projectTerminalPhaseRows).toBeTypeOf('function')
+    if (typeof productionQpoRuntime.projectTerminalPhaseRows !== 'function') return
+    const closed = ['phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase3', 'phase4a', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6', 'phase7']
+      .map(stage => ({ kind: 'stage', stage, lifecycle: 'close' }))
+
+    const legacy = productionQpoRuntime.projectTerminalPhaseRows(closed, { draftingMode: 'legacy' })
+    const exhaustive = productionQpoRuntime.projectTerminalPhaseRows(closed, { draftingMode: 'exhaustive' })
+
+    expect(legacy[7]).toEqual({ phase: 'phase_4c_compress', status: 'terminal' })
+    expect(exhaustive[7]).toEqual({ phase: 'phase_4c_compress', status: 'missing' })
+  })
+})
 
 const hashDirectory = async root => {
   const names = await fs.readdir(root)
@@ -33,7 +50,9 @@ const runtimeFixture = async () => {
   await fs.mkdir(sourceRoot, { recursive: true })
   await fs.mkdir(knowledgeRoot, { recursive: true })
   await fs.writeFile(sourcePath, 'approved')
-  await fs.writeFile(confluencePath, 'approved design')
+  const designUrl = 'https://example.test/wiki/pages/123/Frozen-Design'
+  const confluenceBytes = Buffer.from(canonical({ provider: { source_url: designUrl } }))
+  await fs.writeFile(confluencePath, confluenceBytes)
   await fs.writeFile(join(knowledgeRoot, 'knowledge.md'), '# frozen\n')
   const qpoCommit = 'b'.repeat(40)
   const manifest = {
@@ -42,6 +61,7 @@ const runtimeFixture = async () => {
     lane: identity.lane,
     trial: identity.trial,
     as_of: '2026-08-01T00:00:00.000Z',
+    captured_at: '2026-08-01T01:00:00.000Z',
     qpo_commit: qpoCommit,
     source_root: sourceRoot,
     families: {
@@ -51,7 +71,7 @@ const runtimeFixture = async () => {
       },
       confluence: {
         status: 'frozen',
-        files: [{ source_path: 'confluence.json', sha256: sha(Buffer.from('approved design')), byte_size: 15 }],
+        files: [{ source_path: 'confluence.json', target_path: 'context/confluence.json', sha256: sha(confluenceBytes), byte_size: confluenceBytes.length }],
       },
     },
   }
@@ -87,6 +107,7 @@ const runtimeFixture = async () => {
   const workspacePath = join(outputRoot, 'workspaces', identity.case_id, identity.lane, 'trial-1', 'attempt-1')
   const workspaceKnowledgePath = join(workspacePath, 'knowledge')
   const baselinePath = join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'approved-inputs', 'knowledge')
+  const backtestDesignMapDir = join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'backtest-design-map')
   const workspace = vi.fn(async ({ publishWorkspaceReady }) => {
     await fs.mkdir(workspaceKnowledgePath, { recursive: true })
     const prepared = { workspacePath, knowledgePath: workspaceKnowledgePath, baselinePath }
@@ -94,19 +115,22 @@ const runtimeFixture = async () => {
     return prepared
   })
   const execute = vi.fn(async () => ({ state: 'completed' }))
-  const createRuntime = ({ afterDestination = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = execute, approvedInputs = approved } = {}) => createProductionQpoRuntime({
+  const publishReceipt = vi.fn(async () => {})
+  const createRuntime = ({ afterDestination = async () => {}, afterLaneValidatedBoundary = async () => {}, executeQpoBoundary = execute, publishWorkspaceExecutionReceiptBoundary = publishReceipt, approvedInputs = approved, refreshRunReportBoundary } = {}) => createProductionQpoRuntime({
     outputRoot,
     repoRoot: root,
     readApprovedInputs: async () => approvedInputs,
     createWorkspaceBoundary: workspace,
     executeQpoBoundary,
+    publishWorkspaceExecutionReceiptBoundary,
+    ...(refreshRunReportBoundary ? { refreshRunReportBoundary } : {}),
     materializationFs: fs,
     materializationPublisherHooks: { afterDestination },
     afterLaneValidatedBoundary,
     allowLegacyFixture: true,
   })
   return {
-    root, outputRoot, sourcePath, manifestPath, receiptPath, knowledgeRoot, workspace, execute, approved, createRuntime,
+    root, outputRoot, sourcePath, confluencePath, designUrl, backtestDesignMapDir, manifestPath, receiptPath, knowledgeRoot, workspace, execute, publishReceipt, approved, createRuntime,
     materializedSourcePath: join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'approved-inputs', 'jira.json'),
     materializationReceiptPath: join(outputRoot, 'trials', identity.case_id, identity.lane, 'trial-1', 'attempt-1', 'approved-inputs', 'materialization.receipt.json'),
   }
@@ -137,6 +161,158 @@ const creatingIntent = async ({ root, outputRoot, intent = { identity, state: 'c
 }
 
 describe('production QPO approval and materialization gate', () => {
+  it('executes only the locked sealed generator workspace', async () => {
+    const fixture = await runtimeFixture()
+    const executeQpoBoundary = vi.fn(async () => ({ state: 'paused' }))
+    const runtime = fixture.createRuntime({ executeQpoBoundary })
+
+    await runtime.runQpo({ identity })
+
+    const invocation = executeQpoBoundary.mock.calls[0][0]
+    const dirtyRoot = await fs.realpath(fixture.root)
+    expect(invocation).not.toHaveProperty('orchestratorRoot')
+    expect(invocation.workspace).toEqual(expect.objectContaining({ workspacePath: expect.any(String) }))
+    expect(invocation.workspace.workspacePath).not.toBe(fixture.root)
+    expect(invocation.workspace.workspacePath).not.toBe(dirtyRoot)
+    expect(() => sealedGeneratorRoot({ workspace: invocation.workspace, generatorRoot: dirtyRoot })).toThrow(/sealed|generatorRoot/i)
+    expect(() => sealedGeneratorRoot({ workspace: invocation.workspace, orchestratorRoot: dirtyRoot })).toThrow(/orchestratorRoot|sealed/i)
+    await expect(executeQpo({
+      identity, workspace: invocation.workspace, qpoRunDir: invocation.qpoRunDir, lane: invocation.lane, orchestratorRoot: dirtyRoot,
+    })).rejects.toThrow(/orchestratorRoot|sealed/i)
+    expect(sealedGeneratorRoot({ workspace: invocation.workspace })).toBe(invocation.workspace.workspacePath)
+  })
+
+  it('publishes the workspace execution receipt before the first QPO spawn', async () => {
+    const fixture = await runtimeFixture()
+    const order = []
+    const publishWorkspaceExecutionReceiptBoundary = vi.fn(async () => { order.push('receipt') })
+    const executeQpoBoundary = vi.fn(async () => {
+      if (!order.includes('receipt')) throw new Error('executeQpoBoundary ran before workspace execution receipt')
+      order.push('execute')
+      return { state: 'paused' }
+    })
+    const runtime = fixture.createRuntime({ executeQpoBoundary, publishWorkspaceExecutionReceiptBoundary })
+
+    await runtime.runQpo({ identity })
+
+    expect(order).toEqual(['receipt', 'execute'])
+    expect(publishWorkspaceExecutionReceiptBoundary).toHaveBeenCalledWith(expect.objectContaining({
+      identity, workspace: expect.objectContaining({ workspacePath: expect.any(String) }), qpoRunDir: expect.any(String), lane: expect.any(Object),
+    }))
+    expect(executeQpoBoundary).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts QPO fresh on campaign resume when frozen evidence was never bound', async () => {
+    const fixture = await runtimeFixture()
+    const executeQpoBoundary = vi.fn(async () => ({ state: 'paused' }))
+    const runtime = fixture.createRuntime({ executeQpoBoundary })
+    await runtime.runQpo({ identity })
+    executeQpoBoundary.mockClear()
+
+    await runtime.resumeQpo({ identity, resumeIdentity: identity })
+
+    expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({ resume: false }))
+  })
+
+  it('passes resume to QPO only after frozen evidence is bound', async () => {
+    const { mkdir, writeFile } = await import('node:fs/promises')
+    const { join } = await import('node:path')
+    const fixture = await runtimeFixture()
+    const executeQpoBoundary = vi.fn(async ({ qpoRunDir }) => {
+      await mkdir(join(qpoRunDir, 'context'), { recursive: true })
+      await writeFile(join(qpoRunDir, 'context', 'frozen_evidence_runtime.json'), '{}\n')
+      return { state: 'paused' }
+    })
+    const runtime = fixture.createRuntime({ executeQpoBoundary })
+    await runtime.runQpo({ identity })
+    executeQpoBoundary.mockClear()
+
+    await runtime.resumeQpo({ identity, resumeIdentity: identity })
+
+    expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({ resume: true }))
+  })
+
+  it('forwards an explicit execution-gate assignment source to the QPO subprocess boundary', async () => {
+    const fixture = await runtimeFixture()
+    const executeQpoBoundary = vi.fn(async () => ({ state: 'paused' }))
+    const runtime = fixture.createRuntime({ executeQpoBoundary })
+
+    await runtime.runQpo({ identity, executionGateAssignmentsPath: '/approved/gates.json' })
+
+    expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({
+      executionGateAssignmentsPath: '/approved/gates.json',
+    }))
+  })
+
+  it.each(['paused', 'halted', 'failed', 'completed'])('refreshes the attempt report after a %s QPO boundary', async state => {
+    const fixture = await runtimeFixture()
+    const refreshRunReportBoundary = vi.fn()
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => ({ state }),
+      refreshRunReportBoundary,
+    })
+
+    const result = await runtime.runQpo({ identity })
+
+    expect(result.state).toBe(state)
+    expect(refreshRunReportBoundary).toHaveBeenCalledOnce()
+    expect(refreshRunReportBoundary).toHaveBeenCalledWith(expect.objectContaining({
+      qpoRunDir: await fs.realpath(join(attemptRoot(fixture.outputRoot), 'qpo')), identity, boundary: state,
+    }))
+  })
+
+  it('refreshes the attempt report before propagating a QPO execution failure', async () => {
+    const fixture = await runtimeFixture()
+    const refreshRunReportBoundary = vi.fn()
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => { throw new Error('QPO failed closed') },
+      refreshRunReportBoundary,
+    })
+
+    await expect(runtime.runQpo({ identity })).rejects.toThrow('QPO failed closed')
+    expect(refreshRunReportBoundary).toHaveBeenCalledWith(expect.objectContaining({ boundary: 'failed', identity }))
+  })
+
+  it('keeps a paused QPO paused when observational report publication fails', async () => {
+    const fixture = await runtimeFixture()
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => ({ state: 'paused' }),
+      refreshRunReportBoundary: async () => { throw new Error('report disk full') },
+    })
+
+    await expect(runtime.runQpo({ identity })).resolves.toMatchObject({
+      state: 'paused', report_refresh: { status: 'failed', reason: 'report disk full' },
+    })
+  })
+
+  it('preserves the QPO execution error when failure-report publication also fails', async () => {
+    const fixture = await runtimeFixture()
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => { throw new Error('QPO failed closed') },
+      refreshRunReportBoundary: async () => { throw new Error('report disk full') },
+    })
+
+    const failure = await runtime.runQpo({ identity }).catch(error => error)
+    expect(failure).toMatchObject({
+      message: 'QPO failed closed', report_refresh: { status: 'failed', reason: 'report disk full' },
+    })
+  })
+
+  it('wraps a frozen QPO execution error without mutating it while publishing its failure report', async () => {
+    const fixture = await runtimeFixture()
+    const original = Object.freeze(new Error('frozen QPO failure'))
+    const runtime = fixture.createRuntime({
+      executeQpoBoundary: async () => { throw original },
+      refreshRunReportBoundary: async () => { throw new Error('report disk full') },
+    })
+
+    const failure = await runtime.runQpo({ identity }).catch(error => error)
+    expect(failure).not.toBe(original)
+    expect(failure).toMatchObject({ message: original.message, cause: original })
+    expect(failure.report_refresh).toMatchObject({ status: 'failed', reason: 'report disk full' })
+    expect(Object.hasOwn(original, 'report_refresh')).toBe(false)
+  })
+
   it('recovers only the canonical deterministic same-attempt QPO directory for pause authorization', async () => {
     const fixture = await runtimeFixture()
     const runtime = fixture.createRuntime()
@@ -240,20 +416,21 @@ describe('production QPO approval and materialization gate', () => {
 
     await expect(fixture.createRuntime({ executeQpoBoundary }).runQpo({ identity })).resolves.toMatchObject({
       state: 'completed',
-      design_environment: {},
+      design_environment: { FQPO_DESIGN_MAP_DIR: fixture.backtestDesignMapDir },
     })
     expect(executeQpoBoundary).toHaveBeenCalledWith(expect.objectContaining({
-      lane: expect.objectContaining({ design_environment: {} }),
+      lane: expect.objectContaining({ design_environment: { FQPO_DESIGN_MAP_DIR: fixture.backtestDesignMapDir } }),
     }))
+    await expect(fs.readFile(join(fixture.backtestDesignMapDir, `${identity.case_id}.json`), 'utf8')).resolves.toContain(fixture.designUrl)
   })
 
-  it('maps the exact approved cutoff exclusion to QPO design skipping and rejects disagreement before QPO execution', async () => {
+  it('maps an explicit approved design exclusion to QPO design skipping and rejects disagreement before QPO execution', async () => {
     const fixture = await runtimeFixture()
-    const exclusion = { status: 'not_applicable', reason: 'The cutoff-clean lane excludes current design evidence.' }
+    const exclusion = { status: 'not_applicable', reason: 'The configured policy excludes design evidence.' }
     const manifest = JSON.parse(await fs.readFile(fixture.manifestPath, 'utf8'))
     const bytes = Buffer.from(canonical({ ...manifest, families: { ...manifest.families, confluence: exclusion } }))
     await fs.writeFile(fixture.manifestPath, bytes)
-    const approvedInputs = { ...fixture.approved, lane: { ...fixture.approved.lane, manifest_digest: sha(bytes), families: { confluence: exclusion } } }
+    const approvedInputs = { ...fixture.approved, lane: { ...fixture.approved.lane, design_evidence: 'excluded', manifest_digest: sha(bytes), families: { confluence: exclusion } } }
     const executeQpoBoundary = vi.fn(async ({ lane }) => ({ state: 'completed', design_environment: lane.design_environment }))
 
     await expect(fixture.createRuntime({ approvedInputs, executeQpoBoundary }).runQpo({ identity })).resolves.toMatchObject({

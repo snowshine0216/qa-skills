@@ -1,8 +1,6 @@
 // Phase-5a post-validation, extracted out of runPhase.mjs (batch-8, postValidate
 // domain seam). Depends on the shared postValidate infra already physically
 // homed in the adjacent postValidate and workflow modules.
-import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { extractBypassEntries, getAdvisorySection } from '../qaPlanGrammar/advisoryStatusGrammar.mjs'
 import { appendBypassAuditLog } from '../workflowState/workflowStateDefaults.mjs'
 import { resolvePreviousDraftPath, resolveDraftPath } from '../draftPaths/draftPathResolver.mjs'
@@ -18,45 +16,27 @@ import { isDraftOverPriorityBudget } from '../promptDrafting/priorityBudget.mjs'
 import { parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
 import { validateCoverageCompletenessLensAudit } from '../coveragePreservation/coverageCompletenessLensAuditContract.mjs'
 import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
-import { runValidations, formatStructuredHalt } from './validationRunner.mjs'
+import { runValidations } from './validationRunner.mjs'
+import { formatStructuredHalt } from './structuredHalt.mjs'
 import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary } from './draftBoundaryHelpers.mjs'
-import { extractReturnToPhase } from './reviewDispositionParsing.mjs'
+import { extractDisposition } from './reviewDispositionParsing.mjs'
+import { applyReviewTransition, decideReviewTransition } from '../reviewLoop/reviewTransition.mjs'
 import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mjs'
 import { isPhase5aReviewSeedEnabled } from '../promptDrafting/phase5aReviewSeedEnv.mjs'
 import { assertPhase5aSeedEvidenceIntact } from './phase5aSeedPostValidate.mjs'
 import { buildPhase5aValidationBundle } from './phase5aValidationBundle.mjs'
 import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
-
-const PHASE5A_AUDIT_EXCLUDED_PREFIXES = [
-  'runtime_setup_',
-  'review_notes_',
-  'review_delta_',
-  'checkpoint_audit_',
-  'checkpoint_delta_',
-  'quality_delta_',
-  'finalization_record_',
-]
-
-async function listContextAuditRequirements(runDir, featureId) {
-  const contextDir = join(runDir, 'context')
-  const entries = await readdir(contextDir).catch(() => [])
-  const required = []
-  for (const name of entries) {
-    if (!name.endsWith('.md')) continue
-    if (PHASE5A_AUDIT_EXCLUDED_PREFIXES.some((p) => name.startsWith(p))) continue
-    const filePath = join(contextDir, name)
-    const content = await readFile(filePath, 'utf8').catch(() => '')
-    const sections = content.match(/^##\s+.+$/gm) || []
-    const relPath = `context/${name}`
-    if (sections.length === 0) {
-      required.push(`${relPath}::(document)`)
-    } else {
-      for (const h of sections) required.push(`${relPath}::${h.trim()}`)
-    }
-  }
-  return required
-}
+import { writeFoundationalReadinessCertificate } from '../reviewContracts/foundationalReadinessStore.mjs'
+import {
+  assertReplayDraftDigest,
+  LegacyReviewRevalidationError,
+  resolveReplayProtectedDraftPath,
+} from '../reviewLoop/revalidateCurrentBoundary.mjs'
+import { listContextAuditRequirements } from '../reviewContracts/foundationalEvidenceInputs.mjs'
+import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
+import { isLegacyBoundaryReplay, shouldCertifyPhase5a } from '../reviewLoop/legacyBoundaryReplayPolicy.mjs'
+import { decidePhase5aCompletion, Phase5aReviewReturn } from './phase5aCompletionPolicy.mjs'
 
 export function logBypassEntries(run, phaseId, reviewDeltaContent) {
   if (!run || typeof run !== 'object') return
@@ -70,20 +50,27 @@ function resolveOverLensBudget(task, afterContent) {
   return isExhaustiveMode(task) ? false : isDraftOverPriorityBudget(afterContent, task?.priority_budget)
 }
 
-async function runPhase5aValidations(featureId, runDir, state, ctx) {
+async function runPhase5aValidations(featureId, runDir, state, ctx, options = {}) {
   const auditReqs = await listContextAuditRequirements(runDir, featureId)
   const overLensBudget = resolveOverLensBudget(state.task, ctx.afterContent)
   const afterPath = ctx.afterPath
-  const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', parseRoundFromDraftPath(afterPath))
+  const round = parseRoundFromDraftPath(afterPath)
+  const repairOutputs = await pendingRefactorRepairOutputFiles({ phaseId: 'phase5a', runDir, round })
+  const phase5aAuditSidecar = await loadAuditSidecar(runDir, 'phase5a', round, repairOutputs)
   const advisoryContext = { run: state.run, phaseId: 'phase5a' }
   const lensAuditCheck = { label: 'phase5a coverage completeness lens audit', result: validateCoverageCompletenessLensAudit(ctx.reviewNotesContent, { overBudget: overLensBudget }), advisoryContext }
-  const { checks, failedOutputFiles } = await buildPhase5aValidationBundle(
+  const bundle = await buildPhase5aValidationBundle(
     featureId, runDir, state, { ...ctx, auditReqs, phase5aAuditSidecar, lensAuditCheck },
   )
   await runValidations('phase5a', runDir, [
-    ...checks,
+    ...bundle.checks,
     ...buildAuditSidecarShapeCheck('phase5a audit sidecar shape', phase5aAuditSidecar, advisoryContext),
-  ], { failedOutputFiles })
+  ], {
+    failedOutputFiles: bundle.failedOutputFiles,
+    haltReviewerFailures: options.haltReviewerFailures,
+    protectedOutputFiles: options.protectedOutputFiles || [],
+  })
+  return bundle
 }
 
 async function haltPhase5aNoDiff(args) {
@@ -102,18 +89,48 @@ async function haltPhase5aNoDiff(args) {
   }))
 }
 
-async function finalizePhase5aSuccess({ featureId, runDir, state, afterPath, reviewDeltaContent, round }) {
-  logBypassEntries(state.run, 'phase5a', reviewDeltaContent)
-  state.task.current_phase = 'phase_5a_review_refactor'
-  state.task.return_to_phase = extractReturnToPhase(reviewDeltaContent, ['## Verdict After Refactor', '## Final Disposition'])
-  updateLatestDraftMetadata(state.task, afterPath, 'phase5a')
-  state.run.review_completed_at = new Date().toISOString()
+async function finalizePhase5aSuccess({ featureId, runDir, state, afterPath, reviewDeltaContent, round, validationBundle }) {
+  const nextRun = { ...state.run, bypass_audit_log: [...(state.run.bypass_audit_log || [])] }
+  logBypassEntries(nextRun, 'phase5a', reviewDeltaContent)
+  const baseTask = { ...state.task, current_phase: 'phase_5a_review_refactor' }
+  const legacyReplay = isLegacyBoundaryReplay(baseTask)
+  const transition = decideReviewTransition({
+    currentPhase: 'phase5a',
+    disposition: extractDisposition(reviewDeltaContent, ['## Verdict After Refactor', '## Final Disposition']),
+  })
+  if (transition.action === 'halt') throw new Error(`HALT_REVIEW_TRANSITION: ${transition.reasonCode}`)
+  const shouldCertify = shouldCertifyPhase5a(baseTask, transition)
+  const nextTask = legacyReplay
+    ? {
+      ...applyReviewTransition(baseTask, { action: 'self_loop', currentPhase: 'phase5b', nextPhase: 'phase5b', reasonCode: 'legacy_review_boundary_revalidated' }),
+      rerun_active_for_phase: '',
+      legacy_review_backedge_migration: { ...baseTask.legacy_review_backedge_migration, status: 'boundary_revalidated' },
+    }
+    : applyReviewTransition(baseTask, transition)
+  updateLatestDraftMetadata(nextTask, afterPath, 'phase5a')
+  nextRun.review_completed_at = new Date().toISOString()
   await stampPreservationAuditState({
-    phaseId: 'phase5a', featureId, runDir, task: state.task, round,
+    phaseId: 'phase5a', featureId, runDir, task: nextTask, round,
   })
   await writeArtifactLookup(featureId, runDir)
-  await saveState(state)
-  console.log('PHASE_5A_COMPLETE')
+  if (shouldCertify) {
+    await writeFoundationalReadinessCertificate({
+      runDir,
+      input: { ...validationBundle.foundationalCertificateInput, certifiedAt: new Date().toISOString() },
+      readiness: validationBundle.foundationalReadiness,
+    })
+  }
+  await saveState({ ...state, task: nextTask, run: nextRun })
+  await completeRefactorRepair({
+    phaseId: 'phase5a', runDir, outputFiles: validationBundle.failedOutputFiles,
+  })
+  const completion = decidePhase5aCompletion({ shouldCertify, transition })
+  if (completion.announceComplete) {
+    console.log('PHASE_5A_COMPLETE')
+  }
+  if (completion.dispatchNextRound) {
+    throw new Phase5aReviewReturn()
+  }
 }
 
 export async function postValidatePhase5a(featureId, runDir, state) {
@@ -125,20 +142,38 @@ export async function postValidatePhase5a(featureId, runDir, state) {
   const reviewNotesContent = await readRequiredText(reviewNotesPath)
   const reviewDeltaContent = await readRequiredText(reviewDeltaPath)
   const beforeContent = await readRequiredText(beforePath)
-  const afterContent = await applyPendingReviewNoticeAtBoundary(
-    afterPath, await readRequiredText(afterPath), state.task, featureId,
+  const replay = state.task.review_transition?.action === 'revalidate_current'
+  const rawAfterContent = await readRequiredText(afterPath)
+  if (replay) await assertReplayDraftDigest(runDir, state.task)
+  const afterContent = replay ? rawAfterContent : await applyPendingReviewNoticeAtBoundary(
+    afterPath, rawAfterContent, state.task, featureId,
   )
   const seedEnabled = isPhase5aReviewSeedEnabled(state.task)
   if (seedEnabled) {
     await assertPhase5aSeedEvidenceIntact({ featureId, runDir, round, reviewNotesContent })
   }
   if (beforeContent === afterContent && !/^\s*[-*]\s*accept\s*$/mi.test(reviewDeltaContent)) {
+    if (replay) throw new LegacyReviewRevalidationError(new Error('phase5a-no-diff'))
     await haltPhase5aNoDiff({
       featureId, runDir, round, beforePath, afterPath, reviewNotesPath, reviewDeltaPath, seedEnabled,
     })
   }
-  await runPhase5aValidations(featureId, runDir, state, {
-    reviewNotesContent, reviewDeltaContent, beforeContent, afterContent, afterPath,
-  })
-  await finalizePhase5aSuccess({ featureId, runDir, state, afterPath, reviewDeltaContent, round })
+  try {
+    const protectedOutputFiles = replay
+      ? [await resolveReplayProtectedDraftPath(runDir, state.task, afterPath)]
+      : []
+    const validationBundle = await runPhase5aValidations(featureId, runDir, state, {
+      reviewNotesContent, reviewDeltaContent, reviewNotesPath, beforeContent, beforePath,
+      afterContent, afterPath,
+    }, {
+      haltReviewerFailures: replay,
+      protectedOutputFiles,
+    })
+    await finalizePhase5aSuccess({
+      featureId, runDir, state, afterPath, reviewDeltaContent, round, validationBundle,
+    })
+  } catch (error) {
+    if (replay) throw new LegacyReviewRevalidationError(error)
+    throw error
+  }
 }

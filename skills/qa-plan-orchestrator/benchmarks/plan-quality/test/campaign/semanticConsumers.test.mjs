@@ -8,7 +8,7 @@ import { createReportRepository, discoverIssuedAttempts } from '../../lib/campai
 import { semanticDestination } from '../../lib/campaign/semanticContract.mjs'
 
 const hash = value => createHash('sha256').update(value).digest('hex')
-const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 })
+const identity = Object.freeze({ campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 })
 const config = Object.freeze({ cases: [identity.case_id], lanes: [identity.lane], laneTrialCount: () => 1, laneMaxTrialCount: () => 1 })
 const exactFor = rows => ({ status: 'valid', identity, rows })
 const coordinate = path => ({ path, digest: 'a'.repeat(64), line: 1, ordinal: 1, title: 'scenario' })

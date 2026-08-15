@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createAnswerKeyFirewall } from '../../lib/campaign/answerKeyFirewall.mjs'
 
-const identity = Object.freeze({ case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 2 })
+const identity = Object.freeze({ case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 2 })
 
 describe('answer-key firewall', () => {
   it('fails closed when a caller claims terminal before the durable receipt proves Phase 7 and the knowledge hook', async () => {

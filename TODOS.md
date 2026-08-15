@@ -1,5 +1,25 @@
 # TODOS
 
+## QPO forward-only review follow-ups (v0.16.44.3)
+
+- [ ] **Make dashboard artifact reads descriptor-confined.** Open artifacts with
+  no-follow semantics and verify the opened descriptor remains below the
+  resolved run root, so a concurrent local path swap cannot escape confinement
+  between validation and read. This is inherited by managed and trial sources.
+- [ ] **Parse legacy migration verdicts only from explicit disposition sections.**
+  Replace document-wide `- accept` / `- return phase5a` matching with the shared
+  disposition parser so an unrelated bullet cannot satisfy the one-time legacy
+  migration evidence contract.
+- [ ] **Preserve migration integrity errors during trace-attempt resolution.**
+  Do not let `resolveTraceAttempt()` convert a typed legacy migration failure
+  into attempt `1`; retain the never-throws fallback only for non-critical trace
+  reads, or move migration outside that helper.
+
+## Post-campaign landmine follow-ups (v0.16.46.2)
+
+- [ ] **Close wiki compiler on generation-state resume.** After `markWikiPending` confines paths, resume should still call `relayPendingWikiCompile` when only `wiki_generation` is set (not just legacy `wiki_pending_*`).
+- [ ] **Do not rewrite invalid compile manifests as SPAWN_MANIFEST.** `relayOrThrowPending` currently turns validation/I/O failures into `OrchestratorSpawnSignal`.
+
 ## Error dashboard wiki finalization follow-ups (v0.16.46.0)
 
 - [ ] **Close Phase 7 cost lifecycle on `runPhase.mjs` recovery.** BCIN-9122 wiki is compiled but the dashboard still shows Phase 7 `paused` (`cost+trace`) because recovery invoked `runPhase.mjs` directly and never wrote a cost `end`. Display prefers the cost fold when both channels exist.
@@ -8,12 +28,10 @@
 
 ## QPO frozen-evidence single-lane reset (v0.16.44.2)
 
-- [ ] **Build one unified BCVE-6124 evidence package before relaunch.** In a
-  fresh worktree, manually prove Design Doc, Figma, cutoff-valid Jira, selected
-  XF articles, and selected wiki knowledge in one hash-locked lane; make the
-  evidence capture/lock/projection/materialization change the final tested
-  pre-canary stage, then run only the one-feature CLI canary and compare its QA
-  plan with the Golden data.
+- [ ] **Build one unified evidence package per configured ticket before relaunch.**
+  In a fresh worktree, prove Design Doc, declared Figma or explicit N/A,
+  cutoff-valid Jira, Jira-bounded GitHub, selected XF articles, wiki knowledge,
+  and selected extra research in one hash-locked lane before the gated canary.
 - [ ] **Expose recoverable relay failures without losing authorization lineage.**
   Preserve the append-only failure record in the projected operator view while
   retaining the authorized `spawn_manifest` continuation coordinate.
@@ -27,7 +45,9 @@
 
 ## QPO frozen-evidence backtest follow-up (v0.16.42.1)
 
-- [ ] **Execute the approved staged backtest plan.** Begin with the Stage 1 SDD task using the explicit Terra/Sol routing in `docs/handoffs/2026-08-08-qpo-frozen-evidence-backtest.md`; stop at every named stage gate and do not collect live evidence before its later approval.
+- [ ] **Execute the approved staged backtest plan.** Continue from the unified
+  Stage 1 contract in `docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`;
+  stop at every named gate and do not collect live evidence before approval.
 
 ## QPO frozen-evidence durability follow-ups (v0.16.44.1)
 
@@ -2068,6 +2088,7 @@ index declare itself non-promotable via frontmatter.
 - [ ] Make sibling-attempt invalidation surface rename or error-sidecar write failures instead of claiming persistence succeeded.
 - [ ] Distinguish unreadable or malformed collapse-evidence inputs from an empty advisory result.
 - [ ] Avoid treating valid non-file evidence IDs as off-topic collapse citations.
+- [ ] Reconcile refactor-repair metadata when Phase 5a/5b workflow advancement is durable but a crash occurs before the pending repair record is marked completed. Validation and advancement are fail-safe today; this P2 closes the narrow stale-audit-metadata window without moving completion ahead of the durable phase commit.
 
 # BCIN-8194 pilot follow-ups (filed as issues, 2026-07-29)
 
