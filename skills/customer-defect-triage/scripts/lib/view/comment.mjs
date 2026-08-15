@@ -1,4 +1,5 @@
 import { NO_COMMENTS } from './constants.mjs'
+import { processorsOf } from './processed.mjs'
 
 export const latestCommentOf = (row) => {
   const comment = row?.latestComment
@@ -6,6 +7,7 @@ export const latestCommentOf = (row) => {
     return Object.freeze({
       excerpt: comment.excerpt ?? null,
       authorDisplayName: comment.authorDisplayName ?? comment.author ?? null,
+      taggedDisplayNames: Object.freeze([...(comment.taggedDisplayNames ?? [])]),
       at: comment.at ?? null,
     })
   }
@@ -20,6 +22,30 @@ export const proposalCopy = (row) => {
       copy: pct == null ? name : `${name} · ${pct}%`,
       proposedQePOC: row.proposedQePOC,
       confidence: row.proposalConfidence,
+    })
+  }
+  if (row?.escalated === true || row?.disposition === 'qe_poc_not_applicable_policy_exception') {
+    return Object.freeze({
+      copy: 'Policy exception — no QE proposal',
+      proposedQePOC: null,
+      confidence: null,
+      reason: null,
+    })
+  }
+  if (row?.disposition !== 'accepted' && processorsOf(row).length > 0) {
+    return Object.freeze({
+      copy: 'QE processing known — not proposal eligible',
+      proposedQePOC: null,
+      confidence: row?.proposalConfidence ?? null,
+      reason: 'rostered_qe_already_processed',
+    })
+  }
+  if (row?.disposition === 'human_review_required' && row?.abstentionReason === 'missing_evidence') {
+    return Object.freeze({
+      copy: 'Needs human review · no live ranking',
+      proposedQePOC: null,
+      confidence: row.proposalConfidence ?? null,
+      reason: 'missing_evidence',
     })
   }
   const pct = row?.proposalConfidence == null ? null : Math.round(row.proposalConfidence * 100)

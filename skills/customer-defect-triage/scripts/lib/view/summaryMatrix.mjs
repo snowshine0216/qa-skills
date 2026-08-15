@@ -6,15 +6,23 @@ const emptyCounts = () => ({
 })
 
 const proposedId = (row) => row.decision?.proposedQePOC?.accountId ?? row.proposedQePOC?.accountId
+const nameOf = (row, accountId, fallback) =>
+  fallback ?? row.identityNames?.[accountId] ?? accountId
+
 const proposedName = (row) =>
-  row.decision?.proposedQePOC?.displayName ?? row.proposedQePOC?.displayName ?? proposedId(row)
+  nameOf(
+    row,
+    proposedId(row),
+    row.decision?.proposedQePOC?.displayName ?? row.proposedQePOC?.displayName,
+  )
 
 const add = (byAccount, accountId, displayName, key) => {
   if (!accountId) return byAccount
   const current = byAccount[accountId] ?? { accountId, displayName: displayName ?? accountId, ...emptyCounts() }
+  const named = [displayName, current.displayName].find((value) => value && value !== accountId)
   return {
     ...byAccount,
-    [accountId]: { ...current, displayName: current.displayName ?? displayName, [key]: current[key] + 1 },
+    [accountId]: { ...current, displayName: named ?? displayName ?? current.displayName ?? accountId, [key]: current[key] + 1 },
   }
 }
 
@@ -29,12 +37,15 @@ const scoreRow = (byAccount, row) => {
     proposed, name, value ? 'correct' : 'incorrect',
   )
   const afterProcessed = processorsOf(row).reduce((acc, processor) =>
-    add(acc, processor.accountId, processor.accountId, 'humanProcessed'), afterDecided)
+    add(acc, processor.accountId, nameOf(row, processor.accountId), 'humanProcessed'), afterDecided)
   const progressIds = [...new Set([
     ...(row.lastMeaningfulProgressAt ? [proposed] : []),
     ...(row.lastMeaningfulProgressAt ? processorsOf(row).map((item) => item.accountId) : []),
   ].filter(Boolean))]
-  return progressIds.reduce((acc, accountId) => add(acc, accountId, accountId, 'progressUpdates'), afterProcessed)
+  return progressIds.reduce(
+    (acc, accountId) => add(acc, accountId, nameOf(row, accountId), 'progressUpdates'),
+    afterProcessed,
+  )
 }
 
 const totalOf = (rows) => rows.reduce((total, row) => Object.fromEntries(

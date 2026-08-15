@@ -56,6 +56,27 @@ describe('buildSummaryViewModel', () => {
     expect(view.movements).toHaveLength(2)
   })
 
+  it('counts moved-out tickets and their QE processing once', () => {
+    const view = model({
+      rows: [
+        accepted('BCDA-10857', XUYIN, [{ accountId: XUYIN }]),
+        {
+          ...accepted('AHSC-3452', PCHEN, [{ accountId: PCHEN }]),
+          originIssueKey: 'BCED-6813',
+          currentIssueKey: 'AHSC-3452',
+          movedOutOfScope: true,
+        },
+      ],
+    })
+    expect(view.cards.movedOut).toEqual({
+      count: 1, issueKeys: ['BCED-6813 → AHSC-3452'],
+    })
+    expect(view.cards.movedProcessed).toEqual({
+      count: 1, issueKeys: ['BCED-6813 → AHSC-3452'],
+    })
+    expect(view.cards.qeProcessing.processed).toBe(2)
+  })
+
   it('counts processed issues once overall and once per distinct QE including non-triage', () => {
     const view = model({
       rows: [
@@ -74,6 +95,20 @@ describe('buildSummaryViewModel', () => {
     expect(view.matrix.multiQe).toBe(1)
     expect(view.matrix.unresolved).toBe(1)
     expect(view.matrix.pendingCorrectness).toBe(0)
+  })
+
+  it('labels matrix QE rows with identity display names', () => {
+    const view = model({
+      rows: [accepted('BCDA-10857', XUYIN, [{ accountId: XUYIN }], 1, 'prop-name')],
+    })
+    const named = model({
+      rows: [{
+        ...accepted('BCDA-10857', XUYIN, [{ accountId: XUYIN }], 1, 'prop-name'),
+        identityNames: { [XUYIN]: 'xuyin' },
+      }],
+    })
+    expect(view.matrix.rows.find((row) => row.accountId === XUYIN).displayName).toBe(XUYIN)
+    expect(named.matrix.rows.find((row) => row.accountId === XUYIN).displayName).toBe('xuyin')
   })
 
   it('keys correctness by issue, lifecycle generation, and origin proposal', () => {

@@ -67,7 +67,7 @@ test('triage-mobile', async ({ page }) => {
   await openView(page, harness.url)
   await expect(page.locator('[data-layout="narrow"]')).toBeVisible()
   const card = row(page, 'BCDA-1')
-  for (const label of ['Issue / company', 'Priority / status', 'Current assignee', 'Latest comment', 'Last update', 'AI proposal', 'Action']) {
+  for (const label of ['Issue / company', 'Key / project', 'Priority / status', 'Current assignee', 'Latest comment', 'Last update', 'AI proposal', 'Action']) {
     await expect(card.getByText(label, { exact: true })).toBeVisible()
   }
   await expect(card.getByText('BCDA-1')).toBeVisible()

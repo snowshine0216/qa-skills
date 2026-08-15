@@ -58,14 +58,22 @@ describe('buildTriageViewModel', () => {
     expect(Object.keys(view.summaries)).not.toContain('Processed by QE')
   })
 
-  it('defaults live rows to active plus retained recent and labels non-triage', () => {
+  it('defaults to every fetched row and can filter back to active triage', () => {
     const view = model([
       ...liveRows(), nonTriageProcessed(), recentAssignedRow(), completeEmptyRow(),
     ])
-    expect(view.rows.map((row) => row.issueKey)).toEqual([
+    expect(view.rows.map((row) => row.issueKey)).toEqual(expect.arrayContaining([
+      'BCFR-9', 'BCED-4', 'BCDA-1', 'BCDA-30', 'BCVE-2', 'BCDA-10700',
+    ]))
+    expect(view.rows.find((row) => row.issueKey === 'BCDA-10700')).toMatchObject({
+      membershipLabel: 'Not active triage',
+    })
+    const liveOnly = model([
+      ...liveRows(), nonTriageProcessed(), recentAssignedRow(), completeEmptyRow(),
+    ], { processing: 'live' })
+    expect(liveOnly.rows.map((row) => row.issueKey)).toEqual([
       'BCFR-9', 'BCED-4', 'BCDA-1', 'BCDA-30', 'BCVE-2',
     ])
-    expect(view.rows.find((row) => row.issueKey === 'BCDA-10700')).toBeUndefined()
     const filtered = model([nonTriageProcessed(), ...liveRows()], { processing: 'processed' })
     expect(filtered.rows).toHaveLength(1)
     expect(filtered.rows[0]).toMatchObject({
@@ -85,14 +93,14 @@ describe('buildTriageViewModel', () => {
     expect(model(rows, { processing: 'unresolved' }).rows[0].membershipLabel).toBe('Not active triage')
   })
 
-  it('sorts priority descending then oldest meaningful progress then key', () => {
+  it('sorts newest Jira update first then priority then key', () => {
     const view = model([
-      sourceRow({ issueKey: 'BCDA-9', priority: { name: 'High' }, lastMeaningfulProgressAt: '2026-08-02T00:00:00.000Z' }),
-      sourceRow({ issueKey: 'BCDA-2', priority: { name: 'High' }, lastMeaningfulProgressAt: '2026-08-01T00:00:00.000Z' }),
-      sourceRow({ issueKey: 'BCDA-1', priority: { name: 'Highest' }, lastMeaningfulProgressAt: '2026-08-03T00:00:00.000Z' }),
-      sourceRow({ issueKey: 'BCDA-8', priority: { name: 'High' }, lastMeaningfulProgressAt: '2026-08-01T00:00:00.000Z' }),
+      sourceRow({ issueKey: 'BCDA-9', priority: { name: 'High' }, updatedAt: '2026-08-10T00:00:00.000Z' }),
+      sourceRow({ issueKey: 'BCDA-2', priority: { name: 'High' }, updatedAt: '2026-08-12T00:00:00.000Z' }),
+      sourceRow({ issueKey: 'BCDA-1', priority: { name: 'Highest' }, updatedAt: '2026-08-11T00:00:00.000Z' }),
+      sourceRow({ issueKey: 'BCDA-8', priority: { name: 'High' }, updatedAt: '2026-08-12T00:00:00.000Z' }),
     ])
-    expect(view.rows.map((row) => row.issueKey)).toEqual(['BCDA-1', 'BCDA-2', 'BCDA-8', 'BCDA-9'])
+    expect(view.rows.map((row) => row.issueKey)).toEqual(['BCDA-2', 'BCDA-8', 'BCDA-1', 'BCDA-9'])
   })
 
   it('projects required fields, Jira URLs, and no-comment fallback copy', () => {
@@ -113,6 +121,44 @@ describe('buildTriageViewModel', () => {
     })
     expect(view.rows[0].lastUpdate.at).toBe('2026-08-10T12:00:00.000Z')
     expect(view.rows[0].proposal.copy).toMatch(/No proposal · 62% < 90% gate/)
+  })
+
+  it('labels policy-exception and missing-evidence proposals without inventing a QE', () => {
+    const exception = model([sourceRow({
+      issueKey: 'BCDA-10877',
+      escalated: true,
+      unscheduled: true,
+      disposition: 'qe_poc_not_applicable_policy_exception',
+      proposalConfidence: null,
+      abstentionReason: null,
+    })]).rows[0]
+    expect(exception.proposal.copy).toBe('Policy exception — no QE proposal')
+    const scheduledEscalated = model([sourceRow({
+      issueKey: 'BCFR-5847',
+      escalated: true,
+      unscheduled: false,
+      disposition: 'human_review_required',
+      proposalConfidence: null,
+      abstentionReason: 'missing_evidence',
+    })]).rows[0]
+    expect(scheduledEscalated.proposal.copy).toBe('Policy exception — no QE proposal')
+    const review = model([sourceRow({
+      issueKey: 'BCDA-10890',
+      escalated: false,
+      unscheduled: true,
+      disposition: 'human_review_required',
+      proposalConfidence: null,
+      abstentionReason: 'missing_evidence',
+    })]).rows[0]
+    expect(review.proposal.copy).toBe('Needs human review · no live ranking')
+    const processed = model([sourceRow({
+      issueKey: 'BCDA-10857',
+      processedBy: [processor(XUYIN)],
+      disposition: 'human_review_required',
+      proposalConfidence: null,
+      abstentionReason: 'missing_evidence',
+    })]).rows[0]
+    expect(processed.proposal.copy).toBe('QE processing known — not proposal eligible')
   })
 
   it('keeps pending selectedAccountId distinct from reread-confirmed currentAssignee', () => {
@@ -139,6 +185,14 @@ describe('buildTriageViewModel', () => {
     expect(row.processedBy[0].reasons).toEqual(['roster_comment'])
     expect(row.processedBy[0].evidenceRefs[0]).toEqual(expect.objectContaining({ commentId: expect.any(String) }))
     expect(JSON.stringify(row.processedBy)).not.toMatch(/customer comment|example\.test|should-not-appear/)
+    const named = model([sourceRow({
+      issueKey: 'BCDA-57',
+      processedBy: [processor(XUYIN)],
+      identityNames: { [XUYIN]: 'xuyin' },
+    })]).rows[0]
+    expect(named.identityNames[XUYIN]).toBe('xuyin')
+    expect(named.processingLabel).toBe('QE processing known')
+    expect(named.processingEvidenceStatus).toBe('complete')
   })
 
   it('presents recent assignment overlay states in the same table', () => {
@@ -185,9 +239,31 @@ describe('buildTriageViewModel', () => {
       allowed: false,
       code: 'qe_poc_not_applicable_policy_exception',
     })
-    expect(exception.assignmentPolicy.reason).toMatch(/policy exception/i)
-    expect(model([escalatedRow()]).rows[0].assignmentPolicy.allowed).toBe(true)
+    expect(exception.assignmentPolicy.reason).toBe('Escalated — no human or AI assign')
+    expect(model([escalatedRow()]).rows[0].assignmentPolicy).toMatchObject({
+      allowed: false,
+      code: 'qe_poc_not_applicable_policy_exception',
+      reason: 'Escalated — no human or AI assign',
+    })
     expect(model([sourceRow()]).rows[0].assignmentPolicy.allowed).toBe(true)
+    const processed = model([sourceRow({
+      issueKey: 'BCDA-10857',
+      processedBy: [processor(XUYIN)],
+    })]).rows[0]
+    expect(processed.assignmentPolicy).toMatchObject({
+      allowed: false,
+      code: 'rostered_qe_already_processed',
+      reason: 'Rostered QE already processed — not proposal eligible',
+    })
+    const moved = model([{
+      ...sourceRow({ issueKey: 'AHSC-3452', inTriage: false }),
+      originIssueKey: 'BCED-6813',
+      currentIssueKey: 'AHSC-3452',
+      movedOutOfScope: true,
+    }]).rows[0]
+    expect(moved.assignmentPolicy).toMatchObject({ allowed: false, code: 'moved_out_of_scope' })
+    expect(moved.category).toBe('Moved out of five projects')
+    expect(moved.originIssueKey).toBe('BCED-6813')
   })
 
   it('exposes prior completed command id and origin proposal ref for reassignment', () => {

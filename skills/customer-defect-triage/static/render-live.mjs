@@ -3,6 +3,7 @@ import { escape, optionHtml } from './render-shell.mjs'
 
 const COLUMNS = [
   ['issue', 'Issue / company'],
+  ['scope', 'Key / project'],
   ['status', 'Priority / status'],
   ['assignee', 'Current assignee'],
   ['comment', 'Latest comment'],
@@ -11,9 +12,12 @@ const COLUMNS = [
   ['action', 'Action'],
 ]
 
-const processorHtml = (item) => `
+const processorName = (item, names) =>
+  names?.[item.accountId] || item.name || item.accountId
+
+const processorHtml = (item, names) => `
   <li data-processor="${escape(item.accountId)}">
-    <span>${escape(item.accountId)}</span>
+    <span>${escape(processorName(item, names))}</span>
     ${(item.reasons ?? []).map((reason) => `<span class="reason">${escape(reason)}</span>`).join('')}
   </li>
 `
@@ -22,8 +26,10 @@ const commentHtml = (comment) => {
   if (comment?.copy === 'No comments yet') {
     return `<p>No comments yet</p><p class="meta">${escape(formatWhen(comment.createdAt))}</p>`
   }
+  const tagged = (comment?.taggedDisplayNames ?? []).filter(Boolean)
   return `<p class="excerpt">${escape(comment?.excerpt ?? '—')}</p>
-    <p class="meta">${escape(comment?.authorDisplayName ?? '')} · ${escape(formatWhen(comment?.at))}</p>`
+    <p class="meta">Author ${escape(comment?.authorDisplayName ?? '—')} · ${escape(formatWhen(comment?.at))}</p>
+    ${tagged.length ? `<p class="meta">Tagged ${escape(tagged.join(', '))}</p>` : ''}`
 }
 
 const provenanceHtml = (row) => {
@@ -66,8 +72,20 @@ const actionHtml = (row, roster, operator, draft) => {
 const cell = (field, label, inner, attrs = '') =>
   `<div class="cell" data-field="${field}" data-label="${escape(label)}" ${attrs}><span class="cell-label">${escape(label)}</span>${inner}</div>`
 
+const keyTrail = (row) => {
+  const origin = row.originIssueKey ?? row.issueKey
+  const current = row.currentIssueKey ?? row.issueKey
+  return origin && current && origin !== current ? `${origin} → ${current}` : current
+}
+
+const assigneeLabel = (assignee) => {
+  if (!assignee?.accountId) return 'Unassigned'
+  return assignee.displayName || assignee.accountId.slice(0, 12)
+}
+
 export const renderRow = (row, roster, operator, draft) => {
   const assignee = row.currentAssignee
+  const names = row.identityNames
   return `<article class="issue-row" data-issue="${escape(row.issueKey)}">
     ${cell('issue', 'Issue / company', `
       <a href="${escape(row.jiraUrl)}" target="_blank" rel="noreferrer"><span class="issue-key">${escape(row.issueKey)}</span> <span class="sr-only">(opens in a new tab)</span></a>
@@ -75,14 +93,20 @@ export const renderRow = (row, roster, operator, draft) => {
       <p class="summary">${escape(row.summary ?? '')}</p>
       <p class="category">${escape(row.membershipLabel ?? row.category ?? '')}</p>
     `)}
+    ${cell('scope', 'Key / project', `
+      <p data-field="key-trail">${escape(keyTrail(row))}</p>
+      <p>${escape(row.projectName ?? row.projectKey ?? '—')}</p>
+      <p>Affected Customers ${escape(row.affectedCustomers ?? '—')}</p>
+    `)}
     ${cell('status', 'Priority / status', `
       <p>${escape(row.priority ?? '—')}</p>
       <p>${escape(row.status ?? '—')}</p>
-      <p>${escape(row.processingEvidenceStatus ?? '')}</p>
-      <ul class="processors">${(row.processedBy ?? []).map(processorHtml).join('')}</ul>
+      <p>Latest status ${escape(row.latestStatus ?? '—')}</p>
+      <p>${escape(row.processingLabel ?? '')}</p>
+      <ul class="processors">${(row.processedBy ?? []).map((item) => processorHtml(item, names)).join('')}</ul>
     `)}
     ${cell('assignee', 'Current assignee', `
-      <p>${escape(assignee?.displayName ?? 'Unassigned')}${assignee?.team ? ` · ${escape(assignee.team)}` : ''}</p>
+      <p>${escape(assigneeLabel(assignee))}${assignee?.team ? ` · ${escape(assignee.team)}` : ''}</p>
       ${provenanceHtml(row)}
     `, `data-account="${escape(assignee?.accountId ?? '')}"`)}
     ${cell('comment', 'Latest comment', commentHtml(row.latestComment))}
@@ -116,10 +140,16 @@ export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
     <label>Priority <select name="priority" aria-label="Priority">${filterOptions(['Highest', 'High', 'Medium', 'Low'], filters.priority)}</select></label>
     <label>Status <select name="status" aria-label="Status">${filterOptions(['Open', 'In Progress', 'Assignment reconciliation', 'Recently assigned'], filters.status)}</select></label>
     <label>Last update <input name="updated" type="date" aria-label="Last update" value="${escape(filters.updated)}"></label>
+    <label>Category
+      <select name="category" aria-label="Category">
+        ${['', 'Escalated', 'Unscheduled · AI proposed', 'Unscheduled · Needs human review', 'Not active triage', 'Moved out of five projects']
+          .map((value) => optionHtml(value, value || 'All', value === (filters.category ?? ''))).join('')}
+      </select>
+    </label>
     <label>Processing
       <select name="processing" aria-label="Processing">
-        ${[['live', 'Live rows'], ['processed', 'Processed by QE'], ['none', 'No QE processing observed'], ['unresolved', 'Unresolved']]
-          .map(([value, label]) => optionHtml(value, label, filters.processing === value)).join('')}
+        ${[['all', 'All tickets'], ['live', 'Active triage only'], ['processed', 'Has rostered QE comment'], ['none', 'No rostered QE comment'], ['unresolved', 'Processing evidence incomplete']]
+          .map(([value, label]) => optionHtml(value, label, (filters.processing || 'all') === value)).join('')}
       </select>
     </label>
   </form>

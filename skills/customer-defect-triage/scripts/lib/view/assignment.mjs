@@ -1,5 +1,6 @@
 import { deriveRecentAssignment } from '../lifecycle/recentAssignment.mjs'
-import { AI_PROPOSED, ESCALATED, NEEDS_REVIEW, NOT_ACTIVE } from './constants.mjs'
+import { AI_PROPOSED, ESCALATED, MOVED_OUT, NEEDS_REVIEW, NOT_ACTIVE } from './constants.mjs'
+import { processorsOf } from './processed.mjs'
 
 export const overlayOf = (row) => row?.recentAssignment ?? deriveRecentAssignment({
   row, command: row?.command, receipts: row?.receipts, now: row?.now,
@@ -17,17 +18,28 @@ export const isLiveRow = (row) => {
   return row?.inTriage !== false && (primaryCategory(row) != null || row?.inTriage === true)
 }
 
-export const membershipLabel = (row) =>
-  row?.inTriage === false && !overlayOf(row)?.visible ? NOT_ACTIVE : null
+export const membershipLabel = (row) => {
+  if (row?.movedOutOfScope) return MOVED_OUT
+  return row?.inTriage === false && !overlayOf(row)?.visible ? NOT_ACTIVE : null
+}
 
-export const categoryOf = (row) =>
-  overlayOf(row)?.presentation ?? primaryCategory(row) ?? NOT_ACTIVE
+export const categoryOf = (row) => {
+  if (row?.movedOutOfScope) return MOVED_OUT
+  return overlayOf(row)?.presentation ?? primaryCategory(row) ?? NOT_ACTIVE
+}
 
 export const recentStateOf = (row) => overlayOf(row)?.visible ? overlayOf(row).presentation : null
 
 export const POLICY_EXCEPTION = 'qe_poc_not_applicable_policy_exception'
 
 export const assignmentPolicyOf = (row) => {
+  if (row?.movedOutOfScope) {
+    return Object.freeze({
+      allowed: false,
+      code: 'moved_out_of_scope',
+      reason: 'Moved out of the five customer-defect projects — assignment is unavailable',
+    })
+  }
   if (membershipLabel(row) === NOT_ACTIVE) {
     return Object.freeze({
       allowed: false,
@@ -35,12 +47,18 @@ export const assignmentPolicyOf = (row) => {
       reason: 'Not active triage — ordinary assignment is unavailable',
     })
   }
-  if ((row?.escalated === true && row?.unscheduled === true)
-    || row?.disposition === POLICY_EXCEPTION) {
+  if (row?.escalated === true || row?.disposition === POLICY_EXCEPTION) {
     return Object.freeze({
       allowed: false,
       code: POLICY_EXCEPTION,
-      reason: 'Policy exception — ordinary assignment is unavailable',
+      reason: 'Escalated — no human or AI assign',
+    })
+  }
+  if (processorsOf(row).length > 0) {
+    return Object.freeze({
+      allowed: false,
+      code: 'rostered_qe_already_processed',
+      reason: 'Rostered QE already processed — not proposal eligible',
     })
   }
   return Object.freeze({ allowed: true, code: null, reason: null })

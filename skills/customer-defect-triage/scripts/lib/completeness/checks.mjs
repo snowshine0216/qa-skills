@@ -4,6 +4,7 @@ import { completenessPipeline, GATE_PHASE } from './pipeline.mjs'
 const STARTED = new Set(['completed', 'stopped', 'started'])
 const TERMINAL_DECISIONS = new Set([
   'accepted', 'human_review_required', 'qe_poc_not_applicable_policy_exception',
+  'not_proposal_eligible',
 ])
 const RECEIPT_STATES = new Set(['terminal', 'uncertain'])
 const TRACE_GAPS = new Set(['untraced_stage', 'unclosed_stage'])

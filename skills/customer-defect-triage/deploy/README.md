@@ -59,3 +59,17 @@ bash skills/customer-defect-triage/scripts/run.sh run-once --resume \
 ```
 
 Shadow hours stay observe-only: do not treat unapproved proposals as accepted actions and do not release notification outbox items from an incomplete or redacted candidate.
+
+Canary hours use the same manual `runCli` driver and the same production root. Record a stricter subset of the approved shadow cohorts and issue keys, and bind mode `mutation-and-delivery` on the immutable scope. Channel receipts must come from real sends. The authorized canary delivery window for `run-2026-08-15T09` has already been used.
+
+## Agreed 7.5 pilot sequence
+
+Recorded in `docs/handoffs/2026-08-15-customer-defect-triage.md`: shadow and canary are both `xuyin` approved. After the canary delivery window, do not send more Teams or Feishu unless the user asks. Rollback rehearsal waits for an explicit ask. Jenkins trigger details come later. Write-gate still needs real HTTPS Jenkins receipts.
+
+## Live triage page (pilot)
+
+The committed launchd plist is not installed. The live `:4319` process is an injected accuracy serve from `codex/customer-defect-triage-s7-surface` (PID 73939), reading
+`/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/accuracy/cohort-in-triage-7/projection.json`.
+It is not last-known-good. Logs: `/tmp/qa-skills-customer-defect-triage-accuracy.log`.
+
+Open http://127.0.0.1:4319/ or http://HANM8031-B.local:4319/. Knowledge dashboard stays at http://127.0.0.1:4318/. A default `run.sh serve` with no published last-known-good still renders an empty table.

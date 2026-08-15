@@ -164,4 +164,29 @@ describe('calibrateConfidence', () => {
     expect(Object.isFrozen(result.cohorts[0].rows[0])).toBe(true)
     expect(result.cohorts[0].rows[0].ranking.candidates[0].evidenceHash).toBe(evidenceHash(XUYIN))
   })
+
+  it('does not accept a processed holdout row without policy.alreadyProcessed', () => {
+    const policy = { ...decisionPolicy() }
+    delete policy.alreadyProcessed
+    const cohort = first(holdoutRows(16, { processedBy: [{ accountId: XUYIN }], policy }))
+
+    expect(policy).not.toHaveProperty('alreadyProcessed')
+    expect(cohort.rows.every((row) => row.decision.disposition === 'not_proposal_eligible')).toBe(true)
+    expect(cohort.rows[0].decision).toMatchObject({ proposedQePOC: null, abstentionReason: null })
+    expect(cohort.rows[0].decision.disposition).not.toBe('accepted')
+  })
+
+  it('keeps an escalated scheduled row as a policy exception', () => {
+    const policy = { ...decisionPolicy({ unscheduled: false }) }
+    delete policy.escalated
+    const cohort = first([evaluationRow({
+      escalated: true, unscheduled: false, ranking: validRanking(), policy,
+    })])
+
+    expect(cohort.rows[0].decision).toMatchObject({
+      disposition: 'qe_poc_not_applicable_policy_exception',
+      proposedQePOC: null,
+      abstentionReason: null,
+    })
+  })
 })

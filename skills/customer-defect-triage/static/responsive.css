@@ -8,11 +8,12 @@
   .issue-row {
     grid-template-columns: 1.3fr 0.8fr 0.85fr 1fr;
     grid-template-areas:
-      "issue status assignee action"
-      "comment comment proposal update";
+      "issue scope assignee action"
+      "status comment proposal update";
   }
 
   .issue-row [data-field="issue"] { grid-area: issue; }
+  .issue-row [data-field="scope"] { grid-area: scope; }
   .issue-row [data-field="status"] { grid-area: status; }
   .issue-row [data-field="assignee"] { grid-area: assignee; }
   .issue-row [data-field="comment"] { grid-area: comment; }

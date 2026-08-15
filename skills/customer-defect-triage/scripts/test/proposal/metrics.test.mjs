@@ -14,6 +14,10 @@ const exception = {
   disposition: 'qe_poc_not_applicable_policy_exception',
   proposedQePOC: null, proposalConfidence: null, abstentionReason: null,
 }
+const ineligible = {
+  disposition: 'not_proposal_eligible',
+  proposedQePOC: null, proposalConfidence: null, abstentionReason: null,
+}
 
 describe('reconcileProposalMetrics', () => {
   it('renders zero denominators as null and never as 0%', () => {
@@ -41,6 +45,17 @@ describe('reconcileProposalMetrics', () => {
       evaluationRow({ issueKey: 'BCDA-1', decision: acceptedDecision() }),
       evaluationRow({ issueKey: 'BCDA-2', decision: reviewDecision() }),
       evaluationRow({ issueKey: 'BCDA-3', decision: exception, processedBy: [] }),
+    ])
+    expect(cohort.acceptedProposalCoverage).toEqual(rate(0.5, 1, 2))
+    expect(cohort.abstentionRate).toEqual(rate(0.5, 1, 2))
+    expect(cohort.decidedCount).toBe(3)
+  })
+
+  it('counts not_proposal_eligible as decided without entering applicable denominators', () => {
+    const cohort = first([
+      evaluationRow({ issueKey: 'BCDA-1', decision: acceptedDecision() }),
+      evaluationRow({ issueKey: 'BCDA-2', decision: reviewDecision() }),
+      evaluationRow({ issueKey: 'BCDA-3', decision: ineligible, processedBy: [] }),
     ])
     expect(cohort.acceptedProposalCoverage).toEqual(rate(0.5, 1, 2))
     expect(cohort.abstentionRate).toEqual(rate(0.5, 1, 2))

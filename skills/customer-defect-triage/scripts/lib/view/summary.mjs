@@ -1,7 +1,7 @@
 import { CARRIED_FORWARD, SUMMARY_VIEW, TITLE } from './constants.mjs'
 import { processingAggregate } from './processed.mjs'
 import {
-  assignmentCounts, correctnessCard, membershipCard, progressCard, uniqueGenerations,
+  assignmentCounts, correctnessCard, membershipCard, movedCards, progressCard, uniqueGenerations,
 } from './summaryCards.mjs'
 import { carriedUnsummarized, resolveCarriedActions } from './summaryCarry.mjs'
 import { buildMatrix } from './summaryMatrix.mjs'
@@ -22,6 +22,7 @@ export const buildSummaryViewModel = ({ projection, now } = {}) => {
     movements,
   )
   const aggregate = processingAggregate(rows)
+  const moved = movedCards(rows)
   return Object.freeze({
     title: TITLE,
     view: SUMMARY_VIEW,
@@ -41,6 +42,8 @@ export const buildSummaryViewModel = ({ projection, now } = {}) => {
         multiQe: aggregate.multiQe,
       }),
       membership: membershipCard(rows, window),
+      movedOut: moved.movedOut,
+      movedProcessed: moved.movedProcessed,
     }),
     carriedForward: Object.freeze({
       label: CARRIED_FORWARD,

@@ -83,6 +83,37 @@ describe('deriveTriageSummaries', () => {
     expect(summaries['No progress ≥14 days'].issueKeys).toEqual(['BCDA-X'])
   })
 
+  it('escalated scheduled accepted is still a policy exception', () => {
+    const summaries = deriveTriageSummaries([
+      row({
+        issueKey: 'BCFR-5847', escalated: true, unscheduled: false,
+        disposition: 'accepted', proposedQePOC: { accountId: 'qe-1' },
+      }),
+    ])
+    const classified = summaries.Escalated.rows[0]
+
+    expect(summaries.Escalated.issueKeys).toEqual(['BCFR-5847'])
+    expect(classified.ordinaryAssignment).toBe(false)
+    expect(classified.ordinaryProposal).toBe(false)
+    expect(classified.disposition).toBe('qe_poc_not_applicable_policy_exception')
+    expect(summaries['Unscheduled · AI proposed'].count).toBe(0)
+    expect(summaries['Unscheduled · Needs human review'].count).toBe(0)
+  })
+
+  it('already-processed unscheduled accepted is not assignment eligible', () => {
+    const summaries = deriveTriageSummaries([
+      row({
+        issueKey: 'BCDA-P', escalated: false, unscheduled: true,
+        disposition: 'accepted', processedBy: [{ accountId: 'qe-1' }],
+      }),
+    ])
+    const classified = summaries['Unscheduled · AI proposed'].rows[0]
+
+    expect(classified.ordinaryAssignment).toBe(false)
+    expect(classified.ordinaryProposal).toBe(false)
+    expect(classified.disposition).toBe('not_proposal_eligible')
+  })
+
   it('active-summary exclusion after either write', () => {
     const assigned = row({
       issueKey: 'BCDA-W', escalated: false, unscheduled: true, supportOnly: true,

@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { journalQuery } from '../../../static/api.js'
+import { renderLive } from '../../../static/render-live.mjs'
 import { renderSummary } from '../../../static/render-summary.mjs'
 import {
   assignBody, assignControls, mutationAnnouncement, parseView, successAnnouncement,
@@ -110,6 +114,13 @@ describe('page assignment and journal state', () => {
     expect(reassign.proposalDecisionFingerprint).toBeUndefined()
   })
 
+  it('defaults live query to all tickets and omits that default from the URL', () => {
+    expect(parseView('')).toMatchObject({ processing: 'all', category: '' })
+    expect(toSearch({ processing: 'all', view: 'live' })).toBe('')
+    expect(toSearch({ processing: 'live', category: 'Escalated', view: 'live' }))
+      .toBe('?category=Escalated&processing=live')
+  })
+
   it('keeps journal bookmark keys and sends them on loadJournal', () => {
     const parsed = parseView(
       '?view=journal&issue=BCDA-1&eventType=assignment&operator=qe-1&timeFrom=2026-08-01T00:00&timeTo=2026-08-14T18:00',
@@ -140,5 +151,44 @@ describe('page assignment and journal state', () => {
     })
     expect(html).not.toMatch(/>null</)
     expect(html).toMatch(/Pending|—/)
+  })
+
+  it('renders moved cards, Key / project, and an 8-track desktop grid', () => {
+    const summary = renderSummary({
+      cards: {
+        movedOut: { count: 3, issueKeys: ['BCED-6813 → AHSC-3452'] },
+        movedProcessed: { count: 1, issueKeys: ['BCED-6813 → AHSC-3452'] },
+      },
+    })
+    expect(summary).toContain('Moved out of five projects')
+    expect(summary).toContain('Moved and QE-processed')
+    const live = renderLive({
+      triage: {
+        summaries: {}, processingAggregate: {}, roster: [],
+        rows: [{ issueKey: 'BCDA-1', jiraUrl: 'https://example.test/BCDA-1' }],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all' },
+    })
+    expect(live).toContain('data-field="scope"')
+    expect(live).toContain('Key / project')
+    expect(live).toContain('name="category"')
+    expect(live).toContain('name="processing"')
+    expect(live).toContain('All tickets')
+    expect(live).toContain('Active triage only')
+    expect(live).toContain('Has rostered QE comment')
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../static')
+    const desktop = readFileSync(resolve(root, 'components.css'), 'utf8')
+    const medium = readFileSync(resolve(root, 'responsive.css'), 'utf8')
+    const tracks = desktop.match(
+      /\.grid-header,\s*\.issue-row\s*\{[^}]*grid-template-columns:\s*([^;]+);/s,
+    )?.[1].trim().split(/\s+/)
+    expect(tracks).toHaveLength(8)
+    expect(desktop).toMatch(/\.cell\s*\{[^}]*min-width:\s*0/s)
+    expect(desktop).toMatch(
+      /\.filters\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(10rem,\s*1fr\)\)/s,
+    )
+    expect(medium).toMatch(/\[data-field="scope"\][^{]*\{\s*grid-area:\s*scope/)
+    expect(medium).toMatch(/\.grid-header\s*\{\s*display:\s*none;/)
   })
 })

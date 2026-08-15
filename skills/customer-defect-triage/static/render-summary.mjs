@@ -20,10 +20,18 @@ const matrixRow = (row) => `<tr>
   <td>${escape(row.progressUpdates)}</td>
 </tr>`
 
-export const renderSummary = (summary) => `
+export const renderSummary = (summary, extras = {}) => `
   <section class="summary-head">
     <h2>End-of-day summary</h2>
     <p>${escape(summary.window?.label ?? '00:00–18:00 Asia/Shanghai')}</p>
+    <form class="filters" aria-label="Summary date">
+      <label>Day
+        <select name="date" aria-label="Summary day">
+          ${(extras.dates ?? [summary.window?.date].filter(Boolean)).map((date) =>
+    `<option value="${escape(date)}" ${date === (extras.date || summary.window?.date) ? 'selected' : ''}>${escape(date)}</option>`).join('')}
+        </select>
+      </label>
+    </form>
   </section>
   <section class="metrics" aria-label="Movement cards">
     ${card('Tickets assigned', `<p>${escape(summary.cards?.ticketsAssigned?.tickets ?? 0)} tickets · ${escape(summary.cards?.ticketsAssigned?.actions ?? 0)} assignment actions</p>`)}
@@ -32,6 +40,8 @@ export const renderSummary = (summary) => `
     ${card('Tickets processed by humans', `<p>${escape(summary.cards?.humanProcessed?.count ?? 0)}</p>`)}
     ${card('QE processing', `<p>${escape(summary.cards?.qeProcessing?.processed ?? 0)} processed · ${escape(summary.cards?.qeProcessing?.unresolved ?? 0)} unresolved</p>`)}
     ${card('Entered / left triage', `<p>${escape(summary.cards?.membership?.entered ?? 0)} / ${escape(summary.cards?.membership?.exited ?? 0)}</p>`)}
+    ${card('Moved out of five projects', `<p>${escape(summary.cards?.movedOut?.count ?? 0)}</p><p>${escape((summary.cards?.movedOut?.issueKeys ?? []).join(', ') || '—')}</p>`)}
+    ${card('Moved and QE-processed', `<p>${escape(summary.cards?.movedProcessed?.count ?? 0)}</p><p>${escape((summary.cards?.movedProcessed?.issueKeys ?? []).join(', ') || '—')}</p>`)}
   </section>
   <section class="carry">
     <h2>Carried forward since prior summary</h2>

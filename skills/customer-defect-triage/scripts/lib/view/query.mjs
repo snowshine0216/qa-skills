@@ -1,7 +1,7 @@
 import {
-  PROCESSING_LIVE, PROCESSING_NONE, PROCESSING_PROCESSED, PROCESSING_UNRESOLVED,
+  PROCESSING_ALL, PROCESSING_LIVE, PROCESSING_NONE, PROCESSING_PROCESSED, PROCESSING_UNRESOLVED,
 } from './constants.mjs'
-import { isLiveRow, recentStateOf } from './assignment.mjs'
+import { categoryOf, isLiveRow, recentStateOf } from './assignment.mjs'
 import { latestCommentOf } from './comment.mjs'
 import { processingKind } from './processed.mjs'
 
@@ -16,9 +16,11 @@ export const priorityRank = (row) => PRIORITY_RANK[String(named(row?.priority)).
 
 export const projectKey = (row) => named(row?.project)
 
+const updatedAt = (row) => row?.updatedAt ?? row?.lastUpdate?.at ?? row?.lastMeaningfulProgressAt ?? ''
+
 export const sortRows = (rows) => [...rows].toSorted((left, right) =>
-  priorityRank(right) - priorityRank(left)
-  || String(left.lastMeaningfulProgressAt ?? '').localeCompare(String(right.lastMeaningfulProgressAt ?? ''))
+  String(updatedAt(right)).localeCompare(String(updatedAt(left)))
+  || priorityRank(right) - priorityRank(left)
   || String(left.issueKey ?? '').localeCompare(String(right.issueKey ?? '')))
 
 const haystack = (row) => [
@@ -31,7 +33,8 @@ const matchesQuery = (row, q) => String(q ?? '').toLowerCase().trim().split(/\s+
   .filter(Boolean).every((token) => haystack(row).includes(token))
 
 const processingScope = (row, processing) => {
-  if (!processing || processing === PROCESSING_LIVE) return isLiveRow(row)
+  if (!processing || processing === PROCESSING_ALL) return true
+  if (processing === PROCESSING_LIVE) return isLiveRow(row)
   if (processing === PROCESSING_PROCESSED) return processingKind(row) === 'processed'
   if (processing === PROCESSING_NONE) return processingKind(row) === 'none'
   if (processing === PROCESSING_UNRESOLVED) return processingKind(row) === 'unresolved'
@@ -51,6 +54,7 @@ export const filterRows = (rows, filters = {}) => (rows ?? []).filter((row) =>
   && (!filters.project || projectKey(row) === filters.project)
   && (!filters.priority || named(row.priority) === filters.priority)
   && matchesStatus(row, filters.status)
+  && (!filters.category || categoryOf(row) === filters.category)
   && (!filters.updated || String(row.updatedAt ?? '').startsWith(filters.updated)))
 
 export const parseTriageQuery = (params) => Object.freeze({
@@ -59,5 +63,6 @@ export const parseTriageQuery = (params) => Object.freeze({
   priority: params.get('priority') || undefined,
   status: params.get('status') || undefined,
   updated: params.get('updated') || undefined,
-  processing: params.get('processing') || PROCESSING_LIVE,
+  category: params.get('category') || undefined,
+  processing: params.get('processing') || PROCESSING_ALL,
 })

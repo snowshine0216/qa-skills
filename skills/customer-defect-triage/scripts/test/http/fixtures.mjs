@@ -4,7 +4,7 @@ import {
   operatorDirectory, projection, sourceRow,
 } from '../view/fixtures.mjs'
 
-export const snapshot = () => {
+export const snapshot = (overrides = {}) => {
   const rows = [escalatedRow(), acceptedRow(), sourceRow(), nonTriageProcessed()]
   const base = projection(rows, {
     movements: [movement()],
@@ -15,6 +15,7 @@ export const snapshot = () => {
     ...base,
     operators: operatorDirectory(),
     jiraBaseUrl: JIRA_BASE,
+    ...overrides,
   }
 }
 

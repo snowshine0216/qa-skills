@@ -78,6 +78,14 @@ describe('runOnce', () => {
     expect((await readRunLease(outputDir, fsDeps())).released).toBe(true)
   })
 
+  it('does not let an undefined runtime.now overwrite the input clock', async () => {
+    const outputDir = await tempOutput('clock')
+    const input = baseInput(outputDir)
+    const result = await runOnce(input, fakeRuntime({ now: undefined }))
+    expect(result).toEqual({ status: 'complete', runReportPath: reportPath(outputDir, input.runId) })
+    expect((await readRunLease(outputDir, fsDeps())).acquiredAt).toBe(NOW)
+  })
+
   it('resumes after a crash at every phase boundary without losing cursors', async () => {
     const outputDir = await tempOutput('crash')
     const input = baseInput(outputDir, { proposalNeeded: true })
@@ -125,6 +133,21 @@ describe('runOnce', () => {
 })
 
 describe('resumeRun', () => {
+  it('does not let an undefined runtime.now overwrite the input clock', async () => {
+    const outputDir = await tempOutput('resume-now')
+    const input = baseInput(outputDir, { proposalNeeded: true })
+    const stopped = await runOnce(input, fakeRuntime())
+    const resultPath = join(outputDir, 'runs', input.runId, 'result.json')
+    await fakeRuntime().writeJson(resultPath, {
+      status: 'completed', issueFingerprint: FINGERPRINT, disposition: 'accepted',
+    })
+    const result = await resumeRun(
+      { ...input, resultPath },
+      fakeRuntime({ now: undefined }),
+    )
+    expect(result).toEqual({ status: 'complete', runReportPath: reportPath(outputDir, input.runId) })
+  })
+
   it('validates result evidence and is idempotent for the same boundary', async () => {
     const outputDir = await tempOutput('resume')
     const input = baseInput(outputDir, { proposalNeeded: true })

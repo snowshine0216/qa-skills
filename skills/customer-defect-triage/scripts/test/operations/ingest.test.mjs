@@ -1,0 +1,246 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import roster from '../../../config/eligible-roster.json' with { type: 'json' }
+import sourceDefaults from '../../../config/jira-source.json' with { type: 'json' }
+import { ingestJira } from '../../lib/operations/ingest.mjs'
+import { phaseIngest } from '../../lib/operations/phases.mjs'
+import { runOnce } from '../../lib/operations/run-once.mjs'
+import { approveEligibleRoster, hashRosterPolicy, loadEligibleRoster } from '../../lib/owner/rosterPolicy.mjs'
+import { sha256 } from '../../lib/sha256.mjs'
+import { EXACT_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
+import { CANDIDATE_ACCOUNT_IDS } from '../owner/fixtures.mjs'
+import { validApproval } from '../owner/rosterFixtures.mjs'
+import { baseInput, fakeRuntime, NOW, tempOutput } from './fixtures.mjs'
+
+const PROJECTS = [...EXACT_SOURCE_PROJECTS]
+const FIELDS = sourceDefaults.requiredFields
+const SOURCE_CONFIG = { ...sourceDefaults, projects: PROJECTS }
+
+const approvedRoster = () => approveEligibleRoster({
+  policy: loadEligibleRoster(roster),
+  approval: validApproval({ policy: loadEligibleRoster(roster), hashRosterPolicy }),
+})
+
+const issueFields = (overrides = {}) => ({
+  summary: 'customer raw text must not persist',
+  description: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'bodyText leak' }] }] },
+  created: '2026-08-01T00:00:00.000Z',
+  updated: '2026-08-14T16:00:00.000Z',
+  resolutiondate: null,
+  assignee: { accountId: 'acct-1', accountType: 'atlassian', displayName: 'Must Not Persist' },
+  status: { id: '1', name: 'Open', statusCategory: { id: 2, key: 'new', name: 'To Do' } },
+  priority: { id: '2', name: 'High' },
+  project: { id: '10', key: 'BCDA', name: 'BI-Dashboards CTC', projectTypeKey: 'software' },
+  issuetype: { id: '20', name: 'Defect' },
+  [FIELDS.affectedCustomers.fieldId]: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Acme' }] }] },
+  [FIELDS.latestStatus.fieldId]: null,
+  [FIELDS.release.fieldId]: { id: '30', name: 'Unscheduled', released: false, archived: false },
+  [FIELDS.executiveEscalation.fieldId]: { value: 'No' },
+  [FIELDS.caseStatusCandidate.fieldId]: null,
+  ...overrides,
+})
+
+const hydrated = ({ key, fields, comments = [], changelog = [] }) => ({
+  issue: { key, fields: issueFields(fields) },
+  comments,
+  changelog,
+})
+
+const eligibleIssue = hydrated({ key: 'BCDA-1001' })
+const escalatedIssue = hydrated({
+  key: 'BCFR-2002',
+  fields: {
+    updated: '2026-08-14T16:01:00.000Z',
+    project: { id: '11', key: 'BCFR', name: 'BI-FR', projectTypeKey: 'software' },
+    [FIELDS.release.fieldId]: { id: '31', name: '2026 Update 1', released: false, archived: false },
+    [FIELDS.executiveEscalation.fieldId]: { value: 'Yes' },
+  },
+})
+const processedIssue = hydrated({
+  key: 'BCIN-3003',
+  fields: {
+    updated: '2026-08-14T16:02:00.000Z',
+    project: { id: '12', key: 'BCIN', name: 'BI-IN', projectTypeKey: 'software' },
+  },
+  comments: [{
+    id: 'c-xuyin',
+    author: { accountId: CANDIDATE_ACCOUNT_IDS.xuyin, accountType: 'atlassian', displayName: 'Hidden QE' },
+    created: '2026-08-05T05:10:00.000Z',
+    updated: '2026-08-05T05:10:00.000Z',
+    body: 'affectedCustomersText must not persist',
+  }],
+})
+
+const fingerprintOf = (bundle) => sha256(`${bundle.issue.key}:${bundle.issue.fields.updated}`)
+
+const fetchOf = (...issues) => async (_jiraConfig, sourceConfig, options) => {
+  expect(sourceConfig.projects).toEqual(PROJECTS)
+  expect(options.since).toBeDefined()
+  return { fieldIds: {}, issues, queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: issues.length } }
+}
+
+const runIngest = (outputDir, issues, overrides = {}) => ingestJira({
+  state: { outputDir, sourceCursor: { watermark: null } },
+  input: { projects: PROJECTS, now: NOW },
+  fetchCompleteIssues: fetchOf(...issues),
+  sourceConfig: SOURCE_CONFIG,
+  now: NOW,
+  ...overrides,
+})
+
+describe('ingestJira', () => {
+  it('hydrates the exact five projects and writes body-free v2 records', async () => {
+    const outputDir = await tempOutput('hydrate')
+    const ingested = await runIngest(outputDir, [eligibleIssue])
+    const raw = await readFile(join(outputDir, 'runtime', 'source', 'BCDA-1001.json'), 'utf8')
+    const record = JSON.parse(raw)
+
+    expect(ingested.sourceWrite).toEqual({
+      durable: true, cursor: { watermark: eligibleIssue.issue.fields.updated },
+    })
+    expect(record).toMatchObject({
+      schemaVersion: 'customer-defect-triage/source-record/v2',
+      issueKey: 'BCDA-1001',
+      sourceRevision: '2026-08-14T16:00:00.000Z',
+    })
+    expect(raw).not.toContain('displayName')
+    expect(raw).not.toContain('bodyText')
+    expect(raw).not.toContain('affectedCustomersText')
+    expect(raw).not.toContain('Must Not Persist')
+    expect(raw).not.toContain('customer raw text must not persist')
+  })
+
+  it('marks an escalated issue as a policy exception even when scheduled', async () => {
+    const outputDir = await tempOutput('escalated')
+    const ingested = await runIngest(outputDir, [escalatedIssue])
+    const fingerprint = fingerprintOf(escalatedIssue)
+
+    expect(ingested.eligibleFingerprints).not.toContain(fingerprint)
+    expect(ingested.decisions).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        issueKey: 'BCFR-2002',
+        issueFingerprint: fingerprint,
+        disposition: 'qe_poc_not_applicable_policy_exception',
+      }),
+    ]))
+  })
+
+  it('marks a roster-commented issue as already processed', async () => {
+    const outputDir = await tempOutput('processed')
+    const ingested = await runIngest(outputDir, [processedIssue], { rosterPolicy: approvedRoster() })
+    const fingerprint = fingerprintOf(processedIssue)
+
+    expect(ingested.eligibleFingerprints).not.toContain(fingerprint)
+    expect(ingested.decisions).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        issueKey: 'BCIN-3003',
+        issueFingerprint: fingerprint,
+        disposition: 'not_proposal_eligible',
+      }),
+    ]))
+  })
+
+  it('does not advance the cursor when a source write is not durable', async () => {
+    const outputDir = await tempOutput('quarantine')
+    const ingested = await runIngest(outputDir, [eligibleIssue], {
+      writeSourceRecord: async () => ({ path: null }),
+    })
+    const next = await phaseIngest(
+      { sourceCursor: { watermark: 'src-0' }, ledger: { reservations: [], decisions: [] }, phases: { phases: [] } },
+      { projects: PROJECTS, sourceWrite: { durable: true, cursor: { watermark: 'src-1' } } },
+      { ingestJira: async () => ingested },
+    )
+
+    expect(ingested.sourceWrite.durable).toBe(false)
+    expect(next.sourceCursor.watermark).toBe('src-0')
+  })
+
+  it('loads the approved Stage 4 roster when createDefaultIngest is not given one', async () => {
+    const { writeFile, mkdir } = await import('node:fs/promises')
+    const { createDefaultIngest } = await import('../../lib/operations/ingest.mjs')
+    const { rosterPolicyFrom } = await import('../../lib/stage4/roster.mjs')
+    const outputDir = await tempOutput('default-roster')
+    const approvalPath = join(outputDir, 'final-eligible-roster.json')
+    const approval = {
+      approvedBy: 'xuyin',
+      approvedAt: NOW,
+      rosterPolicyVersion: 'hash-1',
+      eligibleAccountIds: [CANDIDATE_ACCOUNT_IDS.xuyin],
+      candidates: approvedRoster().candidates,
+    }
+    await mkdir(outputDir, { recursive: true })
+    await writeFile(approvalPath, `${JSON.stringify(approval)}\n`)
+    const ingest = createDefaultIngest({
+      fetchCompleteIssues: fetchOf(processedIssue),
+      sourceConfig: SOURCE_CONFIG,
+      jiraConfig: {},
+      rosterApprovalPath: approvalPath,
+    })
+    const ingested = await ingest({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: PROJECTS, now: NOW },
+    })
+
+    expect(rosterPolicyFrom(approval).approved).toBe(true)
+    expect(ingested.decisions).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        issueKey: 'BCIN-3003',
+        disposition: 'not_proposal_eligible',
+      }),
+    ]))
+  })
+
+  it('rejects a project list that is not the exact five', async () => {
+    const outputDir = await tempOutput('scope')
+    await expect(ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCEN'], now: NOW },
+      fetchCompleteIssues: fetchOf(),
+      sourceConfig: { ...SOURCE_CONFIG, projects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCEN'] },
+    })).rejects.toThrow('Source scope must be exactly BCFR,BCED,BCDA,BCVE,BCIN')
+    await expect(phaseIngest(
+      { sourceCursor: { watermark: null }, phases: { phases: [] } },
+      { projects: ['BCFR'] },
+      {},
+    )).rejects.toThrow('Source scope must be exactly BCFR,BCED,BCDA,BCVE,BCIN')
+  })
+})
+
+describe('runOnce ingest eligibility', () => {
+  const bindIngest = (outputDir, issues, overrides = {}) => fakeRuntime({
+    ingestJira: ({ state, input }) => ingestJira({
+      state, input, fetchCompleteIssues: fetchOf(...issues), sourceConfig: SOURCE_CONFIG, now: NOW,
+      rosterPolicy: approvedRoster(), ...overrides,
+    }),
+  })
+
+  it('completes without orchestrator stop when an eligible ticket is ingested and proposal is not needed', async () => {
+    const outputDir = await tempOutput('eligible')
+    const { fingerprints: _omit, ...input } = baseInput(outputDir)
+    const result = await runOnce(input, bindIngest(outputDir, [eligibleIssue]))
+    const state = JSON.parse(await readFile(join(outputDir, 'runs', input.runId, 'state.json'), 'utf8'))
+    const fingerprint = fingerprintOf(eligibleIssue)
+
+    expect(result.status).toBe('complete')
+    expect(state.fingerprints).toEqual([fingerprint])
+    expect(state.ledger.reservations.some((row) => row.issueFingerprint === fingerprint)).toBe(true)
+    expect(state.status).not.toBe('awaiting_outer_orchestrator')
+  })
+
+  it('spawns only eligible fingerprints when proposal work is needed', async () => {
+    const outputDir = await tempOutput('spawn')
+    const { fingerprints: _omit, ...rest } = baseInput(outputDir, { proposalNeeded: true })
+    const result = await runOnce(rest, bindIngest(outputDir, [eligibleIssue, escalatedIssue, processedIssue]))
+    const manifest = JSON.parse(await readFile(result.manifestPath, 'utf8'))
+    const state = JSON.parse(await readFile(join(outputDir, 'runs', rest.runId, 'state.json'), 'utf8'))
+    const eligible = fingerprintOf(eligibleIssue)
+
+    expect(result.status).toBe('awaiting_outer_orchestrator')
+    expect(manifest.fingerprints).toEqual([eligible])
+    expect(state.fingerprints).toEqual([eligible])
+    expect(state.ledger.decisions.map((row) => row.disposition).toSorted()).toEqual([
+      'not_proposal_eligible', 'qe_poc_not_applicable_policy_exception',
+    ].toSorted())
+  })
+})

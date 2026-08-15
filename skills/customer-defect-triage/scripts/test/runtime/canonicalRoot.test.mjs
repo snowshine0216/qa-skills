@@ -20,6 +20,23 @@ describe('customer-defect-triage canonical root', () => {
     expect(runtimeFor({ home: () => '/fixture' }).home()).toBe('/fixture')
   })
 
+  it('exposes a callable now that returns an ISO-8601 timestamp', () => {
+    const stamp = runtimeFor({}).now()
+    expect(stamp).toBe(new Date(stamp).toISOString())
+  })
+
+  it('retains an explicit now clock', () => {
+    const now = () => '2026-08-15T00:00:00.000Z'
+    expect(runtimeFor({ now }).now).toBe(now)
+  })
+
+  it('forwards rosterPolicy and fetchCompleteIssues for live ingest', () => {
+    const rosterPolicy = { approved: true }
+    const fetchCompleteIssues = async () => ({ issues: [] })
+    expect(runtimeFor({ rosterPolicy, fetchCompleteIssues }))
+      .toMatchObject({ rosterPolicy, fetchCompleteIssues })
+  })
+
   it('builds the default durable loader with the active v7 attempt version', async () => {
     vi.clearAllMocks()
     await runtimeFor({ canonicalRoot: '/canonical' }).loadDurableRecord({ stream: 'trace', manifest: { attemptId: 'attempt-aaaaaaaaaaaaaaaa' } })

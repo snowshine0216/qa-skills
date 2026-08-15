@@ -13,7 +13,10 @@ const dispatchRead = async (handlers, request) => {
   if (url.pathname === '/health') return handlers.health()
   if (url.pathname === '/api/operators') return handlers.operators()
   if (url.pathname === '/api/triage') return handlers.triage(handlers.parseTriageQuery(url.searchParams))
-  if (url.pathname === '/api/summary') return handlers.summary({})
+  if (url.pathname === '/api/summaries') return handlers.summaries()
+  if (url.pathname === '/api/summary') {
+    return handlers.summary({ date: url.searchParams.get('date') || undefined })
+  }
   if (url.pathname === '/api/journal') return handlers.journal(handlers.parseJournalQuery(url.searchParams))
   return null
 }
@@ -49,6 +52,7 @@ export const handleRequest = async (request, response, options) => {
   const mutations = createMutationHandlers(options.assignmentAdapter)
   try {
     const read = await dispatchRead(reads, request)
+    if (read?.error === 'not_found') return writeError(response, 404, 'not_found')
     if (read) return writeJson(response, 200, read)
     const write = await dispatchMutation(mutations, request)
     if (write?.error) return writeError(response, write.status, write.error)

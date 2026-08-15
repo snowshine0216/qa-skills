@@ -8,7 +8,10 @@ const readResult = async (path, deps) => {
 }
 
 export const resumeRun = async (input, runtime = {}) => {
-  const io = withFsDeps({ now: () => input.now, ...runtime })
+  const io = withFsDeps({
+    ...runtime,
+    now: typeof runtime.now === 'function' ? runtime.now : () => input.now,
+  })
   const result = input.result ?? (input.resultPath ? await readResult(input.resultPath, io) : null)
   if (!result) throw new Error('resume requires result evidence')
   return runOnce({ ...input, proposalNeeded: false, resuming: true, result }, io)

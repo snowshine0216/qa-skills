@@ -1,7 +1,8 @@
 import { deepFreeze } from '../observation/schema.mjs'
 
 export const PROPOSAL_DISPOSITIONS = Object.freeze([
-  'accepted', 'human_review_required', 'qe_poc_not_applicable_policy_exception', 'pending',
+  'accepted', 'human_review_required', 'qe_poc_not_applicable_policy_exception',
+  'not_proposal_eligible', 'pending',
 ])
 
 export const ABSTENTION_REASONS = Object.freeze([
@@ -42,9 +43,8 @@ const rankingReason = (ranking, policy) => {
 
 export const decideProposal = ({ ranking, confidence, lowerBound, policy } = {}) => {
   if (policy?.existingDecision) return policy.existingDecision
-  if (policy?.escalated === true && policy?.unscheduled === true) {
-    return terminal('qe_poc_not_applicable_policy_exception')
-  }
+  if (policy?.escalated === true) return terminal('qe_poc_not_applicable_policy_exception')
+  if (policy?.alreadyProcessed === true) return terminal('not_proposal_eligible')
   if (policy?.terminal === false) return terminal('pending')
   if (policy?.budgetReason) return review(policy.budgetReason, confidence)
   if (policy?.timeout) return review('timeout', confidence)

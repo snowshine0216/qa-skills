@@ -10,6 +10,7 @@ import { resultArtifactPath, spawnManifestPath } from './paths.mjs'
 import { writeSpawn } from './store.mjs'
 
 const fingerprintsOf = (input, state) => input.fingerprints
+  ?? state.fingerprints
   ?? state.ledger.reservations.map((row) => row.issueFingerprint).filter(Boolean)
 
 const reserveOne = (input, state, fingerprint) => reserveProposalBudget({
@@ -37,11 +38,18 @@ export const phaseReconcile = (state) => ({
   phases: completePhase(state.phases, 'reconcile_prior'),
 })
 
-export const phaseIngest = (state, input) => {
+export const phaseIngest = async (state, input, runtime = {}) => {
   requireExactSourceScope(input.projects)
+  const ingested = runtime.ingestJira ? await runtime.ingestJira({ state, input }) : null
+  const write = ingested?.sourceWrite ?? input.sourceWrite
   return {
     ...state,
-    sourceCursor: advanceSourceCursor({ cursor: state.sourceCursor, write: input.sourceWrite }),
+    sourceCursor: advanceSourceCursor({ cursor: state.sourceCursor, write }),
+    ingestedIssues: ingested?.issues ?? state.ingestedIssues,
+    fingerprints: ingested?.eligibleFingerprints ?? state.fingerprints,
+    ledger: ingested?.decisions?.length
+      ? { ...state.ledger, decisions: [...(state.ledger.decisions ?? []), ...ingested.decisions] }
+      : state.ledger,
     phases: completePhase(state.phases, 'ingest_jira'),
   }
 }

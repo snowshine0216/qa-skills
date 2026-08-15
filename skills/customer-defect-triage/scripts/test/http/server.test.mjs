@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createReadHandlers } from '../../lib/http/reads.mjs'
 import { DEFAULT_BIND, createTriageServer } from '../../lib/http/server.mjs'
 import { runTriageServe } from '../../lib/http/serve.mjs'
+import { primaryWindow } from '../../lib/view/window.mjs'
 import { enabledOperators, forbiddenClients, snapshot, stubAdapter, trackingReader } from './fixtures.mjs'
 
 const opened = []
@@ -119,8 +120,10 @@ describe('triage HTTP server', () => {
 
   it('forwards triage query filters to the projection view model', async () => {
     const { base } = await listen({ ...trackingReader(), port: 0 })
-    const live = await json(base, '/api/triage')
+    const all = await json(base, '/api/triage')
+    const live = await json(base, '/api/triage?processing=live')
     const processed = await json(base, '/api/triage?processing=processed')
+    expect(all.body.rows.some((row) => row.issueKey === 'BCDA-10700')).toBe(true)
     expect(live.body.rows.some((row) => row.issueKey === 'BCDA-10700')).toBe(false)
     expect(processed.body.rows.map((row) => row.issueKey)).toContain('BCDA-10700')
     expect(processed.body.rows.find((row) => row.issueKey === 'BCDA-10700').membershipLabel)
@@ -133,5 +136,43 @@ describe('triage HTTP server', () => {
     const missing = await json(base, '/api/journal?issue=BCDA-1')
     expect(matched.body.entries.map((entry) => entry.issueKey)).toEqual(['BCDA-22'])
     expect(missing.body.entries).toEqual([])
+  })
+
+  it('serves today live and dated archive summaries for the last 90 days', async () => {
+    const today = primaryWindow().date
+    const shift = (days) => new Date(Date.parse(`${today}T00:00:00.000Z`) + days * 86_400_000)
+      .toISOString().slice(0, 10)
+    const recent = shift(-1)
+    const older = shift(-10)
+    const tooOld = shift(-91)
+    const missingDate = shift(-2)
+    const archive = {
+      [today]: { view: 'End-of-day summary', source: 'archive-today', date: today },
+      [recent]: { view: 'End-of-day summary', source: 'archive-recent', date: recent },
+      [older]: { view: 'End-of-day summary', source: 'archive-older', date: older },
+      [tooOld]: { view: 'End-of-day summary', source: 'archive-old', date: tooOld },
+    }
+    const { base } = await listen({
+      ...trackingReader(snapshot({ summaryArchive: archive })),
+      port: 0,
+    })
+    const live = await json(base, '/api/summary')
+    const dated = await json(base, `/api/summary?date=${recent}`)
+    const listed = await json(base, '/api/summaries')
+    const stale = await json(base, `/api/summary?date=${tooOld}`)
+    const absent = await json(base, `/api/summary?date=${missingDate}`)
+
+    expect(live.response.status).toBe(200)
+    expect(live.body.view).toBe('End-of-day summary')
+    expect(live.body.window.date).toBe(today)
+    expect(live.body.source).toBeUndefined()
+    expect(dated.response.status).toBe(200)
+    expect(dated.body).toEqual(archive[recent])
+    expect(listed.response.status).toBe(200)
+    expect(listed.body.dates).toEqual([today, recent, older])
+    expect(stale.response.status).toBe(404)
+    expect(stale.body).toMatchObject({ error: 'not_found' })
+    expect(absent.response.status).toBe(404)
+    expect(absent.body).toMatchObject({ error: 'not_found' })
   })
 })

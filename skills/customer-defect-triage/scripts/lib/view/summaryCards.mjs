@@ -37,6 +37,26 @@ export const pendingCorrectnessCount = (rows) =>
   (rows ?? []).filter((row) => (row.decision?.disposition ?? row.disposition) === 'accepted')
     .filter((row) => correctnessOf(row) == null).length
 
+export const movedCards = (rows) => {
+  const moved = (rows ?? []).filter((row) => row.movedOutOfScope === true)
+  const processed = moved.filter((row) => processorsOf(row).length > 0)
+  const trail = (row) => {
+    const origin = row.originIssueKey ?? row.issueKey
+    const current = row.currentIssueKey ?? row.issueKey
+    return origin === current ? current : `${origin} → ${current}`
+  }
+  return Object.freeze({
+    movedOut: Object.freeze({
+      count: moved.length,
+      issueKeys: Object.freeze(moved.map(trail)),
+    }),
+    movedProcessed: Object.freeze({
+      count: processed.length,
+      issueKeys: Object.freeze(processed.map(trail)),
+    }),
+  })
+}
+
 export const uniqueGenerations = (rows) => {
   const seen = new Map()
   for (const row of rows ?? []) {

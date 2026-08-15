@@ -4,6 +4,7 @@ import { anyMatchCorrectness, cohortKey, groupBy, rate } from './precision.mjs'
 
 const TERMINAL = Object.freeze([
   'accepted', 'human_review_required', 'qe_poc_not_applicable_policy_exception',
+  'not_proposal_eligible',
 ])
 const APPLICABLE = Object.freeze(['accepted', 'human_review_required'])
 

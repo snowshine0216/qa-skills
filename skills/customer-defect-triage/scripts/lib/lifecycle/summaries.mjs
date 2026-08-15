@@ -7,6 +7,7 @@ const NEEDS_REVIEW = 'Unscheduled · Needs human review'
 const NO_PROGRESS = 'No progress ≥14 days'
 const SUMMARY_KEYS = Object.freeze([ESCALATED, AI_PROPOSED, NEEDS_REVIEW, NO_PROGRESS])
 const POLICY_EXCEPTION = 'qe_poc_not_applicable_policy_exception'
+const NOT_PROPOSAL_ELIGIBLE = 'not_proposal_eligible'
 
 const emptyBucket = () => ({ count: 0, issueKeys: [], rows: [] })
 const emptySummaries = () => Object.fromEntries(SUMMARY_KEYS.map((key) => [key, emptyBucket()]))
@@ -42,16 +43,20 @@ const primaryOf = (row) => {
   return row.disposition === 'accepted' ? AI_PROPOSED : NEEDS_REVIEW
 }
 
+const blockedDisposition = (row, processedBy) =>
+  isEscalated(row) ? POLICY_EXCEPTION : processedBy.length > 0 ? NOT_PROPOSAL_ELIGIBLE : null
+
 const classify = (row) => {
   const lifecycle = lifecycleOf(row)
-  const policyException = isEscalated(row) && isUnscheduled(row)
+  const processedBy = Array.isArray(row.processedBy) ? row.processedBy : []
+  const blockedAssign = isEscalated(row) || processedBy.length > 0
   return Object.freeze({
     issueKey: row.issueKey ?? lifecycle?.issueKey ?? null,
     generationId: row.generationId ?? lifecycle?.generationId ?? null,
-    disposition: policyException ? POLICY_EXCEPTION : (row.disposition ?? null),
-    ordinaryProposal: !policyException && row.disposition === 'accepted',
-    ordinaryAssignment: !policyException,
-    processedBy: Array.isArray(row.processedBy) ? row.processedBy : [],
+    disposition: blockedAssign ? blockedDisposition(row, processedBy) : (row.disposition ?? null),
+    ordinaryProposal: !blockedAssign && row.disposition === 'accepted',
+    ordinaryAssignment: !blockedAssign,
+    processedBy,
     open: isOpen(row, lifecycle),
     noProgress14Days: row.noProgress14Days === true || lifecycle?.noProgress14Days === true,
     overlay: overlayOf(row),

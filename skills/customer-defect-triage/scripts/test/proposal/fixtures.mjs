@@ -44,6 +44,7 @@ export const BUNDLE = createProposalBundle()
 export const decisionPolicy = (overrides = {}) => ({
   escalated: false,
   unscheduled: true,
+  alreadyProcessed: false,
   issueFingerprint: FINGERPRINT,
   versionBundleId: BUNDLE.versionBundleId,
   existingDecision: null,

@@ -30,6 +30,12 @@ export const processingKind = (row) => {
   return row?.processingEvidenceStatus === 'unresolved' ? 'unresolved' : 'none'
 }
 
+export const processingLabel = (row) => {
+  if (processingKind(row) === 'processed') return 'QE processing known'
+  if (processingKind(row) === 'unresolved') return 'Processing evidence incomplete'
+  return 'No rostered QE comment'
+}
+
 export const processingAggregate = (rows) => {
   const kinds = (rows ?? []).map(processingKind)
   const processedRows = (rows ?? []).filter((row) => processingKind(row) === 'processed')

@@ -48,6 +48,18 @@ describe('validateCompleteness', () => {
     expect(typesOf(result)).toContain(type)
   })
 
+  it('treats not_proposal_eligible as a complete terminal decision', async () => {
+    const fixture = await loadFixture()
+    const complete = caseInput(fixture, 'complete-green')
+    const [fingerprint] = complete.fingerprints
+    const result = validateCompleteness({
+      ...complete,
+      decisions: [{ issueFingerprint: fingerprint, disposition: 'not_proposal_eligible' }],
+    })
+    expect(typesOf(result)).not.toContain('missing_decision')
+    expect(result.status).toBe('green')
+  })
+
   it('treats a later open cost attempt as a lifecycle gap', async () => {
     const fixture = await loadFixture()
     const result = validateCompleteness(withOpenLaterAttempt(caseInput(fixture, 'complete-green')))

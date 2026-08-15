@@ -20,7 +20,10 @@ const isTerminalComplete = async (existing, outputDir, deps) => {
 
 export const runOnce = async (input, runtime = {}) => {
   validateVersionBundle(input.versionBundle)
-  const io = withFsDeps({ now: () => input.now, ...runtime })
+  const io = withFsDeps({
+    ...runtime,
+    now: typeof runtime.now === 'function' ? runtime.now : () => input.now,
+  })
   const existing = await loadState(input.outputDir, input.runId, io)
   if (shouldReturnStop(existing, input)) return stopResult(existing)
   if (await isTerminalComplete(existing, input.outputDir, io)) {

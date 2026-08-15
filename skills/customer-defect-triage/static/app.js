@@ -1,4 +1,4 @@
-import { assignIssue, loadJournal, loadOperators, loadSummary, loadTriage } from './api.js'
+import { assignIssue, loadJournal, loadOperators, loadSummaries, loadSummary, loadTriage } from './api.js'
 import { renderJournal } from './render-journal.mjs'
 import { renderLive } from './render-live.mjs'
 import { renderShell } from './render-shell.mjs'
@@ -15,6 +15,7 @@ const state = {
   operator: null,
   triage: { rows: [], summaries: {}, processingAggregate: {}, roster: [] },
   summary: {},
+  summaryDates: [],
   journal: { entries: [] },
   drafts: {},
   live: '',
@@ -30,7 +31,11 @@ const announce = (message) => {
 const paintMain = () => {
   const main = document.getElementById('main')
   if (!main) return
-  if (state.query.view === 'summary') main.innerHTML = renderSummary(state.summary)
+  if (state.query.view === 'summary') {
+    main.innerHTML = renderSummary(state.summary, {
+      dates: state.summaryDates, date: state.query.date,
+    })
+  }
   else if (state.query.view === 'journal') main.innerHTML = renderJournal({ journal: state.journal, filters: state.query })
   else {
     main.innerHTML = renderLive({
@@ -59,7 +64,10 @@ const load = async () => {
   state.operators = operators.body ?? { operators: [] }
   state.operator = resolveOperator(readOperator(), state.operators)
   if (readOperator() && !state.operator) writeOperator(null)
-  if (state.query.view === 'summary') state.summary = (await loadSummary()).body ?? {}
+  if (state.query.view === 'summary') {
+    state.summaryDates = (await loadSummaries()).body?.dates ?? []
+    state.summary = (await loadSummary(state.query.date)).body ?? {}
+  }
   else if (state.query.view === 'journal') state.journal = (await loadJournal(state.query)).body ?? { entries: [] }
   else state.triage = (await loadTriage(state.query)).body ?? state.triage
   paint()

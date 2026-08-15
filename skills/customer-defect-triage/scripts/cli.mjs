@@ -4,6 +4,7 @@ import { chmod, lstat, mkdir, open, readFile, readdir, realpath, writeFile } fro
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCommandRegistry, dispatchCommand } from './lib/command-registry.mjs'
+import { defaultNow } from './lib/journal/io.mjs'
 import { CANONICAL_REPOSITORY_ROOT } from './lib/runtime/canonicalRoot.mjs'
 
 const repositoryRoot = () => fileURLToPath(new URL('../../../', import.meta.url))
@@ -166,7 +167,9 @@ export const runtimeFor = (deps) => ({
   createReadOnlyJiraAdapter: deps.createReadOnlyJiraAdapter,
   jiraAdapter: deps.jiraAdapter,
   jiraConfig: deps.jiraConfig,
-  now: deps.now,
+  rosterPolicy: deps.rosterPolicy,
+  fetchCompleteIssues: deps.fetchCompleteIssues,
+  now: deps.now ?? defaultNow,
   stage2Public: deps.stage2Public,
   writeGate: deps.writeGate ?? writeGateLazy,
   canonicalRoot: deps.canonicalRoot ?? CANONICAL_REPOSITORY_ROOT + '/output/customer-defect-triage',

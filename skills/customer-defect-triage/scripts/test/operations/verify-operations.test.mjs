@@ -61,10 +61,16 @@ describe('verify-production-delivery A2', () => {
   })
 })
 
+const cliRuntime = (overrides = {}) => fakeRuntime({
+  jiraConfig: {},
+  fetchCompleteIssues: async () => ({ issues: [] }),
+  ...overrides,
+})
+
 describe('run-once CLI', () => {
   it('dispatches run-once and --resume through operations handlers only', async () => {
     const outputDir = await tempOutput('cli')
-    const handlers = stage7OperationsHandlers(fakeRuntime())
+    const handlers = stage7OperationsHandlers(cliRuntime())
     const stopped = await handlers['run-once']([
       '--output-dir', outputDir, '--run-id', 'run-cli', '--proposal-needed',
     ])
@@ -85,7 +91,7 @@ describe('run-once CLI', () => {
     const outputDir = await tempOutput('hourly')
     const hour16 = '2026-08-14T08:00:00.000Z'
     const hour17 = '2026-08-14T09:00:00.000Z'
-    const runHour = (now) => stage7OperationsHandlers(fakeRuntime({ now: () => now }))['run-once']([
+    const runHour = (now) => stage7OperationsHandlers(cliRuntime({ now: () => now }))['run-once']([
       '--output-dir', outputDir,
     ])
     const reportFrom = (dispatched) => dispatched.stdout.trim().split('\n')[1]

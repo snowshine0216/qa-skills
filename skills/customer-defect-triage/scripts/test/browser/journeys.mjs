@@ -8,7 +8,7 @@ import { DIRECTORY, OPERATOR_VERSION, XUYIN } from './fixtures.mjs'
 export const CAPTURE_DIR = resolve('output/playwright/customer-defect-triage')
 export const ACCESSIBILITY_PATH = resolve(CAPTURE_DIR, 'accessibility.json')
 export const COLUMNS = Object.freeze([
-  'Issue / company', 'Priority / status', 'Current assignee', 'Latest comment',
+  'Issue / company', 'Key / project', 'Priority / status', 'Current assignee', 'Latest comment',
   'Last update', 'AI proposal', 'Action',
 ])
 export const SUMMARIES = Object.freeze([

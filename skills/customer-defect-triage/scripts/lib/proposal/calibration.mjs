@@ -1,6 +1,7 @@
 import { canonicalJson } from '../canonical-json.mjs'
 import { deepFreeze } from '../observation/schema.mjs'
 import { sha256 } from '../sha256.mjs'
+import { processorsOf } from '../view/processed.mjs'
 import { decideProposal } from './decision.mjs'
 import { generationKey, mergeGeneration } from './generations.mjs'
 import {
@@ -11,8 +12,9 @@ import {
 const topCandidate = (ranking) => ranking?.status === 'valid' ? ranking.candidates?.[0] ?? null : null
 
 const defaultPolicy = (row) => ({
-  escalated: false,
-  unscheduled: true,
+  escalated: row.escalated === true,
+  unscheduled: typeof row.unscheduled === 'boolean' ? row.unscheduled : true,
+  alreadyProcessed: processorsOf(row).length > 0,
   issueFingerprint: row.issueFingerprint ?? null,
   versionBundleId: row.versionBundleId ?? null,
   existingDecision: null,

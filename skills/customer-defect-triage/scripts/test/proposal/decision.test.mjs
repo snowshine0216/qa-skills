@@ -96,6 +96,33 @@ describe('decideProposal', () => {
     expect(decision.abstentionReason).toBeNull()
   })
 
+  it('escalated-plus-scheduled is the same policy exception', () => {
+    const decision = decide({ policy: policy({ escalated: true, unscheduled: false }) })
+
+    expect(decision.disposition).toBe('qe_poc_not_applicable_policy_exception')
+    expect(decision.proposedQePOC).toBeNull()
+    expect(decision.abstentionReason).toBeNull()
+  })
+
+  it('already-processed is a non-proposal terminal, not human review', () => {
+    const decision = decide({ policy: policy({ alreadyProcessed: true }) })
+
+    expect(decision.disposition).toBe('not_proposal_eligible')
+    expect(decision.proposedQePOC).toBeNull()
+    expect(decision.abstentionReason).toBeNull()
+    expect(decision.disposition).not.toBe('accepted')
+    expect(decision.disposition).not.toBe('human_review_required')
+  })
+
+  it('escalated already-processed stays a policy exception', () => {
+    const decision = decide({
+      policy: policy({ escalated: true, unscheduled: false, alreadyProcessed: true }),
+    })
+
+    expect(decision.disposition).toBe('qe_poc_not_applicable_policy_exception')
+    expect(decision.proposedQePOC).toBeNull()
+  })
+
   it('reuses one immutable terminal decision for identical fingerprint and version bundle', () => {
     const first = decide()
     const reused = decide({
