@@ -25,6 +25,8 @@ Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward o
 | Assign modal **comment** | **Required (landed).** Empty and whitespace-only are invalid. **Assign & comment** is enabled only after a non-blank comment (plus Acting as, Assign to, and reason) |
 | No Teams / no auto-assign | Still in force |
 | Ranker (Stage 4, landed) | Meeting Note ownership + CSS→QE + history. Score &lt; 0.60 → `lizhu` + `below_60_unmapped`. Unmapped CSS → `lizhu` + `unmapped_css`. Still no `accepted` without 0.90 and 0.85 |
+| AI proposal **why** (settled, not built) | Always append a reason in the **current** AI proposal cell, above or below the 90% gate. No new column |
+| Live Assign (settled, not built) | Modal click: Jira `setAssignee` to selected QE + one comment. “Tag assignee” = the assignee field. “CC actor” = CC wording + mention Acting as. No assignee @mention. No Teams. No auto-assign |
 | `nwang` | Live roster only (`5c044c2fd8fae3561c1966c0`). Do **not** rewrite the sealed 12-name Stage 4 universe. Not added to `operator-directory.json` (Stage 6 still requires the approved twelve). Acting-as stays 12; QE filter + Assign-to use `projection.roster` (13) |
 
 ## Stage status
@@ -38,12 +40,12 @@ Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward o
 - QE-lens **Stage 4 — Live roster + `nwang` + ownership ranker**: `a7c672f2`. A1 18/18. A2 6/6. E1 captured. Sealed 12-name universe unchanged. No stage PR. No `stage-done`.
   - Milestone (verbatim): “Live ranking uses the Meeting Note tables (not T15 vibe scores). `nwang` is selectable on the live roster. Scores &lt; 0.60 propose `lizhu` with `below_60_unmapped`. :4319 shows the new copy. Stage 4 sealed 12-person universe and `promoted.json` are unchanged.”
 - **Assign live-wire + required comment** (user-ordered 2026-08-16): `0ffebe5b`. Local in-memory adapter (no Jira). Modal comment required. Proven with POST + modal submit on `BCFR-5960`.
-- Next: **2026-08-16 enhancements** — live Jira assign (assignee + comment + mentions) and AI proposal reason on the board. Grill started; plan not written. Do not implement until grill + plan are approved.
+- Next: **2026-08-16 enhancements** — live Jira assign + AI proposal **why** on the board. Grill round 1 settled 2026-08-16; round 2 still open. Plan not written. Do not implement until grill + plan are approved.
 - Integration: `codex/customer-defect-triage` (worktree `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills` on `codex/customer-defect-triage-s7-surface`)
 
 ## Branch + PR
 
-- Branch: `codex/customer-defect-triage-s7-surface` at **`0ffebe5b`**.
+- Branch: `codex/customer-defect-triage-s7-surface` at **`2e9138f7`**.
 - Integration: `origin/codex/customer-defect-triage` last fast-forwarded to `ebfc1585`. Fast-forward only; never squash.
 - QE-lens implementation PR: **none yet**.
 - Sealed skeleton: `11d7a013`. Do not amend.
@@ -153,10 +155,10 @@ Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 
 ## Remaining (ordered)
 
-- [ ] **Finish grill** for the 2026-08-16 enhancements (round 1 is in “Awaiting human confirmation”). Do not skip to code.
-- [ ] **Write a plan** after grill consensus (`~/.agents/templates/plan-template.md`). Recommended two stages after approval:
-  1. AI proposal reason on the Live board (no Jira).
-  2. Live Jira Assign: `setAssignee` + one comment (human note + mentions + existing audit marker).
+- [ ] **Finish grill round 2** (CC wording / comment template / always-on why tokens). Round 1 is settled below. Do not skip to code.
+- [ ] **Write a plan** after grill consensus (`~/.agents/templates/plan-template.md`). Locked sequence after approval:
+  1. AI proposal **why** on the current AI proposal cell (every ranked row, above or below 90%).
+  2. Live Jira Assign: `setAssignee` to the selected QE + one comment (CC @actor wording + modal Note + existing audit marker). First live ticket `BCFR-5960`.
 - [ ] **Implement** only after the plan is approved. Parent orchestrator; `implementer` per stage; TDD.
 - [ ] Fast-forward integration when a stage is ready (never squash). QE-lens PR: none yet.
 - [ ] Rollback / Jenkins / Stage 7 write-gate / Feishu rotation — only if asked.
@@ -167,22 +169,22 @@ Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 
 One human click on **Assign & comment** must do three things (not the current in-memory-only adapter):
 
-1. Call Jira `setAssignee` for the selected QE (`lib/jira/client.mjs` already exists).
-2. Leave a Jira comment.
-3. Tag the new assignee and CC the actor.
+1. Call Jira `setAssignee` for the selected QE (`lib/jira/client.mjs` already exists). **This is “tag assignee”** — the ticket is assigned to that person. It is not an @mention of the assignee.
+2. Leave a Jira comment (Q3 = one comment: human prose + existing audit marker).
+3. **CC the actor** in that comment: CC wording plus an ADF mention of the Acting-as account. Not a watcher. Not an @mention of the new assignee.
 
 **Facts already on disk (do not re-discover):**
 
 - Production write path already exists: `scripts/lib/assignment/mutation.mjs` calls `setAssignee` then `addComment`. Reconcile/reread is already specified in the page design.
 - Today’s Jira comment is **not** the modal Note. It is a service-authored audit blob from `buildAssignmentComment` in `scripts/lib/assignment/comment.mjs`: a heading `Assignment audit` plus a fenced JSON marker (`customer-defect-triage/assignment/v1` with `commandId`, `payloadHash`, `selectedAccountId`).
 - That marker is how reread proves the comment write. Do not drop it unless the plan replaces the reconcile contract.
-- Mentions already have ADF helpers: `lib/jira/adf.mjs` `buildCommentPayload({ text, mentions })` / `normalizeMentions`. Jira notifies mentioned account IDs. There is no separate “CC” field on a comment; “cc the actor” is almost certainly a second mention (or a watcher add — that is a grill decision).
+- Mentions already have ADF helpers: `lib/jira/adf.mjs` `buildCommentPayload({ text, mentions })` / `normalizeMentions`. Jira notifies mentioned account IDs. There is no comment-CC field. Settled: **CC wording + mention the actor only**.
 - `:4319` today uses `createLocalAssignmentAdapter` (`0ffebe5b`). It updates memory only. Disk T15 and Jira stay unchanged. Replacing that adapter with the real writer is the live-wire.
 - No Teams. No auto-assign. Escalated / rostered-QE-processed stay Assign-off.
 - `createAssignmentCommand` calls `deps.appendOutcome(entry)` with one argument. Wrap `appendOutcome(journal, entry)` at the adapter.
 - Modal already requires Acting as, Assign to, reason, and a non-blank Note.
 
-**Comment body is not settled.** Grill it before planning. Recommended default (pending user answers): one comment, human-readable first (`@assignee @actor` + modal Note + assignment reason), then the existing audit code block so reconcile still works. Service account remains the comment author.
+**Comment body — settled intent, exact template still open (round 2):** one comment; human prose first; **CC @actor** (mention the Acting-as person); include the modal Note; keep the audit JSON so reconcile still works; do **not** @mention the new assignee (they are the Jira assignee). Service account remains the comment author. Recommended template is in grill round 2.
 
 ### 2. AI proposal reason on the dashboard
 
@@ -201,7 +203,7 @@ So Xiaoning → `yaolli` at 82% shows **no why** (no `css_mapped`, no “Xiaonin
 
 Page design still says only `accepted` has a non-null view `proposedQePOC`; below-gate copy may show the suggested name. That is why comparison after Assign can say `Human selected · No AI proposal` even when the column shows `No proposal · yaolli · 82% < 90% gate`. Fold a fix for that into the same plan if the grill wants the reason visible after assign.
 
-Recommended default (pending user answers): keep one line; append a short why (`Xiaoning→yaolli`, `domain:export`, `unmapped_css`, `below_60_unmapped`). No second column. Do not change the Current assignee column.
+**Settled (Q4):** stay in the current AI proposal cell. **A why/reason is required on every ranked proposal**, whether the score is above or below the 90% gate. No new column. Do not change the Current assignee column. Exact why tokens are grill round 2 (the ranker today only persists `below_threshold` / `unmapped_css` / `below_60_unmapped` — CSS vs domain is not stored as a reason yet).
 
 ## Deviations
 
@@ -223,14 +225,18 @@ Recommended default (pending user answers): keep one line; append a short why (`
 - Ning Wang account `5c044c2fd8fae3561c1966c0` — change if wrong; live roster is already on that id.
 - Unmapped CSS owners — optional; until named they go to `lizhu` + `unmapped_css`.
 - Stages 1–4 E1 and Assign modal submit: exercised in-session. Formal `stage-done` not run.
-- **Grill round 1 (2026-08-16 enhancements) — answer before planning:**
-
-  1. Live write: one modal click must call real Jira `setAssignee` + `addComment` (replace the in-memory adapter). Recommended: **yes**.
-  2. “Tag assignee and CC actor”: one comment with ADF mentions of both account IDs (Jira notifies mentions). Not watchers unless you say so. Recommended: **mentions only**.
-  3. Comment shape: human prose (mentions + modal Note + assignment reason) **plus** keep the existing `Assignment audit` JSON marker so reconcile still works. Recommended: **one comment, both parts**.
-  4. AI proposal reason on the board: what is missing is the **why** on below-gate rows (CSS map / domain / fallback), not the name+score. Recommended: **same cell, append why** (`Xiaoning→yaolli`, `domain:export`, `unmapped_css`).
-  5. Sequence: Stage A = proposal-reason (no Jira); Stage B = live Jira assign. Recommended: **that order**.
-  6. First live Jira ticket after Stage B: `BCFR-5960` (Assign already enabled). Recommended: **yes**.
+- **Grill round 1 — settled 2026-08-16 (user answers):**
+  1. Live Jira `setAssignee` + `addComment` on modal click: **yes**.
+  2. “Tag assignee” = **Jira assignee field** (the ticket is assigned to them). “CC actor” = **CC wording + tag the actor** in the comment. Not a watcher. Not an @mention of the new assignee.
+  3. Comment shape: **(a)** one comment, human prose + existing audit marker.
+  4. AI proposal reason: **append why in the current AI proposal column**. Required for **every** ranked row, above or below the 90% gate.
+  5. Sequence: **(a)** proposal-reason first, then Jira assign.
+  6. First live Jira ticket: **`BCFR-5960`**.
+- **Grill round 2 — answer before planning** (see the chat; copy is also here):
+  1. Confirm: comment mentions **only the actor** (`CC @xuyin`). Assignee is not @mentioned.
+  2. Exact human comment template (recommended in chat).
+  3. Always-on why tokens for the AI cell (CSS map / domain / unmapped / below-60; same why above 90%).
+  4. Escalated / already-processed rows: existing policy copy counts as the reason, or also invent a ranker why?
 
 ## Gotchas & landmines
 
@@ -255,9 +261,9 @@ Recommended default (pending user answers): keep one line; append a short why (`
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
 # NEW SESSION: grill → plan → implement the 2026-08-16 enhancements.
-# 1. If grill round 1 is unanswered, ask it (handoff § Awaiting). Do not implement.
+# 1. If grill round 2 is unanswered, ask it (handoff § Awaiting). Do not implement.
 # 2. After consensus, write a plan with ~/.agents/templates/plan-template.md and get approval.
-# 3. Then implement: Stage A proposal-reason on the board; Stage B live Jira assign.
+# 3. Then implement: Stage A always-on proposal why; Stage B live Jira assign + CC @actor.
 # Do not edit sealed OWNER_UNIVERSE / CANDIDATE_ORDER / promoted.json (11d7a013).
 # Page: http://127.0.0.1:4319/  (calibrated T15 + local assign, serve PID 22401)
 ```
