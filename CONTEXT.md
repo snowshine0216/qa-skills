@@ -571,6 +571,32 @@ _Avoid_: Priority budget as a cap (it no longer gates drafting — it is recorde
 The new `.github/agents/qa-compress.agent.md` (+ byte-identical `.claude/agents/` mirror) modeled on [[Refine|qa-refine-diff]]: `model: sonnet`, `tools: [Read, Write]`, input is ONE candidate group (verbatim scenario blocks) + spine dimension context + the [[Steps-identical merge licence]], output is ONE [[Compress disposition]] JSON to the non-empty per-group `output_file` named in the task prompt, prompt states "Do NOT spawn or dispatch any subagents." The two spawn-bridge invariants bind it: a non-empty `output_file` (else the orchestrator re-emits the spawn forever) and no sub-spawn (else chains stall 3–4 deep).
 _Avoid_: refine-diff agent (different schema + role), an agent that reads the whole draft (it sees ONE group per call).
 
+### Plan-quality and reduced workflows
+
+**Dynamic-template-v5**:
+The four-call experiment workflow (mandatory analyze and draft, then review and refactor only when deterministic gates fail) that drafts a QA plan from a pinned six-family snapshot and the coverage boilerplate. It is a reduced generator, not a product feature.
+_Avoid_: Dynamic workflow (that name already means the DDA + Dynamic dashboard execution path, e.g. BCFR-4963), v5 (alone), adaptive workflow.
+
+**Current QPO pipeline**:
+The production fourteen-stage `qa-plan-orchestrator` generator that produced the measured golden-backtest-v1 trials.
+_Avoid_: Control (ambiguous with the BCIN-8194 ablation control), current workflow, full QPO.
+
+**Frozen evidence**:
+Hash-bound intake already captured and locked for a case. Replay reads it; it does not recapture Jira, Confluence, GitHub, Figma, wiki, or XF.
+_Avoid_: Snapshot (overloaded with wiki snapshot articles and v5 source snapshots), captured evidence (vague about lock/hash identity).
+
+**Plan-quality score**:
+The golden-backtest exact-before-semantic evaluation: Golden recall, P0/P1 recall, post-cutoff defect recall, unsupported rate, contamination, judge disagreement, and trial variance. This is the comparison instrument for a v5 replay against existing measured trials.
+_Avoid_: Analyst retention (the v5-vs-control gap-miner score on BCIN-8194), unofficial score, quality (unqualified).
+
+**Frozen-evidence substitute**:
+A later production change that would run Dynamic-template-v5 in place of the Current QPO pipeline only when intake is already Frozen evidence. Live capture, checkpoint, and publishing stay outside that substitute.
+_Avoid_: Replace QPO (unscoped), production replacement (implies shipping in the measurement effort).
+
+**Similarity bar**:
+The predeclared Plan-quality score floors that count as a go for a Frozen-evidence substitute: per case, contamination 0, Golden recall at least that case's pooled baseline minus 0.05, unsupported rate at most that case's pooled baseline plus 0.05. One case missing a gate is a no-go.
+_Avoid_: Similar quality, close enough, unofficial threshold.
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.
