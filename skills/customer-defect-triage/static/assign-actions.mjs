@@ -1,4 +1,4 @@
-import { assignBody, assignControls, defaultAssignTarget } from './state.mjs'
+import { assignBody, assignControls, canSubmitAssign, defaultAssignTarget } from './state.mjs'
 
 export const fieldOf = (dialog, name) => dialog?.querySelector(`[data-field="${name}"]`)
 
@@ -15,9 +15,12 @@ export const actorFromDirectory = (accountId, directory) => {
 export const syncAssignSubmit = (dialog) => {
   const submit = dialog?.querySelector('[data-action="submit-assign"]')
   if (!submit) return
-  submit.disabled = !fieldOf(dialog, 'assign-actor')?.value
-    || !fieldOf(dialog, 'assign-target')?.value
-    || !fieldOf(dialog, 'assign-reason')?.value
+  submit.disabled = !canSubmitAssign({
+    actorId: fieldOf(dialog, 'assign-actor')?.value,
+    selectedAccountId: fieldOf(dialog, 'assign-target')?.value,
+    assignmentReason: fieldOf(dialog, 'assign-reason')?.value,
+    assignmentNote: fieldOf(dialog, 'assign-note')?.value,
+  })
 }
 
 export const fillAssignFields = (dialog, values) => {

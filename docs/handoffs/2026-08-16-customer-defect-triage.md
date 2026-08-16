@@ -2,13 +2,13 @@
 
 ## Goal
 
-Implement the approved [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md) via [QE-lens / calibrate plan](../superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md). **Stage 4 is implemented.** Next work is the post-Stage-4 Assign slice: live Assign 404 on :4319, then required modal comment. Do **not** auto-assign. Do **not** send Teams.
+Implement the approved [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md) via [QE-lens / calibrate plan](../superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md). **QE-lens Stages 1–4 plus the post-Stage-4 Assign slice are implemented.** Next is optional: fast-forward integration, or a real Jira assignmentAdapter (the :4319 wire is local/in-memory only). Do **not** auto-assign. Do **not** send Teams.
 
 ## Acceleration directive — start here in every session
 
-**Stage 4 A1/A2/E1 are shown.** Implement the Assign live-wire + required-comment slice next. Parent stays orchestrator; spawn `implementer` for the code. TDD. Do not auto-assign. Do not send Teams. Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`). `nwang` is live-roster only (`5c044c2fd8fae3561c1966c0`).
+**Stage 4 and the Assign 404 + required-comment slice are done.** Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`). `nwang` is live-roster only (`5c044c2fd8fae3561c1966c0`). Parent stays orchestrator; spawn `implementer` for further code. TDD. No Teams. No auto-assign.
 
-Keep Stages 1–4 as separate commits; the two Assign fixes are one slice after Stage 4. Fast-forward only; never squash.
+Keep Stages 1–4 and the Assign slice as separate commits. Fast-forward only; never squash.
 
 ## Locked user rules — do not re-litigate
 
@@ -22,7 +22,7 @@ Keep Stages 1–4 as separate commits; the two Assign fixes are one slice after 
 | QE filter | **One** dropdown (`All` + live roster including `nwang`). Inclusion is **OR**: proposed QE **or** exact Jira Current assignee **or** rostered QE commenter. Sort: proposed → current-assignee → comment-only → updated → priority |
 | “Current assignee” in that filter | Not a dropdown. Read-only match on the existing column’s `accountId` |
 | Recorded operator masthead | **Removed.** Assign identity is a per-click modal (Acting as / Assign to / required reason + **required comment**) |
-| Assign modal **comment** | **Required in the next slice.** Empty and whitespace-only are invalid. **Assign & comment** is highlighted / enabled only after a non-blank comment is entered (plus Acting as, Assign to, and reason). Today the Note field is still optional |
+| Assign modal **comment** | **Required (landed).** Empty and whitespace-only are invalid. **Assign & comment** is enabled only after a non-blank comment (plus Acting as, Assign to, and reason) |
 | No Teams / no auto-assign | Still in force |
 | Ranker (Stage 4, landed) | Meeting Note ownership + CSS→QE + history. Score &lt; 0.60 → `lizhu` + `below_60_unmapped`. Unmapped CSS → `lizhu` + `unmapped_css`. Still no `accepted` without 0.90 and 0.85 |
 | `nwang` | Live roster only (`5c044c2fd8fae3561c1966c0`). Do **not** rewrite the sealed 12-name Stage 4 universe. Not added to `operator-directory.json` (Stage 6 still requires the approved twelve). Acting-as stays 12; QE filter + Assign-to use `projection.roster` (13) |
@@ -35,34 +35,33 @@ Keep Stages 1–4 as separate commits; the two Assign fixes are one slice after 
 - QE-lens **Stage 1 — Latest Status modal**: `9247975f`. A1 + E1 done. No stage PR. No `stage-done`.
 - QE-lens **Stage 2 — QE lens filter and masthead removal**: `5814649c`. A1 47/47. E1 captured. No stage PR. No `stage-done`.
 - QE-lens **Stage 3 — Assign identity modal, reason, audit**: `176854e8`. A1 32/32. E1 modal captured. No live assign posted. No stage PR. No `stage-done`.
-- QE-lens **Stage 4 — Live roster + `nwang` + ownership ranker**: implemented this session. A1 18/18. A2 6/6. E1 captured. Sealed 12-name universe unchanged. No stage PR. No `stage-done`.
+- QE-lens **Stage 4 — Live roster + `nwang` + ownership ranker**: `a7c672f2`. A1 18/18. A2 6/6. E1 captured. Sealed 12-name universe unchanged. No stage PR. No `stage-done`.
   - Milestone (verbatim): “Live ranking uses the Meeting Note tables (not T15 vibe scores). `nwang` is selectable on the live roster. Scores &lt; 0.60 propose `lizhu` with `below_60_unmapped`. :4319 shows the new copy. Stage 4 sealed 12-person universe and `promoted.json` are unchanged.”
-- Next: **Assign live-wire + required comment** (not in the original four-stage plan; user-ordered 2026-08-16)
+- **Assign live-wire + required comment** (user-ordered 2026-08-16): implemented this session after Stage 4. Local in-memory adapter (no Jira). Modal comment required. Proven with POST + modal submit on `BCFR-5960`.
+- Next: optional integration fast-forward, or a real Jira `assignmentAdapter` if a live write is wanted.
 - Integration: `codex/customer-defect-triage` (worktree `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills` on `codex/customer-defect-triage-s7-surface`)
 
 ## Branch + PR
 
-- Branch: `codex/customer-defect-triage-s7-surface`. Stage 4 commit is the next feat commit after `dced6c71`.
+- Branch: `codex/customer-defect-triage-s7-surface`. Stage 4 is `a7c672f2`. Assign slice is the next feat commit.
 - Integration: `origin/codex/customer-defect-triage` last fast-forwarded to `ebfc1585`. Fast-forward only; never squash.
 - QE-lens implementation PR: **none yet**.
 - Sealed skeleton: `11d7a013`. Do not amend.
 
 ## Environment & ports
 
-- Page: http://127.0.0.1:4319/ — T15 projection `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json` (Meeting Note overlay applied). Vibe backup: `projection.vibe.json` in the same hour dir. Serve PID **20944**. Restart after `scripts/lib/**/*.mjs` or `static/**` edits. Static must not import `scripts/`.
-- Current T15 snippet is **read-only**: `createTriageServer({ readProjection })` with **no** `assignmentAdapter`. That is why Assign is 404 today.
-- Restart serve (from worktree root) — **still read-only until the Assign fix**:
+- Page: http://127.0.0.1:4319/ — T15 projection `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json` (Meeting Note overlay applied). Vibe backup: `projection.vibe.json` in the same hour dir. Serve PID **22401** with **local in-memory** `assignmentAdapter`. Assign updates memory only; disk T15 is unchanged. Restart after `scripts/lib/**/*.mjs` or `static/**` edits. Static must not import `scripts/`.
+- Restart serve (from worktree root):
 
 ```bash
 # if 4319 is down:
 node --input-type=module -e '
 import { readFile } from "node:fs/promises"
+import { createT15ServeOptions } from "./skills/customer-defect-triage/scripts/lib/http/local-assignment.mjs"
 import { createTriageServer } from "./skills/customer-defect-triage/scripts/lib/http/server.mjs"
 const path = "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json"
-const server = createTriageServer({
-  readProjection: async () => JSON.parse(await readFile(path, "utf8")),
-})
-server.listen(4319, "0.0.0.0", () => process.stdout.write("up " + process.pid + " T15\n"))
+const server = createTriageServer(createT15ServeOptions({ readFile, projectionPath: path }))
+server.listen(4319, "0.0.0.0", () => process.stdout.write("up " + process.pid + " T15+assign\n"))
 '
 ```
 
@@ -114,7 +113,7 @@ Irene/Qiong tickets propose `sxiong` at 0.82 (`BCIN-8640`, `BCED-6647`, `BCED-65
 
 Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 
-`BCFR-5960` `assignmentPolicy.allowed` is still **true** (attention). The row also carries membership `Not active triage`; the Action cell can show that membership hint. Do not treat that as the Assign 404.
+`BCFR-5960` `assignmentPolicy.allowed` is **true** (attention). After the local Assign submit, Current assignee is `yaolli` in memory only. Disk T15 still shows Xiaoning Cui. GET `/api/issues/BCFR-5960/assign` stays 404 (POST-only).
 
 ## Done (with evidence)
 
@@ -145,15 +144,17 @@ Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
   - Unmapped lizhu: `docs/handoffs/evidence/s7/qe-lens/E4-unmapped-lizhu.png`
   - Mobile cards: `docs/handoffs/evidence/s7/qe-lens/E4-calibrated-mobile.png`
   - QE dropdown includes `nwang` (Playwright snapshot of the QE combobox).
+- [x] **Assign 404 + required comment** (after Stage 4)
+  - A1: page-state **22/22**, local-assignment **7/7**, http server **9/9**. Playwright `needs-human-review|stale-revision|assignment-confirmed` **3/3**.
+  - GET `/api/issues/BCFR-5960/assign` still `404` (POST-only).
+  - POST with JSON body → **200** `{ state: completed }` via `createT15ServeOptions` / `createLocalAssignmentAdapter`. No Jira. Disk T15 unchanged.
+  - Modal: submit stays disabled until Acting as + Assign to + reason + non-blank Note. Evidence: `docs/handoffs/evidence/s7/qe-lens/E5-assign-comment-required.png`.
+  - Modal submit on `BCFR-5960` as `xuyin` → `yaolli`, reason Capacity, note `handoff from Stage 4 calibrate`. Live region `Assigned BCFR-5960`. Evidence: `docs/handoffs/evidence/s7/qe-lens/E5-assign-submitted.png`. Ready state: `E5-assign-ready.png`.
 
 ## Remaining (ordered)
 
-- [ ] **Assign 404 on :4319.** Confirmed 2026-08-16:
-  - `GET http://127.0.0.1:4319/api/issues/BCFR-5960/assign` → `404 {"error":"not_found"}` (route is **POST-only**; a browser address-bar hit will stay 404 even after the adapter is wired).
-  - `POST` with `content-type: application/json` and matching Origin also → `404 {"error":"not_found"}` because the T15 snippet does not pass `assignmentAdapter`, so `createMutationHandlers` returns `null` and `dispatchMutation` never matches (`scripts/lib/http/router.mjs`, `scripts/lib/http/mutations.mjs`).
-  - Fix: wire an `assignmentAdapter` on the :4319 serve the same way `scripts/lib/http/serve.mjs` and `scripts/test/browser/fixture-server.mjs` do. Do **not** invent a GET assign route. Restart serve after the wire. Prove with a modal submit on `BCFR-5960` (not by opening the URL in the address bar).
-- [ ] **Assign modal comment is required.** Today `syncAssignSubmit` enables **Assign & comment** on actor + target + reason only (`static/assign-actions.mjs`). `assignBody` treats `assignmentNote` as optional (`trim() || null` in `static/state.mjs`). Required: non-empty comment after trim; whitespace-only is invalid; the button is highlighted / enabled only once the comment is present (plus the other three fields). TDD in `page-state.test.mjs` / assign-actions tests. Update Stage 3 journeys that submit with only a reason.
 - [ ] Fast-forward integration when a stage is ready (never squash). QE-lens PR: none yet.
+- [ ] Optional: replace the local in-memory adapter with a real Jira `assignmentAdapter` (the production `serve.mjs` slot). Do not do this unless asked — it writes Jira.
 - [ ] Rollback / Jenkins / Stage 7 write-gate / Feishu rotation — only if asked.
 
 ## Deviations
@@ -163,8 +164,9 @@ Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 - `nwang` is live-roster only so Stage 4 historical gates stay on 12 names. `operator-directory.json` was **not** edited (Stage 6 `requireProductionDirectory` still matches the approved twelve). QE filter + Assign-to read `projection.roster`.
 - Stage 1 extracted `static/render-latest-status.mjs`; Stage 2 extracted `static/render-filters.mjs`; Stage 3 extracted `static/render-assign-modal.mjs` + `static/assign-actions.mjs`. `app.js` is exactly 200 lines.
 - Stage 2 official E2 is empty Live Yaoli (T15 had no live Yaoli proposed/assignee). After Stage 4, Live `qe=yaolli` is 10 CSS-mapped rows.
-- Stage 3 reused existing override codes as the always-required assignment reason. Plan said Note was optional; user 2026-08-16 made the comment **required** — implement that **after** Stage 4 (next).
-- Stage 3 did **not** POST a live assign on T15 (read-only serve). Fixture Playwright covers the write path.
+- Stage 3 reused existing override codes as the always-required assignment reason. Plan said Note was optional; user 2026-08-16 made the comment **required** — landed after Stage 4.
+- The :4319 Assign wire is a **local in-memory adapter**, not the Jira writer. That keeps “no auto-assign / no Teams” and does not mutate T15 on disk. Modal submit is proven; Jira assignee is unchanged.
+- Below-gate view rows still set `proposal.proposedQePOC` to null, so comparison copy can say `Human selected · No AI proposal` even when the AI proposal column shows `No proposal · yaolli · 82% < 90% gate`. Pre-existing view-model quirk; not fixed in this slice.
 - Playwright chromium `triage-medium` / `triage-mobile` still fail on a pre-existing `getByText('BCDA-1')` strict-mode collision. Not a Stage 2/3/4 regression.
 - Unmapped CSS uses reason `unmapped_css` (copy `No proposal · lizhu · 40% · unmapped_css`) rather than `below_60_unmapped`. Unknown assignee / history-only still uses `below_60_unmapped`.
 - Ranker history prior is injectable (`historyPriors`) and capped at 0.55. The T15 overlay did not attach the Stage 4 processor ledger (weak; CSS + domain were enough for E1).
@@ -174,8 +176,8 @@ Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 
 - Ning Wang account `5c044c2fd8fae3561c1966c0` — change if wrong; live roster is already on that id.
 - Unmapped CSS owners — optional; until named they go to `lizhu` + `unmapped_css`.
-- Stages 1–4 E1: exercised in-session. Formal `stage-done` not run.
-- Assign 404 + required comment: logged, **not** started. User ordered them after Stage 4.
+- Stages 1–4 E1 and Assign modal submit: exercised in-session. Formal `stage-done` not run.
+- Local Assign only. Confirm if a real Jira write adapter is wanted.
 
 ## Gotchas & landmines
 
@@ -189,17 +191,18 @@ Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 - Journal `operator` query key is the command-actor filter, not the QE lens (`qe`).
 - `hashAssignmentPayload` keys were **not** extended. Reason/note are outside the hash.
 - `createAssignmentCommand` calls `deps.appendOutcome(entry)` (one argument). Wrap `appendOutcome(journal, entry)` at the adapter.
-- Serve processes die after the 10h wrapper cap. Current PID **20944**.
+- Serve processes die after the 10h wrapper cap. Current PID **22401**.
 - `app.js` is 200 lines — do not grow it; extract if needed.
 - Rebuild T15 with `applyOwnershipToProjection(projection, { roster: loadLiveEligibleRoster(liveDoc) })`. Do not hand-edit proposal fields.
 - `toPresentationRoster` uses `candidateName` as `displayName` (`yaolli`, `nwang`, …).
+- Local assigns are in-memory. Restarting :4319 reloads disk T15 (Xiaoning still on `BCFR-5960`).
 
 ## Next command to run
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-# Next slice: Assign 404 on :4319 (wire assignmentAdapter) then required modal comment. TDD. Spawn implementer.
-# Do not edit sealed OWNER_UNIVERSE / CANDIDATE_ORDER / promoted.json (11d7a013).
-# GET /api/issues/BCFR-5960/assign will stay 404; prove POST from the modal.
-# Page: http://127.0.0.1:4319/  (calibrated T15, serve PID 20944)
+# QE-lens Stages 1–4 + Assign slice are implemented.
+# Optional: fast-forward origin/codex/customer-defect-triage (never squash).
+# Optional: real Jira assignmentAdapter — only if asked.
+# Page: http://127.0.0.1:4319/  (calibrated T15 + local assign, serve PID 22401)
 ```

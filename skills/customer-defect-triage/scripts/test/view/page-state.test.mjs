@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { journalQuery } from '../../../static/api.js'
+import { assignDialogHtml } from '../../../static/render-assign-modal.mjs'
 import { renderLive } from '../../../static/render-live.mjs'
 import { renderShell } from '../../../static/render-shell.mjs'
 import { renderSummary } from '../../../static/render-summary.mjs'
@@ -125,8 +126,15 @@ describe('page assignment and journal state', () => {
   })
 
   it('posts assign for first assignment and reassign with prior command plus origin proposal', () => {
-    const first = assignBody(firstRow, {
+    expect(assignBody(firstRow, {
       selectedAccountId: 'qe-a', operator, commandId: 'cmd-new', assignmentReason: 'capacity',
+    })).toBeNull()
+    const first = assignBody(firstRow, {
+      selectedAccountId: 'qe-a',
+      operator,
+      commandId: 'cmd-new',
+      assignmentReason: 'capacity',
+      assignmentNote: 'handoff',
     })
     expect(first).toMatchObject({
       actionKind: 'assign',
@@ -136,7 +144,7 @@ describe('page assignment and journal state', () => {
       recordedOperatorAccountId: 'op-1',
       operatorDirectoryVersion: 'dir-1',
       assignmentReason: 'capacity',
-      assignmentNote: null,
+      assignmentNote: 'handoff',
     })
     expect(first.priorCommandId).toBeUndefined()
     expect(first.originProposalDecisionRef).toBeUndefined()
@@ -162,16 +170,25 @@ describe('page assignment and journal state', () => {
     expect(reassign.proposalDecisionFingerprint).toBeUndefined()
   })
 
-  it('does not build an assign body without actor, target, or reason', () => {
-    const shared = { selectedAccountId: 'qe-a', operator, commandId: 'cmd-new' }
-    expect(assignBody(firstRow, shared)).toBeNull()
+  it('does not build an assign body without actor, target, reason, or a non-blank note', () => {
+    const shared = { selectedAccountId: 'qe-a', operator, commandId: 'cmd-new', assignmentNote: 'handoff' }
+    expect(assignBody(firstRow, { selectedAccountId: 'qe-a', operator, commandId: 'cmd-new' })).toBeNull()
     expect(assignBody(firstRow, { ...shared, assignmentReason: '' })).toBeNull()
     expect(assignBody(firstRow, { ...shared, assignmentReason: 'not-a-reason' })).toBeNull()
     expect(assignBody(firstRow, {
-      selectedAccountId: '', operator, commandId: 'cmd-new', assignmentReason: 'capacity',
+      selectedAccountId: '', operator, commandId: 'cmd-new', assignmentReason: 'capacity', assignmentNote: 'handoff',
     })).toBeNull()
     expect(assignBody(firstRow, {
       selectedAccountId: 'qe-a', operator: null, commandId: 'cmd-new', assignmentReason: 'capacity',
+      assignmentNote: 'handoff',
+    })).toBeNull()
+    expect(assignBody(firstRow, {
+      selectedAccountId: 'qe-a', operator, commandId: 'cmd-new', assignmentReason: 'capacity',
+      assignmentNote: '',
+    })).toBeNull()
+    expect(assignBody(firstRow, {
+      selectedAccountId: 'qe-a', operator, commandId: 'cmd-new', assignmentReason: 'capacity',
+      assignmentNote: '   ',
     })).toBeNull()
   })
 
@@ -461,14 +478,14 @@ describe('page assignment and journal state', () => {
     expect(shell).not.toContain('Select a recorded operator to continue')
   })
 
-  it('renders one assign dialog with Acting as, Assign to, required reason, and optional note', () => {
+  it('renders one assign dialog with Acting as, Assign to, required reason, and required note', () => {
     const live = renderBoard([{ issueKey: 'BCFR-5960', jiraUrl: 'https://example.test/BCFR-5960' }])
     expect(live.match(/<dialog[^>]*id="assign-dialog"/g)).toHaveLength(1)
     expect(live).toMatch(/<dialog[^>]*id="assign-dialog"[^>]*class="[^"]*status-modal/)
     expect(live).toMatch(/<label>Acting as[\s\S]*data-field="assign-actor"[^>]*required/)
     expect(live).toMatch(/<label>Assign to[\s\S]*data-field="assign-target"[^>]*required/)
     expect(live).toMatch(/<label>Reason[\s\S]*data-field="assign-reason"[^>]*required/)
-    expect(live).toMatch(/<label>Note[\s\S]*data-field="assign-note"/)
+    expect(live).toMatch(/<label>Note[\s\S]*data-field="assign-note"[^>]*required/)
     expect(live).toContain('name="acting-as"')
     expect(live).toContain('name="assign-to"')
     expect(live).toContain('>Ada</option>')
@@ -476,6 +493,28 @@ describe('page assignment and journal state', () => {
     expect(live).toMatch(/data-action="submit-assign"[^>]*disabled/)
     expect(live).not.toContain('id="recorded-operator"')
     expect(live).not.toContain('name="recorded-operator"')
+    const three = assignDialogHtml({
+      operators: roster, roster, actorId: 'op-1', selectedAccountId: 'qe-a', assignmentReason: 'capacity',
+    })
+    expect(three).toMatch(/data-action="submit-assign"[^>]*disabled/)
+    const blank = assignDialogHtml({
+      operators: roster,
+      roster,
+      actorId: 'op-1',
+      selectedAccountId: 'qe-a',
+      assignmentReason: 'capacity',
+      assignmentNote: '   ',
+    })
+    expect(blank).toMatch(/data-action="submit-assign"[^>]*disabled/)
+    const ready = assignDialogHtml({
+      operators: roster,
+      roster,
+      actorId: 'op-1',
+      selectedAccountId: 'qe-a',
+      assignmentReason: 'capacity',
+      assignmentNote: 'handoff',
+    })
+    expect(ready).not.toMatch(/data-action="submit-assign"[^>]*disabled/)
   })
 
   it('renders the assignment reason on completed provenance', () => {

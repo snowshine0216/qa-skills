@@ -88,6 +88,11 @@ export const actionCopy = (row) => {
 export const assignmentReasonOf = (value) =>
   OVERRIDE_REASONS.some(([code]) => code === value) ? value : null
 
+export const assignNoteOf = (value) => String(value ?? '').trim() || null
+
+export const canSubmitAssign = ({ actorId, selectedAccountId, assignmentReason, assignmentNote }) =>
+  Boolean(actorId && selectedAccountId && assignmentReason && assignNoteOf(assignmentNote))
+
 export const reasonLabel = (code) =>
   OVERRIDE_REASONS.find(([value]) => value === code)?.[1] ?? code ?? ''
 
@@ -154,8 +159,8 @@ export const assignBody = (row, {
   selectedAccountId, overrideReason, operator, commandId, assignmentReason, assignmentNote,
 }) => {
   const reason = assignmentReasonOf(assignmentReason)
-  if (!operator?.accountId || !selectedAccountId || !reason) return null
-  const note = String(assignmentNote ?? '').trim() || null
+  const note = assignNoteOf(assignmentNote)
+  if (!operator?.accountId || !selectedAccountId || !reason || !note) return null
   const priorCommandId = row.assignmentCommand?.commandId
   const reassign = row.assignmentCommand?.state === 'completed' && Boolean(priorCommandId)
   const shared = {

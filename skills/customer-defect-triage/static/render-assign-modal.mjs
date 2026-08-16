@@ -1,4 +1,4 @@
-import { assignmentReasonCopy, OVERRIDE_REASONS } from './state.mjs'
+import { assignmentReasonCopy, canSubmitAssign, OVERRIDE_REASONS } from './state.mjs'
 import { escape, optionHtml } from './render-shell.mjs'
 
 const actorOptions = (operators, roster) => (operators?.length ? operators : roster ?? [])
@@ -18,7 +18,7 @@ export const assignDialogHtml = ({
   assignmentNote = '',
 } = {}) => {
   const actors = actorOptions(operators, roster)
-  const canSubmit = Boolean(actorId && selectedAccountId && assignmentReason)
+  const canSubmit = canSubmitAssign({ actorId, selectedAccountId, assignmentReason, assignmentNote })
   return `<dialog id="assign-dialog" class="status-modal">
     <h2>Assign</h2>
     <form data-assign-form>
@@ -41,7 +41,7 @@ export const assignDialogHtml = ({
         </select>
       </label>
       <label>Note
-        <textarea name="assignment-note" data-field="assign-note" aria-label="Note">${escape(assignmentNote)}</textarea>
+        <textarea name="assignment-note" data-field="assign-note" aria-label="Note" required>${escape(assignmentNote)}</textarea>
       </label>
       <div class="dialog-actions">
         <button type="submit" data-action="submit-assign"${canSubmit ? '' : ' disabled'}>Assign & comment</button>
