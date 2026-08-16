@@ -393,4 +393,54 @@ describe('page assignment and journal state', () => {
     const base = css.match(/dialog\.status-modal\s*\{[^}]*\}/s)?.[0] ?? ''
     expect(base).not.toMatch(/display:\s*flex/)
   })
+
+  it('does not render a recorded-operator masthead control', () => {
+    const shell = renderShell({ view: 'live', operators: roster, operator: null, freshness: 'now' })
+    expect(shell).not.toContain('id="recorded-operator"')
+    expect(shell).not.toContain('name="recorded-operator"')
+    expect(shell).not.toContain('Select a recorded operator to continue')
+  })
+
+  it('renders one QE filter dropdown with All and live roster names', () => {
+    const live = renderLive({
+      triage: {
+        summaries: {}, processingAggregate: {}, roster,
+        rows: [{ issueKey: 'BCDA-1', jiraUrl: 'https://example.test/BCDA-1' }],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all', qe: '' },
+    })
+    expect(live.match(/name="qe"/g)).toHaveLength(1)
+    expect(live).toMatch(/<label>QE\s*<select name="qe" aria-label="QE">/)
+    expect(live).toMatch(/<select name="qe"[^>]*>[\s\S]*<option value=""[^>]*>All<\/option>/)
+    expect(live).toContain('>Ada</option>')
+    expect(live).toContain('>Bo</option>')
+    expect(live).toContain('value="qe-a"')
+    expect(live).toContain('value="qe-b"')
+  })
+
+  it('persists qe in the URL and omits the empty default', () => {
+    expect(parseView('?qe=ACCOUNT')).toMatchObject({ qe: 'ACCOUNT' })
+    expect(toSearch({ qe: 'ACCOUNT', view: 'live' })).toBe('?qe=ACCOUNT')
+    expect(toSearch({ qe: '', view: 'live' })).toBe('')
+    expect(toSearch({ processing: 'all', view: 'live' })).toBe('')
+  })
+
+  it('still renders Unassigned when current assignee is null', () => {
+    const live = renderLive({
+      triage: {
+        summaries: {}, processingAggregate: {}, roster,
+        rows: [{
+          issueKey: 'BCDA-1',
+          jiraUrl: 'https://example.test/BCDA-1',
+          currentAssignee: null,
+        }],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all', qe: '' },
+    })
+    const cell = live.match(/data-field="assignee"[\s\S]*?<\/div>/)?.[0] ?? ''
+    expect(cell).toContain('Unassigned')
+    expect(cell).not.toMatch(/Ada|Bo|yaolli/)
+  })
 })

@@ -1,0 +1,32 @@
+import { escape, optionHtml } from './render-shell.mjs'
+
+const filterOptions = (values, current) => ['', ...values].map((value) =>
+  optionHtml(value, value || 'All', value === current)).join('')
+
+const qeOptions = (roster, current) => [
+  optionHtml('', 'All', !current),
+  ...(roster ?? []).map((item) => optionHtml(item.accountId, item.displayName, item.accountId === current)),
+].join('')
+
+export const renderFilters = (filters = {}, roster = []) => `
+  <form class="filters" aria-label="Live filters">
+    <label>Search <input name="q" type="search" aria-label="Search" value="${escape(filters.q)}"></label>
+    <label>Project <select name="project" aria-label="Project">${filterOptions(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN'], filters.project)}</select></label>
+    <label>Priority <select name="priority" aria-label="Priority">${filterOptions(['Highest', 'High', 'Medium', 'Low'], filters.priority)}</select></label>
+    <label>Status <select name="status" aria-label="Status">${filterOptions(['Open', 'In Progress', 'Assignment reconciliation', 'Recently assigned'], filters.status)}</select></label>
+    <label>Last update <input name="updated" type="date" aria-label="Last update" value="${escape(filters.updated)}"></label>
+    <label>Category
+      <select name="category" aria-label="Category">
+        ${['', 'Escalated', 'Unscheduled · AI proposed', 'Unscheduled · Needs human review', 'Not active triage', 'Moved out of five projects']
+          .map((value) => optionHtml(value, value || 'All', value === (filters.category ?? ''))).join('')}
+      </select>
+    </label>
+    <label>Processing
+      <select name="processing" aria-label="Processing">
+        ${[['all', 'All tickets'], ['live', 'Active triage only'], ['processed', 'Has rostered QE comment'], ['none', 'No rostered QE comment'], ['unseen', 'No user has processed'], ['unresolved', 'Processing evidence incomplete']]
+          .map(([value, label]) => optionHtml(value, label, (filters.processing || 'all') === value)).join('')}
+      </select>
+    </label>
+    <label>QE <select name="qe" aria-label="QE">${qeOptions(roster, filters.qe)}</select></label>
+  </form>
+`

@@ -24,6 +24,7 @@ export const parseView = (search) => {
     processing: params.get('processing') || 'all',
     category: params.get('category') || '',
     date: params.get('date') || '',
+    qe: params.get('qe') || '',
     ...Object.fromEntries(JOURNAL_KEYS.map((key) => [key, params.get(key) || ''])),
   }
 }
@@ -31,7 +32,7 @@ export const parseView = (search) => {
 export const toSearch = (state) => {
   const params = new URLSearchParams()
   if (state.view && state.view !== 'live') params.set('view', state.view)
-  ;['q', 'project', 'priority', 'status', 'updated', 'category', 'date', ...JOURNAL_KEYS].forEach((key) => {
+  ;['q', 'project', 'priority', 'status', 'updated', 'category', 'date', 'qe', ...JOURNAL_KEYS].forEach((key) => {
     if (state[key]) params.set(key, state[key])
   })
   if (state.processing && state.processing !== 'all') params.set('processing', state.processing)

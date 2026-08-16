@@ -4,7 +4,7 @@ import { startFixtureServer } from './fixture-server.mjs'
 import {
   assertColumns, assertKeyboardFocus, assertNewTabLink, assertNoClip, assertSummaries,
   assertVisibleText, finishJourney, openView, prepareCaptureDir, recordOperator,
-  selectOperator, writeAccessibility,
+  writeAccessibility,
 } from './journeys.mjs'
 
 let harness
@@ -31,7 +31,7 @@ test('triage-desktop', async ({ page }) => {
   await openView(page, harness.url)
   await expect(page.getByRole('heading', { name: 'Customer Defect Triage' })).toBeVisible()
   await expect(page.getByText('Live triage', { exact: true })).toBeVisible()
-  await expect(page.locator('#recorded-operator')).toBeVisible()
+  await expect(page.locator('form.filters select[name="qe"]')).toBeVisible()
   await expect(page.locator('[data-layout="desktop"]')).toBeVisible()
   await assertSummaries(page)
   await assertColumns(page)
@@ -95,12 +95,10 @@ test('summary', async ({ page }) => {
 
 test('needs-human-review', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
+  await recordOperator(page)
   await openView(page, harness.url)
   const issue = row(page, 'BCDA-1')
   await expect(issue.getByText('Unscheduled · Needs human review')).toBeVisible()
-  await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeDisabled()
-  await expect(page.getByText('Select a recorded operator to continue').first()).toBeVisible()
-  await selectOperator(page)
   await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeDisabled()
   await issue.locator('[data-field="assignee-select"]').selectOption(PCHEN)
   await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeEnabled()

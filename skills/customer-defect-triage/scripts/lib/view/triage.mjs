@@ -28,7 +28,7 @@ const viewRowsOf = (rows, filters) => {
 export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
   const fetched = Array.isArray(projection?.rows) ? projection.rows : []
   const rows = viewRowsOf(fetched, filters)
-  const visible = sortRows(filterRows(rows, filters)).map((row) =>
+  const visible = sortRows(filterRows(rows, filters), filters).map((row) =>
     buildTriageRow(row, projection?.jiraBaseUrl))
   const stale = fetched.filter(isNoProgressRow)
   const summaries = {
@@ -40,6 +40,7 @@ export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
   }
   const totalCount = rows.length
   const attentionCount = rows.filter((row) => needsAttention(row)).length
+  const qeLens = Boolean(filters.qe)
   return Object.freeze({
     title: TITLE,
     view: isNoProgressView(filters) ? NO_PROGRESS : LIVE_VIEW,
@@ -53,7 +54,7 @@ export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
     filters: Object.freeze({ ...filters }),
     roster: Object.freeze((projection?.roster ?? []).map((item) => Object.freeze({ ...item }))),
     rows: Object.freeze(visible),
-    attentionRows: Object.freeze(visible.filter((row) => row.needsAttention)),
-    otherRows: Object.freeze(visible.filter((row) => !row.needsAttention)),
+    attentionRows: Object.freeze(qeLens ? [] : visible.filter((row) => row.needsAttention)),
+    otherRows: Object.freeze(qeLens ? [] : visible.filter((row) => !row.needsAttention)),
   })
 }

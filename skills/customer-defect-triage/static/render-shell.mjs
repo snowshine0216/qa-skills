@@ -7,7 +7,7 @@ const escape = (value) => String(value ?? '')
 export const optionHtml = (value, label, selected) =>
   `<option value="${escape(value)}"${selected ? ' selected' : ''}>${escape(label)}</option>`
 
-export const renderShell = ({ view, operators, operator, freshness, live }) => `
+export const renderShell = ({ view, freshness, live }) => `
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="masthead">
     <div class="masthead-brand">
@@ -15,18 +15,6 @@ export const renderShell = ({ view, operators, operator, freshness, live }) => `
       <h1>Customer Defect Triage</h1>
       <p class="freshness">Jira freshness ${escape(freshness ?? 'unknown')}</p>
     </div>
-    <label class="operator">
-      <span>Recorded operator</span>
-      <select id="recorded-operator" name="recorded-operator" aria-label="Recorded operator">
-        <option value="">Select operator</option>
-        ${(operators ?? []).map((row) => optionHtml(
-          row.accountId,
-          row.displayName,
-          operator?.accountId === row.accountId,
-        )).join('')}
-      </select>
-      ${operator ? '' : '<p class="hint">Select a recorded operator to continue</p>'}
-    </label>
   </header>
   <nav class="views" aria-label="Triage views">
     <a href="/" data-view-link="live" aria-current="${view === 'live' ? 'page' : 'false'}">Live triage</a>

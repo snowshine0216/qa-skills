@@ -2,13 +2,13 @@
 
 ## Goal
 
-Implement the approved [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md) via [QE-lens / calibrate plan](../superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md). **Next work is Stage 2** (QE filter + remove recorded-operator masthead). Stage 1 Latest Status modal is implemented and Close-dismiss is verified.
+Implement the approved [Customer Defect Triage Page Design](../superpowers/specs/2026-08-09-customer-defect-triage-page-design.md) via [QE-lens / calibrate plan](../superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md). **Next work is Stage 3** (Assign identity modal). Stage 2 QE filter + masthead removal is implemented and eyeball-verified.
 
 ## Acceleration directive — start here in every session
 
-**Implement Stage 2** of [docs/superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md](../superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md). Parent stays orchestrator; spawn `implementer` for the code. TDD. Do not start Stage 3 until Stage 2 A1/E1 can be shown (prefer landing 2 and 3 in the same session once 2 is green — Assign breaks after masthead removal). Do not auto-assign. Do not send Teams. Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`).
+**Implement Stage 3** of [docs/superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md](../superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md). Parent stays orchestrator; spawn `implementer` for the code. TDD. Assign is broken on the live page without the masthead unless `localStorage` still has a recorded operator — Stage 3 replaces that with a per-click modal. Do not auto-assign. Do not send Teams. Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`).
 
-Commit the staged Stage 1 tree **before** writing Stage 2, or keep Stage 1 as one commit and Stage 2 as the next. Fast-forward only; never squash.
+Keep Stage 2 as its own commit; Stage 3 is the next slice. Fast-forward only; never squash.
 
 ## Locked user rules — do not re-litigate
 
@@ -21,7 +21,7 @@ Commit the staged Stage 1 tree **before** writing Stage 2, or keep Stage 1 as on
 | Current assignee **column** | **No change.** Show Jira as-is (null stays null / Unassigned). No QE overlay |
 | QE filter | **One** dropdown (`All` + live roster). Inclusion is **OR**: proposed QE **or** exact Jira Current assignee **or** rostered QE commenter. Sort: proposed → current-assignee → comment-only → updated → priority |
 | “Current assignee” in that filter | Not a dropdown. Read-only match on the existing column’s `accountId` |
-| Recorded operator masthead | **Remove in Stage 2.** Assign identity is a per-click modal (Stage 3) |
+| Recorded operator masthead | **Removed in Stage 2.** Assign identity is a per-click modal (Stage 3) |
 | No Teams / no auto-assign | Still in force |
 | Ranker (Stage 4) | Meeting Note ownership + CSS→QE + history. Score &lt; 0.60 → `lizhu` + reason. Still no `accepted` without 0.90 and 0.85 |
 | `nwang` | Live roster only (`5c044c2fd8fae3561c1966c0`). Do **not** rewrite the sealed 12-name Stage 4 universe |
@@ -31,23 +31,23 @@ Commit the staged Stage 1 tree **before** writing Stage 2, or keep Stage 1 as on
 - Plan: `docs/superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md`
 - Dashboard-fix plan: implemented (six-card strip + attention + stale tab)
 - Campaign Stage 6 closed (PR #717). Stage 7 shadow/canary approved.
-- QE-lens **Stage 1 — Latest Status modal**: implemented. A1 14/14. E1 captured. Close dismiss verified. **Not committed. No stage PR. No `stage-done`.**
-- Next: **Stage 2 — QE lens filter and masthead removal**
-  - Milestone (verbatim): “The corner recorded-operator control is gone. The filter row has one **QE** dropdown (`All` + live roster names). Picking a person shows every row that matches **at least one** of: proposed QE is that person, **or** Jira Current assignee is that person, **or** that person left a rostered QE comment. Those matches sort proposed → current-assignee → comment-only → updated → priority.”
-- After that: Stage 3 Assign identity modal → Stage 4 live `nwang` + ownership ranker on :4319
+- QE-lens **Stage 1 — Latest Status modal**: committed as `9247975f`. A1 + E1 done. No stage PR. No `stage-done`.
+- QE-lens **Stage 2 — QE lens filter and masthead removal**: implemented. A1 47/47. E1 captured. **No stage PR. No `stage-done`.**
+- Next: **Stage 3 — Assign identity modal, reason, audit**
+  - Milestone (verbatim): “Assign opens a modal (Acting as, Assign to, required reason + optional note). The row shows a concise reason. The command and an append-only outcomes journal both record actor, target, reason, proposal (if any), and time. Escalated still cannot assign.”
+- After that: Stage 4 live `nwang` + ownership ranker on :4319
 - Integration: `codex/customer-defect-triage` (worktree `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills` on `codex/customer-defect-triage-s7-surface`)
 
 ## Branch + PR
 
-- Branch: `codex/customer-defect-triage-s7-surface` at **`65e091ff`** plus **staged uncommitted Stage 1**.
-- Staged (not committed): Latest Status modal + Close-dismiss fix + E1 evidence + this handoff.
+- Branch: `codex/customer-defect-triage-s7-surface` at **`9247975f`** plus **this Stage 2 commit**.
 - Integration: `origin/codex/customer-defect-triage` last fast-forwarded to `ebfc1585`. Fast-forward only; never squash.
 - QE-lens implementation PR: **none yet**.
 - Sealed skeleton: `11d7a013`. Do not amend.
 
 ## Environment & ports
 
-- Page: http://127.0.0.1:4319/ — T15 projection `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json`. Serve PID **12595**. Restart after `scripts/lib/**/*.mjs` or `static/**` edits. Static must not import `scripts/`.
+- Page: http://127.0.0.1:4319/ — T15 projection `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json`. Serve PID **15280**. Restart after `scripts/lib/**/*.mjs` or `static/**` edits. Static must not import `scripts/`.
 - Restart serve (from worktree root):
 
 ```bash
@@ -67,7 +67,8 @@ server.listen(4319, "0.0.0.0", () => process.stdout.write("up " + process.pid + 
 - T15 run: `runs/run-2026-08-15T15/`
 - Run lease **released**
 - Meeting Note (ranker tables): https://microstrategy.atlassian.net/wiki/spaces/CQT/pages/4877648545/Meeting+Note
-- A1 command: `npx vitest run skills/customer-defect-triage/scripts/test/view/page-state.test.mjs` (14 passed after Close fix)
+- Stage 2 A1: `npx vitest run skills/customer-defect-triage/scripts/test/view/triage.test.mjs skills/customer-defect-triage/scripts/test/view/page-state.test.mjs` → **47/47**
+- Stage 3 A1: `npx vitest run skills/customer-defect-triage/scripts/test/assignment/command.test.mjs skills/customer-defect-triage/scripts/test/view/page-state.test.mjs`
 
 ## Name / domain map (for Stage 4; do not invent)
 
@@ -93,7 +94,15 @@ Unmapped CSS (Jing Sun, Jian Li, Junjuan Qian, Sergio, Yixin Yang, Mingkang Fan,
 
 Vibe-ranked 17 keys, all `human_review_required` / `below_threshold`. Completeness incomplete, `notified: false`. Cards: All 25 / Escalated 4 / Needs AI or human schedule 5 / AI proposed **0** / Needs Human review **0** / No progress 28. AI proposed card stays 0 because Stage 3 counts `inTriage` only — **out of scope** to change that in this plan.
 
-Eyeball Latest Status: `BCDA-10857` has text (True Origin Forward Booking Trend); `BCFR-5960` does not (`latestStatus: null`). Today no Live row is assigned to Yaoli’s Jira account — Stage 2 Yaoli filter will match proposed-to-Yaoli **or** commented-by-Yaoli.
+Eyeball Latest Status: `BCDA-10857` has text (True Origin Forward Booking Trend); `BCFR-5960` does not (`latestStatus: null`).
+
+QE filter on T15 (live roster `accountId` values, labels are display names):
+
+- Live `qe=yaolli`: **0 rows**. No live row is proposed-to or assigned-to Yaoli. The two Yaoli roster comments (`BCFR-4734`, `BCIN-9182`) are stale-only and appear on **No progress ≥14 days**, not Live.
+- Live `qe=xuyin`: 6 proposed first (`BCVE-9909`, `BCFR-5851`, `BCDA-9931`, `BCDA-10775`, `BCED-6647`, `BCIN-8640`) then comment-only `BCIN-9114`.
+- Current assignee column still shows CSS names (Xiaoning / Mengyuan / Irene). CSS→QE is not a filter remapping.
+
+Stage 3 E1 target on T15: `BCFR-5960` is in the attention section and Assign-capable once identity exists; most other live rows are `not_active_triage` and stay Assign-off.
 
 ## Done (with evidence)
 
@@ -101,21 +110,30 @@ Eyeball Latest Status: `BCDA-10857` has text (True Origin Forward Booking Trend)
 - [x] T15 `--proposal-needed` stop/resume. No Teams, no Assign.
 - [x] Below-gate copy `No proposal · {qe} · {pct}% < 90% gate` (`9a0782bb`).
 - [x] Grill + plan written and revised (OR filter; Current assignee column untouched).
-- [x] **Stage 1 Latest Status modal** — link only when text exists; page `<dialog>` shows the text; empty slot has no link and no `—`.
-  - A1: `npx vitest run skills/customer-defect-triage/scripts/test/view/page-state.test.mjs` → **14/14**.
+- [x] **Stage 1 Latest Status modal** — `9247975f`.
+  - A1 was 14/14 at land; page-state is now 18/18 after Stage 2 tests.
   - E1: `docs/handoffs/evidence/s7/qe-lens/E1-latest-status.png` (`BCDA-10857` modal open).
   - Empty: `docs/handoffs/evidence/s7/qe-lens/E1-empty-status.png` (`BCFR-5960`).
   - Mobile: `docs/handoffs/evidence/s7/qe-lens/E1-mobile.png`.
-  - Close dismiss: `docs/handoffs/evidence/s7/qe-lens/E1-close-dismissed.png` (browser: `open: false`, `display: none`).
-- [x] Close-button bug fixed (flex only on `[open]`; `:not([open]) { display: none }`; `data-action="close-latest-status"`).
+  - Close dismiss: `docs/handoffs/evidence/s7/qe-lens/E1-close-dismissed.png`.
+- [x] **Stage 2 QE filter + masthead removal**
+  - A1: `npx vitest run skills/customer-defect-triage/scripts/test/view/triage.test.mjs skills/customer-defect-triage/scripts/test/view/page-state.test.mjs` → **47/47** (29 + 18).
+  - Masthead `#recorded-operator` gone. One filter `select[name="qe"]` with All + 12 live roster names.
+  - E1 Yaoli live (empty, as T15 data): `docs/handoffs/evidence/s7/qe-lens/E2-qe-filter.png`.
+  - xuyin live (proposed above comment-only): `docs/handoffs/evidence/s7/qe-lens/E2-qe-filter-xuyin.png`.
+  - Yaoli no-progress (comment-only `BCIN-9182`, `BCFR-4734`): `docs/handoffs/evidence/s7/qe-lens/E2-yaolli-no-progress.png`.
+  - Mobile: `docs/handoffs/evidence/s7/qe-lens/E2-qe-filter-mobile.png`.
+  - All restores 25 live rows + attention/other sections. Latest Status still opens on `BCDA-10857`. Summary and journal still render; journal keeps its own operator filter.
+  - Filter value is roster `accountId`; label is `displayName`. Rule (1) matches source `proposedQePOC` even when `proposalCopy` nulls it (`human_review_required`).
+  - When `qe` is set, `attentionRows`/`otherRows` are empty so the board is one list sorted proposed → assignee → comment-only.
+  - `OPERATOR_KEY` localStorage hydrate kept for Stage 3 last-used. `#recorded-operator` change handler removed.
+  - Browser journeys: keyboard focus is `form.filters select[name="qe"]`; `needs-human-review` uses `recordOperator` init-script.
 
 ## Remaining (ordered)
 
-- [ ] **Commit staged Stage 1** (modal + Close fix + evidence + this handoff). Do not include Stage 2 in that commit.
-- [ ] **Stage 2** Remove `#recorded-operator` from `static/render-shell.mjs`. Add one **QE** filter (`All` + live roster) with OR inclusion + sort. **Do not change** the Current assignee column. Update `scripts/lib/view/query.mjs` / `constants.mjs`, `static/state.mjs`, `static/render-live.mjs`, page-state + triage + query tests, and browser journeys that focus `#recorded-operator`.
-  - A1: `npx vitest run skills/customer-defect-triage/scripts/test/view/triage.test.mjs skills/customer-defect-triage/scripts/test/view/page-state.test.mjs`
-  - E1: `docs/handoffs/evidence/s7/qe-lens/E2-qe-filter.png` — pick `yaolli` then `All`.
-- [ ] **Stage 3** Assign modal (Acting as / Assign to / required reason + optional note). Persist on command + append-only outcomes journal. Escalated still blocked. Land soon after Stage 2 — Assign is broken once the masthead is gone.
+- [ ] **Stage 3** Assign modal (Acting as / Assign to / required reason + optional note). Persist on command + append-only outcomes journal. Escalated still blocked. Land now — Assign on :4319 is disabled without the masthead unless localStorage already has an operator.
+  - A1: `npx vitest run skills/customer-defect-triage/scripts/test/assignment/command.test.mjs skills/customer-defect-triage/scripts/test/view/page-state.test.mjs`
+  - E1: `docs/handoffs/evidence/s7/qe-lens/E3-assign-modal.png` — `BCFR-5960` (Assign on).
 - [ ] **Stage 4** Live roster + `nwang`. Deterministic ownership ranker. Rebuild hour projection onto :4319. Sealed 12-name universe unchanged.
 - [ ] Fast-forward integration when a stage is ready (never squash). QE-lens PR: none yet.
 - [ ] Rollback / Jenkins / Stage 7 write-gate / Feishu rotation — only if asked.
@@ -125,15 +143,18 @@ Eyeball Latest Status: `BCDA-10857` has text (True Origin Forward Booking Trend)
 - T15 ranking was an uncalibrated LLM pass. Stage 4 of this plan **replaces** those scores.
 - Operations resume still stamps one ledger disposition for every fingerprint. Per-ticket ranking lives on `result.json` + the hour projection.
 - `nwang` is live-roster only so Stage 4 historical gates stay on 12 names.
-- Stage 1 extracted `static/render-latest-status.mjs` so `render-live.mjs` stays ≤200 lines (199).
+- Stage 1 extracted `static/render-latest-status.mjs` so `render-live.mjs` stays ≤200 lines.
 - Stage 1 modal CSS added `max-height: calc(100vh - 2rem)` + body scroll after mobile E1 clipped the title on a 2154-character Latest Status.
 - Close did not dismiss: unconditional `dialog.status-modal { display: flex }` overrode UA `display: none`. Flex is now only on `[open]`.
+- Stage 2 extracted `static/render-filters.mjs` so `render-live.mjs` stays 179 lines.
+- Plan E1 said pick `yaolli` on Live. T15 Live has no Yaoli proposed/assignee matches; Yaoli comment-only tickets are stale-only. Official E2 is the empty Live Yaoli list; xuyin + no-progress Yaoli are the sort / comment-only proof.
+- Playwright chromium `triage-medium` / `triage-mobile` still fail on a pre-existing `getByText('BCDA-1')` strict-mode collision (issue-key + key-trail). Not a Stage 2 regression; do not “fix” by changing the Current assignee / key-trail renderers unless asked.
 
 ## Awaiting human confirmation
 
 - Ning Wang account `5c044c2fd8fae3561c1966c0` — change if wrong before Stage 4 live-roster approval.
 - Unmapped CSS owners — optional; until named they go to `lizhu`.
-- Stage 1 E1: exercised in-session (open + Close). Formal `stage-done` not run. Proceed to Stage 2.
+- Stage 1 E1 and Stage 2 E1: exercised in-session. Formal `stage-done` not run. Proceed to Stage 3.
 
 ## Gotchas & landmines
 
@@ -143,17 +164,17 @@ Eyeball Latest Status: `BCDA-10857` has text (True Origin Forward Booking Trend)
 - Do not overwrite `promoted.json` / sealed shadow/canary (`11d7a013`).
 - Do not change Current assignee column renderer. CSS→QE is ranker-only (Stage 4), not a column overlay and not filter rule (2).
 - Completeness-green can notify; keep hours incomplete or skip outbox.
-- Browser journeys still look for `#recorded-operator` — Stage 2 **must** update `scripts/test/browser/customer-defect-triage.spec.mjs` and `scripts/test/browser/journeys.mjs`.
-- Assign today requires recorded operator; after Stage 2 that path is broken until Stage 3 lands.
-- Stage 1 is staged on `65e091ff`. Commit it first so Stage 2 is a separate slice.
-- Serve processes die after the 10h wrapper cap; restart with the snippet above.
+- Stage 6 command already has `recordedOperator` — Stage 3 keeps the field, changes only how it is collected (modal + last-used localStorage).
+- `assignControls` still disables Assign when `!operator`. Until Stage 3, live Assign stays off unless `customer-defect-triage.recorded-operator.v1` is set.
+- Journal `operator` query key is the command-actor filter, not the removed masthead and not the QE lens (`qe`).
+- Serve processes die after the 10h wrapper cap; restart with the snippet above. Current PID **15280**.
+- `render-live.mjs` is 179 lines; Stage 3 modal HTML should be a new extract (do not push it back over 200).
 
 ## Next command to run
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-# 1) Commit the already-staged Stage 1 (modal + Close + evidence + handoff).
-# 2) Read docs/superpowers/plans/2026-08-15-customer-defect-triage-qe-lens-calibrate.md Stage 2.
-# 3) Implement Stage 2 only (QE filter + remove #recorded-operator). TDD. Spawn implementer.
-# Page: http://127.0.0.1:4319/  (T15 projection, serve PID 12595)
+# Implement Stage 3 only (Assign identity modal + reason + outcomes journal). TDD. Spawn implementer.
+# Page: http://127.0.0.1:4319/  (T15 projection, serve PID 15280)
+# E1 target: BCFR-5960
 ```

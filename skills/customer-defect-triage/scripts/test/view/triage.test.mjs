@@ -425,4 +425,81 @@ describe('buildTriageViewModel', () => {
     expect(empty.attentionRows).toEqual([])
     expect(empty.otherRows).toEqual([])
   })
+
+  it('parses qe from triage query params', () => {
+    expect(parseTriageQuery(new URLSearchParams(`qe=${YAOLLI}`)).qe).toBe(YAOLLI)
+  })
+
+  it('keeps comment-only QE matches and drops non-matches when qe is set', () => {
+    const commentOnly = sourceRow({
+      issueKey: 'BCDA-70',
+      proposedQePOC: null,
+      currentAssignee: null,
+      processedBy: [processor(YAOLLI)],
+    })
+    const other = sourceRow({
+      issueKey: 'BCDA-71',
+      proposedQePOC: { accountId: XUYIN, displayName: 'xuyin' },
+      currentAssignee: { accountId: XUYIN, displayName: 'xuyin' },
+      processedBy: [processor(XUYIN)],
+    })
+    expect(model([commentOnly, other], { qe: YAOLLI }).rows.map((row) => row.issueKey))
+      .toEqual(['BCDA-70'])
+  })
+
+  it('matches source proposedQePOC even when disposition is human_review_required', () => {
+    const view = model([sourceRow({
+      issueKey: 'BCDA-72',
+      disposition: 'human_review_required',
+      proposedQePOC: { accountId: YAOLLI, displayName: 'yaolli' },
+    })], { qe: YAOLLI })
+    expect(view.rows.map((row) => row.issueKey)).toEqual(['BCDA-72'])
+    expect(view.rows[0].proposal.proposedQePOC).toBeNull()
+  })
+
+  it('does not treat a CSS-named current assignee as the selected QE', () => {
+    const view = model([sourceRow({
+      issueKey: 'BCDA-73',
+      currentAssignee: { accountId: 'person-xiaoning', displayName: 'Xiaoning Cui' },
+    })], { qe: YAOLLI })
+    expect(view.rows).toEqual([])
+  })
+
+  it('sorts QE matches proposed then current-assignee then comment-only', () => {
+    const commentOnly = sourceRow({
+      issueKey: 'BCDA-80',
+      updatedAt: '2026-08-14T00:00:00.000Z',
+      processedBy: [processor(YAOLLI)],
+    })
+    const assigned = sourceRow({
+      issueKey: 'BCDA-81',
+      updatedAt: '2026-08-13T00:00:00.000Z',
+      currentAssignee: { accountId: YAOLLI, displayName: 'yaolli' },
+    })
+    const proposed = sourceRow({
+      issueKey: 'BCDA-82',
+      updatedAt: '2026-08-12T00:00:00.000Z',
+      proposedQePOC: { accountId: YAOLLI, displayName: 'yaolli' },
+    })
+    expect(model([commentOnly, assigned, proposed], { qe: YAOLLI }).rows.map((row) => row.issueKey))
+      .toEqual(['BCDA-82', 'BCDA-81', 'BCDA-80'])
+  })
+
+  it('does not split attention sections when qe is set', () => {
+    const commentAttention = botOnlyRow({
+      issueKey: 'BCFR-7000',
+      updatedAt: '2026-08-14T00:00:00.000Z',
+      needsAttention: true,
+      processedBy: [processor(YAOLLI)],
+    })
+    const proposed = sourceRow({
+      issueKey: 'BCDA-83',
+      updatedAt: '2026-08-10T00:00:00.000Z',
+      proposedQePOC: { accountId: YAOLLI, displayName: 'yaolli' },
+    })
+    const view = model([commentAttention, proposed], { qe: YAOLLI })
+    expect(view.attentionRows).toEqual([])
+    expect(view.otherRows).toEqual([])
+    expect(view.rows.map((row) => row.issueKey)).toEqual(['BCDA-83', 'BCFR-7000'])
+  })
 })

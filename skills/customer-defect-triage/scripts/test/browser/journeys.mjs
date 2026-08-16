@@ -30,10 +30,6 @@ export const recordOperator = async (page, accountId = XUYIN) => {
   }, { id: accountId, version: OPERATOR_VERSION })
 }
 
-export const selectOperator = async (page, accountId = XUYIN) => {
-  await page.locator('#recorded-operator').selectOption(accountId)
-}
-
 export const openView = async (page, url, path = '/') => {
   await page.goto(new URL(path, url).href, { waitUntil: 'domcontentloaded' })
 }
@@ -90,9 +86,10 @@ export const assertSummaries = async (page) => {
 }
 
 export const assertKeyboardFocus = async (page) => {
-  await page.locator('#recorded-operator').focus()
-  await expect(page.locator('#recorded-operator')).toBeFocused()
-  const outline = await page.locator('#recorded-operator').evaluate((node) => {
+  const qe = page.locator('form.filters select[name="qe"]')
+  await qe.focus()
+  await expect(qe).toBeFocused()
+  const outline = await qe.evaluate((node) => {
     const style = getComputedStyle(node)
     return `${style.outlineStyle} ${style.outlineWidth} ${style.boxShadow}`
   })

@@ -153,17 +153,6 @@ const onClick = (event) => {
 }
 
 const onChange = (event) => {
-  if (event.target.id === 'recorded-operator') {
-    const accountId = event.target.value
-    const next = accountId
-      ? { accountId, operatorDirectoryVersion: state.operators.version }
-      : null
-    writeOperator(next)
-    state.operator = resolveOperator(next, state.operators)
-    announce(state.operator ? `Recording this action as ${state.operator.displayName}` : 'Recorded operator cleared')
-    paint()
-    return
-  }
   const issue = event.target.closest('[data-issue]')
   if (issue && event.target.matches('[data-field="assignee-select"]')) {
     setDraft(issue.dataset.issue, { selectedAccountId: event.target.value, overrideReason: null })

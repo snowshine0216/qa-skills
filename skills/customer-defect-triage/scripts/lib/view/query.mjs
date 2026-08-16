@@ -5,7 +5,7 @@ import {
 } from './constants.mjs'
 import { categoryOf, isLiveRow, recentStateOf } from './assignment.mjs'
 import { latestCommentOf } from './comment.mjs'
-import { processingKind } from './processed.mjs'
+import { processingKind, processorsOf } from './processed.mjs'
 
 const PRIORITY_RANK = Object.freeze({
   highest: 5, blocker: 5, high: 4, critical: 4, medium: 3, major: 3,
@@ -20,11 +20,27 @@ export const projectKey = (row) => named(row?.project)
 
 const updatedAt = (row) => row?.updatedAt ?? row?.lastUpdate?.at ?? row?.lastMeaningfulProgressAt ?? ''
 
-export const sortRows = (rows) => [...rows].toSorted((left, right) =>
+const qeMatchRank = (row, qe) => {
+  if (row?.proposedQePOC?.accountId === qe) return 3
+  if (row?.currentAssignee?.accountId === qe) return 2
+  if (processorsOf(row).some((item) => item.accountId === qe)) return 1
+  return 0
+}
+
+const compareDefault = (left, right) =>
   Number(needsAttention(right)) - Number(needsAttention(left))
   || String(updatedAt(right)).localeCompare(String(updatedAt(left)))
   || priorityRank(right) - priorityRank(left)
-  || String(left.issueKey ?? '').localeCompare(String(right.issueKey ?? '')))
+  || String(left.issueKey ?? '').localeCompare(String(right.issueKey ?? ''))
+
+const compareQe = (left, right, qe) =>
+  qeMatchRank(right, qe) - qeMatchRank(left, qe)
+  || String(updatedAt(right)).localeCompare(String(updatedAt(left)))
+  || priorityRank(right) - priorityRank(left)
+  || String(left.issueKey ?? '').localeCompare(String(right.issueKey ?? ''))
+
+export const sortRows = (rows, filters = {}) => [...rows].toSorted((left, right) =>
+  filters.qe ? compareQe(left, right, filters.qe) : compareDefault(left, right))
 
 const haystack = (row) => [
   row.issueKey, row.company, row.summary,
@@ -52,6 +68,8 @@ const matchesStatus = (row, status) => {
   return name === status || recent === status || (status === 'Recently assigned' && String(recent ?? '').includes('Recently human'))
 }
 
+const matchesQe = (row, qe) => !qe || qeMatchRank(row, qe) > 0
+
 export const filterRows = (rows, filters = {}) => (rows ?? []).filter((row) =>
   processingScope(row, filters.processing)
   && matchesQuery(row, filters.q)
@@ -59,7 +77,8 @@ export const filterRows = (rows, filters = {}) => (rows ?? []).filter((row) =>
   && (!filters.priority || named(row.priority) === filters.priority)
   && matchesStatus(row, filters.status)
   && (!filters.category || categoryOf(row) === filters.category)
-  && (!filters.updated || String(row.updatedAt ?? '').startsWith(filters.updated)))
+  && (!filters.updated || String(row.updatedAt ?? '').startsWith(filters.updated))
+  && matchesQe(row, filters.qe))
 
 export const parseTriageQuery = (params) => Object.freeze({
   q: params.get('q') || undefined,
@@ -70,4 +89,5 @@ export const parseTriageQuery = (params) => Object.freeze({
   category: params.get('category') || undefined,
   processing: params.get('processing') || PROCESSING_ALL,
   view: params.get('view') || undefined,
+  qe: params.get('qe') || undefined,
 })
