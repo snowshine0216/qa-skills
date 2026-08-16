@@ -6,7 +6,7 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 ## Acceleration directive — start here in every session
 
-**Do not implement the new enhancements yet.** Continue grill if unanswered, then write a plan (`~/.agents/templates/plan-template.md`), get approval, then implement. Parent stays orchestrator; spawn `implementer` for code. TDD. No Teams. No auto-assign. Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`). `nwang` is live-roster only (`5c044c2fd8fae3561c1966c0`).
+**Grill is closed.** Next: write a plan (`~/.agents/templates/plan-template.md`), get approval, then implement. Do not start code in the same breath as the plan. Parent stays orchestrator; spawn `implementer` for code. TDD. No Teams. No auto-assign. Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`). `nwang` is live-roster only (`5c044c2fd8fae3561c1966c0`).
 
 Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward only; never squash.
 
@@ -24,7 +24,7 @@ Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward o
 | Recorded operator masthead | **Removed.** Assign identity is a per-click modal (Acting as / Assign to / required reason + **required comment**) |
 | Assign modal **comment** | **Required (landed).** Empty and whitespace-only are invalid. **Assign & comment** is enabled only after a non-blank comment (plus Acting as, Assign to, and reason) |
 | No Teams / no auto-assign | Still in force |
-| Ranker (Stage 4, landed; **to be tightened**) | Meeting Note ownership + CSS→QE + domain. **Both CSS map and domain must hit the same QE** (round 3 still confirms conflict). If CSS map **or** domain is missing → `lizhu`. Unmapped CSS → `lizhu`. Still no `accepted` without 0.90 and 0.85 |
+| Ranker (Stage 4, landed; **to be tightened**) | **Both** CSS map and domain must hit the **same** QE. CSS-only, domain-only, or CSS vs different domain → `lizhu`. Unmapped CSS → `lizhu`. `nwang` is never AI-proposed (no CSS map). Still no `accepted` without 0.90 and 0.85 |
 | AI proposal **why** (settled, not built) | Always a 1–2 sentence why in the **current** AI proposal cell, above or below 90%. Name the CSS assignee and the domain. No new column. Modal UI unchanged |
 | Live Assign (settled, not built) | Modal click: Jira `setAssignee` + one comment. Comment **mentions assignee and actor**. Template: `{@assignee}: the ticket is assigned to you by {@actor}. Reason: {modal reason}; {modal note}`. Then the existing audit marker. Do **not** change the Assign modal chrome |
 | `nwang` | Live roster only (`5c044c2fd8fae3561c1966c0`). Do **not** rewrite the sealed 12-name Stage 4 universe. Not added to `operator-directory.json` (Stage 6 still requires the approved twelve). Acting-as stays 12; QE filter + Assign-to use `projection.roster` (13) |
@@ -40,7 +40,7 @@ Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward o
 - QE-lens **Stage 4 — Live roster + `nwang` + ownership ranker**: `a7c672f2`. A1 18/18. A2 6/6. E1 captured. Sealed 12-name universe unchanged. No stage PR. No `stage-done`.
   - Milestone (verbatim): “Live ranking uses the Meeting Note tables (not T15 vibe scores). `nwang` is selectable on the live roster. Scores &lt; 0.60 propose `lizhu` with `below_60_unmapped`. :4319 shows the new copy. Stage 4 sealed 12-person universe and `promoted.json` are unchanged.”
 - **Assign live-wire + required comment** (user-ordered 2026-08-16): `0ffebe5b`. Local in-memory adapter (no Jira). Modal comment required. Proven with POST + modal submit on `BCFR-5960`.
-- Next: **2026-08-16 enhancements** — live Jira assign + AI proposal **why** on the board. Grill round 1 settled 2026-08-16; round 2 still open. Plan not written. Do not implement until grill + plan are approved.
+- Next: **2026-08-16 enhancements**. **Grill is closed** (rounds 1–3 settled). Next session writes the plan, gets approval, then implements. Do not implement without that plan.
 - Integration: `codex/customer-defect-triage` (worktree `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills` on `codex/customer-defect-triage-s7-surface`)
 
 ## Branch + PR
@@ -155,8 +155,8 @@ Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 
 ## Remaining (ordered)
 
-- [ ] **Finish grill round 3** (CSS vs domain conflict; exact why sentence; `nwang` never proposed). Rounds 1–2 settled below. Do not skip to code.
-- [ ] **Write a plan** after grill consensus (`~/.agents/templates/plan-template.md`). Locked sequence after approval:
+- [x] **Grill closed 2026-08-16** (rounds 1–3). Consensus is in Locked user rules + below.
+- [ ] **Write a plan** (`~/.agents/templates/plan-template.md`). Locked sequence after approval:
   1. Tighten ranker (CSS **and** domain, else `lizhu`) and show 1–2 sentence why in the current AI cell.
   2. Live Jira Assign: `setAssignee` + one comment that @mentions assignee and actor using the settled template + modal reason/note + audit marker. First live ticket `BCFR-5960`. Modal UI unchanged.
 - [ ] **Implement** only after the plan is approved. Parent orchestrator; `implementer` per stage; TDD.
@@ -207,7 +207,24 @@ So Xiaoning → `yaolli` at 82% shows **no why** (no `css_mapped`, no “Xiaonin
 
 Page design still says only `accepted` has a non-null view `proposedQePOC`; below-gate copy may show the suggested name. That is why comparison after Assign can say `Human selected · No AI proposal` even when the column shows `No proposal · yaolli · 82% < 90% gate`. Fold a fix for that into the same plan if the grill wants the reason visible after assign.
 
-**Settled (Q4 + Q9):** stay in the current AI proposal cell. Every ranked row gets a **1–2 sentence why**, above or below 90%. Judgement must use **CSS map and domain together**. If either is missing → propose `lizhu` and say so. Copy shape (pending round 3 polish): “Current assignee is Xiaoning, so proposed to yaolli. Domain falls into selector/RWD.” Escalated / already-processed keep today’s policy copy (Q10 agreed). Do not change the Current assignee column. **Consequence:** `nwang` has no CSS map, so the ranker will not propose `nwang` unless round 3 says otherwise. CSS vs a *different* domain QE (Mengyuan + panel stack → yaolli vs yatong) is still open.
+**Settled why + ranker (Q4, Q9, Q11–Q13):**
+
+- Same AI proposal cell. Always 1–2 sentences, above or below 90%.
+- Propose a non-`lizhu` QE only when **CSS map and domain name that same QE**.
+- CSS vs different domain QE → `lizhu`.
+- `nwang` is never AI-proposed (no CSS map). Still on filter / Assign-to.
+- Escalated / processed: keep today’s policy copy.
+- Current assignee column unchanged.
+
+Why sentences (verbatim):
+
+| Case | Copy |
+|---|---|
+| Both hit same QE | `Current assignee is Xiaoning, so proposed to yaolli. Domain falls into selector/RWD.` |
+| CSS only | `Current assignee is Xiaoning (yaolli), but no matching domain; fallback lizhu.` |
+| Domain only | `Domain falls into export (yihu), but no CSS map; fallback lizhu.` |
+| Unmapped CSS | `Current assignee is Jing Sun (unmapped CSS); fallback lizhu.` |
+| CSS vs other domain | `Current assignee is Mengyuan (yaolli), but domain falls into panel stack (yatong); fallback lizhu.` |
 
 ## Deviations
 
@@ -241,10 +258,11 @@ Page design still says only `accepted` has a non-null view `proposedQePOC`; belo
   8. Comment template (modal UI unchanged): `{@assignee}: the ticket is assigned to you by {@actor}. Reason: {modal reason}; {modal note}` + audit marker.
   9. Why copy is 1–2 sentences (CSS assignee → QE **and** domain). Ranker must use **both**; missing CSS or missing domain → `lizhu`.
   10. Escalated / processed: **keep existing policy copy**.
-- **Grill round 3 — answer before planning:**
-  1. CSS maps to QE A, domain maps to QE B (Mengyuan + panel stack): `lizhu`, or A, or B?
-  2. Exact why sentences for: both-hit / CSS-only→lizhu / domain-only→lizhu / unmapped CSS.
-  3. `nwang` has no CSS map → never AI-proposed. OK?
+- **Grill round 3 — settled 2026-08-16 (user: agree):**
+  11. CSS vs different domain QE → **`lizhu`**.
+  12. Why sentences: the four recommended, plus the conflict sentence above.
+  13. `nwang` never AI-proposed: **OK**. Humans can still assign to `nwang`.
+- **Grill closed.** Next session writes the plan. Do not implement in the same turn as the plan without approval.
 
 ## Gotchas & landmines
 
@@ -268,10 +286,11 @@ Page design still says only `accepted` has a non-null view `proposedQePOC`; belo
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-# NEW SESSION: grill → plan → implement the 2026-08-16 enhancements.
-# 1. If grill round 3 is unanswered, ask it (handoff § Awaiting). Do not implement.
-# 2. After consensus, write a plan with ~/.agents/templates/plan-template.md and get approval.
-# 3. Then implement: Stage A CSS+domain ranker + why sentences; Stage B live Jira assign + mentions.
+# NEW SESSION: grill is CLOSED. Write the plan, get approval, then implement.
+# Plan: ~/.agents/templates/plan-template.md
+# Stage A: CSS+domain same-QE ranker + why sentences in the AI cell. Rebuild T15.
+# Stage B: live Jira setAssignee + comment mentions (template in Locked rules). First ticket BCFR-5960.
+# Do not implement until the plan is approved.
 # Do not edit sealed OWNER_UNIVERSE / CANDIDATE_ORDER / promoted.json (11d7a013).
 # Page: http://127.0.0.1:4319/  (calibrated T15 + local assign, serve PID 22401)
 ```
