@@ -1,3 +1,20 @@
+## [0.16.43.0] - 2026-08-16
+
+### Added
+
+- **QE lens and Assign identity.** Latest Status opens in a page modal, a single QE filter ORs proposed / current assignee / rostered commenter, and Assign collects actor, target, required reason, and required note in a modal.
+- **Meeting Note ownership ranker.** Live ranking uses CSS maps plus domain keywords; `nwang` is live-roster only. AI proposal cells show a 1–2 sentence why with `mapped to:` wording.
+- **Live Jira Assign.** One Assign & comment click sets the Jira assignee and posts one ADF comment that mentions assignee and actor, then the assignment-audit marker. The T15 serve can use `createT15JiraServeOptions`.
+
+### Changed
+
+- **CSS maps are person → QE sets.** Xiaoning maps to bizhu or yaolli; Nshen to pchen or yihu; Irene/wjiang to bxu, yatong or xuyin; Mengyuan to miyan, xuezhang or yaolli. A non-`lizhu` proposal requires a domain hit in that set.
+
+### Fixed
+
+- **Assign no longer 409s on the comment timestamp bump.** The live adapter refreshes `expectedSourceRevision` from Jira `updated` before write and stores the post-comment revision.
+- **Audit journal shows live Assign events.** Successful writes append an in-memory journal row (actor, reason, note, command id).
+
 ## [0.16.42.2] - 2026-08-10
 
 ### Added
