@@ -1,14 +1,18 @@
 import { escape } from './render-shell.mjs'
-import { formatWhen } from './state.mjs'
+import { assignmentReasonCopy, formatWhen } from './state.mjs'
 
-const entryHtml = (entry) => `
+const entryHtml = (entry) => {
+  const reason = assignmentReasonCopy(entry)
+  return `
   <article class="journal-entry" data-event="${escape(entry.eventId)}">
     <h3>${escape(entry.issueKey ?? '—')} · ${escape(entry.eventType ?? '')}</h3>
     <p>Recorded operator: ${escape(entry.recordedOperator?.displayName ?? '—')}</p>
+    ${reason ? `<p data-field="assignment-reason">${escape(reason)}</p>` : ''}
     <p>${escape(formatWhen(entry.at))}</p>
     <p>Command ${escape(entry.links?.commandId ?? '—')}</p>
   </article>
 `
+}
 
 export const renderJournal = ({ journal, filters }) => `
   <section class="journal-head">

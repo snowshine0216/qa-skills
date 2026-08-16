@@ -1,7 +1,8 @@
-import { assignControls, comparisonCopy, formatWhen, OVERRIDE_REASONS } from './state.mjs'
+import { assignControls, comparisonCopy, formatWhen } from './state.mjs'
+import { assignDialogHtml, assignmentReasonHtml } from './render-assign-modal.mjs'
 import { renderFilters } from './render-filters.mjs'
 import { latestStatusDialogHtml, latestStatusHtml } from './render-latest-status.mjs'
-import { escape, optionHtml } from './render-shell.mjs'
+import { escape } from './render-shell.mjs'
 
 const COLUMNS = [
   ['issue', 'Issue / company'],
@@ -45,26 +46,13 @@ const provenanceHtml = (row) => {
   const compared = comparisonCopy(row)
   return `<p class="badge">Human assigned</p>
     <p>Recorded operator: ${escape(name)} · ${escape(formatWhen(command.completedAt))}</p>
+    ${assignmentReasonHtml(command)}
     ${compared ? `<p class="compare">${escape(compared)}</p>` : ''}`
 }
 
 const actionHtml = (row, roster, operator, draft) => {
   const controls = assignControls({ row, operator, draft, roster })
   return `
-    <label>
-      <span class="cell-label">QE</span>
-      <select data-field="assignee-select" aria-label="QE" ${controls.selectDisabled ? 'disabled' : ''}>
-        <option value="">Select QE</option>
-        ${(roster ?? []).map((item) => optionHtml(item.accountId, item.displayName, item.accountId === controls.selected)).join('')}
-      </select>
-    </label>
-    ${controls.override ? `<label>
-      <span class="cell-label">Override reason</span>
-      <select data-field="override-reason" aria-label="Override reason">
-        <option value="">Select reason</option>
-        ${OVERRIDE_REASONS.map(([value, label]) => optionHtml(value, label, draft?.overrideReason === value)).join('')}
-      </select>
-    </label>` : ''}
     <button type="button" data-action="assign" ${controls.disabled ? 'disabled' : ''}>${escape(controls.label)}</button>
     ${controls.reason ? `<p class="hint" data-assignment-policy="${escape(controls.code ?? '')}">${escape(controls.reason)}</p>` : ''}
     ${draft?.error ? `<p class="error">${escape(draft.error)}</p><button type="button" data-action="refresh">Refresh</button>` : ''}
@@ -157,7 +145,7 @@ const renderBoard = (triage, operator, drafts) => {
     ${renderRows(other, triage.roster, operator, drafts)}`
 }
 
-export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
+export const renderLive = ({ triage, layout, filters, operator, operators, drafts }) => `
   <section class="summaries" aria-label="Active triage summaries">
     ${renderMetricStrip(triage)}
   </section>
@@ -176,4 +164,9 @@ export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
     ${renderBoard(triage, operator, drafts)}
   </div>
   ${latestStatusDialogHtml()}
+  ${assignDialogHtml({
+    operators: operators ?? [],
+    roster: triage.roster,
+    actorId: operator?.accountId ?? '',
+  })}
 `

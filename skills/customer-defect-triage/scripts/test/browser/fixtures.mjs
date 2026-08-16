@@ -143,6 +143,8 @@ export const applyAssignment = (snapshot, issueKey, body, mode) => {
         ? { accountId: operator.accountId, displayName: operator.displayName }
         : null,
       overrideReason: body.overrideReason ?? null,
+      assignmentReason: body.assignmentReason ?? null,
+      assignmentNote: body.assignmentNote ?? null,
       originProposalDecisionRef: body.originProposalDecisionRef
         ?? row.assignmentCommand?.originProposalDecisionRef
         ?? row.originProposalDecisionId

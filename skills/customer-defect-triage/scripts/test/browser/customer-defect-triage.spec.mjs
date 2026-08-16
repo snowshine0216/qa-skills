@@ -3,7 +3,7 @@ import { PCHEN, XUYIN, YAOLLI } from './fixtures.mjs'
 import { startFixtureServer } from './fixture-server.mjs'
 import {
   assertColumns, assertKeyboardFocus, assertNewTabLink, assertNoClip, assertSummaries,
-  assertVisibleText, finishJourney, openView, prepareCaptureDir, recordOperator,
+  assertVisibleText, fillAssignDialog, finishJourney, openView, prepareCaptureDir, recordOperator,
   writeAccessibility,
 } from './journeys.mjs'
 
@@ -99,17 +99,20 @@ test('needs-human-review', async ({ page }) => {
   await openView(page, harness.url)
   const issue = row(page, 'BCDA-1')
   await expect(issue.getByText('Unscheduled · Needs human review')).toBeVisible()
-  await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeDisabled()
-  await issue.locator('[data-field="assignee-select"]').selectOption(PCHEN)
   await expect(issue.getByRole('button', { name: 'Assign & comment' })).toBeEnabled()
   await finishJourney(page, 'needs-human-review')
+  await issue.getByRole('button', { name: 'Assign & comment' }).click()
+  const dialog = await fillAssignDialog(page, { target: PCHEN, reason: 'capacity' })
+  await expect(dialog.getByLabel('Acting as')).toHaveValue(XUYIN)
   const [request] = await Promise.all([
     page.waitForRequest((item) => item.url().includes('/assign') && item.method() === 'POST'),
-    issue.getByRole('button', { name: 'Assign & comment' }).click(),
+    dialog.getByRole('button', { name: 'Assign & comment' }).click(),
   ])
   expect(request.postDataJSON()).toMatchObject({
     actionKind: 'assign',
     selectedAccountId: PCHEN,
+    recordedOperatorAccountId: XUYIN,
+    assignmentReason: 'capacity',
   })
   expect(request.postDataJSON().priorCommandId).toBeUndefined()
   await expect(page.locator('[data-live-region]')).toHaveText(`Assigned BCDA-1`)
@@ -135,8 +138,9 @@ test('stale-revision', async ({ page }) => {
   await recordOperator(page)
   await openView(page, harness.url)
   const issue = row(page, 'BCED-4')
-  await issue.locator('[data-field="assignee-select"]').selectOption(XUYIN)
   await issue.getByRole('button', { name: 'Assign & comment' }).click()
+  const dialog = await fillAssignDialog(page, { target: XUYIN, reason: 'domain_mismatch' })
+  await dialog.getByRole('button', { name: 'Assign & comment' }).click()
   await expect(issue.getByText(/stale revision/i)).toBeVisible()
   await expect(issue.getByRole('button', { name: 'Refresh' })).toBeVisible()
   await expect(page.locator('[data-live-region]')).toContainText(/stale/i)
@@ -153,13 +157,13 @@ test('assignment-confirmed', async ({ page }) => {
   await expect(issue.getByText(/Recorded operator: xuyin/)).toBeVisible()
   await expect(issue.locator('[data-field="assignee"]')).toHaveAttribute('data-account', XUYIN)
   await expect(issue.getByText('AI proposed · Human assigned')).toBeVisible()
-  await expect(issue.getByRole('button', { name: 'Assigned' })).toBeDisabled()
+  await expect(issue.getByRole('button', { name: 'Reassign & comment' })).toBeEnabled()
   await finishJourney(page, 'assignment-confirmed')
-  await issue.locator('[data-field="assignee-select"]').selectOption(PCHEN)
-  await issue.locator('[data-field="override-reason"]').selectOption('domain_mismatch')
+  await issue.getByRole('button', { name: 'Reassign & comment' }).click()
+  const dialog = await fillAssignDialog(page, { target: PCHEN, reason: 'domain_mismatch' })
   const [request] = await Promise.all([
     page.waitForRequest((item) => item.url().includes('/assign') && item.method() === 'POST'),
-    issue.getByRole('button', { name: 'Reassign & comment' }).click(),
+    dialog.getByRole('button', { name: 'Assign & comment' }).click(),
   ])
   expect(request.postDataJSON()).toMatchObject({
     actionKind: 'reassign',

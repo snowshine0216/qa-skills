@@ -28,6 +28,8 @@ const toEntry = (event, jiraBaseUrl) => Object.freeze({
   issueKey: event.issueKey,
   eventType: event.eventType,
   recordedOperator: event.recordedOperator ?? null,
+  assignmentReason: event.assignmentReason ?? null,
+  assignmentNote: event.assignmentNote ?? null,
   at: event.at,
   links: Object.freeze({
     issueUrl: event.issueKey ? issueUrl(jiraBaseUrl, event.issueKey) : null,

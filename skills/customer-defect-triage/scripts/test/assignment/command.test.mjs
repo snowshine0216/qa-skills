@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { appendOutcome } from '../../lib/assignment/outcomes.mjs'
 import {
   createAssignmentCommand, hashAssignmentPayload, resumeAssignmentCommand,
 } from '../../lib/assignment/command.mjs'
+import { outcomeEntry } from './outcomes.test.mjs'
 import {
-  COMMAND, FINGERPRINT, ISSUE_KEY, PCHEN, REV, XUYIN, YAOLLI, assignRequest, assignmentPayload,
+  COMMAND, FINGERPRINT, ISSUE_KEY, NOW, PCHEN, REV, XUYIN, YAOLLI, assignRequest, assignmentPayload,
   baseDeps, fakeJira, hashPayload, loadedDirectory, markerComment, projectionsFor, rosterVersion,
 } from './fixtures.mjs'
 
@@ -128,5 +130,48 @@ describe('assignment command identity', () => {
     expect(overridden.overrideReason).toBe('capacity')
     expect(overridden.originAccountId).toBe(YAOLLI)
     expect(overridden.originProposalDecisionRef).toBe(FINGERPRINT)
+  })
+
+  it('keeps the operator snapshot and stores reason outside the payload hash', async () => {
+    let journal = []
+    const created = await createAssignmentCommand(
+      assignRequest({ assignmentReason: 'capacity', assignmentNote: 'on call' }),
+      projectionsFor(),
+      baseDeps({
+        appendOutcome: (entry) => {
+          journal = appendOutcome(journal, entry)
+        },
+      }),
+    )
+    expect(created.operatorSnapshot).toMatchObject({
+      accountId: XUYIN,
+      displayName: 'xuyin',
+      source: 'self_selected',
+    })
+    expect(created.assignmentReason).toBe('capacity')
+    expect(created.assignmentNote).toBe('on call')
+    expect(hashAssignmentPayload(assignmentPayload({ assignmentReason: 'capacity' })))
+      .toBe(hashAssignmentPayload(assignmentPayload()))
+    expect(journal).toHaveLength(1)
+    expect(journal[0]).toMatchObject({
+      at: NOW,
+      issueKey: ISSUE_KEY,
+      actorAccountId: XUYIN,
+      selectedAccountId: YAOLLI,
+      assignmentReason: 'capacity',
+      assignmentNote: 'on call',
+      proposal: YAOLLI,
+      commandId: 'cmd-1',
+    })
+    expect(() => { journal[0].assignmentReason = 'other' }).toThrow()
+  })
+
+  it('outcomes append is immutable', () => {
+    const first = appendOutcome([], outcomeEntry())
+    const second = appendOutcome(first, outcomeEntry({ commandId: 'cmd-2' }))
+    expect(second).not.toBe(first)
+    expect(first).toHaveLength(1)
+    expect(Object.isFrozen(first[0])).toBe(true)
+    expect(() => { first[0].assignmentReason = 'other' }).toThrow()
   })
 })

@@ -11,6 +11,21 @@ import {
   toSearch,
 } from '../../../static/state.mjs'
 
+const liveFilters = {
+  q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all', qe: '',
+}
+
+const renderBoard = (rows, extras = {}) => renderLive({
+  triage: {
+    summaries: {}, processingAggregate: {}, roster, rows, ...extras.triage,
+  },
+  layout: 'desktop',
+  operator: extras.operator ?? null,
+  operators: extras.operators ?? roster,
+  drafts: extras.drafts ?? {},
+  filters: extras.filters ?? liveFilters,
+})
+
 const operator = { accountId: 'op-1', displayName: 'Pat', operatorDirectoryVersion: 'dir-1' }
 const roster = [{ accountId: 'qe-a', displayName: 'Ada' }, { accountId: 'qe-b', displayName: 'Bo' }]
 
@@ -68,51 +83,96 @@ describe('page assignment and journal state', () => {
     expect(mutationAnnouncement(200, 'BCDA-40').tone).not.toBe('success')
   })
 
-  it('disables Assign & comment until recorded operator and selected eligible QE exist', () => {
+  it('enables Assign to open the modal without a recorded operator or selected QE', () => {
     expect(assignControls({
-      row: firstRow, operator, draft: {}, roster,
-    }).disabled).toBe(true)
-    expect(assignControls({
-      row: firstRow, operator: null, draft: { selectedAccountId: 'qe-a' }, roster,
-    }).disabled).toBe(true)
+      row: firstRow, operator: null, draft: {}, roster,
+    })).toMatchObject({ disabled: false, label: 'Assign & comment' })
     expect(assignControls({
       row: firstRow, operator, draft: { selectedAccountId: 'not-rostered' }, roster,
-    }).disabled).toBe(true)
-    expect(assignControls({
-      row: firstRow, operator, draft: { selectedAccountId: 'qe-a' }, roster,
     }).disabled).toBe(false)
     expect(assignControls({
-      row: completedRow, operator, draft: {}, roster,
-    })).toMatchObject({ disabled: true, selectDisabled: false, label: 'Assigned' })
+      row: { ...firstRow, assignmentCommand: { state: 'requested' } }, operator: null, draft: {}, roster,
+    }).disabled).toBe(true)
     expect(assignControls({
-      row: completedRow, operator, draft: { selectedAccountId: 'qe-b', overrideReason: 'domain_mismatch' }, roster,
+      row: completedRow, operator: null, draft: {}, roster,
     })).toMatchObject({ disabled: false, selectDisabled: false, label: 'Reassign & comment' })
+  })
+
+  it('disables Assign when assignment policy forbids it, including escalated rows', () => {
+    const escalated = {
+      ...firstRow,
+      assignmentPolicy: {
+        allowed: false,
+        code: 'qe_poc_not_applicable_policy_exception',
+        reason: 'Escalated — no human or AI assign',
+      },
+    }
+    expect(assignControls({
+      row: escalated, operator, draft: { selectedAccountId: 'qe-a' }, roster,
+    })).toMatchObject({
+      disabled: true,
+      selectDisabled: true,
+      code: 'qe_poc_not_applicable_policy_exception',
+    })
+    const html = renderBoard([{
+      issueKey: 'BCFR-5847',
+      jiraUrl: 'https://example.test/BCFR-5847',
+      assignmentPolicy: escalated.assignmentPolicy,
+    }])
+    const row = html.match(/data-issue="BCFR-5847"[\s\S]*?<\/article>/)?.[0] ?? ''
+    expect(row).toMatch(/data-action="assign"[^>]*disabled/)
+    expect(row).toContain('Escalated — no human or AI assign')
   })
 
   it('posts assign for first assignment and reassign with prior command plus origin proposal', () => {
     const first = assignBody(firstRow, {
-      selectedAccountId: 'qe-a', operator, commandId: 'cmd-new',
+      selectedAccountId: 'qe-a', operator, commandId: 'cmd-new', assignmentReason: 'capacity',
     })
     expect(first).toMatchObject({
       actionKind: 'assign',
       selectedAccountId: 'qe-a',
       expectedSourceRevision: 'rev-1',
       proposalDecisionFingerprint: 'fp-1',
+      recordedOperatorAccountId: 'op-1',
+      operatorDirectoryVersion: 'dir-1',
+      assignmentReason: 'capacity',
+      assignmentNote: null,
     })
     expect(first.priorCommandId).toBeUndefined()
     expect(first.originProposalDecisionRef).toBeUndefined()
+    expect(first.overrideReason).toBeNull()
 
     const reassign = assignBody(completedRow, {
-      selectedAccountId: 'qe-b', operator, commandId: 'cmd-re', overrideReason: 'domain_mismatch',
+      selectedAccountId: 'qe-b',
+      operator,
+      commandId: 'cmd-re',
+      assignmentReason: 'domain_mismatch',
+      assignmentNote: 'handoff',
     })
     expect(reassign).toMatchObject({
       actionKind: 'reassign',
       priorCommandId: 'cmd-40',
       originProposalDecisionRef: 'prop-40',
       expectedSourceRevision: 'rev-40',
+      recordedOperatorAccountId: 'op-1',
+      assignmentReason: 'domain_mismatch',
+      assignmentNote: 'handoff',
       overrideReason: 'domain_mismatch',
     })
     expect(reassign.proposalDecisionFingerprint).toBeUndefined()
+  })
+
+  it('does not build an assign body without actor, target, or reason', () => {
+    const shared = { selectedAccountId: 'qe-a', operator, commandId: 'cmd-new' }
+    expect(assignBody(firstRow, shared)).toBeNull()
+    expect(assignBody(firstRow, { ...shared, assignmentReason: '' })).toBeNull()
+    expect(assignBody(firstRow, { ...shared, assignmentReason: 'not-a-reason' })).toBeNull()
+    expect(assignBody(firstRow, {
+      selectedAccountId: '', operator, commandId: 'cmd-new', assignmentReason: 'capacity',
+    })).toBeNull()
+    expect(assignBody(firstRow, {
+      selectedAccountId: 'qe-a', operator: null, commandId: 'cmd-new', assignmentReason: 'capacity',
+    })).toBeNull()
   })
 
   it('defaults live query to all tickets and omits that default from the URL', () => {
@@ -361,7 +421,7 @@ describe('page assignment and journal state', () => {
     expect(live).toMatch(/<h2>Latest status<\/h2>/)
     expect(live).toContain('data-latest-status-body')
     expect(live).toMatch(/<form method="dialog">/)
-    expect(live.match(/<dialog /g)).toHaveLength(1)
+    expect(live.match(/<dialog /g)).toHaveLength(2)
     const css = readFileSync(
       resolve(dirname(fileURLToPath(import.meta.url)), '../../../static/components.css'),
       'utf8',
@@ -399,6 +459,41 @@ describe('page assignment and journal state', () => {
     expect(shell).not.toContain('id="recorded-operator"')
     expect(shell).not.toContain('name="recorded-operator"')
     expect(shell).not.toContain('Select a recorded operator to continue')
+  })
+
+  it('renders one assign dialog with Acting as, Assign to, required reason, and optional note', () => {
+    const live = renderBoard([{ issueKey: 'BCFR-5960', jiraUrl: 'https://example.test/BCFR-5960' }])
+    expect(live.match(/<dialog[^>]*id="assign-dialog"/g)).toHaveLength(1)
+    expect(live).toMatch(/<dialog[^>]*id="assign-dialog"[^>]*class="[^"]*status-modal/)
+    expect(live).toMatch(/<label>Acting as[\s\S]*data-field="assign-actor"[^>]*required/)
+    expect(live).toMatch(/<label>Assign to[\s\S]*data-field="assign-target"[^>]*required/)
+    expect(live).toMatch(/<label>Reason[\s\S]*data-field="assign-reason"[^>]*required/)
+    expect(live).toMatch(/<label>Note[\s\S]*data-field="assign-note"/)
+    expect(live).toContain('name="acting-as"')
+    expect(live).toContain('name="assign-to"')
+    expect(live).toContain('>Ada</option>')
+    expect(live).toContain('value="domain_mismatch"')
+    expect(live).toMatch(/data-action="submit-assign"[^>]*disabled/)
+    expect(live).not.toContain('id="recorded-operator"')
+    expect(live).not.toContain('name="recorded-operator"')
+  })
+
+  it('renders the assignment reason on completed provenance', () => {
+    const live = renderBoard([{
+      issueKey: 'BCDA-40',
+      jiraUrl: 'https://example.test/BCDA-40',
+      assignmentCommand: {
+        ...completedRow.assignmentCommand,
+        recordedOperator: { accountId: 'op-1', displayName: 'Pat' },
+        completedAt: '2026-08-14T01:05:00.000Z',
+        assignmentReason: 'capacity',
+        assignmentNote: 'on call',
+      },
+      currentAssignee: { accountId: 'qe-a', displayName: 'Ada' },
+    }])
+    const cell = live.match(/data-field="assignee"[\s\S]*?<\/div>/)?.[0] ?? ''
+    expect(cell).toContain('Human assigned')
+    expect(cell).toMatch(/data-field="assignment-reason"[^>]*>Capacity · on call</)
   })
 
   it('renders one QE filter dropdown with All and live roster names', () => {

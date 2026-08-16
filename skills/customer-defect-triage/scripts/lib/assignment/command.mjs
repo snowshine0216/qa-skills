@@ -84,6 +84,8 @@ const requestedCommand = (request, payload, snapshot, deps) => {
     originProposalDecisionRef: payload.originProposalDecisionRef ?? payload.proposalDecisionFingerprint,
     originAccountId: payload.originAccountId ?? null,
     priorCommandId: payload.priorCommandId,
+    assignmentReason: request.assignmentReason ?? null,
+    assignmentNote: request.assignmentNote ?? null,
     operatorSnapshot: snapshot,
     completed: false,
     resumable: true,
@@ -93,6 +95,20 @@ const requestedCommand = (request, payload, snapshot, deps) => {
     requestedAt: now,
     deadlineAt: new Date(Date.parse(now) + (deps.commandDeadlineMs ?? 60_000)).toISOString(),
   }
+}
+
+const recordOutcome = (request, snapshot, origin, command, deps) => {
+  if (typeof deps.appendOutcome !== 'function' || !request.assignmentReason) return
+  deps.appendOutcome({
+    at: command.requestedAt,
+    issueKey: request.issueKey,
+    actorAccountId: snapshot.accountId,
+    selectedAccountId: request.selectedAccountId,
+    assignmentReason: request.assignmentReason,
+    assignmentNote: request.assignmentNote ?? null,
+    proposal: origin.originAccountId ?? null,
+    commandId: request.commandId,
+  })
 }
 
 export const resumeAssignmentCommand = async (command, deps = {}) => {
@@ -130,7 +146,9 @@ export const createAssignmentCommand = async (request, projections, deps) => {
     }
     return resumeAssignmentCommand(existing, deps)
   }
-  return resumeAssignmentCommand(persist(requestedCommand(request, payload, snapshot, deps), deps), deps)
+  const command = persist(requestedCommand(request, payload, snapshot, deps), deps)
+  recordOutcome(request, snapshot, origin, command, deps)
+  return resumeAssignmentCommand(command, deps)
 }
 
 export const repairAssignmentComment = async (request, deps) => {

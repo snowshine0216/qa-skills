@@ -30,6 +30,16 @@ export const recordOperator = async (page, accountId = XUYIN) => {
   }, { id: accountId, version: OPERATOR_VERSION })
 }
 
+export const fillAssignDialog = async (page, { actor, target, reason = 'capacity', note } = {}) => {
+  const dialog = page.locator('#assign-dialog')
+  await expect(dialog).toBeVisible()
+  if (actor) await dialog.getByLabel('Acting as').selectOption(actor)
+  if (target) await dialog.getByLabel('Assign to').selectOption(target)
+  if (reason) await dialog.getByLabel('Reason').selectOption(reason)
+  if (note != null) await dialog.getByLabel('Note').fill(note)
+  return dialog
+}
+
 export const openView = async (page, url, path = '/') => {
   await page.goto(new URL(path, url).href, { waitUntil: 'domcontentloaded' })
 }

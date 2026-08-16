@@ -78,15 +78,31 @@ export const comparisonCopy = (row) => {
   return selected === proposed ? 'AI proposed · Human assigned' : 'Human assigned a different QE'
 }
 
-export const actionCopy = (row, selectedId) => {
+export const actionCopy = (row) => {
   const command = row.assignmentCommand
   if (command?.state === 'requested') return { label: 'Assign & comment', disabled: true }
-  const current = selectedId ?? command?.selectedAccountId ?? row.currentAssignee?.accountId
-  if (command?.state === 'completed' && current === row.currentAssignee?.accountId) {
-    return { label: 'Assigned', disabled: true }
-  }
   if (command?.state === 'completed') return { label: 'Reassign & comment', disabled: false }
   return { label: 'Assign & comment', disabled: false }
+}
+
+export const assignmentReasonOf = (value) =>
+  OVERRIDE_REASONS.some(([code]) => code === value) ? value : null
+
+export const reasonLabel = (code) =>
+  OVERRIDE_REASONS.find(([value]) => value === code)?.[1] ?? code ?? ''
+
+export const defaultAssignTarget = (row, draft) =>
+  row?.proposal?.proposedQePOC?.accountId
+    || draft?.selectedAccountId
+    || row?.assignmentCommand?.selectedAccountId
+    || ''
+
+export const assignmentReasonCopy = (command) => {
+  const code = command?.assignmentReason ?? command?.overrideReason
+  if (!code) return ''
+  const label = reasonLabel(code)
+  const note = String(command?.assignmentNote ?? '').trim()
+  return note ? `${label} · ${note}` : label
 }
 
 export const needsOverride = (row, selectedId) => {
@@ -116,26 +132,30 @@ export const successAnnouncement = (row, selectedAccountId, issueKey) => (
 export const selectedAccountOf = (row, draft) =>
   draft?.selectedAccountId || row.assignmentCommand?.selectedAccountId || ''
 
-export const assignControls = ({ row, operator, draft, roster }) => {
+export const assignControls = ({ row, draft, roster }) => {
   const selected = selectedAccountOf(row, draft)
-  const action = actionCopy(row, selected)
+  const action = actionCopy(row)
   const policy = row.assignmentPolicy ?? { allowed: true, reason: null, code: null }
   const eligible = (roster ?? []).some((item) => item.accountId === selected)
   const override = needsOverride(row, selected)
-  const disabled = !policy.allowed || !operator || !selected || !eligible
-    || action.disabled || Boolean(override && !draft?.overrideReason)
   return {
     label: action.label,
     selected,
-    disabled,
+    disabled: !policy.allowed || action.disabled,
     reason: policy.allowed ? null : policy.reason,
     code: policy.allowed ? null : policy.code,
     override,
     selectDisabled: !policy.allowed || row.assignmentCommand?.state === 'requested',
+    eligible,
   }
 }
 
-export const assignBody = (row, { selectedAccountId, overrideReason, operator, commandId }) => {
+export const assignBody = (row, {
+  selectedAccountId, overrideReason, operator, commandId, assignmentReason, assignmentNote,
+}) => {
+  const reason = assignmentReasonOf(assignmentReason)
+  if (!operator?.accountId || !selectedAccountId || !reason) return null
+  const note = String(assignmentNote ?? '').trim() || null
   const priorCommandId = row.assignmentCommand?.commandId
   const reassign = row.assignmentCommand?.state === 'completed' && Boolean(priorCommandId)
   const shared = {
@@ -144,7 +164,11 @@ export const assignBody = (row, { selectedAccountId, overrideReason, operator, c
     recordedOperatorAccountId: operator.accountId,
     operatorDirectoryVersion: operator.operatorDirectoryVersion,
     commandId,
-    overrideReason: needsOverride(row, selectedAccountId) ? overrideReason ?? null : null,
+    assignmentReason: reason,
+    assignmentNote: note,
+    overrideReason: needsOverride(row, selectedAccountId)
+      ? overrideReason ?? reason
+      : null,
   }
   if (!reassign) {
     return { ...shared, actionKind: 'assign', proposalDecisionFingerprint: row.proposalDecisionFingerprint }

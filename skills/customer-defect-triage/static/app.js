@@ -3,9 +3,10 @@ import { renderJournal } from './render-journal.mjs'
 import { renderLive } from './render-live.mjs'
 import { renderShell } from './render-shell.mjs'
 import { renderSummary } from './render-summary.mjs'
+import { assignPayload, closeAssignChrome, openAssignDialog, syncAssignSubmit } from './assign-actions.mjs'
 import {
-  assignBody, assignControls, layoutOf, mutationAnnouncement, parseView, readOperator,
-  resolveOperator, successAnnouncement, toSearch, writeOperator,
+  assignControls, layoutOf, mutationAnnouncement, parseView, readOperator, resolveOperator,
+  successAnnouncement, toSearch, writeOperator,
 } from './state.mjs'
 
 const app = document.getElementById('app')
@@ -43,6 +44,7 @@ const paintMain = () => {
       layout: state.layout,
       filters: state.query,
       operator: state.operator,
+      operators: state.operators.operators,
       drafts: state.drafts,
     })
   }
@@ -86,19 +88,29 @@ const setDraft = (issueKey, patch) => {
   paintMain()
 }
 
+const openAssign = (issueKey) => {
+  const row = state.triage.rows.find((item) => item.issueKey === issueKey)
+  openAssignDialog({
+    dialog: document.getElementById('assign-dialog'),
+    row,
+    draft: state.drafts[issueKey] ?? {},
+    operator: state.operator,
+    roster: state.triage.roster,
+  })
+}
+
 const submitAssign = async (issueKey) => {
+  const dialog = document.getElementById('assign-dialog')
   const row = state.triage.rows.find((item) => item.issueKey === issueKey)
   const draft = state.drafts[issueKey] ?? {}
   const controls = assignControls({
     row, operator: state.operator, draft, roster: state.triage.roster,
   })
-  if (controls.disabled) return
-  const result = await assignIssue(issueKey, assignBody(row, {
-    selectedAccountId: controls.selected,
-    overrideReason: draft.overrideReason,
-    operator: state.operator,
-    commandId: crypto.randomUUID(),
-  }))
+  if (!row || controls.disabled) return
+  const body = assignPayload({ dialog, row, directory: state.operators })
+  if (!body) return
+  dialog?.close()
+  const result = await assignIssue(issueKey, body)
   const outcome = mutationAnnouncement(result.response.status, issueKey)
   if (!outcome.reload) {
     setDraft(issueKey, {
@@ -109,9 +121,15 @@ const submitAssign = async (issueKey) => {
     announce(outcome.message)
     return
   }
+  const operator = {
+    accountId: body.recordedOperatorAccountId,
+    operatorDirectoryVersion: body.operatorDirectoryVersion,
+  }
+  writeOperator(operator)
+  state.operator = resolveOperator(operator, state.operators)
   await load()
   const confirmed = state.triage.rows.find((item) => item.issueKey === issueKey)
-  announce(successAnnouncement(confirmed, controls.selected, issueKey))
+  announce(successAnnouncement(confirmed, body.selectedAccountId, issueKey))
 }
 
 const openLatestStatus = (trigger) => {
@@ -134,32 +152,28 @@ const onClick = (event) => {
     openLatestStatus(latestStatus)
     return
   }
-  const dialog = event.target.closest('#latest-status-dialog')
-  if (event.target === dialog) {
-    dialog.close()
-    return
-  }
-  if (event.target.closest('[data-action="close-latest-status"]')) {
-    event.target.closest('dialog')?.close()
-    return
-  }
+  if (closeAssignChrome(event)) return
   const issue = event.target.closest('[data-issue]')
   if (!issue) return
-  if (event.target.matches('[data-action="assign"]')) submitAssign(issue.dataset.issue)
+  if (event.target.matches('[data-action="assign"]')) openAssign(issue.dataset.issue)
   if (event.target.matches('[data-action="refresh"]')) {
     setDraft(issue.dataset.issue, { error: null })
     load()
   }
 }
 
+const onSubmit = (event) => {
+  const form = event.target.closest('[data-assign-form]')
+  if (!form) return
+  event.preventDefault()
+  const dialog = form.closest('#assign-dialog')
+  if (dialog?.dataset.issue) submitAssign(dialog.dataset.issue)
+}
+
 const onChange = (event) => {
-  const issue = event.target.closest('[data-issue]')
-  if (issue && event.target.matches('[data-field="assignee-select"]')) {
-    setDraft(issue.dataset.issue, { selectedAccountId: event.target.value, overrideReason: null })
-    return
-  }
-  if (issue && event.target.matches('[data-field="override-reason"]')) {
-    setDraft(issue.dataset.issue, { overrideReason: event.target.value })
+  const dialog = event.target.closest('#assign-dialog')
+  if (dialog) {
+    syncAssignSubmit(dialog)
     return
   }
   const form = event.target.closest('.filters')
@@ -181,4 +195,6 @@ window.addEventListener('resize', () => {
 })
 app.addEventListener('click', onClick)
 app.addEventListener('change', onChange)
+app.addEventListener('input', onChange)
+app.addEventListener('submit', onSubmit)
 await load()
