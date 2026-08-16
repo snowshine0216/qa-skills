@@ -48,17 +48,25 @@ export const proposalCopy = (row) => {
       reason: 'missing_evidence',
     })
   }
+  return noProposalCopy(row)
+}
+
+const noProposalCopy = (row) => {
   const pct = row?.proposalConfidence == null ? null : Math.round(row.proposalConfidence * 100)
   const suggested = row?.proposedQePOC?.displayName ?? row?.proposedQePOC?.accountId ?? null
-  const gate = pct == null
+  const reason = row?.abstentionReason ?? null
+  const low = reason === 'below_60_unmapped' || reason === 'unmapped_css'
+  const copy = pct == null
     ? 'No proposal'
-    : suggested
-      ? `No proposal · ${suggested} · ${pct}% < 90% gate`
-      : `No proposal · ${pct}% < 90% gate`
+    : low && suggested
+      ? `No proposal · ${suggested} · ${pct}% · ${reason}`
+      : suggested
+        ? `No proposal · ${suggested} · ${pct}% < 90% gate`
+        : `No proposal · ${pct}% < 90% gate`
   return Object.freeze({
-    copy: gate,
+    copy,
     proposedQePOC: null,
     confidence: row?.proposalConfidence ?? null,
-    reason: row?.abstentionReason ?? null,
+    reason,
   })
 }

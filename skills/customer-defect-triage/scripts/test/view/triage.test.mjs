@@ -130,6 +130,20 @@ describe('buildTriageViewModel', () => {
       abstentionReason: 'below_threshold',
     })]).rows[0]
     expect(named.proposal.copy).toBe('No proposal · xuyin · 62% < 90% gate')
+    const belowSixty = model([sourceRow({
+      issueKey: 'BCDA-64',
+      proposedQePOC: { accountId: XUYIN, displayName: 'lizhu' },
+      proposalConfidence: 0.4,
+      abstentionReason: 'unmapped_css',
+    })]).rows[0]
+    expect(belowSixty.proposal.copy).toBe('No proposal · lizhu · 40% · unmapped_css')
+    const unmappedLow = model([sourceRow({
+      issueKey: 'BCDA-65',
+      proposedQePOC: { accountId: XUYIN, displayName: 'lizhu' },
+      proposalConfidence: 0.2,
+      abstentionReason: 'below_60_unmapped',
+    })]).rows[0]
+    expect(unmappedLow.proposal.copy).toBe('No proposal · lizhu · 20% · below_60_unmapped')
   })
 
   it('labels policy-exception and missing-evidence proposals without inventing a QE', () => {
