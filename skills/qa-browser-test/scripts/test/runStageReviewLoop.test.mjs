@@ -162,7 +162,7 @@ function completeV2TestPlan(runDir) {
   let result = runStage(runDir, 'test_plan')
   expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
   let wave = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_test_plan.json'), 'utf8'))
-  for (const req of wave.requests) fillAllUnits(req.openclaw.args.output_file)
+  for (const req of wave.requests) fillAllUnits(req.dispatch.args.output_file)
 
   result = runStage(runDir, 'test_plan')
   expect(result.status).toBe(0)
@@ -188,12 +188,12 @@ describe('runStage — coverage-contract v2 review delegates to runShardedReview
       const targetIds = manifest.requests.map((r) => r.target_id).sort()
       expect(targetIds).toContain('header')
       for (const r of manifest.requests) {
-        expect(r.openclaw.agentName).toBe('qa-test-reviewer')
-        expect(r.openclaw.args.output_format).toBe('json')
-        expect(r.openclaw.args.output_file).toContain(join('.staging', 'reviews', 'test-plan'))
+        expect(r.dispatch.agentName).toBe('qa-test-reviewer')
+        expect(r.dispatch.args.output_format).toBe('json')
+        expect(r.dispatch.args.output_file).toContain(join('.staging', 'reviews', 'test-plan'))
       }
       // Never the v1 single-request shape, never the legacy root artifact.
-      expect(manifest.requests.some((r) => r.openclaw.args.label === 'test-plan-review')).toBe(false)
+      expect(manifest.requests.some((r) => r.dispatch.args.label === 'test-plan-review')).toBe(false)
       expect(existsSync(join(runDir, 'review_result.md'))).toBe(false)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
@@ -254,13 +254,13 @@ describe('runStage — v2 rewriteRequests reconstruct from events.jsonl (no side
       const failingShardId = shardTargetIds[0]
 
       const headerReq = findReviewRequest(manifest, 'header')
-      writeFileSync(headerReq.openclaw.args.output_file, JSON.stringify(buildPassingHeaderResult(headerReq.openclaw.args.task)))
+      writeFileSync(headerReq.dispatch.args.output_file, JSON.stringify(buildPassingHeaderResult(headerReq.dispatch.args.task)))
       for (const targetId of shardTargetIds) {
         const req = findReviewRequest(manifest, targetId)
         const body = targetId === failingShardId
-          ? buildFailingLocalResult(targetId, req.openclaw.args.task)
-          : buildPassingLocalResult(targetId, req.openclaw.args.task)
-        writeFileSync(req.openclaw.args.output_file, JSON.stringify(body))
+          ? buildFailingLocalResult(targetId, req.dispatch.args.task)
+          : buildPassingLocalResult(targetId, req.dispatch.args.task)
+        writeFileSync(req.dispatch.args.output_file, JSON.stringify(body))
       }
 
       const sideFilePath = join(runDir, 'review_rewrite_requests.json')

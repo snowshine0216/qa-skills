@@ -45,13 +45,13 @@ describe('dispatched unit env must not break the playwright-cli socket budget', 
   ]) {
     it(`${label}: does not override TMPDIR, so the unit inherits the host's`, () => {
       const m = buildScenarioManifest(REAL_RUN_DIR, scenario, 'prompt text', opts)
-      expect(m.requests[0].openclaw.env).not.toHaveProperty('TMPDIR')
+      expect(m.requests[0].dispatch.env).not.toHaveProperty('TMPDIR')
     })
 
     it(`${label}: still pins QA_BROWSER_SCRATCH_DIR to this attempt`, () => {
       const m = buildScenarioManifest(REAL_RUN_DIR, scenario, 'prompt text', opts)
       const expected = attemptScratchDir(REAL_RUN_DIR, 'scenario', scenario.id, opts?.generation ?? 1)
-      expect(m.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected)
+      expect(m.requests[0].dispatch.env.QA_BROWSER_SCRATCH_DIR).toBe(expected)
     })
   }
 })

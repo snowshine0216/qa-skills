@@ -1,0 +1,159 @@
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}
+
+@media (max-width: 760px) {
+  :root { --stage-width: 100%; }
+
+  html { background: var(--paper); }
+
+  body {
+    min-width: 0;
+    padding: 0;
+    padding-bottom: 4rem;
+    overflow-x: hidden;
+    background: var(--paper);
+    font-size: 0.98rem;
+  }
+
+  .source-rail,
+  .skip-link { display: none !important; }
+
+  .deck-controls {
+    bottom: 0.5rem;
+    display: grid !important;
+    width: calc(100% - 1rem);
+    min-height: 0;
+    grid-template-columns: auto auto auto auto auto minmax(0, 1fr);
+    gap: 0.25rem;
+    padding: 0.25rem;
+    font-size: 0.58rem;
+  }
+
+  .deck-controls button {
+    min-height: 2.75rem;
+    padding: 0.35rem 0.45rem;
+  }
+
+  .deck-controls [data-slide-counter] { min-width: 2.6rem; }
+  .deck-controls progress { display: none; }
+
+  #slide-overview {
+    inset: 0.5rem 0.5rem 4rem;
+    padding: 0.75rem;
+  }
+
+  #slide-overview ol {
+    grid-template-columns: 1fr;
+    margin: 0;
+  }
+
+  #slide-overview button {
+    min-height: 2.75rem;
+    padding: 0.55rem;
+  }
+
+  .slide-deck,
+  .js .slide-deck {
+    width: 100%;
+    aspect-ratio: auto;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .slide,
+  .appendix,
+  .js .slide,
+  .js .slide[hidden],
+  .js .appendix,
+  .js .slide-deck:has(.appendix:target) .slide {
+    position: relative;
+    inset: auto;
+    display: block !important;
+    min-height: auto;
+    padding: 4.8rem 1.25rem 2.8rem 3.25rem;
+    overflow: visible;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .slide::before,
+  .appendix::before { top: 2rem; left: 1.05rem; }
+
+  .slide::after,
+  .appendix::after { right: 0.55rem; bottom: 1.2rem; font-size: 0.45rem; }
+
+  .slide > header { margin-bottom: 1.35rem; }
+  h1, h2,
+  #from-runs-to-reliable-decisions h1 {
+    max-width: 17ch;
+    font-size: clamp(2.35rem, 11vw, 3.45rem);
+  }
+
+  .slide > .evidence-card,
+  .appendix > .evidence-card {
+    margin-top: 1.2rem;
+    padding-top: 1rem;
+    border-top-color: var(--hairline);
+  }
+
+  .signal-terms,
+  .inspection-grid,
+  .metric-grid,
+  .equation-map,
+  .two-responsibilities,
+  .team-workflow { grid-template-columns: 1fr; }
+
+  .signal-terms li,
+  .team-workflow li {
+    min-height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .flow li { border-bottom: 1px solid var(--hairline); }
+  .flow li:not(:last-child)::after { display: none; }
+
+  .inspection-grid > div,
+  .metric-grid > div,
+  .equation-map > div { border-right: 0; }
+
+  .team-workflow strong { display: inline; margin-right: 0.3rem; }
+
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .reference-panel ul { columns: 1; }
+
+  pre {
+    overflow-wrap: anywhere;
+    font-size: 0.63rem;
+    word-break: break-word;
+  }
+
+  .speaker-notes[hidden] { display: none !important; }
+
+  .speaker-notes:not([hidden]) {
+    position: static;
+    display: block !important;
+    max-height: none;
+    margin-top: 1.2rem;
+  }
+}

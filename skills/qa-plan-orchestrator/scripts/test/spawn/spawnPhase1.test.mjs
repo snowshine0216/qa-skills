@@ -14,11 +14,11 @@
 // (network/Jira dependent, already covered independently by
 // scripts/test/spawn/siblingBackfill.test.mjs).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadState } from '../../lib/workflowState/runStateIO.mjs'
-import { spawnPhase1Agents } from '../../lib/spawn/spawnPhase1.mjs'
+import { loadState, saveState } from '../../lib/workflowState/runStateIO.mjs'
+import { finalizeFrozenPhase1, spawnPhase1Agents } from '../../lib/spawn/spawnPhase1.mjs'
 
 vi.mock('../../lib/spawnAgents.mjs', async (importOriginal) => {
   const actual = await importOriginal()
@@ -108,5 +108,29 @@ describe('spawnPhase1Agents', () => {
       join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`),
       join(runDir, 'context', `jira_related_issues_${FEATURE_ID}.md`),
     ])
+  })
+
+  it('finalizes frozen Phase 1 evidence as completed while preserving frozen provenance', async () => {
+    const { runSourceFamilyAgents } = await import('../../lib/spawnAgents.mjs')
+    vi.clearAllMocks()
+    const state = await loadState(FEATURE_ID, runDir)
+    state.task.requested_source_families = ['jira']
+    const frozenEvidence = {
+      manifest_path: '/fixture/frozen-evidence-manifest.json',
+      manifest_digest: 'a'.repeat(64), lane: 'fixture_only', trial: 2,
+    }
+    state.task.frozen_evidence = frozenEvidence
+    state.run.frozen_evidence = frozenEvidence
+    await saveState(state)
+    writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), '# frozen jira')
+    writeFileSync(join(runDir, 'context', `jira_related_issues_${FEATURE_ID}.md`), '# frozen related')
+    await finalizeFrozenPhase1(FEATURE_ID, runDir, state, {
+      families: { jira: { status: 'frozen', files: [{ target_path: `context/jira_issue_${FEATURE_ID}.md` }] } },
+    })
+    expect(runSourceFamilyAgents).not.toHaveBeenCalled()
+    const saved = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(saved.spawn_history[0]).toMatchObject({ source_family: 'jira', status: 'completed' })
+    expect(saved.frozen_evidence).toEqual(frozenEvidence)
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).frozen_evidence).toEqual(frozenEvidence)
   })
 })

@@ -1,0 +1,47 @@
+o2fz9 NFS retention verification
+Date: 2026-08-10 (Asia/Shanghai)
+Namespace: env-bbgp86oxt9myb7h9
+Release: mstr-env-1teh4
+
+Final health
+- MstrEnvironment: RUNNING
+- mstrMobile: RUNNING
+- Mobile health endpoint: HTTP 200
+- Library, BI Web, and Mobile deployments: 1/1 ready
+
+Plugins restored from retained old PV
+- Canonical /data/plugins recursive manifest:
+  72ecdbb6e773f154e4c10bb7bbf2ddf6eb175e874d5bb5d0aa3f76bdfd88eb0b
+- Library webapp plugins recursive manifest:
+  47d41d2756ae48b2cfc137d2503ae8ced4d6321271928186c8a4cccec44f7dec
+- BI Web webapp plugins recursive manifest:
+  f82fe7cde701d6344fe16881d67cfde1422bfa1d10d12514f1162b4f7f5e4a29
+- Mobile webapp plugins recursive manifest:
+  f82fe7cde701d6344fe16881d67cfde1422bfa1d10d12514f1162b4f7f5e4a29
+
+Library configOverride.properties delta verification
+- Old/new normalized hash after excluding target-owned identityToken.secretKey:
+  12ad774a0d543419717d5f5fe03e99b44624fe16d18bd2ce6e163118b569c3dd
+- identityToken.secretKey remained the regenerated target value.
+- No whole captured Library file was reapplied after the delta-only requirement.
+
+Mobile configuration delta verification
+- Target-only _deleteme marker preserved.
+- mobileConfigurationIndex.xml added and verified:
+  b63731f7945b7a7a56e02846ee2f82efca11925de75b84ba174c7bc9b9a02260
+- mobileConfig-388a33fa-95f1-4b6e-b8c5-5fae113d3689.xml added and verified:
+  c2d7a9b13e8195e8168d93db8ee83b4c0c18dafccdf899beaafed5ac0c967db8
+- mobileConfig-76a7eebf-d04c-41cb-bec4-ae0700645f36.xml added and verified:
+  b3c999753117a7e59cec97b95791c15560fe97d4bd77af01e0fd17923021378c
+- The directory and existing target file were not replaced.
+
+Other retained state
+- Runtime-resolved odbc.ini SHA-256 matches the old PV:
+  380fc6b29f0dac81021a18558071ae910dd49fbdcc521b03d91796f39ac8eaaf
+- Old PV pvc-e2a0ed60-181c-4866-a9bc-e480beeef6dc remains Released/Retain.
+- Rollback snapshot remains under
+  /mstr-env-1teh4/migration-pre-old-pvc-restore-20260810T072003Z on the new PVC.
+- Temporary recovery pod o2fz9-nfs-recovery was deleted after verification.
+
+DNS
+- Intentionally not changed in this recovery, per operator direction.

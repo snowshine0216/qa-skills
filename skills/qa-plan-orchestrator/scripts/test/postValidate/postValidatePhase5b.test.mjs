@@ -16,6 +16,12 @@ import {
   resolveAcceptedPhase5bDraftPath,
 } from '../../lib/postValidate/postValidatePhase5b.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
+import {
+  FOUNDATIONAL_CHECK_IDS,
+  evaluateFoundationalReadiness,
+} from '../../lib/reviewContracts/foundationalReadinessContract.mjs'
+import { writeFoundationalReadinessCertificate } from '../../lib/reviewContracts/foundationalReadinessStore.mjs'
+import { buildFoundationalEvidenceInputs } from '../../lib/reviewContracts/foundationalEvidenceInputs.mjs'
 
 const TWO_SCENARIOS = [
   '- Sorting',
@@ -62,10 +68,31 @@ async function buildFixture(featureId, { afterDraft }) {
   mkdirSync(join(runDir, 'context'), { recursive: true })
   mkdirSync(join(runDir, 'drafts'), { recursive: true })
   writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'), TWO_SCENARIOS)
+  const ledgerPath = join(runDir, 'context', `coverage_ledger_${featureId}.json`)
+  writeFileSync(ledgerPath, '{"candidates":[]}\n')
   writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), afterDraft)
   writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}.md`), CHECKPOINT_AUDIT)
   writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), CHECKPOINT_DELTA_RETURN)
+  writeFileSync(join(runDir, 'context', `review_notes_${featureId}.md`), 'review notes\n')
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }, null, 2))
+  const input = {
+    featureId,
+    draftPath: join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'),
+    draftContent: TWO_SCENARIOS,
+    ledgerPath,
+    ledgerContent: '{"candidates":[]}\n',
+    evidenceInputs: await buildFoundationalEvidenceInputs({
+      runDir, featureId, round: 1,
+      beforePath: join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'),
+      reviewNotesPath: join(runDir, 'context', `review_notes_${featureId}.md`),
+    }),
+    results: Object.fromEntries(FOUNDATIONAL_CHECK_IDS.map((id) => [id, { ok: true, failures: [] }])),
+  }
+  await writeFoundationalReadinessCertificate({
+    runDir,
+    input,
+    readiness: evaluateFoundationalReadiness(input),
+  })
   return runDir
 }
 

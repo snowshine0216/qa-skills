@@ -13,6 +13,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainModule } from '../../../../../lib/isMainModule.mjs';
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -80,15 +81,13 @@ export function buildManifest(prompt) {
     source_kind: 'qa-summary-defect-summary',
     count: 1,
     requests: [
-      {
-        openclaw: {
-          args: {
-            task: prompt,
-            mode: 'run',
-            runtime: 'subagent',
-          },
+      buildDispatchRequest({
+        args: {
+          task: prompt,
+          mode: 'run',
+          runtime: 'subagent',
         },
-      },
+      }),
     ],
   };
 }

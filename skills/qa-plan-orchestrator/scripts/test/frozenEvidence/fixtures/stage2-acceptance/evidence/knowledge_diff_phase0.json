@@ -1,0 +1,11 @@
+{
+  "phase": "phase0",
+  "scope": "trial_local",
+  "added": [
+    "_catalog.json",
+    "_index.md"
+  ],
+  "changed": [],
+  "removed": [],
+  "change_count": 2
+}

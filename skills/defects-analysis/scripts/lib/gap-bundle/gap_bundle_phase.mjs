@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { isMainModule } from '../../../../../lib/isMainModule.mjs';
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs';
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
@@ -96,18 +97,16 @@ function buildPrompt(runKey, finalReport, summaries, featureFamily) {
 function buildManifest(pathsForRun) {
   return {
     requests: [
-      {
-        openclaw: {
-          args: {
-            task: readFileSync(pathsForRun.promptPath, 'utf8'),
-            label: 'gap-bundle',
-            mode: 'run',
-            runtime: 'subagent',
-            output_file: relative(join(pathsForRun.contextDir, '..'), pathsForRun.responsePath),
-            output_format: 'json',
-          },
+      buildDispatchRequest({
+        args: {
+          task: readFileSync(pathsForRun.promptPath, 'utf8'),
+          label: 'gap-bundle',
+          mode: 'run',
+          runtime: 'subagent',
+          output_file: relative(join(pathsForRun.contextDir, '..'), pathsForRun.responsePath),
+          output_format: 'json',
         },
-      },
+      }),
     ],
   };
 }

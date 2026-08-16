@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { buildExecutionResult } from './evalPhaseResult.mjs'
 
 export const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -17,7 +18,7 @@ export const AGENT_WAIT_TIMEOUT_MS = 30 * 60 * 1000
 async function resolveManifestOutputFile(manifestPath) {
   try {
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-    return manifest.requests?.[0]?.openclaw?.args?.output_file ?? null
+    return dispatchOf(manifest.requests?.[0]).args?.output_file ?? null
   } catch {
     return null
   }

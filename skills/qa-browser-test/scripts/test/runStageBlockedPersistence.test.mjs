@@ -47,7 +47,7 @@ function readEventsFile(runDir) {
 // runStageMatrixSelection tests already use.
 function dispatchedScenarioId(manifest) {
   const req = manifest.requests?.[0]
-  return req?.scenario_id ?? req?.openclaw?.env?.QA_BROWSER_UNIT_ID
+  return req?.scenario_id ?? req?.dispatch?.env?.QA_BROWSER_UNIT_ID
 }
 
 function manifestFromStdout(stdout) {
@@ -800,7 +800,7 @@ describe('runStage — final_report — blocked units with a persisted structure
   function readFinalReportPrompt(dir) {
     const manifestPath = join(dir, 'spawn_manifest_final_report.json')
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    return manifest.requests[0]?.openclaw?.args?.task ?? ''
+    return manifest.requests[0]?.dispatch?.args?.task ?? ''
   }
 
   it('renders scenario-02\'s structured status_reason verbatim, and keeps the generic synthesis for scenario-03 (no persisted reason)', () => {

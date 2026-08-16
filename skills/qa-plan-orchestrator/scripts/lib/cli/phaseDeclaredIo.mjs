@@ -43,6 +43,7 @@ import { resolvePhase4cMaterialOutputs } from '../spawn/phase4cMaterialOutputs.m
 import { reviewRoundMaterialOutputs } from '../reviewLoop/reviewRoundPaths.mjs'
 import { resolveXfMaterialOutputs } from '../xfAudit/xfMaterialOutputs.mjs'
 import { phase1EvidenceOutputs } from './phase1EvidenceOutputs.mjs'
+import { asDeclaredOutput, phase7DeclaredOutputs } from './phaseDeclaredIo.phase7.mjs'
 import { sharedArtifactInputs } from './sharedArtifactInputs.mjs'
 
 /** The branches whose outputs resolvePhaseSpawnOutputFiles already owns. */
@@ -55,12 +56,11 @@ const SPAWN_OUTPUT_PHASE_SET = new Set(SPAWN_OUTPUT_PHASES)
 //   phase0    loadState/saveState create both state files
 //   phase2    runPhase2 logs this exact path as PHASE_2_COMPLETE
 //   phase2_5  runPhase2_5 writeJsonAtomic(spinePath, ...)
-//   phase7    phase7Finalization logs this exact path as PHASE_7_COMPLETE
 const NON_SPAWN_OUTPUTS = {
   phase0: (featureId, runDir) => [join(runDir, 'task.json'), join(runDir, 'run.json')],
   phase2: (featureId, runDir) => [join(runDir, 'context', `artifact_lookup_${featureId}.md`)],
   phase2_5: (featureId, runDir) => [join(runDir, 'coverage_spine.json')],
-  phase7: (featureId, runDir) => [join(runDir, 'qa_plan_final.md')],
+  phase7: phase7DeclaredOutputs,
 }
 
 // workflowState/runStateIO.mjs loadState: `readJson(join(runDir, 'task.json'))`
@@ -82,8 +82,7 @@ const PIPELINE_PHASES = new Set(Object.keys(PHASE_TO_GATE))
 const OPTIONAL_STATE_PHASES = new Set(['phase0'])
 const normalizeDraftPath = (runDir, draftPath) => {
   const text = String(draftPath || '').trim()
-  if (!text) return null
-  return text.startsWith(runDir) ? text : join(runDir, text)
+  return !text ? null : (text.startsWith(runDir) ? text : join(runDir, text))
 }
 
 // Per-phase reads that neither the state files nor the prerequisite gate cover.
@@ -192,9 +191,9 @@ function dedupeByPath(entries) {
 export function declaredPhaseIo(phaseId, featureId, runDir, task = {}, options = {}) {
   const safeTask = task || {}
   const inputs = dedupeByPath(declaredInputs(phaseId, featureId, runDir, safeTask, options))
-  const outputs = [...new Set(declaredOutputs(phaseId, featureId, runDir, safeTask, options))]
+  const outputs = dedupeByPath(declaredOutputs(phaseId, featureId, runDir, safeTask, options).map(asDeclaredOutput))
   return [
     ...inputs.map((entry) => ({ direction: 'in', path: entry.path, declared: entry.declared })),
-    ...outputs.map((path) => ({ direction: 'out', path, declared: true })),
+    ...outputs.map((entry) => ({ direction: 'out', path: entry.path, declared: entry.declared })),
   ]
 }

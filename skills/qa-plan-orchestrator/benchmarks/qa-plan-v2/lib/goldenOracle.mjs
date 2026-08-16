@@ -9,6 +9,7 @@ import { findDuplicateCandidates } from '../../../scripts/lib/scenarioOps/duplic
 import { loadCalibrationReplaySets, buildCalibrationReplayManifest, scoreThreeTrialCalibration } from './calibrationReplay.mjs'
 import { buildCalibrationDiagnostic } from './calibrationDiagnostic.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { parseXmindLeaves } from './goldenLeaves.mjs'
 import { scorePlanSize } from './goldenScoring.mjs'
 
@@ -359,13 +360,13 @@ export async function buildRecallManifest({ goldenLeaves, planMarkdown, runDir, 
     dispatch_receipt_path: dispatchReceiptPath,
     requests: [{
       request_id: 'recall-main',
-      openclaw: {
+      ...buildDispatchRequest({
         agentName: 'general-purpose',
         args: {
           task: filledPrompt,
           output_file: outputPath,
         },
-      },
+      }),
     }],
   }
   const manifestPath = join(evalDir, 'golden_oracle_recall_manifest.json')

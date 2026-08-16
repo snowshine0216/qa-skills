@@ -14,7 +14,7 @@ import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 // with a prompt from the current buildScenarioPrompt:
 //
 //   1. The block named `$QA_BROWSER_SCREENSHOT_DIR`. A Claude-runtime dispatch never sets
-//      it — buildScenarioManifest carries the value in `requests[].openclaw.env`, but
+//      it — buildScenarioManifest carries the value in `requests[].dispatch.env`, but
 //      SKILL.md's dispatch contract forwards `task` verbatim and the Agent tool takes no
 //      env, so nothing carries it across. `printenv` printed nothing and exited 1 on the
 //      executor's FIRST Bash call and again on a separate later one, which rules out the

@@ -76,8 +76,8 @@ const runPhase1 = (featureId, runDir) => spawnSync(
 
 describe('HALT_AGENT_IDENTITY_UNRESOLVED reaches the shell as exit 7', () => {
   it('exits 7 when a requested source family has no evidence agent', () => {
-    const runDir = seedRun('TEST-IDENTITY-1', ['slack'])
-    const result = runPhase1('TEST-IDENTITY-1', runDir)
+    const runDir = seedRun('TSTID-101', ['slack'])
+    const result = runPhase1('TSTID-101', runDir)
 
     // 7, not merely non-zero: 1 is the generic "uncaught Error with no .code"
     // bucket, so a plain `.not.toBe(0)` would pass even if the assertion threw
@@ -87,8 +87,8 @@ describe('HALT_AGENT_IDENTITY_UNRESOLVED reaches the shell as exit 7', () => {
   }, TEST_TIMEOUT_MS)
 
   it('refuses BEFORE any spawn — no manifest is emitted', () => {
-    const runDir = seedRun('TEST-IDENTITY-2', ['slack'])
-    const result = runPhase1('TEST-IDENTITY-2', runDir)
+    const runDir = seedRun('TSTID-102', ['slack'])
+    const result = runPhase1('TSTID-102', runDir)
 
     // The point of gating at dispatch rather than at trace-write time: a run
     // that cannot attribute its llm call must not make the call either.
@@ -99,8 +99,8 @@ describe('HALT_AGENT_IDENTITY_UNRESOLVED reaches the shell as exit 7', () => {
     // Without this, a fixture broken in some unrelated way could exit 7 for a
     // reason that has nothing to do with agent identity and the test above
     // would still be green.
-    const runDir = seedRun('TEST-IDENTITY-3', ['jira'])
-    const result = runPhase1('TEST-IDENTITY-3', runDir)
+    const runDir = seedRun('TSTID-103', ['jira'])
+    const result = runPhase1('TSTID-103', runDir)
 
     expect(result.status).not.toBe(7)
     expect(String(result.stderr)).not.toContain('HALT_AGENT_IDENTITY_UNRESOLVED')

@@ -123,13 +123,13 @@ describe('runRefine — spine-resolver dispatch leg (Task 5.5b, spec §5 step 2)
     expect(result.stdout).toMatch(/^SPAWN_MANIFEST:/m)
     const manifestPath = result.stdout.match(/^SPAWN_MANIFEST:\s*(.+)$/m)[1].trim()
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-spine-resolver')
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-spine-resolver')
 
     // The diff-agent leg must never have been reached in this same invocation — no
     // qa-refine-diff manifest exists anywhere in runDir.
     const entries = readdirSync(runDir)
     const diffManifests = entries.filter((f) => /^\.orch-.*manifest\.json$/.test(f)).map((f) => JSON.parse(readFileSync(join(runDir, f), 'utf8')))
-    expect(diffManifests.every((m) => m.requests[0].openclaw.agentName !== 'qa-refine-diff')).toBe(true)
+    expect(diffManifests.every((m) => m.requests[0].dispatch.agentName !== 'qa-refine-diff')).toBe(true)
     expect(existsSync(join(runDir, 'refine_dispositions.json'))).toBe(false)
 
     // The stale spine is untouched — resolution has not landed yet.
@@ -151,14 +151,14 @@ describe('runRefine — spine-resolver dispatch leg (Task 5.5b, spec §5 step 2)
     expect(result.stdout).toMatch(/^SPAWN_MANIFEST:/m)
     const manifestPath = result.stdout.match(/^SPAWN_MANIFEST:\s*(.+)$/m)[1].trim()
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-refine-diff')
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-refine-diff')
     // The diff agent's prompt names coverage_spine.json as an input — by now that file
     // holds the REFRESHED content, so its inputs "reference the refreshed spine".
-    expect(manifest.requests[0].openclaw.args.task).toContain(join(runDir, 'coverage_spine.json'))
+    expect(manifest.requests[0].dispatch.args.task).toContain(join(runDir, 'coverage_spine.json'))
     // Fix round 1, Finding 1: the prompt's annotation must say so too, not just point at
     // the path — a refreshed spine gets the "re-resolved" annotation, never the stale one.
-    expect(manifest.requests[0].openclaw.args.task).toMatch(/re-resolved against this round's new evidence/)
-    expect(manifest.requests[0].openclaw.args.task).not.toMatch(/NOT re-resolved this round/)
+    expect(manifest.requests[0].dispatch.args.task).toMatch(/re-resolved against this round's new evidence/)
+    expect(manifest.requests[0].dispatch.args.task).not.toMatch(/NOT re-resolved this round/)
 
     const onDisk = JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))
     expect(onDisk.dimensions.map((d) => d.id)).toContain('sort-reset-flow')
@@ -186,10 +186,10 @@ describe('runRefine — spine-resolver dispatch leg (Task 5.5b, spec §5 step 2)
     expect(result.stdout).toMatch(/^SPAWN_MANIFEST:/m)
     const manifestPath = result.stdout.match(/^SPAWN_MANIFEST:\s*(.+)$/m)[1].trim()
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-refine-diff')
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-refine-diff')
     // Fix round 1, Finding 1: the diff-agent prompt must reflect the SAME degraded
     // outcome — the spine at spinePath is the existing, NOT-re-resolved one.
-    expect(manifest.requests[0].openclaw.args.task).toMatch(/EXISTING spine — NOT re-resolved this round; may lag the new evidence/)
+    expect(manifest.requests[0].dispatch.args.task).toMatch(/EXISTING spine — NOT re-resolved this round; may lag the new evidence/)
 
     // Spine on disk is unchanged — never blocked, never half-written.
     expect(JSON.parse(readFileSync(join(runDir, 'coverage_spine.json'), 'utf8'))).toEqual(STALE_SPINE)

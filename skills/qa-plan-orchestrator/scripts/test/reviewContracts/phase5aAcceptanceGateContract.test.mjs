@@ -66,4 +66,14 @@ describe('validatePhase5aAcceptanceGate', () => {
     const result = validatePhase5aAcceptanceGate(reviewNotes, acceptDelta)
     expect(result.failures.some((f) => f.includes('advisory findings remain unresolved'))).toBe(true)
   })
+
+  it('blocks accept until the shared foundational readiness contract passes', () => {
+    const result = validatePhase5aAcceptanceGate('', acceptDelta, [], {
+      foundationalReadinessFailures: ['standard_checklist_shape: missing Platform'],
+    })
+
+    expect(result.failures).toContain(
+      'Phase 5a cannot return accept until foundational readiness passes: standard_checklist_shape: missing Platform'
+    )
+  })
 })

@@ -27,6 +27,7 @@
 // mis-states its own model is indistinguishable from one telling the truth.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { resolveRuntimeAgentModel, withDispatchReceiptPaths } from '../../../../../lib/run-trace/agentRegistry.mjs'
@@ -52,7 +53,7 @@ const runPath = (runDir, path) => (isAbsolute(path) ? path : resolve(runDir, pat
  * that differs from what the subagent will actually be handed.
  */
 const promptTextOf = (request) => {
-  const task = request?.openclaw?.args?.task
+  const task = dispatchOf(request).args?.task
   return typeof task === 'string' && task.length > 0 ? task : null
 }
 
@@ -128,7 +129,7 @@ export async function recordManifestDispatch(runDir, { stage, attempt, manifestP
     for (const call of calls) {
       // Matched by output path rather than by index: llmCallsFromManifest drops
       // the requests it cannot identify, so the two lists are not parallel.
-      const request = requests.find((entry) => entry?.openclaw?.args?.output_file === call.outputPath)
+      const request = requests.find((entry) => dispatchOf(entry).args?.output_file === call.outputPath)
       const outputPath = runPath(runDir, call.outputPath)
       const promptPath = await writePromptSidecar(runDir, runPath(runDir, call.promptPath), promptTextOf(request))
       const resolvedModel = await resolveRuntimeAgentModel({

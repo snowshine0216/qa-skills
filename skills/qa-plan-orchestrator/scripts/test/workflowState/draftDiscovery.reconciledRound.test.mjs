@@ -8,6 +8,44 @@ import {
 } from '../../lib/workflowState/draftDiscovery.mjs'
 
 describe('updateLatestDraftMetadata — reconciled round lineage', () => {
+  it('recognizes a refactor-only repair as its reviewer round', () => {
+    const task = { phase5b_round: 0 }
+    const repaired = 'drafts/qa_plan_phase5b_r2_repair_a1.md'
+
+    updateLatestDraftMetadata(task, repaired, 'phase5b')
+
+    expect(task).toMatchObject({
+      latest_draft_path: repaired,
+      latest_draft_phase: 'phase5b',
+      phase5b_round: 2,
+    })
+  })
+
+  it('recovers the newest refactor-only repair instead of downgrading to the base draft', async () => {
+    const runDir = await mkdtemp(join(tmpdir(), 'draft-repair-lineage-'))
+    await mkdir(join(runDir, 'drafts'), { recursive: true })
+    await mkdir(join(runDir, 'eval'), { recursive: true })
+    await writeFile(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), '# base')
+    const repaired = join(runDir, 'drafts', 'qa_plan_phase5b_r2_repair_a1.md')
+    await writeFile(repaired, '# repaired')
+    await writeFile(join(runDir, 'eval', 'phase5b_refactor_repairs_r2.json'), JSON.stringify({
+      phase_id: 'phase5b', round: 2, status: 'completed', output_draft_path: repaired,
+      attempts: [{ attempt: 1, status: 'passed', output_draft_path: repaired }],
+    }))
+    const task = {
+      latest_draft_path: 'drafts/qa_plan_phase5b_r1.md',
+      latest_draft_phase: 'phase5b',
+      phase5b_disk_round: 1,
+    }
+
+    await syncTaskDraftState(task, runDir)
+
+    expect(task.latest_draft_path).toBe('drafts/qa_plan_phase5b_r2_repair_a1.md')
+    expect(task.phase5b_disk_round).toBe(2)
+    expect(task.phase5b_round).toBe(2)
+    await rm(runDir, { recursive: true, force: true })
+  })
+
   let runDir
 
   afterEach(async () => {

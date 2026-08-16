@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "kind": "qpo-portable-redaction-report",
+  "campaign": "golden-backtest-v1",
+  "status": "clean",
+  "corpus_tree_digest": "f7b80a4a18affd9a629e6748521563e5dc2a78b2785c59111bac4833eea0ddaf",
+  "input_lock_digest": "03f2616394f24c0ea9d2f03a9cd7d76bda76e35570c89b1e658a505274b250fc",
+  "corpus_files_scanned": 1104,
+  "request_authorization_projections_scanned": 6,
+  "checks": {
+    "answer_or_oracle_material": "absent",
+    "credential_or_secret_fields": "absent",
+    "private_keys_and_bearer_tokens": "absent",
+    "webhook_urls": "absent",
+    "provider_response_paths": "absent",
+    "absolute_runtime_dependencies": "absent"
+  },
+  "request_digests": {
+    "BCVE-6124": "30868006f98babd184247e64dc22afe2ab0ec5a30d4cd39b2e0f154746229967",
+    "BCFR-4963": "a566c0fffb302e881f7a98f486f20090c5eff4d7a2e422adf41583f415281a4a",
+    "BCED-5432": "ef0af1c198c85bb4305a20de831871fb617bad96d0239d44bcbb6550deac6b7d"
+  },
+  "verifier": "verify-frozen-corpus.mjs",
+  "verifier_status": "FROZEN_CORPUS_VALID",
+  "no_replace": true
+}

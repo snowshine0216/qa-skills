@@ -204,10 +204,10 @@ it('buildManifest: has correct structure for spawn-stub.mjs', () => {
   expect(manifest.requests).toHaveLength(1)
 
   const req = manifest.requests[0]
-  expect(req.openclaw.agentName).toBe('testing-plan-generator')
-  expect(req.openclaw.args.task).toBe('some task')
-  expect(req.openclaw.args.output_file).toBe(`${runDir}/drafts/${issueKey}_TESTING_PLAN_DRAFT.md`)
-  expect(req.openclaw.args.output_file).toBeTruthy()
+  expect(req.dispatch.agentName).toBe('testing-plan-generator')
+  expect(req.dispatch.args.task).toBe('some task')
+  expect(req.dispatch.args.output_file).toBe(`${runDir}/drafts/${issueKey}_TESTING_PLAN_DRAFT.md`)
+  expect(req.dispatch.args.output_file).toBeTruthy()
 })
 
 it('buildPrompt: escapes XML angle brackets in issue description to prevent delimiter breakout', () => {

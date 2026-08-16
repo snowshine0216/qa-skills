@@ -341,6 +341,183 @@ describe('GET /api/run/:skill/:feature/:runId', () => {
       rmSync(root, { recursive: true, force: true })
     }
   })
+
+  it('projects recovery-family ownership only when a finalized run is marked recovered_from_legacy_pending', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'run-dashboard-recovery-owner-'))
+    const feature = 'BCIN-9122'
+    const runId = '20260812T071804Z-4df3b0f7'
+    const ownedRunDir = join(root, 'output', SKILL, feature, 'runs', runId)
+    const recoveryRel = 'context/recovery/pre-capability-adoption-spine/coverage_spine.json'
+    mkdirSync(join(ownedRunDir, 'context', 'recovery', 'pre-capability-adoption-spine'), { recursive: true })
+    writeFileSync(join(ownedRunDir, recoveryRel), '{}', 'utf8')
+    writeFileSync(join(ownedRunDir, 'run_report.json'), JSON.stringify({
+      report_schema_version: 1,
+      generated_at: '2026-08-12T07:18:04.000Z',
+      run: {
+        skill: SKILL,
+        feature,
+        run_id: runId,
+        status: 'finalized',
+        provenance: { version_at_start: '0.16.44.2' },
+        wiki_generation: { recovered_from_legacy_pending: true },
+      },
+      stages: [{
+        gate: 'gate_phase2_5',
+        stage: 'phase2_5',
+        index: 0,
+        post_completion: false,
+        ran: true,
+        outcome: 'closed',
+        attempts: [{
+          attempt: 1,
+          key: 'phase2_5::1',
+          outcome: 'closed',
+          traced: true,
+          opened_at: null,
+          ended_at: null,
+          duration_ms: null,
+          steps: { ok: 1, failed: 0, skipped: 0 },
+          gates: { pass: 1, fail: 0, not_yet_evaluated: 0 },
+          artifacts: { declared_in: 0, declared_out: 0, missing_out: 0 },
+          llm_calls: { total: 0, without_output: 0 },
+        }],
+      }],
+      units: [],
+      artifacts: [],
+      llm_calls: [],
+      errors: { failed_stages: [], gate_failures: [], steps_by_path: [] },
+      metrics: {},
+      completeness: { verdict: 'pass', evaluated: true, reason: null, violations: [] },
+      trace_health: { lines_total: 0, unparsable_lines: 0, write_failures: [] },
+    }), 'utf8')
+
+    const isolated = startServer({ mainRoot: root, port: 0, floor: null })
+    try {
+      await new Promise((resolve) => isolated.once('listening', resolve))
+      const response = await fetch(`http://127.0.0.1:${isolated.address().port}/api/run/${SKILL}/${feature}/${runId}`)
+      const { detail } = await response.json()
+      const owned = detail.artifacts.find((row) => row.rel_path === recoveryRel)
+
+      expect(response.status).toBe(200)
+      expect(owned).toMatchObject({ origin: 'producer-attributed', ownership_role: 'diagnostic' })
+      expect(owned.touched_by[0].key).toBe('phase2_5::1')
+    } finally {
+      await new Promise((resolve) => isolated.close(resolve))
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('GET /api/run wiki generation projection', () => {
+  const ARTICLE = [
+    '---',
+    'title: Library SQL View Save Plan Recovery',
+    '---',
+    '',
+    '# Library SQL View Save Plan Recovery',
+    '',
+    '- Restore the pending compiler output',
+    '- Persist the run-local snapshot',
+    '',
+  ].join('\n')
+
+  const seedWikiRun = ({ feature, runId, wiki, article = ARTICLE }) => {
+    const root = mkdtempSync(join(tmpdir(), 'run-dashboard-wiki-'))
+    const ownedRunDir = join(root, 'output', SKILL, feature, 'runs', runId)
+    mkdirSync(join(ownedRunDir, 'context'), { recursive: true })
+    writeFileSync(join(ownedRunDir, 'context', `wiki_article_${feature}.md`), article, 'utf8')
+    writeFileSync(join(ownedRunDir, 'run.json'), JSON.stringify({
+      run_id: runId,
+      version_at_start: '0.16.45.0',
+      started_at: '2026-08-13T12:00:00.000Z',
+      wiki_generation: wiki,
+    }), 'utf8')
+    writeFileSync(join(ownedRunDir, 'trace.jsonl'), [
+      { kind: 'stage', stage: 'phase7', attempt: 1, lifecycle: 'open', ts: '2026-08-13T12:00:00.000Z' },
+      { kind: 'stage', stage: 'phase7', attempt: 1, lifecycle: 'close', ts: '2026-08-13T12:01:00.000Z' },
+    ].map((row) => JSON.stringify(row)).join('\n') + '\n', 'utf8')
+    writeFileSync(join(ownedRunDir, 'cost_events.jsonl'), [
+      { kind: 'start', stage: 'phase7', attempt: 1, timestamp: '2026-08-13T12:00:00.000Z', lifecycle: 'open' },
+      { kind: 'end', stage: 'phase7', attempt: 1, timestamp: '2026-08-13T12:01:00.000Z', lifecycle: 'close' },
+    ].map((row) => JSON.stringify(row)).join('\n') + '\n', 'utf8')
+    return { root, ownedRunDir }
+  }
+
+  it('projects compiled wiki metadata and serves only the run-local snapshot', async () => {
+    const feature = 'BCIN-9122'
+    const runId = '20260813T120000Z-c0mp1led'
+    const snapshot = `context/wiki_article_${feature}.md`
+    const canonical = '/repo/knowledge/operational/library-sql-view-save-plan-recovery-BCIN-9122.md'
+    const { root } = seedWikiRun({
+      feature,
+      runId,
+      wiki: {
+        status: 'compiled',
+        article_title: 'Library SQL View Save Plan Recovery',
+        article_sha256: createHash('sha256').update(ARTICLE).digest('hex'),
+        article_snapshot_path: snapshot,
+        canonical_article_path: canonical,
+        article_body: ARTICLE,
+      },
+    })
+    const isolated = startServer({ mainRoot: root, port: 0, floor: null })
+    try {
+      await new Promise((resolve) => isolated.once('listening', resolve))
+      const origin = `http://127.0.0.1:${isolated.address().port}`
+      const response = await fetch(`${origin}/api/run/${SKILL}/${feature}/${runId}`)
+      const { detail } = await response.json()
+      expect(response.status).toBe(200)
+      expect(detail.run.wiki_generation).toMatchObject({
+        status: 'compiled',
+        article_title: 'Library SQL View Save Plan Recovery',
+        article_snapshot_path: snapshot,
+        canonical_article_path: canonical,
+      })
+      expect(detail.run.wiki_generation).not.toHaveProperty('article_body')
+      expect(JSON.stringify(detail)).not.toContain('# Library SQL View Save Plan Recovery')
+
+      const openable = await fetch(`${origin}/api/artifact?skill=${SKILL}&feature=${feature}&run=${runId}&path=${encodeURIComponent(snapshot)}&view=rendered`)
+      const rendered = await openable.json()
+      expect(openable.status).toBe(200)
+      expect(rendered.kind).toBe('markdown')
+      expect(rendered.raw).toBe(ARTICLE)
+
+      const outside = await fetch(`${origin}/api/artifact?skill=${SKILL}&feature=${feature}&run=${runId}&path=${encodeURIComponent(canonical)}`)
+      expect(outside.status).toBe(403)
+      expect((await outside.json()).error).toBe('OUTSIDE_RUN_DIR')
+    } finally {
+      await new Promise((resolve) => isolated.close(resolve))
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('projects pending and failed wiki state without inventing an openable snapshot', async () => {
+    const feature = 'BCIN-WIKI2'
+    const runId = '20260813T120000Z-pendfail'
+    const { root } = seedWikiRun({
+      feature,
+      runId,
+      wiki: {
+        status: 'failed',
+        reason: 'node skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs phase7 BCIN-WIKI2 <runDir>',
+        error: 'Request failed config={"headers":{"Authorization":"Bearer SENTINEL_APP_SECRET"}}',
+      },
+    })
+    const isolated = startServer({ mainRoot: root, port: 0, floor: null })
+    try {
+      await new Promise((resolve) => isolated.once('listening', resolve))
+      const { detail } = await (await fetch(
+        `http://127.0.0.1:${isolated.address().port}/api/run/${SKILL}/${feature}/${runId}`,
+      )).json()
+      expect(detail.run.wiki_generation.status).toBe('failed')
+      expect(detail.run.wiki_generation.reason).toContain('phase7 BCIN-WIKI2')
+      expect(detail.run.wiki_generation.article_snapshot_path).toBeNull()
+      expect(detail.run.wiki_generation.error).not.toMatch(/Authorization|SENTINEL_APP_SECRET|config=/)
+    } finally {
+      await new Promise((resolve) => isolated.close(resolve))
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 })
 
 // The consolidated view. Until this route existed, an annotation was only

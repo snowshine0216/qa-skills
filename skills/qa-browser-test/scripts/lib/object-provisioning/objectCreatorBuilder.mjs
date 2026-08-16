@@ -6,6 +6,7 @@ import { BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.m
 import { buildCreatorBootstrap, resolvedCreatorOptions } from './objectCreatorBootstrap.mjs'
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { hasFailedComponent } from './componentReadiness.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 // Pure: shared retry-scope computation for an objects_to_create entry — checklist 2, Task 6
 // (fix A4). `obj.components` is only ever populated once a prior commit has run
 // (atomicUnitCommit.mjs / objectsManifest.mjs's updateEntryStatus), so its presence, with at
@@ -210,7 +211,7 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
   // actually exhaust. Defaults to 1 (unchanged for a first/only dispatch).
   const generation = opts.generation ?? 1
   return {
-    openclaw: {
+    ...buildDispatchRequest({
       agentName: 'qa-object-creator',
       args: {
         label: `create-object-${index + 1}-${obj.name}`,
@@ -225,7 +226,7 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
         QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
       },
       requires_env: BROWSER_UNIT_REQUIRED_ENV,
-    },
+    }),
     generation,
   }
 }
@@ -341,22 +342,20 @@ Mark the page \`partial\` if any object failed; record per-object errors with th
 export function buildPageBuilderRequest(pageUnit, model, runDir, index, opts = {}) {
   const prompt = buildPageBuilderPrompt(pageUnit, model, runDir, resolvedCreatorOptions(opts))
   const containerDir = objectContainerDir(runDir, pageUnit.pageId)
-  return {
-    openclaw: {
-      agentName: 'qa-object-creator',
-      args: {
-        label: `build-page-${index + 1}-${pageUnit.pageId}`,
-        task: prompt,
-        output_file: unitResultPath(containerDir),
-        output_format: 'json',
-      },
-      env: {
-        QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
-        QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
-        QA_BROWSER_UNIT_ID: pageUnit.pageId,
-        QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
-      },
-      requires_env: BROWSER_UNIT_REQUIRED_ENV,
+  return buildDispatchRequest({
+    agentName: 'qa-object-creator',
+    args: {
+      label: `build-page-${index + 1}-${pageUnit.pageId}`,
+      task: prompt,
+      output_file: unitResultPath(containerDir),
+      output_format: 'json',
     },
-  }
+    env: {
+      QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
+      QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
+      QA_BROWSER_UNIT_ID: pageUnit.pageId,
+      QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
+    },
+    requires_env: BROWSER_UNIT_REQUIRED_ENV,
+  })
 }

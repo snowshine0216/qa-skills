@@ -34,7 +34,7 @@ describe('phase2_5 (subprocess smoke)', () => {
     expect(res.stdout).toMatch(/^SPAWN_MANIFEST:/m)
     const manifestPath = res.stdout.match(/^SPAWN_MANIFEST:\s*(.+)$/m)[1].trim()
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-spine-resolver')
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-spine-resolver')
   })
 
   it('resume: a pre-written coverage_spine.json fixture -> completes and merges overrides', () => {

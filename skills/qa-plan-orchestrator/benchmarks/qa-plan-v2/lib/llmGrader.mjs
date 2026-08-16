@@ -21,6 +21,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveLatestPhase5aReviewArtifacts } from '../../phase5a-review-seed/lib/resolveLatestPhase5aReview.mjs'
 import { buildPhase5aGradingProjection } from '../../phase5a-review-seed/lib/gradingProjection.mjs'
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PROMPTS_DIR = resolve(__dirname, '..', 'perPhase', 'graderPrompts')
@@ -171,15 +172,15 @@ export async function spawnLlmGrader({ phaseId, featureId, runDir, opaqueCaseId 
     phase: phaseId,
     feature_id: featureId,
     opaque_case_id: projection?.opaqueCaseId ?? null,
-    requests: [{
-      openclaw: {
+    requests: [
+      buildDispatchRequest({
         agentName: 'general-purpose',
         args: {
           task: filledPrompt,
           output_file: outputPath,
         },
-      },
-    }],
+      }),
+    ],
   }
   const manifestPath = join(evalDir, `grader_${phaseId}_manifest.json`)
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')

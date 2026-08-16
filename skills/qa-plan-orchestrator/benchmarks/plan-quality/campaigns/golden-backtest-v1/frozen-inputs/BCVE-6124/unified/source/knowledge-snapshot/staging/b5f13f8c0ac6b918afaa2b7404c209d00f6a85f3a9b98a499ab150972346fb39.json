@@ -1,0 +1,228 @@
+{
+  "article": {
+    "available_at": "2026-08-03T14:18:44.711Z",
+    "body_path": "sources/cqt-feature-qa/pages/6516146372/versions/4/page.md",
+    "body_preview": "## 📊 QA Summary\n\n### 1. Feature Overview\n\n| Field | Value |\n| --- | --- |\n| Feature | BCIN-8171 |\n| Release | 26.08 |\n| QA Owner | |\n| SE Design | |\n| UX Design | https://www.figma.com/design/6LPtH1nTu6VtmdencRGPLu/Report-Enhancements-2026-Q3?node-id=234-6124&t=8tcFym3F9SKy0Drb-0 |\n\n### 2. Background & Solution\n\n- **Background:** Users want the ability to display object information in the Library Report object browser, mirroring the grid display available in Strategy Developer. Grid display enables a richer user experience with sortable metadata columns. Feature targets release 26.08 and applies to all deployment types (VM and Container).\n- **Problem:** The Library Report Object Browser currently renders objects as a flat virtual list without contextual metadata columns. Users cannot view attributes such as Owner, Type, Creation Time, Modification Time, Access level, or Description alongside object names, and cannot sort by these attributes or personalize column visibility — a significant experience gap compared to the Strategy Developer object browser.\n- **Solution:** Grid mode renders the object list as an ag-Grid table instead of the virtual flat list, activated when `isGridMode={true}` is passed to `ObjectBrowser/FilterableObjectList`. Seven columns are defined: name (locked visible), type, owner, acg (access), dateCreated, dateModified, description. Attribute forms appear as individual separate columns. Users can toggle column visibility via the ag-Grid sidebar panel; preferences are persisted to localStorage key `objectBrowserGridColumnOptions`. Administrators configure default visible columns via the Application Editor (`initialDisplayedColumns` prop). Each column supports ascending/descending sort with text, number, and date comparators. Column widths are resizable and persisted. User preferences override admin defaults.\n\n### 3. Code Changes Summary\n\n| Repository | PR | Type | Defects Fixed | Risk Level | Notes |\n| --- | --- | --- | --- | --- | --- |\n| mstr",
+    "compatibility_tags": [
+      "plane:api",
+      "surface:developer",
+      "object:application",
+      "object:attribute",
+      "object:cube",
+      "object:dossier",
+      "object:filter",
+      "object:prompt",
+      "object:report",
+      "quality:accessibility",
+      "quality:compatibility",
+      "quality:e2e",
+      "quality:functional",
+      "quality:i18n",
+      "quality:performance",
+      "quality:recovery",
+      "quality:regression",
+      "quality:security",
+      "quality:stability",
+      "artifact:confluence-page",
+      "artifact:qa-summary"
+    ],
+    "facets": {
+      "backend_components": [],
+      "client_surfaces": [
+        "developer"
+      ],
+      "execution_planes": [
+        "api"
+      ],
+      "product_objects": [
+        "application",
+        "attribute",
+        "cube",
+        "dossier",
+        "filter",
+        "prompt",
+        "report"
+      ],
+      "quality_dimensions": [
+        "accessibility",
+        "compatibility",
+        "e2e",
+        "functional",
+        "i18n",
+        "performance",
+        "recovery",
+        "regression",
+        "security",
+        "stability"
+      ],
+      "source_artifact_kinds": [
+        "confluence-page",
+        "qa-summary"
+      ]
+    },
+    "slug": "bcin-8171-ability-to-display-the-objects-information-in-library-report-object-browser",
+    "status": "staging",
+    "title": "BCIN-8171: Ability to display the objects information in Library Report object browser.",
+    "type": "domain"
+  },
+  "classification": {
+    "class": "feature-qa-summary",
+    "evidence": [
+      "heading:qa-summary"
+    ]
+  },
+  "disposition": {
+    "kind": "new",
+    "reason": "no live lineage, facet, or content match"
+  },
+  "facet_evidence": [
+    {
+      "end": 71,
+      "field": "product_objects",
+      "start": 65,
+      "text": "Report",
+      "value": "report"
+    },
+    {
+      "end": 570,
+      "field": "client_surfaces",
+      "start": 561,
+      "text": "Developer",
+      "value": "developer"
+    },
+    {
+      "end": 1475,
+      "field": "product_objects",
+      "start": 1466,
+      "text": "Attribute",
+      "value": "attribute"
+    },
+    {
+      "end": 1735,
+      "field": "product_objects",
+      "start": 1724,
+      "text": "Application",
+      "value": "application"
+    },
+    {
+      "end": 3355,
+      "field": "product_objects",
+      "start": 3349,
+      "text": "prompt",
+      "value": "prompt"
+    },
+    {
+      "end": 3838,
+      "field": "product_objects",
+      "start": 3834,
+      "text": "cube",
+      "value": "cube"
+    },
+    {
+      "end": 4076,
+      "field": "product_objects",
+      "start": 4070,
+      "text": "filter",
+      "value": "filter"
+    },
+    {
+      "end": 4379,
+      "field": "quality_dimensions",
+      "start": 4369,
+      "text": "Functional",
+      "value": "functional"
+    },
+    {
+      "end": 4413,
+      "field": "quality_dimensions",
+      "start": 4403,
+      "text": "Regression",
+      "value": "regression"
+    },
+    {
+      "end": 4428,
+      "field": "quality_dimensions",
+      "start": 4415,
+      "text": "Compatibility",
+      "value": "compatibility"
+    },
+    {
+      "end": 4438,
+      "field": "quality_dimensions",
+      "start": 4430,
+      "text": "Security",
+      "value": "security"
+    },
+    {
+      "end": 4444,
+      "field": "quality_dimensions",
+      "start": 4440,
+      "text": "i18n",
+      "value": "i18n"
+    },
+    {
+      "end": 4463,
+      "field": "quality_dimensions",
+      "start": 4450,
+      "text": "Accessibility",
+      "value": "accessibility"
+    },
+    {
+      "end": 5027,
+      "field": "quality_dimensions",
+      "start": 5017,
+      "text": "end-to-end",
+      "value": "e2e"
+    },
+    {
+      "end": 5959,
+      "field": "product_objects",
+      "start": 5952,
+      "text": "Dossier",
+      "value": "dossier"
+    },
+    {
+      "end": 6033,
+      "field": "execution_planes",
+      "start": 6030,
+      "text": "API",
+      "value": "api"
+    },
+    {
+      "end": 6218,
+      "field": "quality_dimensions",
+      "start": 6209,
+      "text": "stability",
+      "value": "stability"
+    },
+    {
+      "end": 6380,
+      "field": "quality_dimensions",
+      "start": 6372,
+      "text": "Recovery",
+      "value": "recovery"
+    },
+    {
+      "end": 7735,
+      "field": "quality_dimensions",
+      "start": 7724,
+      "text": "Performance",
+      "value": "performance"
+    }
+  ],
+  "knowledge_disposition": "staged",
+  "proposal_digest": "sha256:b5f13f8c0ac6b918afaa2b7404c209d00f6a85f3a9b98a499ab150972346fb39",
+  "proposal_id": "proposal:b5f13f8c0ac6b918afaa2b7404c209d00f6a85f3a9b98a499ab150972346fb39",
+  "schema_version": 1,
+  "semantic_digest": "sha256:7501fdbcef52c5a2bebc19bca81bcff698ec49e035963607a2b4b33497321f19",
+  "source": {
+    "artifact_id": "cqt-feature-qa:page:6516146372@v4",
+    "body_path": "sources/cqt-feature-qa/pages/6516146372/versions/4/page.md",
+    "body_sha256": "30096e0e90670d7a448fb4a19df01f6200bf702f6dd0340bfe347da940040629",
+    "page_id": "6516146372",
+    "title": "BCIN-8171: Ability to display the objects information in Library Report object browser.",
+    "version": 4
+  },
+  "source_snapshot": "sha256:9afa3c0dbf96f1da4f0894c76cebe711749d69a1d21482de0cd628470b66cf8f",
+  "unmapped_mentions": []
+}

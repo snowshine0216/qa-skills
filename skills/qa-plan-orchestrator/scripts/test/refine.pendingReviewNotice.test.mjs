@@ -133,7 +133,7 @@ function resumeClassifierIfRequested(result, runDir, envOverrides) {
   const manifestPath = result.stdout.match(/^SPAWN_MANIFEST:\s*(.+)$/m)?.[1]
   if (!manifestPath) return result
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  const outputPath = manifest.requests[0].openclaw.args.output_file
+  const outputPath = manifest.requests[0].dispatch.args.output_file
   writeFileSync(outputPath, JSON.stringify({
     standalone_files: [], strategy_objects: [], environment_prerequisites: [],
     scenario_dependencies: [{ scenario: 'Existing scenario A', status: 'none_required', prerequisites: [] }],

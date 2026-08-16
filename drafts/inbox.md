@@ -1641,3 +1641,27 @@ kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data
 - A future post-rollout stage must react to new support/human comments, continue investigation,
   safely attempt reproduction for unprocessed issues, add Jira progress comments only when
   evidence or a precise blocker exists, and notify Teams without self-comment loops.
+
+## 2026-08-11 — QPO frozen-backtest unified-lane decisions
+
+- Keep and rerun `golden-backtest-v1`; remove the proposed
+  `golden-backtest-v2 / BCVE-6124 / canonical / 1 trial` direction.
+- Retire `cutoff_clean`, `design_shadow`, and all behavior that exists only to
+  compare or escalate those two lanes. Use one lane named `unified`.
+- Preserve the existing three-ticket cohort. Run three measured trials per
+  ticket plus one additional unscored canary before measured rollout.
+- Make the smallest possible change. Keep the existing CLI lifecycle and use
+  its case-scoped preparation seam so a future configured cohort can submit one
+  validated capture request per case.
+- Each unified package freezes Jira, Jira-bounded GitHub, Design/Confluence,
+  declared Figma or explicit N/A, wiki, XF, and selected extra research.
+- Jira is the sole `as_of` authority. GitHub searches only cutoff-included
+  Feature/Story/Task keys emitted by Jira and does not independently filter PR
+  timestamps. Do not use Defect/Bug keys for GitHub search.
+- Incidental post-cutoff defect mentions in other source families are an
+  accepted corner case; do not add cross-family scrubbing.
+- Commit all supported frozen and reference artifacts so a clean checkout can
+  validate and consume them without mutable `output/` state.
+- Production code may retain Jira keys, campaign IDs, and lane names where the
+  minimal implementation requires them; a broad workflow rewrite or literal-
+  purge is explicitly out of scope.

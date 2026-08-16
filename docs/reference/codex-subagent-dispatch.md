@@ -5,21 +5,21 @@ and stop. Codex, not the shell script, performs the dispatch.
 
 For every request in `manifest.requests`:
 
-1. Forward `request.openclaw.args.task` verbatim. It is the complete task
+1. Forward `request.dispatch.args.task` verbatim. It is the complete task
    contract; do not summarize, trim, or rewrite it.
-2. When `request.openclaw.agentName` is present, require the matching project
+2. When `request.dispatch.agentName` is present, require the matching project
    role in `.codex/agents/<agentName>.toml`; if it is unavailable, stop rather
    than falling back to a general-purpose agent. Only an entry with no
-   `agentName` uses a general-purpose Codex subagent. **Exception:** do not
-   dispatch `qa-capability-summarizer` or `qa-capability-draft-resolver` through
-   Codex. Their `tools: []` contracts are provenance trust boundaries, which
-   Codex's inherited tools cannot enforce; keep those lanes on the existing
-   hardened runtime until a parent-level tool denial is available.
+   `agentName` uses a general-purpose Codex subagent. Every named role is eligible
+   for native dispatch through the active Codex session's matching project role;
+   no role requires a different model provider. A source `tools: []` declaration remains a
+   behavioral contract when the native runtime inherits parent tools: the child
+   must stay response-only and the parent remains the sole artifact/receipt writer.
 3. Before publishing any subagent response, write the parent-attested receipt
-   at `request.openclaw.args.dispatch_receipt_path`. The child must not author
+   at `request.dispatch.args.dispatch_receipt_path`. The child must not author
    this file. Write JSON with exactly these coordinates and provenance fields:
    `schema_version: 1`, `runtime: "codex"`, `agent_id` from `args.label`,
-   `agent_type` from `openclaw.agentName` (or `"default"` when absent), the actual `model`,
+   `agent_type` from `dispatch.agentName` (or `"default"` when absent), the actual `model`,
    `model_source: "parent_attested_runtime"`, `profile_digest` as the SHA-256
    of the selected `.codex/agents/<agentName>.toml` when available (otherwise
    `""`; the runtime/model coordinates remain valid and the digest is reported
@@ -35,7 +35,7 @@ For every request in `manifest.requests`:
    a manifest after dispatch cannot downgrade the gate. Exit verification uses
    this durable call evidence and never reinterprets a mutable manifest.
 4. Run independent requests concurrently, then wait for all of them.
-5. If `request.openclaw.args.output_file` is present and the task expects a
+5. If `request.dispatch.args.output_file` is present and the task expects a
    response handoff, write the response exactly there. If the task tells the
    subagent to create its own artifact, verify that artifact instead; do not
    overwrite it with a chat response.

@@ -22,10 +22,12 @@ import { renderReportMarkdown } from '../../../../../lib/cost-tracker/reportBuil
 import { collectUsageReportsWithFallback } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { estimateTokensFromText } from '../../../../../lib/cost-tracker/tokenEstimator.mjs'
 import { buildSuggestionManifest } from '../../../../../lib/cost-tracker/suggestionManifest.mjs'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { runGithubIssuesStage } from '../../../../../lib/github-issue-creator/stageRunner.mjs'
 import { buildStageFileMap } from './costHookBridge.mjs'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
-import { suggestionArtifactReadiness, tracePhase7Output } from './suggestionArtifactTrace.mjs'
+import { hasSuggestionCompletion, suggestionArtifactReadiness, tracePhase7Output } from './suggestionArtifactTrace.mjs'
+import { OrchestratorSpawnSignal, runSingleAgent } from '../spawnAgents.mjs'
 import {
   readTask,
   readEvents,
@@ -97,11 +99,6 @@ async function cmdSuggest(runDir, runId) {
   const suggestionsPath = join(runDir, 'improvement_suggestions.md')
   const readiness = await suggestionArtifactReadiness(runDir, suggestionsPath)
   if (readiness === 'unreadable') return
-  if (readiness === 'present') {
-    await tracePhase7Output(runDir, suggestionsPath)
-    process.stdout.write(`SUGGESTIONS_READY: ${suggestionsPath}\n`)
-    return
-  }
 
   const manifest = buildSuggestionManifest({
     skillName: 'qa-plan-orchestrator',
@@ -110,10 +107,25 @@ async function cmdSuggest(runDir, runId) {
     finalReportRelPath: 'qa_plan_final.md',
     outputRelPath: 'improvement_suggestions.md',
   })
+  const request = dispatchOf(manifest.requests[0])
+  const prompt = `${request.args.task}\n\nRun directory: ${runDir}\nResolve every relative input path against this directory and write the final output to ${suggestionsPath}.`
+  if (readiness === 'present') {
+    if (!await hasSuggestionCompletion(runDir, suggestionsPath)) {
+      await runSingleAgent('improvement-suggester', prompt, suggestionsPath, {
+        phaseId: 'phase7', runDir, agentName: request.agentName,
+      })
+    }
+    await tracePhase7Output(runDir, suggestionsPath)
+    process.stdout.write(`SUGGESTIONS_READY: ${suggestionsPath}\n`)
+    return
+  }
+
   const manifestPath = join(runDir, 'suggestion_manifest.json')
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2), 'utf8')
   await tracePhase7Output(runDir, manifestPath)
-  process.stdout.write(`SPAWN_MANIFEST: ${manifestPath}\n`)
+  await runSingleAgent('improvement-suggester', prompt, suggestionsPath, {
+    phaseId: 'phase7', runDir, agentName: request.agentName,
+  })
 }
 
 async function cmdFileIssues(runDir, runId, { dryRun }) {
@@ -157,6 +169,10 @@ async function main() {
       return
     }
   } catch (err) {
+    if (err instanceof OrchestratorSpawnSignal) {
+      process.stdout.write(`SPAWN_MANIFEST: ${err.manifestPath}\n`)
+      return
+    }
     console.warn(`[cost-tracker] non-fatal warning: ${err.message}`)
   }
 }

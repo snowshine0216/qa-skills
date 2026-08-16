@@ -31,6 +31,40 @@ function writePhaseStub(runDir, body) {
 }
 
 describe('run.sh lifecycle cost events', () => {
+  it('stops before opening cost tracking or dispatching when legacy review migration fails', { timeout: 70_000 }, () => {
+    const runDir = makeRunDir()
+    try {
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        feature_id: 'BCIN-TEST',
+        current_phase: 'phase_5b_checkpoint_refactor',
+        return_to_phase: 'phase5a',
+        phase5a_round: 5,
+        phase5b_round: 1,
+      }), 'utf8')
+      writeFileSync(join(runDir, 'run.json'), '{}', 'utf8')
+      const phaseStub = writePhaseStub(runDir, "console.log('PHASE_STUB_DISPATCHED')\n")
+
+      const result = spawnSync('bash', [RUN_SH, 'BCIN-TEST', '--resume', '--dry-run'], {
+        cwd: REPO_ROOT,
+        env: {
+          ...process.env,
+          FQPO_RUN_DIR: runDir,
+          FQPO_RUN_PHASE_BIN: phaseStub,
+          SPAWN_BRIDGE: 'orchestrator',
+        },
+        encoding: 'utf8',
+        timeout: 60_000,
+      })
+
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toContain('HALT_LEGACY_REVIEW_MIGRATION')
+      expect(result.stdout).not.toContain('PHASE_STUB_DISPATCHED')
+      expect(readEvents(runDir)).toEqual([])
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('does not record a cost row when a phase is skipped as already complete', { timeout: 70_000 }, () => {
     const runDir = makeRunDir()
     try {

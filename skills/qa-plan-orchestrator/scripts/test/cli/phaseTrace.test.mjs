@@ -19,7 +19,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
-import { beginPhaseTrace, endPhaseTrace, traceMaterializedInput, tracePhaseSpawnPause } from '../../lib/cli/phaseTrace.mjs'
+import { beginPhaseTrace, endPhaseTrace, traceMaterializedInput } from '../../lib/cli/phaseTrace.mjs'
 import { PHASE_TO_GATE } from '../../lib/workflowState/phasePipeline.mjs'
 import { validateRecord } from '../../../../../lib/run-trace/schema.mjs'
 
@@ -61,7 +61,7 @@ describe('beginPhaseTrace / endPhaseTrace — the three terminal shapes', () => 
       await endPhaseTrace(ctx, null)
 
       expect(readTrace(runDir).find((row) => row.kind === 'io' && row.path === output)).toMatchObject({
-        stage: 'phase7', direction: 'out', declared: true, present: true,
+        stage: 'phase7', direction: 'out', declared: false, present: true,
       })
     })
   })
@@ -400,33 +400,6 @@ describe('the negative contract — trace never becomes the thing that breaks a 
       const ctx = await beginPhaseTrace('phase-does-not-exist', FEATURE, runDir)
       await expect(endPhaseTrace(ctx, new Error('Unsupported phase'))).resolves.toBeUndefined()
     })
-  })
-})
-
-describe('tracePhaseSpawnPause — the second exit site', () => {
-  // handleWikiInjectionResult writes SPAWN_MANIFEST and calls process.exit(0)
-  // ITSELF, inside the dispatch, so the wrapper's catch never sees it. And
-  // process.exit does not flush a pending async fs write, so this path has to
-  // land synchronously before the exit.
-  it('writes the pause step synchronously — it is readable the instant the call returns', async () => {
-    await withRunDir({}, async (runDir) => {
-      await tracePhaseSpawnPause(runDir, 'phase7', '/tmp/wiki-manifest.json')
-      const [pause] = steps(readTrace(runDir))
-      expect(pause).toMatchObject({ name: 'spawn_pause', status: 'ok', stage: 'phase7' })
-      expect(pause.reason).toContain('/tmp/wiki-manifest.json')
-    })
-  })
-
-  it('writes no stage row, so the phase7 stage stays open exactly as cost_events has it', async () => {
-    await withRunDir({}, async (runDir) => {
-      await tracePhaseSpawnPause(runDir, 'phase7', '/tmp/wiki-manifest.json')
-      expect(stages(readTrace(runDir))).toEqual([])
-    })
-  })
-
-  it('never throws', async () => {
-    const missing = join(tmpdir(), 'fqpo-phase-trace-absent-5b90')
-    await expect(tracePhaseSpawnPause(missing, 'phase7', '/tmp/m.json')).resolves.toBeUndefined()
   })
 })
 

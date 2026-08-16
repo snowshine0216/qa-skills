@@ -6,6 +6,7 @@ import { readFile, readdir, access, realpath } from 'node:fs/promises'
 import { dirname, join, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { parseAgentUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { sidecarPathFor, writeEstimatedSidecar, defaultWriteSidecar } from './depClassifierUsageBackfill.mjs'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 
 export const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
 export const PER_UNIT_AGENTS = new Set(['qa-object-creator', 'qa-scenario-executor', 'qa-standalone-file-creator'])
@@ -29,14 +30,15 @@ export async function collectMarkdownRequests(runDir) {
   for (const path of manifests) {
     const manifest = await readJsonFile(path, null)
     for (const r of manifest?.requests || []) {
-      const args = r?.openclaw?.args
+      const envelope = dispatchOf(r)
+      const args = envelope.args
       if (!args?.output_file || !safeLabel(args?.label)) continue
       const resolvedOutput = outputPath(runDir, args.output_file)
       if (!pathInside(runDir, resolvedOutput)) continue
       requests.push({
         label: args.label,
         outputFile: resolvedOutput,
-        agentName: r.openclaw?.agentName ?? null,
+        agentName: envelope.agentName ?? null,
         manifestPath: path,
       })
     }

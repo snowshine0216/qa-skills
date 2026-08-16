@@ -12,16 +12,22 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 2. **TDD is mandatory** — write failing test before implementation
 3. **Structured skill layout** — group domain code and tests in mirrored subtrees; flat module collections are forbidden except for dispatch entrypoints. Read `docs/agents/skill-layout.md` before adding or moving skill code, fixtures, campaigns, or persisted artifacts.
 4. **Never commit secrets** — `.env`, credentials, webhook URLs
-5. **Spawn implementers for code work** — parent stays orchestrator. For each bounded code slice (a plan step, a stage, a known-cause fix), spawn an `implementer` subagent and let it write the code. Do this whenever the work is specified enough to hand off. On Grok, the child uses this session's model and thinking effort; do not pick a cheaper model.
+5. **Spawn implementers for code work** — parent stays orchestrator. For each bounded code slice (a plan step, a stage, a known-cause fix), spawn an `implementer` subagent and let it write the code. Do this whenever the work is specified enough to hand off. On Grok, the child uses this session's model and thinking effort; do not pick a cheaper model. Skill `SPAWN_MANIFEST:` dispatch on Grok follows `docs/reference/grok-subagent-dispatch.md` (same inherit rule).
 
 ## Artifact Locations
 
-- **Mutable runs:** Write durable run state below the primary Git checkout's structured `output/<skill>/` tree. Treat linked-worktree output as disposable scratch space.
+- **Mutable runs:** Write durable campaign state, captures, receipts, workspaces,
+  evaluations, and reports below the primary Git checkout's `output/` tree.
+  Treat linked or managed-worktree `output/` trees as disposable scratch space.
 - **Customer defect triage:** Its only production root is `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`. Never write this campaign beneath `~/.qa-skills`; follow `docs/design/customer-defect-triage/structured-layout.md` for its gate, run, and durable-record hierarchy.
-- **Immutable evidence:** Publish sanitized, hash-verified inputs and provenance below the owning tracked benchmark or campaign directory so a fresh clone can verify them without `output/`.
-- **Test artifacts:** Use temporary directories or an injected fixture-output policy.
+- **Immutable evidence:** Publish sanitized, hash-verified benchmark inputs and
+  their audit/provenance projection under the owning tracked benchmark directory.
+  A fresh clone must contain every byte required to verify and consume them.
+- **Test artifacts:** Use temporary directories or an explicitly injected fixture
+  output policy.
 
-Before capturing or publishing benchmark evidence, read that benchmark's README for its exact roots and review gates.
+Before capturing or publishing benchmark evidence, read that benchmark's README
+for its exact output root, tracked corpus path, allowlist, and review gates.
 
 ## Skills Loading
 
@@ -76,3 +82,17 @@ Do not duplicate these — import from `lib/`.
 - Do not use axios — use native `fetch`
 - Do not install Node via brew — use `nvm install 22.13` (supported: 22.13–22.x or 23.4+; prefer 25+)
 - Do not use pip or poetry — use `uv`
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are local Markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the default canonical label vocabulary. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This is a single-context repository. See `docs/agents/domain.md`.

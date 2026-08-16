@@ -43,11 +43,11 @@ export async function findLatestPhaseDraftPath(runDir, phaseId, options = {}) {
   const prefix = `qa_plan_${phaseId}_r`
   const rounds = entries
     .map((name) => {
-      const match = name.match(new RegExp(`^${prefix}(\\d+)\\.md$`))
-      return match ? { round: Number(match[1]), path: join(draftsDir, name) } : null
+      const match = name.match(new RegExp(`^${prefix}(\\d+)(?:_repair_a(\\d+))?\\.md$`))
+      return match ? { round: Number(match[1]), repair: Number(match[2] || 0), path: join(draftsDir, name) } : null
     })
     .filter((entry) => entry && entry.path !== excluded)
-    .sort((left, right) => right.round - left.round)
+    .sort((left, right) => right.round - left.round || right.repair - left.repair)
   return rounds[0]?.path || ''
 }
 

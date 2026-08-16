@@ -1,6 +1,6 @@
 # TODOS
 
-## Customer defect triage follow-ups (v0.15.95.0)
+## Customer defect triage follow-ups (v0.16.47.0)
 
 - [ ] **Bound bulk Jira hydration and add rate-limit retry before scheduled rollout.** Stage 1 bounds each HTTP request and fails closed on malformed pagination, but `fetchCompleteIssues` currently hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add an explicit concurrency policy plus `Retry-After` handling before Stage 7 enables unattended scheduled runs.
 - [ ] **Prune stale source records when a Jira issue leaves the active snapshot.** Reconciliation currently overwrites returned keys without proving that records absent from the new search were removed; publish from a complete staged key set so zero-mismatch evidence cannot retain an out-of-scope issue.
@@ -9,6 +9,82 @@
 - [ ] **Propagate operational generation-read failures.** Treat permissions and transient I/O errors as failures rather than ordinary replay mismatches; only expected content-integrity differences should trigger repair publication.
 - [ ] **Make excluded-project fixture accounting observe supplied inputs.** Define whether A3 counts rejected BCEN/BHDE fixture records or only emitted records, then add an explicit excluded-input regression so pre-filtering cannot make the count vacuously zero.
 - [ ] **Strengthen local approval provenance.** The current hash binding detects byte drift but does not authenticate the human identity in locally writable approval files; define an operator-signature or protected-store trust boundary before unattended promotion.
+
+## QPO forward-only review follow-ups (v0.16.44.3)
+
+- [ ] **Make dashboard artifact reads descriptor-confined.** Open artifacts with
+  no-follow semantics and verify the opened descriptor remains below the
+  resolved run root, so a concurrent local path swap cannot escape confinement
+  between validation and read. This is inherited by managed and trial sources.
+- [ ] **Parse legacy migration verdicts only from explicit disposition sections.**
+  Replace document-wide `- accept` / `- return phase5a` matching with the shared
+  disposition parser so an unrelated bullet cannot satisfy the one-time legacy
+  migration evidence contract.
+- [ ] **Preserve migration integrity errors during trace-attempt resolution.**
+  Do not let `resolveTraceAttempt()` convert a typed legacy migration failure
+  into attempt `1`; retain the never-throws fallback only for non-critical trace
+  reads, or move migration outside that helper.
+
+## Post-campaign landmine follow-ups (v0.16.46.2)
+
+- [ ] **Close wiki compiler on generation-state resume.** After `markWikiPending` confines paths, resume should still call `relayPendingWikiCompile` when only `wiki_generation` is set (not just legacy `wiki_pending_*`).
+- [ ] **Do not rewrite invalid compile manifests as SPAWN_MANIFEST.** `relayOrThrowPending` currently turns validation/I/O failures into `OrchestratorSpawnSignal`.
+
+## Error dashboard wiki finalization follow-ups (v0.16.46.0)
+
+- [ ] **Close Phase 7 cost lifecycle on `runPhase.mjs` recovery.** BCIN-9122 wiki is compiled but the dashboard still shows Phase 7 `paused` (`cost+trace`) because recovery invoked `runPhase.mjs` directly and never wrote a cost `end`. Display prefers the cost fold when both channels exist.
+- [ ] **Make a failed wiki compile retryable.** Terminal `failed`/`skipped` currently no-ops on `--resume` / `--force-wiki-compile`; recovering requires editing `run.json`.
+- [ ] **Keep the compile-skip stamp across runs.** Staging `rawDir` is per-run, so the next finalize of the same key has `no_stamp` and recompiles.
+
+## QPO frozen-evidence single-lane reset (v0.16.44.2)
+
+- [ ] **Build one unified evidence package per configured ticket before relaunch.**
+  In a fresh worktree, prove Design Doc, declared Figma or explicit N/A,
+  cutoff-valid Jira, Jira-bounded GitHub, selected XF articles, wiki knowledge,
+  and selected extra research in one hash-locked lane before the gated canary.
+- [ ] **Expose recoverable relay failures without losing authorization lineage.**
+  Preserve the append-only failure record in the projected operator view while
+  retaining the authorized `spawn_manifest` continuation coordinate.
+- [ ] **Constrain durable QPO failure diagnostics.** Preserve the coded halt
+  reason from stdout without retaining arbitrary child output such as cookies,
+  credential-bearing URLs, or unnamed tokens in campaign events.
+- [ ] **Bound production Git recovery subprocesses.** Add explicit timeouts and
+  actionable failures to worktree listing, repository resolution, and exact
+  orphan-worktree removal so a hung Git process cannot hold the attempt lease
+  indefinitely.
+
+## QPO frozen-evidence backtest follow-up (v0.16.42.1)
+
+- [ ] **Execute the approved staged backtest plan.** Continue from the unified
+  Stage 1 contract in `docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`;
+  stop at every named gate and do not collect live evidence before approval.
+
+## QPO frozen-evidence durability follow-ups (v0.16.44.1)
+
+- [ ] **Publish mutable capture manifests atomically.** Preparation intentionally
+  refreshes the relay manifest only after the preceding output and parent
+  attestation are complete, but a direct write can still expose truncated JSON
+  after interruption; use an atomic replace or digest-addressed dispatch file
+  without weakening resumable Stage 4 ordering.
+- [ ] **Preserve clean-checkout filesystem diagnostics.** Treat only `ENOENT` as
+  an absent `output/` directory so permission and I/O failures cannot be
+  reported as a clean checkout.
+
+## QPO frozen-evidence Stage 3 follow-ups (v0.16.43.0)
+
+- [ ] **Preserve subprocess signal and nonzero-exit failures before relay handling.** A terminated production QPO child can expose `code: null`, and a printed spawn manifest must not convert a crashing child into a successful pause.
+- [ ] **Surface pause-persistence and lease-cleanup failures.** Do not hide a failed `qpo_paused` append or a subsequent lease-release failure behind the original work exception.
+- [ ] **Make reclamation-guard cleanup observable and recoverable.** A failed guard or provisional-owner unlink must not leave later contenders blocked indefinitely without an actionable error.
+- [ ] **Correct provenance regression choreography.** Make the coherent-family-omission and mid-read ancestor-change tests reach their named validation branches instead of passing through earlier fail-closed checks.
+- [ ] **Split the production QPO integration boundary.** Extract focused materialization/workspace-recovery and relay-store modules from the current 306-line runtime without weakening the tested contracts.
+
+## Knowledge Review Center follow-ups (v0.16.43.0)
+
+- [ ] **Recover post-mutation refresh and projection failures with the original request ID.** When a durable effect commits but projection or client refresh fails, preserve the frozen attempt and idempotency key, surface the authoritative ambiguity, and provide a safe reconciliation retry instead of reporting a terminal failure.
+- [ ] **Bound inline governance submission waits.** Add a request deadline or watchdog that converts a hung Promote/review request into the existing unknown-outcome retry state without trapping Inventory modal focus indefinitely.
+- [ ] **Invalidate rationale when the review binding changes.** A same-digest status or version change must clear rationale and refresh the Queue row rather than enabling new actions with commentary written for an older review snapshot or leaving every action disabled without recovery.
+- [ ] **Sequence concurrent Queue refresh publication.** Prevent an older action's delayed global refresh snapshot from overwriting a newer action's displayed status, journey, summary, or retained row result.
+- [ ] **Keep pending and retryable rows visible through filter edits.** Changing Review Center filters must not hide exact content, frozen rationale, in-flight status, or the Retry control for an acted row.
 
 ## Knowledge Review Center follow-ups (v0.16.41.0)
 
@@ -2013,10 +2089,16 @@ index declare itself non-promotable via frontmatter.
 
 # Ship review follow-ups
 
+- [ ] Provide a supported interactive launcher or bundled fallback for opening the Evals/QPO presentation directly over `file://`; browsers block its ES-module enhancement outside a local HTTP server.
+- [ ] Bind the Evals/QPO judge projection bytes to their own digest instead of treating the source artifact's declared SHA as projection-integrity proof.
+- [ ] Surface a document-level integrity warning when the Evals/QPO evidence panel exists but is missing a required child hook.
+- [ ] Define separate, non-conflicting triage and Wayfinding state fields for local Markdown tickets, and require a ticket path or `<effort>/<NN>` identifier rather than a bare issue number.
+- [ ] Add atomic or explicit single-writer claiming guidance before concurrent agents use local Markdown Wayfinding queues.
 - [ ] Make phase-2.5 sibling resolver retries invalidate an attempt that later fails final validation, so resume dispatches a fresh attempt.
 - [ ] Make sibling-attempt invalidation surface rename or error-sidecar write failures instead of claiming persistence succeeded.
 - [ ] Distinguish unreadable or malformed collapse-evidence inputs from an empty advisory result.
 - [ ] Avoid treating valid non-file evidence IDs as off-topic collapse citations.
+- [ ] Reconcile refactor-repair metadata when Phase 5a/5b workflow advancement is durable but a crash occurs before the pending repair record is marked completed. Validation and advancement are fail-safe today; this P2 closes the narrow stale-audit-metadata window without moving completion ahead of the durable phase commit.
 
 # BCIN-8194 pilot follow-ups (filed as issues, 2026-07-29)
 

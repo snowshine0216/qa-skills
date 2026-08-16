@@ -13,6 +13,7 @@ import {
   gatePhase5aHydrationBeforeRefactor,
   preparePhase5aSeededRound,
 } from './phase5aSeededRound.mjs'
+import { loadPendingRefactorRepair } from './refactorRepairPaths.mjs'
 
 async function hasContent(path) {
   try {
@@ -140,6 +141,13 @@ export async function runReviewRefactorRound({
 }) {
   const round = await resolveNextReviewRound({ phaseId, runDir, task })
   const paths = reviewRoundPaths({ phaseId, featureId, runDir, round })
+  const pendingRepair = await loadPendingRefactorRepair({ phaseId, runDir, round })
+  if (pendingRepair) {
+    return dispatchRefactorLeg({
+      phaseId, featureId, runDir, task, round, paths, runSingleAgentFn,
+      includeSeedsOnFail: false,
+    })
+  }
 
   if (phaseId === 'phase5a' && isPhase5aReviewSeedEnabled(task)) {
     return runSeededPhase5aRound({

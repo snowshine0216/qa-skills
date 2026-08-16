@@ -115,49 +115,49 @@ describe('buildStandaloneFileCreatorPrompt', () => {
 })
 
 describe('buildStandaloneFileCreatorRequest', () => {
-  it('returns an openclaw request object', () => {
+  it('returns a dispatch request object', () => {
     const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
       strategyTestRunDir: '/runs/strategy/abc',
     })
-    expect(req).toHaveProperty('openclaw')
-    expect(req.openclaw.agentName).toBe('qa-standalone-file-creator')
+    expect(req).toHaveProperty('dispatch')
+    expect(req.dispatch.agentName).toBe('qa-standalone-file-creator')
   })
 
   it('includes a descriptive label with index and name', () => {
     const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
       strategyTestRunDir: '/runs/strategy/abc',
     })
-    expect(req.openclaw.args.label).toContain('create-file-1')
-    expect(req.openclaw.args.label).toContain('test_prompt_3col.csv')
+    expect(req.dispatch.args.label).toContain('create-file-1')
+    expect(req.dispatch.args.label).toContain('test_prompt_3col.csv')
   })
 
   it('uses 1-based index in label', () => {
     const req = buildStandaloneFileCreatorRequest(TEXT_FILE_ENTRY, '/run/dir', 2, {
       strategyTestRunDir: '/runs/strategy/abc',
     })
-    expect(req.openclaw.args.label).toContain('create-file-3')
+    expect(req.dispatch.args.label).toContain('create-file-3')
   })
 
   it('sets output_file to the absolute target path', () => {
     const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
       strategyTestRunDir: '/runs/strategy/abc',
     })
-    expect(req.openclaw.args.output_file).toBe('/run/dir/test-data/test_prompt_3col.csv')
+    expect(req.dispatch.args.output_file).toBe('/run/dir/test-data/test_prompt_3col.csv')
   })
 
   it('sets output_format to text', () => {
     const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
       strategyTestRunDir: '/runs/strategy/abc',
     })
-    expect(req.openclaw.args.output_format).toBe('text')
+    expect(req.dispatch.args.output_format).toBe('text')
   })
 
   it('includes a non-empty task prompt', () => {
     const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
       strategyTestRunDir: '/runs/strategy/abc',
     })
-    expect(typeof req.openclaw.args.task).toBe('string')
-    expect(req.openclaw.args.task.length).toBeGreaterThan(50)
+    expect(typeof req.dispatch.args.task).toBe('string')
+    expect(req.dispatch.args.task.length).toBeGreaterThan(50)
   })
 
   it('throws when strategyTestRunDir is missing', () => {
@@ -172,15 +172,15 @@ describe('buildStandaloneFileCreatorRequest (per-unit rework)', () => {
       { name: 'data.csv', target_path: 'test-data/data.csv', format: 'csv', creation_spec: {} },
       '/runs/R', 0, { strategyTestRunDir: '/st' },
     )
-    expect(req.openclaw.args.output_file).toBe('/runs/R/test-data/data.csv')
+    expect(req.dispatch.args.output_file).toBe('/runs/R/test-data/data.csv')
   })
   it('emits env with QA_BROWSER_USAGE_PATH = test-data/<name>.usage.json', () => {
     const req = buildStandaloneFileCreatorRequest(
       { name: 'data.csv', target_path: 'test-data/data.csv', format: 'csv', creation_spec: {} },
       '/runs/R', 0, { strategyTestRunDir: '/st' },
     )
-    expect(req.openclaw.env.QA_BROWSER_USAGE_PATH).toBe('/runs/R/test-data/data.csv.usage.json')
-    expect(req.openclaw.env.QA_BROWSER_UNIT_ID).toBe('data.csv')
+    expect(req.dispatch.env.QA_BROWSER_USAGE_PATH).toBe('/runs/R/test-data/data.csv.usage.json')
+    expect(req.dispatch.env.QA_BROWSER_UNIT_ID).toBe('data.csv')
   })
   it('prompt does NOT instruct subagent to write a JSON usage sidecar (orchestrator does it)', () => {
     const prompt = buildStandaloneFileCreatorPrompt(

@@ -36,7 +36,7 @@ describe('cmd-compile under SPAWN_BRIDGE=orchestrator', () => {
       const manifestPath = r.stdout.split('\n').find(l => l.startsWith('SPAWN_MANIFEST: ')).split(': ')[1].trim()
       expect(existsSync(manifestPath)).toBe(true)
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-      expect(manifest.requests[0].openclaw.agentName).toBe('qa-wiki-compiler')
+      expect(manifest.requests[0].dispatch.agentName).toBe('qa-wiki-compiler')
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

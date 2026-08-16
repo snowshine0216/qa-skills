@@ -114,9 +114,9 @@ describe('runRefine — post-finalization wiki hook (finding #3)', () => {
     // qa-wiki-compiler subagent. Before S10 no wiki work happened on this path
     // at all — refine.mjs and every module under refine/ contained zero
     // references to it.
-    expect(result.stdout).toMatch(/SPAWN_MANIFEST: .*spawn_manifest_compile\.json/)
+    expect(result.stdout).toMatch(/SPAWN_MANIFEST: .*\.orch-phase7-wiki-compile-manifest\.json/)
     // Ordering matches phase7: hook strictly after the commit.
-    expect(result.stdout.indexOf('REFINE_APPLIED')).toBeLessThan(result.stdout.indexOf('spawn_manifest_compile'))
+    expect(result.stdout.indexOf('REFINE_APPLIED')).toBeLessThan(result.stdout.indexOf('.orch-phase7-wiki-compile-manifest'))
   })
 
   it('collects this run own output into knowledge/raw under the run key', () => {
@@ -124,7 +124,7 @@ describe('runRefine — post-finalization wiki hook (finding #3)', () => {
 
     runRefine()
 
-    const collected = join(knowledgeDir, 'raw', 'qa-plan-orchestrator', FEATURE_ID)
+    const collected = join(runDir, '.staging', 'wiki', 'qa-plan-orchestrator', FEATURE_ID)
     expect(existsSync(collected)).toBe(true)
     expect(existsSync(join(collected, 'qa_plan_final.md'))).toBe(true)
   })

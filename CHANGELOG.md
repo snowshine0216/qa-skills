@@ -1,10 +1,10 @@
-## [0.16.43.0] - 2026-08-16
+## [0.16.47.0] - 2026-08-16
 
 ### Added
 
-- **QE lens and Assign identity.** Latest Status opens in a page modal, a single QE filter ORs proposed / current assignee / rostered commenter, and Assign collects actor, target, required reason, and required note in a modal.
-- **Meeting Note ownership ranker.** Live ranking uses CSS maps plus domain keywords; `nwang` is live-roster only. AI proposal cells show a 1–2 sentence why with `mapped to:` wording.
-- **Live Jira Assign.** One Assign & comment click sets the Jira assignee and posts one ADF comment that mentions assignee and actor, then the assignment-audit marker. The T15 serve can use `createT15JiraServeOptions`.
+- **Customer Defect Triage page.** Five-project Jira ingest, QE lens (Latest Status modal, OR filter, Assign identity), Meeting Note ranker with CSS person→QE sets and `mapped to:` why copy, and human-only Assign that writes Jira `setAssignee` plus one ADF mention comment.
+- **Operator usage in the root README.** `run-once` refresh, serve on `:4319`, hourly Jenkins, and Teams/Feishu outbox rules. The skill never auto-assigns.
+- **Exact five-project source fidelity.** Complete sanitized search, comment, and changelog evidence for BCFR, BCED, BCDA, BCVE, and BCIN.
 
 ### Changed
 
@@ -15,33 +15,166 @@
 - **Assign no longer 409s on the comment timestamp bump.** The live adapter refreshes `expectedSourceRevision` from Jira `updated` before write and stores the post-comment revision.
 - **Audit journal shows live Assign events.** Successful writes append an in-memory journal row (actor, reason, note, command id).
 
-## [0.16.42.2] - 2026-08-10
+## [0.16.46.3] - 2026-08-15
+
+### Docs
+
+- **Stage 4 per-ticket recall breakdown.** Tracked covered/missed lists for BCVE-6124, BCFR-4963, and BCED-5432 reprint issued reconciliation receipts. Not a re-score.
+
+## [0.16.46.2] - 2026-08-15
 
 ### Added
 
-- **Exact five-project source fidelity.** Customer-defect triage now hydrates complete Jira search, comment, and changelog evidence for BCFR, BCED, BCDA, BCVE, and BCIN into sanitized, atomically rebuilt source-record v2 projections.
+- **Unified golden-backtest-v1 rematerialize.** BCED supplemental research now has its own `source_path` so exact evaluation can key mappings one-to-one. Lock digest `189f6d36…` / tree `a23c9310…`; `qpo_commit` unchanged.
 
 ### Changed
 
-- **Approved support identity.** Source eligibility recognizes the separately approved Jira Integration account while retaining the deferred Case Status candidate mapping as fail-closed evidence.
+- **Campaign dirty check.** Tracked `parity-map/<KEY>.json` porcelain is ignored the same way as `knowledge/`, so Phase 7 persist no longer blocks resume.
+- **Campaign `SAFE_ENV`.** `FQPO_FEATURE_TYPE` is forwarded; `FQPO_CONFIRM_COLLAPSE` stays stripped.
 
 ### Fixed
 
-- **Exact-commit Stage 1 closure.** Reconciliation, approvals, rebuild generations, and automated reports are bound to one reviewed commit and reject missing field mappings, stale artifacts, unsafe generation references, or divergent replay state.
+- **Phase 5a `return phase5a`.** A green self-loop no longer prints `PHASE_5A_COMPLETE` or walks into 5b without a certificate. The same process now dispatches r2 through `SPAWN_MANIFEST`; if that dispatch returns without a spawn, the run fails closed instead of completing into 5b.
+- **Design-vocab placement.** Tokens go on indent-4 subcategory headings, never on `* <P?>` titles.
+- **Phase 6 risk transitions.** The task text requires each claimed `transitions[]` string verbatim.
+- **Wiki merge with main.** Canonical compile relay is kept beside the generation-state machine; unexpected resume relay faults fail closed.
+- **Confined wiki pending resume.** `wiki_generation` pending coords are enough to re-relay compile. Missing compiler output re-emits `SPAWN_MANIFEST`; existing output closes the call and injects.
 
-## [0.16.42.1] - 2026-08-09
+## [0.16.46.1] - 2026-08-14
 
 ### Added
 
-- **Gated customer-defect triage baseline.** Added sanitized Jira ingestion, live reconciliation, commit-bound Stage 1 evidence gates, and the approved implementation design for the Customer Defect Triage workspace.
-
-### Changed
-
-- **Operator-attributed human actions.** The approved dashboard contract records a self-selected QE operator, preserves human assignment provenance, and keeps all journals, projections, and processed data on local disk without requiring authentication.
+- **Evals and QPO teammate presentation.** Added a self-contained white-theme briefing with 19 narrative slides, four appendices, presenter notes, keyboard navigation, mobile reading mode, print support, and every requested local and external source.
+- **Evidence-led QPO comparison.** Added reproducible agreement, Wilson confidence interval, Cohen's kappa, and paired-bootstrap derivations alongside the ablation, dynamic-template, and static-streamlined candidate results.
 
 ### Fixed
 
-- **Fail-closed Jira and gate validation.** Malformed successful Jira responses, incomplete credential redaction, stale commits, missing evidence, and mismatched evidence paths now stop processing instead of appearing valid.
+- **Presentation interaction contracts.** Covered overview and appendix navigation, focused Escape handling, mobile scrolling and notes, no-JavaScript readability, and explicit non-official evidence status with 65 focused tests.
+
+## [0.16.46.0] - 2026-08-14
+
+### Added
+
+- **Resumable Phase 7 wiki generation.** `run.wiki_generation` tracks `not_started | pending | compiled | skipped | failed`. Pending compile pauses through `OrchestratorSpawnSignal` instead of `process.exit`. Finalization (`finalized_at`, `latest`, `overall_status=completed`) waits until wiki is terminal.
+- **Run-local wiki snapshot.** Compiled articles are copied to `context/wiki_article_<KEY>.md` and opened in the error dashboard through the existing confined `/api/artifact?view=rendered` viewer.
+- **Dashboard wiki card.** Phase 7 shows compiled/pending/skipped/failed state, title, SHA, and a View generated article link. Trace-only phases render as executed instead of `not run`.
+
+### Changed
+
+- **Wiki workspace.** Manifest, prompt, and compiler output live under `<runDir>/.staging/wiki/` so a removed worktree cannot strand a pending compile.
+- **Phase 7 declared outputs.** Only `qa_plan_final.md` is required. Companions (wiki snapshot, XMind, contract, objects) are optional so a skip or omitted companion does not fail completeness.
+- **Feishu client logging.** The SDK logger emits a short redacted message and never serializes Axios request config, headers, or credentials.
+
+### Fixed
+
+- **BCIN-9016 Phase 6/7 truth.** Dashboard attempts are the union of cost lifecycle and `kind=stage` trace records, labeled `lifecycle_source`.
+- **BCIN-9122 wiki recovery.** Legacy pending fields migrate to `wiki_generation` with `recovered_from_legacy_pending=true` and consume the existing compiler output without re-promoting the plan.
+
+## [0.16.45.0] - 2026-08-13
+
+### Added
+
+- **Dispatch envelope helper.** `dispatchOf`, `buildDispatchRequest`, and `withCanonicalDispatch` are the shared read/write path for spawn manifests. New writers emit `dispatch` only.
+- **Grok inherit contract.** `docs/reference/grok-subagent-dispatch.md` requires children to use the parent session model (`grok-4.5` / `grok-4.6`) and thinking effort. Receipts may declare `runtime: "grok"`.
+- **Envelope hygiene gate.** `lib/tests/dispatchEnvelopeHygiene.test.mjs` fails the build if production scripts under `lib/` or `skills/` reintroduce the retired envelope key.
+
+### Changed
+
+- **Spawn request key.** Canonical envelope is `dispatch`. Readers still accept leftover `openclaw` manifests. Claude and Codex role model pins are unchanged.
+- **Operator map.** Root README is a project-level skill and tool map. QPO, qa-browser-test, and strategy-test have short READMEs. ADR 0029 records the envelope and inherit decisions.
+
+## [0.16.44.3] - 2026-08-11
+
+### Added
+
+- **Canonical frozen canary contract.** Added the immutable `golden-backtest-v2` skeleton for exactly one BCVE-6124 canonical trial with mandatory design evidence and public CLI campaign selection.
+
+### Changed
+
+- **Contract-driven frozen evidence.** Capture, publication, materialization, exact evaluation, and QPO launch now derive design behavior from the lane contract while preserving the ten-family portable lock and twelve-family QPO manifest.
+
+### Fixed
+
+- **Fail-closed canonical boundaries.** Required Figma, manifest schema versions, manifest-only Google Maps/reference dispositions, and staging design policy are now validated before immutable publication or execution.
+
+## [0.16.44.2] - 2026-08-11
+
+### Changed
+
+- **Frozen canary reset.** Stopped the split-lane BCVE-6124 run and defined one mandatory evidence package containing design, Figma, cutoff-valid Jira, XF, and wiki inputs for the next one-feature CLI canary.
+
+### Fixed
+
+- **Stage 5 recovery boundaries.** Hardened receipt-bound knowledge materialization, exact orphan-worktree recovery, canonical paused-run identity, spawn-manifest continuation, QPO halt diagnostics, and frozen XF/review-prompt handling with fail-closed regression coverage.
+
+## [0.16.44.1] - 2026-08-11
+
+### Added
+
+- **Reusable frozen-evidence preparation.** Added a case-scoped, authorization-bound preparation command for collecting the full Stage 4 evidence contract from pinned Jira, design, Figma, feature-parity, wiki, cross-functional, and research inputs.
+
+### Changed
+
+- **Durable campaign evidence.** Mutable capture work now stays under the primary checkout's gitignored output tree, while the complete sanitized corpus and portable hash lock are committed for clean-checkout QPO consumption and human review.
+- **Authenticated Figma routing.** Evidence capture now prefers the signed-in Codex browser, then signed-in Chrome, before persistent Playwright fallback.
+
+### Fixed
+
+- **Fail-closed Stage 4 publication.** Corpus publication rejects malformed feature decisions, machine-local coordinates, symlink/path escapes, unaccounted bytes, secret-bearing projections, and generator-visible internal defect evidence.
+
+## [0.16.44.0] - 2026-08-11
+
+### Added
+
+- **Frozen-evidence QPO execution.** Added hash-locked evidence manifests,
+  fail-closed provider adapters, cutoff-aware GitHub eligibility, isolated
+  generator workspaces, durable campaign state, exact evaluation, semantic
+  archives, recovery receipts, and the three-case Golden backtest harness.
+- **Frozen campaign capture.** Added parent-attested Jira, GitHub, Confluence,
+  Figma, knowledge, capability, and research capture contracts with native QPO
+  projections and defect/mixed-key quarantine.
+
+### Changed
+
+- **Backtest model policy.** Phase 4a, Phase 4b, and iterative Phase 5
+  refactoring use Terra medium while review and final quality refactoring remain
+  on Sol high, with mirrored and generated agent profiles kept in sync.
+
+### Docs
+
+- **Durable recovery plan.** Recorded the archive-cleanup evidence loss and the
+  approved direction: all mutable campaign output belongs under the main
+  worktree's `output/`, while sanitized frozen evidence becomes a portable,
+  Git-tracked benchmark corpus verified from an immutable commit.
+
+## [0.16.43.1] - 2026-08-10
+
+### Fixed
+
+- **Fail-closed EKS NFS migration retention.** Preserve and verify canonical plus tier-specific plugins, Library and Mobile configuration deltas, runtime ODBC state, CR settings, and referenced Secrets across PVC recreation without replacing regenerated config files or mutating DNS.
+- **Destructive migration race protection.** Reject concurrent local or cross-host runs, transactionally restore plugin roots, atomically apply configuration streams, and revalidate the source snapshot immediately before deletion.
+
+## [0.16.43.0] - 2026-08-10
+
+### Added
+
+- **Direct inline knowledge governance.** Inventory and Review Center now expose the same state-driven Promote, Approve, Request changes, Retract request, and Reject actions beside exact preview content and rationale.
+
+### Changed
+
+- **Focused review surfaces.** Removed the scoped Inventory feedback and Queue Feedback/Open controls while retaining feedback history, durable feedback APIs, Retrieval Lab feedback, and Lineage reference access.
+- **Shared action projection.** Both review surfaces resolve actions from one pure status-and-eligibility contract while preserving dedicated promotion and existing review-transition workflows.
+
+### Fixed
+
+- **Resilient inline review context.** Pending, retryable, successful, stale, and concurrent Queue attempts retain their exact content, frozen rationale, authoritative status, and transient row visibility.
+- **Partition and responsive correctness.** Partitioned Draft eligibility keeps its resolved source path private and accurate, while tablet Queue proposal previews remain within the accepted scroll bound.
+
+## [0.16.42.1] - 2026-08-10
+
+### Docs
+
+- **Local agent issue tracking.** Configured engineering skills to manage repository work as local Markdown files under `.scratch/`, with synchronized agent guidance and default triage labels.
 
 ## [0.16.42.0] - 2026-08-08
 
@@ -4465,3 +4598,18 @@ same fix lifts coverage across the suite going forward.
 ### Security
 
 - **Manual gate closure fails closed.** Optional-only requirements, fabricated template identifiers, self-attested redaction proofs, mismatched artifact kinds, and unresolved evidence references cannot produce a passing closure.
+## [0.16.43.0] - 2026-08-10
+
+### Added
+
+- **Frozen-evidence plan-quality campaign.** Added deterministic `prepare`, `verify`, `run`, `resume`, `evaluate`, and `report` workflows with attempt-qualified identities, immutable input materialization, exact-before-semantic evaluation, and canonical report eligibility.
+- **Production recovery gates.** Added no-live boundary probes and controlled process-interruption coverage for workspace preparation, operator authorization, binding, disposal, relay ownership, and retry recovery.
+
+### Changed
+
+- **Durable campaign trust boundaries.** Campaign journals, projections, workspaces, bindings, relay claims, semantic archives, and materialization receipts now carry synchronized same-attempt provenance and fail closed on drift, partial publication, or unsafe filesystem aliases.
+
+### Fixed
+
+- **Materialization-to-QPO provenance.** Derived manifests now include the issued materialization receipt digest, producing the complete frozen-runtime tuple required by binding and Phase 0 validation.
+- **Crash-safe ownership and retry.** Owner reclamation, authorized resume, workspace orphan adoption, and relay retry ordinals preserve live successors and exact durable identities across interruption windows.

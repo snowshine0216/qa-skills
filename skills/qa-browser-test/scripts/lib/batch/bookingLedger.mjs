@@ -20,6 +20,7 @@
 // the prompt — so a booked attempt always has a launchable artifact on disk even after the
 // launch manifest has been narrowed by a later round.
 import { join } from 'node:path'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 
 export const BOOKING_LEDGER_LAYOUT_VERSION = 1
@@ -43,9 +44,9 @@ export function mergeBooking(entries, entry) {
 
 // Pure: a manifest request's unit id. Batch manifests decorate each request with
 // `scenario_id`; the single-scenario shape does not, but every request always carries
-// QA_BROWSER_UNIT_ID in its openclaw env (scenarioRunner.mjs#buildScenarioManifest).
+// QA_BROWSER_UNIT_ID in its dispatch env (scenarioRunner.mjs#buildScenarioManifest).
 export function manifestRequestUnitId(request) {
-  return request?.scenario_id ?? request?.openclaw?.env?.QA_BROWSER_UNIT_ID ?? null
+  return request?.scenario_id ?? dispatchOf(request).env?.QA_BROWSER_UNIT_ID ?? null
 }
 
 // Pure: every unit id a launch manifest carries, in request order.

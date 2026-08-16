@@ -94,9 +94,9 @@ describe('dispatchFinalReportSpawn (I/O)', () => {
   it('writes a manifest naming the qa-run-summarizer and carrying the prompt', () => withRunDir(async (runDir) => {
     await dispatch(runDir)
     const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_final_report.json'), 'utf8'))
-    expect(manifest.requests[0].openclaw.agentName).toBe('qa-run-summarizer')
-    expect(manifest.requests[0].openclaw.args.task).toBe('THE PROMPT')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(join(runDir, 'final_report.md'))
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-run-summarizer')
+    expect(manifest.requests[0].dispatch.args.task).toBe('THE PROMPT')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(join(runDir, 'final_report.md'))
   }))
 
   it('records the spawn event with the attempt number it was given', () => withRunDir(async (runDir) => {

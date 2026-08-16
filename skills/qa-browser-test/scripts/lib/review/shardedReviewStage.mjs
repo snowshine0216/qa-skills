@@ -55,7 +55,7 @@ import {
 } from './shardReviewResult.mjs'
 import { computeRewriteRequestId, sortUnitIdsInShardOrder } from '../pipeline/progressPlanningStage.mjs'
 import { countRewriteRoundsFor, findActiveRewriteEvent, rewriteRequestFromEvent } from '../unit-commit/rewriteRequestEvents.mjs'
-
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 const LEGACY_REVIEW_RESULT_FILENAME = 'review_result.md'
 const REVIEWS_DIRNAME = 'reviews'
 const TARGET_FAMILY_DIRNAME = 'test-plan'
@@ -330,10 +330,10 @@ async function dispatchPendingTargets(state, opts, dispatchTargets, events) {
       attempt: attemptCount + 1,
       targetSha256,
       request: {
-        openclaw: {
+        ...buildDispatchRequest({
           agentName: 'qa-test-reviewer',
           args: { label: `test-plan-review-${dt.id}`, task: dt.built.prompt, output_file: stagedReviewResultFile(runDir, dt.id), output_format: 'json' },
-        },
+        }),
         target_id: dt.id,
       },
     })

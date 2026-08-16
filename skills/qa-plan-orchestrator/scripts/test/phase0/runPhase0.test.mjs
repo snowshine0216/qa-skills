@@ -7,11 +7,14 @@
 // reindexKnowledgeCatalog (the in-process catalog rebuild) and runPhase0's
 // CONCURRENT_RUN_BLOCKED guard (prepareTaskForPhase0).
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runPhase0 } from '../../lib/phase0/runPhase0.mjs'
 import { reindexKnowledgeCatalog } from '../../lib/phase0/knowledgeRefresh.mjs'
+import { retrieveWikiKnowledge } from '../../lib/phase0/wikiKnowledgeRetrieval.mjs'
+import { frozenRuntimeDigest } from '../../lib/frozenEvidence/runtime.mjs'
 
 describe('reindexKnowledgeCatalog', () => {
   let knowledgeDir
@@ -171,5 +174,148 @@ describe('runPhase0 — design-link gate', () => {
     // cannot silently lose the operator's routing and coverage requirements.
     const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(taskAfter.raw_user_request_text).toBe('Generate a plan for BCIN-8194 with Admin REST coverage.')
+  })
+})
+
+describe('runPhase0 — frozen public provider boundary', () => {
+  let runDir
+  let savedEnv
+
+  beforeEach(() => {
+    savedEnv = { ...process.env }
+    runDir = mkdtempSync(join(tmpdir(), 'phase0-frozen-public-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const runtime = {
+      manifestPath: '/locked/manifest.json', manifestDigest: 'a'.repeat(64), featureId: 'FROZEN-PHASE0',
+      lane: 'cutoff_clean', trial: 1, asOf: '2026-08-01T00:00:00.000Z',
+      families: {
+        jira: { status: 'frozen', files: [{ target_path: 'context/jira.md' }] },
+        github: { status: 'frozen', files: [{ target_path: 'context/github.md' }] },
+        wiki_knowledge: { status: 'frozen', files: [{ target_path: 'context/wiki_knowledge_FROZEN-PHASE0.md' }] },
+      },
+    }
+    const binding = {
+      manifest_path: runtime.manifestPath, manifest_digest: runtime.manifestDigest,
+      runtime_digest: frozenRuntimeDigest(runtime), lane: runtime.lane, trial: runtime.trial,
+    }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: 'FROZEN-PHASE0', requested_source_families: ['jira', 'github'], frozen_evidence: binding,
+    }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+    writeFileSync(join(runDir, 'context', 'frozen_evidence_runtime.json'), JSON.stringify(runtime))
+    process.env.FQPO_DESIGN_MAP_DIR = mkdtempSync(join(tmpdir(), 'phase0-frozen-design-'))
+    process.env.FQPO_DESIGN_INGESTION = 'skipped'
+  })
+
+  afterEach(() => {
+    process.env = savedEnv
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('runs catalog refresh while frozen Jira, Confluence, wiki retrieval, and runtime probes remain untouched', async () => {
+    const refreshKnowledge = vi.fn(async () => {})
+    const liveJira = vi.fn(() => { throw new Error('LIVE_JIRA_TOUCHED') })
+    const liveConfluence = vi.fn(() => { throw new Error('LIVE_CONFLUENCE_TOUCHED') })
+    const liveWikiRetrieval = vi.fn(() => { throw new Error('LIVE_WIKI_RETRIEVAL_TOUCHED') })
+    const liveRuntimeProbe = vi.fn(() => { throw new Error('LIVE_RUNTIME_PROBE_TOUCHED') })
+    await runPhase0('FROZEN-PHASE0', runDir, {
+      refreshKnowledge,
+      retrieveWiki: (args) => retrieveWikiKnowledge({
+        ...args,
+        liveDependencies: { enrichJira: liveJira, enrichConfluence: liveConfluence, loadRelevantKnowledge: liveWikiRetrieval },
+      }),
+      buildLiveRuntimeSetup: liveRuntimeProbe,
+    })
+    expect(refreshKnowledge).toHaveBeenCalledWith('FROZEN-PHASE0', runDir)
+    expect(liveJira).not.toHaveBeenCalled()
+    expect(liveConfluence).not.toHaveBeenCalled()
+    expect(liveWikiRetrieval).not.toHaveBeenCalled()
+    expect(liveRuntimeProbe).not.toHaveBeenCalled()
+    expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).wiki_knowledge_artifact_written).toBe(true)
+  })
+
+  it('fails binding integrity before any live Phase 0 provider when persisted frozen provenance has no runtime marker', async () => {
+    rmSync(join(runDir, 'context', 'frozen_evidence_runtime.json'))
+    const refreshKnowledge = vi.fn(() => { throw new Error('LIVE_REFRESH_TOUCHED') })
+    const retrieveWiki = vi.fn(() => { throw new Error('LIVE_WIKI_TOUCHED') })
+    const buildLiveRuntimeSetup = vi.fn(() => { throw new Error('LIVE_RUNTIME_TOUCHED') })
+
+    await expect(runPhase0('FROZEN-PHASE0', runDir, {
+      refreshKnowledge, retrieveWiki, buildLiveRuntimeSetup,
+    })).rejects.toThrow(/FROZEN_EVIDENCE_(BINDING_INTEGRITY|GAP)/)
+
+    expect(refreshKnowledge).not.toHaveBeenCalled()
+    expect(retrieveWiki).not.toHaveBeenCalled()
+    expect(buildLiveRuntimeSetup).not.toHaveBeenCalled()
+  })
+})
+
+describe('runPhase0 — frozen/eval boundary', () => {
+  let runDir
+  let fixtureDir
+  let savedEnv
+
+  function writeEvalFixture() {
+    fixtureDir = mkdtempSync(join(tmpdir(), 'phase0-eval-fixture-'))
+    const marker = 'eval evidence must not be copied when frozen provenance exists\n'
+    mkdirSync(join(fixtureDir, 'context'), { recursive: true })
+    writeFileSync(join(fixtureDir, 'context', 'eval-marker.md'), marker)
+    writeFileSync(join(fixtureDir, 'evidence_manifest.json'), JSON.stringify({
+      files: [{ path: 'context/eval-marker.md', sha256: createHash('sha256').update(marker).digest('hex') }],
+      generator_code_hash: 'test', source_files_hashed: [],
+    }))
+  }
+
+  function writeMatchingFrozenProvenance({ runtime = null } = {}) {
+    const frozenRuntime = runtime || {
+      manifestPath: '/locked/manifest.json', manifestDigest: 'b'.repeat(64), featureId: 'FROZEN-EVAL',
+      lane: 'cutoff_clean', trial: 3, asOf: '2026-08-01T00:00:00.000Z', families: {},
+    }
+    const binding = {
+      manifest_path: frozenRuntime.manifestPath, manifest_digest: frozenRuntime.manifestDigest,
+      runtime_digest: frozenRuntimeDigest(frozenRuntime), lane: frozenRuntime.lane, trial: frozenRuntime.trial,
+    }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: 'FROZEN-EVAL', frozen_evidence: binding }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+    if (runtime) writeFileSync(join(runDir, 'context', 'frozen_evidence_runtime.json'), JSON.stringify(runtime))
+  }
+
+  beforeEach(() => {
+    savedEnv = { ...process.env }
+    runDir = mkdtempSync(join(tmpdir(), 'phase0-frozen-eval-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEvalFixture()
+    process.env.EVAL_FIXTURES_DIR = fixtureDir
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    process.env = savedEnv
+    rmSync(runDir, { recursive: true, force: true })
+    rmSync(fixtureDir, { recursive: true, force: true })
+  })
+
+  it('fails binding integrity before eval copying when persisted frozen provenance has no runtime marker', async () => {
+    writeMatchingFrozenProvenance()
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await expect(runPhase0('FROZEN-EVAL', runDir)).rejects.toThrow(/FROZEN_EVIDENCE_BINDING_INTEGRITY.*runtime marker is missing/i)
+
+    expect(existsSync(join(runDir, 'context', 'eval-marker.md'))).toBe(false)
+    expect(log).not.toHaveBeenCalledWith('PHASE_0_COMPLETE')
+  })
+
+  it('rejects matching frozen runtime and eval fixture coexistence before eval copying', async () => {
+    const runtime = {
+      manifestPath: '/locked/manifest.json', manifestDigest: 'b'.repeat(64), featureId: 'FROZEN-EVAL',
+      lane: 'cutoff_clean', trial: 3, asOf: '2026-08-01T00:00:00.000Z', families: {},
+    }
+    writeMatchingFrozenProvenance({ runtime })
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await expect(runPhase0('FROZEN-EVAL', runDir)).rejects.toThrow(/FROZEN_EVIDENCE_BINDING_INTEGRITY.*EVAL_FIXTURES_DIR/i)
+
+    expect(existsSync(join(runDir, 'context', 'eval-marker.md'))).toBe(false)
+    expect(log).not.toHaveBeenCalledWith('PHASE_0_COMPLETE')
   })
 })

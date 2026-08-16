@@ -82,26 +82,26 @@ describe('buildManifest', () => {
 
   it('uses daily-update-writer agentName', () => {
     const manifest = buildManifest(SAMPLE_CONTEXT, null, OUTPUT_FILE)
-    expect(manifest.requests[0].openclaw.agentName).toBe('daily-update-writer')
+    expect(manifest.requests[0].dispatch.agentName).toBe('daily-update-writer')
   })
 
   it('sets output_file to the provided path', () => {
     const manifest = buildManifest(SAMPLE_CONTEXT, null, OUTPUT_FILE)
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(OUTPUT_FILE)
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(OUTPUT_FILE)
   })
 
   it('sets label to daily-update-<date>', () => {
     const manifest = buildManifest(SAMPLE_CONTEXT, null, OUTPUT_FILE)
-    expect(manifest.requests[0].openclaw.args.label).toBe('daily-update-2026-04-10')
+    expect(manifest.requests[0].dispatch.args.label).toBe('daily-update-2026-04-10')
   })
 
   it('embeds task prompt in args.task', () => {
     const manifest = buildManifest(SAMPLE_CONTEXT, null, OUTPUT_FILE)
-    expect(manifest.requests[0].openclaw.args.task).toContain('2026-04-10')
+    expect(manifest.requests[0].dispatch.args.task).toContain('2026-04-10')
   })
 
   it('passes materials text through to task prompt', () => {
     const manifest = buildManifest(SAMPLE_CONTEXT, 'Important meeting happened', OUTPUT_FILE)
-    expect(manifest.requests[0].openclaw.args.task).toContain('Important meeting happened')
+    expect(manifest.requests[0].dispatch.args.task).toContain('Important meeting happened')
   })
 })

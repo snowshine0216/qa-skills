@@ -4,6 +4,7 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { resolveJiraBaseUrl } from './resolve_jira_base_url.mjs';
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs';
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -161,15 +162,13 @@ export function buildManifest(prompt) {
     source_kind: 'defects-analysis-report',
     count: 1,
     requests: [
-      {
-        openclaw: {
-          args: {
-            task: prompt,
-            mode: 'run',
-            runtime: 'subagent',
-          },
+      buildDispatchRequest({
+        args: {
+          task: prompt,
+          mode: 'run',
+          runtime: 'subagent',
         },
-      },
+      }),
     ],
   };
 }

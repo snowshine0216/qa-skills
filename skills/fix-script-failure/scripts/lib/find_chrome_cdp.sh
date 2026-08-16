@@ -2,7 +2,7 @@
 # find_chrome_cdp.sh — discover the WDIO-launched Chrome's CDP URL.
 #
 # Scans `lsof -nP -iTCP -sTCP:LISTEN` for Google Chrome listeners, skips port
-# 9224 (OpenClaw extension), verifies each candidate via /json/version, and
+# 9224 (reserved local extension port), verifies each candidate via /json/version, and
 # echoes the first valid CDP URL ("http://localhost:<port>") to stdout.
 #
 # Exit 0 on success (URL on stdout), 1 if no valid CDP found.

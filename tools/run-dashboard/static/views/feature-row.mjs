@@ -2,6 +2,7 @@ import { loud } from '../core/api.mjs'
 import { dot, el, tag } from '../core/dom.mjs'
 import { statusTone } from '../core/status.mjs'
 import { annotationTag } from './annotations-digest.mjs'
+import { trialBadges } from './run-banners.mjs'
 
 export function featureRow(ctx, feature, onOpen) {
   const statuses = {}
@@ -17,7 +18,9 @@ export function featureRow(ctx, feature, onOpen) {
       cls: 'skill-badge',
       title: track.run_count + ' run' + (track.run_count === 1 ? '' : 's'),
       text: track.skill + ' ×' + track.run_count,
-    })))]),
+    })).concat(feature.runs.some(run => run.source_kind === 'plan-quality-trial')
+      ? trialBadges(ctx, feature.runs.find(run => run.source_kind === 'plan-quality-trial')).slice(0, 2)
+      : []))]),
     el(ctx, 'td', { cls: 'num', text: feature.matched_runs === feature.run_count ? feature.run_count : feature.matched_runs + ' / ' + feature.run_count }),
     el(ctx, 'td', { cls: 'num' }, [el(ctx, 'span', {
       cls: feature.population === 0 ? 'fainter' : '',

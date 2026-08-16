@@ -109,11 +109,11 @@ describe('runExecution — parallel lane batching (default 5)', () => {
     expect(manifest.lane_sessions).toEqual([deriveLaneSessionName(runDir, 1), deriveLaneSessionName(runDir, 2)])
     expect(manifest.requests).toHaveLength(2)
 
-    expect(manifest.requests[0].openclaw.env.QA_BROWSER_PW_SESSION).toBe(deriveLaneSessionName(runDir, 1))
-    expect(manifest.requests[1].openclaw.env.QA_BROWSER_PW_SESSION).toBe(deriveLaneSessionName(runDir, 2))
+    expect(manifest.requests[0].dispatch.env.QA_BROWSER_PW_SESSION).toBe(deriveLaneSessionName(runDir, 1))
+    expect(manifest.requests[1].dispatch.env.QA_BROWSER_PW_SESSION).toBe(deriveLaneSessionName(runDir, 2))
 
     expect(manifest.requests[0]).toMatchObject({ scenario_id: 'scenario-01', generation: 1, parallel: true })
-    expect(manifest.requests[0].openclaw.args.output_file).toMatch(/scenarios\/scenario-01\/attempts\/1\/result\.json$/)
+    expect(manifest.requests[0].dispatch.args.output_file).toMatch(/scenarios\/scenario-01\/attempts\/1\/result\.json$/)
   })
 
   it('QA_BROWSER_LANES=1: byte-identical serial path — one request, canonical session + container', () => {
@@ -122,8 +122,8 @@ describe('runExecution — parallel lane batching (default 5)', () => {
     expect(basename(manifestPath)).toBe('spawn_manifest_exec_scenario-01.json')
     expect(manifest.parallel).toBeUndefined()
     expect(manifest.requests).toHaveLength(1)
-    expect(manifest.requests[0].openclaw.env.QA_BROWSER_PW_SESSION).toBe(deriveSessionName(runDir))
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(join(runDir, 'scenarios', 'scenario-01', 'result.json'))
+    expect(manifest.requests[0].dispatch.env.QA_BROWSER_PW_SESSION).toBe(deriveSessionName(runDir))
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(join(runDir, 'scenarios', 'scenario-01', 'result.json'))
   })
 
   it('QA_BROWSER_PARALLEL=false overrides lanes → serial single dispatch', () => {
@@ -138,7 +138,7 @@ describe('runExecution — parallel lane batching (default 5)', () => {
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
     expect(manifest.lane_count).toBe(5)
     expect(manifest.requests).toHaveLength(5)
-    expect(manifest.requests.map(r => r.openclaw.env.QA_BROWSER_PW_SESSION))
+    expect(manifest.requests.map(r => r.dispatch.env.QA_BROWSER_PW_SESSION))
       .toEqual([1, 2, 3, 4, 5].map(k => deriveLaneSessionName(runDir, k)))
   })
 
@@ -340,12 +340,12 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     const req1 = manifest.requests.find((r) => r.scenario_id === 'scenario-02')
     const expected0 = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
     const expected1 = attemptScratchDir(runDir, 'scenario', 'scenario-02', 1)
-    expect(req0.openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected0)
-    expect(req1.openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expected1)
+    expect(req0.dispatch.env.QA_BROWSER_SCRATCH_DIR).toBe(expected0)
+    expect(req1.dispatch.env.QA_BROWSER_SCRATCH_DIR).toBe(expected1)
     expect(expected0).not.toBe(expected1)
     // TMPDIR stays the host's — see scenarioRunnerTmpdirSocketCap.test.mjs.
-    expect(req0.openclaw.env).not.toHaveProperty('TMPDIR')
-    expect(req1.openclaw.env).not.toHaveProperty('TMPDIR')
+    expect(req0.dispatch.env).not.toHaveProperty('TMPDIR')
+    expect(req1.dispatch.env).not.toHaveProperty('TMPDIR')
   })
 
   it('each request\'s prompt body carries the substituted briefing for its OWN scratch dir, and never the shared /tmp/finding.json path', () => {
@@ -357,7 +357,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     for (const scenarioId of ['scenario-01', 'scenario-02']) {
       const req = manifest.requests.find((r) => r.scenario_id === scenarioId)
       const expectedScratch = attemptScratchDir(runDir, 'scenario', scenarioId, 1)
-      const prompt = req.openclaw.args.task
+      const prompt = req.dispatch.args.task
       expect(prompt).toContain('## Execution Briefing — Filesystem Discipline')
       expect(prompt).toContain(expectedScratch)
       expect(prompt).not.toContain('{{SCRATCH_DIR}}')
@@ -366,7 +366,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     }
 
     // The two prompts must never cross-reference each other's scratch dir.
-    const prompt0 = manifest.requests.find((r) => r.scenario_id === 'scenario-01').openclaw.args.task
+    const prompt0 = manifest.requests.find((r) => r.scenario_id === 'scenario-01').dispatch.args.task
     const scratch1 = attemptScratchDir(runDir, 'scenario', 'scenario-02', 1)
     expect(prompt0).not.toContain(scratch1)
   })
@@ -395,15 +395,15 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
     const expectedScratch = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
-    expect(manifest.requests[0].openclaw.env.QA_BROWSER_SCRATCH_DIR).toBe(expectedScratch)
-    expect(manifest.requests[0].openclaw.env).not.toHaveProperty('TMPDIR')
+    expect(manifest.requests[0].dispatch.env.QA_BROWSER_SCRATCH_DIR).toBe(expectedScratch)
+    expect(manifest.requests[0].dispatch.env).not.toHaveProperty('TMPDIR')
   })
 
   it('the prompt body carries the substituted briefing and never the shared /tmp/finding.json path', () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
     const expectedScratch = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
-    const prompt = manifest.requests[0].openclaw.args.task
+    const prompt = manifest.requests[0].dispatch.args.task
     expect(prompt).toContain('## Execution Briefing — Filesystem Discipline')
     expect(prompt).toContain(expectedScratch)
     expect(prompt).not.toContain('{{SCRATCH_DIR}}')

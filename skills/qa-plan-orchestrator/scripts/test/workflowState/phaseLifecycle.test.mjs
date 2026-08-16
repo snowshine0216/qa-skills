@@ -26,7 +26,7 @@ describe('phase lifecycle preflight', () => {
     })).toEqual({ action: 'resume', attempt: 2 })
   })
 
-  it('opens rerun-requested phases even when current phase is later', () => {
+  it('does not reopen a prior review phase from an untyped legacy target', () => {
     expect(decidePhaseLifecycle({
       phaseId: 'phase5a',
       task: {
@@ -35,7 +35,35 @@ describe('phase lifecycle preflight', () => {
         phase5a_round: 2,
       },
       openAttempt: null,
-    })).toEqual({ action: 'open', attempt: 3 })
+    })).toEqual({ action: 'skip', attempt: 3 })
+  })
+
+  it('keeps an untyped same-phase review self-loop compatible', () => {
+    expect(decidePhaseLifecycle({ phaseId: 'phase5a', task: { current_phase: 'phase_5a_review_refactor', return_to_phase: 'phase5a' } }).action).toBe('open')
+  })
+
+  it('does not reopen Phase 5a from a Phase 5b transition', () => {
+    expect(decidePhaseLifecycle({
+      phaseId: 'phase5a',
+      task: {
+        current_phase: 'phase_5b_checkpoint_refactor',
+        return_to_phase: 'phase5a',
+        review_transition: { action: 'halt', currentPhase: 'phase5b', nextPhase: null, reasonCode: 'backward_transition_forbidden' },
+      },
+    }).action).toBe('skip')
+  })
+
+  it('keeps Phase 5a closed after the legacy boundary was revalidated', () => {
+    expect(decidePhaseLifecycle({
+      phaseId: 'phase5a',
+      task: {
+        current_phase: 'phase_5b_checkpoint_refactor',
+        return_to_phase: 'phase5b',
+        review_transition: { action: 'self_loop', currentPhase: 'phase5b', nextPhase: 'phase5b' },
+        legacy_review_backedge_migration: { schema_version: 1, status: 'boundary_revalidated' },
+        phase5a_round: 5,
+      },
+    })).toEqual({ action: 'skip', attempt: 6 })
   })
 
   it('reopens phase7 when its reached gate is a persisted blocked halt', () => {

@@ -52,7 +52,8 @@ import { collectIndexRows } from '../../lib/run-trace/indexIo.mjs'
 import { buildL0, buildFeatureTimeline, buildFeatureAggregate, buildRunDetail } from '../../lib/run-trace/dashboard/viewModel.mjs'
 import { buildRunReport } from '../../lib/run-trace/report.mjs'
 import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/reportIo.mjs'
-import { isSafeSegment, runDirFor } from '../../lib/run-trace/layout.mjs'
+import { isSafeSegment } from '../../lib/run-trace/layout.mjs'
+import { createDefaultRunSourceRegistry } from '../../lib/run-trace/runSources.mjs'
 import { buildAnnotation, annotationsByTarget, annotationTotals } from '../../lib/run-trace/annotations.mjs'
 import { buildAnnotationDigest } from '../../lib/run-trace/dashboard/annotationDigest.mjs'
 import { reportProvenance } from '../../lib/run-trace/dashboard/reportProvenance.mjs'
@@ -71,6 +72,7 @@ import {
 } from './dashboardAssets.mjs'
 
 const DEFAULT_PORT = 4317
+const RUN_SOURCES = createDefaultRunSourceRegistry()
 
 // Named so the write-surface test can tell "the refusal list" from "a route".
 // The list is the only place any of these strings may appear in this file.
@@ -138,8 +140,8 @@ const sendError = (res, status, code, detail) => sendJson(res, status, { error: 
 // diffed against `runTrace.mjs index --now <same>`. Absent, the edge supplies
 // the real clock, exactly as the CLI does.
 function indexOf({ mainRoot, floor, now, skill = null, feature = null }) {
-  const { rows, walkErrors } = collectIndexRows({ mainRoot, skill, feature, now: now || new Date().toISOString() })
-  return { index: buildCrossRunIndex(rows, { floor }), walkErrors }
+  const { rows, walkErrors, sourceErrors } = collectIndexRows({ mainRoot, skill, feature, now: now || new Date().toISOString() })
+  return { index: buildCrossRunIndex(rows, { floor }), walkErrors, sourceErrors }
 }
 
 // Which of four things you are looking at — and, when it is the committed
@@ -210,8 +212,9 @@ function withLiveRelocationLineage(committed, recomputed) {
 }
 
 function reportFor({ mainRoot, skill, feature, runId }) {
-  const runDir = runDirFor(mainRoot, skill, feature, runId)
-  if (!existsSync(runDir)) return null
+  const source = RUN_SOURCES.resolve({ mainRoot }, { skill, feature, runId })
+  if (!source) return null
+  const runDir = source.runDir
 
   const reportPath = join(runDir, RUN_REPORT_FILENAME)
   const onDisk = existsSync(reportPath)
@@ -228,7 +231,7 @@ function reportFor({ mainRoot, skill, feature, runId }) {
     } catch {
       // A corrupt report is not an absent one. Fall through and recompute, but
       // say which happened rather than silently serving different numbers.
-      return { ...computed(runDir, skill), source: 'recomputed_unparsable_report', provenance: null, run_dir: runDir }
+      return { ...computed(runDir, skill), source: 'recomputed_unparsable_report', provenance: null, run_dir: runDir, run_source: source }
     }
     const { report: recomputed } = computed(runDir, skill)
     const provenance = reportProvenance({ committed, recomputed })
@@ -245,6 +248,7 @@ function reportFor({ mainRoot, skill, feature, runId }) {
       // L2 payload to say the same thing.
       provenance,
       run_dir: runDir,
+      run_source: source,
     }
   }
   return {
@@ -252,6 +256,7 @@ function reportFor({ mainRoot, skill, feature, runId }) {
     source: onDisk ? 'recomputed_stale' : 'recomputed_absent',
     provenance: null,
     run_dir: runDir,
+    run_source: source,
   }
 }
 
@@ -340,7 +345,7 @@ function stalenessOf(runDir, reportPath) {
 const digestOf = (mainRoot) => buildAnnotationDigest(listAnnotationSets(mainRoot))
 
 function routeIndex(res, { mainRoot, floor, query }) {
-  const { index, walkErrors } = indexOf({ mainRoot, floor, now: query.get('now') })
+  const { index, walkErrors, sourceErrors } = indexOf({ mainRoot, floor, now: query.get('now') })
   // The tags ride along on the index the page already fetches. A second request
   // would be one the page could forget to make, and a board that silently lost
   // its annotation tags looks exactly like a board with no annotations.
@@ -350,7 +355,7 @@ function routeIndex(res, { mainRoot, floor, query }) {
   // The raw index is returned BESIDE the view so `/api/index` can be diffed
   // against `runTrace.mjs index --json` field for field. A viewer whose numbers
   // cannot be checked against the CLI is a second source of truth.
-  sendJson(res, 200, { index, l0: buildL0(index, annotations), walk_errors: walkErrors, main_root: mainRoot })
+  sendJson(res, 200, { index, l0: buildL0(index, annotations), walk_errors: walkErrors, source_errors: sourceErrors, main_root: mainRoot })
 }
 
 // READ-ONLY, and it has to stay that way: the write surface is one route,
@@ -364,44 +369,46 @@ function routeAnnotations(res, { mainRoot }) {
 // run and qa-browser-test's execution of it side by side, which is the question
 // an operator actually asks about a Jira key.
 function routeFeatureAggregate(res, { mainRoot, floor, query }, feature) {
-  const { index, walkErrors } = indexOf({ mainRoot, floor, now: query.get('now'), feature })
+  const { index, walkErrors, sourceErrors } = indexOf({ mainRoot, floor, now: query.get('now'), feature })
   const digest = digestOf(mainRoot)
   const aggregate = buildFeatureAggregate(index, { feature }, { countsByRun: digest.counts_by_run, countsByFeature: digest.counts_by_feature })
   if (!aggregate) {
     // Same honesty as the per-skill route: "has no run directory" is a claim
     // about the disk, and a walk BLINDED by an EACCES cannot make it.
-    const blinded = walkErrors.length > 0
+    const blinded = walkErrors.length > 0 || sourceErrors.length > 0
     return sendJson(res, 404, {
-      error: blinded ? 'FEATURE_NOT_FOUND_AND_WALK_BLINDED' : 'NO_SUCH_FEATURE',
+      error: blinded ? 'FEATURE_NOT_FOUND_AND_SOURCE_SCAN_BLINDED' : 'NO_SUCH_FEATURE',
       detail: blinded
-        ? `${feature} was not found, but ${walkErrors.length} directories could not be read — this may be a `
-          + 'permissions problem rather than a wrong key'
+        ? `${feature} was not found, but ${walkErrors.length} directories could not be read and `
+          + `${sourceErrors.length} run sources were rejected — this may be a source problem rather than a wrong key`
         : `${feature} has no run directory under any skill in ${mainRoot}/output`,
       walk_errors: walkErrors,
+      source_errors: sourceErrors,
     })
   }
-  return sendJson(res, 200, { aggregate, walk_errors: walkErrors })
+  return sendJson(res, 200, { aggregate, walk_errors: walkErrors, source_errors: sourceErrors })
 }
 
 function routeFeature(res, { mainRoot, floor, query }, skill, feature) {
-  const { index, walkErrors } = indexOf({ mainRoot, floor, now: query.get('now'), skill, feature })
+  const { index, walkErrors, sourceErrors } = indexOf({ mainRoot, floor, now: query.get('now'), skill, feature })
   const timeline = buildFeatureTimeline(index, { skill, feature }, { countsByRun: digestOf(mainRoot).counts_by_run })
   if (!timeline) {
     // The walk errors ride along on the 404. "Has no run directory" is a claim
     // about the disk; if the walk was BLINDED by an EACCES the honest answer is
     // "could not look", and answering the first when the second is true turns a
     // permissions problem into "you typed the wrong key".
-    const blinded = walkErrors.length > 0
+    const blinded = walkErrors.length > 0 || sourceErrors.length > 0
     return sendJson(res, 404, {
-      error: blinded ? 'FEATURE_NOT_FOUND_AND_WALK_BLINDED' : 'NO_SUCH_FEATURE',
+      error: blinded ? 'FEATURE_NOT_FOUND_AND_SOURCE_SCAN_BLINDED' : 'NO_SUCH_FEATURE',
       detail: blinded
-        ? `${skill}/${feature} was not found, but ${walkErrors.length} directories could not be read — this may be a `
-          + 'permissions problem rather than a wrong key'
+        ? `${skill}/${feature} was not found, but ${walkErrors.length} directories could not be read and `
+          + `${sourceErrors.length} run sources were rejected — this may be a source problem rather than a wrong key`
         : `${skill}/${feature} has no run directory under ${mainRoot}/output`,
       walk_errors: walkErrors,
+      source_errors: sourceErrors,
     })
   }
-  return sendJson(res, 200, { timeline, walk_errors: walkErrors })
+  return sendJson(res, 200, { timeline, walk_errors: walkErrors, source_errors: sourceErrors })
 }
 
 function routeRun(res, { mainRoot }, skill, feature, runId) {
@@ -456,7 +463,25 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
   // resolved and confined against the run directory before the page ever
   // sees a link. A dangling or outside-run candidate becomes no `open_path`
   // at all, never a link built from a string prefix.
-  const decoratedDetail = { ...detail, artifacts: decorateArtifactOpenPaths({
+  const sourceIdentity = found.run_source?.identity ?? {}
+  const decoratedDetail = { ...detail, run: {
+    ...detail.run,
+    skill,
+    feature,
+    run_id: runId,
+    source_kind: found.run_source?.sourceKind ?? 'managed',
+    dashboard_key: found.run_source?.dashboardKey ?? runId,
+    campaign: sourceIdentity.campaign ?? null,
+    lane: sourceIdentity.lane ?? null,
+    trial: sourceIdentity.trial ?? null,
+    attempt: sourceIdentity.attempt ?? null,
+    reporting_role: sourceIdentity.reporting_role ?? null,
+    canonical_status: sourceIdentity.canonical_status ?? null,
+    trial_status: found.run_source?.indexRow?.status ?? null,
+    terminal: sourceIdentity.terminal === true,
+    scored: sourceIdentity.scored === true,
+    read_only: found.run_source?.readOnly === true,
+  }, artifacts: decorateArtifactOpenPaths({
     artifacts: detail.artifacts,
     runDir: found.run_dir,
     confineFile: confineExistingFile,
@@ -555,8 +580,9 @@ function routeArtifact(res, { mainRoot, query }) {
     return sendError(res, 400, 'INVALID_LAYOUT_SEGMENT', 'skill, feature and run must be safe directory names')
   }
 
-  const runDir = runDirFor(mainRoot, skill, feature, runId)
-  if (!existsSync(runDir)) return sendError(res, 404, 'NO_SUCH_RUN', `${skill}/${feature}/${runId} is not on disk`)
+  const source = RUN_SOURCES.resolve({ mainRoot }, { skill, feature, runId })
+  if (!source) return sendError(res, 404, 'NO_SUCH_RUN', `${skill}/${feature}/${runId} is not on disk`)
+  const runDir = source.runDir
 
   const target = confine(runDir, requested)
   if (!target) return sendError(res, 403, 'OUTSIDE_RUN_DIR', `${requested} resolves outside ${runDir}`)
@@ -662,7 +688,7 @@ async function routeAnnotate(req, res, { mainRoot }) {
     return sendError(res, 403, 'INVALID_LAYOUT_SEGMENT',
       'target.skill, target.feature and target.run_id must be safe directory names — they are what confine the write')
   }
-  if (!existsSync(runDirFor(mainRoot, skill, feature, runId))) {
+  if (!RUN_SOURCES.resolve({ mainRoot }, { skill, feature, runId })) {
     return sendError(res, 404, 'NO_SUCH_RUN', `${skill}/${feature}/${runId} is not on disk — annotations attach to real runs`)
   }
 

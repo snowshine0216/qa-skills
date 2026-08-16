@@ -16,7 +16,6 @@ import { writeArtifactLookup } from '../artifact/artifactLookup.mjs'
 import { runPhase0 } from '../phase0/runPhase0.mjs'
 import { runSpawnPhase } from '../spawn/runSpawnPhase.mjs'
 import { runPhase7 } from '../final/phase7Finalization.mjs'
-import { runWikiInjectionHook } from '../final/wikiInjectionHook.mjs'
 import { beginPhaseTrace, endPhaseTrace } from './phaseTrace.mjs'
 
 // S10 finding #3 moved both of these to final/wikiInjectionHook.mjs, so
@@ -80,9 +79,6 @@ async function routePhase(phaseId, featureId, runDir, dryRun) {
     await runSpawnPhase(featureId, runDir, 'phase6')
   } else if (phaseId === 'phase7') {
     await runPhase7(featureId, runDir, dryRun)
-    // Reload state so wiki injection can read fields written by runPhase7
-    const state = await loadState(featureId, runDir)
-    await runWikiInjectionHook({ featureId, runDir, state, phaseId: 'phase7' })
   } else {
     throw new Error(`Unsupported phase: ${phaseId}`)
   }

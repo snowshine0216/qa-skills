@@ -87,6 +87,67 @@ function featureContextBundle(overrides = {}) {
 }
 
 describe('resolveProjectedReservoir', () => {
+  it('uses the frozen reservoir provider and leaves the live retrieval sentinel untouched', async () => {
+    const featureId = 'TEST-RES-FROZEN'
+    const runDir = tempDir('resxfres-frozen-run-')
+    const state = await makeState(featureId, runDir)
+    const result = await resolveProjectedReservoir({
+      featureContextBundle: featureContextBundle(), featureId, runDir, draftMarkdown: '# Plan\n', state,
+      startedAt: Date.now(), PHASE_GATE, liveRetrieval: () => { throw new Error('LIVE_RETRIEVAL_TOUCHED') },
+      readRuntime: async () => ({ families: { xf_knowledge: { status: 'frozen', files: [{ target_path: 'context/xf.json' }] } } }),
+      frozenProvider: async () => ({ status: 'ok', articles: [] }), log: () => {},
+    })
+    expect(result.handled).toBe(true)
+  })
+
+  it('selects the valid feature projection when the frozen family also contains a raw capture envelope', async () => {
+    const featureId = 'TEST-RES-FROZEN-PROJECTION'
+    const runDir = tempDir('resxfres-frozen-projection-run-')
+    const state = await makeState(featureId, runDir)
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', 'xf_knowledge.json'), JSON.stringify({
+      family: 'xf_knowledge',
+      provider: { terminal_status: 'complete', articles: [] },
+    }))
+    writeFileSync(join(runDir, 'context', `xf_knowledge_${featureId}.json`), JSON.stringify({ articles: [] }))
+
+    const result = await resolveProjectedReservoir({
+      featureContextBundle: featureContextBundle(), featureId, runDir, draftMarkdown: '# Plan\n', state,
+      startedAt: Date.now(), PHASE_GATE, liveRetrieval: () => { throw new Error('LIVE_RETRIEVAL_TOUCHED') },
+      readRuntime: async () => ({ families: { xf_knowledge: { status: 'frozen', files: [
+        { target_path: 'context/xf_knowledge.json' },
+        { target_path: `context/xf_knowledge_${featureId}.json` },
+      ] } } }),
+      log: () => {},
+    })
+
+    expect(result.handled).toBe(true)
+    expect(JSON.parse(readFileSync(join(runDir, 'xf_audit.json'), 'utf8')).reservoir_status).toBe('empty')
+  })
+
+  it('fails closed rather than calling live retrieval when frozen XF selection is absent', async () => {
+    const featureId = 'TEST-RES-FROZEN-GAP'
+    const runDir = tempDir('resxfres-frozen-gap-')
+    const state = await makeState(featureId, runDir)
+    await expect(resolveProjectedReservoir({
+      featureContextBundle: featureContextBundle(), featureId, runDir, draftMarkdown: '# Plan\n', state,
+      startedAt: Date.now(), PHASE_GATE, liveRetrieval: () => { throw new Error('LIVE_RETRIEVAL_TOUCHED') },
+      readRuntime: async () => ({ families: { xf_knowledge: { status: 'not_applicable', reason: 'missing' } } }),
+    })).rejects.toThrow('FROZEN_EVIDENCE_GAP')
+  })
+
+  it('fails closed on a malformed truthy frozen XF provider result', async () => {
+    const featureId = 'TEST-RES-FROZEN-MALFORMED'
+    const runDir = tempDir('resxfres-frozen-malformed-')
+    const state = await makeState(featureId, runDir)
+    await expect(resolveProjectedReservoir({
+      featureContextBundle: featureContextBundle(), featureId, runDir, draftMarkdown: '# Plan\n', state,
+      startedAt: Date.now(), PHASE_GATE, liveRetrieval: () => { throw new Error('LIVE_RETRIEVAL_TOUCHED') },
+      readRuntime: async () => ({ families: { xf_knowledge: { status: 'frozen', files: [{ target_path: 'context/xf.json' }] } } }),
+      frozenProvider: async () => ({}),
+    })).rejects.toThrow('FROZEN_EVIDENCE_GAP')
+  })
+
   it('a non-empty (universal) reservoir returns handled:false with one projected entry, no state save', async () => {
     const featureId = 'TEST-RES-1'
     const runDir = tempDir('resxfres-run-')

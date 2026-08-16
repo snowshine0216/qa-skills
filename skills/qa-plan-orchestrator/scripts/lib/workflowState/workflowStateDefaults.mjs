@@ -107,6 +107,24 @@ export function appendBypassAuditLog(run, phaseId, findingId, reviewerId, reason
   })
 }
 
+function defaultWikiGenerationState() {
+  return {
+    status: 'not_started',
+    reason: null,
+    error: null,
+    manifest_path: null,
+    llm_output_path: null,
+    article_snapshot_path: null,
+    article_sha256: null,
+    article_title: null,
+    canonical_article_path: null,
+    started_at: null,
+    pending_at: null,
+    completed_at: null,
+    recovered_from_legacy_pending: false,
+  }
+}
+
 export function defaultRun(runKey) {
   const timestamp = nowIso()
   return {
@@ -124,6 +142,7 @@ export function defaultRun(runKey) {
     review_completed_at: null,
     refactor_completed_at: null,
     finalized_at: null,
+    wiki_generation: defaultWikiGenerationState(),
     notification_pending: false,
     supporting_context_generated_at: null,
     deep_research_generated_at: null,

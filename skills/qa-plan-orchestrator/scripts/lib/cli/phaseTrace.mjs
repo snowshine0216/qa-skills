@@ -189,11 +189,8 @@ export async function endPhaseTrace(ctx, error) {
   await reconcileProducerArtifacts(ctx.runDir, { phaseId: ctx.stage, attempt: ctx.attempt })
 }
 
-/**
- * The second exit site. handleWikiInjectionResult writes SPAWN_MANIFEST and
- * calls process.exit(0) ITSELF, from inside the dispatch, so the wrapper's catch
- * never sees it — and again, the write has to land before the exit.
- */
+// Compatibility boundary for legacy direct-exit callers. Canonical spawn
+// signals are traced by endPhaseTrace; retained callers may still use this.
 export async function tracePhaseSpawnPause(runDir, phaseId, manifestPath) {
   const ctx = { runDir, stage: phaseId, attempt: await resolveTraceAttempt(runDir, phaseId) }
   appendTraceSync(runDir, pauseRecord(ctx, manifestPath))

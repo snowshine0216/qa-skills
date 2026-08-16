@@ -39,12 +39,12 @@ test.afterAll(async () => {
   rmSync(stateRoot, { recursive: true, force: true })
 })
 
-test('inventory search closes over the current artifact selection without stale modal controls', async ({ page }) => {
+test('inventory search closes over the current artifact selection without removed feedback controls', async ({ page }) => {
   await page.goto(baseUrl)
   const row = page.locator('.inventory-row').first()
   await row.click()
-  await page.getByRole('tab', { name: 'Review & feedback' }).click()
-  await expect(page.getByRole('button', { name: 'Submit feedback' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('tab')).toHaveText(['Knowledge content', 'Lineage'])
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Submit feedback' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   const nextTitle = await page.locator('.row-title').nth(1).textContent()
   await page.getByRole('searchbox', { name: 'Search inventory' }).fill(nextTitle)

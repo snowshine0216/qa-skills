@@ -53,8 +53,8 @@ describe('prepareDispatchManifest — v2 C2 semantics reach emitted prompts', ()
     const emitted = JSON.parse(readFileSync(path, 'utf8'))
     expect(emitted.requests).toHaveLength(laneCount)
     for (const request of emitted.requests) {
-      expect(request.openclaw.args.task).toMatch(/Undo \/ redo/)
-      expect(request.openclaw.args.task).toMatch(/Residual sweep/)
+      expect(request.dispatch.args.task).toMatch(/Undo \/ redo/)
+      expect(request.dispatch.args.task).toMatch(/Residual sweep/)
     }
   })
 })

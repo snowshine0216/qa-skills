@@ -336,4 +336,15 @@ describe('retrieveWikiKnowledge — the confluence-title answer reaches trace.js
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  it('uses an injected frozen provider without touching Jira or wiki retrieval', async () => {
+    const { runDir, task, run, credentials } = buildContext({ feature_summary: null })
+    try {
+      const frozenProvider = vi.fn(async () => { task.wiki_knowledge_artifact_written = true })
+      await retrieveWikiKnowledge({ featureId: 'BCIN-8194', runDir, task, run, credentials, frozenProvider })
+      expect(frozenProvider).toHaveBeenCalledTimes(1)
+      expect(fetchIssueSummaryOutcome).not.toHaveBeenCalled()
+      expect(loadRelevantKnowledge).not.toHaveBeenCalled()
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
 })

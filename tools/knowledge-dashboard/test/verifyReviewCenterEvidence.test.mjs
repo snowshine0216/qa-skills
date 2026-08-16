@@ -93,6 +93,21 @@ describe('verifyReviewCenterEvidence', () => {
     await expect(verify(root)).resolves.toMatchObject({ ok: true, acceptanceIds: Array.from({ length: 32 }, (_, index) => index + 1) })
   })
 
+  it('resolves the main evidence root once per verification', async () => {
+    const root = freshRoot()
+    writeFixture(root)
+    let resolutions = 0
+
+    await expect(verify(root, {
+      resolveMainRoot: () => {
+        resolutions += 1
+        return process.cwd()
+      },
+    })).resolves.toMatchObject({ ok: true })
+
+    expect(resolutions).toBe(1)
+  })
+
   it('rejects a bare valid a11y flag without the required accessibility evidence', async () => {
     const root = freshRoot()
     writeFixture(root)
@@ -148,8 +163,8 @@ describe('verifyReviewCenterEvidence', () => {
 
   it('maps Draft actions and repair recovery to exact executable assertions', () => {
     const draft = reviewCenterAcceptanceEvidence.find(item => item.id === 1)
-    expect(draft?.criterion).toContain('Promote, Request changes, Reject, and Submit feedback')
-    expect(draft?.proof.assertion).toContain('Promote, Request changes, Reject, and Feedback')
+    expect(draft?.criterion).toContain('direct Promote, Request changes, and Reject')
+    expect(draft?.proof.assertion).toContain('direct Promote, Request changes, and Reject')
     const repairProofs = reviewCenterAcceptanceEvidence.find(item => item.id === 32)?.proof
     expect(repairProofs).toEqual(expect.arrayContaining([
       expect.objectContaining({ test_title: 'accepts only a separately validated replacement for committed corruption' }),

@@ -954,3 +954,71 @@ describe('Phase 0 wiki retrieval explanation', () => {
     expect(rejected.querySelector('table').textContent).toContain('insufficient_coherent_overlap')
   })
 })
+
+describe('Phase 7 wiki generation', () => {
+  const phase7Card = (wiki) => {
+    const view = detail()
+    const run = { ...view.run, wiki_generation: wiki }
+    const phase = { ...view.phases[0], stage: 'phase7', label: 'P7' }
+    return win.phaseRow(run, phase)
+  }
+
+  it('renders compiled title, SHA, and a view-article link to the run-local snapshot', () => {
+    const node = phase7Card({
+      status: 'compiled',
+      article_title: 'Library SQL View Save Plan Recovery',
+      article_sha256: '87645208023b517cf049c5e6ea5a1201f41718d91fab91aaff55c147986a8a12',
+      article_snapshot_path: 'context/wiki_article_BCIN-9122.md',
+      canonical_article_path: '/repo/knowledge/operational/library-sql-view.md',
+    })
+    const block = node.querySelector('.wiki-generation')
+    expect(block).not.toBeNull()
+    expect(block.textContent).toContain('compiled')
+    expect(block.textContent).toContain('Library SQL View Save Plan Recovery')
+    expect(block.textContent).toContain('87645208023b517cf049c5e6ea5a1201f41718d91fab91aaff55c147986a8a12')
+    const link = [...block.querySelectorAll('a')].find((anchor) => anchor.textContent.includes('View generated article'))
+    expect(link).not.toBeUndefined()
+    expect(link.getAttribute('title')).toBe('context/wiki_article_BCIN-9122.md')
+    expect(block.textContent).not.toContain('/repo/knowledge/operational/library-sql-view.md')
+  })
+
+  it('says compiler output is not yet consumed and offers no article link when pending', () => {
+    const node = phase7Card({ status: 'pending' })
+    const block = node.querySelector('.wiki-generation')
+    expect(block.textContent).toContain('pending')
+    expect(block.textContent).toMatch(/compiler output has not yet been consumed/i)
+    expect(block.querySelector('a')).toBeNull()
+  })
+
+  it('shows the retry instruction and no secret-bearing text when failed', () => {
+    const node = phase7Card({
+      status: 'failed',
+      reason: 'node skills/qa-plan-orchestrator/scripts/lib/runPhase.mjs phase7 BCIN-9122 <runDir>',
+      error: 'compile refused: missing frontmatter',
+    })
+    const block = node.querySelector('.wiki-generation')
+    expect(block.textContent).toContain('failed')
+    expect(block.textContent).toContain('phase7 BCIN-9122')
+    expect(block.textContent).toContain('compile refused: missing frontmatter')
+    expect(block.textContent).not.toMatch(/config=|Authorization|app_secret/i)
+    expect(block.querySelector('a')).toBeNull()
+  })
+
+  it('renders a skipped reason without an article link', () => {
+    const node = phase7Card({ status: 'skipped', reason: 'article_already_current: lessons-BCIN-1' })
+    const block = node.querySelector('.wiki-generation')
+    expect(block.textContent).toContain('skipped')
+    expect(block.textContent).toContain('article_already_current: lessons-BCIN-1')
+    expect(block.querySelector('a')).toBeNull()
+  })
+
+  it('does not render a wiki generation block on Phase 0', () => {
+    const view = detail()
+    const run = {
+      ...view.run,
+      wiki_generation: { status: 'compiled', article_snapshot_path: 'context/wiki_article_BCIN-9122.md' },
+    }
+    const node = win.phaseRow(run, { ...view.phases[0], stage: 'phase0' })
+    expect(node.querySelector('.wiki-generation')).toBeNull()
+  })
+})

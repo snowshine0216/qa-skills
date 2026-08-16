@@ -1,0 +1,32 @@
+{
+  "knowledge_roots": { "knowledge/BCVE-6124": "9d5651f2208fcc66059cddde53ca5d5efeb7aae6ba94e1690d822c6620741d0a" },
+  "files": {
+    "golden-backtest-v1.json": "931409e851f2e984ccbc9e71f26145c0e3385390561dd032b731191569b3eeec",
+    "captures/capability.json": "9e4d5edfbe51bbf044f8fa28e8b7508ec245841df2635275a67104e1d409d35b",
+    "captures/confluence_se.json": "eca0b409264b78c8b90b58a51c257036492907d0f2f594128303274db55c4123",
+    "captures/deep_research.json": "df4b85e775819ff4f5a47dfa8a51709c9128f788fe13d62712236ac57d013d2c",
+    "captures/figma.json": "2d8e87d3e456e10b0479674ce7472f273d85ed545443bef41f2667e811e119dc",
+    "captures/github_eligible_capture.json": "e6361a8e2778be6ad915d371acfe9b1013e58e811b976f7d3bfefd53a1ede2df",
+    "captures/jira_catalog.json": "2e944fb3e41637b01ec5af98fa4a959c175d649d8422aae88b78f00a037985bc",
+    "captures/knowledge_pack.json": "6cfb06c0ac6e949196faf3085dbf588876b78bcf19ec62fb4e8a1c85678727c8",
+    "captures/supplemental_research.json": "73d2442edb8dcfa7601b840818b057dd607cab22ba7c2dd218c000550524f7fe",
+    "captures/wiki_knowledge.json": "cb4e5683dd55a279bb0717c0d1d6278bb2a6f5c9237486282e345badc906c841",
+    "captures/xf_knowledge.json": "e520f579fa45a11277ed20a20ee688103fffb578aed48d2ca53c8fd22e1ca22a",
+    "evidence/contamination.json": "be5e8a4d3e6916af4e8816dfcb3c4cf011cdd9695ac91eb944af5395b9441f34",
+    "evidence/cutoff.json": "b8583f9290feb24e2cc48ed8d22f7ee20491ae9229d2ca3d8c1e3f61e35f91a8",
+    "evidence/defects.md": "325f87caf3bf41796af87a71ad3a257ea25699d32f0a05c51f155c9b5df6cff4",
+    "evidence/generated-outline.md": "a144e57f2244eefb3232cb2b718feaed712fadd1b43fffe09269a6077820da1d",
+    "evidence/golden.json": "12a791f1685ce1156482ad773adfc06f0490bfc47ff465c5548db929fc928c1c",
+    "knowledge/BCVE-6124/knowledge.md": "c11b6a16cd039d8fe9b351d8be345f33bf8426698cd5ea33d8529f5e71567f54",
+    "qpo/trial-1/child-receipts.tar": "607fd4e1905f3e3a52a76a8df8289826296620d63d71613bc46fa459aeef2fd6",
+    "qpo/trial-1/discovery.json": "0bd0ac6695da855b1d3b95db5379516f16863d05cb2877e78a98d54886e4a413",
+    "qpo/trial-1/knowledge.diff": "820fe05cc60ffa0ef8a5644672ef896795534d4370eff5c1aec66c4cebf4240f",
+    "qpo/trial-2/child-receipts.tar": "0a16b73c355c801f4994d98ab4601ee1098627a79647442930df8b11274ab050",
+    "qpo/trial-2/discovery.json": "a800bb6c6cbd4bef9e6b91b563fb6c177899541d59d4562301f6e77fca4b6b5a",
+    "qpo/trial-2/knowledge.diff": "4e869a1d727b5132f52487891298ad8bcbb923394c0a805dcc3a633475b3b72f",
+    "semantic/generated-vs-golden/run-1/result.json": "1586bb9613f4ea249a61105d1cfcc4ecbe02fd5ed8fa2053abaece4ee3e4cf16",
+    "semantic/generated-vs-golden/run-2/result.json": "2ab0a55189aab05a226bfffe9bb60d85da10830776a504fcd9f6c21c1cbe2417",
+    "semantic/generated-vs-defects/run-1/result.json": "2a766281553498e54e84540d8ce90fc245d6ec81dab6aa18b41acea78c15bcbf",
+    "semantic/generated-vs-defects/run-2/result.json": "2a766281553498e54e84540d8ce90fc245d6ec81dab6aa18b41acea78c15bcbf"
+  }
+}

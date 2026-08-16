@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { createHash } from 'node:crypto'
 
 // Unit-test the buildOrchManifest shape via the exported runSingleAgent. We test
 // the manifest JSON structure directly since buildOrchManifest is private, and
 // reach it by catching the OrchestratorSpawnSignal every dispatch throws.
 
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { runSingleAgent, runSourceFamilyAgents, OrchestratorSpawnSignal } from '../lib/spawnAgents.mjs'
@@ -48,7 +49,8 @@ describe('buildOrchManifest — agentName field', () => {
     const dir = await mkdtemp(join(tmpdir(), 'spawn-agents-test-'))
     try {
       const manifest = await captureManifest('phase5a', 'review task', join(dir, 'phase5a_review_output.md'), { phaseId: 'phase5a', agentName: 'qa-reviewer' })
-      expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
+      expect(manifest.requests[0].dispatch.agentName).toBe('qa-reviewer')
+      expect(manifest.requests[0]).not.toHaveProperty('openclaw')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -58,7 +60,7 @@ describe('buildOrchManifest — agentName field', () => {
     const dir = await mkdtemp(join(tmpdir(), 'spawn-agents-test-'))
     try {
       const manifest = await captureManifest('phase5a', 'review task', join(dir, 'phase5a_review_output.md'), { phaseId: 'phase5a', agentName: 'qa-reviewer', outputDraftPath: join(dir, 'drafts', 'qa_plan_phase5a_r1.md') })
-      expect(manifest.requests[0].openclaw.args.output_draft_path).toBe(join(dir, 'drafts', 'qa_plan_phase5a_r1.md'))
+      expect(manifest.requests[0].dispatch.args.output_draft_path).toBe(join(dir, 'drafts', 'qa_plan_phase5a_r1.md'))
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -68,7 +70,7 @@ describe('buildOrchManifest — agentName field', () => {
     const dir = await mkdtemp(join(tmpdir(), 'spawn-agents-test-'))
     try {
       const manifest = await captureManifest('phase4a', 'do stuff', join(dir, 'phase4a_output.md'), { phaseId: 'phase4a', agentName: 'qa-subcategory-drafter' })
-      expect(manifest.requests[0].openclaw.args).not.toHaveProperty('output_draft_path')
+      expect(manifest.requests[0].dispatch.args).not.toHaveProperty('output_draft_path')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -78,9 +80,9 @@ describe('buildOrchManifest — agentName field', () => {
     const dir = await mkdtemp(join(tmpdir(), 'spawn-agents-test-'))
     try {
       const manifest = await captureManifest('phase5b', 'checkpoint review', join(dir, 'phase5b_review_output.md'), { phaseId: 'phase5b', agentName: 'qa-reviewer' })
-      expect(manifest.requests[0].openclaw.args.task).toBe('checkpoint review')
-      expect(manifest.requests[0].openclaw.args.mode).toBe('run')
-      expect(manifest.requests[0].openclaw.args.runtime).toBe('subagent')
+      expect(manifest.requests[0].dispatch.args.task).toBe('checkpoint review')
+      expect(manifest.requests[0].dispatch.args.mode).toBe('run')
+      expect(manifest.requests[0].dispatch.args.runtime).toBe('subagent')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -129,7 +131,7 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
     await expect(runSourceFamilyAgents(agents)).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
   })
 
-  it('writes a valid openclaw manifest file with 2 requests', async () => {
+  it('writes a valid dispatch manifest file with 2 requests', async () => {
     const agents = [
       { agentId: 'agent-a', agentName: 'qa-evidence-jira', prompt: 'Prompt A', outputFile: join(tmpDir, 'a.md') },
       { agentId: 'agent-b', agentName: 'qa-evidence-github', prompt: 'Prompt B', outputFile: join(tmpDir, 'b.md') },
@@ -144,11 +146,11 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
 
     const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
     expect(manifest.requests).toHaveLength(2)
-    expect(manifest.requests[0].openclaw.args.task).toBe('Prompt A')
-    expect(manifest.requests[0].openclaw.args.label).toBe('agent-a')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(join(tmpDir, 'a.md'))
-    expect(manifest.requests[0].openclaw.args.mode).toBe('run')
-    expect(manifest.requests[0].openclaw.args.runtime).toBe('subagent')
+    expect(manifest.requests[0].dispatch.args.task).toBe('Prompt A')
+    expect(manifest.requests[0].dispatch.args.label).toBe('agent-a')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(join(tmpDir, 'a.md'))
+    expect(manifest.requests[0].dispatch.args.mode).toBe('run')
+    expect(manifest.requests[0].dispatch.args.runtime).toBe('subagent')
   })
 
   it('keeps phase-specific fan-out manifests distinct in one output directory', async () => {
@@ -179,8 +181,8 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
 
     const phase1 = JSON.parse(await readFile(phase1Manifest, 'utf8'))
     const phase4c = JSON.parse(await readFile(phase4cManifest, 'utf8'))
-    expect(phase1.requests[0].openclaw.args.task).toBe('Phase 1 request')
-    expect(phase4c.requests[0].openclaw.args.task).toBe('Phase 4c request')
+    expect(phase1.requests[0].dispatch.args.task).toBe('Phase 1 request')
+    expect(phase4c.requests[0].dispatch.args.task).toBe('Phase 4c request')
   })
 
   it('reuses existing output files and does not emit a manifest', async () => {
@@ -265,8 +267,8 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
 
     const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
     expect(manifest.requests).toHaveLength(1)
-    expect(manifest.requests[0].openclaw.args.label).toBe('agent-b')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(bPath)
+    expect(manifest.requests[0].dispatch.args.label).toBe('agent-b')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(bPath)
   })
 })
 
@@ -301,10 +303,46 @@ describe('runSingleAgent — orchestrator mode', () => {
 
     const manifest = JSON.parse(await readFile(signal.manifestPath, 'utf8'))
     expect(manifest.requests).toHaveLength(1)
-    expect(manifest.requests[0].openclaw.args.task).toBe('Test prompt')
-    expect(manifest.requests[0].openclaw.args.label).toBe('my-agent')
-    expect(manifest.requests[0].openclaw.args.output_file).toBe(outputFile)
-    expect(manifest.requests[0].openclaw.args.dispatch_receipt_path).toBe(`${outputFile}.dispatch-receipt.json`)
+    expect(manifest.requests[0].dispatch.args.task).toBe('Test prompt')
+    expect(manifest.requests[0].dispatch.args.label).toBe('my-agent')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(outputFile)
+    expect(manifest.requests[0].dispatch.args.dispatch_receipt_path).toBe(`${outputFile}.dispatch-receipt.json`)
+  })
+
+  it('records a canonical QPO relay manifest with its current digest before pausing', async () => {
+    const outputFile = join(tmpDir, 'relay.md')
+    const relayIdentity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'cutoff_clean', trial: 1, attempt: 1 }
+    await writeFile(join(tmpDir, 'cost_events.jsonl'), `${JSON.stringify({ kind: 'start', stage: 'phase4a', attempt: 1, timestamp: '2026-08-09T00:00:00.000Z', lifecycle: 'open' })}\n`)
+    let signal
+    try {
+      await runSingleAgent('relay-child', 'relay task', outputFile, { phaseId: 'phase4a', runDir: tmpDir, agentName: 'qa-coverage-mapper', relayIdentity })
+    } catch (error) { signal = error }
+    expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+    const bytes = await readFile(signal.manifestPath)
+    const manifest = JSON.parse(String(bytes))
+    const trace = (await readFile(join(tmpDir, 'trace.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse)
+
+    expect(manifest).toMatchObject({ qpo_run_dir: await realpath(tmpDir), status: 'pending', identity: relayIdentity })
+    expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'dispatched', manifest_path: signal.manifestPath, manifest_digest: createHash('sha256').update(bytes).digest('hex') }))
+  })
+
+  it('writes a single-agent manifest at the caller-owned canonical path', async () => {
+    const outputFile = join(tmpDir, 'external', 'relay.md')
+    const manifestPath = join(tmpDir, '.orch-phase7-wiki-compile-manifest.json')
+    let signal
+    try {
+      await runSingleAgent('wiki-compile', 'compile task', outputFile, {
+        phaseId: 'phase7',
+        runDir: tmpDir,
+        agentName: 'qa-wiki-compiler',
+        manifestPath,
+      })
+    } catch (error) { signal = error }
+
+    expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(signal.manifestPath).toBe(manifestPath)
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(outputFile)
   })
 
   it('reuses an existing single-agent output and does not emit a manifest', async () => {

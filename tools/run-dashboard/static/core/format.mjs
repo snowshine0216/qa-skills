@@ -23,6 +23,16 @@ export const timingSourceLabel = (ctx, source) => (
   !source || source === 'unavailable' ? 'source not recorded' : (TIMING_SOURCE_LABELS[source] ?? source)
 )
 
+const LIFECYCLE_SOURCE_LABELS = Object.freeze({
+  cost: 'cost events',
+  trace: 'trace events',
+  'cost+trace': 'cost and trace events',
+})
+
+export const lifecycleSourceLabel = (ctx, source) => (
+  !source ? 'source not recorded' : (LIFECYCLE_SOURCE_LABELS[source] ?? source)
+)
+
 const MODEL_SOURCE_LABELS = Object.freeze({ dispatch_receipt: 'receipt-attested' })
 
 export const modelSourceLabel = (ctx, source) => (

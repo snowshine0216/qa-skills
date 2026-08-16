@@ -119,7 +119,7 @@ run hit exactly that.
 - Define the agent in `.github/agents/<name>.agent.md` with a `model:` field
 - Mirror the same file to `.claude/agents/<name>.agent.md` so Claude Code can also discover it
 - SKILL.md uses `runSubagent({ agentName: "<name>", prompt: "..." })`
-- Add `agentName: "<name>"` to `openclaw` entry in spawn manifests; omit `model`
+- Add `agentName: "<name>"` to the dispatch entry in spawn manifests; omit `model`
 - The `model:` field in `.agent.md` is only respected when invoked by `agentName`
 - Built-in platform agents (Explore, etc.) are not configurable — create a custom `.agent.md`
 
@@ -131,9 +131,18 @@ run hit exactly that.
 **Codex (native project roles):**
 - `.claude/agents/<name>.agent.md` is migrated into `.codex/agents/<name>.toml`; the Codex role is additive and does not replace either existing runtime
 - Map `haiku` to `gpt-5.6-terra` / `low`, `sonnet` to `gpt-5.6-terra` / `medium`, and `opus` to `gpt-5.6-sol` / `high`
-- `tools:` and `allowed-tools:` are source capability hints. Codex roles inherit the parent session's tools; use `sandbox_mode` and the role instructions to constrain work, and never claim that `tools: []` is a hard denial
+- Every named role is eligible for dispatch through the active session's matching native project role; no role is pinned to a different model provider
+- `tools:` and `allowed-tools:` are source capability hints. Codex roles inherit the parent session's tools; use `sandbox_mode` and the role instructions to constrain work, treat `tools: []` as a response-only behavioral contract, and never claim that it is a hard denial
 - At `SPAWN_MANIFEST:`, use the matching Codex role when it is available, forward `args.task` verbatim, persist the required artifact, then use the manifest's documented resume command
 - `SUBAGENT_RUNTIME` remains limited to the existing Copilot/Claude dispatchers. Do not make scripts shell out to Codex; see `docs/reference/codex-subagent-dispatch.md`
+
+**Grok:**
+- At `SPAWN_MANIFEST:`, use `spawn_subagent({ subagent_type: agentName, prompt: task, description: label })` when `agentName` is present; otherwise use a general-purpose child
+- Pass `model` only when the parent slug is `grok-4.5` or `grok-4.6`
+- Omit `model` otherwise; never pass `haiku`, `sonnet`, `opus`, `gpt-5.6-terra`, `gpt-5.6-sol`, or any other slug
+- Do not set thinking effort; the child keeps the parent session's thinking effort
+- See `docs/reference/grok-subagent-dispatch.md`
+- `SUBAGENT_RUNTIME` remains limited to the existing Copilot/Claude dispatchers. Do not set it to `grok` and do not make scripts shell out to Grok
 
 ### Shared vs Skill-Specific Code
 
@@ -300,3 +309,17 @@ Key routing rules:
 - Track a fix through the build chain → invoke fix-tracker
 - Map a qa-plan-orchestrator or qa-browser-test run's output folder to an Excel artifact map (file → stage/status/agent/prompt) for error analysis → invoke qa-artifact-map
 - Ship, deploy, push, create PR → invoke ship
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are local Markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Use the default canonical label vocabulary. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This is a single-context repository. See `docs/agents/domain.md`.

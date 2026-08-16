@@ -17,12 +17,23 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runSpawnPhase } from '../../lib/spawn/runSpawnPhase.mjs'
+import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
+import { reviewRoundPaths } from '../../lib/reviewLoop/reviewRoundPaths.mjs'
+import { Phase5aReviewReturn } from '../../lib/postValidate/phase5aCompletionPolicy.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
+import { frozenRuntimeDigest } from '../../lib/frozenEvidence/runtime.mjs'
 
 vi.mock('../../lib/spawnAgents.mjs', async (importOriginal) => {
   const actual = await importOriginal()
   return { ...actual }
 })
+
+vi.mock('../../lib/reviewLoop/runReviewRefactorRound.mjs', async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual }
+})
+
+vi.mock('../../lib/postValidate/runPostValidation.mjs', () => ({ runPostValidation: vi.fn().mockResolvedValue(undefined) }))
 
 async function withEnvOverride(overrides, fn) {
   const previous = {}
@@ -47,6 +58,34 @@ function buildFixture(featureId, taskOverrides) {
   mkdirSync(join(runDir, 'drafts'), { recursive: true })
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId, ...taskOverrides }, null, 2))
   return runDir
+}
+
+const PHASE5A_BASELINE_DRAFT = [
+  '- Core',
+  '    - Flow',
+  '        - <P1> original',
+  '            - verify original',
+  '',
+].join('\n')
+
+const PHASE5A_REVISED_DRAFT = [
+  '- Core',
+  '    - Flow',
+  '        - <P1> revised',
+  '            - verify revised',
+  '',
+].join('\n')
+
+function writeCompletePhase5aRound1(runDir, featureId) {
+  const paths = reviewRoundPaths({ phaseId: 'phase5a', featureId, runDir, round: 1 })
+  writeFileSync(join(runDir, 'context', `artifact_lookup_${featureId}.md`), '# Lookup\n')
+  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'), PHASE5A_BASELINE_DRAFT)
+  writeFileSync(paths.reviewOutput, '## Review Summary\n- BF-1\n')
+  writeFileSync(paths.reviewNotes, '## Blocking Findings\n- BF-1\n')
+  writeFileSync(paths.reviewDelta, '## Final Disposition\n- return phase5a\n')
+  writeFileSync(paths.refactorOutput, '## Refactor Summary\n- BF-1 resolved\n')
+  writeFileSync(paths.draft, PHASE5A_REVISED_DRAFT)
+  return paths
 }
 
 describe('runSpawnPhase — already-complete gate resets the attempts counter', () => {
@@ -99,6 +138,62 @@ describe('runSpawnPhase — phase5a no longer gates on a dispatch mode', () => {
 
     expect(caught, 'phase5a must still refuse an incomplete run').not.toBeNull()
     expect(caught.message).toMatch(/prerequisite/i)
+  })
+})
+
+describe('runSpawnPhase — frozen Phase 1 public boundary', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    vi.restoreAllMocks()
+  })
+
+  it('detects frozen runtime, runs ordinary Phase 1 finalization, and never dispatches source agents', async () => {
+    const featureId = 'TEST-SPAWN-FROZEN-PHASE1'
+    runDir = buildFixture(featureId, { requested_source_families: ['jira'] })
+    writeFileSync(join(runDir, 'context', `jira_issue_${featureId}.md`), '# frozen Jira\n')
+    writeFileSync(join(runDir, 'context', `jira_related_issues_${featureId}.md`), '# frozen related\n')
+    const runtime = {
+      manifestPath: '/locked/manifest.json', manifestDigest: 'a'.repeat(64), featureId,
+      lane: 'cutoff_clean', trial: 1, asOf: '2026-08-01T00:00:00.000Z',
+      families: { jira: { status: 'frozen', files: [{ target_path: `context/jira_issue_${featureId}.md` }] } },
+    }
+    const binding = {
+      manifest_path: runtime.manifestPath, manifest_digest: runtime.manifestDigest,
+      runtime_digest: frozenRuntimeDigest(runtime), lane: runtime.lane, trial: runtime.trial,
+    }
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ ...task, frozen_evidence: binding }))
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+    writeFileSync(join(runDir, 'context', 'frozen_evidence_runtime.json'), JSON.stringify(runtime))
+    const spawnModule = await import('../../lib/spawnAgents.mjs')
+    const postValidation = await import('../../lib/postValidate/runPostValidation.mjs')
+    const sourceDispatch = vi.spyOn(spawnModule, 'runSourceFamilyAgents').mockImplementation(() => { throw new Error('LIVE_SOURCE_DISPATCH_TOUCHED') })
+
+    await runSpawnPhase(featureId, runDir, 'phase1')
+
+    expect(sourceDispatch).not.toHaveBeenCalled()
+    expect(postValidation.runPostValidation).toHaveBeenCalledWith(featureId, runDir, 'phase1', 0)
+    expect(JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8')).spawn_history[0]).toMatchObject({
+      source_family: 'jira', status: 'completed',
+    })
+  })
+
+  it('fails binding integrity before live Phase 1 dispatch when persisted frozen provenance has no runtime marker', async () => {
+    const featureId = 'TEST-SPAWN-FROZEN-PHASE1-GAP'
+    const binding = {
+      manifest_path: '/locked/manifest.json', manifest_digest: 'a'.repeat(64), lane: 'cutoff_clean', trial: 1,
+      runtime_digest: 'c'.repeat(64),
+    }
+    runDir = buildFixture(featureId, { requested_source_families: ['jira'], frozen_evidence: binding })
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({ frozen_evidence: binding }))
+    const spawnModule = await import('../../lib/spawnAgents.mjs')
+    const sourceDispatch = vi.spyOn(spawnModule, 'runSourceFamilyAgents')
+      .mockImplementation(() => { throw new Error('LIVE_SOURCE_DISPATCH_TOUCHED') })
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase1'))
+      .rejects.toThrow(/FROZEN_EVIDENCE_(BINDING_INTEGRITY|GAP)/)
+    expect(sourceDispatch).not.toHaveBeenCalled()
   })
 })
 
@@ -160,5 +255,112 @@ describe('runSpawnPhase — repairPoisonedCacheOnError leaves a FRESH (non-cache
     // inside the (skipped) repair block.
     const taskAfter = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(taskAfter.phase4c_attempts).toBe(1)
+  })
+})
+
+describe('runSpawnPhase — Phase 5a review return dispatches the next round', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    vi.restoreAllMocks()
+  })
+
+  it('propagates OrchestratorSpawnSignal from the next 5a review round', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5A-REVIEW-RETURN'
+    runDir = buildFixture(featureId, { current_phase: 'phase_5a_review_refactor' })
+
+    const { Phase5aReviewReturn } = await import('../../lib/postValidate/phase5aCompletionPolicy.mjs')
+    const { runPostValidation } = await import('../../lib/postValidate/runPostValidation.mjs')
+    const { OrchestratorSpawnSignal } = await import('../../lib/spawnAgents.mjs')
+    const reviewModule = await import('../../lib/reviewLoop/runReviewRefactorRound.mjs')
+    const spawnSignal = new OrchestratorSpawnSignal('/tmp/phase5a-r2.json')
+    vi.mocked(runPostValidation).mockRejectedValueOnce(new Phase5aReviewReturn())
+    const reviewSpy = vi.spyOn(reviewModule, 'runReviewRefactorRound')
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(spawnSignal)
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5a')).rejects.toBe(spawnSignal)
+    expect(reviewSpy).toHaveBeenCalled()
+    expect(reviewSpy).toHaveBeenLastCalledWith({
+      phaseId: 'phase5a',
+      featureId,
+      runDir,
+      task: expect.any(Object),
+    })
+  })
+
+  it('fails closed if the next 5a round returns without a spawn signal', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5A-REVIEW-RETURN-NO-SPAWN'
+    runDir = buildFixture(featureId, { current_phase: 'phase_5a_review_refactor' })
+
+    const { Phase5aReviewReturn } = await import('../../lib/postValidate/phase5aCompletionPolicy.mjs')
+    const { runPostValidation } = await import('../../lib/postValidate/runPostValidation.mjs')
+    const reviewModule = await import('../../lib/reviewLoop/runReviewRefactorRound.mjs')
+    vi.mocked(runPostValidation).mockRejectedValueOnce(new Phase5aReviewReturn())
+    vi.spyOn(reviewModule, 'runReviewRefactorRound').mockResolvedValue(undefined)
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5a')).rejects.toThrow(
+      /expected SPAWN_MANIFEST for the next review round/,
+    )
+  })
+
+  it('after r1 complete, return-phase5a postValidate dispatches r2 qa-reviewer spawn', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5A-R2-REAL'
+    runDir = buildFixture(featureId, {
+      current_phase: 'phase_5a_review_refactor',
+      phase5a_round: 0,
+      phase5a_disk_round: 0,
+      phase5a_review_seed_enabled: false,
+    })
+    writeCompletePhase5aRound1(runDir, featureId)
+    const initialTaskPath = join(runDir, 'task.json')
+    writeFileSync(initialTaskPath, JSON.stringify({
+      ...JSON.parse(readFileSync(initialTaskPath, 'utf8')),
+      latest_draft_path: join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'),
+    }, null, 2))
+
+    const { runPostValidation } = await import('../../lib/postValidate/runPostValidation.mjs')
+    vi.mocked(runPostValidation).mockImplementationOnce(async () => {
+      const taskPath = join(runDir, 'task.json')
+      const task = JSON.parse(readFileSync(taskPath, 'utf8'))
+      writeFileSync(taskPath, JSON.stringify({
+        ...task,
+        phase5a_round: 1,
+        latest_draft_phase: 'phase5a',
+        latest_draft_path: join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'),
+      }, null, 2))
+      throw new Phase5aReviewReturn()
+    })
+
+    const error = await runSpawnPhase(featureId, runDir, 'phase5a').catch((caught) => caught)
+    expect(error).toBeInstanceOf(OrchestratorSpawnSignal)
+    expect(error.message).not.toMatch(/expected SPAWN_MANIFEST for the next review round/)
+    const manifest = JSON.parse(readFileSync(error.manifestPath, 'utf8'))
+    expect(manifest.requests).toHaveLength(1)
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-reviewer')
+    expect(manifest.requests[0].dispatch.args.output_file).toMatch(/phase5a_review_output_r2\.md$/)
+  })
+
+  it('fail closed when return-phase5a does not advance phase5a_round', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5A-R2-NO-ROUND'
+    runDir = buildFixture(featureId, {
+      current_phase: 'phase_5a_review_refactor',
+      phase5a_round: 0,
+      phase5a_disk_round: 0,
+      phase5a_review_seed_enabled: false,
+    })
+    writeCompletePhase5aRound1(runDir, featureId)
+    const initialTaskPath = join(runDir, 'task.json')
+    writeFileSync(initialTaskPath, JSON.stringify({
+      ...JSON.parse(readFileSync(initialTaskPath, 'utf8')),
+      latest_draft_path: join(runDir, 'drafts', 'qa_plan_phase4b_r1.md'),
+    }, null, 2))
+
+    const { runPostValidation } = await import('../../lib/postValidate/runPostValidation.mjs')
+    vi.mocked(runPostValidation).mockRejectedValueOnce(new Phase5aReviewReturn())
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5a')).rejects.toThrow(
+      /expected SPAWN_MANIFEST for the next review round/,
+    )
   })
 })

@@ -661,7 +661,7 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
     const requests = spawned.requests || []
     expect(requests.length).toBeGreaterThan(0)
 
-    const dispatchedIds = requests.map((req) => req.scenario_id ?? req.openclaw?.env?.QA_BROWSER_UNIT_ID)
+    const dispatchedIds = requests.map((req) => req.scenario_id ?? req.dispatch?.env?.QA_BROWSER_UNIT_ID)
     const masterUnitIds = manifest.execution_units.filter((u) => u.coverage_depth === 'master').map((u) => u.id)
     const secondaryUnitIds = manifest.execution_units.filter((u) => u.coverage_depth === 'secondary').map((u) => u.id)
 
@@ -675,8 +675,8 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
     // Gap A proof: the dispatched prompt was built from `scenario.checks`/`setup_steps`
     // (not "No predefined steps.") — it names the v2 reporting contract and at least
     // one real manifest check_id verbatim.
-    const dispatchedRequest = requests.find((req) => masterUnitIds.includes(req.scenario_id ?? req.openclaw?.env?.QA_BROWSER_UNIT_ID))
-    const prompt = dispatchedRequest.openclaw.args.task
+    const dispatchedRequest = requests.find((req) => masterUnitIds.includes(req.scenario_id ?? req.dispatch?.env?.QA_BROWSER_UNIT_ID))
+    const prompt = dispatchedRequest.dispatch.args.task
     expect(prompt).not.toContain('No predefined steps.')
     expect(prompt).toContain('coverage-contract v2')
     expect(prompt).toContain('markCheckCli.mjs mark-check')
@@ -706,7 +706,7 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
     // rejected with exit 4, silently, whenever the command is piped.
     const dispatchedGeneration = dispatchedRequest.generation ?? 1
     expect(markCheckLine).toContain(`--generation ${dispatchedGeneration}`)
-    const dispatchedUnitId = dispatchedRequest.scenario_id ?? dispatchedRequest.openclaw?.env?.QA_BROWSER_UNIT_ID
+    const dispatchedUnitId = dispatchedRequest.scenario_id ?? dispatchedRequest.dispatch?.env?.QA_BROWSER_UNIT_ID
     const dispatchedUnitChecks = manifest.checks.filter((c) => c.unit_id === dispatchedUnitId)
     expect(dispatchedUnitChecks.length).toBeGreaterThan(0)
     expect(prompt).toContain(dispatchedUnitChecks[0].check_id)
@@ -907,7 +907,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
   // Rung 2 — every shard filled and promoted, so the test_plan stage is completed.
   const runWithCompletedPlan = async () => {
     const { runDir, wave1 } = await runAtWave1()
-    for (const req of wave1.manifest.requests) t18FillSetup(req.openclaw.args.output_file)
+    for (const req of wave1.manifest.requests) t18FillSetup(req.dispatch.args.output_file)
     const settled = await t18Drive(runProgressPlanningStage, runDir)
     expect(settled.spawned).toBe(false)
     expect(settled.result.task.stages.test_plan.status).toBe('completed')
@@ -923,27 +923,27 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
     expect(wave1.spawned).toBe(true)
     expect(wave1.manifest.requests.map((r) => r.shard_id).sort()).toEqual(['biweb-01', 'library-01', 'webstation-01'])
     for (const r of wave1.manifest.requests) {
-      expect(r.openclaw.args.output_file).toContain(join('.staging', 'test_progress'))
-      expect(Buffer.byteLength(r.openclaw.args.task, 'utf8')).toBeLessThanOrEqual(64 * 1024)
+      expect(r.dispatch.args.output_file).toContain(join('.staging', 'test_progress'))
+      expect(Buffer.byteLength(r.dispatch.args.task, 'utf8')).toBeLessThanOrEqual(64 * 1024)
     }
   })
 
   it('cross-shard dependency closure: webstation-01\'s prompt names the foreign library producer as a stub, not its content', async () => {
     const { wave1 } = await runAtWave1()
     const wsReq = t18RequestFor(wave1, 'shard_id', 'webstation-01')
-    expect(wsReq.openclaw.args.task).toContain(`\`${T18_LIB_2}\` --(requires_artifact)--> \`${T18_WS}\``)
-    expect(wsReq.openclaw.args.task).toContain('## Cross-Shard Endpoints')
-    expect(wsReq.openclaw.args.task).toContain(`- \`${T18_LIB_2}\` (Library-Dashboard/edit, master)`)
+    expect(wsReq.dispatch.args.task).toContain(`\`${T18_LIB_2}\` --(requires_artifact)--> \`${T18_WS}\``)
+    expect(wsReq.dispatch.args.task).toContain('## Cross-Shard Endpoints')
+    expect(wsReq.dispatch.args.task).toContain(`- \`${T18_LIB_2}\` (Library-Dashboard/edit, master)`)
     // The foreign unit's own editable scaffold stays out of this shard's prompt.
-    expect(wsReq.openclaw.args.task).not.toContain(`<!-- unit: ${T18_LIB_2} -->`)
+    expect(wsReq.dispatch.args.task).not.toContain(`<!-- unit: ${T18_LIB_2} -->`)
   })
 
   it('a partial wave resumes for ONLY missing/invalid shards; an oversized staged output is rejected without touching canon', async () => {
     const { runDir, wave1 } = await runAtWave1()
     // library-01: valid planner edit. biweb-01: never written (missing).
     // webstation-01: oversized staged output (invalid).
-    t18FillSetup(t18RequestFor(wave1, 'shard_id', 'library-01').openclaw.args.output_file)
-    writeFileSync(t18RequestFor(wave1, 'shard_id', 'webstation-01').openclaw.args.output_file, 'x'.repeat(65 * 1024))
+    t18FillSetup(t18RequestFor(wave1, 'shard_id', 'library-01').dispatch.args.output_file)
+    writeFileSync(t18RequestFor(wave1, 'shard_id', 'webstation-01').dispatch.args.output_file, 'x'.repeat(65 * 1024))
 
     const before = t18ShardFiles(runDir)
     const wave2 = await t18Drive(runProgressPlanningStage, runDir)
@@ -957,8 +957,8 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
     expect(after['library-01.md']).toContain('1. [ ] Open the fixture and prepare')
 
     // Complete the remaining two shards; the wave machine finishes the stage.
-    t18FillSetup(t18RequestFor(wave2, 'shard_id', 'biweb-01').openclaw.args.output_file)
-    t18FillSetup(t18RequestFor(wave2, 'shard_id', 'webstation-01').openclaw.args.output_file)
+    t18FillSetup(t18RequestFor(wave2, 'shard_id', 'biweb-01').dispatch.args.output_file)
+    t18FillSetup(t18RequestFor(wave2, 'shard_id', 'webstation-01').dispatch.args.output_file)
     const wave3 = await t18Drive(runProgressPlanningStage, runDir)
     expect(wave3.spawned).toBe(false)
     expect(wave3.result.task.stages.test_plan.status).toBe('completed')
@@ -967,7 +967,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
   // ── Sharded review: PASS everywhere except one shard, rewrite it ALONE ────
   function stageReviewResult(wave, targetId, verdict) {
     const req = t18RequestFor(wave, 'target_id', targetId)
-    const hashes = JSON.parse(req.openclaw.args.task.match(/"input_hashes":\s*(\{[\s\S]*?\n\s*\})/)[1])
+    const hashes = JSON.parse(req.dispatch.args.task.match(/"input_hashes":\s*(\{[\s\S]*?\n\s*\})/)[1])
     const rubrics = targetId === 'header' ? headerApplicableRubrics() : localApplicableRubrics()
     const scores = Object.fromEntries(rubrics.map((r) => [r.id, verdict === 'PASS' ? 10 : 2]))
     const result = targetId === 'header'
@@ -976,7 +976,7 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
           target: { kind: 'shard', shard_id: targetId }, input_hashes: hashes, scores, verdict,
           findings: verdict === 'PASS' ? [] : [{ rubric_id: 'step_specificity', message: 'setup too vague', shard_id: targetId, unit_ids: [] }],
         }
-    writeFileSync(req.openclaw.args.output_file, JSON.stringify(result))
+    writeFileSync(req.dispatch.args.output_file, JSON.stringify(result))
   }
 
   it('one failed shard review produces ONE scoped rewrite, the planner rewrites that shard alone, and re-review re-dispatches only it', async () => {
@@ -1002,10 +1002,10 @@ describe('Task 18 — integrated chain: planner waves → sharded review → sco
     const rewriteWave = await t18Drive(runProgressPlanningStage, runDir, { rewriteRequests: [rr] })
     expect(rewriteWave.spawned).toBe(true)
     expect(rewriteWave.manifest.requests.map((r) => r.shard_id)).toEqual(['webstation-01'])
-    expect(rewriteWave.manifest.requests[0].openclaw.args.task).toContain('## Previous Review Feedback')
-    expect(rewriteWave.manifest.requests[0].openclaw.args.task).toContain('setup too vague')
+    expect(rewriteWave.manifest.requests[0].dispatch.args.task).toContain('## Previous Review Feedback')
+    expect(rewriteWave.manifest.requests[0].dispatch.args.task).toContain('setup too vague')
 
-    const stagingFile = rewriteWave.manifest.requests[0].openclaw.args.output_file
+    const stagingFile = rewriteWave.manifest.requests[0].dispatch.args.output_file
     writeFileSync(stagingFile, readFileSync(stagingFile, 'utf8').replace('Open the fixture and prepare', 'Open the editor via the artifact from the library run'))
     const done = await t18Drive(runProgressPlanningStage, runDir, { rewriteRequests: [rr] })
     expect(done.spawned).toBe(false)

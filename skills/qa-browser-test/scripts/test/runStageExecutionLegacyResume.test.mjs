@@ -46,7 +46,7 @@ describe('runExecution — legacy resume without test_progress.md', () => {
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
     const manifestPath = r.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(manifest.requests[0].openclaw.args.task).toContain('B')
+    expect(manifest.requests[0].dispatch.args.task).toContain('B')
   })
 })
 

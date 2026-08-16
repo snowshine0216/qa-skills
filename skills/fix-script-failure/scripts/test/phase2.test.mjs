@@ -72,12 +72,12 @@ it('iter=0: reads init.json and outputs SPAWN_MANIFEST', async () => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   expect(manifest.requests).toHaveLength(1)
 
-  const args = manifest.requests[0].openclaw.args
+  const args = manifest.requests[0].dispatch.args
   expect(args.task).toContain('TC-101')
   expect(args.task).toContain('element')
   expect(args.output_file).toContain('fix_plan')
   expect(args.output_format).toBe('json')
-  expect(manifest.requests[0].openclaw.agentName).toBe('wdio-fix-planner')
+  expect(manifest.requests[0].dispatch.agentName).toBe('wdio-fix-planner')
 
   await rm(runDir, { recursive: true, force: true })
 }, 65000)
@@ -125,7 +125,7 @@ it('iter=0: bare SPEC_FILE resolves to specs/<specKind>/ and loads spec block', 
   const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
   expect(manifestPath).toBeTruthy()
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  const task = manifest.requests[0].openclaw.args.task
+  const task = manifest.requests[0].dispatch.args.task
   // Spec block loaded → planner sees the actual it() body
   expect(task).toContain('TC-303 should render properties panel')
   expect(task).toContain("await $('//div[@id=\"props\"]')")
@@ -158,7 +158,7 @@ it('iter>0: reads retry_error.json and includes iteration history in task', asyn
 
   const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  const task = manifest.requests[0].openclaw.args.task
+  const task = manifest.requests[0].dispatch.args.task
 
   // Must include retry error context
   expect(task).toContain('element not found after fix')

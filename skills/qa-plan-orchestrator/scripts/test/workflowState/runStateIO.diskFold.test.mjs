@@ -13,7 +13,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadState, saveState } from '../../lib/workflowState/runStateIO.mjs'
+import { loadState, saveState, withFrozenEvidenceProvenance } from '../../lib/workflowState/runStateIO.mjs'
 import { recordTraceWriteFailure } from '../../../../../lib/run-trace/stickyFlag.mjs'
 import { recordValidationHistory } from '../../lib/workflowState/validationHistory.mjs'
 
@@ -34,6 +34,26 @@ async function withRunDir(fn) {
 }
 
 describe('saveState — folds forward what was written to run.json mid-phase', () => {
+  it('projects frozen evidence provenance without mutating either caller-owned state object', () => {
+    const task = { feature_id: FEATURE }
+    const run = { run_key: 'run-1' }
+    const binding = {
+      manifest_path: '/fixtures/frozen-evidence-manifest.json', manifest_digest: 'a'.repeat(64),
+      lane: 'cutoff_clean', trial: 1,
+    }
+
+    const projected = withFrozenEvidenceProvenance({ task, run, binding })
+
+    expect(projected).toEqual({
+      task: { ...task, frozen_evidence: binding }, run: { ...run, frozen_evidence: binding },
+    })
+    expect(projected.task).not.toBe(task)
+    expect(projected.run).not.toBe(run)
+    expect(projected.task.frozen_evidence).not.toBe(binding)
+    expect(task).toEqual({ feature_id: FEATURE })
+    expect(run).toEqual({ run_key: 'run-1' })
+  })
+
   it('a sticky trace-write flag set after loadState survives the phase\'s own save', async () => {
     await withRunDir(async (runDir) => {
       const state = await loadState(FEATURE, runDir)

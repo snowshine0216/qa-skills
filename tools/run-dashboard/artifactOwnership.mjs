@@ -48,5 +48,6 @@ export const shouldProjectQpoArtifactOwnership = (report) => {
   if (report?.run?.status !== 'finalized') return false
   const version = report?.run?.provenance?.version_at_start
   const legacy = versionAtMost(version, LEGACY_MAX_VERSION)
-  return legacy === true
+  if (legacy === true) return true
+  return report?.run?.wiki_generation?.recovered_from_legacy_pending === true
 }

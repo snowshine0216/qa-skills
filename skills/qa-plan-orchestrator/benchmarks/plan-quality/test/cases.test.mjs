@@ -5,128 +5,68 @@ import { describe, expect, it } from 'vitest'
 
 const repoRoot = resolve(import.meta.dirname, '../../../../..')
 const manifestPath = resolve(import.meta.dirname, '..', 'cases.json')
+const campaignPath = resolve(import.meta.dirname, '..', 'campaigns', 'golden-backtest-v1', 'campaign.json')
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
-const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
-const digestAt = async path => sha256(await readFile(resolve(repoRoot, path)))
+const digestAt = async path => createHash('sha256').update(await readFile(resolve(repoRoot, path))).digest('hex')
 
 describe('plan-quality case manifest', () => {
-  it('pins four dedicated cases with an exact pre-defect cutoff', async () => {
+  it('pins the approved three-case cohort without mutable execution state', async () => {
     const manifest = await readJson(manifestPath)
-    const cutoffEvidence = await readJson(resolve(repoRoot, manifest.cases[0].cutoff.evidence_path))
-    const cutoffById = new Map(cutoffEvidence.cases.map(record => [record.case_id, record]))
+    expect(manifest.cases.map(({ case_id: id }) => id)).toEqual(['BCVE-6124', 'BCFR-4963', 'BCED-5432'])
+    expect(manifest.defaults.diagnostic_lane).toBe('unified')
+    for (const record of manifest.cases) {
+      expect(record).not.toHaveProperty('generation')
+      expect(record).not.toHaveProperty('semantic_judges')
+      expect(record).not.toHaveProperty('evaluation')
+      const analysis = await readJson(resolve(repoRoot, record.defects.analysis_fixture_path))
+      const earliest = [...analysis.internal_issues].sort((left, right) => Date.parse(left.created) - Date.parse(right.created))[0]
+      expect(Date.parse(record.cutoff.first_internal_issue_created_utc) - Date.parse(record.cutoff.as_of)).toBe(1)
+      expect(await digestAt(record.cutoff.evidence_path)).toBe(record.cutoff.evidence_sha256)
+      expect(await digestAt(record.defects.analysis_fixture_path)).toBe(record.defects.analysis_fixture_sha256)
+      expect(analysis).toMatchObject({ case_id: record.case_id, invocation: { feature_keys: [record.case_id], overall_status: 'completed' } })
+      expect(earliest).toMatchObject({ key: record.cutoff.first_internal_issue, created_utc: record.cutoff.first_internal_issue_created_utc })
+      expect(await digestAt(record.defects.report_path)).toBe(record.defects.report_sha256)
+      expect(await digestAt(`${record.golden.bundle_path}/reference-plan.md`)).toBe(record.golden.reference_plan_sha256)
+      expect(await digestAt(`${record.golden.bundle_path}/source-manifest.json`)).toBe(record.golden.source_manifest_sha256)
+      expect(await digestAt(`${record.golden.bundle_path}/coverage-obligations.json`)).toBe(record.golden.coverage_obligations_sha256)
+    }
+  })
 
-    expect(manifest.cases.map(({ case_id: caseId }) => caseId)).toEqual([
-      'BCVE-6124', 'BCFR-4963', 'BCVE-6862', 'BCED-5432',
+  it('pins the authorized canonical Figma source for each campaign case', async () => {
+    const campaign = await readJson(campaignPath)
+    expect(campaign.design_sources).toMatchObject({
+      'BCVE-6124': {
+        figma_url: 'https://www.figma.com/design/mNp0lQDETZCpLxQ30VLfG2/BCVE-6124-Release-Google-Map--V1--as-the-new-map-solution-within-the-Strategy-application?node-id=16-100&t=34J4vlXsQG5jLf0d-1',
+      },
+      'BCED-5432': {
+        figma_url: 'https://www.figma.com/design/IkFSFORxVRX9yhvK5YUWzC/BCED-5432--Library--Allow-authors-to-enter-Change-Journal-comments-before-saving-changes-for-Dashbor?node-id=0-1&t=FOjAjZkfulqbVDnJ-1',
+        figma_views: [
+          'overview',
+          'save-location-comments',
+          'save-comments-only-dialog',
+          'required-comment-enforcement',
+          'application-comments-toggle',
+          'application-enforcement-states',
+        ],
+      },
+      'BCFR-4963': { figma_url: null },
+    })
+  })
+
+  it('pins the operator-authorized feature decisions used by frozen QPO', async () => {
+    const keys = ['BCVE-6124', 'BCFR-4963', 'BCED-5432']
+    const paths = keys.map(key => resolve(repoRoot, 'skills/qa-plan-orchestrator/references/parity-map', `${key}.json`))
+    const decisions = await Promise.all(paths.map(readJson))
+
+    expect(decisions).toEqual([
+      { schema_version: 1, feature_key: 'BCVE-6124', entry: { feature_type: 'net-new', capability_applicability: 'not-applicable' } },
+      { schema_version: 1, feature_key: 'BCFR-4963', entry: { feature_type: 'net-new', capability_applicability: 'not-applicable' } },
+      { schema_version: 1, feature_key: 'BCED-5432', entry: { feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required' } },
     ])
-    for (const testCase of manifest.cases) {
-      const cutoff = testCase.cutoff
-      const analysis = await readJson(resolve(repoRoot, testCase.defects.analysis_fixture_path))
-      const internalIssues = analysis.internal_issues
-      const earliest = [...internalIssues].sort((left, right) => Date.parse(left.created) - Date.parse(right.created))[0]
-
-      expect(Date.parse(cutoff.first_internal_issue_created_utc) - Date.parse(cutoff.as_of)).toBe(1)
-      expect(await digestAt(cutoff.evidence_path)).toBe(cutoff.evidence_sha256)
-      expect(await digestAt(testCase.defects.analysis_fixture_path)).toBe(testCase.defects.analysis_fixture_sha256)
-      expect(analysis).toMatchObject({
-        case_id: testCase.case_id,
-        invocation: {
-          raw_input: testCase.case_id,
-          route_kind: 'reporter_scope_single_key',
-          feature_keys: [testCase.case_id],
-          overall_status: 'completed',
-        },
-      })
-      expect(internalIssues.length).toBeGreaterThan(0)
-      expect(internalIssues.every(issue => ['bug', 'defect'].includes(issue.issue_type.toLowerCase()))).toBe(true)
-      expect(internalIssues.every(issue => Date.parse(issue.created) === Date.parse(issue.created_utc))).toBe(true)
-      expect(analysis.source_artifacts.jira_raw.sha256).toBe(cutoff.source_jira_raw_sha256)
-      expect(analysis.defect_count).toBe(internalIssues.length)
-      expect(analysis.final_report).toMatchObject({
-        path: testCase.defects.report_path,
-        sha256: testCase.defects.report_sha256,
-        feature_key: testCase.case_id,
-      })
-      expect([...analysis.final_report.appendix_defect_keys].sort()).toEqual(
-        internalIssues.map(({ key }) => key).sort(),
-      )
-      expect(earliest).toMatchObject({
-        key: cutoff.first_internal_issue,
-        created: cutoff.first_internal_issue_created,
-        created_utc: cutoff.first_internal_issue_created_utc,
-      })
-      expect(cutoffById.get(testCase.case_id)).toMatchObject({
-        as_of: cutoff.as_of,
-        analysis_fixture_path: testCase.defects.analysis_fixture_path,
-        source_jira_raw_sha256: cutoff.source_jira_raw_sha256,
-        first_internal_issue: { key: cutoff.first_internal_issue },
-        probe: { status: cutoff.probe_status },
-      })
-      expect(testCase.review_status).toBe('preliminary')
-    }
-  })
-
-  it('pins each Golden bundle and dedicated defects-analysis final report by digest', async () => {
-    const manifest = await readJson(manifestPath)
-
-    for (const testCase of manifest.cases) {
-      const golden = testCase.golden
-      expect(await digestAt(`${golden.bundle_path}/reference-plan.md`)).toBe(golden.reference_plan_sha256)
-      expect(await digestAt(`${golden.bundle_path}/source-manifest.json`)).toBe(golden.source_manifest_sha256)
-      expect(await digestAt(`${golden.bundle_path}/coverage-obligations.json`)).toBe(golden.coverage_obligations_sha256)
-      expect(testCase.defects.status).toBe('complete')
-      expect(await digestAt(testCase.defects.report_path)).toBe(testCase.defects.report_sha256)
-    }
-  })
-
-  it('keeps primary readiness separate from the optional later-Figma shadow lane', async () => {
-    const manifest = await readJson(manifestPath)
-
-    for (const testCase of manifest.cases) {
-      expect(testCase.generation.primary).toMatchObject({ lane: 'cutoff_clean', status: 'not_run', trials: [] })
-      expect(testCase.generation.shadow).toMatchObject({ lane: 'figma_shadow', status: 'not_run', trials: [] })
-      const figma = testCase.figma_evidence
-      if (figma.status === 'captured') {
-        const provenance = await readJson(resolve(repoRoot, figma.provenance_fixture_path))
-        expect(await digestAt(figma.provenance_fixture_path)).toBe(figma.provenance_fixture_sha256)
-        expect(provenance).toMatchObject({
-          case_id: testCase.case_id,
-          source_run_id: figma.source_run_id,
-          captured_at: figma.captured_at,
-          source_artifacts: {
-            figma_metadata: { sha256: figma.metadata_sha256 },
-            frame_manifest: { sha256: figma.frame_manifest_sha256 },
-          },
-          frames: figma.frame_sha256.map(sha256 => ({ sha256 })),
-        })
-      } else {
-        expect(figma).toMatchObject({
-          status: 'not_captured_optional', source_run_id: null, captured_at: null,
-          provenance_fixture_path: null, provenance_fixture_sha256: null,
-        })
-      }
-      const expected = testCase.cutoff.probe_status === 'ok'
-        ? 'not_evaluated_missing_generation'
-        : 'invalid_cutoff_tree'
-      expect(testCase.evaluation).toEqual({
-        primary_status: expected,
-        shadow_status: figma.status === 'captured'
-          ? 'not_evaluated_missing_shadow_generation'
-          : 'not_evaluated_missing_optional_figma',
-        scored: false,
-      })
-    }
-  })
-
-  it('reserves two distinct archives for each semantic judge before reconciliation', async () => {
-    const manifest = await readJson(manifestPath)
-
-    for (const testCase of manifest.cases) {
-      for (const judge of Object.values(testCase.semantic_judges)) {
-        expect(judge.runs).toHaveLength(manifest.defaults.semantic_judge_runs_required)
-        expect(new Set(judge.runs.map(run => run.run_id)).size).toBe(judge.runs.length)
-        expect(new Set(judge.runs.map(run => run.archive_path)).size).toBe(judge.runs.length)
-        expect(judge.runs.every(run => run.status === 'not_run' && run.output_sha256 === null)).toBe(true)
-      }
-    }
+    const campaign = await readJson(campaignPath)
+    await Promise.all(keys.map(async (key, index) => {
+      expect(campaign.capture_contracts[key].research_selector_input.raw_decision).toBe(await readFile(paths[index], 'utf8'))
+      expect(campaign.capture_contracts[key].research_selector_input.task.supplemental_confluence_jira_keys).toEqual([key])
+    }))
   })
 })

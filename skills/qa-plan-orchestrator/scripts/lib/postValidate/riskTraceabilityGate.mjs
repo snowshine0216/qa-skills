@@ -48,6 +48,19 @@ export async function buildRiskTraceabilityChecks({ featureId, runDir, phaseId, 
   })
   await writeJson(join(runDir, 'context', `risk_traceability_${featureId}.json`), { feature_id: featureId, phase: phaseId, rows })
 
-  const allFailures = [...auditSectionFailures(reviewNotesContent), ...failures]
-  return [{ label: `${phaseId} risk traceability`, result: { ok: allFailures.length === 0, failures: allFailures } }]
+  const checks = []
+  const reviewerFailures = auditSectionFailures(reviewNotesContent)
+  if (reviewNotesContent !== null) {
+    checks.push({
+      label: `${phaseId} risk traceability audit`,
+      owner: `${phaseId}-reviewer`,
+      result: { ok: reviewerFailures.length === 0, failures: reviewerFailures },
+    })
+  }
+  checks.push({
+    label: `${phaseId} risk traceability coverage`,
+    owner: `${phaseId}-refactor`,
+    result: { ok: failures.length === 0, failures },
+  })
+  return checks
 }

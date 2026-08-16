@@ -19,6 +19,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { postValidatePhase5a } from '../../lib/postValidate/postValidatePhase5a.mjs'
+import { shouldCertifyPhase5a } from '../../lib/reviewLoop/legacyBoundaryReplayPolicy.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
 import {
   resolveNextReviewRound,
@@ -57,6 +58,7 @@ async function buildFixture(featureId, { afterDraft }) {
   writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'), afterDraft)
   writeFileSync(join(runDir, 'context', `review_notes_${featureId}.md`), REVIEW_NOTES_NO_AUDIT_ROW)
   writeFileSync(join(runDir, 'context', `review_delta_${featureId}.md`), REVIEW_DELTA_RETURN)
+  writeFileSync(join(runDir, 'context', `coverage_ledger_${featureId}.json`), '{"candidates":[]}\n')
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }, null, 2))
   return runDir
 }
@@ -551,3 +553,33 @@ describe('postValidatePhase5a — seed evidence byte equality and semantic separ
     expect(String(caught?.message ?? '')).toMatch(/clarified|Coverage Preservation|does not preserve/i)
   })
 })
+
+function readFinalizePhase5aSuccessSource() {
+  const source = readFileSync(new URL('../../lib/postValidate/postValidatePhase5a.mjs', import.meta.url), 'utf8')
+  const start = source.indexOf('async function finalizePhase5aSuccess')
+  const end = source.indexOf('export async function postValidatePhase5a')
+  return { source, finalize: source.slice(start, end) }
+}
+
+describe('postValidatePhase5a — return phase5a stays in 5a', () => {
+  it('shouldCertifyPhase5a stays false on ordinary self_loop and true on advance', () => {
+    expect(shouldCertifyPhase5a({}, { action: 'self_loop' })).toBe(false)
+    expect(shouldCertifyPhase5a({}, { action: 'advance' })).toBe(true)
+  })
+
+  it('finalizePhase5aSuccess gates PHASE_5A_COMPLETE and dispatches after saveState', () => {
+    const { source, finalize } = readFinalizePhase5aSuccessSource()
+    expect(source).toContain("from './phase5aCompletionPolicy.mjs'")
+    expect(finalize).toContain('decidePhase5aCompletion')
+    expect(finalize.indexOf('await saveState')).toBeGreaterThan(-1)
+    expect(finalize.indexOf('await saveState')).toBeLessThan(finalize.indexOf('decidePhase5aCompletion'))
+    expect(finalize).toMatch(/if \(completion\.announceComplete\)/)
+    expect(finalize).toContain("console.log('PHASE_5A_COMPLETE')")
+    expect(finalize).toContain('completion.dispatchNextRound')
+    expect(finalize).toContain('Phase5aReviewReturn')
+    expect(finalize).not.toContain('formatStructuredHalt')
+    expect(finalize).not.toContain('completion.haltReason')
+    expect(finalize).not.toMatch(/completeRefactorRepair\([\s\S]*?\)\s*\n\s*console\.log\('PHASE_5A_COMPLETE'\)\s*\n\}/)
+  })
+})
+

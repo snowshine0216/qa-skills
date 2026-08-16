@@ -20,31 +20,31 @@ describe('buildManifestEntry', () => {
   it('returns an openclaw entry with correct agentName', () => {
     const pair = { label: 'login', baselineFile: 'baseline-login.png', actualFile: 'actual-login.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    expect(entry.openclaw.agentName).toBe('android-image-comparison-reviewer')
+    expect(entry.dispatch.agentName).toBe('android-image-comparison-reviewer')
   })
 
   it('output_file is an absolute path', () => {
     const pair = { label: 'login', baselineFile: 'baseline-login.png', actualFile: 'actual-login.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    expect(entry.openclaw.args.output_file).toMatch(/^\//)
+    expect(entry.dispatch.args.output_file).toMatch(/^\//)
   })
 
   it('output_file ends with verdict-<label>.json', () => {
     const pair = { label: 'login', baselineFile: 'baseline-login.png', actualFile: 'actual-login.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    expect(entry.openclaw.args.output_file).toMatch(/verdict-login\.json$/)
+    expect(entry.dispatch.args.output_file).toMatch(/verdict-login\.json$/)
   })
 
   it('label includes jobName and pair label', () => {
     const pair = { label: 'login', baselineFile: 'baseline-login.png', actualFile: 'actual-login.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    expect(entry.openclaw.args.label).toBe('LoginTest/login')
+    expect(entry.dispatch.args.label).toBe('LoginTest/login')
   })
 
   it('task includes jobName, baseline path, and actual path', () => {
     const pair = { label: 'login', baselineFile: 'baseline-login.png', actualFile: 'actual-login.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    const { task } = entry.openclaw.args
+    const { task } = entry.dispatch.args
     expect(task).toContain('LoginTest')
     expect(task).toContain('baseline-login.png')
     expect(task).toContain('actual-login.png')
@@ -53,7 +53,7 @@ describe('buildManifestEntry', () => {
   it('handles mismatch-only pair (no baseline) with composite image description', () => {
     const pair = { label: 'splash', baselineFile: null, actualFile: 'actual-splash.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    const { task } = entry.openclaw.args
+    const { task } = entry.dispatch.args
     expect(task).toContain('Mismatch image:')
     expect(task).toContain('actual-splash.png')
     expect(task).toContain('left side is the baseline')
@@ -65,20 +65,20 @@ describe('buildManifestEntry', () => {
   it('mismatch-only task prompt does not use "none" or "unknown" language', () => {
     const pair = { label: 'splash', baselineFile: null, actualFile: 'actual-splash.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    expect(entry.openclaw.args.task).not.toContain('none')
-    expect(entry.openclaw.args.task).not.toContain('unknown')
+    expect(entry.dispatch.args.task).not.toContain('none')
+    expect(entry.dispatch.args.task).not.toContain('unknown')
   })
 
   it('mismatch-only task prompt includes anti-false-observation instruction', () => {
     const pair = { label: 'splash', baselineFile: null, actualFile: 'actual-splash.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    expect(entry.openclaw.args.task).toContain('Do NOT report "no baseline provided."')
+    expect(entry.dispatch.args.task).toContain('Do NOT report "no baseline provided."')
   })
 
   it('output_format is json', () => {
     const pair = { label: 'login', baselineFile: 'baseline-login.png', actualFile: 'actual-login.png' }
     const entry = buildManifestEntry(sampleJob, pair, imagesDir)
-    expect(entry.openclaw.args.output_format).toBe('json')
+    expect(entry.dispatch.args.output_format).toBe('json')
   })
 })
 
@@ -107,14 +107,14 @@ describe('buildSpawnManifest', () => {
     const noImgJob = { ...sampleJob, imagePairs: [], noImages: true }
     const manifest = buildSpawnManifest([noImgJob], '/base/rundir')
     expect(manifest.requests).toHaveLength(1)
-    expect(manifest.requests[0].openclaw.agentName).toBe('android-console-log-analyzer')
+    expect(manifest.requests[0].dispatch.agentName).toBe('android-console-log-analyzer')
   })
 
   it('produces both image and console requests for mixed job list', () => {
     const noImgJob = { ...sampleJob, jobName: 'CrashJob', imagePairs: [], noImages: true }
     const manifest = buildSpawnManifest([sampleJob, noImgJob], '/base/rundir')
-    const imageReqs = manifest.requests.filter(r => r.openclaw.agentName === 'android-image-comparison-reviewer')
-    const consoleReqs = manifest.requests.filter(r => r.openclaw.agentName === 'android-console-log-analyzer')
+    const imageReqs = manifest.requests.filter(r => r.dispatch.agentName === 'android-image-comparison-reviewer')
+    const consoleReqs = manifest.requests.filter(r => r.dispatch.agentName === 'android-console-log-analyzer')
     expect(imageReqs).toHaveLength(1)
     expect(consoleReqs).toHaveLength(1)
   })
@@ -122,7 +122,7 @@ describe('buildSpawnManifest', () => {
   it('all output_files are absolute paths', () => {
     const manifest = buildSpawnManifest([sampleJob], '/base/rundir')
     for (const req of manifest.requests) {
-      expect(req.openclaw.args.output_file).toMatch(/^\//)
+      expect(req.dispatch.args.output_file).toMatch(/^\//)
     }
   })
 })
@@ -135,28 +135,28 @@ describe('buildConsoleManifestEntry', () => {
 
   it('returns an openclaw entry with android-console-log-analyzer agentName', () => {
     const entry = buildConsoleManifestEntry(noImgJob, jobDir)
-    expect(entry.openclaw.agentName).toBe('android-console-log-analyzer')
+    expect(entry.dispatch.agentName).toBe('android-console-log-analyzer')
   })
 
   it('output_file is an absolute path ending with console-verdict.json', () => {
     const entry = buildConsoleManifestEntry(noImgJob, jobDir)
-    expect(entry.openclaw.args.output_file).toMatch(/^\//)
-    expect(entry.openclaw.args.output_file).toMatch(/console-verdict\.json$/)
+    expect(entry.dispatch.args.output_file).toMatch(/^\//)
+    expect(entry.dispatch.args.output_file).toMatch(/console-verdict\.json$/)
   })
 
   it('task references the console log path and job name', () => {
     const entry = buildConsoleManifestEntry(noImgJob, jobDir)
-    expect(entry.openclaw.args.task).toContain('console.txt')
-    expect(entry.openclaw.args.task).toContain('CrashJob')
+    expect(entry.dispatch.args.task).toContain('console.txt')
+    expect(entry.dispatch.args.task).toContain('CrashJob')
   })
 
   it('label is console/<jobName>', () => {
     const entry = buildConsoleManifestEntry(noImgJob, jobDir)
-    expect(entry.openclaw.args.label).toBe('console/CrashJob')
+    expect(entry.dispatch.args.label).toBe('console/CrashJob')
   })
 
   it('output_format is json', () => {
     const entry = buildConsoleManifestEntry(noImgJob, jobDir)
-    expect(entry.openclaw.args.output_format).toBe('json')
+    expect(entry.dispatch.args.output_format).toBe('json')
   })
 })

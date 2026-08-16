@@ -121,10 +121,10 @@ async function completeBasePlanningWave(runDir) {
   const wave1 = await runPlanningWave(runDir)
   for (const shardId of ['library-01', 'biweb-01', 'webstation-01']) {
     const req = findPlanningRequestForShard(wave1, shardId)
-    const text = readFileSync(req.openclaw.args.output_file, 'utf8')
+    const text = readFileSync(req.dispatch.args.output_file, 'utf8')
     const blocks = extractUnitBlocks(text)
     const updated = blocks.map((b) => b.text.replace(/(\*\*Setup:\*\*\n)1\. \[ \] .*/, `$1${1}. [ ] Fill ${b.id}`)).join('\n')
-    writeFileSync(req.openclaw.args.output_file, updated)
+    writeFileSync(req.dispatch.args.output_file, updated)
   }
   const wave2 = await runPlanningWave(runDir)
   expect(wave2.completed).toBe(true)
@@ -156,7 +156,7 @@ function findReviewRequest(wave, targetId) {
 
 function stageResult(wave, targetId, result) {
   const req = findReviewRequest(wave, targetId)
-  writeFileSync(req.openclaw.args.output_file, JSON.stringify(result))
+  writeFileSync(req.dispatch.args.output_file, JSON.stringify(result))
 }
 
 // Simulates "the planner rewrote this shard" — a real checkout/promote cycle
@@ -223,10 +223,10 @@ function buildFailingHeaderResult(prompt, classification = 'source_data') {
 async function stageAllPassing(wave) {
   for (const shardId of ['library-01', 'biweb-01', 'webstation-01']) {
     const req = findReviewRequest(wave, shardId)
-    stageResult(wave, shardId, buildPassingLocalResult(shardId, req.openclaw.args.task))
+    stageResult(wave, shardId, buildPassingLocalResult(shardId, req.dispatch.args.task))
   }
   const headerReq = findReviewRequest(wave, 'header')
-  stageResult(wave, 'header', buildPassingHeaderResult(headerReq.openclaw.args.task))
+  stageResult(wave, 'header', buildPassingHeaderResult(headerReq.dispatch.args.task))
 }
 
 // ── Dispatch shape ───────────────────────────────────────────────────────────
@@ -241,13 +241,13 @@ describe('runShardedReviewStage — initial dispatch', () => {
     expect(targetIds).toEqual(['biweb-01', 'header', 'library-01', 'webstation-01'])
 
     for (const r of wave.manifest.requests) {
-      expect(r.openclaw.agentName).toBe('qa-test-reviewer')
-      expect(r.openclaw.args.output_format).toBe('json')
-      expect(r.openclaw.args.output_file).toContain(join('.staging', 'reviews', 'test-plan'))
-      expect(r.openclaw.args.output_file.endsWith(`${r.target_id}.json`)).toBe(true)
-      expect(Buffer.byteLength(r.openclaw.args.task, 'utf8')).toBeLessThanOrEqual(64 * 1024)
+      expect(r.dispatch.agentName).toBe('qa-test-reviewer')
+      expect(r.dispatch.args.output_format).toBe('json')
+      expect(r.dispatch.args.output_file).toContain(join('.staging', 'reviews', 'test-plan'))
+      expect(r.dispatch.args.output_file.endsWith(`${r.target_id}.json`)).toBe(true)
+      expect(Buffer.byteLength(r.dispatch.args.task, 'utf8')).toBeLessThanOrEqual(64 * 1024)
     }
-    const outputFiles = wave.manifest.requests.map((r) => r.openclaw.args.output_file)
+    const outputFiles = wave.manifest.requests.map((r) => r.dispatch.args.output_file)
     expect(new Set(outputFiles).size).toBe(4)
   })
 
@@ -255,7 +255,7 @@ describe('runShardedReviewStage — initial dispatch', () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
     const req = findReviewRequest(wave, 'library-01')
-    const hashes = extractExpectedHashesFromPrompt(req.openclaw.args.task)
+    const hashes = extractExpectedHashesFromPrompt(req.dispatch.args.task)
     for (const key of ['target_sha256', 'header_sha256', 'manifest_slice_sha256', 'source_slice_sha256', 'objects_slice_sha256', 'rubric_sha256']) {
       expect(hashes[key]).toMatch(/^[0-9a-f]{64}$/)
     }
@@ -265,7 +265,7 @@ describe('runShardedReviewStage — initial dispatch', () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
     const req = findReviewRequest(wave, 'header')
-    const hashes = extractExpectedHashesFromPrompt(req.openclaw.args.task)
+    const hashes = extractExpectedHashesFromPrompt(req.dispatch.args.task)
     expect(hashes.target_sha256).toBe(hashes.header_sha256)
   })
 
@@ -332,10 +332,10 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
 
-    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task))
-    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').openclaw.args.task))
-    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').openclaw.args.task))
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task, 'Setup step lacks selector detail'))
+    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').dispatch.args.task))
+    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').dispatch.args.task))
+    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').dispatch.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task, 'Setup step lacks selector detail'))
 
     const result = await reviewOnce(runDir)
     expect(result.spawned).toBe(false)
@@ -365,11 +365,11 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
   it('a stale late writer repopulating the SAME digest\'s staging after it was already settled does NOT burn a second review round', async () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
-    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task))
-    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').openclaw.args.task))
-    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').openclaw.args.task))
+    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').dispatch.args.task))
+    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').dispatch.args.task))
+    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').dispatch.args.task))
     const libraryReq = findReviewRequest(wave, 'library-01')
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', libraryReq.openclaw.args.task, 'first late write'))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', libraryReq.dispatch.args.task, 'first late write'))
 
     const first = await reviewOnce(runDir)
     expect(first.result.status).toBe('rewrite_required')
@@ -380,7 +380,7 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
     // FAIL above — simulate a stale late writer recreating it, for the SAME
     // (unchanged) digest, with different finding text (proving it is genuinely
     // re-parsed, not just skipped as a leftover file).
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', libraryReq.openclaw.args.task, 'second late write — same digest'))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', libraryReq.dispatch.args.task, 'second late write — same digest'))
 
     const second = await reviewOnce(runDir)
     expect(second.spawned).toBe(false)
@@ -397,10 +397,10 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
   it('persists exactly one review_rewrite_requested event for the failing request', async () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
-    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task))
-    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').openclaw.args.task))
-    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').openclaw.args.task))
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').dispatch.args.task))
+    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').dispatch.args.task))
+    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').dispatch.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
 
     const result = await reviewOnce(runDir)
     const rr = result.result.rewriteRequests[0]
@@ -413,10 +413,10 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
   it('a rewriteRequest fed into runProgressPlanningStage is consumed via a matching planner_rewrite_dispatched event', async () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
-    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task))
-    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').openclaw.args.task))
-    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').openclaw.args.task))
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').dispatch.args.task))
+    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').dispatch.args.task))
+    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').dispatch.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
     const reviewResult = await reviewOnce(runDir)
     const rr = reviewResult.result.rewriteRequests[0]
 
@@ -439,15 +439,15 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
     function stagePassingExcept(wave, exceptTargetId) {
       for (const req of wave.manifest.requests) {
         if (req.target_id === exceptTargetId) continue
-        if (req.target_id === 'header') stageResult(wave, 'header', buildPassingHeaderResult(req.openclaw.args.task))
-        else stageResult(wave, req.target_id, buildPassingLocalResult(req.target_id, req.openclaw.args.task))
+        if (req.target_id === 'header') stageResult(wave, 'header', buildPassingHeaderResult(req.dispatch.args.task))
+        else stageResult(wave, req.target_id, buildPassingLocalResult(req.target_id, req.dispatch.args.task))
       }
     }
 
     let wave = await reviewOnce(runDir) // initial dispatch (all 4 targets)
     expect(wave.spawned).toBe(true)
     stagePassingExcept(wave, 'library-01')
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
 
     const r1 = await reviewOnce(runDir) // round 1
     expect(r1.result.status).toBe('rewrite_required')
@@ -465,7 +465,7 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
       wave = await reviewOnce(runDir) // fresh digest -> dispatched again
       expect(wave.spawned).toBe(true)
       expect(wave.manifest.requests.map((r) => r.target_id)).toEqual(['library-01'])
-      stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+      stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
       const r = await reviewOnce(runDir)
       expect(r.result.status).toBe('rewrite_required')
       expect(r.result.rewriteRequests[0].reviewRound).toBe(round)
@@ -475,7 +475,7 @@ describe('runShardedReviewStage — shard FAIL -> rewriteRequest', () => {
     await mutateShardContent(runDir, 'library-01', U_LIB_1, 'round-4 fix')
     wave = await reviewOnce(runDir)
     expect(wave.spawned).toBe(true)
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
     await expect(reviewOnce(runDir)).rejects.toThrow(/library-01/)
 
     const events = (await readEvents(runDir)).filter((e) => e.kind === 'review_rewrite_requested')
@@ -507,10 +507,10 @@ describe('runShardedReviewStage — gate-origin rounds never consume review-orig
     }
 
     const wave = await reviewOnce(runDir)
-    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task))
-    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').openclaw.args.task))
-    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').openclaw.args.task))
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').dispatch.args.task))
+    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').dispatch.args.task))
+    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').dispatch.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
 
     const result = await reviewOnce(runDir)
     expect(result.result.status).toBe('rewrite_required')
@@ -539,28 +539,28 @@ describe('runShardedReviewStage — gate-origin rounds never consume review-orig
     function stagePassingExcept(wave, exceptTargetId) {
       for (const req of wave.manifest.requests) {
         if (req.target_id === exceptTargetId) continue
-        if (req.target_id === 'header') stageResult(wave, 'header', buildPassingHeaderResult(req.openclaw.args.task))
-        else stageResult(wave, req.target_id, buildPassingLocalResult(req.target_id, req.openclaw.args.task))
+        if (req.target_id === 'header') stageResult(wave, 'header', buildPassingHeaderResult(req.dispatch.args.task))
+        else stageResult(wave, req.target_id, buildPassingLocalResult(req.target_id, req.dispatch.args.task))
       }
     }
 
     let wave = await reviewOnce(runDir)
     stagePassingExcept(wave, 'library-01')
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
     const r1 = await reviewOnce(runDir)
     expect(r1.result.rewriteRequests[0].reviewRound).toBe(1) // NOT round 6
 
     for (const round of [2, 3]) {
       await mutateShardContent(runDir, 'library-01', U_LIB_1, `round-${round} fix`)
       wave = await reviewOnce(runDir)
-      stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+      stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
       const r = await reviewOnce(runDir)
       expect(r.result.rewriteRequests[0].reviewRound).toBe(round)
     }
 
     await mutateShardContent(runDir, 'library-01', U_LIB_1, 'round-4 fix')
     wave = await reviewOnce(runDir)
-    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').openclaw.args.task))
+    stageResult(wave, 'library-01', buildFailingLocalResult('library-01', findReviewRequest(wave, 'library-01').dispatch.args.task))
     // Exhausted at the TRUE review-only count (3), not 8 (3 + 5 gate-noise).
     await expect(reviewOnce(runDir)).rejects.toThrow(/shard "library-01" failed review 3 time\(s\)/)
 
@@ -575,7 +575,7 @@ describe('runShardedReviewStage — header FAIL -> blocked', () => {
   it('a failing header review returns status:blocked with a classification, without touching any shard', async () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
-    stageResult(wave, 'header', buildFailingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task, 'builder_defect'))
+    stageResult(wave, 'header', buildFailingHeaderResult(findReviewRequest(wave, 'header').dispatch.args.task, 'builder_defect'))
     // Shards are left UNSTAGED entirely — header failure must never even need them.
 
     const result = await reviewOnce(runDir)
@@ -593,7 +593,7 @@ describe('runShardedReviewStage — header FAIL -> blocked', () => {
   it('classifies source_data when no finding claims builder_defect', async () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
-    stageResult(wave, 'header', buildFailingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task, 'source_data'))
+    stageResult(wave, 'header', buildFailingHeaderResult(findReviewRequest(wave, 'header').dispatch.args.task, 'source_data'))
     const result = await reviewOnce(runDir)
     expect(result.result.classification).toBe('source_data')
   })
@@ -606,14 +606,14 @@ describe('runShardedReviewStage — oversized / invalid staged results', () => {
     const runDir = await seedReviewedRun()
     const wave = await reviewOnce(runDir)
     const req = findReviewRequest(wave, 'library-01')
-    const huge = buildFailingLocalResult('library-01', req.openclaw.args.task, 'x'.repeat(40 * 1024))
-    writeFileSync(req.openclaw.args.output_file, JSON.stringify(huge))
-    expect(Buffer.byteLength(readFileSync(req.openclaw.args.output_file, 'utf8'), 'utf8')).toBeGreaterThan(32 * 1024)
+    const huge = buildFailingLocalResult('library-01', req.dispatch.args.task, 'x'.repeat(40 * 1024))
+    writeFileSync(req.dispatch.args.output_file, JSON.stringify(huge))
+    expect(Buffer.byteLength(readFileSync(req.dispatch.args.output_file, 'utf8'), 'utf8')).toBeGreaterThan(32 * 1024)
 
     // Other 3 targets pass so only library-01 is in play.
-    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').openclaw.args.task))
-    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').openclaw.args.task))
-    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').openclaw.args.task))
+    stageResult(wave, 'header', buildPassingHeaderResult(findReviewRequest(wave, 'header').dispatch.args.task))
+    stageResult(wave, 'biweb-01', buildPassingLocalResult('biweb-01', findReviewRequest(wave, 'biweb-01').dispatch.args.task))
+    stageResult(wave, 'webstation-01', buildPassingLocalResult('webstation-01', findReviewRequest(wave, 'webstation-01').dispatch.args.task))
 
     const result = await reviewOnce(runDir)
     expect(result.spawned).toBe(true) // library-01 re-dispatched — it was never validly settled
@@ -634,11 +634,11 @@ describe('runShardedReviewStage — oversized / invalid staged results', () => {
     function stageWave(wave, { garbleLibrary }) {
       for (const req of wave.manifest.requests) {
         if (req.target_id === 'library-01') {
-          if (garbleLibrary) writeFileSync(req.openclaw.args.output_file, 'not valid json at all')
+          if (garbleLibrary) writeFileSync(req.dispatch.args.output_file, 'not valid json at all')
         } else if (req.target_id === 'header') {
-          stageResult(wave, 'header', buildPassingHeaderResult(req.openclaw.args.task))
+          stageResult(wave, 'header', buildPassingHeaderResult(req.dispatch.args.task))
         } else {
-          stageResult(wave, req.target_id, buildPassingLocalResult(req.target_id, req.openclaw.args.task))
+          stageResult(wave, req.target_id, buildPassingLocalResult(req.target_id, req.dispatch.args.task))
         }
       }
     }

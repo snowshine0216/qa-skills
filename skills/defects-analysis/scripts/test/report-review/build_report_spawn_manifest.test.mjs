@@ -309,7 +309,7 @@ it('build_report_spawn_manifest.mjs CLI excludes the run-key feature row from th
     expect(result.status).toBe(0);
 
     const manifest = JSON.parse(await readFile(join(runDir, 'phase5_spawn_manifest.json'), 'utf8'));
-    const task = manifest.requests[0].openclaw.args.task;
+    const task = manifest.requests[0].dispatch.args.task;
     const defectTable = task.slice(task.indexOf('### Defects'), task.indexOf('### Pull Requests'));
     expect(defectTable).not.toMatch(/\| BCIN-7000 \|/);
     expect(defectTable).toMatch(/\| BCIN-7669 \|/);
@@ -324,20 +324,20 @@ it('buildManifest produces valid JSON with count=1 and one request', () => {
   expect(manifest.source_kind).toBe('defects-analysis-report');
   expect(manifest.count).toBe(1);
   expect(manifest.requests.length).toBe(1);
-  expect(manifest.requests[0].openclaw).toBeTruthy();
-  expect(manifest.requests[0].openclaw.args).toBeTruthy();
-  expect(manifest.requests[0].openclaw.args.task).toMatch(/Do the task/);
+  expect(manifest.requests[0].dispatch).toBeTruthy();
+  expect(manifest.requests[0].dispatch.args).toBeTruthy();
+  expect(manifest.requests[0].dispatch.args.task).toMatch(/Do the task/);
 });
 
 describe('buildManifest — agentName contract', () => {
   it('does not set agentName (dispatches as an unrestricted general-purpose agent)', () => {
     const manifest = buildManifest('test prompt');
-    expect(manifest.requests[0].openclaw.agentName).toBeUndefined();
+    expect(manifest.requests[0].dispatch.agentName).toBeUndefined();
   });
 
   it('has no model field', () => {
     const manifest = buildManifest('test prompt');
-    expect(manifest.requests[0].openclaw).not.toHaveProperty('model');
+    expect(manifest.requests[0].dispatch).not.toHaveProperty('model');
   });
 
   it('never targets a report-only-contracted agent while the prompt asks it to write the report draft', async () => {
@@ -385,7 +385,7 @@ describe('buildManifest — agentName contract', () => {
     expect(prompt).toMatch(/_REPORT_DRAFT\.md/);
 
     const manifest = buildManifest(prompt);
-    expect(manifest.requests[0].openclaw.agentName).not.toBe(reviewerAgentName);
+    expect(manifest.requests[0].dispatch.agentName).not.toBe(reviewerAgentName);
   });
 });
 
@@ -428,7 +428,7 @@ it('build_report_spawn_manifest.mjs CLI writes manifest file and prints SPAWN_MA
   const manifestPath = join(runDir, 'phase5_spawn_manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   expect(manifest.count).toBe(1);
-  expect(manifest.requests[0].openclaw.args.task).toMatch(/BCIN-7669/);
+  expect(manifest.requests[0].dispatch.args.task).toMatch(/BCIN-7669/);
 
   await rm(runDir, { recursive: true, force: true });
 });

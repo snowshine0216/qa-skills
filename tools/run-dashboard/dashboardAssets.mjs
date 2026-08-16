@@ -36,6 +36,7 @@ const MODULE_ROUTES = Object.freeze([
   '/views/run-record.mjs',
   '/views/run-summary.mjs',
   '/views/run-timeline.mjs',
+  '/views/wiki-generation.mjs',
   '/views/wiki-retrieval.mjs',
 ])
 

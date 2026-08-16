@@ -198,7 +198,7 @@ describe('runFinalReport — guard ordering', () => {
     expect(isSpawnSignal(error)).toBe(true)
     expect(existsSync(join(runDir, 'defect_candidates_triage.json'))).toBe(true)
     const manifest = JSON.parse(readFileSync(join(runDir, MANIFEST), 'utf8'))
-    expect(manifest.requests[0].openclaw.args.task).toContain(
+    expect(manifest.requests[0].dispatch.args.task).toContain(
       join(runDir, 'defect_candidates_triage.json'),
     )
   }))

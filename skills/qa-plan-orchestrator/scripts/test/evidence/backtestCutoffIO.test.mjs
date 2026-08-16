@@ -29,7 +29,7 @@ const okFetch = (issues, extra = {}) => async (url) => ({
   ok: true,
   status: 200,
   url,
-  json: async () => ({ issues, total: issues.length, ...extra }),
+  json: async () => ({ issues, isLast: true, ...extra }),
 })
 
 describe('buildTreeJql', () => {
@@ -109,7 +109,7 @@ describe('fetchTreeMembers', () => {
     const seen = []
     const spyFetch = async (url, options) => {
       seen.push({ url, options })
-      return { ok: true, status: 200, json: async () => ({ issues: [], total: 0 }) }
+      return { ok: true, status: 200, json: async () => ({ issues: [], isLast: true }) }
     }
     await fetchTreeMembers({ featureId: 'BCIN-8194', config: CONFIG, fetchImpl: spyFetch })
     expect(seen[0].url).toContain('fields=created%2Cupdated%2Cissuetype%2Cdescription%2Ccomment')
@@ -136,13 +136,13 @@ describe('fetchTreeMembers', () => {
     expect(failures[0].reason).toMatch(/TypeError: network down/)
   })
 
-  it('reports truncation when Jira says there are more issues than it returned', async () => {
+  it('reports truncation when Jira cursor pagination does not provide a next page token', async () => {
     const { failures } = await fetchTreeMembers({
       featureId: 'BCIN-8194',
       config: CONFIG,
-      fetchImpl: okFetch(LIVE_TREE, { total: 400 }),
+      fetchImpl: okFetch(LIVE_TREE, { isLast: false }),
     })
-    expect(failures[0].reason).toMatch(/truncat/i)
+    expect(failures[0].reason).toMatch(/nextPageToken|truncat/i)
   })
 
   it('names the missing credential instead of failing anonymously', async () => {

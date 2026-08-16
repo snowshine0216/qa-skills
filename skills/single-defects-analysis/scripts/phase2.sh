@@ -54,7 +54,7 @@ ISSUE_SUM="$(cat "$CONTEXT_DIR/issue_summary.json" 2>/dev/null || echo '{}')"
 
 jq --arg run_dir "$RUN_DIR" --arg issue_sum "$ISSUE_SUM" '
   to_entries | map({
-    "openclaw": {
+    "dispatch": {
       "args": {
         "label": ("pr" + ((.key + 1) | tostring)),
         "task": (

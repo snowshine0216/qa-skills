@@ -13,7 +13,7 @@ const FULL_INPUTS = {
     latest_draft_path: '/abs/path/drafts/qa_plan_phase6_r3.md',
   },
   run: {
-    finalized_at: '2026-05-08T07:36:05Z',
+    plan_generated_at: '2026-05-08T07:36:05Z',
   },
   jiraBaseUrl: 'https://strategyagile.atlassian.net',
   jiraIssueArtifactBody: '| Fix Versions | 26.06 |\n| Summary | Open dashboard Personal View… |',
@@ -60,10 +60,27 @@ describe('buildFinalPlanHeader', () => {
     expect(result).not.toContain('Target Release')
   })
 
-  it('falls back to "(unknown)" for Plan Generated when run.finalized_at is missing', () => {
+  it('falls back to "(unknown)" for Plan Generated when run.plan_generated_at is missing', () => {
     const inputs = { ...FULL_INPUTS, run: {} }
     const result = buildFinalPlanHeader(inputs)
     expect(result).toContain('| Plan Generated | (unknown) |')
+  })
+
+  it('renders frozen manifest provenance when the task is bound to frozen evidence', () => {
+    const inputs = {
+      ...FULL_INPUTS,
+      task: {
+        ...FULL_INPUTS.task,
+        frozen_evidence: {
+          manifest_path: '/fixtures/BCDA-9155/frozen-evidence-manifest.json',
+          manifest_digest: 'a'.repeat(64), lane: 'cutoff_clean', trial: 2,
+        },
+      },
+    }
+
+    expect(buildFinalPlanHeader(inputs)).toContain(
+      '| Frozen Evidence | cutoff_clean trial 2; manifest `/fixtures/BCDA-9155/frozen-evidence-manifest.json`; sha256 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa |',
+    )
   })
 })
 
@@ -118,7 +135,7 @@ describe('reRenderClearedFigmaHeader', () => {
     provisional: [{ kind: 'figma-pending', created_at: '2026-07-01T00:00:00.000Z' }],
   }
   const TASK_CLEARED = { ...TASK_WITH_MARKER, provisional: [] }
-  const RUN = { finalized_at: '2026-07-12T05:21:30.681Z' }
+  const RUN = { plan_generated_at: '2026-07-12T05:21:30.681Z' }
   // The body starts with its OWN `| Field | Value |` feature-overview table, immediately
   // adjacent to the header (no blank separator) — mirrors real qa_plan_final.md files.
   const BODY = [

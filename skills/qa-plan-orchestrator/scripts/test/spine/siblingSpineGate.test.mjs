@@ -358,7 +358,7 @@ describe('resolveSiblingSpine default attempt identity', () => {
     } catch (error) {
       if (!error.manifestPath) throw error
       const manifest = JSON.parse(readFileSync(error.manifestPath, 'utf8'))
-      return manifest.requests[0].openclaw.args.output_file
+      return manifest.requests[0].dispatch.args.output_file
     }
     throw new Error('expected the orchestrator bridge to request an attempt')
   }
@@ -449,7 +449,7 @@ describe('resolveSiblingSpine subprocess resume', () => {
     expect(first.status, first.stderr).toBe(0)
     expect(first.stdout).toMatch(/^SPAWN_MANIFEST: /m)
     const manifestPath = first.stdout.match(/^SPAWN_MANIFEST: (.+)$/m)[1]
-    const attemptPath = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].openclaw.args.output_file
+    const attemptPath = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].dispatch.args.output_file
     expect(attemptPath).toMatch(/coverage_spine_resolution_attempts\/gen-subprocess\/.+-r0\.json$/)
 
     mkdirSync(join(runDir, 'coverage_spine_resolution_attempts', 'gen-subprocess'), { recursive: true })

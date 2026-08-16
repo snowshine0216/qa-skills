@@ -8,15 +8,15 @@ const REVIEW_OUTPUT = `${RUN_DIR}/context/plan_review_notes.md`
 
 it('buildManifest: uses qa-reviewer agentName', () => {
   const manifest = buildManifest('review task', RUN_DIR, ISSUE_KEY)
-  expect(manifest.requests[0].openclaw.agentName).toBe('qa-reviewer')
+  expect(manifest.requests[0].dispatch.agentName).toBe('qa-reviewer')
 })
 
-it('buildManifest: output_file is inside openclaw.args (not top-level)', () => {
+it('buildManifest: output_file is inside dispatch.args (not top-level)', () => {
   const manifest = buildManifest('review task', RUN_DIR, ISSUE_KEY)
   const req = manifest.requests[0]
-  // Must be inside args — spawn-stub.mjs reads req.openclaw.args.output_file
-  expect(req.openclaw.args.output_file).toBe(REVIEW_OUTPUT)
-  expect(req.openclaw.args.output_file).toBeTruthy()
+  // Must be inside args — spawn-stub.mjs reads req.dispatch.args.output_file
+  expect(req.dispatch.args.output_file).toBe(REVIEW_OUTPUT)
+  expect(req.dispatch.args.output_file).toBeTruthy()
 })
 
 it('buildManifest: version is 1', () => {

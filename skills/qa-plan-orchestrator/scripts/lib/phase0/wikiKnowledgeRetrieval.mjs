@@ -42,12 +42,17 @@ async function withoutBacktestLeaks({ retrieved, featureId, runDir, task }) {
 // Non-fatal query-text enrichment (jira summary, confluence page title) +
 // wiki knowledge retrieval/write. Split out of runPhase0 (batch-8) purely to
 // bring it under the 50-line function limit.
-export async function retrieveWikiKnowledge({ featureId, runDir, task, run, credentials = {} }) {
+export async function retrieveWikiKnowledge({ featureId, runDir, task, run, credentials = {}, frozenProvider = null, liveDependencies = {} }) {
+  if (frozenProvider) {
+    await frozenProvider({ featureId, runDir, task, run })
+    return
+  }
   task.wiki_knowledge_artifact_written = false
   try {
-    await enrichFeatureSummaryFromJira(task, featureId, runDir, { credentials: credentials.jira })
-    await enrichConfluencePageTitle(task, runDir, { credentials: credentials.confluence })
-    const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
+    const { enrichJira, enrichConfluence, loadRelevantKnowledge } =
+      await resolveWikiDependencies(liveDependencies)
+    await enrichJira(task, featureId, runDir, { credentials: credentials.jira })
+    await enrichConfluence(task, runDir, { credentials: credentials.confluence })
     const wikiQueryTexts = buildWikiQueryTexts(task, featureId)
     const wikiQuerySources = buildWikiQuerySources(task, featureId)
     run.wiki_query_texts = wikiQueryTexts
@@ -85,6 +90,16 @@ export async function retrieveWikiKnowledge({ featureId, runDir, task, run, cred
   } catch (err) {
     console.log(`[wiki] Retrieval skipped: ${err.message}`)
     await recordFailedStep(runDir, { phaseId: 'phase0', name: WIKI_RETRIEVAL_STEP, error: err })
+  }
+}
+
+async function resolveWikiDependencies(liveDependencies) {
+  const { loadRelevantKnowledge: defaultLoader } =
+    await import('../../../../../lib/wiki-retrieval.mjs')
+  return {
+    enrichJira: liveDependencies.enrichJira || enrichFeatureSummaryFromJira,
+    enrichConfluence: liveDependencies.enrichConfluence || enrichConfluencePageTitle,
+    loadRelevantKnowledge: liveDependencies.loadRelevantKnowledge || defaultLoader,
   }
 }
 

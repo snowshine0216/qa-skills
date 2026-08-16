@@ -1,0 +1,314 @@
+Feature QA Plan — BCVE-5671
+- Pre-Requisites
+    - Google API key created with Google Picker API enabled
+    - Google Drive Folders created in Google Drive
+- EndToEnd [F]
+    - Configure IAM with API key in Workstation
+    - Export to default folder end-to-end
+        - Export to the default folder end-to-end and confirm delivery to the default folder
+        - Click on View default
+            - Not authorized by google authentication
+                - Show authentication page
+                - After successful authorization, display the default folder 'My drive'
+            - Authorized
+                - Directly show the default folder path
+    - Export to a self-chosen folder end-to-end
+        - Export to a self-chosen folder end-to-end and confirm the sheet lands in the chosen folder
+        - Cancel the picker mid-journey with nothing chosen and confirm the destination reverts safely
+        -  Recover a self-chosen-folder export from a token-expired error with a single retry
+    - Repeat above from different entries
+        - Dashboard
+            - Run a dashboard
+                - Share menu
+                - Subscription
+            - Library home
+                - Info Window
+        - Report
+            - Run a report
+            - Library home
+- ACC
+    - Folder selector presence across report entry points
+        - Run a report
+            - Google Sheets export panel from the report Shared context menu
+        - Edit a report
+            - Google Sheets export from File Menu
+        - Info Window
+    - Folder selector presence across dashboard entry points
+        - Consumption
+            - Run Dashboard
+                - Share menu
+                - Single Grid Export options
+                - Subscription
+                    - No entry for selection but will respect the default folder setting
+        - Authoring
+            - Edit Dashboard
+                - Single Grid Export options
+        - Info Window
+            - Icon View
+            - List View
+    - Folder selector / View Default disabled when developer key is missing
+    - Default folder
+        - for existing dashboard created prior to 26.08, default is My Drive
+        - select one folder and set as default
+    - Select folder mode opens the picker
+        - switch to Select folder with nothing previously picked and confirm the picker auto-opens with three tabs
+            - the picker shows the My Drive, Shared drives, and Shared with me tabs
+        - pick a folder in the picker and export, confirming the sheet lands in the chosen folder
+        - Select folder then click on browse to select again
+        - switch to My Drive root and export, confirming no folder-list call and delivery to root
+    - View Default: resolve and display the default folder
+        -  click View default and confirm a spinner then a resolved breadcrumb path
+    - Browse again replaces the picked folder
+        -  with a folder already chosen, click Browse and pick a different folder
+    - Tabbed selection returns the correct root prefix
+        - pick a folder from the Shared drives tab and confirm the shared-drive root prefix
+            - the resolved path begins with the shared-drives root prefix and names the correct shared drive
+        - pick a folder from the Shared with me tab and confirm the shared-with-me root prefix
+            - the resolved path begins with the shared-with-me root prefix
+            - the folder shown is one owned by another user and shared with the current user
+        - confirm each tab enforces its distinct filter behavior
+            - the My Drive tab shows only folders the user owns under their own root
+            - the Shared drives tab shows drive-level browsing and appears only when shared-drive support is enabled
+            - the Shared with me tab shows folders owned by others and shared with the user
+        - Search on folders on three tabs
+            - The search result won't be filtered by the tab view.
+    - Cancel with no prior selection reverts to Default folder
+        - open the picker with nothing picked and cancel without choosing
+            - the dropdown auto-reverts to Default folder so the user is never left with no folder chosen
+    - Cancel after a prior selection preserves it [F]
+        - open the picker after a folder was already picked and cancel
+            - the previously chosen folder selection is preserved unchanged
+    - Middle-truncation of long paths
+        - view a very long resolved path and confirm middle-truncation preserving root and target
+            - the breadcrumb applies middle-truncation with an ellipsis in the middle segments when the path would exceed two lines
+            - the root segment and the final target folder name both remain visible while only intermediate segments collapse
+    - Save a chosen folder as default
+        - click Set as default from Select folder and confirm the saving and disabled states
+        - click Set as default from My Drive root and confirm it persists the root choice
+        - confirm Set as default re-enables only after the folder selection changes
+    - Default folder persists across sessions
+        -  reopen the export panel in a later session and confirm the saved default is pre-selected
+            - the previously saved folder is the pre-selected default
+            - the saved default persists server-side and is retrievable for the same user in a later session
+    - Inline error
+        - Error UI
+        - Reselect to clear
+- FUN
+    - Error Handling / Recovery
+        - Path walk depth limit
+            - resolve a folder nested past the depth limit and confirm the too-deep message
+                - the parent-chain walk stops at the depth limit of twenty levels and also stops when no parent exists
+                - an inline error banner shows the message that the folder path is too deep to resolve
+                    - Inline error: Unable to resolve the folder path because it is too deep. Please choose a different folder.
+        - Network  [F]
+            - Open export dialog, disconnect network
+                - View default / select folder
+                    - Inline error: Failed to fetch
+        - Configuration and authentication errors
+            - trigger each Google configuration and authentication error and confirm the matching banner
+                - force an unknown Google configuration fetch failure
+                    - an inline error banner shows the message that an error occurred while fetching Google configuration
+                - force a response missing the export settings so the developer key or token is missing
+                    - an inline error banner shows the missing Google Export settings message
+                - force a response whose token value is empty
+                    - an inline error banner shows the missing Google access token message
+                - Initiate the authentication page and close it
+                    - Inline error: Authorization window was closed before completing the authorization process.
+                - Open picker，then revoke the application connection. Close picker.
+                    - Inline error: 未能从 Google 云端硬盘提取文件夹信息。请重试。
+        - Script and module loading errors
+            -  trigger each script and module loading error and confirm the matching banner
+                - fail the Google client script load
+                    - an inline error banner shows the failed-to-load-the-Google-client-script message
+                - make the loaded library unavailable
+                    - an inline error banner shows the library-not-available message
+                - fail the picker module load, then time it out, then fail it again
+                    - the banner shows, in turn, the failed-to-load-picker-module message, the picker-module-timed-out message, and the generic failed-to-load-picker retry message
+                - In CTC network without VPN, click to select folder.
+                    - Inline error: Failed to load the Google API script. Please check your network connection and try again.
+        - Picker opening and interaction errors
+            - trigger each picker opening and interaction error and confirm the matching banner
+                - make the picker unavailable at open time
+                    - an inline error banner shows the picker-not-available message
+                - let the picker become unresponsive
+                    - an inline error banner shows the picker-appears-unresponsive message
+                - force a build or show exception
+                    - an inline error banner shows the failed-to-open-the-picker message including the dynamic detail text
+        - Drive folder metadata errors
+            - trigger each Drive folder metadata error and confirm the matching banner [F]
+                - resolve a folder that returns not-found
+                    - an inline error banner shows the folder-could-not-be-found message
+                        - Inline error: The folder could not be found in Google Drive. It may have been deleted or unshared.
+                - resolve a folder that returns another non-successful metadata response
+                    - an inline error banner shows the failed-to-fetch-folder-information message
+                - resolve a shared-drive folder that returns not-found and then another failure
+                    - the banner shows the shared-drive-could-not-be-found message and then the failed-to-fetch-shared-drive-information message
+                - resolve FOLDER_TooDeep past the depth limit
+                    - an inline error banner shows the folder-path-too-deep message
+                        - Inline error: Unable to resolve the folder path because it is too deep. Please choose a different folder.
+        - Default folder operation errors
+            -  trigger each default folder operation error and confirm the matching banner
+                - fail the default folder information fetch
+                    - an inline error banner shows the failed-to-fetch-default-folder-information message
+                        - Inline error: Failed to fetch
+                - fail the full folder path fetch while resolving a picked folder
+                    - the folder name is still shown and a banner notes the path could not be fetched, degrading gracefully
+                - fail the Set as default save
+                    - an inline error banner shows the failed-to-save-the-default-folder message
+        - Error banner dismissal and auto-clear
+            - dismiss the error banner three ways and confirm each clears the error
+                - surface an action error, then re-click the same action button
+                    - the error state is dismissed
+                - surface an action error, then switch the dropdown option
+                    - the error banner auto-dismisses on the option switch
+                - surface an action error, then click the banner close button
+                    - the error banner is dismissed and accumulated error state is cleared
+        - Session-expired redirect
+            -  fail an interaction with a session-expired error and confirm redirect to login
+                - perform a folder action that fails with a session-expired error
+                    - the user is redirected to the login page
+        - Failed retry surfaces the error
+            - confirm a failed retry surfaces the error to the user
+                - trigger a token-expired error and complete re-authorization, but have the single retry also fail
+                    - the error is surfaced to the user rather than silently swallowed
+    - Internal Cloud project gating
+        - attempt folder browsing when the Cloud project is not Internal and confirm it is blocked
+    - Embedding SDK
+    - Custom application with custom font.
+    - Export Prompted dashboard & report in library home
+- Compatibility
+    - Upgrade [F]
+        - pre26.08 version range
+            - Default to my drive
+- Security
+    - Fresh token per picker open [F]
+        - open the picker twice and confirm a fresh token request each time with no client-side cache
+            - sign in as USR_ExportConfigured
+                - open the picker, close it, then open it again
+                    - a fresh short-lived authorization token is requested from the server on every picker open
+                    - no authorization token is retained in browser storage or memory between picker opens
+                    - token handling and scope escalation are cross-checked against the linked Security Review for this feature as the governing security-risk reference
+        - Test in Incognito Window
+    - Scope-check sufficient branch [F]
+        - click Browse when the current token already satisfies the requested scopes
+            - sign in as USR_ExportConfigured whose current token already holds the file and read-only Drive scopes
+                - click Browse
+                    - the server returns the token and the picker opens without any re-authorization prompt
+    - Scope-check insufficient branch [F]
+        - click Browse when the current token lacks the requested scopes
+            - sign in as USR_ExportConfigured whose current token lacks the read-only Drive scope
+                - click Browse
+                    - the server responds that the token is expired for the requested scopes
+                        - the re-authorization workflow requests the needed scopes and the granted scopes are stored server-side
+                            - after authorization completes, the picker opens
+    - Token-expired auto-retry
+        - trigger a token-expired error during a folder action and confirm a single retry
+            - sign in as USR_ExportConfigured
+                - perform a folder action that returns a token-expired response
+                    - a re-authorization popup opens to the Google consent screen and the main page is made non-interactive while it is open (CT18)
+                        - complete authorization in the popup
+                            - the redirect page validates the origin of the returned authorization code posted back from the popup before accepting it
+                            - the code is exchanged server-side for a new token and the original failed request is retried exactly once
+- i18n [F]
+    - Localized labels and messages
+        - <P2> view the export panel in a non-English locale and confirm localized strings
+            - sign in as USR_ExportConfigured with a non-English display locale
+                - open the export panel and drive each folder state
+                    - the new dropdown labels render localized: Default folder, Select folder, My Drive root, plus the Export to label
+                    - the action buttons render localized: View default, Set as default, and Saved as default
+                        - trigger a representative error in the locale
+                            - the inline error message renders in the selected locale
+    - Localized picker tabs
+        - <P2> confirm the picker tab labels are localized
+            - sign in as USR_ExportConfigured with a non-English display locale
+                - open the folder picker
+                    - the My Drive, Shared drives, and Shared with me tab labels render in the selected locale (CT32, CT67)
+- Accessibility [F]
+    - Error banner announced to assistive technology [F]
+        - <P2> surface an inline error banner for a screen-reader user and confirm it is announced
+            - sign in as USR_ExportConfigured using a screen reader
+                - trigger a folder action that produces an inline error banner
+                    - the banner is announced to assistive technology because it is an alert region set to announce assertively
+                        - the screen reader speaks the error message text without the user moving focus to the banner
+        - <P2> confirm the error banner close control is reachable and operable with the keyboard alone
+            - sign in as USR_ExportConfigured using only the keyboard
+                - trigger a folder action that produces an inline error banner
+                    - move focus to the banner close control using the keyboard alone
+                        - the close control receives a visible focus indicator when tabbed to
+                        - activating the close control with the keyboard dismisses the banner and clears the error state
+    - Keyboard operation of the folder picker and destination controls [F]
+        - <P2> operate the folder-destination dropdown and Select folder entirely from the keyboard
+            - sign in as USR_ExportConfigured using only the keyboard
+                - open the Google Sheets export panel and move focus to the folder-destination dropdown
+                    - the dropdown is reachable by keyboard and exposes its Default folder, Select folder, and My Drive root options to assistive technology
+                        - choose Select folder from the keyboard so the folder picker auto-opens
+                            - focus moves into the folder picker when it opens so the keyboard user is not stranded on the panel behind it
+        - <P2> traverse the folder picker tabs and action buttons in a logical focus order
+            - sign in as USR_ExportConfigured using only the keyboard
+                - open the folder picker and tab through its controls
+                    - the My Drive, Shared drives, and Shared with me tabs are reachable in a logical focus order and each shows a visible focus indicator
+                    - the View default, Set as default, and Browse action buttons are all reachable and operable with the keyboard
+                        - closing the picker with the keyboard returns focus to the folder-destination dropdown so focus is never lost
+- Performance / Resilience [F]
+    - Script loading deduplication
+        - <P2> trigger multiple concurrent picker opens before the script loads
+            - rapidly trigger several picker-open actions before the Google client script has finished loading
+                - only one Google client script tag is injected because concurrent opens share the same loading work
+        - <P2> open the picker again within the same page lifetime and confirm no reload
+            - open the picker, close it, then open it again without reloading the page
+                - the Google client script is not reloaded on the subsequent open within the same page lifetime
+    - Stuck-detection teardown
+        - <P2> build the picker so its loaded callback never fires and confirm auto-teardown
+            - open the picker in a state where it is built and shown but its loaded readiness never arrives
+                - the stuck-detection timer tears down the picker and surfaces an error message the user can dismiss
+        - <P2> confirm the stuck-detection timer cancels once the picker loads
+            - open the picker and let it finish loading, then browse for longer than the stuck-detection window
+                - the stuck-detection timer is cancelled once the picker is ready and no timeout error appears no matter how long browsing continues (CT37)
+    - Empty-result auto-close
+        - <P2> open the picker into an empty-result state with no close button and confirm auto-close
+            - open the picker into a state that returns an empty result and shows no close button
+                - the dialog auto-closes after fifteen seconds
+    - Settlement cleanup on every exit path
+        - confirm every picker exit path runs the same cleanup sequence
+            - sign in as USR_ExportConfigured
+                - end a picker session five ways in turn: pick a folder, cancel, let the stuck timeout fire, force a build error, and unmount the panel while open
+                    - every one of these exit paths routes through the single shared cleanup routine
+                    - the three distinct picker action outcomes are each observed as separate cases: a folder picked, a cancel, and an error (CT57)
+                        - for at least one exit path confirm the full ordered cleanup: the stuck timer is cancelled, the dialog is hidden, the picker is torn down and released, leftover dialog and backdrop nodes are swept from the page, and the shared cleanup reference is unregistered (CT59)
+        - <P2> unmount the panel while the picker is open and confirm no orphaned elements remain
+            - sign in as USR_ExportConfigured
+                - open the picker, then navigate away so the export panel unmounts while the picker is still open
+                    - no orphaned picker iframe or backdrop remains on the page after navigation (CT34)
+        - <P2> rapidly double-click Browse and confirm exactly one picker instance
+            - sign in as USR_ExportConfigured
+                - rapidly double-click Browse
+                    - the prior picker is closed before the new one is created so exactly one picker instance exists at any time (CT35)
+                    - exactly one shared force-close reference exists and targets the currently open picker (IS4, CT47)
+    - Latest pick wins during path resolution
+        - <P2> pick two folders in quick succession before the first path resolves
+            - sign in as USR_ExportConfigured
+                - pick FOLDER_MyDriveNested, then immediately pick a second folder before the first path resolves
+                    - only the path for the second, latest pick is ever displayed (CT4)
+                    - the internal request counter increments by one on every resolution trigger and is never reset or decremented mid-session (IS3, CT46)
+                    - each resolution response is checked against the current counter before it may update the display (CT24)
+                    - the earlier, superseded response is silently discarded with no visible error (CT25)
+- Platform
+    - Library web
+        - E2E/ACC/FUN
+    - BI Web
+    - Workstation client
+        - Live mode
+            - E2E
+    - Mobile
+        - iOS / Android
+    - Deployment
+        - AWS env
+        - Vega
+        - MCG env
+        - Local MCP
+- Pendo
+    - Analytics Tracking Verification
+        - <P3> confirm the analytics instrumentation does not block or break folder-of-choice export
+            - sign in as USR_ExportConfigured
+                - drive a folder-of-choice export while the analytics instrumentation is active
+                    - the export completes normally with no added blocking, no extra visible latency, and no console errors introduced by the instrumentation

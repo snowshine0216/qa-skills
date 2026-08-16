@@ -98,6 +98,20 @@ describe('review transition service', () => {
     await expect(reservations.read(artifact.artifact_id, request.request_id)).resolves.toMatchObject({ state: 'completed', event: result })
   })
 
+  it('persists the complete durable review audit record and never appends a duplicate replay', async () => {
+    const { service, journal } = harness()
+    const result = await service.transition(artifact.artifact_id, request)
+    const replay = await service.transition(artifact.artifact_id, request)
+
+    expect(result.event).toMatchObject({
+      event_id: 'journey:review:review-1', type: 'review.approved', actor: 'qa', reason: 'Verified source.',
+      artifact_id: 'proposal:one', artifact_digest: 'sha256:one', previous_status: 'needs-review',
+      resulting_status: 'needs-process', review_status: 'needs-process', application_state: 'not-applied', source_path: 'staging/one.json',
+    })
+    expect(replay).toMatchObject({ deduplicated: true, event: result.event })
+    expect(await journal.read({ artifact_id: artifact.artifact_id })).toEqual([result.event])
+  })
+
   it('lets one same-version terminal action win and returns a typed stale conflict to the other', async () => {
     const entered = deferred()
     const release = deferred()
@@ -145,5 +159,6 @@ describe('review transition service', () => {
 
     expect(requested.event.summary).toBe('Requested changes to One: Clarify the invariant.')
     expect(retracted.event.summary).toBe('Retracted change request for One')
+    expect(retracted.event.evidence_refs).toEqual([requested.event.event_id])
   })
 })

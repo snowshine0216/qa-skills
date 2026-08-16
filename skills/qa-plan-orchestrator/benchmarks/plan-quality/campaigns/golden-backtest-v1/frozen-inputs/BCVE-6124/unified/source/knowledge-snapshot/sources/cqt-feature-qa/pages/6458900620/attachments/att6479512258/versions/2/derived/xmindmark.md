@@ -1,0 +1,236 @@
+Seamless Switch Between Dashboard Consumption and Editor QA Plan
+- Edit Button Context Menu
+    - Menu Display
+        - Dropdown Shows Two Options
+            - Open a Dashboard in consumption mode → click the Edit button in the top toolbar
+            - Verify a dropdown menu appears with two items: "Edit Without Data" and "Seamless Edit"
+            - "Seamless Edit" should be the recommended/default option (visually highlighted)
+        - Menu Only Appears for Dashboard
+            - Open a Report in consumption → click Edit → verify no dropdown, directly enters original editor mode
+            - Open a Document (RWD) in consumption → click Edit → verify no dropdown, directly enters original editor mode
+        - Tooltip or Description for Each Option
+            - Hover over "Seamless Edit" → verify a description explains that current filter/view is preserved
+            - Hover over "Edit Without Data" → verify a description explains the dashboard will reload from saved definition
+    - Menu Item Interaction
+        - Click "Seamless Edit"
+            - Click "Seamless Edit" → Dashboard enters editor mode without a full reload
+            - The switching should be visibly faster than the traditional "Edit" flow (no loading spinner or shorter loading time)
+        - Click "Edit Without Data"
+            - Click "Edit Without Data" → Dashboard enters editor mode with a full reload (loading spinner visible)
+            - This is the traditional behavior — dashboard reloads with base definition
+    - Menu Hidden When Dashboard Still Loading
+        - Parallel Rendering In Progress
+            - Open a large/complex Dashboard that takes time to fully load all visualizations → while some visualizations still show loading state → click Edit button
+            - Verify only "Edit Without Data" is shown in the menu, "Seamless Edit" is hidden
+            - Wait for all visualizations to finish loading → click Edit → verify "Seamless Edit" now appears
+- Seamless Edit: Consumption to Editor
+    - Filter Selections Preserved
+        - Single Filter
+            - Open a Dashboard with a dropdown selector in consumption → select a value → click Edit → Seamless Edit
+            - In editor mode → verify the dropdown selector shows the same selected value as in consumption
+            - Verify the data displayed in visualizations matches what was shown in consumption (filtered to the same scope)
+        - Multiple Filters of Different Types
+            - Apply filters using a dropdown selector, a listbox, and a slider in consumption → click Seamless Edit
+            - In editor mode → verify all three selectors show the same selections
+            - Verify the combined filtering effect is identical between consumption and editor views
+            - Filter types
+                - Add filter
+            - ICS/AMSelector
+        - Date Picker Filter
+            - Select a custom date range in a date picker filter in consumption → Seamless Edit
+            - In editor → verify the date range is still applied and data reflects the same date scope
+        - viz as filter
+            - global legend
+            - Normal viz as fitler
+    - Sorting State Preserved
+        - Grid Sorting
+            - Sort a grid column ascending in consumption → Seamless Edit
+            - In editor → verify the grid is still sorted by the same column in ascending order
+            - The sort indicator (arrow icon) should be visible on the same column
+        - Multi-Level Sorting
+            - Apply primary sort on Column A, then secondary sort on Column B in consumption → Seamless Edit
+            - In editor → verify both sort levels are preserved
+        - advanced sort
+    - Current Page Preserved
+        - Multi-Page Dashboard
+            - Dashboard has multiple pages/TOC tabs → navigate to Page 3 in consumption → Seamless Edit
+            - In editor → verify Page 3 is the active/visible page
+        - Page with Multiple Panels (Panel Stack)
+            - Navigate to a specific panel within a panel stack in consumption → Seamless Edit
+            - In editor → verify the same panel within the panel stack is active
+    - Data Consistency After Switch
+        - Visualization Data Matches
+            - In consumption → note down specific data values in a grid (e.g., row count, a specific cell value)
+            - Seamless Edit → verify the same data appears in the editor's grid
+            - Verify KPI values, chart data points match between consumption and editor views
+        - All Visualizations Present
+            - In consumption → count the number of visualizations visible on the page
+            - Seamless Edit → verify all visualizations are present in editor (none missing or replaced)
+        - Viz type
+            - Grid
+                - drill
+                - sort
+                - keeponly/exclude
+                - drag
+                - outline mode
+                - hide column
+                - pin/freeze
+                - replace with
+            - Map: multiple tempate
+                - label
+            - heatmap
+    - Interaction with Prompted Dashboards
+        - Prompted Dashboard: Consumption to Editor
+            - Prompts Already Answered in Consumption
+                - Open a prompted Dashboard → answer the prompts in consumption
+                - Apply additional filters → Seamless Edit
+                - In editor → verify the prompts do NOT re-trigger (already answered)
+                - Verify the filter selections from consumption are still applied
+            - Prompts Not Yet Answered
+                - Open a prompted Dashboard → do NOT answer prompts → click Edit
+                - Behavior depends on configuration — verify consistent handling (either normal edit or seamless with prompt panel visible)
+        - Prompted Dashboard: Editor to Consumption
+            - "Keep Object Prompted" on Save
+                - Seamless Edit → make changes → click Save → select "Keep the object prompted"
+                - Return to consumption → verify dashboard is in prompted state (prompts trigger again)
+                - This return uses full reload, not seamless
+            - Prompts Not Yet Answered
+            - reprompt
+        - static
+    - Bookmark State Preserved
+        - Bookmarks from Consumption
+            - Set bookmarks on specific data rows/pages in consumption → Seamless Edit
+            - In editor → verify bookmarks are still accessible and navigate to the correct positions
+        - Bookmark Panel
+            - If a bookmark panel/bar is visible in consumption → verify it remains visible and functional in editor
+    - Switching Performance
+        - Load Time Comparison
+            - Measure the time from clicking "Edit Without Data" to editor becoming usable
+            - Measure the time from clicking "Seamless Edit" to editor becoming usable
+            - Seamless Edit should be noticeably faster (no full data reload)
+        - No Unnecessary Spinner
+            - During Seamless Edit → verify no long loading spinner appears
+            - The transition should feel smooth and near-instant for small dashboards
+    - Scroll position is preserved in consumption after a round-trip
+        - Open a dossier with a long scrollable consumption view
+            - Scroll to a specific position in the dashboard
+                - Perform a Seamless Edit and immediately click Save and View without changes
+                    - The consumption view restores to the same scroll position
+        - Maxium
+- Seamless Switch: Editor Back to Consumption
+    - Close Without Saving (No Changes Made)
+        - Filters Preserved on Return
+            - Seamless Edit into editor → make NO changes → click Close or the X button
+            - Verify you are returned to consumption mode → all filter selections still applied
+            - Verify the same page/TOC tab is displayed
+            - Verify the transition is fast (no full reload)
+        - Data Matches Editor State
+            - Note filter state and data values in editor → close without saving
+            - In consumption → verify filter state and data values match what was in the editor
+    - Save and View
+        - After Making Changes in Editor
+            - Seamless Edit → add a new visualization in editor → click "Save and View"
+            - Consumption page opens → verify the new visualization is visible
+            - Verify all previously applied filters are still active
+        - After No Changes
+            - Seamless Edit → make no changes → click "Save and View"
+            - Consumption page opens with same data and filters → verify no data loss
+    - Scenarios Where Seamless Return Does NOT Apply
+        - Discarding Unsaved Changes
+            - Seamless Edit → make changes (e.g., add a visualization) → click Close
+            - "Do you want to save changes?" dialog appears → click "Don't Save" (discard changes)
+            - Dashboard enters consumption mode via a FULL reload (traditional behavior) — not seamless
+            - Verify the discarded changes are NOT visible in consumption
+        - Directly Opened in Editor (Not via Seamless Edit)
+            - Navigate to a Dashboard → open it directly in editor mode (e.g., from Library right-click → Edit)
+            - Make changes → click "Save and View"
+            - Consumption page loads via full reload → this is expected (no seamless return)
+        - In Prompt/Pause Mode
+            - Dashboard with prompts that is still waiting for prompt answers → edit mode → close
+            - Verify no seamless switch to consumption occurs; normal mode is used
+    - Save as to replace itself
+- Regression: Traditional Edit Still Works
+    - Edit Without Data from Context Menu
+        - Click "Edit Without Data" → Dashboard reloads with base definition (filter selections reset to last saved state)
+        - Verify this behaves identically to the pre-feature edit behavior
+        - All other features (save, close, export) work as before
+    - Other Object Types Unaffected
+        - Report Edit
+            - Open a Report in consumption → click Edit → verify it enters editor mode normally (no dropdown, no seamless option)
+            - All Report editing functionality works as before
+        - Document (RWD) Edit
+            - Open a Document → click Edit → verify it enters editor normally
+        - Hyper Edit
+            - Open Hyper → click Edit → verify normal behavior
+- Complex Dashboard Scenarios
+    - Large Dashboard
+        - Many Visualizations (30+)
+            - Open a dashboard with 30+ visualizations → apply filters → Seamless Edit
+            - Verify all visualizations load correctly in editor (none dropped or duplicated)
+            - Verify transition time is acceptable
+        - Multi-Chapter Dashboard
+            - Dashboard with 3+ chapters → navigate to Chapter 2, Page 1 in consumption → Seamless Edit
+            - In editor → verify Chapter 2 is selected and Page 1 is active
+    - Panel Stack with Nested Visualizations
+        - Deep Panel Stack Navigation
+            - Navigate to a nested panel within a panel stack in consumption → Seamless Edit
+            - In editor → verify the same nested panel is visible
+            - Verify all visualizations within that panel are present
+    - Empty or Minimal Dashboard
+        - No Visualizations
+            - Create a new empty dashboard (no visualizations) → apply no filters → Seamless Edit
+            - Editor opens empty → verify no errors
+        - Single Visualization
+            - Dashboard with one visualization → apply a filter → Seamless Edit
+            - Editor opens with the same visualization and filter applied → verify correctness
+- Internationalization
+    - Context Menu Labels
+        - Switch Library locale to German, French, Japanese → verify "Seamless Edit" and "Edit Without Data" are translated
+        - Verify no truncated text or overlapping in non-English locales
+    - RTL Language Layout
+        - Switch to Arabic → verify context menu aligns correctly (right-to-left)
+        - Verify seamless switch works without layout issues in editor and consumption
+- XFuncion
+    - incremental render
+    - embed sdk
+    - prompt dashboard
+    - pause mode
+        - no seamless
+    - undo/redo
+        - init status
+    - info window
+    - instance
+        - instance should be removed for unseamless
+    - View in library setting
+        - open with last viewed
+        - open with last saved
+            - no seamless
+    - Keep the object prompted
+        - no seamless
+    - Save As
+        - no seamless
+    - browser back/forward
+    - Multi-User Isolation
+        - Same Dashboard, Different Users
+            - User A: Open Dashboard → apply filter "Region = East" → Seamless Edit
+            - User B: Open same Dashboard in a different browser → apply filter "Region = West" → view in consumption
+            - Verify User B sees "Region = West" (not affected by User A's editing state)
+            - Verify User A sees "Region = East" in editor
+    - Error and Edge Case Handling
+        - Rapid Repeated Switching
+            - Consumption → Editor → Consumption → Editor
+                - Rapidly switch: Seamless Edit → Close → Seamless Edit → Close
+                - Verify each switch works correctly → no stale filters, no data corruption
+                - Verify no duplicate visualizations or missing content after multiple rounds
+        - Browser Navigation
+            - Browser Back/Forward After Seamless Switch
+                - Seamless Edit → press browser Back button → verify you return to Library or previous page
+                - Press browser Forward → verify editor state is correct
+                - The backward/forward navigation should NOT use seamless switching (normal page load)
+        - restful api
+    - A11y
+- Performance
+    - memory
+        - seamlessSwitchCache should be clear when switch between authoring and comsumption
+    - faster when hit seamless
+        - instance

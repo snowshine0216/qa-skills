@@ -17,7 +17,7 @@
 # This is the same class of bug as the CR-name one fixed in resolve-ns.sh, on a
 # second resource nobody had checked.
 #
-# Runs the REAL destructive path (--yes --no-wait) against a stateful kubectl
+# Runs the REAL destructive path (--yes) against a stateful kubectl
 # stub that logs every invocation, then asserts on the logged argv.
 set -uo pipefail
 
@@ -50,13 +50,20 @@ cat > "$STUB/kubectl" <<EOF
 printf '%s\n' "\$*" >> "$KLOG"
 case "\$*" in
   # The CR resolves to a name that is NOT the namespace.
-  *"get mstrenvironment"*"jsonpath={.items[*].metadata.name}"*)
+  *"get mstrenvironment "*"jsonpath={.items[*].metadata.name}"*)
     echo "$CR"; exit 0 ;;
   *"delete mstrenvironment "*)
     touch "$STATE/cr-deleted"; exit 0 ;;
+  *"get mstrenvironment "*"environmentStatus"*)
+    [[ -e "$STATE/recreated" ]] && echo RUNNING
+    exit 0 ;;
+  *"get mstrenvironment "*"controllerState"*) echo RUNNING; exit 0 ;;
+  *"get mstrenvironment "*"--ignore-not-found"*"-o name"*)
+    [[ -e "$STATE/cr-deleted" && ! -e "$STATE/recreated" ]] || echo "mstrenvironment.cloud.microstrategy.com/$CR"
+    exit 0 ;;
   # After the delete, the CR is gone: this is what breaks the wait loop.
   *"get mstrenvironment "*)
-    [[ -e "$STATE/cr-deleted" ]] && exit 1
+    [[ -e "$STATE/cr-deleted" && ! -e "$STATE/recreated" ]] && exit 1
     cat <<'JSON'
 {"apiVersion":"cloud.microstrategy.com/v1","kind":"MstrEnvironment",
  "metadata":{"name":"$CR","namespace":"$NS"},
@@ -68,6 +75,9 @@ JSON
     exit 0 ;;
   # The record exists under the CR's name only. A lookup by namespace MUST miss,
   # exactly as it does on the 57 live envs where the two differ.
+  *"get mstrenvironmentrecord $CR"*"--ignore-not-found"*"-o name"*)
+    [[ -e "$STATE/record-deleted" ]] || echo "mstrenvironmentrecord.cloud.microstrategy.com/$CR"
+    exit 0 ;;
   *"get mstrenvironmentrecord $CR"*)
     [[ -e "$STATE/record-deleted" ]] && exit 1
     echo "$CR"; exit 0 ;;
@@ -79,15 +89,35 @@ JSON
     exit 1 ;;
   *"get pvc -o name"*)
     echo "persistentvolumeclaim/mstr-env-test-persistent-storage"; exit 0 ;;
-  *"get pvc"*"storageClassName"*)  echo "nfs-client-provisioner-storage-class"; exit 0 ;;
+  *"delete pvc "*) touch "$STATE/pvc-deleted"; exit 0 ;;
+  *"get pvc"*"--ignore-not-found"*"-o name"*)
+    if [[ -e "$STATE/recreated" ]]; then
+      echo "persistentvolumeclaim/mstr-env-test-persistent-storage"
+    elif [[ ! -e "$STATE/pvc-deleted" ]]; then
+      echo "persistentvolumeclaim/mstr-env-test-persistent-storage"
+    fi
+    exit 0 ;;
+  *"get pvc"*"storageClassName"*)
+    [[ -e "$STATE/recreated" ]] && echo "$TO_SC" || echo "nfs-client-provisioner-storage-class"
+    exit 0 ;;
   *"get pvc"*"volumeName"*)        echo "pvc-testvol-0001"; exit 0 ;;
   *"get svc"*"ingressgateway"*)    echo "10.16.34.25"; exit 0 ;;
-  *"get pods -o name"*)            echo "pod/mstr-env-test-iserver-0"; exit 0 ;;
+  *"get pods -o name"*)
+    echo "pod/mstr-env-test-iserver-0"
+    echo "pod/mstr-env-test-library-1"
+    echo "pod/mstr-env-test-biweb-1"
+    echo "pod/mstr-env-test-mobile-1"
+    exit 0 ;;
   *"containers[0].name"*)          echo "ctr"; exit 0 ;;
-  *"tar czf -"*"plugins"*)         printf 'PLUGINDATA' | gzip -c; exit 0 ;;
+  *"tar czf -"*"WEB-INF/xml mobile"*)
+    d=\$(mktemp -d); mkdir -p "\$d/mobile"; printf '<root><cnfs/></root>\\n' > "\$d/mobile/mobileConfig.xml"; tar czf - -C "\$d" mobile; rm -rf "\$d"; exit 0 ;;
+  *"tar czf -"*"plugins"*)
+    d=\$(mktemp -d); mkdir -p "\$d/plugins/Sankey"; tar czf - -C "\$d" plugins; rm -rf "\$d"; exit 0 ;;
+  *"find . -print0"*)             printf 'DIR .\nDIR ./Sankey\n'; exit 0 ;;
   *"ls -A"*"plugins"*)             echo "Sankey"; exit 0 ;;
   *"pgrep -x MSTRSvr"*)            echo "/opt/mstr/ContainerState/odbc.ini"; exit 0 ;;
   *"get secret"*)                  echo "apiVersion: v1"; exit 0 ;;
+  *"apply -f "*)                   touch "$STATE/recreated"; exit 0 ;;
   *)                               exit 0 ;;
 esac
 EOF
@@ -108,9 +138,10 @@ echo "206"
 EOF
 chmod +x "$STUB/curl"
 
-run_out=$(EKS_DIR="$EKS_DIR" PATH="$STUB:$PATH" \
+run_out=$(MIGRATE_CAPTURE_TIMEOUT_SECONDS=5 MIGRATE_LIFECYCLE_POLL_SECONDS=0 \
+  WAIT_MAX=1 EKS_DIR="$EKS_DIR" PATH="$STUB:$PATH" \
   "$ENTRY" "$ALIAS" --to-sc "$TO_SC" \
-  --backup-s3 "s3://mci-dev-mstrbak/mci-pq2sm-dev/obj.tar.gz" --yes --no-wait 2>&1)
+  --backup-s3 "s3://mci-dev-mstrbak/mci-pq2sm-dev/obj.tar.gz" --yes 2>&1)
 rc=$?
 
 # Preflight against a vacuous pass: if the run never reached the record cleanup,

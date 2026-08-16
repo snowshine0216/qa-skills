@@ -1,0 +1,20 @@
+{
+  "coordinates": {
+    "case_id": "BCFR-4963",
+    "family": "xf_knowledge",
+    "lane": "unified"
+  },
+  "family": "xf_knowledge",
+  "provider": {
+    "articles": [],
+    "family": "xf_knowledge",
+    "query_ledger": [],
+    "selection_ledger": [],
+    "source_provenance": {
+      "as_of": "2026-07-14T08:00:51.486Z",
+      "provider": "qpo-xf-reservoir"
+    },
+    "terminal_status": "complete"
+  },
+  "schema_version": 1
+}

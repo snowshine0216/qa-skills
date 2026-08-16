@@ -128,7 +128,7 @@ describe('phase0_5 (subprocess smoke)', () => {
 
   // The other half of the transport swap: with no probe artifact yet, phase 0.5 dispatches
   // the probe SUBAGENT (relayed as SPAWN_MANIFEST) rather than touching a browser itself.
-  it('dispatches the two-tier probe agent when no probe artifact exists yet', () => {
+  it('dispatches the in-app-first three-tier probe agent when no probe artifact exists yet', () => {
     const runDir = makeRunDir(base, { feature_id: 'BCIN-0007', seed_figma_url: 'https://www.figma.com/design/x/Y' })
     const res = spawnSync(process.execPath, [RUN_PHASE, 'phase0_5', 'BCIN-0007', runDir],
       { timeout: NODE_TIMEOUT_MS, cwd: SKILL_ROOT, encoding: 'utf8', env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' } })
@@ -136,9 +136,10 @@ describe('phase0_5 (subprocess smoke)', () => {
     expect(res.stdout).toMatch(/SPAWN_MANIFEST: /)
 
     const manifestPath = res.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
-    const prompt = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].openclaw.args.task
-    expect(prompt).toContain('list_connected_browsers')  // tier 1: reuse the operator's Chrome
-    expect(prompt).toContain('--headed')                 // tier 2: manual-login browser
+    const prompt = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].dispatch.args.task
+    expect(prompt).toContain('Codex in-app browser')     // tier 1: retains authorization
+    expect(prompt).toContain('list_connected_browsers')  // tier 2: reuse the operator's Chrome
+    expect(prompt).toContain('--headed')                 // tier 3: manual-login browser
     expect(prompt).not.toMatch(/9222|remote-debugging/)  // ADR 0026 §1
   })
 })

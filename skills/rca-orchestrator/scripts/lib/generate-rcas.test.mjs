@@ -63,21 +63,21 @@ describe('buildRcaSpawnManifest', () => {
     const manifest = buildRcaSpawnManifest(issues)
     expect(manifest.requests).toHaveLength(2)
     for (const request of manifest.requests) {
-      expect(request.openclaw.agentName).toBe('rca-writer')
-      expect(request.openclaw.args.runtime).toBe('subagent')
+      expect(request.dispatch.agentName).toBe('rca-writer')
+      expect(request.dispatch.args.runtime).toBe('subagent')
     }
   })
 
   it('names each issue as the label and its output file as output_file', () => {
     const [first] = buildRcaSpawnManifest(issues).requests
-    expect(first.openclaw.args.label).toBe('QA-1')
-    expect(first.openclaw.args.output_file).toBe('/out/QA-1.md')
+    expect(first.dispatch.args.label).toBe('QA-1')
+    expect(first.dispatch.args.output_file).toBe('/out/QA-1.md')
   })
 
   it('carries the input file path in the task so the agent can read the context', () => {
     const [first] = buildRcaSpawnManifest(issues).requests
-    expect(first.openclaw.args.task).toContain('QA-1')
-    expect(first.openclaw.args.task).toContain('/in/QA-1.json')
+    expect(first.dispatch.args.task).toContain('QA-1')
+    expect(first.dispatch.args.task).toContain('/in/QA-1.json')
   })
 
   it('never emits an empty output_file — the orchestrator would re-spawn forever', () => {
@@ -123,7 +123,7 @@ describe('generateRcas — dispatch and resume', () => {
     expect(existsSync(resultsFile)).toBe(false)
 
     const manifest = JSON.parse(readFileSync(outcome.manifestPath, 'utf8'))
-    expect(manifest.requests.map(r => r.openclaw.args.label)).toEqual(['QA-1', 'QA-2'])
+    expect(manifest.requests.map(r => r.dispatch.args.label)).toEqual(['QA-1', 'QA-2'])
   })
 
   it('second pass records every landed output as completed', async () => {
@@ -163,7 +163,7 @@ describe('generateRcas — dispatch and resume', () => {
     const outcome = await generateRcas(genManifest, resultsFile, { reuse: true })
 
     const manifest = JSON.parse(readFileSync(outcome.manifestPath, 'utf8'))
-    expect(manifest.requests.map(r => r.openclaw.args.label)).toEqual(['QA-2'])
+    expect(manifest.requests.map(r => r.dispatch.args.label)).toEqual(['QA-2'])
     expect(readFileSync(join(outDir, 'QA-1.md'), 'utf8')).toBe('# previously generated')
   })
 

@@ -3,6 +3,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync, readdirSync } from 'node:fs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
+import { buildDispatchRequest } from '../../../../lib/dispatchEnvelope.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 
@@ -137,7 +138,7 @@ Rules:
 }
 
 /**
- * Build the spawn manifest. output_file must be in openclaw.args for spawn-stub.mjs compatibility.
+ * Build the spawn manifest. output_file must be in dispatch.args for spawn-stub.mjs compatibility.
  */
 export function buildManifest(task, runDir, issueKey) {
   return {
@@ -145,18 +146,16 @@ export function buildManifest(task, runDir, issueKey) {
     source_kind: 'single-defects-analysis-plan',
     count: 1,
     requests: [
-      {
-        openclaw: {
-          agentName: 'testing-plan-generator',
-          args: {
-            label: issueKey,
-            task,
-            output_file: join(runDir, 'drafts', `${issueKey}_TESTING_PLAN_DRAFT.md`),
-            mode: 'run',
-            runtime: 'subagent',
-          },
+      buildDispatchRequest({
+        agentName: 'testing-plan-generator',
+        args: {
+          label: issueKey,
+          task,
+          output_file: join(runDir, 'drafts', `${issueKey}_TESTING_PLAN_DRAFT.md`),
+          mode: 'run',
+          runtime: 'subagent',
         },
-      },
+      }),
     ],
   }
 }

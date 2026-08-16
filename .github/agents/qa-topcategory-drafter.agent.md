@@ -1,7 +1,7 @@
 ---
 name: qa-topcategory-drafter
 description: Canonical top-layer grouper for qa-plan-orchestrator phase 4b — regroups the phase-4a subcategory draft under the canonical top-level layers without losing or inventing coverage.
-model: opus
+model: sonnet
 tools:
   - Read
   - Bash

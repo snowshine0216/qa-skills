@@ -1,4 +1,5 @@
 import { sanitizeJobRunKey } from '../../../lib/jenkins-auth.mjs'
+import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
 
 // Pure: strip control characters from a URL to prevent prompt injection
 function sanitizeBuildUrl(url) {
@@ -6,7 +7,7 @@ function sanitizeBuildUrl(url) {
   return url.replace(/[\r\n\t\x00-\x1f]/g, '').trim()
 }
 
-// Pure: build an openclaw manifest entry for a single job
+// Pure: build a dispatch manifest entry for a single job
 function buildManifestEntry(job) {
   const { jobName, buildUrl, buildNumber, status } = job
   const safeUrl = sanitizeBuildUrl(buildUrl)
@@ -26,18 +27,16 @@ function buildManifestEntry(job) {
       ? baseTask + '\n\nNote: build may still be in progress — analyze what\'s available so far'
       : baseTask
 
-  return {
-    openclaw: {
-      agentName: 'ci-batch-report-analyzer',
-      args: {
-        task,
-        label: jobName,
-        mode: 'run',
-        runtime: 'subagent',
-        output_file: `output/analyze-job-report/${sanitizeJobRunKey(jobName, buildNumber)}/final-failures.json`,
-      },
+  return buildDispatchRequest({
+    agentName: 'ci-batch-report-analyzer',
+    args: {
+      task,
+      label: jobName,
+      mode: 'run',
+      runtime: 'subagent',
+      output_file: `output/analyze-job-report/${sanitizeJobRunKey(jobName, buildNumber)}/final-failures.json`,
     },
-  }
+  })
 }
 
 // Pure: build the full spawn manifest from job results

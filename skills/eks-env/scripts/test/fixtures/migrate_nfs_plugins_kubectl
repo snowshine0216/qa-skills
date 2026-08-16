@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+case "$*" in
+  *"get mstrenvironment"*"controllerState"*) echo "RUNNING"; exit 0 ;;
+  *"get mstrenvironment"*"environmentStatus"*) echo "RUNNING"; exit 0 ;;
+  *"get mstrenvironment"*"-o jsonpath={.items[*].metadata.name}"*)
+    echo "env-h3j8i7mvvjo85j7g"; exit 0 ;;
+  *"get mstrenvironment"*"-o json"*)
+    printf '%s\n' '{"apiVersion":"cloud.microstrategy.com/v1","kind":"MstrEnvironment","metadata":{"name":"env-h3j8i7mvvjo85j7g","namespace":"env-h3j8i7mvvjo85j7g"},"spec":{"microstrategyVersion":"26.07","dnsEntry":"mci-pq2sm-dev.example","persistentVolumeClaimSpecOverrides":{"storageClassName":"nfs-client-provisioner-storage-class","resources":{"requests":{"storage":100}}}},"status":{"environmentStatus":"RUNNING"}}'
+    exit 0 ;;
+  *"get mstrenvironment"*"dnsEntry"*) echo "mci-pq2sm-dev.example"; exit 0 ;;
+  *"get pvc -o name"*) printf '%s\n' persistentvolumeclaim/mstr-env-test-persistent-storage persistentvolumeclaim/mstr-env-test-worker-node-persistent-storage; exit 0 ;;
+  *"get pvc"*"storageClassName"*) echo "nfs-client-provisioner-storage-class"; exit 0 ;;
+  *"get pvc"*"volumeName"*) echo "pvc-testvol-0001"; exit 0 ;;
+  *"get svc"*"ingressgateway"*) echo "10.16.34.25"; exit 0 ;;
+  *"get pods -o name"*)
+    printf '%s\n' pod/mstr-env-test-iserver-0 pod/mstr-env-test-library-58b54cb6bc-smtm6 pod/mstr-env-test-biweb-86b8c5dd47-5nm88
+    [[ "${STUB_NO_MOBILE:-}" == "1" ]] || echo "pod/mstr-env-test-mobile-58b54cb6bc-mobile"
+    exit 0 ;;
+  *"containers[0].name"*) echo "ctr"; exit 0 ;;
+  *"find . -print0"*)
+    echo "DIR ."
+    if [[ "${STUB_EMPTY_PLUGINS:-}" != "1" ]]; then
+      printf '%s\n' "DIR ./Sankey" "DIR ./Sankey/empty-child" "LINK ./Sankey/current.js -> plugin.js" "FILE 3e0d9d0c0c97d326d7ba50d4a5c8bf6d9ca3a66e56236f2e29e0d7552c8fcb2b ./Sankey/plugin.js"
+    fi
+    exit 0 ;;
+  *"tar czf -"*"WEB-INF/xml mobile"*)
+    archive_dir=$(mktemp -d); mkdir -p "$archive_dir/mobile"
+    printf '<root><cnfs/></root>\n' > "$archive_dir/mobile/mobileConfig.xml"
+    tar czf - -C "$archive_dir" mobile; rm -rf "$archive_dir"; exit 0 ;;
+  *"tar "*)
+    if [[ "${STUB_HANG_EXEC:-}" == "plugins-tar" ]]; then
+      echo $$ >> "${STUB_HANG_PIDS:-/dev/null}"; exec sleep 60
+    fi
+    archive_dir=$(mktemp -d)
+    if [[ "${STUB_EMPTY_PLUGINS:-}" != "1" ]]; then
+      mkdir -p "$archive_dir/plugins/Sankey/empty-child"
+      printf 'custom plugin payload\n' > "$archive_dir/plugins/Sankey/plugin.js"
+      ln -s plugin.js "$archive_dir/plugins/Sankey/current.js"
+    else
+      mkdir -p "$archive_dir/plugins"
+    fi
+    tar czf - -C "$archive_dir" plugins; rm -rf "$archive_dir"; exit 0 ;;
+  *"pgrep -x MSTRSvr"*) echo "/opt/mstr/ContainerState/iServer/odbc.ini"; exit 0 ;;
+  *"exec"*"odbc.ini"*) echo "[ODBC]"; exit 0 ;;
+  *"exec"*"configOverride.properties"*) echo "iserver.default.hostname=x"; exit 0 ;;
+  *"get secret"*) echo "apiVersion: v1"; exit 0 ;;
+  *"get mstrenvironmentrecord"*) exit 1 ;;
+  *) exit 0 ;;
+esac

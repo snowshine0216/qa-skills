@@ -2,6 +2,7 @@ import { loud } from '../core/api.mjs'
 import { $, clear, dot, el, tag } from '../core/dom.mjs'
 import { bytes, num, stamp } from '../core/format.mjs'
 import { statusTone } from '../core/status.mjs'
+import { trialBadges, trialCoordinate } from './run-banners.mjs'
 import { annotationTag } from './annotations-digest.mjs'
 
 export function admissionCell(ctx, run) {
@@ -17,7 +18,10 @@ const timelineRow = (ctx, run, onOpen) => el(ctx, 'tr', {
 }, [
   el(ctx, 'td', {}, [dot(ctx, run.gate_verdict === 'fail' || run.status === 'unknown' ? 'bad' : run.status === 'abandoned' ? 'warn' : 'ok')]),
   el(ctx, 'td', {}, [el(ctx, 'span', { cls: 'skill-badge', text: run.skill })]),
-  el(ctx, 'td', { cls: 'key nowrap' }, [run.run_id, annotationTag(ctx, run.annotations)]),
+  el(ctx, 'td', { cls: 'key' }, [
+    el(ctx, 'div', { cls: 'run-key-line' }, [run.run_id, annotationTag(ctx, run.annotations)]),
+    trialCoordinate(run) ? el(ctx, 'div', { cls: 'trial-coordinate' }, [trialCoordinate(run), ...trialBadges(ctx, run).slice(0, 2)]) : null,
+  ]),
   el(ctx, 'td', { cls: 'muted nowrap', text: stamp(ctx, run.started_at) }),
   el(ctx, 'td', { cls: 'muted nowrap', text: stamp(ctx, run.finalized_at) }),
   el(ctx, 'td', {}, [tag(ctx, run.status, statusTone(ctx, run.status))]),

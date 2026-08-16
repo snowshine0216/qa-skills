@@ -1,3 +1,5 @@
+import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
+
 // Pure: build the vision prompt for comparing two screenshots
 export function buildVisionPrompt(context = {}) {
   return `You are a QA image comparison analyst. Compare these two screenshots:
@@ -43,19 +45,17 @@ export function parseClassification(response, context = {}) {
   }
 }
 
-// Pure: build openclaw manifest request for an image pair
+// Pure: build dispatch manifest request for an image pair
 export function buildImagePairRequest(baselinePath, actualPath, context, outputFile) {
   const prompt = buildVisionPrompt(context)
   const task = `${prompt}\n\nBaseline image path: ${baselinePath}\nActual image path: ${actualPath}`
-  return {
-    openclaw: {
-      agentName: 'image-comparison-reviewer',
-      args: {
-        label: context.testName ?? 'image-pair',
-        task,
-        output_file: outputFile,
-        output_format: 'json',
-      },
+  return buildDispatchRequest({
+    agentName: 'image-comparison-reviewer',
+    args: {
+      label: context.testName ?? 'image-pair',
+      task,
+      output_file: outputFile,
+      output_format: 'json',
     },
-  }
+  })
 }

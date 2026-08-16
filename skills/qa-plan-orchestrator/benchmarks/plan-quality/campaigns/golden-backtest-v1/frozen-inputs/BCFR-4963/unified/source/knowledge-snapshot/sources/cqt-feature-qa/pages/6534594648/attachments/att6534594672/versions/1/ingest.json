@@ -1,0 +1,19 @@
+{
+  "artifact_id": "cqt-feature-qa:attachment:att6534594672@v1",
+  "attachment_id": "att6534594672",
+  "attachment_version": 1,
+  "failure_code": null,
+  "hashes": {
+    "derived_sha256": "ea9062b5c57c07d99316309f2269b7c67c9329da72b7c57c11ee8f5700ae69fc",
+    "source_sha256": "636066ba92864d4021e86c8ea4bd2b36c606b1e38b9004dc1fff04b0e95a1d1d"
+  },
+  "kind": "xmind",
+  "output_path": "pages/6534594648/attachments/att6534594672/versions/1/derived/xmindmark.md",
+  "page_id": "6534594648",
+  "parser": "markxmind",
+  "reason": "converted with markxmind",
+  "release_gate_impact": false,
+  "schema_version": 1,
+  "status": "converted",
+  "title": "BCED-4061 MSTR File.xmind"
+}

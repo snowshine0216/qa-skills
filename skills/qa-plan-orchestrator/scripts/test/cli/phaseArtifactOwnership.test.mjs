@@ -142,4 +142,20 @@ describe('classifyQpoArtifact', () => {
     'does not classify unsafe or unknown path %s',
     (relPath) => expect(classifyQpoArtifact({ relPath })).toBeNull(),
   )
+
+  it.each([
+    ['context/wiki_article_BCIN-8194.md', expected('phase7')],
+    ['.staging/wiki/qa-plan-orchestrator/BCIN-8194/llm_compile_output.md', expected('phase7', 'diagnostic')],
+  ])('attributes wiki artifact %s to phase7', (relPath, shape) => {
+    expect(classifyQpoArtifact({ relPath })).toMatchObject(shape)
+  })
+
+  it.each([
+    ['context/recovery/pre-capability-adoption-spine/coverage_spine.json', expected('phase2_5', 'diagnostic')],
+    ['context/recovery/pre-capability-adoption-spine/coverage_spine.json.dispatch-receipt.json', expected('phase2_5', 'diagnostic')],
+    ['context/recovery/stale-capability-reference-Developer/capability_fetch_manifest_BCIN-9122.json', expected('phase2_5', 'supporting')],
+    ['context/recovery/stale-capability-reference-CILI-unquoted/capability_confl_select_BCIN-9122.txt', expected('phase2_5', 'supporting')],
+  ])('attributes recovery-family artifact %s to phase2_5', (relPath, shape) => {
+    expect(classifyQpoArtifact({ relPath })).toMatchObject(shape)
+  })
 })

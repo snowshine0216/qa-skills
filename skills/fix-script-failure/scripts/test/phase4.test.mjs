@@ -82,7 +82,7 @@ it('outputs SPAWN_MANIFEST for wdio-verify', async () => {
 
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   expect(manifest.requests).toHaveLength(1)
-  expect(manifest.requests[0].openclaw.agentName).toBe('wdio-verify')
+  expect(manifest.requests[0].dispatch.agentName).toBe('wdio-verify')
 
   await rm(runDir, { recursive: true, force: true })
 }, 65000)
@@ -122,7 +122,7 @@ it('pre-spawn SPAWN_MANIFEST prompt contains nvm, direct binary, and --tcList', 
   expect(manifestPath).toBeTruthy()
 
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  const prompt = manifest.requests[0].openclaw.args.task
+  const prompt = manifest.requests[0].dispatch.args.task
   expect(prompt).toContain('nvm')
   expect(prompt).toContain('./node_modules/.bin/wdio')
   expect(prompt).toContain('--tcList')
@@ -160,7 +160,7 @@ it('pre-spawn: bare SPEC_FILE gets specs/<specKind>/ prefix', async () => {
   const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
   expect(manifestPath).toBeTruthy()
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  const prompt = manifest.requests[0].openclaw.args.task
+  const prompt = manifest.requests[0].dispatch.args.task
   expect(prompt).toContain('--spec "specs/regression/reportEditor/properties.spec.js"')
   expect(prompt).not.toContain('--spec "specs/reportEditor/')
 
@@ -181,7 +181,7 @@ it('pre-spawn: SPEC_FILE with specKind prefix is not double-prefixed', async () 
   const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()
   expect(manifestPath).toBeTruthy()
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  const prompt = manifest.requests[0].openclaw.args.task
+  const prompt = manifest.requests[0].dispatch.args.task
   expect(prompt).toContain('--spec "specs/regression/login.spec.js"')
   expect(prompt).not.toContain('specs/regression/regression/')
 

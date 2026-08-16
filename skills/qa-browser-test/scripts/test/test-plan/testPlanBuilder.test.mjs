@@ -202,15 +202,15 @@ describe('testPlanBuilder', () => {
       expect(manifest.requests).toHaveLength(1)
 
       const req = manifest.requests[0]
-      expect(req.openclaw.args.label).toBe('test-plan-md')
-      expect(req.openclaw.agentName).toBe('qa-test-planner')
-      expect(req.openclaw.args.output_format).toBe('markdown')
+      expect(req.dispatch.args.label).toBe('test-plan-md')
+      expect(req.dispatch.agentName).toBe('qa-test-planner')
+      expect(req.dispatch.args.output_format).toBe('markdown')
     })
 
     it('sets output file path for test_progress.md', () => {
       const manifest = buildTestPlanManifest('/out/BCIN-1234', 'prompt')
-      expect(manifest.requests[0].openclaw.args.output_file).toContain('test_progress.md')
-      expect(manifest.requests[0].openclaw.args.output_file).not.toContain('test_progress.json')
+      expect(manifest.requests[0].dispatch.args.output_file).toContain('test_progress.md')
+      expect(manifest.requests[0].dispatch.args.output_file).not.toContain('test_progress.json')
     })
   })
 

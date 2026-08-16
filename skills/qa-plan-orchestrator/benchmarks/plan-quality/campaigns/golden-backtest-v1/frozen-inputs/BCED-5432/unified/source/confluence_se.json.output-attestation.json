@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "kind": "qpo-portable-publication-receipt",
+  "source_receipt_digest": "626e2e5cefd0c6876a585be91ec1d8e3104cb2f3fc3d2900172c7ebe5740902d",
+  "source_output_digest": "e99fe343898e464bc0a8c04dfe29a5d5dfe9dc285206cfae1f70df7913c2bd7b",
+  "projected_output": {
+    "path": "skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/frozen-inputs/BCED-5432/unified/source/confluence_se.json",
+    "sha256": "654c0c52be22b37da06173123f1a7c1c811731ef4381c51155df3e9e74d4ab40",
+    "byte_size": 778
+  },
+  "runtime_attestation": {
+    "issuer": "plan-quality-codex-parent",
+    "status": "completed",
+    "no_replace": true
+  }
+}

@@ -77,7 +77,7 @@ describe('recordManifestDispatch', () => {
     })
     expect(rows[0].output_path).toBe(join(runDir, '.staging', 'classifier-output.json'))
     const persisted = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    expect(persisted.requests[0].openclaw.args.dispatch_receipt_path)
+    expect(persisted.requests[0].dispatch.args.dispatch_receipt_path)
       .toBe(`${join(runDir, '.staging', 'classifier-output.json')}.dispatch-receipt.json`)
   })
 

@@ -19,7 +19,7 @@ const freshRoot = () => { const root = mkdtempSync(join(tmpdir(), 'feedback-requ
 const waitForFile = async path => {
   await expect.poll(() => {
     try { return readFileSync(path, 'utf8') } catch { return '' }
-  }).not.toBe('')
+  }, { timeout: NODE_TIMEOUT_MS }).not.toBe('')
 }
 const spawnNode = arguments_ => spawn(process.execPath, arguments_, {
   stdio: ['ignore', 'pipe', 'pipe'], timeout: NODE_TIMEOUT_MS, killSignal: 'SIGKILL',
@@ -191,6 +191,25 @@ describe('feedback request store', () => {
     expect(await journal.read()).toEqual([
       expect.objectContaining({ submission_status: 'draft', source_path: 'domain/draft.md' }),
     ])
+  })
+
+  it('keeps append-only feedback history readable after an idempotent replay', async () => {
+    const root = freshRoot()
+    const { feedbackRoot, journal, store } = createStore(root)
+    const request = payload()
+
+    const first = await store.submit(request, {
+      validateNew: async () => ({ submission_status: 'needs-review', source_path: 'staging/proposal.json' }),
+    })
+    const replay = await store.submit(request)
+
+    expect(replay).toMatchObject({ deduplicated: true, event: first.event, activity_event: first.activity_event })
+    expect(await readFeedback(feedbackRoot)).toEqual([expect.objectContaining({
+      event_id: first.event.event_id, note: request.note, submission_status: 'needs-review', source_path: 'staging/proposal.json',
+    })])
+    expect(await journal.read()).toEqual([expect.objectContaining({
+      event_id: first.activity_event.event_id, evidence_refs: [first.event.event_id], submission_status: 'needs-review', source_path: 'staging/proposal.json',
+    })])
   })
 
   it('reconciles a schema-v1 feedback claim created before event-time context existed', async () => {

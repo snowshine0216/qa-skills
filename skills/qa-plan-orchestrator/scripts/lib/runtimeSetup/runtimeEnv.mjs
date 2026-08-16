@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { resolveDefaultRunDir } from '../workflowState/runStateIO.mjs'
 import { normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
 import { evaluateRuntimeSetup } from '../context/contextRuntimeSetupContract.mjs'
-import { checkSourceFamily } from './sourceCommandRegistry.mjs'
+import { checkSourceFamily, SOURCE_COMMANDS } from './sourceCommandRegistry.mjs'
 import { buildRuntimeSetupMarkdown } from './runtimeSetupReport.mjs'
 import { findRepoRoot } from './repoRootDiscovery.mjs'
 
@@ -82,6 +82,34 @@ export async function buildRuntimeSetup(featureId, requestedSources, outputDir, 
 
   await writeRuntimeSetupArtifacts({ outputDir, featureId, output, requestedSources, setupEntries, options })
 
+  return output
+}
+
+// Frozen runs have already validated and materialized their source-family
+// records. Project those records into the ordinary runtime-setup contract; do
+// not execute command probes that would reach live services.
+export async function buildFrozenRuntimeSetup(featureId, requestedSources, outputDir, { runtime, classifications = [] } = {}) {
+  const setupEntries = requestedSources.map((sourceFamily, index) => {
+    const frozen = runtime?.families?.[sourceFamily]
+    const primary = classifications.includes(sourceFamily) ? ['primary', 'supporting'] : ['primary']
+    return {
+      source_family: sourceFamily,
+      approved_skill: SOURCE_COMMANDS[sourceFamily]?.approvedSkill || 'unknown',
+      availability_validation: frozen?.status === 'frozen' ? 'frozen evidence manifest' : 'missing frozen evidence',
+      auth_validation: frozen?.status === 'frozen' ? 'frozen evidence manifest' : 'missing frozen evidence',
+      status: frozen?.status === 'frozen' ? 'pass' : 'blocked',
+      route_approved: frozen?.status === 'frozen',
+      blockers: frozen?.status === 'frozen' ? '—' : 'FROZEN_EVIDENCE_GAP',
+      reference_classifications: index === 0 ? primary : primary,
+    }
+  })
+  const evaluation = evaluateRuntimeSetup({ requestedSourceFamilies: requestedSources, setupEntries })
+  const output = {
+    ok: evaluation.ok, feature_id: featureId, setup_entries: setupEntries,
+    has_supporting_artifacts: evaluation.hasSupportingArtifacts, warnings: [], failures: evaluation.failures,
+  }
+  await mkdir(outputDir, { recursive: true })
+  await writeRuntimeSetupArtifacts({ outputDir, featureId, output, requestedSources, setupEntries, options: {} })
   return output
 }
 

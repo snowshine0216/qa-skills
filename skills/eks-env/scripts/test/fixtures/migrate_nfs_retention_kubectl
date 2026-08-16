@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+set -uo pipefail
+source "$(dirname "$0")/migrate_nfs_retention_helpers.sh"
+printf '%s\n' "$*" >> "$KLOG"
+case "$*" in
+  *"get mstrenvironment"*"jsonpath={.items[*].metadata.name}"*)
+    echo "$CR"; exit 0 ;;
+  *"get mstrenvironment"*"dnsEntry"*)
+    echo "mci-pq2sm-dev.example"; exit 0 ;;
+  *"get mstrenvironment"*"environmentStatus"*)
+    [[ -e "$STATE/recreated" ]] && echo "RUNNING"
+    exit 0 ;;
+  *"get mstrenvironment"*"controllerState"*)
+    [[ "$MODE" == "controller-not-running" ]] && echo "OUTAGE" || echo "RUNNING"
+    exit 0 ;;
+  *"get mstrenvironment"*"--ignore-not-found"*"-o name"*)
+    if [[ "$MODE" == "cr-still-present" || ! -e "$STATE/cr-deleted" ]]; then
+      echo "mstrenvironment.cloud.microstrategy.com/$CR"
+    fi
+    exit 0 ;;
+  *"get mstrenvironment"*" -o json"|*"get mstrenvironment"*" -o json "*)
+    [[ -e "$STATE/cr-deleted" && ! -e "$STATE/recreated" ]] && exit 1
+    version=26.07
+    count=$(cat "$STATE/source-cr-read-count" 2>/dev/null || echo 0); echo $((count + 1)) > "$STATE/source-cr-read-count"
+    [[ "$MODE" == "source-cr-drift" && "$count" -ge 1 ]] && version=26.08
+    cat <<JSON
+{"apiVersion":"cloud.microstrategy.com/v1","kind":"MstrEnvironment",
+"metadata":{"name":"$CR","namespace":"$NS"},
+"spec":{"microstrategyVersion":"$version","dnsEntry":"mci-pq2sm-dev.example",
+"imagePullSecrets":["image-pull-secret",{"name":"rendered-secret"}],
+"persistentVolumeClaimSpecOverrides":{"storageClassName":"nfs-client-provisioner-storage-class",
+"resources":{"requests":{"storage":100}}}}}
+JSON
+    exit 0 ;;
+  *"get mstrenvironment"*)
+    [[ -e "$STATE/cr-deleted" && ! -e "$STATE/recreated" ]] && exit 1
+    exit 0 ;;
+  *"delete mstrenvironment "*)
+    touch "$STATE/cr-deleted"
+    [[ "$MODE" == "delete-cr-fail" ]] && exit 1
+    exit 0 ;;
+  *"delete pvc "*)
+    [[ "$MODE" == "pvc-still-present" ]] || touch "$STATE/pvc-deleted"
+    [[ "$MODE" == "delete-pvc-fail" ]] && exit 1
+    exit 0 ;;
+  *"get mstrenvironmentrecord"*"--ignore-not-found"*"-o name"*) exit 0 ;;
+  *"get mstrenvironmentrecord"*) exit 1 ;;
+  *"apply -f "*) touch "$STATE/recreated"; exit 0 ;;
+  *"get pvc -o name"*)
+    echo "persistentvolumeclaim/mstr-env-test-persistent-storage"; exit 0 ;;
+  *"get pvc"*"--ignore-not-found"*"-o name"*)
+    if [[ -e "$STATE/recreated" ]]; then
+      [[ "$MODE" == "replacement-pvc-missing" ]] || echo "persistentvolumeclaim/mstr-env-test-persistent-storage"
+    elif [[ ! -e "$STATE/pvc-deleted" ]]; then
+      echo "persistentvolumeclaim/mstr-env-test-persistent-storage"
+    fi
+    exit 0 ;;
+  *"get pvc"*"storageClassName"*)
+    [[ "$MODE" == "replacement-pvc-missing" && -e "$STATE/recreated" ]] && exit 1
+    if [[ -e "$STATE/recreated" && "$MODE" != "replacement-wrong-sc" ]]; then
+      echo "$TO_SC"
+    else
+      echo "nfs-client-provisioner-storage-class"
+    fi
+    exit 0 ;;
+  *"get pvc"*"volumeName"*) echo "pvc-testvol-0001"; exit 0 ;;
+  *"patch pv "*) [[ "$MODE" == "retain-patch-fail" ]] && exit 1; exit 0 ;;
+  *"get pv "*) exit 0 ;;
+  *"get svc"*"ingressgateway"*)
+    [[ -e "$STATE/recreated" ]] && echo "10.16.34.26" || echo "10.16.34.25"
+    exit 0 ;;
+  *"get pods -o name"*|*"get pods "*"-o name"*)
+    echo "pod/mstr-env-test-iserver-0"
+    echo "pod/mstr-env-test-library-58b54cb6bc-smtm6"
+    echo "pod/mstr-env-test-mobile-58b54cb6bc-mobile"
+    [[ "$MODE" == "missing-biweb" ]] || echo "pod/mstr-env-test-biweb-86b8c5dd47-5nm88"
+    exit 0 ;;
+  *"containers[0].name"*) echo "ctr"; exit 0 ;;
+  *"ls -A"*"plugins"*)
+    [[ "$*" == *"/data/plugins"* ]] && { echo "library"; exit 0; }
+    [[ "$*" == *"-library-"* ]] && echo "LibraryCustom" || echo "BiwebCustom"
+    exit 0 ;;
+  *"tar czf -"*"plugins"*)
+    [[ "$MODE" == "capture-fail" ]] && exit 1
+    if [[ "$*" == *"-C /data plugins"* ]]; then
+      for plugin in library web mobile; do
+        mkdir -p "$STATE/source-canonical/plugins/$plugin"
+        printf '%s\n' "$plugin" > "$STATE/source-canonical/plugins/$plugin/marker"
+      done
+      tar czf - -C "$STATE/source-canonical" plugins
+      exit 0
+    fi
+    tier="biweb"
+    [[ "$*" == *"-library-"* ]] && tier="library"
+    [[ "$*" == *"-mobile-"* ]] && tier="mobile"
+    custom="BiwebCustom"
+    [[ "$tier" == "library" ]] && custom="LibraryCustom"
+    [[ "$tier" == "mobile" ]] && custom="MobileCustom"
+    mkdir -p "$STATE/source-$tier/plugins/$custom"
+    printf '%s\n' "$tier" > "$STATE/source-$tier/plugins/$custom/marker"
+    tar czf - -C "$STATE/source-$tier" plugins
+    exit 0 ;;
+  *"tar czf -"*"WEB-INF/xml mobile"*)
+    root="$STATE/mobile-target"
+    if [[ ! -e "$STATE/recreated" ]]; then
+      root="$STATE/mobile-source"
+      mkdir -p "$root/mobile"
+      printf '<config>legacy</config>\n' > "$root/mobile/mobileConfig-legacy.xml"
+      printf '<root><cnfs><cnf cid="legacy"/></cnfs></root>\n' > "$root/mobile/mobileConfig.xml"
+    else
+      mkdir -p "$root/mobile"
+      [[ -f "$root/mobile/mobileConfig-fresh.xml" ]] || printf '<config>fresh</config>\n' > "$root/mobile/mobileConfig-fresh.xml"
+      [[ -f "$root/mobile/mobileConfig.xml" ]] || printf '<root><cnfs><cnf cid="fresh"/></cnfs></root>\n' > "$root/mobile/mobileConfig.xml"
+      if [[ "$MODE" == "mobile-config-final-drift" ]] && [[ "$(cat "$STATE/mobile-restart-count" 2>/dev/null || echo 0)" -ge 2 ]]; then
+        rm -f "$root/mobile/mobileConfig-legacy.xml"
+        sed -i.bak 's#<cnf cid="legacy"/>##' "$root/mobile/mobileConfig.xml"; rm -f "$root/mobile/mobileConfig.xml.bak"
+      fi
+    fi
+    tar czf - -C "$root" mobile
+    exit 0 ;;
+  *".nfs-migrate-txn/archive.tgz"*) cat >/dev/null; exit 0 ;;
+  *'tar xzf "$archive"'*) exit 0 ;;
+  *'find "$staged"'*) fixture_apply_plugins "$*"; exit 0 ;;
+  *"find . -print0"*)
+    label=$(fixture_plugin_label "$*")
+    if [[ ! -e "$STATE/recreated" && "$MODE" == "source-plugin-drift" ]]; then
+      printf 'DIR .\nDIR ./nested\nFILE changed-before-delete ./nested/custom.js\n'
+    elif [[ -e "$STATE/recreated" && "$*" != *".nfs-migrate-txn/stage/plugins"* \
+      && ( "$MODE" == "nested-plugin-mismatch" || "$MODE" == "plugin-verify-fail" ) ]]; then
+      printf 'DIR .\nDIR ./nested\nFILE changed-hash ./nested/custom.js\nFILE extra-hash ./nested/stale.js\n'
+    else
+      fixture_emit_plugin_manifest "$label"
+    fi
+    exit 0 ;;
+  *"test -d "*"/plugins/"*|*"test -d /data/plugins/"*)
+    [[ "$MODE" == "plugin-verify-fail" ]] && exit 1
+    exit 0 ;;
+  *"pgrep -x MSTRSvr"*)
+    [[ -e "$STATE/recreated" ]] && echo "/opt/mstr/ContainerState/iServer/new-odbc.ini" || echo "/opt/mstr/ContainerState/iServer/source-odbc.ini"
+    exit 0 ;;
+  *"cat /opt/mstr/ContainerState/iServer/source-odbc.ini"*)
+    printf '[warehouse]\nDriver=MySQL\nServer=source\n'; exit 0 ;;
+  *"cat > "*"/WEB-INF/xml/mobile/"*)
+    file=""; for arg in "$@"; do [[ "$arg" == *"/WEB-INF/xml/mobile/"* ]] && file="$arg"; done
+    name="${file##*/}"
+    mkdir -p "$STATE/mobile-target/mobile"
+    cat > "$STATE/mobile-target/mobile/$name"; exit 0 ;;
+  *"cat > "*"configOverride.properties"*)
+    [[ "$MODE" == "library-config-race" ]] && exit 42
+    cat > "$STATE/new-configOverride.properties"; exit 0 ;;
+  *"cat > "*) cat > "$STATE/new-odbc.ini"; exit 0 ;;
+  *"cat /opt/mstr/ContainerState/iServer/new-odbc.ini"*)
+    [[ "$MODE" == "odbc-verify-fail" ]] && printf '[warehouse]\nDriver=wrong\n' || cat "$STATE/new-odbc.ini"
+    exit 0 ;;
+  *"rollout restart deployment/mstr-env-test-library"*)
+    count=$(cat "$STATE/library-restart-count" 2>/dev/null || echo 0); echo $((count + 1)) > "$STATE/library-restart-count"; exit 0 ;;
+  *"rollout restart deployment/mstr-env-test-mobile"*)
+    count=$(cat "$STATE/mobile-restart-count" 2>/dev/null || echo 0); echo $((count + 1)) > "$STATE/mobile-restart-count"; exit 0 ;;
+  *"configOverride.properties"*)
+    if [[ -e "$STATE/recreated" ]]; then
+      [[ -f "$STATE/new-configOverride.properties" ]] || printf 'iserver.default.hostname=target\nfeature.flag=false\nidentityToken.secretKey=fresh\ntarget.only=keep\n' > "$STATE/new-configOverride.properties"
+      if [[ "$MODE" == "runtime-secret-change" ]] && [[ "$(cat "$STATE/library-restart-count" 2>/dev/null || echo 0)" -ge 1 ]]; then
+        sed 's#^identityToken.secretKey=.*#identityToken.secretKey=regenerated#' "$STATE/new-configOverride.properties"
+      elif [[ "$MODE" == "custom-config-drift" ]] && [[ "$(cat "$STATE/library-restart-count" 2>/dev/null || echo 0)" -ge 2 ]]; then
+        sed 's#^feature.flag=.*#feature.flag=false#' "$STATE/new-configOverride.properties"
+      else
+        cat "$STATE/new-configOverride.properties"
+      fi
+    else
+      count=$(cat "$STATE/source-config-read-count" 2>/dev/null || echo 0); echo $((count + 1)) > "$STATE/source-config-read-count"
+      if [[ "$MODE" == "source-config-drift" && "$count" -ge 1 ]]; then
+        printf 'iserver.default.hostname=changed\nfeature.flag=true\nidentityToken.secretKey=original\n'
+      else
+        printf 'iserver.default.hostname=source\nfeature.flag=true\nidentityToken.secretKey=original\n'
+      fi
+    fi
+    exit 0 ;;
+  *"test -f /opt/mstr/ContainerState/mysql/mysqlODBC/lib/libmyodbc8w.so"*)
+    [[ "$MODE" == "driver-check-error" ]] && exit 2
+    [[ "$MODE" == "no-mysql-driver" ]] && exit 1
+    exit 0 ;;
+  *"test ! -e /opt/mstr/ContainerState/mysql/mysqlODBC/lib/libmyodbc8w.so"*)
+    [[ "$MODE" == "driver-check-error" ]] && exit 2
+    exit 0 ;;
+  *"odbcinst.ini"*) exit 0 ;;
+  *"get secret rendered-secret"*)
+    [[ "$MODE" == "missing-required-secret" ]] && exit 1
+    echo "apiVersion: v1"; exit 0 ;;
+  *"get secret"*) echo "apiVersion: v1"; exit 0 ;;
+  *) exit 0 ;;
+esac

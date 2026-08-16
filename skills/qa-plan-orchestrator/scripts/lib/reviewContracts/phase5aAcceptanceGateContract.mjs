@@ -12,14 +12,14 @@ import { parseCoveragePreservationRows } from '../coveragePreservation/coverageP
 import { getAdvisorySection, parseAdvisoryFindings, extractResolvedAdvisoryIds } from '../qaPlanGrammar/advisoryStatusGrammar.mjs';
 
 export function parseRoundFromDraftPath(path) {
-  const match = String(path || '').match(/_r(\d+)\.md$/);
+  const match = String(path || '').match(/_r(\d+)(?:_repair_a\d+)?\.md$/);
   return match ? Number(match[1]) : 0;
 }
 
 // NOTE: validateRoundProgression depends on syncTaskDraftState having run first.
 // After the Gap #3 fix, task[phaseId + '_round'] is the orchestrator-owned value
 // during rerun (syncTaskDraftState preserves it instead of inflating from filesystem).
-export function validateRoundProgression({ task = {}, phaseId, producedDraftPath, expectedDraftPath = '' }) {
+export function validateRoundProgression({ task = {}, phaseId, producedDraftPath, expectedDraftPath = '', allowCurrentRoundReplay = false }) {
   const failures = [];
   const priorRound = Number(task?.[`${phaseId}_round`] || 0);
   const producedRound = parseRoundFromDraftPath(producedDraftPath);
@@ -45,7 +45,8 @@ export function validateRoundProgression({ task = {}, phaseId, producedDraftPath
   if (expectedRound > 0 && producedRound !== expectedRound) {
     failures.push(`${phaseId} produced r${producedRound} but the manifest requested r${expectedRound}`);
   }
-  if (rerunRequested && priorRound > 0 && producedRound <= priorRound) {
+  if (rerunRequested && priorRound > 0 && producedRound <= priorRound &&
+      !(allowCurrentRoundReplay && producedRound === priorRound)) {
     failures.push(`${phaseId} rerun reused r${producedRound} instead of advancing beyond r${priorRound}`);
   } else if (rerunRequested && producedRound < 2) {
     failures.push(`${phaseId} rerun reused r${producedRound} instead of advancing beyond r1`);
@@ -84,6 +85,11 @@ function collectAcceptGateBlockingFailures(verdict, { unresolvedCoverageRows, ro
   if (verdict === 'accept' && Array.isArray(options.unmappedAcIds) && options.unmappedAcIds.length > 0) {
     failures.push(
       `Phase 5a cannot return accept while acceptance criteria remain unmapped: ${options.unmappedAcIds.join(', ')}`
+    );
+  }
+  if (verdict === 'accept' && Array.isArray(options.foundationalReadinessFailures) && options.foundationalReadinessFailures.length > 0) {
+    failures.push(
+      `Phase 5a cannot return accept until foundational readiness passes: ${options.foundationalReadinessFailures.join('; ')}`
     );
   }
   return failures;

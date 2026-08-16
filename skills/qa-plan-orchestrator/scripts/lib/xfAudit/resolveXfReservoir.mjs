@@ -9,14 +9,16 @@ import { writeJsonAtomic, writeFileAtomic } from '../../../../../lib/json-io.mjs
 import { recordNonLlmUsage } from '../../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { projectXfReservoirArticles } from '../../../../strategy-knowledge/scripts/lib/xf-reservoir/xfReservoirProjection.mjs'
 import { partitionReservoirProjection } from './reservoirPartition.mjs'
-import { isReservoirOptional } from './xfAuditEnv.mjs'
-import { categorizeReservoirFailure } from './xfReservoirCategorize.mjs'
 import { applyXfAudit, summarizeAudit } from './xfAuditTransformer.mjs'
 import { emitInvariantsJson } from './xfInvariants.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import { applyBacktestArticleFilter } from './backtestReservoirFilter.mjs'
 import { buildReservoirRetrievalContext, excludeSameFeatureLineage } from './reservoirGovernance.mjs'
+import { readFile } from 'node:fs/promises'
+import { readFrozenRuntime } from '../frozenEvidence/runtime.mjs'
+import { requireFrozenFamily } from '../frozenEvidence/phaseAdapters.mjs'
+import { safeReservoirRetrieve } from './xfReservoirRetrieval.mjs'
 
 /**
  * Retrieves + projects + partitions the XF reservoir for this feature.
@@ -29,10 +31,12 @@ import { buildReservoirRetrievalContext, excludeSameFeatureLineage } from './res
  * `log` defaults to console.log — injectable for tests, identical to
  * production when omitted.
  */
-export async function resolveProjectedReservoir({ featureContextBundle, featureId, runDir, draftMarkdown, state, startedAt, PHASE_GATE, log = console.log }) {
+export async function resolveProjectedReservoir({ featureContextBundle, featureId, runDir, draftMarkdown, state, startedAt, PHASE_GATE, log = console.log, frozenProvider = null, readRuntime = readFrozenRuntime, liveRetrieval = null }) {
   // Reservoir retrieval — programmatic facade.
-  const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
-  const retrieved = await safeReservoirRetrieve(loadRelevantKnowledge, buildReservoirRetrievalContext({ featureContextBundle, featureId, state }))
+  const runtime = await readRuntime({ runDir })
+  const retrieved = runtime
+    ? await resolveFrozenReservoir({ frozenProvider, runDir, runtime, featureId })
+    : await resolveLiveReservoir({ liveRetrieval, featureContextBundle, featureId, state })
 
   // Backtest lane (insertion point 3): qa-plan-gap-miner mines XF articles from
   // a feature's QA plan AND its defect report, so an exclusion applied at phase
@@ -76,6 +80,30 @@ export async function resolveProjectedReservoir({ featureContextBundle, featureI
   return { handled: false, projectedReservoir: partitioned.entries }
 }
 
+async function resolveLiveReservoir({ liveRetrieval, featureContextBundle, featureId, state }) {
+  const { loadRelevantKnowledge } = await import('../../../../../lib/wiki-retrieval.mjs')
+  return safeReservoirRetrieve(liveRetrieval || loadRelevantKnowledge, buildReservoirRetrievalContext({ featureContextBundle, featureId, state }))
+}
+
+async function resolveFrozenReservoir({ frozenProvider, runDir, runtime, featureId }) {
+  if (frozenProvider) {
+    const selected = await frozenProvider({ runDir, runtime, featureId })
+    if (!isFrozenReservoirSelection(selected)) throw new Error('FROZEN_EVIDENCE_GAP: xf_knowledge has no valid frozen selection')
+    return selected
+  }
+  const inventory = requireFrozenFamily({ runDir, runtime, family: 'xf_knowledge' })
+  const selectionPaths = inventory.targetPaths.filter((path) => path.endsWith('.json'))
+  if (selectionPaths.length === 0) throw new Error('FROZEN_EVIDENCE_GAP: xf_knowledge selection record is missing')
+  const candidates = await Promise.all(selectionPaths.map(async (path) => JSON.parse(await readFile(path, 'utf8'))))
+  const parsed = candidates.find(isFrozenReservoirSelection)
+  if (!isFrozenReservoirSelection(parsed)) throw new Error('FROZEN_EVIDENCE_GAP: xf_knowledge selection record has no articles')
+  return { ...parsed, status: parsed.status || 'ok' }
+}
+
+function isFrozenReservoirSelection(selection) {
+  return Boolean(selection) && !Array.isArray(selection) && Array.isArray(selection.articles)
+}
+
 // xf_audit.json schema delta for item 003 (ADR-0006 — schema_version stays at 1):
 //   reservoir_status: 'ok' | 'empty' | 'failed'   — ALWAYS present
 //   reservoir_failure?: {                         — only when status === 'failed'
@@ -116,82 +144,4 @@ async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, PHA
   await saveState(state)
   await recordNonLlmUsage('phase4_5', 1, runDir)
   log('PHASE_4_5_COMPLETE')
-}
-
-// `safeReservoirRetrieve` wraps `loadRelevantKnowledge` (programmatic facade for
-// `lib/wiki-retrieval.mjs`) and translates BOTH thrown errors AND the facade's
-// `status: 'unavailable'` return into a categorized `status: 'failed'` shape.
-//
-// In-memory return shape (item 003 / RD-16):
-//   { articles, rejectedArticles, warnings, status: 'ok' | 'degraded' | 'empty' | 'failed',
-//     failure?: { category, message, source: 'retrieve_threw' | 'retrieval_returned_unavailable' } }
-//
-// `'unavailable'` is no longer a valid return value of THIS function; the value is
-// lifted to `'failed'` at this boundary. The facade's `status: 'unavailable'` stays
-// as a separate in-memory contract (AC-X-3 — `lib/wiki-retrieval.mjs` is untouched).
-//
-// When `FQPO_XF_RESERVOIR_OPTIONAL=1`, the function suppresses the stderr warning
-// and returns `status: 'empty'` (no `failure` key) — operators see pre-fix
-// silent-degrade behavior.
-async function safeReservoirRetrieve(loadRelevantKnowledge, { featureKeywordBag, featureId, asOf, sourceSnapshotId, knowledgeSnapshotId, excludeFeatureKeys }) {
-  const optional = isReservoirOptional(process.env)
-  try {
-    const result = await loadRelevantKnowledge({
-      queryTexts: [],
-      type: 'cross_functional',
-      keywords: new Set(featureKeywordBag),
-      minOverlap: 2,
-      includeUniversal: true,
-      includeDeprecated: false,
-      productionOnly: true,
-      featureId,
-      asOf,
-      sourceSnapshotId,
-      knowledgeSnapshotId,
-      excludeFeatureKeys,
-      limit: 100,
-    })
-    if (result && result.status === 'unavailable') {
-      const message = (result.warnings && result.warnings[0]) || 'knowledge dir unavailable'
-      return buildFailureResult({
-        category: 'MISSING',
-        message,
-        source: 'retrieval_returned_unavailable',
-        warnings: result.warnings || [],
-        optional,
-      })
-    }
-    return result
-  } catch (err) {
-    const categorized = categorizeReservoirFailure(err)
-    if (!optional) {
-      process.stderr.write(`[phase4.5] reservoir retrieval failed (category=${categorized.category}): ${categorized.message}\n`)
-      if (process.env.DEBUG && err && err.stack) {
-        process.stderr.write(`[phase4.5] stack: ${err.stack}\n`)
-      }
-    }
-    return buildFailureResult({
-      category: categorized.category,
-      message: categorized.message,
-      source: 'retrieve_threw',
-      warnings: [`retrieval threw (${categorized.category}): ${categorized.message}`],
-      optional,
-    })
-  }
-}
-
-// Pure builder for the failure-shaped result. Returns a fresh object on every call.
-// When `optional` is true, downgrades to `status: 'empty'` and drops the failure
-// metadata — the env-var contract per AC-SRR-5.
-function buildFailureResult({ category, message, source, warnings, optional }) {
-  if (optional) {
-    return { articles: [], rejectedArticles: [], warnings, status: 'empty' }
-  }
-  return {
-    articles: [],
-    rejectedArticles: [],
-    warnings,
-    status: 'failed',
-    failure: { category, message, source },
-  }
 }

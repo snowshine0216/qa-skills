@@ -2,7 +2,7 @@
 // postValidatePhase5a/5b/6, extracted out of runPhase.mjs (batch-8, postValidate
 // domain seam).
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { validateAuditSidecar } from '../coveragePreservation/coveragePreservationAudit.mjs'
 
@@ -23,8 +23,9 @@ import { validateAuditSidecar } from '../coveragePreservation/coveragePreservati
 // hold a round-1 draft for phase5a AND phase6 (and phase5b) at once — the
 // bare filename would let a later phase's round-N write silently clobber an
 // earlier phase's round-N sidecar. See Task 3.3 report for the writeup.
-export async function loadAuditSidecar(runDir, phaseId, round) {
-  const sidecarPath = join(runDir, `coverage_preservation_audit_${phaseId}_r${round}.json`)
+export async function loadAuditSidecar(runDir, phaseId, round, outputFiles = []) {
+  const repairPath = outputFiles.find((path) => basename(path).startsWith('coverage_preservation_audit_'))
+  const sidecarPath = repairPath || join(runDir, `coverage_preservation_audit_${phaseId}_r${round}.json`)
   if (!(await fileExists(sidecarPath))) return {}
   try {
     return JSON.parse(await readFile(sidecarPath, 'utf8'))

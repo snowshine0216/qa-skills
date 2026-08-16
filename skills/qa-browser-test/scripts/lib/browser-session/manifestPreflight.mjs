@@ -19,11 +19,13 @@
 // per CHARACTER and assert on env vars named "Q", "A", … — a nonsense requirement
 // that fails a valid dispatch. Anything that is not an array of names declares
 // nothing, which `assertRequiredEnv` reports rather than passing over in silence.
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+
 export function collectRequiredEnv(manifest) {
   const requests = Array.isArray(manifest?.requests) ? manifest.requests : []
   const names = new Set()
   for (const req of requests) {
-    const declared = req?.openclaw?.requires_env
+    const declared = dispatchOf(req).requires_env
     if (!Array.isArray(declared)) continue
     for (const name of declared) {
       if (typeof name === 'string' && name.length > 0) names.add(name)
