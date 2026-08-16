@@ -39,22 +39,52 @@ const apply = (rows, extras = {}) => applyOwnershipToProjection({
   rankOwnership,
 })
 
+const lizhu = () => ({
+  accountId: LIVE_ACCOUNT_IDS.lizhu,
+  displayName: 'lizhu',
+})
+
 describe('applyOwnershipToProjection', () => {
-  it('proposes yaolli for a Xiaoning fixture row and does not rewrite currentAssignee', () => {
+  it('copies conflict why for Xiaoning plus report and does not rewrite currentAssignee', () => {
     const xiaoning = row({
       issueKey: 'BCDA-200',
       currentAssignee: { accountId: 'css-xiaoning', displayName: 'Xiaoning Cui' },
       summary: 'Report dashboard fails to render',
     })
     const next = apply([xiaoning])
+    expect(next.rows[0].proposedQePOC).toEqual(lizhu())
+    expect(next.rows[0].proposalConfidence).toBe(0.4)
+    expect(next.rows[0].abstentionReason).toBe('css_domain_conflict')
+    expect(next.rows[0].disposition).toBe('human_review_required')
+    expect(next.rows[0].currentAssignee).toEqual(xiaoning.currentAssignee)
+    expect(next.rows[0].company).toBe('Acme')
+    expect(next.rows[0].proposalWhy).toEqual({
+      case: 'css_domain_conflict',
+      sentence: 'Current assignee is Xiaoning (mapped to: bizhu or yaolli), but domain falls into report (xuyin); fallback lizhu.',
+      cssDisplayName: 'Xiaoning',
+      cssQe: 'bizhu or yaolli',
+      domainLabel: 'report',
+      domainQe: 'xuyin',
+    })
+  })
+
+  it('copies both-hit why when Xiaoning CSS and selector/RWD agree', () => {
+    const next = apply([row({
+      issueKey: 'BCDA-202',
+      currentAssignee: { accountId: 'css-xiaoning', displayName: 'Xiaoning Cui' },
+      summary: 'SelectorBackend RWD dashboard fails to render',
+    })])
     expect(next.rows[0].proposedQePOC).toEqual({
       accountId: LIVE_ACCOUNT_IDS.yaolli,
       displayName: 'yaolli',
     })
     expect(next.rows[0].proposalConfidence).toBe(0.82)
-    expect(next.rows[0].disposition).toBe('human_review_required')
-    expect(next.rows[0].currentAssignee).toEqual(xiaoning.currentAssignee)
-    expect(next.rows[0].company).toBe('Acme')
+    expect(next.rows[0].proposalWhy.sentence)
+      .toBe('Current assignee is Xiaoning (mapped to: yaolli), so proposed to yaolli. Domain falls into selector/RWD.')
+    expect(next.rows[0].currentAssignee).toEqual({
+      accountId: 'css-xiaoning',
+      displayName: 'Xiaoning Cui',
+    })
   })
 
   it('hard-routes Jing Sun to lizhu with unmapped_css', () => {
@@ -63,12 +93,11 @@ describe('applyOwnershipToProjection', () => {
       currentAssignee: { accountId: 'css-jing', displayName: 'Jing Sun' },
       summary: 'PDF Export pages fail',
     })])
-    expect(next.rows[0].proposedQePOC).toEqual({
-      accountId: LIVE_ACCOUNT_IDS.lizhu,
-      displayName: 'lizhu',
-    })
+    expect(next.rows[0].proposedQePOC).toEqual(lizhu())
     expect(next.rows[0].abstentionReason).toBe('unmapped_css')
     expect(next.rows[0].fallbackReason).toBe('unmapped_css')
+    expect(next.rows[0].proposalWhy.sentence)
+      .toBe('Current assignee is Jing Sun (unmapped CSS); fallback lizhu.')
   })
 
   it('leaves processed, escalated, and policy-exception rows unchanged', () => {
@@ -105,6 +134,7 @@ describe('applyOwnershipToProjection', () => {
     expect(next.rows[1]).toEqual(escalated)
     expect(next.rows[2]).toEqual(exception)
     expect(next.rows[3]).toEqual(ineligible)
+    expect(next.rows.every((item) => item.proposalWhy === undefined)).toBe(true)
   })
 
   it('replaces roster with the live presentation roster including nwang and does not mutate input', () => {

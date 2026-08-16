@@ -7,14 +7,40 @@ const hasPhrase = (haystack, phrase) => haystack.includes(phrase)
 
 const CSS_MAP = Object.freeze([
   {
-    qe: 'yaolli',
-    tokens: Object.freeze(['xiaoning', 'mengyuan', 'nshen']),
-    phrases: Object.freeze(['season shen', 'ni (season)']),
+    shortName: 'Xiaoning',
+    tokens: Object.freeze(['xiaoning']),
+    phrases: Object.freeze([]),
+    mappedQes: Object.freeze(['bizhu', 'yaolli']),
   },
   {
-    qe: 'sxiong',
-    tokens: Object.freeze(['qiong', 'irene', 'menglu']),
+    shortName: 'Mengyuan',
+    tokens: Object.freeze(['mengyuan']),
     phrases: Object.freeze([]),
+    mappedQes: Object.freeze(['miyan', 'xuezhang', 'yaolli']),
+  },
+  {
+    shortName: 'Nshen',
+    tokens: Object.freeze(['nshen']),
+    phrases: Object.freeze(['season shen', 'ni (season)']),
+    mappedQes: Object.freeze(['pchen', 'yihu']),
+  },
+  {
+    shortName: 'Irene',
+    tokens: Object.freeze(['irene', 'wjiang']),
+    phrases: Object.freeze([]),
+    mappedQes: Object.freeze(['bxu', 'yatong', 'xuyin']),
+  },
+  {
+    shortName: 'Qiong',
+    tokens: Object.freeze(['qiong']),
+    phrases: Object.freeze([]),
+    mappedQes: Object.freeze(['sxiong']),
+  },
+  {
+    shortName: 'Menglu',
+    tokens: Object.freeze(['menglu']),
+    phrases: Object.freeze([]),
+    mappedQes: Object.freeze(['sxiong']),
   },
 ])
 
@@ -47,12 +73,33 @@ const matchesAny = (haystack, { tokens = [], phrases = [] } = {}) =>
   tokens.some((token) => hasToken(haystack, token))
   || phrases.some((phrase) => hasPhrase(haystack, phrase))
 
+const emptyCss = (cssDisplayName, unmapped = false) => Object.freeze({
+  mappedQes: Object.freeze([]),
+  mappedQe: null,
+  unmapped,
+  cssDisplayName,
+})
+
+const cssDisplayNameOf = (displayName) => {
+  const original = String(displayName ?? '')
+  const haystack = original.toLowerCase()
+  if (!haystack) return null
+  if (matchesAny(haystack, UNMAPPED)) return original
+  return CSS_MAP.find((row) => matchesAny(haystack, row))?.shortName ?? null
+}
+
 export const cssOwnershipOf = (displayName) => {
   const haystack = String(displayName ?? '').toLowerCase()
-  if (!haystack) return Object.freeze({ mappedQe: null, unmapped: false })
-  if (matchesAny(haystack, UNMAPPED)) return Object.freeze({ mappedQe: null, unmapped: true })
-  const mapped = CSS_MAP.find((row) => matchesAny(haystack, row))
-  return Object.freeze({ mappedQe: mapped?.qe ?? null, unmapped: false })
+  const cssDisplayName = cssDisplayNameOf(displayName)
+  if (!haystack) return emptyCss(cssDisplayName)
+  if (matchesAny(haystack, UNMAPPED)) return emptyCss(cssDisplayName, true)
+  const mappedQes = CSS_MAP.find((row) => matchesAny(haystack, row))?.mappedQes ?? []
+  return Object.freeze({
+    mappedQes,
+    mappedQe: mappedQes[0] ?? null,
+    unmapped: false,
+    cssDisplayName,
+  })
 }
 
 export const haystackOf = (input) => {

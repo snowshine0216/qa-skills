@@ -51,11 +51,19 @@ export const proposalCopy = (row) => {
   return noProposalCopy(row)
 }
 
+const LOW_REASONS = new Set([
+  'below_60_unmapped',
+  'unmapped_css',
+  'css_only',
+  'domain_only',
+  'css_domain_conflict',
+])
+
 const noProposalCopy = (row) => {
   const pct = row?.proposalConfidence == null ? null : Math.round(row.proposalConfidence * 100)
   const suggested = row?.proposedQePOC?.displayName ?? row?.proposedQePOC?.accountId ?? null
   const reason = row?.abstentionReason ?? null
-  const low = reason === 'below_60_unmapped' || reason === 'unmapped_css'
+  const low = LOW_REASONS.has(reason)
   const copy = pct == null
     ? 'No proposal'
     : low && suggested
@@ -65,8 +73,9 @@ const noProposalCopy = (row) => {
         : `No proposal · ${pct}% < 90% gate`
   return Object.freeze({
     copy,
-    proposedQePOC: null,
+    proposedQePOC: row?.proposedQePOC ?? null,
     confidence: row?.proposalConfidence ?? null,
     reason,
+    ...(row?.proposalWhy?.sentence ? { why: row.proposalWhy.sentence } : {}),
   })
 }

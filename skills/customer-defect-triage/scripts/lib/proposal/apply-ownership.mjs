@@ -43,6 +43,7 @@ const applyRow = (row, { candidates, rankOwnership }) => {
     abstentionReason: ranked.abstentionReason,
     fallbackReason: ranked.fallbackReason,
     disposition: ranked.disposition,
+    proposalWhy: ranked.proposalWhy,
   }
 }
 

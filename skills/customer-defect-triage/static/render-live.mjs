@@ -73,6 +73,11 @@ const assigneeLabel = (assignee) => {
   return assignee.displayName || assignee.accountId.slice(0, 12)
 }
 
+const proposalHtml = (proposal) => {
+  const copy = `<p>${escape(proposal?.copy ?? 'No proposal')}</p>`
+  return proposal?.why ? `${copy}<p class="proposal-why">${escape(proposal.why)}</p>` : copy
+}
+
 export const renderRow = (row, roster, operator, draft) => {
   const assignee = row.currentAssignee
   const names = row.identityNames
@@ -101,7 +106,7 @@ export const renderRow = (row, roster, operator, draft) => {
     `, `data-account="${escape(assignee?.accountId ?? '')}"`)}
     ${cell('comment', 'Latest comment', commentHtml(row.latestComment))}
     ${cell('update', 'Last update', `<time datetime="${escape(row.lastUpdate?.at ?? '')}" title="${escape(row.lastUpdate?.at ?? '')}">${escape(formatWhen(row.lastUpdate?.at))}</time>`)}
-    ${cell('proposal', 'AI proposal', `<p>${escape(row.proposal?.copy ?? 'No proposal')}</p>`)}
+    ${cell('proposal', 'AI proposal', proposalHtml(row.proposal))}
     ${cell('action', 'Action', actionHtml(row, roster, operator, draft))}
   </article>`
 }

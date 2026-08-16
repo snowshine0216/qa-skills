@@ -149,6 +149,21 @@ describe('page assignment and journal state', () => {
     expect(first.priorCommandId).toBeUndefined()
     expect(first.originProposalDecisionRef).toBeUndefined()
     expect(first.overrideReason).toBeNull()
+    const belowGate = assignBody({
+      ...firstRow,
+      disposition: 'human_review_required',
+      proposal: {
+        copy: 'No proposal · lizhu · 40% · css_only',
+        proposedQePOC: { accountId: 'qe-lizhu', displayName: 'lizhu' },
+      },
+    }, {
+      selectedAccountId: 'qe-a',
+      operator,
+      commandId: 'cmd-below',
+      assignmentReason: 'capacity',
+      assignmentNote: 'handoff',
+    })
+    expect(belowGate.overrideReason).toBeNull()
 
     const reassign = assignBody(completedRow, {
       selectedAccountId: 'qe-b',
@@ -493,6 +508,8 @@ describe('page assignment and journal state', () => {
     expect(live).toMatch(/data-action="submit-assign"[^>]*disabled/)
     expect(live).not.toContain('id="recorded-operator"')
     expect(live).not.toContain('name="recorded-operator"')
+    expect(live).not.toContain('data-field="assign-preview"')
+    expect(live).not.toMatch(/the ticket is assigned to you by/)
     const three = assignDialogHtml({
       operators: roster, roster, actorId: 'op-1', selectedAccountId: 'qe-a', assignmentReason: 'capacity',
     })
@@ -558,6 +575,38 @@ describe('page assignment and journal state', () => {
     expect(toSearch({ qe: 'ACCOUNT', view: 'live' })).toBe('?qe=ACCOUNT')
     expect(toSearch({ qe: '', view: 'live' })).toBe('')
     expect(toSearch({ processing: 'all', view: 'live' })).toBe('')
+  })
+
+  it('renders proposal why as a second paragraph when present', () => {
+    const sentence = 'Current assignee is Xiaoning (mapped to: yaolli), but no matching domain; fallback lizhu.'
+    const live = renderBoard([{
+      issueKey: 'BCFR-5960',
+      jiraUrl: 'https://example.test/BCFR-5960',
+      proposal: {
+        copy: 'No proposal · lizhu · 40% · css_only',
+        why: sentence,
+        proposedQePOC: { accountId: 'qe-lizhu', displayName: 'lizhu' },
+      },
+    }])
+    const cell = live.match(/data-issue="BCFR-5960"[\s\S]*?data-field="proposal"[\s\S]*?<\/div>/)?.[0] ?? ''
+    expect(cell).toContain('class="proposal-why"')
+    expect(cell).toContain(sentence)
+    expect(cell).toContain('No proposal · lizhu · 40% · css_only')
+  })
+
+  it('does not render proposal why on escalated policy copy', () => {
+    const live = renderBoard([{
+      issueKey: 'BCFR-5847',
+      jiraUrl: 'https://example.test/BCFR-5847',
+      proposal: {
+        copy: 'Policy exception — no QE proposal',
+        proposedQePOC: null,
+      },
+    }])
+    const cell = live.match(/data-issue="BCFR-5847"[\s\S]*?data-field="proposal"[\s\S]*?<\/div>/)?.[0] ?? ''
+    expect(cell).toContain('Policy exception — no QE proposal')
+    expect(cell).not.toContain('proposal-why')
+    expect(cell).not.toContain('fallback lizhu')
   })
 
   it('still renders Unassigned when current assignee is null', () => {

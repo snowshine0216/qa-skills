@@ -1,6 +1,7 @@
 import { deepFreeze } from '../observation/schema.mjs'
 import { evidenceSha256 } from '../owner/evidenceHash.mjs'
 import { cssOwnershipOf, domainOwnersOf, haystackOf } from './ownership-signals.mjs'
+import { mappedQesOf, proposalWhyOf } from './proposal-why.mjs'
 import { rankEligibleCandidates } from './ranking.mjs'
 
 const LIZHU_ACCOUNT_ID = '557058:65fbcfd5-7a9a-49f4-998d-298bfa908a5b'
@@ -9,7 +10,6 @@ const DOMAIN_RAW = 0.64
 const FLOOR_RAW = 0.2
 const HISTORY_CAP = 0.55
 const UNMAPPED_RAW = 0.4
-const REVIEW_FLOOR = 0.6
 
 const historyCountOf = (priors, accountId) =>
   (priors ?? []).find((row) => row.accountId === accountId)?.count ?? 0
@@ -34,7 +34,7 @@ const rawScoreOf = ({ mapped, domain, count }) => {
 
 const scoreRows = (input, css, domainOwners) => (input.candidates ?? []).map((row) => {
   const count = historyCountOf(input.historyPriors, row.accountId)
-  const mapped = css.mappedQe === row.candidateName
+  const mapped = mappedQesOf(css).includes(row.candidateName)
   const domain = domainOwners.includes(row.candidateName)
   const rawScore = css.unmapped
     ? (row.candidateName === 'lizhu' ? UNMAPPED_RAW : FLOOR_RAW)
@@ -50,30 +50,46 @@ const scoreRows = (input, css, domainOwners) => (input.candidates ?? []).map((ro
   }
 })
 
-const decide = (ranking, candidates, css) => {
-  if (css.unmapped) {
-    return {
-      proposedQePOC: pocOf(candidates, lizhuAccountId(candidates)),
-      proposalConfidence: UNMAPPED_RAW,
-      abstentionReason: 'unmapped_css',
-      fallbackReason: 'unmapped_css',
-    }
-  }
-  const topRaw = ranking.candidates[0]?.rawScore ?? FLOOR_RAW
-  if (topRaw < REVIEW_FLOOR) {
-    return {
-      proposedQePOC: pocOf(candidates, lizhuAccountId(candidates)),
-      proposalConfidence: topRaw,
-      abstentionReason: 'below_60_unmapped',
-      fallbackReason: 'below_60_unmapped',
-    }
+const lizhuDecision = (candidates, reason, proposalWhy, confidence = UNMAPPED_RAW) => ({
+  proposedQePOC: pocOf(candidates, lizhuAccountId(candidates)),
+  proposalConfidence: confidence,
+  abstentionReason: reason,
+  fallbackReason: reason,
+  proposalWhy,
+})
+
+const agreedDecision = (candidates, proposalWhy) => {
+  const accountId = candidates.find((row) => row.candidateName === proposalWhy.cssQe)?.accountId
+  const proposedQePOC = pocOf(candidates, accountId)
+  if (proposedQePOC.displayName === 'nwang') {
+    return lizhuDecision(candidates, 'domain_only', proposalWhy)
   }
   return {
-    proposedQePOC: pocOf(candidates, ranking.candidates[0].accountId),
-    proposalConfidence: topRaw,
+    proposedQePOC,
+    proposalConfidence: CSS_RAW,
     abstentionReason: 'below_threshold',
     fallbackReason: null,
+    proposalWhy,
   }
+}
+
+const decide = (ranking, candidates, css, domainOwners) => {
+  const proposalWhy = proposalWhyOf({ css, domainOwners })
+  if (proposalWhy.case === 'both') return agreedDecision(candidates, proposalWhy)
+  if (proposalWhy.case !== 'below_60_unmapped') {
+    return lizhuDecision(candidates, proposalWhy.case, proposalWhy)
+  }
+  return lizhuDecision(
+    candidates,
+    'below_60_unmapped',
+    proposalWhy,
+    ranking.candidates[0]?.rawScore ?? FLOOR_RAW,
+  )
+}
+
+const withoutNwang = (decided, candidates) => {
+  if (decided.proposedQePOC?.displayName !== 'nwang') return decided
+  return lizhuDecision(candidates, decided.abstentionReason, decided.proposalWhy)
 }
 
 export const rankOwnership = (input = {}) => {
@@ -86,7 +102,7 @@ export const rankOwnership = (input = {}) => {
   })
   return deepFreeze({
     ranking,
-    ...decide(ranking, candidates, css),
+    ...withoutNwang(decide(ranking, candidates, css, domainOwners), candidates),
     disposition: 'human_review_required',
   })
 }

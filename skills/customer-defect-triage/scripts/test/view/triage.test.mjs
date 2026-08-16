@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { comparisonCopy } from '../../../static/state.mjs'
 import { bodyFree } from '../../lib/owner/bodyFree.mjs'
 import { PROCESSING_UNSEEN } from '../../lib/view/constants.mjs'
 import { parseTriageQuery } from '../../lib/view/query.mjs'
@@ -144,6 +145,36 @@ describe('buildTriageViewModel', () => {
       abstentionReason: 'below_60_unmapped',
     })]).rows[0]
     expect(unmappedLow.proposal.copy).toBe('No proposal · lizhu · 20% · below_60_unmapped')
+    const cssOnly = model([sourceRow({
+      issueKey: 'BCDA-66',
+      proposedQePOC: { accountId: XUYIN, displayName: 'lizhu' },
+      proposalConfidence: 0.4,
+      abstentionReason: 'css_only',
+      proposalWhy: {
+        case: 'css_only',
+        sentence: 'Current assignee is Xiaoning (mapped to: yaolli), but no matching domain; fallback lizhu.',
+        cssDisplayName: 'Xiaoning',
+        cssQe: 'yaolli',
+        domainLabel: null,
+        domainQe: null,
+      },
+    })]).rows[0]
+    expect(cssOnly.proposal.copy).toBe('No proposal · lizhu · 40% · css_only')
+    expect(cssOnly.proposal.why)
+      .toBe('Current assignee is Xiaoning (mapped to: yaolli), but no matching domain; fallback lizhu.')
+    expect(cssOnly.proposal.proposedQePOC).toEqual({ accountId: XUYIN, displayName: 'lizhu' })
+    expect(model([sourceRow({
+      issueKey: 'BCDA-67',
+      proposedQePOC: { accountId: XUYIN, displayName: 'lizhu' },
+      proposalConfidence: 0.4,
+      abstentionReason: 'domain_only',
+    })]).rows[0].proposal.copy).toBe('No proposal · lizhu · 40% · domain_only')
+    expect(model([sourceRow({
+      issueKey: 'BCDA-68',
+      proposedQePOC: { accountId: XUYIN, displayName: 'lizhu' },
+      proposalConfidence: 0.4,
+      abstentionReason: 'css_domain_conflict',
+    })]).rows[0].proposal.copy).toBe('No proposal · lizhu · 40% · css_domain_conflict')
   })
 
   it('labels policy-exception and missing-evidence proposals without inventing a QE', () => {
@@ -156,6 +187,8 @@ describe('buildTriageViewModel', () => {
       abstentionReason: null,
     })]).rows[0]
     expect(exception.proposal.copy).toBe('Policy exception — no QE proposal')
+    expect(exception.proposal.why).toBeUndefined()
+    expect(exception.proposal.proposedQePOC).toBeNull()
     const scheduledEscalated = model([sourceRow({
       issueKey: 'BCFR-5847',
       escalated: true,
@@ -174,6 +207,8 @@ describe('buildTriageViewModel', () => {
       abstentionReason: 'missing_evidence',
     })]).rows[0]
     expect(review.proposal.copy).toBe('Needs human review · no live ranking')
+    expect(review.proposal.why).toBeUndefined()
+    expect(review.proposal.proposedQePOC).toBeNull()
     const processed = model([sourceRow({
       issueKey: 'BCDA-10857',
       processedBy: [processor(XUYIN)],
@@ -182,6 +217,8 @@ describe('buildTriageViewModel', () => {
       abstentionReason: 'missing_evidence',
     })]).rows[0]
     expect(processed.proposal.copy).toBe('QE processing known — not proposal eligible')
+    expect(processed.proposal.why).toBeUndefined()
+    expect(processed.proposal.proposedQePOC).toBeNull()
   })
 
   it('keeps pending selectedAccountId distinct from reread-confirmed currentAssignee', () => {
@@ -468,7 +505,32 @@ describe('buildTriageViewModel', () => {
       proposedQePOC: { accountId: YAOLLI, displayName: 'yaolli' },
     })], { qe: YAOLLI })
     expect(view.rows.map((row) => row.issueKey)).toEqual(['BCDA-72'])
-    expect(view.rows[0].proposal.proposedQePOC).toBeNull()
+    expect(view.rows[0].proposal.proposedQePOC).toEqual({
+      accountId: YAOLLI,
+      displayName: 'yaolli',
+    })
+  })
+
+  it('after completed assign with a suggested QE does not say no AI proposal', () => {
+    const view = model([sourceRow({
+      issueKey: 'BCDA-94',
+      disposition: 'human_review_required',
+      proposedQePOC: { accountId: YAOLLI, displayName: 'yaolli' },
+      proposalConfidence: 0.4,
+      abstentionReason: 'css_only',
+      assignmentCommand: {
+        commandId: 'cmd-94',
+        selectedAccountId: YAOLLI,
+        state: 'completed',
+        actionKind: 'assign',
+      },
+    })])
+    expect(view.rows[0].proposal.proposedQePOC).toEqual({
+      accountId: YAOLLI,
+      displayName: 'yaolli',
+    })
+    expect(comparisonCopy(view.rows[0])).not.toBe('Human selected · No AI proposal')
+    expect(comparisonCopy(view.rows[0])).toBe('AI proposed · Human assigned')
   })
 
   it('does not treat a CSS-named current assignee as the selected QE', () => {

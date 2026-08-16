@@ -112,7 +112,10 @@ export const assignmentReasonCopy = (command) => {
 
 export const needsOverride = (row, selectedId) => {
   const proposed = row.proposal?.proposedQePOC?.accountId
-  return Boolean(proposed && selectedId && selectedId !== proposed)
+  if (!proposed || !selectedId || selectedId === proposed) return false
+  if (row.disposition === 'human_review_required') return false
+  if (String(row.proposal?.copy ?? '').startsWith('No proposal')) return false
+  return true
 }
 
 export const mutationAnnouncement = (status, issueKey, kind = 'assign') => {
