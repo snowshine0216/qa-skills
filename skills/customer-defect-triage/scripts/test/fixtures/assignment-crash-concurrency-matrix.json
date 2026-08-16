@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "customer-defect-triage/assignment-crash-concurrency-matrix/v1",
+  "serviceAccountId": "jira-service-account",
+  "reconciliationIntervalMs": 60000,
+  "cases": [
+    { "name": "immutable-request-hash", "kind": "immutable-request-hash" },
+    { "name": "same-id-different-hash", "kind": "same-id-conflict" },
+    { "name": "same-id-same-hash-resume", "kind": "same-id-resume" },
+    { "name": "different-id-serialize", "kind": "different-id-serialize" },
+    { "name": "lease-heartbeat-live", "kind": "lease-heartbeat-live" },
+    { "name": "lease-dead-process", "kind": "lease-dead-process" },
+    { "name": "lease-stale-fence", "kind": "lease-stale-fence" },
+    { "name": "crash-after-comment-post", "kind": "crash-after-comment-post" },
+    { "name": "dead-owner-unresolved-write", "kind": "dead-owner-unresolved-write" },
+    { "name": "flush-before-write", "kind": "flush-before-write" },
+    { "name": "stale-source", "kind": "stale-source" },
+    { "name": "assign-idempotent", "kind": "assign-idempotent" },
+    { "name": "marker-validation", "kind": "marker-validation" },
+    { "name": "definitive-partial", "kind": "definitive-partial" },
+    { "name": "uncertain-partial", "kind": "uncertain-partial" },
+    { "name": "two-hydration-terminal", "kind": "two-hydration-terminal" },
+    { "name": "explicit-recovery", "kind": "explicit-recovery" },
+    { "name": "late-original", "kind": "late-original" },
+    { "name": "reassignment-origin", "kind": "reassignment-origin" },
+    { "name": "override-enum", "kind": "override-enum" },
+    { "name": "reread-only-success", "kind": "reread-only-success" },
+    { "name": "http-204-not-success", "kind": "http-204-not-success" }
+  ]
+}

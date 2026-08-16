@@ -1,0 +1,111 @@
+{
+  "schemaVersion": "customer-defect-triage/qe-processing-cases/v1",
+  "asOfCutoff": "2026-08-06T00:00:00.000Z",
+  "cases": [
+    {
+      "name": "no-roster-comment",
+      "issueKey": "BCFR-200",
+      "lifecycleGeneration": 1,
+      "membershipReason": "escalated",
+      "currentAssignee": "557058:94d57215-29f6-4706-b1be-6325e0f12fc0",
+      "comments": []
+    },
+    {
+      "name": "one-roster-comment",
+      "issueKey": "BCFR-201",
+      "lifecycleGeneration": 1,
+      "membershipReason": "escalated",
+      "currentAssignee": "5c6689ca27daf22edc5dc5be",
+      "comments": [
+        {
+          "commentId": "one-xuyin",
+          "authorAccountId": "5c6689ca27daf22edc5dc5be",
+          "commentCreatedAt": "2026-08-05T05:10:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "repeated-same-roster",
+      "issueKey": "BCFR-202",
+      "lifecycleGeneration": 1,
+      "membershipReason": "escalated",
+      "currentAssignee": "5c6689ca27daf22edc5dc5be",
+      "comments": [
+        {
+          "commentId": "xuyin-first",
+          "authorAccountId": "5c6689ca27daf22edc5dc5be",
+          "commentCreatedAt": "2026-08-05T05:10:00.000Z"
+        },
+        {
+          "commentId": "xuyin-again",
+          "authorAccountId": "5c6689ca27daf22edc5dc5be",
+          "commentCreatedAt": "2026-08-05T05:40:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "multiple-distinct-roster",
+      "issueKey": "BCFR-203",
+      "lifecycleGeneration": 1,
+      "membershipReason": "escalated",
+      "currentAssignee": "5c6689ca27daf22edc5dc5be",
+      "comments": [
+        {
+          "commentId": "pchen-first",
+          "authorAccountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06",
+          "commentCreatedAt": "2026-08-05T05:05:00.000Z"
+        },
+        {
+          "commentId": "xuyin-second",
+          "authorAccountId": "5c6689ca27daf22edc5dc5be",
+          "commentCreatedAt": "2026-08-05T05:20:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "non-roster-comment",
+      "issueKey": "BCFR-204",
+      "lifecycleGeneration": 1,
+      "membershipReason": "escalated",
+      "currentAssignee": "outsider-account",
+      "comments": [
+        {
+          "commentId": "outsider",
+          "authorAccountId": "outsider-account",
+          "commentCreatedAt": "2026-08-05T05:15:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "missing-account-id",
+      "issueKey": "BCFR-205",
+      "lifecycleGeneration": 1,
+      "membershipReason": "escalated",
+      "currentAssignee": null,
+      "comments": [
+        {
+          "commentId": "missing-author",
+          "authorAccountId": null,
+          "commentCreatedAt": "2026-08-05T05:15:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "assignment-without-processing",
+      "issueKey": "BCFR-206",
+      "lifecycleGeneration": 2,
+      "membershipReason": "escalated",
+      "currentAssignee": "557058:94d57215-29f6-4706-b1be-6325e0f12fc0",
+      "comments": [],
+      "assignmentTo": "557058:94d57215-29f6-4706-b1be-6325e0f12fc0"
+    },
+    {
+      "name": "bcda-10700-non-triage",
+      "issueKey": "BCDA-10700",
+      "lifecycleGeneration": 1,
+      "membershipReason": "not_triage_eligible",
+      "currentAssignee": "5c6689ca27daf22edc5dc5be",
+      "commentCount": 16
+    }
+  ]
+}

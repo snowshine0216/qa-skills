@@ -1,0 +1,60 @@
+import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
+import { needsAttention } from './attention.mjs'
+import { LIVE_VIEW, NO_PROGRESS, SUMMARY_KEYS, TITLE } from './constants.mjs'
+import { metricStripOf } from './metricStrip.mjs'
+import { processingAggregate } from './processed.mjs'
+import { filterRows, sortRows } from './query.mjs'
+import { buildTriageRow } from './row.mjs'
+
+const slimSummaries = (summaries) => Object.freeze(Object.fromEntries(
+  SUMMARY_KEYS.map((key) => [key, Object.freeze({
+    count: summaries[key].count,
+    issueKeys: Object.freeze([...summaries[key].issueKeys]),
+  })]),
+))
+
+const isNoProgressView = (filters) => filters?.view === 'no-progress'
+
+const isNoProgressRow = (row) => row?.noProgress14Days === true || row?.stale14d === true
+
+const isStaleOnly = (row) =>
+  isNoProgressRow(row) && row?.escalated !== true && row?.unscheduled !== true
+
+const viewRowsOf = (rows, filters) => {
+  if (isNoProgressView(filters)) return rows.filter(isNoProgressRow)
+  return rows.filter((row) => !isStaleOnly(row))
+}
+
+export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
+  const fetched = Array.isArray(projection?.rows) ? projection.rows : []
+  const rows = viewRowsOf(fetched, filters)
+  const visible = sortRows(filterRows(rows, filters), filters).map((row) =>
+    buildTriageRow(row, projection?.jiraBaseUrl))
+  const stale = fetched.filter(isNoProgressRow)
+  const summaries = {
+    ...slimSummaries(deriveTriageSummaries(rows)),
+    [NO_PROGRESS]: Object.freeze({
+      count: stale.length,
+      issueKeys: Object.freeze(stale.map((row) => row.issueKey)),
+    }),
+  }
+  const totalCount = rows.length
+  const attentionCount = rows.filter((row) => needsAttention(row)).length
+  const qeLens = Boolean(filters.qe)
+  return Object.freeze({
+    title: TITLE,
+    view: isNoProgressView(filters) ? NO_PROGRESS : LIVE_VIEW,
+    freshness: projection?.health?.freshness ?? projection?.freshness ?? null,
+    revision: projection?.revision ?? projection?.health?.revision ?? null,
+    totalCount,
+    attentionCount,
+    metricStrip: metricStripOf({ totalCount, attentionCount, summaries }),
+    summaries,
+    processingAggregate: processingAggregate(rows),
+    filters: Object.freeze({ ...filters }),
+    roster: Object.freeze((projection?.roster ?? []).map((item) => Object.freeze({ ...item }))),
+    rows: Object.freeze(visible),
+    attentionRows: Object.freeze(qeLens ? [] : visible.filter((row) => row.needsAttention)),
+    otherRows: Object.freeze(qeLens ? [] : visible.filter((row) => !row.needsAttention)),
+  })
+}

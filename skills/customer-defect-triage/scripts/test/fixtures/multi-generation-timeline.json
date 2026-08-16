@@ -1,0 +1,783 @@
+{
+  "schemaVersion": "customer-defect-triage/multi-generation-timeline/v1",
+  "now": "2026-08-13T10:00:00.000Z",
+  "boundaryMs": 1209600000,
+  "timezone": "Asia/Shanghai",
+  "summaryKeys": [
+    "Escalated",
+    "Unscheduled · AI proposed",
+    "Unscheduled · Needs human review",
+    "No progress ≥14 days"
+  ],
+  "segmentHighWaterMarks": {
+    "lifecycle": 22,
+    "progress": 8,
+    "proposal": 3,
+    "commands": 4,
+    "delivery": 8,
+    "retention": 3
+  },
+  "cases": [
+    {
+      "name": "first-entry",
+      "issueKey": "BCDA-3001",
+      "createdAt": "2026-07-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "now": "2026-07-01T01:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3001-enter",
+          "at": "2026-07-01T00:30:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "lifecycleGeneration": 1,
+        "enteredAt": "2026-07-01T00:30:00.000Z",
+        "lastMeaningfulProgressAt": "2026-07-01T00:30:00.000Z",
+        "noProgress14Days": false,
+        "journalEventIds": ["life-3001-enter"]
+      }
+    },
+    {
+      "name": "exit-reentry",
+      "issueKey": "BCDA-3002",
+      "createdAt": "2026-06-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "now": "2026-07-20T00:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3002-enter",
+          "at": "2026-06-02T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "life-3002-exit",
+          "at": "2026-06-15T00:00:00.000Z",
+          "kind": "lifecycle-exit",
+          "field": "statusCategory",
+          "from": "new",
+          "to": "done"
+        },
+        {
+          "eventId": "life-3002-reenter",
+          "at": "2026-07-10T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "indeterminate"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "generations": [
+          { "lifecycleGeneration": 1, "enteredAt": "2026-06-02T00:00:00.000Z", "exitedAt": "2026-06-15T00:00:00.000Z" },
+          { "lifecycleGeneration": 2, "enteredAt": "2026-07-10T00:00:00.000Z", "exitedAt": null }
+        ],
+        "activeGeneration": 2,
+        "journalEventIds": ["life-3002-enter", "life-3002-exit", "life-3002-reenter"]
+      }
+    },
+    {
+      "name": "unreconstructable-backfill",
+      "issueKey": "BCDA-3003",
+      "createdAt": "2026-06-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "fetchAt": "2026-08-13T10:00:00.000Z",
+      "now": "2026-08-13T10:00:00.000Z",
+      "reconstructableEntry": false,
+      "sourceHistory": [
+        {
+          "eventId": "life-3003-backfill",
+          "at": "2026-06-15T00:00:00.000Z",
+          "kind": "retained-qualifying-event",
+          "field": "affectedCustomers",
+          "from": null,
+          "to": "present"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "lifecycleGeneration": 1,
+        "enteredAt": "2026-06-15T00:00:00.000Z",
+        "enteredAtRule": "later-of-created-and-earliest-retained-qualifying-event",
+        "neverFetchTime": true,
+        "journalEventIds": ["life-3003-backfill"]
+      }
+    },
+    {
+      "name": "exact-14-day-boundary",
+      "issueKey": "BCDA-3004",
+      "createdAt": "2026-07-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+      "boundaryAt": "2026-07-15T00:00:00.000Z",
+      "now": "2026-07-15T00:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3004-enter",
+          "at": "2026-07-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "prog-3004-boundary",
+          "at": "2026-07-15T00:00:00.000Z",
+          "kind": "no-progress-threshold",
+          "offsetMs": 1209600000
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "boundaryMs": 1209600000,
+        "nowBefore": { "at": "2026-07-14T23:59:59.999Z", "noProgress14Days": false },
+        "nowAt": { "at": "2026-07-15T00:00:00.000Z", "noProgress14Days": true },
+        "journalEventIds": ["life-3004-enter", "prog-3004-boundary"]
+      }
+    },
+    {
+      "name": "weekend-elapsed-time",
+      "issueKey": "BCDA-3005",
+      "createdAt": "2026-07-10T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "lastMeaningfulProgressAt": "2026-07-10T00:00:00.000Z",
+      "now": "2026-07-24T00:00:00.000Z",
+      "weekendInclusive": true,
+      "sourceHistory": [
+        {
+          "eventId": "life-3005-enter",
+          "at": "2026-07-10T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "prog-3005-weekend",
+          "at": "2026-07-24T00:00:00.000Z",
+          "kind": "no-progress-threshold",
+          "weekendDays": ["2026-07-11", "2026-07-12", "2026-07-18", "2026-07-19"]
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "noProgress14Days": true,
+        "weekendCounts": true,
+        "journalEventIds": ["life-3005-enter", "prog-3005-weekend"]
+      }
+    },
+    {
+      "name": "qualifying-progress",
+      "issueKey": "BCDA-3006",
+      "createdAt": "2026-07-01T00:00:00.000Z",
+      "processedBy": ["qe-1"],
+      "assignment": { "accountId": "assignee-progress", "assignedAt": "2026-07-08T00:00:00.000Z" },
+      "processingEvidenceStatus": "complete",
+      "now": "2026-07-08T02:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3006-enter",
+          "at": "2026-07-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "prog-3006-status",
+          "at": "2026-07-08T00:00:00.000Z",
+          "kind": "status-transition",
+          "field": "status",
+          "from": "open",
+          "to": "in-progress"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "lastMeaningfulProgressAt": "2026-07-08T00:00:00.000Z",
+        "noProgress14Days": false,
+        "qualifying": true,
+        "journalEventIds": ["life-3006-enter", "prog-3006-status"]
+      }
+    },
+    {
+      "name": "non-qualifying-fetch",
+      "issueKey": "BCDA-3007",
+      "createdAt": "2026-07-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+      "now": "2026-07-15T00:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3007-enter",
+          "at": "2026-07-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "prog-3007-fetch",
+          "at": "2026-07-14T12:00:00.000Z",
+          "kind": "scheduler-fetch"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+        "noProgress14Days": true,
+        "qualifying": false,
+        "journalEventIds": ["life-3007-enter", "prog-3007-fetch"]
+      }
+    },
+    {
+      "name": "non-qualifying-cosmetic",
+      "issueKey": "BCDA-3008",
+      "createdAt": "2026-07-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+      "now": "2026-07-15T00:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3008-enter",
+          "at": "2026-07-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "prog-3008-cosmetic",
+          "at": "2026-07-14T12:00:00.000Z",
+          "kind": "cosmetic-update",
+          "field": "updated"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+        "noProgress14Days": true,
+        "qualifying": false,
+        "journalEventIds": ["life-3008-enter", "prog-3008-cosmetic"]
+      }
+    },
+    {
+      "name": "non-qualifying-model",
+      "issueKey": "BCDA-3009",
+      "createdAt": "2026-07-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+      "now": "2026-07-15T00:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3009-enter",
+          "at": "2026-07-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "prog-3009-model",
+          "at": "2026-07-14T12:00:00.000Z",
+          "kind": "unchanged-model-rerun"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+        "noProgress14Days": true,
+        "qualifying": false,
+        "journalEventIds": ["life-3009-enter", "prog-3009-model"]
+      }
+    },
+    {
+      "name": "non-qualifying-delivery",
+      "issueKey": "BCDA-3010",
+      "createdAt": "2026-07-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+      "now": "2026-07-15T00:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3010-enter",
+          "at": "2026-07-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "prog-3010-delivery",
+          "at": "2026-07-14T12:00:00.000Z",
+          "kind": "notification-delivery",
+          "channel": "teams"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+        "noProgress14Days": true,
+        "qualifying": false,
+        "journalEventIds": ["life-3010-enter", "prog-3010-delivery"]
+      }
+    },
+    {
+      "name": "non-qualifying-acknowledgement",
+      "issueKey": "BCDA-3011",
+      "createdAt": "2026-07-01T00:00:00.000Z",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+      "now": "2026-07-15T00:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3011-enter",
+          "at": "2026-07-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "from": "done",
+          "to": "new"
+        },
+        {
+          "eventId": "prog-3011-ack",
+          "at": "2026-07-14T12:00:00.000Z",
+          "kind": "warning-acknowledgement"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+        "noProgress14Days": true,
+        "qualifying": false,
+        "journalEventIds": ["life-3011-enter", "prog-3011-ack"]
+      }
+    },
+    {
+      "name": "four-summary-keys",
+      "processedBy": [],
+      "assignment": null,
+      "now": "2026-08-13T10:00:00.000Z",
+      "sourceHistory": [],
+      "observations": [],
+      "commands": [],
+      "issues": [
+        {
+          "issueKey": "BCDA-3101",
+          "escalation": { "fieldId": "customfield_10126", "value": "Yes" },
+          "unscheduled": false,
+          "processedBy": [],
+          "assignment": null,
+          "expectedSummary": "Escalated",
+          "journalEventId": "life-3101-escalated"
+        },
+        {
+          "issueKey": "BCDA-3102",
+          "escalation": { "fieldId": "customfield_10126", "value": "No" },
+          "unscheduled": true,
+          "proposal": { "accepted": true, "disposition": "accepted" },
+          "processedBy": [],
+          "assignment": null,
+          "expectedSummary": "Unscheduled · AI proposed",
+          "journalEventId": "life-3102-proposed"
+        },
+        {
+          "issueKey": "BCDA-3103",
+          "escalation": { "fieldId": "customfield_10126", "value": "No" },
+          "unscheduled": true,
+          "proposal": { "accepted": false, "disposition": "below_gate" },
+          "processedBy": [],
+          "assignment": null,
+          "expectedSummary": "Unscheduled · Needs human review",
+          "journalEventId": "life-3103-review"
+        },
+        {
+          "issueKey": "BCDA-3104",
+          "escalation": { "fieldId": "customfield_10126", "value": "No" },
+          "unscheduled": true,
+          "lastMeaningfulProgressAt": "2026-07-01T00:00:00.000Z",
+          "processedBy": [],
+          "assignment": null,
+          "expectedSummary": "No progress ≥14 days",
+          "overlapSummaries": ["Unscheduled · Needs human review"],
+          "journalEventId": "prog-3104-stale"
+        }
+      ],
+      "expected": {
+        "summaryKeys": [
+          "Escalated",
+          "Unscheduled · AI proposed",
+          "Unscheduled · Needs human review",
+          "No progress ≥14 days"
+        ],
+        "summaryKeyCount": 4
+      }
+    },
+    {
+      "name": "escalated-plus-unscheduled-policy-exception",
+      "issueKey": "BCDA-3105",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-13T10:00:00.000Z",
+      "escalation": { "fieldId": "customfield_10126", "value": "Yes" },
+      "unscheduled": true,
+      "disposition": "qe_poc_not_applicable_policy_exception",
+      "sourceHistory": [
+        {
+          "eventId": "life-3105-overlap",
+          "at": "2026-08-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "customfield_10126",
+          "to": "Yes"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "summary": "Escalated",
+        "disposition": "qe_poc_not_applicable_policy_exception",
+        "ordinaryProposal": false,
+        "assignmentAction": false,
+        "journalEventIds": ["life-3105-overlap", "prop-3105-exception"]
+      }
+    },
+    {
+      "name": "unscheduled-partial-write-overlay",
+      "issueKey": "BCDA-3114",
+      "processedBy": [],
+      "assignment": { "accountId": "assignee-partial", "assignedAt": "2026-08-12T09:00:00.000Z", "observedWrite": "assignee" },
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-12T09:05:00.000Z",
+      "unscheduled": true,
+      "escalation": { "fieldId": "customfield_10126", "value": "No" },
+      "sourceHistory": [
+        {
+          "eventId": "life-3114-partial",
+          "at": "2026-08-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "to": "new"
+        }
+      ],
+      "observations": [],
+      "commands": [
+        {
+          "eventId": "cmd-3114-partial",
+          "kind": "assignment-partial-write",
+          "observedWrite": "assignee",
+          "at": "2026-08-12T09:00:00.000Z"
+        }
+      ],
+      "expected": {
+        "overlay": "Assignment reconciliation",
+        "activeSummaryExcluded": true,
+        "journalEventIds": ["life-3114-partial", "cmd-3114-partial", "ret-3114-overlay"]
+      }
+    },
+    {
+      "name": "unscheduled-reconciliation",
+      "issueKey": "BCDA-3115",
+      "processedBy": [],
+      "assignment": { "accountId": "assignee-recon", "assignedAt": "2026-08-12T09:00:00.000Z", "observedWrite": "comment" },
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-12T09:10:00.000Z",
+      "unscheduled": true,
+      "escalation": { "fieldId": "customfield_10126", "value": "No" },
+      "sourceHistory": [
+        {
+          "eventId": "life-3115-recon",
+          "at": "2026-08-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "to": "new"
+        }
+      ],
+      "observations": [],
+      "commands": [
+        {
+          "eventId": "cmd-3115-recon",
+          "kind": "assignment-reconciliation",
+          "observedWrite": "comment",
+          "at": "2026-08-12T09:00:00.000Z"
+        }
+      ],
+      "expected": {
+        "overlay": "Assignment reconciliation",
+        "unresolvedVisible": true,
+        "activeSummaryExcluded": true,
+        "journalEventIds": ["life-3115-recon", "cmd-3115-recon"]
+      }
+    },
+    {
+      "name": "recent-assignment",
+      "issueKey": "BCDA-3116",
+      "processedBy": ["qe-1"],
+      "assignment": { "accountId": "assignee-recent", "assignedAt": "2026-08-13T08:00:00.000Z" },
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-13T10:00:00.000Z",
+      "unscheduled": true,
+      "escalation": { "fieldId": "customfield_10126", "value": "No" },
+      "sourceHistory": [
+        {
+          "eventId": "life-3116-recent",
+          "at": "2026-08-01T00:00:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "to": "new"
+        }
+      ],
+      "observations": [],
+      "commands": [
+        {
+          "eventId": "cmd-3116-assign",
+          "kind": "assignment-complete",
+          "at": "2026-08-13T08:00:00.000Z"
+        }
+      ],
+      "expected": {
+        "overlay": "Recently human assigned",
+        "activeSummaryExcluded": true,
+        "journalEventIds": ["life-3116-recent", "cmd-3116-assign", "ret-3116-recent"]
+      }
+    },
+    {
+      "name": "dual-receipt-24h-exit",
+      "issueKey": "BCDA-3201",
+      "processedBy": ["qe-1"],
+      "assignment": { "accountId": "assignee-1", "assignedAt": "2026-08-12T09:00:00.000Z" },
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-13T10:00:00.000Z",
+      "unscheduled": true,
+      "sourceHistory": [],
+      "observations": [],
+      "commands": [
+        {
+          "eventId": "cmd-3201-assign",
+          "kind": "assignment-complete",
+          "at": "2026-08-12T09:00:00.000Z"
+        }
+      ],
+      "receipts": [
+        { "channel": "teams", "status": "included", "journalEventId": "rcpt-3201-teams", "at": "2026-08-12T10:00:00.000Z" },
+        { "channel": "feishu", "status": "included", "journalEventId": "rcpt-3201-feishu", "at": "2026-08-12T10:00:00.000Z" }
+      ],
+      "expected": {
+        "hoursElapsed": 25,
+        "bothChannelReceipts": true,
+        "recentVisible": false,
+        "activeSummary": null,
+        "journalEventIds": ["cmd-3201-assign", "rcpt-3201-teams", "rcpt-3201-feishu", "ret-3201-exit"]
+      }
+    },
+    {
+      "name": "material-delta",
+      "issueKey": "BCDA-3018",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-12T01:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "life-3018-material",
+          "at": "2026-08-12T00:30:00.000Z",
+          "kind": "lifecycle-enter",
+          "field": "statusCategory",
+          "to": "new"
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "delta": { "kind": "lifecycle-enter", "material": true, "journalEventId": "delta-3018-enter" },
+        "journalEventIds": ["life-3018-material", "delta-3018-enter"]
+      }
+    },
+    {
+      "name": "cosmetic-delta",
+      "issueKey": "BCDA-3019",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-12T01:00:00.000Z",
+      "sourceHistory": [
+        {
+          "eventId": "delta-3019-cosmetic",
+          "at": "2026-08-12T00:45:00.000Z",
+          "kind": "cosmetic-text",
+          "material": false
+        }
+      ],
+      "observations": [],
+      "commands": [],
+      "expected": {
+        "delta": { "kind": "cosmetic-text", "material": false, "journalEventId": "delta-3019-cosmetic" },
+        "emitDelta": false,
+        "journalEventIds": ["delta-3019-cosmetic"]
+      }
+    },
+    {
+      "name": "teams-only-hourly",
+      "issueKey": "BCDA-3020",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-12T03:00:00.000Z",
+      "sourceHistory": [],
+      "observations": [],
+      "commands": [],
+      "deltas": [
+        { "kind": "priority-change", "window": "hourly", "channel": "teams", "journalEventId": "outbox-3020-hourly" }
+      ],
+      "expected": {
+        "outbox": { "teams": 1, "feishu": 0 },
+        "journalEventIds": ["outbox-3020-hourly"]
+      }
+    },
+    {
+      "name": "daily-teams-and-feishu",
+      "issueKey": "BCDA-3021",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-12T10:00:00.000Z",
+      "sourceHistory": [],
+      "observations": [],
+      "commands": [],
+      "deltas": [
+        { "kind": "daily-summary", "window": "daily", "channel": "teams", "summaryDate": "2026-08-12", "journalEventId": "outbox-3021-daily-teams" },
+        { "kind": "daily-summary", "window": "daily", "channel": "feishu", "summaryDate": "2026-08-12", "journalEventId": "outbox-3021-daily-feishu" }
+      ],
+      "expected": {
+        "outbox": { "teams": 1, "feishu": 1 },
+        "keyedBy": ["summaryDate", "channel"],
+        "journalEventIds": ["outbox-3021-daily-teams", "outbox-3021-daily-feishu"]
+      }
+    },
+    {
+      "name": "post-18-shanghai-carry-forward",
+      "issueKey": "BCDA-3022",
+      "processedBy": [],
+      "assignment": null,
+      "processingEvidenceStatus": "complete",
+      "now": "2026-08-12T10:30:00.000Z",
+      "timezone": "Asia/Shanghai",
+      "localTime": "2026-08-12T18:30:00+08:00",
+      "sourceHistory": [],
+      "observations": [],
+      "commands": [],
+      "deltas": [
+        { "kind": "lifecycle-enter", "at": "2026-08-12T10:30:00.000Z", "journalEventId": "carry-3022-late" }
+      ],
+      "expected": {
+        "unsummarized": true,
+        "carryForward": true,
+        "actionId": "act-3022",
+        "journalEventIds": ["carry-3022-late"]
+      }
+    }
+  ],
+  "journals": {
+    "lifecycle": [
+      { "eventId": "life-3001-enter", "issueKey": "BCDA-3001", "kind": "lifecycle-enter", "at": "2026-07-01T00:30:00.000Z" },
+      { "eventId": "life-3002-enter", "issueKey": "BCDA-3002", "kind": "lifecycle-enter", "at": "2026-06-02T00:00:00.000Z" },
+      { "eventId": "life-3002-exit", "issueKey": "BCDA-3002", "kind": "lifecycle-exit", "at": "2026-06-15T00:00:00.000Z" },
+      { "eventId": "life-3002-reenter", "issueKey": "BCDA-3002", "kind": "lifecycle-enter", "at": "2026-07-10T00:00:00.000Z" },
+      { "eventId": "life-3003-backfill", "issueKey": "BCDA-3003", "kind": "retained-qualifying-event", "at": "2026-06-15T00:00:00.000Z" },
+      { "eventId": "life-3004-enter", "issueKey": "BCDA-3004", "kind": "lifecycle-enter", "at": "2026-07-01T00:00:00.000Z" },
+      { "eventId": "life-3005-enter", "issueKey": "BCDA-3005", "kind": "lifecycle-enter", "at": "2026-07-10T00:00:00.000Z" },
+      { "eventId": "life-3006-enter", "issueKey": "BCDA-3006", "kind": "lifecycle-enter", "at": "2026-07-01T00:00:00.000Z" },
+      { "eventId": "life-3007-enter", "issueKey": "BCDA-3007", "kind": "lifecycle-enter", "at": "2026-07-01T00:00:00.000Z" },
+      { "eventId": "life-3008-enter", "issueKey": "BCDA-3008", "kind": "lifecycle-enter", "at": "2026-07-01T00:00:00.000Z" },
+      { "eventId": "life-3009-enter", "issueKey": "BCDA-3009", "kind": "lifecycle-enter", "at": "2026-07-01T00:00:00.000Z" },
+      { "eventId": "life-3010-enter", "issueKey": "BCDA-3010", "kind": "lifecycle-enter", "at": "2026-07-01T00:00:00.000Z" },
+      { "eventId": "life-3011-enter", "issueKey": "BCDA-3011", "kind": "lifecycle-enter", "at": "2026-07-01T00:00:00.000Z" },
+      { "eventId": "life-3101-escalated", "issueKey": "BCDA-3101", "kind": "lifecycle-enter", "at": "2026-08-01T00:00:00.000Z" },
+      { "eventId": "life-3102-proposed", "issueKey": "BCDA-3102", "kind": "lifecycle-enter", "at": "2026-08-01T00:00:00.000Z" },
+      { "eventId": "life-3103-review", "issueKey": "BCDA-3103", "kind": "lifecycle-enter", "at": "2026-08-01T00:00:00.000Z" },
+      { "eventId": "life-3105-overlap", "issueKey": "BCDA-3105", "kind": "lifecycle-enter", "at": "2026-08-01T00:00:00.000Z" },
+      { "eventId": "life-3114-partial", "issueKey": "BCDA-3114", "kind": "lifecycle-enter", "at": "2026-08-01T00:00:00.000Z" },
+      { "eventId": "life-3115-recon", "issueKey": "BCDA-3115", "kind": "lifecycle-enter", "at": "2026-08-01T00:00:00.000Z" },
+      { "eventId": "life-3116-recent", "issueKey": "BCDA-3116", "kind": "lifecycle-enter", "at": "2026-08-01T00:00:00.000Z" },
+      { "eventId": "life-3018-material", "issueKey": "BCDA-3018", "kind": "lifecycle-enter", "at": "2026-08-12T00:30:00.000Z" }
+    ],
+    "progress": [
+      { "eventId": "prog-3004-boundary", "issueKey": "BCDA-3004", "kind": "no-progress-threshold", "at": "2026-07-15T00:00:00.000Z" },
+      { "eventId": "prog-3005-weekend", "issueKey": "BCDA-3005", "kind": "no-progress-threshold", "at": "2026-07-24T00:00:00.000Z" },
+      { "eventId": "prog-3006-status", "issueKey": "BCDA-3006", "kind": "status-transition", "at": "2026-07-08T00:00:00.000Z" },
+      { "eventId": "prog-3007-fetch", "issueKey": "BCDA-3007", "kind": "scheduler-fetch", "at": "2026-07-14T12:00:00.000Z" },
+      { "eventId": "prog-3008-cosmetic", "issueKey": "BCDA-3008", "kind": "cosmetic-update", "at": "2026-07-14T12:00:00.000Z" },
+      { "eventId": "prog-3009-model", "issueKey": "BCDA-3009", "kind": "unchanged-model-rerun", "at": "2026-07-14T12:00:00.000Z" },
+      { "eventId": "prog-3010-delivery", "issueKey": "BCDA-3010", "kind": "notification-delivery", "at": "2026-07-14T12:00:00.000Z" },
+      { "eventId": "prog-3011-ack", "issueKey": "BCDA-3011", "kind": "warning-acknowledgement", "at": "2026-07-14T12:00:00.000Z" },
+      { "eventId": "prog-3104-stale", "issueKey": "BCDA-3104", "kind": "no-progress-threshold", "at": "2026-07-15T00:00:00.000Z" },
+      { "eventId": "warn-3104", "issueKey": "BCDA-3104", "kind": "no-progress-14d", "at": "2026-07-15T00:00:00.000Z" }
+    ],
+    "proposal": [
+      { "eventId": "prop-3102-accepted", "issueKey": "BCDA-3102", "kind": "accepted-proposal", "at": "2026-08-02T00:00:00.000Z" },
+      { "eventId": "prop-3103-below-gate", "issueKey": "BCDA-3103", "kind": "below-gate", "at": "2026-08-02T00:00:00.000Z" },
+      { "eventId": "prop-3105-exception", "issueKey": "BCDA-3105", "kind": "qe_poc_not_applicable_policy_exception", "at": "2026-08-01T00:00:00.000Z" }
+    ],
+    "commands": [
+      { "eventId": "cmd-3114-partial", "issueKey": "BCDA-3114", "kind": "assignment-partial-write", "at": "2026-08-12T09:00:00.000Z" },
+      { "eventId": "cmd-3115-recon", "issueKey": "BCDA-3115", "kind": "assignment-reconciliation", "at": "2026-08-12T09:00:00.000Z" },
+      { "eventId": "cmd-3116-assign", "issueKey": "BCDA-3116", "kind": "assignment-complete", "at": "2026-08-13T08:00:00.000Z" },
+      { "eventId": "cmd-3201-assign", "issueKey": "BCDA-3201", "kind": "assignment-complete", "at": "2026-08-12T09:00:00.000Z" }
+    ],
+    "delivery": [
+      { "eventId": "delta-3001-enter", "issueKey": "BCDA-3001", "kind": "lifecycle-enter", "material": true, "at": "2026-07-01T00:30:00.000Z" },
+      { "eventId": "delta-3018-enter", "issueKey": "BCDA-3018", "kind": "lifecycle-enter", "material": true, "at": "2026-08-12T00:30:00.000Z" },
+      { "eventId": "delta-3019-cosmetic", "issueKey": "BCDA-3019", "kind": "cosmetic-text", "material": false, "at": "2026-08-12T00:45:00.000Z" },
+      { "eventId": "outbox-3020-hourly", "issueKey": "BCDA-3020", "kind": "hourly-teams", "channel": "teams", "at": "2026-08-12T03:00:00.000Z" },
+      { "eventId": "outbox-3021-daily-teams", "issueKey": "BCDA-3021", "kind": "daily-summary", "channel": "teams", "at": "2026-08-12T10:00:00.000Z" },
+      { "eventId": "outbox-3021-daily-feishu", "issueKey": "BCDA-3021", "kind": "daily-summary", "channel": "feishu", "at": "2026-08-12T10:00:00.000Z" },
+      { "eventId": "carry-3022-late", "issueKey": "BCDA-3022", "kind": "post-18-carry-forward", "at": "2026-08-12T10:30:00.000Z" },
+      { "eventId": "rcpt-3201-teams", "issueKey": "BCDA-3201", "kind": "inclusion-receipt", "channel": "teams", "at": "2026-08-12T10:00:00.000Z" },
+      { "eventId": "rcpt-3201-feishu", "issueKey": "BCDA-3201", "kind": "inclusion-receipt", "channel": "feishu", "at": "2026-08-12T10:00:00.000Z" }
+    ],
+    "retention": [
+      { "eventId": "ret-3114-overlay", "issueKey": "BCDA-3114", "kind": "assignment-reconciliation", "at": "2026-08-12T09:00:00.000Z" },
+      { "eventId": "ret-3116-recent", "issueKey": "BCDA-3116", "kind": "recently-human-assigned", "at": "2026-08-13T08:00:00.000Z" },
+      { "eventId": "ret-3201-exit", "issueKey": "BCDA-3201", "kind": "dual-receipt-24h-exit", "at": "2026-08-13T10:00:00.000Z" }
+    ]
+  }
+}

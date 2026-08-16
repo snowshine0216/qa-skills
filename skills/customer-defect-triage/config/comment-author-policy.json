@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "customer-defect-triage/comment-author-policy/v1",
+  "provenance": {
+    "decisionAuthority": "reviewed_stage2_policy",
+    "historicalEvidence": {
+      "artifactPath": "/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1/author-provenance.md",
+      "sha256": "7c9b7757d05ba7ff319decaf3e40eb0adc436032d287cb827ee637f18fe06fe6",
+      "generatedFromCommit": "ac43c1db7b815fa8dbc74d81d7d13c7f28e137a0",
+      "authorizing": false
+    },
+    "revisedStage1": {
+      "gateCommit": "f50a8cc1fa902eff083e6cc6723b79bc869414d3",
+      "promotionSealSha256": "8e76f4cde18ed8d7a41fa83d23182c2e4e113d9f5b98498722b2849bc6da0f9a",
+      "bootstrapCommit": "6445032d80df7a4d7bac9c7002c69fe1b2b3c0eb"
+    }
+  },
+  "automationDisplayNames": [
+    "Gamma AI",
+    "Automation for Jira"
+  ],
+  "integrationDisplayNames": [
+    "Jira Integration"
+  ],
+  "automationAccountIds": [
+    "712020:e5c05069-12d8-41be-ad70-467f670ccdca",
+    "557058:f58131cb-b67d-43c7-b30d-6b58d40bd077"
+  ],
+  "integrationAccountIds": [
+    "712020:82dc7a64-83b7-48c8-9fe6-ce896a320b6c"
+  ]
+}

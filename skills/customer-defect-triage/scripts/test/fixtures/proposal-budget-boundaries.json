@@ -1,0 +1,420 @@
+{
+  "policy": {
+    "maxPromptTokens": 12000,
+    "maxResponseTokens": 2000,
+    "attemptTimeoutMs": 120000,
+    "classificationTimeoutMs": 250000,
+    "maxClassificationsPerRun": 25,
+    "maxClassificationsPerShanghaiDay": 100,
+    "maxClassificationsPerShanghaiMonth": 2000,
+    "maxAttemptsPerClassification": 2,
+    "timeZone": "Asia/Shanghai"
+  },
+  "now": "2026-08-14T04:00:00.000Z",
+  "shanghaiDay": "2026-08-14",
+  "shanghaiMonth": "2026-08",
+  "cases": [
+    {
+      "name": "prompt-tokens-exact-12000-allowed",
+      "request": {
+        "reservationId": "prompt-12000",
+        "estimatedPromptTokens": 12000,
+        "estimatedResponseTokens": 1
+      },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "prompt-tokens-12001-rejected",
+      "request": {
+        "reservationId": "prompt-12001",
+        "estimatedPromptTokens": 12001,
+        "estimatedResponseTokens": 1
+      },
+      "expected": { "status": "rejected", "reason": "prompt_token_limit" }
+    },
+    {
+      "name": "response-tokens-exact-2000-allowed",
+      "request": {
+        "reservationId": "response-2000",
+        "estimatedPromptTokens": 1,
+        "estimatedResponseTokens": 2000
+      },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "response-tokens-2001-rejected",
+      "request": {
+        "reservationId": "response-2001",
+        "estimatedPromptTokens": 1,
+        "estimatedResponseTokens": 2001
+      },
+      "expected": { "status": "rejected", "reason": "response_token_limit" }
+    },
+    {
+      "name": "attempt-elapsed-exact-120000-allowed",
+      "request": {
+        "reservationId": "attempt-120000",
+        "observedAttempt": {
+          "attemptId": "attempt-120000",
+          "elapsedMs": 120000,
+          "promptTokens": 100,
+          "responseTokens": 50,
+          "estimatedCostUsd": 0.001,
+          "status": "completed"
+        }
+      },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "attempt-elapsed-120001-rejected",
+      "request": {
+        "reservationId": "attempt-120001",
+        "observedAttempt": {
+          "attemptId": "attempt-120001",
+          "elapsedMs": 120001,
+          "promptTokens": 100,
+          "responseTokens": 50,
+          "estimatedCostUsd": 0.001,
+          "status": "timeout"
+        }
+      },
+      "expected": { "status": "rejected", "reason": "attempt_timeout" }
+    },
+    {
+      "name": "classification-elapsed-exact-250000-allowed",
+      "request": {
+        "reservationId": "class-250000",
+        "attemptKind": "retry",
+        "retryOfReservationId": "class-initial",
+        "observedAttempt": {
+          "attemptId": "attempt-2",
+          "elapsedMs": 120000,
+          "totalElapsedMs": 130000,
+          "promptTokens": 100,
+          "responseTokens": 50,
+          "estimatedCostUsd": 0.002,
+          "status": "completed"
+        }
+      },
+      "ledger": {
+        "reservations": [
+          {
+            "reservationId": "class-initial",
+            "issueFingerprint": "pending",
+            "versionBundleId": "pending",
+            "launchKind": "production",
+            "runId": "run-1",
+            "now": "2026-08-14T04:00:00.000Z",
+            "status": "dispatched",
+            "classificationSlot": true,
+            "dispatched": true,
+            "decisionId": null
+          }
+        ],
+        "attempts": [
+          {
+            "reservationId": "class-initial",
+            "attemptId": "attempt-1",
+            "elapsedMs": 120000,
+            "promptTokens": 80,
+            "responseTokens": 20,
+            "estimatedCostUsd": 0.001,
+            "status": "transient_failure"
+          }
+        ]
+      },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "classification-elapsed-250001-rejected",
+      "request": {
+        "reservationId": "class-250001",
+        "attemptKind": "retry",
+        "retryOfReservationId": "class-initial-over",
+        "observedAttempt": {
+          "attemptId": "attempt-2",
+          "elapsedMs": 120000,
+          "totalElapsedMs": 130001,
+          "promptTokens": 100,
+          "responseTokens": 50,
+          "estimatedCostUsd": 0.002,
+          "status": "completed"
+        }
+      },
+      "ledger": {
+        "reservations": [
+          {
+            "reservationId": "class-initial-over",
+            "issueFingerprint": "pending",
+            "versionBundleId": "pending",
+            "launchKind": "production",
+            "runId": "run-1",
+            "now": "2026-08-14T04:00:00.000Z",
+            "status": "dispatched",
+            "classificationSlot": true,
+            "dispatched": true,
+            "decisionId": null
+          }
+        ],
+        "attempts": [
+          {
+            "reservationId": "class-initial-over",
+            "attemptId": "attempt-1",
+            "elapsedMs": 120000,
+            "promptTokens": 80,
+            "responseTokens": 20,
+            "estimatedCostUsd": 0.001,
+            "status": "transient_failure"
+          }
+        ]
+      },
+      "expected": { "status": "rejected", "reason": "classification_timeout" }
+    },
+    {
+      "name": "one-retry-allowed",
+      "request": {
+        "reservationId": "retry-1",
+        "attemptKind": "retry",
+        "retryOfReservationId": "initial-1"
+      },
+      "ledger": {
+        "reservations": [
+          {
+            "reservationId": "initial-1",
+            "issueFingerprint": "pending",
+            "versionBundleId": "pending",
+            "launchKind": "production",
+            "runId": "run-1",
+            "now": "2026-08-14T04:00:00.000Z",
+            "status": "dispatched",
+            "classificationSlot": true,
+            "dispatched": true,
+            "decisionId": null
+          }
+        ],
+        "attempts": [
+          {
+            "reservationId": "initial-1",
+            "attemptId": "attempt-1",
+            "elapsedMs": 1000,
+            "status": "transient_failure"
+          }
+        ]
+      },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "second-retry-rejected",
+      "request": {
+        "reservationId": "retry-2",
+        "attemptKind": "retry",
+        "retryOfReservationId": "initial-2"
+      },
+      "ledger": {
+        "reservations": [
+          {
+            "reservationId": "initial-2",
+            "issueFingerprint": "pending",
+            "versionBundleId": "pending",
+            "launchKind": "production",
+            "runId": "run-1",
+            "now": "2026-08-14T04:00:00.000Z",
+            "status": "dispatched",
+            "classificationSlot": true,
+            "dispatched": true,
+            "decisionId": null
+          },
+          {
+            "reservationId": "retry-1b",
+            "issueFingerprint": "pending",
+            "versionBundleId": "pending",
+            "launchKind": "production",
+            "runId": "run-1",
+            "now": "2026-08-14T04:00:00.000Z",
+            "status": "dispatched",
+            "classificationSlot": false,
+            "dispatched": true,
+            "decisionId": null,
+            "retryOfReservationId": "initial-2"
+          }
+        ],
+        "attempts": [
+          {
+            "reservationId": "initial-2",
+            "attemptId": "attempt-1",
+            "elapsedMs": 1000,
+            "status": "transient_failure"
+          },
+          {
+            "reservationId": "retry-1b",
+            "attemptId": "attempt-2",
+            "elapsedMs": 1000,
+            "status": "transient_failure"
+          }
+        ]
+      },
+      "expected": { "status": "rejected", "reason": "exhausted_transient_retry" }
+    },
+    {
+      "name": "production-run-25-allowed",
+      "seed": {
+        "count": 24,
+        "launchKind": "production",
+        "runId": "run-1",
+        "now": "2026-08-14T04:00:00.000Z",
+        "fingerprintPrefix": "run-cap"
+      },
+      "request": { "reservationId": "run-25", "runId": "run-1" },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "production-run-26-rejected",
+      "seed": {
+        "count": 25,
+        "launchKind": "production",
+        "runId": "run-1",
+        "now": "2026-08-14T04:00:00.000Z",
+        "fingerprintPrefix": "run-over"
+      },
+      "request": { "reservationId": "run-26", "runId": "run-1" },
+      "expected": { "status": "rejected", "reason": "run_budget_exhaustion" }
+    },
+    {
+      "name": "shanghai-day-100-allowed",
+      "seed": {
+        "count": 99,
+        "launchKind": "production",
+        "runId": "run-day-a",
+        "now": "2026-08-14T04:00:00.000Z",
+        "fingerprintPrefix": "day-cap"
+      },
+      "request": { "reservationId": "day-100", "runId": "run-day-b" },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "shanghai-day-101-rejected",
+      "seed": {
+        "count": 100,
+        "launchKind": "production",
+        "runId": "run-day-a",
+        "now": "2026-08-14T04:00:00.000Z",
+        "fingerprintPrefix": "day-over"
+      },
+      "request": { "reservationId": "day-101", "runId": "run-day-b" },
+      "expected": { "status": "rejected", "reason": "day_budget_exhaustion" }
+    },
+    {
+      "name": "shanghai-day-end-still-same-calendar-day",
+      "seed": {
+        "count": 100,
+        "launchKind": "production",
+        "runId": "run-day-end",
+        "now": "2026-08-13T15:59:59.000Z",
+        "fingerprintPrefix": "day-end"
+      },
+      "request": {
+        "reservationId": "day-end-101",
+        "runId": "run-day-end-b",
+        "now": "2026-08-13T15:59:59.000Z"
+      },
+      "expected": { "status": "rejected", "reason": "day_budget_exhaustion" }
+    },
+    {
+      "name": "shanghai-month-2000-allowed",
+      "seed": {
+        "count": 1999,
+        "launchKind": "production",
+        "runId": "run-month-a",
+        "now": "2026-08-13T04:00:00.000Z",
+        "fingerprintPrefix": "month-cap"
+      },
+      "request": { "reservationId": "month-2000", "runId": "run-month-b" },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "shanghai-month-2001-rejected",
+      "seed": {
+        "count": 2000,
+        "launchKind": "production",
+        "runId": "run-month-a",
+        "now": "2026-08-13T04:00:00.000Z",
+        "fingerprintPrefix": "month-over"
+      },
+      "request": { "reservationId": "month-2001", "runId": "run-month-b" },
+      "expected": { "status": "rejected", "reason": "month_budget_exhaustion" }
+    },
+    {
+      "name": "backfill-isolated-from-full-production",
+      "seed": {
+        "count": 2000,
+        "launchKind": "production",
+        "runId": "run-prod-full",
+        "now": "2026-08-14T04:00:00.000Z",
+        "fingerprintPrefix": "prod-full"
+      },
+      "request": {
+        "reservationId": "backfill-ok",
+        "launchKind": "historical_backfill",
+        "runId": "run-backfill-ok"
+      },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "production-isolated-from-full-backfill",
+      "seed": {
+        "count": 2000,
+        "launchKind": "historical_backfill",
+        "runId": "run-backfill-full",
+        "now": "2026-08-14T04:00:00.000Z",
+        "fingerprintPrefix": "backfill-full"
+      },
+      "request": {
+        "reservationId": "prod-ok",
+        "launchKind": "production",
+        "runId": "run-prod-ok"
+      },
+      "expected": { "status": "reserved" }
+    },
+    {
+      "name": "second-initial-same-fingerprint-reuses-reservation",
+      "request": { "reservationId": "second-initial", "runId": "run-1" },
+      "ledger": {
+        "reservations": [
+          {
+            "reservationId": "first-initial",
+            "issueFingerprint": "pending",
+            "versionBundleId": "pending",
+            "launchKind": "production",
+            "runId": "run-1",
+            "now": "2026-08-14T04:00:00.000Z",
+            "status": "reserved",
+            "classificationSlot": true,
+            "dispatched": false,
+            "decisionId": null
+          }
+        ]
+      },
+      "expected": {
+        "status": "reused",
+        "reservation": { "reservationId": "first-initial", "classificationSlot": true }
+      }
+    },
+    {
+      "name": "orphan-retry-does-not-skip-run-cap",
+      "seed": {
+        "count": 25,
+        "launchKind": "production",
+        "runId": "run-1",
+        "now": "2026-08-14T04:00:00.000Z",
+        "fingerprintPrefix": "orphan-cap"
+      },
+      "request": {
+        "reservationId": "orphan-retry",
+        "attemptKind": "retry",
+        "retryOfReservationId": "missing-initial",
+        "runId": "run-1"
+      },
+      "expected": { "status": "rejected", "reason": "run_budget_exhaustion" }
+    }
+  ]
+}

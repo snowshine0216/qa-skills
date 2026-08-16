@@ -15,6 +15,7 @@ import { basename, join } from 'node:path'
 import { validateFeedbackEvidence } from '../../lib/ingest/feedbackEvidenceValidator.mjs'
 import { tmpdir } from 'node:os'
 import { collect } from '../../lib/ingest/rawCollector.mjs'
+import { humanRootCause } from '../../../../customer-defect-triage/scripts/test/knowledge/readinessFixtures.mjs'
 
 describe('rawCollector.collect', () => {
   let tmpRoot
@@ -216,5 +217,69 @@ describe('rawCollector.collect', () => {
     expect(files).toHaveLength(1)
     const content = readFileSync(join(rawDir, 'qa-browser-test', 'BCIN-2681', 'lessons_learned.md'), 'utf-8')
     expect(content).toBe('updated')
+  })
+
+  it('accepts customer-defect-triage and collects a valid closed record plus paired markdown', async () => {
+    const record = humanRootCause()
+    createSourceRun('customer-defect-triage', 'BCDA-10880', {
+      'closed_defect_record.json': JSON.stringify(record),
+      'closed-defect.md': `# ${record.issueKey}\n`,
+    })
+
+    const result = await collect(outputDir, 'customer-defect-triage', 'BCDA-10880', rawDir)
+    const destDir = join(rawDir, 'customer-defect-triage', 'BCDA-10880', record.closureRevision)
+    expect(result.collected.map((path) => basename(path)).sort()).toEqual([
+      'closed-defect.md',
+      'closed_defect_record.json',
+    ])
+    expect(existsSync(join(destDir, 'closed_defect_record.json'))).toBe(true)
+    expect(existsSync(join(destDir, 'closed-defect.md'))).toBe(true)
+  })
+
+  it('refuses an invalid or secret-bearing closed record and does not copy the paired markdown', async () => {
+    createSourceRun('customer-defect-triage', 'BCDA-10881', {
+      'closed_defect_record.json': JSON.stringify({
+        ...humanRootCause(),
+        lessons: {
+          ...humanRootCause().lessons,
+          rootCause: [{
+            evidenceId: 'comment-1',
+            excerpt: 'password: CustomerPass123',
+            authorKind: 'human',
+          }],
+        },
+      }),
+      'closed-defect.md': '# must not copy\n',
+    })
+
+    const result = await collect(outputDir, 'customer-defect-triage', 'BCDA-10881', rawDir)
+    const destDir = join(rawDir, 'customer-defect-triage', 'BCDA-10881')
+    expect(result.collected).toEqual([])
+    expect(result.warnings.some((warning) => /closed.defect|validation|refused/i.test(warning))).toBe(true)
+    expect(existsSync(join(destDir, 'closed_defect_record.json'))).toBe(false)
+    expect(existsSync(join(destDir, 'closed-defect.md'))).toBe(false)
+  })
+
+  it('collects two closures of the same issue into distinct raw destinations', async () => {
+    const first = humanRootCause()
+    const second = { ...humanRootCause(), closureRevision: 'd'.repeat(64) }
+    createSourceRun('customer-defect-triage', first.issueKey, {
+      'closed_defect_record.json': JSON.stringify(first),
+      'closed-defect.md': '# first\n',
+    })
+    await collect(outputDir, 'customer-defect-triage', first.issueKey, rawDir)
+    createSourceRun('customer-defect-triage', first.issueKey, {
+      'closed_defect_record.json': JSON.stringify(second),
+      'closed-defect.md': '# second\n',
+    })
+    await collect(outputDir, 'customer-defect-triage', first.issueKey, rawDir)
+    const firstDest = join(rawDir, 'customer-defect-triage', first.issueKey, first.closureRevision)
+    const secondDest = join(rawDir, 'customer-defect-triage', first.issueKey, second.closureRevision)
+    expect(readFileSync(join(firstDest, 'closed_defect_record.json'), 'utf-8')).toContain(first.closureRevision)
+    expect(readFileSync(join(secondDest, 'closed_defect_record.json'), 'utf-8')).toContain(second.closureRevision)
+    expect(readdirSync(join(rawDir, 'customer-defect-triage', first.issueKey)).sort()).toEqual([
+      first.closureRevision,
+      second.closureRevision,
+    ].sort())
   })
 })

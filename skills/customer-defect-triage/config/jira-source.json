@@ -1,0 +1,33 @@
+{
+  "sourcePolicyVersion": "customer-defect-source-v2",
+  "redactionProfileVersion": "customer-defect-redaction-v2",
+  "issueType": "Defect",
+  "projects": ["BCFR", "BCED", "BCDA", "BCVE", "BCIN"],
+  "requiredFields": {
+    "affectedCustomers": {
+      "catalogName": "Affected Customers",
+      "fieldId": "customfield_10355",
+      "jqlName": "cf[10355]"
+    },
+    "latestStatus": {
+      "catalogName": "Latest Status",
+      "fieldId": "customfield_10050",
+      "jqlName": "cf[10050]"
+    },
+    "release": {
+      "catalogName": "Release",
+      "fieldId": "customfield_10422",
+      "jqlName": "cf[10422]"
+    },
+    "executiveEscalation": {
+      "catalogName": "Executive Escalation",
+      "fieldId": "customfield_10126",
+      "jqlName": "cf[10126]"
+    },
+    "caseStatusCandidate": {
+      "catalogName": "Case Status",
+      "fieldId": "customfield_10128"
+    }
+  },
+  "unscheduledRelease": "Unscheduled"
+}

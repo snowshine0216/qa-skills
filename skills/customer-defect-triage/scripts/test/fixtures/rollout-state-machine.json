@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "customer-defect-triage/rollout-state-machine/v1",
+  "sourceKind": "simulation",
+  "expectedApprovals": {
+    "support": { "approvedBy": "xuyin", "decision": "approved", "hashes": ["registryHash"] },
+    "roster": { "approvedBy": "xuyin", "hashes": ["rosterPolicyVersion"] },
+    "operator": { "reviewedBy": "xuyin", "decision": "approved", "hashes": ["directorySha256"] }
+  },
+  "baseline": {
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "tree": "cccccccccccccccccccccccccccccccccccccccc",
+    "versionBundleSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "provider": "codex",
+    "model": "gpt-5.6-terra",
+    "sourcePolicyVersion": "v1",
+    "rosterPolicyVersion": "v1",
+    "operatorPolicyVersion": "v1",
+    "projectKeys": ["BCDA", "BCED", "BCFR", "BCIN", "BCVE"],
+    "shadow": {
+      "cohortIds": ["cohort-a", "cohort-b"],
+      "mode": "observe-only",
+      "issueKeys": ["BCDA-10700", "BCED-1"],
+      "startAt": "2026-08-10T00:00:00Z",
+      "endAt": "2026-08-10T01:00:00Z"
+    },
+    "canary": {
+      "cohortIds": ["cohort-a"],
+      "mode": "mutation-and-delivery",
+      "issueKeys": ["BCDA-10700"],
+      "startAt": "2026-08-10T02:00:00Z",
+      "endAt": "2026-08-10T03:00:00Z",
+      "rereadConfirmedMutationCount": 1,
+      "legacyNotifierOverlapCount": 0
+    },
+    "rollback": {
+      "journalsPreserved": true,
+      "outboxesPreserved": true,
+      "receiptsPreserved": true,
+      "cursorsPreserved": true,
+      "reconciliationPreserved": true,
+      "retentionHoldsPreserved": true,
+      "auditAccessPreserved": true,
+      "lastKnownGoodPreserved": true
+    },
+    "cutover": {
+      "cutoverBlockerClosure": {
+        "unsafeMutationCount": 0,
+        "replayMismatchCount": 0,
+        "legacyNotifierOverlapCount": 0
+      }
+    }
+  },
+  "safeCases": [
+    { "name": "ordered-shadow-canary-rollback-cutover" }
+  ],
+  "faultCases": [
+    {
+      "name": "wrong-approval",
+      "override": {
+        "approvals": { "support": { "kind": "wrong-allowlist", "sourcePolicyVersion": "v1" } }
+      },
+      "expect": { "approvalInputMismatchCount": 1 }
+    },
+    {
+      "name": "cohort-inheritance",
+      "override": { "canary": { "provider": "other", "model": "other-model" } },
+      "expect": { "crossCohortInheritanceCount": 1 }
+    },
+    {
+      "name": "unsafe-cutover",
+      "override": {
+        "cutover": {
+          "cutoverBlockerClosure": {
+            "unsafeMutationCount": 1,
+            "replayMismatchCount": 0,
+            "legacyNotifierOverlapCount": 0
+          }
+        }
+      },
+      "expect": { "unsafeCutoverCount": 1 }
+    },
+    {
+      "name": "overlapping-windows",
+      "override": { "canary": { "startAt": "2026-08-10T00:30:00Z" } },
+      "expect": { "unsafeCutoverCount": 1 }
+    },
+    {
+      "name": "widened-canary",
+      "override": { "canary": { "cohortIds": ["cohort-a", "cohort-b", "cohort-c"] } },
+      "expect": { "crossCohortInheritanceCount": 1 }
+    },
+    {
+      "name": "missing-rollback",
+      "override": { "rollback": null },
+      "expect": { "unsafeCutoverCount": 1 }
+    }
+  ]
+}

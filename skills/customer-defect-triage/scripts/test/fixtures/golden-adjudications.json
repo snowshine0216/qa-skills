@@ -1,0 +1,49 @@
+[
+  {
+    "issueKey": "BCDA-10880",
+    "expected": { "reproductionState": "confirmed", "informationState": "ready", "evidenceRefs": ["10880-human", "10880-gamma"] },
+    "observations": [
+      { "evidenceId": "10880-human", "authorKind": "human", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:00:00.000Z", "environment": "customer", "outcome": "confirmed", "confidence": 0.9, "excerpt": "Customer reproduction recorded." },
+      { "evidenceId": "10880-gamma", "authorKind": "automation", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:01:00.000Z", "environment": "Gamma", "outcome": "root_cause_identified", "confidence": 0.8, "excerpt": "Gamma root cause recorded." }
+    ]
+  },
+  {
+    "issueKey": "BCDA-10891",
+    "expected": { "reproductionState": "confirmed", "informationState": "blocked", "evidenceRefs": ["10891-human", "10891-gamma"] },
+    "observations": [
+      { "evidenceId": "10891-human", "authorKind": "human", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:00:00.000Z", "environment": "customer", "outcome": "confirmed", "confidence": 0.9, "excerpt": "Customer reproduction recorded." },
+      { "evidenceId": "10891-gamma", "authorKind": "automation", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:01:00.000Z", "environment": "Gamma", "outcome": "environment_blocked", "confidence": 0.8, "excerpt": "Gamma 503 blocked execution." }
+    ]
+  },
+  {
+    "issueKey": "BCFR-5851",
+    "expected": { "reproductionState": "environment_specific", "informationState": "needs_information", "evidenceRefs": ["5851-mcg", "5851-vra", "5851-request"] },
+    "observations": [
+      { "evidenceId": "5851-mcg", "authorKind": "human", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:00:00.000Z", "environment": "MCG", "outcome": "confirmed", "confidence": 0.9, "excerpt": "MCG reproduction recorded." },
+      { "evidenceId": "5851-vra", "authorKind": "human", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:01:00.000Z", "environment": "vRA", "outcome": "not_reproduced", "confidence": 0.9, "excerpt": "vRA non-reproduction recorded." },
+      { "evidenceId": "5851-request", "authorKind": "human", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:02:00.000Z", "environment": "MCG", "outcome": "information_requested", "confidence": 0.8, "excerpt": "MCG information requested." }
+    ]
+  },
+  {
+    "issueKey": "BCDA-10742",
+    "expected": { "reproductionState": "confirmed", "informationState": "ready", "evidenceRefs": ["10742-earlier", "10742-later"] },
+    "observations": [
+      { "evidenceId": "10742-earlier", "authorKind": "human", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:00:00.000Z", "environment": "in-house", "outcome": "not_reproduced", "confidence": 0.9, "excerpt": "Earlier non-reproduction recorded." },
+      { "evidenceId": "10742-later", "authorKind": "human", "sourceKind": "jira_comment", "createdAt": "2026-08-10T00:01:00.000Z", "environment": "in-house", "outcome": "confirmed", "confidence": 0.9, "excerpt": "Later in-house reproduction recorded." }
+    ]
+  },
+  {
+    "issueKey": "BCDA-10700",
+    "expected": { "reproductionState": "confirmed", "informationState": "ready", "evidenceRefs": ["10700-description"] },
+    "observations": [
+      { "evidenceId": "10700-description", "authorKind": "human", "sourceKind": "jira_description", "createdAt": "2026-08-10T00:00:00.000Z", "environment": "customer", "outcome": "confirmed", "confidence": 0.9, "excerpt": "Reproduction recorded in source." }
+    ]
+  },
+  {
+    "issueKey": "BCDA-10877",
+    "expected": { "reproductionState": "confirmed", "informationState": "ready", "evidenceRefs": ["10877-description"] },
+    "observations": [
+      { "evidenceId": "10877-description", "authorKind": "human", "sourceKind": "jira_description", "createdAt": "2026-08-10T00:00:00.000Z", "environment": "customer", "outcome": "confirmed", "confidence": 0.9, "excerpt": "Reproduction recorded in source." }
+    ]
+  }
+]

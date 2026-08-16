@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "customer-defect-triage/playwright-capture-accessibility-manifest/v1",
+  "candidateCommit": "1f17a19ebff90a1a66b1b62bdc9a4028f275bda7",
+  "candidateTree": "0f45a20345ff3f717bf7733279b48a8200706704",
+  "playwrightReportSha256": "e450b93df841428fa22eb069eb0d9a96fadbb56da7027ce6c41b2bfeed8ca69a",
+  "outputDir": "output/playwright/customer-defect-triage",
+  "testFile": "skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs",
+  "captures": {
+    "triage-desktop.png": "9425b51ac8b39d91d101881c12a774710b79eba0eb1db63e8494db4e0077147f",
+    "triage-medium.png": "5137835ca396d4aa2cfaefccc65faf94ae73989f5bcce1634202211a8290100c",
+    "triage-mobile.png": "73a0dd901a497a67469fe1f29766bfd721a2c0df1dcf46caf37ed0fec6f9872d",
+    "summary.png": "018d4b2e7d8d327225b89f8f1e0cce3b26d7f626f60f6cffb755a5c2b8a93c87",
+    "needs-human-review.png": "b8f0a30e1e1f31f71904745884f96aea1a634f1c4edb8b8ae7cee020466d55d2",
+    "assignment-pending.png": "348bd662f8cada19cc343c07e0ff5a341bd8f7fa6d5f4763a01fcc220000fa2d",
+    "stale-revision.png": "ee19b9157fefcabfd02b834a9d2527204cca582e7fc6fcd00710516443586720",
+    "assignment-confirmed.png": "533096227e858e4473784b382ec3d7716e172e13e4032bfbfd644eda77b7564c",
+    "corrected-proposal.png": "725b528e10224b78c0684b78f79aeb0b6e4b46c6a345ae82ebc17d874f14bff2",
+    "no-proposal.png": "725b528e10224b78c0684b78f79aeb0b6e4b46c6a345ae82ebc17d874f14bff2",
+    "processed-non-triage.png": "8e35be60f29c3754d5efd989bb2dfed08a475e00caf6d55432de820169e1e3a5"
+  },
+  "accessibilitySha256": "dbbd66f0c1fe950034bc18d59ffaf1860e2eb97e24e8e209e564690923ad03d9",
+  "accessibilityScanSha256s": {
+    "triage-desktop": "df1040d264b5c1a7b2056d53f3831847503a92c2419c41359a604b889034772c",
+    "triage-medium": "33cb5c66c456677724be000815fbc29f00fc4365ba37fb865336e79677ef8dbe",
+    "triage-mobile": "efeec003a2ae762ffea7e403381fe7b825b7e2325466ed4e4cc0917afdd801ea",
+    "summary": "4e056e6a4ccf23b10c2f672810b645c7383a38a9c7a8ee284411e4d924a2c1a9",
+    "needs-human-review": "c27104be249f23c093df90d22a524eced8ca120d642b2c6aa179b6f2884bb9a9",
+    "assignment-pending": "e556c9e6fd978ab586f9dddbe45962c7bf64f95cc120b34f2affdd5f7c9a62be",
+    "stale-revision": "2c0f94034b07a12ce3c0b519b51689505f25bbfe9624c4a43ab47f8bab106164",
+    "assignment-confirmed": "6bc405b043af3fc5bb4d9dd75e64c9cf91832b5da2bde46b0b0a2f5943d6a0aa",
+    "corrected-proposal": "a03d18977df5949baa67084900e7479e54b00127769f5ab22e22debfe5d67d7e",
+    "no-proposal": "2c5f94a51868496fb4ac6c6f772d1872de625e8d2ecdd2495672266e9b0d236c",
+    "processed-non-triage": "de7987a81809107e8d57cbbfb48c364774e7823814f14487354ccaf171265f10"
+  },
+  "accessibility": {
+    "scanCount": 11,
+    "seriousFindingCount": 0,
+    "criticalFindingCount": 0
+  }
+}

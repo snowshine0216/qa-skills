@@ -10,7 +10,7 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 
 1. **Follow CLAUDE.md** — functional programming, TDD, immutability, no shared mutable state
 2. **TDD is mandatory** — write failing test before implementation
-3. **Flat skills directory** — `skills/<name>/`, never nested subdirectories
+3. **Structured skill layout** — group domain code and tests in mirrored subtrees; flat module collections are forbidden except for dispatch entrypoints. Read `docs/agents/skill-layout.md` before adding or moving skill code, fixtures, campaigns, or persisted artifacts.
 4. **Never commit secrets** — `.env`, credentials, webhook URLs
 5. **Spawn implementers for code work** — parent stays orchestrator. For each bounded code slice (a plan step, a stage, a known-cause fix), spawn an `implementer` subagent and let it write the code. Do this whenever the work is specified enough to hand off. On Grok, the child uses this session's model and thinking effort; do not pick a cheaper model. Skill `SPAWN_MANIFEST:` dispatch on Grok follows `docs/reference/grok-subagent-dispatch.md` (same inherit rule).
 
@@ -19,6 +19,7 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 - **Mutable runs:** Write durable campaign state, captures, receipts, workspaces,
   evaluations, and reports below the primary Git checkout's `output/` tree.
   Treat linked or managed-worktree `output/` trees as disposable scratch space.
+- **Customer defect triage:** Its only production root is `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`. Never write this campaign beneath `~/.qa-skills`; follow `docs/design/customer-defect-triage/structured-layout.md` for its gate, run, and durable-record hierarchy.
 - **Immutable evidence:** Publish sanitized, hash-verified benchmark inputs and
   their audit/provenance projection under the owning tracked benchmark directory.
   A fresh clone must contain every byte required to verify and consume them.
@@ -30,7 +31,7 @@ for its exact output root, tracked corpus path, allowlist, and review gates.
 
 ## Skills Loading
 
-Skills are discovered via `SKILL.md` files in `skills/*/SKILL.md`.
+Skills are discovered via `SKILL.md` files in `skills/*/SKILL.md`. This is the discovery boundary, not permission for flat internal storage.
 
 Required SKILL.md frontmatter:
 ```yaml

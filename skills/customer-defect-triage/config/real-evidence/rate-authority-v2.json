@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "customer-defect-triage/real-e2-rate-authority/v2",
+  "version": "rates-2026-08-unavailable",
+  "provider": "codex",
+  "model": "gpt-5.6-terra",
+  "tokenSource": "provider_usage",
+  "unit": "per_1000000_tokens",
+  "tokenSemantics": {
+    "inputExcludesCached": true,
+    "outputExcludesReasoning": true
+  },
+  "pricingStatus": "unavailable",
+  "pricingReason": "PROVIDER_PRICING_UNAVAILABLE",
+  "currency": "USD",
+  "rates": null
+}

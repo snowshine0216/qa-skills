@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "customer-defect-triage/notification-delivery-replay/v1",
+  "candidateCommit": "1f17a19ebff90a1a66b1b62bdc9a4028f275bda7",
+  "candidateTree": "0f45a20345ff3f717bf7733279b48a8200706704",
+  "status": "green",
+  "residualFindingCount": 0,
+  "metrics": {
+    "tickCount": 10,
+    "deliveredItemCount": 13,
+    "inclusionReceiptCount": 10,
+    "assignedTicketCount": 2,
+    "assignmentActionCount": 3,
+    "processedIssueCount": 6,
+    "multiQeProcessedCount": 2,
+    "unresolvedCount": 1,
+    "noProcessingObservedCount": 1,
+    "perQeProcessedCounts": {
+      "5c6689ca27daf22edc5dc5be": 3,
+      "557058:68e32e34-94c8-4c62-8932-f4c221985b06": 4,
+      "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40": 1
+    }
+  },
+  "duplicateLogicalDeliveryCount": 0,
+  "missingWeekendSummaryCount": 0,
+  "crossChannelReceiptLeakCount": 0,
+  "deliveryOutboxSha256": "2dc52bb46dc2970e4c45ea51fca463a8152099d2e1adff62834e3422f42ec619",
+  "inclusionReconciliationSha256": "e3ae3da5e1bcd1fab37128928ac85c6006d269b5b8786edb5c4c2baa5cc75dec"
+}

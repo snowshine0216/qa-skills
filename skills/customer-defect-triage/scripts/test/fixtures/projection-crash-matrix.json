@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "customer-defect-triage/projection-crash-matrix/v1",
+  "cases": [
+    {
+      "name": "crash-before-temporary-generation",
+      "crashPoint": "before-temporary-generation",
+      "expectRecovery": true,
+      "trustPartial": false
+    },
+    {
+      "name": "crash-after-temporary-generation-before-atomic-manifest-swap",
+      "crashPoint": "after-temporary-generation-before-swap",
+      "expectRecovery": true,
+      "trustPartial": false
+    },
+    {
+      "name": "stale-fence",
+      "crashPoint": "stale-fence",
+      "fence": 1,
+      "currentFence": 2,
+      "expectStaleFenceReject": true,
+      "expectRecovery": true
+    },
+    {
+      "name": "live-competing-writer",
+      "crashPoint": "live-competing-writer",
+      "expectSharedWriterReject": true
+    },
+    {
+      "name": "dead-lease-recovery",
+      "crashPoint": "dead-lease-recovery",
+      "leaseState": "dead",
+      "expectRecovery": true,
+      "trustPartial": false
+    },
+    {
+      "name": "uninterrupted-reduction",
+      "crashPoint": null,
+      "expectPublish": true
+    }
+  ]
+}

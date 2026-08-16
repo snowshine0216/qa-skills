@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "customer-defect-triage/operator-directory-approval/v1",
+  "candidateCommit": "f21b36ddef4d6ce5d55a10fe28995c39ae4d3ed8",
+  "candidateTree": "67b0726dbcc4b820a3d1ebd83791d8ff0f769297",
+  "decision": "approved",
+  "directoryPath": "skills/customer-defect-triage/config/operator-directory.json",
+  "directoryVersion": "63ad9682ce1cdda5fa433162044eb5d17542ca3aa4aba63b84cb65e224a2d58d",
+  "directorySha256": "756b7d1bd9cb2a7332304e87651142815e0dc92426beef431572ea47a92384b5",
+  "enabledAccountIds": [
+    "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40",
+    "5c6689ca27daf22edc5dc5be",
+    "557058:68e32e34-94c8-4c62-8932-f4c221985b06",
+    "557058:94d57215-29f6-4706-b1be-6325e0f12fc0",
+    "557058:65fbcfd5-7a9a-49f4-998d-298bfa908a5b",
+    "5c6678e5bc6e9876e6842057",
+    "5c82655262a2f76817b7f689",
+    "557058:dece6a53-d9c8-48f9-8f81-17a4b498d7a1",
+    "61ba51a91baa2b0069e93f95",
+    "5b72cdcee6230705b624d9c6",
+    "557058:5adfb8b4-5972-4b2f-80cf-f8f9529b379f",
+    "557058:335cdb7e-3bd0-45ab-95e5-0f7d506533ec"
+  ],
+  "allowedRoles": [
+    "recorded_operator",
+    "triage_lead"
+  ],
+  "reviewedBy": "xuyin",
+  "approvedAt": "2026-08-14T11:37:32.751Z"
+}

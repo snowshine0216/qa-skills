@@ -1,0 +1,40 @@
+---
+name: customer-defect-triage
+description: Fetch, validate, track, and reconcile customer defects from Jira with sanitization and evidence-backed lifecycle gates. Use when Codex needs to ingest customer-defect issues, verify Jira source fidelity, inspect stage readiness, or operate the customer-defect triage workflow.
+version: 0.1.0
+command: bash skills/customer-defect-triage/scripts/run.sh
+---
+
+# Customer Defect Triage
+
+Use the deterministic command entrypoint from the repository root:
+
+```bash
+bash skills/customer-defect-triage/scripts/run.sh --help
+```
+
+## Safety boundary
+
+- Load Jira credentials through `lib/env.mjs`; never accept tokens as positional arguments.
+- Sanitize descriptions and comments before persistence or downstream processing.
+- Treat Jira assignee as the primary owner.
+- Require the preceding stage's green gate before entering a later stage.
+- Keep automated observations distinct from human evidence.
+
+## Gate check
+
+After the separately reviewed successor transition is sealed, validate the canonical Stage 1→2 entry before continuing Stage 2:
+
+```bash
+node skills/customer-defect-triage/scripts/stage-trust.mjs require-entry --stage 2
+```
+
+The command fails closed when the relocated Stage 1 evidence, historical seal chain, successor transition, protected code, or Stage 2 contract is absent or drifted. Before the successor is sealed, follow the read-only relocation validation in `docs/superpowers/plans/2026-08-12-customer-defect-triage-output-relocation.md`; do not invoke the retired legacy Stage 1 adapter or recreate its former filesystem root.
+
+## Current implementation scope
+
+Stage 1 establishes source-faithful Jira ingestion, sanitization, and reconciliation. Later lifecycle, ownership, notification, server, scheduling, and follow-up behaviors remain governed by the roadmap in `docs/design/customer-defect-triage/README.md`.
+
+## Stage 2 recovery layout
+
+Active Stage 2 recovery evidence is structured beneath `output/customer-defect-triage/gates/stage-2/attempts/v7/`; the v7 amendment is `trust-amendments/v7/`. The v7 capsule binds `attempts/v7/gate-result.json`. Do not overwrite the root `stage-2/gate-result.json`: it is immutable superseded v5 history. See `docs/design/customer-defect-triage/structured-layout.md` for the complete durable layout and lock rules.

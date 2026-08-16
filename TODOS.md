@@ -1,5 +1,15 @@
 # TODOS
 
+## Customer defect triage follow-ups (v0.16.47.0)
+
+- [ ] **Bound bulk Jira hydration and add rate-limit retry before scheduled rollout.** Stage 1 bounds each HTTP request and fails closed on malformed pagination, but `fetchCompleteIssues` currently hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add an explicit concurrency policy plus `Retry-After` handling before Stage 7 enables unattended scheduled runs.
+- [ ] **Prune stale source records when a Jira issue leaves the active snapshot.** Reconciliation currently overwrites returned keys without proving that records absent from the new search were removed; publish from a complete staged key set so zero-mismatch evidence cannot retain an out-of-scope issue.
+- [ ] **Fence Jira search and hydration to one declared as-of snapshot.** An issue can enter or leave scope between search and per-issue hydration. Record a cutoff and reject or retry revisions that cross it so the roster represents one reproducible Jira view.
+- [ ] **Serialize source rebuild publication and use per-run temporary result files.** Concurrent rebuilds can append competing journal suffixes and share `.result.json.tmp`; add a lock or compare-and-swap boundary plus nonce-scoped temporary output.
+- [ ] **Propagate operational generation-read failures.** Treat permissions and transient I/O errors as failures rather than ordinary replay mismatches; only expected content-integrity differences should trigger repair publication.
+- [ ] **Make excluded-project fixture accounting observe supplied inputs.** Define whether A3 counts rejected BCEN/BHDE fixture records or only emitted records, then add an explicit excluded-input regression so pre-filtering cannot make the count vacuously zero.
+- [ ] **Strengthen local approval provenance.** The current hash binding detects byte drift but does not authenticate the human identity in locally writable approval files; define an operator-signature or protected-store trust boundary before unattended promotion.
+
 ## QPO forward-only review follow-ups (v0.16.44.3)
 
 - [ ] **Make dashboard artifact reads descriptor-confined.** Open artifacts with

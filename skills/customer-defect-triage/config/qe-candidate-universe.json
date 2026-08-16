@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "customer-defect-triage/qe-candidate-universe/v1",
+  "projects": ["BCFR", "BCED", "BCDA", "BCVE", "BCIN"],
+  "candidates": [
+    {
+      "candidateName": "yaolli",
+      "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40",
+      "mappingCaveat": "none"
+    },
+    {
+      "candidateName": "xuyin",
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "mappingCaveat": "none"
+    },
+    {
+      "candidateName": "pchen",
+      "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06",
+      "mappingCaveat": "none"
+    },
+    {
+      "candidateName": "sxiong",
+      "accountId": "557058:94d57215-29f6-4706-b1be-6325e0f12fc0",
+      "mappingCaveat": "none"
+    },
+    {
+      "candidateName": "lizhu",
+      "accountId": "557058:65fbcfd5-7a9a-49f4-998d-298bfa908a5b",
+      "mappingCaveat": "seed manager: true; manager fallback is prohibited"
+    },
+    {
+      "candidateName": "shuanwang",
+      "accountId": "5c6678e5bc6e9876e6842057",
+      "mappingCaveat": "seed Out of Office; Jira active; present eligibility not proven"
+    },
+    {
+      "candidateName": "xuezhang",
+      "accountId": "5c82655262a2f76817b7f689",
+      "mappingCaveat": "none"
+    },
+    {
+      "candidateName": "bxu",
+      "accountId": "557058:dece6a53-d9c8-48f9-8f81-17a4b498d7a1",
+      "mappingCaveat": "Entra/Teams not verified"
+    },
+    {
+      "candidateName": "yatong",
+      "accountId": "61ba51a91baa2b0069e93f95",
+      "mappingCaveat": "Entra/Teams not verified"
+    },
+    {
+      "candidateName": "yihu",
+      "accountId": "5b72cdcee6230705b624d9c6",
+      "mappingCaveat": "Entra/Teams not verified"
+    },
+    {
+      "candidateName": "miyan",
+      "accountId": "557058:5adfb8b4-5972-4b2f-80cf-f8f9529b379f",
+      "mappingCaveat": "Entra/Teams not verified"
+    },
+    {
+      "candidateName": "bizhu",
+      "accountId": "557058:335cdb7e-3bd0-45ab-95e5-0f7d506533ec",
+      "mappingCaveat": "Entra/Teams not verified"
+    }
+  ]
+}

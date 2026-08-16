@@ -1,20 +1,23 @@
 // I/O module: raw collector for strategy-knowledge ingest pipeline.
 // Copies source skill output files into knowledge/raw/<source>/<key>/.
+// Validated closed_defect_record.json dests to <key>/<closureRevision>/.
 // No LLM involved — pure file copy with validation.
-//
-// Task 8 Step 6: alongside top-level and context/ Markdown, the collector
-// takes EXACTLY ONE JSON basename — knowledge_feedback_results.json, the
-// browser run's sanitized feedback sidecar — and only after it passes
-// validateFeedbackEvidence (typed fields, relative result refs, alias/hashed
-// environment, clean secret scan). Every other JSON is ignored; a sidecar
-// that fails validation is refused with a visible warning, never collected.
+// Allowlisted JSON: knowledge_feedback_results.json and closed_defect_record.json.
+// Each is validated before copy; a failed sidecar is refused, never collected.
 
 import { mkdirSync, readdirSync, statSync, copyFileSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  CLOSED_DEFECT_RECORD_BASENAME,
+  CLOSED_DEFECT_SUMMARY_BASENAME,
+  validateCustomerDefectRecord,
+} from './customerDefectRecordValidator.mjs'
 import { validateFeedbackEvidence } from './feedbackEvidenceValidator.mjs'
 
 // Allowed source skills (allowlist)
-const ALLOWED_SOURCES = new Set(['qa-plan-orchestrator', 'qa-browser-test', 'defects-analysis'])
+const ALLOWED_SOURCES = new Set([
+  'qa-plan-orchestrator', 'qa-browser-test', 'defects-analysis', 'customer-defect-triage',
+])
 
 // The ONLY JSON basename the collector may take, validated before collection.
 const FEEDBACK_BASENAME = 'knowledge_feedback_results.json'
@@ -39,14 +42,11 @@ const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
  * @returns {Promise<{ collected: string[], warnings: string[] }>}
  */
 export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
-  // Validate source
   if (!ALLOWED_SOURCES.has(source)) {
     throw new Error(
       `Invalid source '${source}'. Allowed: ${[...ALLOWED_SOURCES].join(', ')}`
     )
   }
-
-  // Validate runKey
   if (!JIRA_KEY_REGEX.test(runKey)) {
     throw new Error(
       `Invalid run key '${runKey}'. Expected Jira key format (e.g., BCIN-2681)`
@@ -63,21 +63,16 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
     }
   }
 
-  // Gather .md files from top-level and context/ subdirectory, plus the one
-  // allowlisted feedback sidecar (validated first — reject means not gathered).
-  const mdFiles = gatherMdFiles(sourceRunDir)
-  const feedback = gatherFeedbackSidecar(sourceRunDir)
-  const files = [...mdFiles, ...feedback.files]
+  const { files, warnings, destSegment } = gatherCollectableFiles(sourceRunDir)
 
   if (files.length === 0) {
     return {
       collected: [],
-      warnings: [...feedback.warnings, `No output files found for ${source}/${runKey}`],
+      warnings: [...warnings, `No output files found for ${source}/${runKey}`],
     }
   }
 
-  // Create destination directory
-  const destDir = join(rawDir, source, runKey)
+  const destDir = destDirOf(rawDir, source, runKey, destSegment)
   mkdirSync(destDir, { recursive: true })
 
   // Copy files
@@ -91,33 +86,63 @@ export async function collect(outputDir, source, runKey, rawDir, opts = {}) {
     collected.push(destPath)
   }
 
-  return { collected, warnings: feedback.warnings }
+  return { collected, warnings }
 }
 
-/**
- * Gather the single allowlisted feedback sidecar, if present AND valid.
- * Fail-closed: parse or validation failure refuses collection with a warning —
- * unrestricted runtime payloads never enter strategy-knowledge.
- * @param {string} runDir
- * @returns {{ files: Array<{srcPath: string, relativeName: string}>, warnings: string[] }}
- */
-function gatherFeedbackSidecar(runDir) {
-  const srcPath = join(runDir, FEEDBACK_BASENAME)
+function destDirOf(rawDir, source, runKey, destSegment) {
+  return destSegment
+    ? join(rawDir, source, runKey, destSegment)
+    : join(rawDir, source, runKey)
+}
+
+function gatherCollectableFiles(sourceRunDir) {
+  const mdFiles = gatherMdFiles(sourceRunDir)
+  const feedback = gatherFeedbackSidecar(sourceRunDir)
+  const closed = gatherClosedDefectSidecar(sourceRunDir)
+  return {
+    files: [...mdFiles, ...feedback.files, ...closed.files],
+    warnings: [...feedback.warnings, ...closed.warnings],
+    destSegment: closed.closureRevision ?? null,
+  }
+}
+
+function gatherValidatedJson(runDir, basename, validate, label) {
+  const srcPath = join(runDir, basename)
   if (!existsSync(srcPath)) return { files: [], warnings: [] }
   let document
   try {
     document = JSON.parse(readFileSync(srcPath, 'utf8'))
   } catch {
-    return { files: [], warnings: [`Refused ${FEEDBACK_BASENAME}: not parseable JSON`] }
+    return { files: [], warnings: [`Refused ${basename}: not parseable JSON`] }
   }
-  const { ok, errors } = validateFeedbackEvidence(document)
+  const { ok, errors } = validate(document)
   if (!ok) {
     return {
       files: [],
-      warnings: [`Refused ${FEEDBACK_BASENAME}: failed feedback evidence validation (${errors.slice(0, 3).join('; ')})`],
+      warnings: [`Refused ${basename}: failed ${label} (${errors.slice(0, 3).join('; ')})`],
     }
   }
-  return { files: [{ srcPath, relativeName: FEEDBACK_BASENAME }], warnings: [] }
+  return { files: [{ srcPath, relativeName: basename }], warnings: [], document }
+}
+
+function gatherClosedDefectSidecar(runDir) {
+  const result = gatherValidatedJson(
+    runDir, CLOSED_DEFECT_RECORD_BASENAME, validateCustomerDefectRecord, 'closed-defect validation',
+  )
+  if (result.files.length === 0) return result
+  const mdPath = join(runDir, CLOSED_DEFECT_SUMMARY_BASENAME)
+  const files = existsSync(mdPath)
+    ? [...result.files, { srcPath: mdPath, relativeName: CLOSED_DEFECT_SUMMARY_BASENAME }]
+    : result.files
+  return {
+    files,
+    warnings: result.warnings,
+    closureRevision: result.document?.closureRevision ?? null,
+  }
+}
+
+function gatherFeedbackSidecar(runDir) {
+  return gatherValidatedJson(runDir, FEEDBACK_BASENAME, validateFeedbackEvidence, 'feedback evidence validation')
 }
 
 /**
@@ -135,7 +160,7 @@ function gatherMdFiles(runDir) {
       const srcPath = join(runDir, entry)
       try {
         const stat = statSync(srcPath)
-        if (stat.isFile() && entry.endsWith('.md')) {
+        if (stat.isFile() && entry.endsWith('.md') && entry !== CLOSED_DEFECT_SUMMARY_BASENAME) {
           results.push({ srcPath, relativeName: entry })
         }
       } catch {

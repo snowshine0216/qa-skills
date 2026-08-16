@@ -1,0 +1,5 @@
+Xue Yin
+: the ticket is assigned to you by 
+. Reason: Capacity; stage-2 live wire
+Assignment audit
+{"commandId":"cmd-stage2-bcfr-5960-b","marker":"customer-defect-triage/assignment/v1","payloadHash":"92a692665e05a25a0f48d818c4e99fd95873a4bb01b3bd214d0b65b258d7d022","selectedAccountId":"557058:f1aadaf6-0464-4c4b-918e-d2527198eb40"}

@@ -1,0 +1,150 @@
+{
+  "schemaVersion": "customer-defect-triage/closure-timeline/v1",
+  "events": [
+    {
+      "type": "close",
+      "name": "ready-root-cause",
+      "input": {
+        "snapshot": {
+          "issueKey": "BCDA-10880",
+          "lifecycleGeneration": 1,
+          "closureRevision": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "closedAt": "2026-08-03T08:00:00.000Z",
+          "status": "Done",
+          "resolution": "Fixed",
+          "primaryOwner": { "accountId": "jira-account-id" },
+          "triage": { "reproductionState": "confirmed", "informationState": "ready" }
+        },
+        "observations": [
+          {
+            "evidenceId": "comment-1",
+            "issueKey": "BCDA-10880",
+            "authorKind": "human",
+            "sourceKind": "jira_comment",
+            "createdAt": "2026-08-02T12:00:00.000Z",
+            "environment": "customer",
+            "outcome": "root_cause_identified",
+            "confidence": 0.9,
+            "excerpt": "Null dereference after the saved filter is applied."
+          }
+        ],
+        "ownerFeedback": { "issueKey": "BCDA-10880", "accepted": [] }
+      }
+    },
+    {
+      "type": "close",
+      "name": "incomplete",
+      "input": {
+        "snapshot": {
+          "issueKey": "BCDA-10881",
+          "lifecycleGeneration": 1,
+          "closureRevision": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "closedAt": "2026-08-04T08:00:00.000Z",
+          "status": "Done",
+          "resolution": "Won't Fix",
+          "primaryOwner": { "accountId": "jira-account-id" },
+          "triage": { "reproductionState": "not_reproduced", "informationState": "ready" }
+        },
+        "observations": [],
+        "ownerFeedback": { "issueKey": "BCDA-10881", "accepted": [] }
+      }
+    },
+    {
+      "type": "close",
+      "name": "rejected-secret",
+      "input": {
+        "snapshot": {
+          "issueKey": "BCDA-10882",
+          "lifecycleGeneration": 1,
+          "closureRevision": "1111111111111111111111111111111111111111111111111111111111111111",
+          "closedAt": "2026-08-04T09:00:00.000Z",
+          "status": "Done",
+          "resolution": "Fixed",
+          "primaryOwner": { "accountId": "jira-account-id" },
+          "triage": { "reproductionState": "confirmed", "informationState": "ready" }
+        },
+        "observations": [
+          {
+            "evidenceId": "comment-secret",
+            "issueKey": "BCDA-10882",
+            "authorKind": "human",
+            "sourceKind": "jira_comment",
+            "createdAt": "2026-08-04T08:30:00.000Z",
+            "environment": "customer",
+            "outcome": "root_cause_identified",
+            "confidence": 0.9,
+            "excerpt": "password: CustomerPass123"
+          }
+        ],
+        "ownerFeedback": { "issueKey": "BCDA-10882", "accepted": [] }
+      }
+    },
+    {
+      "type": "close",
+      "name": "duplicate",
+      "input": {
+        "snapshot": {
+          "issueKey": "BCDA-10880",
+          "lifecycleGeneration": 1,
+          "closureRevision": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "closedAt": "2026-08-03T08:00:00.000Z",
+          "status": "Done",
+          "resolution": "Fixed",
+          "primaryOwner": { "accountId": "jira-account-id" },
+          "triage": { "reproductionState": "confirmed", "informationState": "ready" }
+        },
+        "observations": [
+          {
+            "evidenceId": "comment-1",
+            "issueKey": "BCDA-10880",
+            "authorKind": "human",
+            "sourceKind": "jira_comment",
+            "createdAt": "2026-08-02T12:00:00.000Z",
+            "environment": "customer",
+            "outcome": "root_cause_identified",
+            "confidence": 0.9,
+            "excerpt": "Null dereference after the saved filter is applied."
+          }
+        ],
+        "ownerFeedback": { "issueKey": "BCDA-10880", "accepted": [] }
+      }
+    },
+    {
+      "type": "reopen",
+      "name": "reopen",
+      "issueKey": "BCDA-10880",
+      "closureRevision": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "reopenRevision": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    },
+    {
+      "type": "close",
+      "name": "reclosure",
+      "input": {
+        "snapshot": {
+          "issueKey": "BCDA-10880",
+          "lifecycleGeneration": 2,
+          "closureRevision": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "closedAt": "2026-08-05T08:00:00.000Z",
+          "status": "Done",
+          "resolution": "Fixed",
+          "primaryOwner": { "accountId": "jira-account-id" },
+          "triage": { "reproductionState": "confirmed", "informationState": "ready" }
+        },
+        "observations": [
+          {
+            "evidenceId": "comment-2",
+            "issueKey": "BCDA-10880",
+            "authorKind": "human",
+            "sourceKind": "jira_comment",
+            "createdAt": "2026-08-05T07:00:00.000Z",
+            "environment": "customer",
+            "outcome": "root_cause_identified",
+            "confidence": 0.9,
+            "excerpt": "Guard the saved-filter path before export."
+          }
+        ],
+        "ownerFeedback": { "issueKey": "BCDA-10880", "accepted": [] }
+      }
+    }
+  ]
+}

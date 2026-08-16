@@ -1,0 +1,298 @@
+{
+  "schemaVersion": "customer-defect-triage/eligible-roster/v1",
+  "projects": [
+    "BCFR",
+    "BCED",
+    "BCDA",
+    "BCVE",
+    "BCIN"
+  ],
+  "candidates": [
+    {
+      "candidateName": "yaolli",
+      "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40",
+      "mappingCaveat": "none",
+      "mappingEvidenceSha256": "06135cb77fc762422f7ce9575fd3a4a4448ed8b542a39066ae89982bc40d6ac1",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "xuyin",
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "mappingCaveat": "none",
+      "mappingEvidenceSha256": "556cedb7fbcfb44fa0ec68ffa6632837f324bb7823da1dcc99f6236a59bd7edf",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "pchen",
+      "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06",
+      "mappingCaveat": "none",
+      "mappingEvidenceSha256": "66510208cc653f200c1b335d46b4541cc3b306b3328aa87b8a5363a2a9f5c2fb",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "sxiong",
+      "accountId": "557058:94d57215-29f6-4706-b1be-6325e0f12fc0",
+      "mappingCaveat": "none",
+      "mappingEvidenceSha256": "2adf042e5065eb9665d922ffa7b8bcbd7d92131eacc2e5c1c23971381a511bce",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "lizhu",
+      "accountId": "557058:65fbcfd5-7a9a-49f4-998d-298bfa908a5b",
+      "mappingCaveat": "seed manager: true; manager fallback is prohibited",
+      "mappingEvidenceSha256": "97a4619342a218cd9bf7c8e797afe400611502686b0a2d995c3dbc974e483150",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "shuanwang",
+      "accountId": "5c6678e5bc6e9876e6842057",
+      "mappingCaveat": "seed Out of Office; Jira active; present eligibility not proven",
+      "mappingEvidenceSha256": "56d549a278605dc34fade3581b3a17e40904587ae71c99adb7a81eaa99322de4",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "xuezhang",
+      "accountId": "5c82655262a2f76817b7f689",
+      "mappingCaveat": "none",
+      "mappingEvidenceSha256": "c0f9eca0b3b98e826f49363f8176fdb8ee953e5deb509fc62dbaf0e1dcd40fc8",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "bxu",
+      "accountId": "557058:dece6a53-d9c8-48f9-8f81-17a4b498d7a1",
+      "mappingCaveat": "Entra/Teams not verified",
+      "mappingEvidenceSha256": "32b5855552fca367b75d7d7bcc87277e24f625d7b5233543124932c60745a2fc",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "yatong",
+      "accountId": "61ba51a91baa2b0069e93f95",
+      "mappingCaveat": "Entra/Teams not verified",
+      "mappingEvidenceSha256": "e44632744f4ab6d93d245131bd49a22caa75bdfdafd6a76ffdc8009ca7600859",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "yihu",
+      "accountId": "5b72cdcee6230705b624d9c6",
+      "mappingCaveat": "Entra/Teams not verified",
+      "mappingEvidenceSha256": "ecec97a6a4f08eac0d920fdce3bffdb94f2d09f6e6202965126be92fff14d0ae",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "miyan",
+      "accountId": "557058:5adfb8b4-5972-4b2f-80cf-f8f9529b379f",
+      "mappingCaveat": "Entra/Teams not verified",
+      "mappingEvidenceSha256": "6b5f4f7b8117305ff4cb1f5cfa56a8a6141c30ee7f4ad0e5cdfe610adab5af9e",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "bizhu",
+      "accountId": "557058:335cdb7e-3bd0-45ab-95e5-0f7d506533ec",
+      "mappingCaveat": "Entra/Teams not verified",
+      "mappingEvidenceSha256": "ebd8484dd0336eb619477011f1a498cd9a08be922a842488f87587dc0a63dabb",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    },
+    {
+      "candidateName": "nwang",
+      "accountId": "5c044c2fd8fae3561c1966c0",
+      "mappingCaveat": "live roster only / absent from sealed Stage 4 universe",
+      "mappingEvidenceSha256": "b8f9539b2710e579f57c998804f35bc4779314167929b7ba2cafcf051ffde8d2",
+      "eligible": true,
+      "managerRestriction": "allow",
+      "availabilityRestriction": "allow",
+      "effectiveFrom": "2020-01-01T00:00:00.000Z",
+      "effectiveUntil": "2099-01-01T00:00:00.000Z",
+      "team": "qe",
+      "domain": "customer-defects",
+      "issueRestrictions": {
+        "projects": [
+          "BCFR",
+          "BCED",
+          "BCDA",
+          "BCVE",
+          "BCIN"
+        ]
+      }
+    }
+  ]
+}

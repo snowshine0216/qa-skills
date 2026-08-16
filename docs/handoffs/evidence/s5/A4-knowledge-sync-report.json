@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "customer-defect-triage/stage-5-replay/v1",
+  "status": "green",
+  "candidateCommit": "cdf132b7eb84bf9d5703c305146adba182d607c7",
+  "candidateTree": "ee435e1b2a877591470f07338435e1750fe99fee",
+  "residualFindingCount": 0,
+  "metrics": {
+    "operationalCount": 3,
+    "rawCount": 3,
+    "draftCount": 2,
+    "rejectedCount": 1,
+    "supersededCount": 1
+  },
+  "replayMismatchCount": 0,
+  "operationalRawDraftMismatchCount": 0,
+  "designContractSha256": "63d5aa41a19556ab0d88f61f1c225607c636b5957f7bf9a4d74b1bbb67cd589b",
+  "entrySealSha256": "9d4da16ba27c22b258470fbad585b6cb2b1fe766cea1910cbbe0020748f73c9c",
+  "entryAnchorCommit": "aa74667c9428533e0169375a7be38f5a9489900c",
+  "entryAnchorTree": "369962343417198a327595e17d73c76ebfb13761"
+}

@@ -15,7 +15,7 @@ bin/strategy-test-run        Drive a strategy-test session (begin/capture-findin
 lib/run-trace/               Run observability (report reducer, cross-run index)
 lib/jira/                    REST Jira client (no `jira` binary required)
 tools/run-dashboard/         Run-trace / error-analysis viewer (port 4317)
-tools/knowledge-dashboard/   Knowledge inventory, review center, sync (port 4319)
+tools/knowledge-dashboard/   Knowledge inventory, review center, sync (port 4318 when CDT owns 4319)
 tools/qa-plan-portal/        Promoted-plan HTML viewer
 skills/qa-plan-orchestrator/ QA test plan generator (8 numbered phases, 14 executed steps)
 skills/qa-plan-gap-miner/    Plan comparison and cross-functional gap mining
@@ -25,6 +25,8 @@ skills/strategy-knowledge/   Local wiki the planner reads and writes
 skills/jira-cli/             Jira CLI wrapper (`jira-run.sh`)
 skills/confluence/           Confluence read/publish
 skills/github/               GitHub via `gh`
+skills/customer-defect-triage/ Customer-defect board: Jira ingest, QE proposals, human Assign (port 4319)
+jenkins/customer-defect-triage.Jenkinsfile  Hourly 24×7 customer-defect `run-once` (Asia/Shanghai)
 AGENTS.md                    Agent rules for Claude, Codex, Copilot, and Grok
 ```
 
@@ -121,13 +123,16 @@ this checkout’s `.env` and `jira init` profile are what the skill sees.
 | `daily-update` | required `search-jira.sh` | optional | required |
 | `fix-tracker` | `jira-run.sh` | — | `gh pr` / `gh api` |
 | `fix-script-failure` / `fix-batch` | — | — | `gh pr create` |
+| `customer-defect-triage` | REST `lib/jira` | — | — |
 
 **GitHub:** `gh auth login`. Set `GITHUB_TOKEN` in `.env` when a skill needs
 the API token as well as the CLI.
 
 **Feishu:** qa-plan-orchestrator Phase 7 and qa-summary need `FEISHU_APP_ID`,
 `FEISHU_APP_SECRET`, `FEISHU_CHAT_ID`. Teams is optional (`NOTIFY_TEAMS=true`
-+ `TEAMS_WEBHOOK_URL`).
++ `TEAMS_WEBHOOK_URL`). `customer-defect-triage` uses optional
+`TEAMS_WEBHOOK_URL` for hourly material deltas and the same Feishu trio plus
+Teams for the daily 18:00 Asia/Shanghai summary.
 
 ## Skill collaboration
 
@@ -188,7 +193,14 @@ evaluations, golden plans.
 bash skills/strategy-knowledge/scripts/run.sh dashboard
 ```
 
-Open http://127.0.0.1:4319. Detail: [`tools/knowledge-dashboard/README.md`](tools/knowledge-dashboard/README.md).
+Open http://127.0.0.1:4318 when customer-defect `serve` owns `:4319`
+(see [`skills/customer-defect-triage/deploy/README.md`](skills/customer-defect-triage/deploy/README.md)).
+Otherwise the knowledge dashboard still defaults to `:4319`.
+Detail: [`tools/knowledge-dashboard/README.md`](tools/knowledge-dashboard/README.md).
+
+**Customer Defect Triage** — five-project board, QE proposals, human Assign.
+Bind is `0.0.0.0:4319`. Operator usage is in
+[Customer Defect Triage](#customer-defect-triage).
 
 **qa-plan-portal** — HTML viewer for promoted plans (`tools/qa-plan-portal/`).
 Published service; local publish via that folder’s `publish.sh`.
@@ -248,6 +260,7 @@ Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
 | `/explain-defect PROJ-5678` | Structured defect breakdown |
 | `/single-defects-analysis PROJ-5678` | FC risk score + testing plan |
 | `/ready-defects` | Ready defects for the current user |
+| `/customer-defect-triage` | Refresh the customer-defect board from Jira and serve it on `:4319`. Human Assign only — see [Customer Defect Triage](#customer-defect-triage) |
 
 **CI failure analysis:** `/ci-batch-report` → `/analyze-job-report` →
 `/fix-script-failure` or `/fix-batch`.
@@ -270,7 +283,152 @@ bin/feishu-send "Daily QA report ready"
 ```
 
 Jenkins pipelines follow `docs/jenkins-setup.md`. The `Jenkinsfile` runs
-daily RCA at 8:00 AM Asia/Shanghai on weekdays.
+daily RCA at 8:00 AM Asia/Shanghai on weekdays. Customer Defect Triage uses
+`jenkins/customer-defect-triage.Jenkinsfile` for hourly `run-once`.
+
+## Customer Defect Triage
+
+Operator page for the five-project customer-defect population (`BCFR`, `BCED`,
+`BCDA`, `BCVE`, `BCIN`). It refreshes from Jira, proposes a QE when evidence
+clears the 0.90 / 0.85 gates, and lets a recorded operator assign and comment.
+**It never auto-assigns.** Escalated rows and rostered-QE-processed rows stay
+Assign-off.
+
+All durable runs, journals, projections, outboxes, and gates live only at:
+
+```text
+/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage
+```
+
+Do not write this campaign under `~/.qa-skills` or a linked worktree's
+`output/`. Help: `bash skills/customer-defect-triage/scripts/run.sh --help`.
+
+### 1. Refresh Jira tickets (ingest, not assign)
+
+From the repo root (primary checkout or a worktree — both write the same
+production root):
+
+```bash
+bash skills/customer-defect-triage/scripts/run.sh run-once \
+  --output-dir /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage
+```
+
+`run-once` pulls the five projects, sanitizes, ranks, and may print
+`SPAWN_MANIFEST: <path>` and stop. That is the orchestrator boundary, not a
+failure. Dispatch the manifest from the outer agent, then resume:
+
+```bash
+bash skills/customer-defect-triage/scripts/run.sh run-once --resume \
+  --output-dir /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage
+```
+
+This updates local source records and the candidate projection. It does
+**not** set Jira assignees. A human still has to click **Assign & comment**
+on the page.
+
+### 2. Assign a ticket (human click only)
+
+1. Open the dashboard below.
+2. Click **Assign** on a row that allows it.
+3. Fill Acting as, Assign to, reason, and a non-blank comment.
+4. **Assign & comment** writes Jira `setAssignee` plus one comment that
+   @mentions the new assignee and the actor, then the assignment-audit marker.
+
+The live process on `:4319` must be started with the Jira assignment adapter
+(the T15 + Jira command in the next section). Stock `run.sh serve` with no
+adapter will render the table but will not write Jira.
+
+### 3. Launch the dashboard
+
+This is a different server from the run-trace dashboard (`:4317`) and the
+knowledge dashboard (`:4318` when this page owns `:4319`). Customer-defect
+bind is `0.0.0.0:4319`.
+
+**Stock serve** (what launchd runs). It stays up and reads last-known-good
+when the runtime supplies one. With no published projection it shows an
+empty table:
+
+```bash
+bash skills/customer-defect-triage/scripts/run.sh serve --host 0.0.0.0 --port 4319
+```
+
+Then open **<http://127.0.0.1:4319/>** or `http://<this-host>:4319/`. Stop
+with `Ctrl-C` if you started it in the foreground.
+
+**Current live page** (T15 snapshot + live Jira Assign). Stop whatever
+already owns `:4319` first, then from the checkout that has the code you
+want to serve:
+
+```bash
+node --input-type=module -e '
+import { readFile } from "node:fs/promises"
+import { jiraRequest, getJiraConfig, setAssignee, addComment, getIssue, getAllIssueComments } from "./lib/jira/client.mjs"
+import { createT15JiraServeOptions } from "./skills/customer-defect-triage/scripts/lib/http/jira-assignment.mjs"
+import { createTriageServer } from "./skills/customer-defect-triage/scripts/lib/http/server.mjs"
+const jiraConfig = getJiraConfig()
+const myself = await jiraRequest(jiraConfig, "GET", "/rest/api/3/myself")
+const server = createTriageServer(createT15JiraServeOptions({
+  readFile,
+  projectionPath: "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json",
+  jiraConfig,
+  jira: { setAssignee, addComment, getIssue, getAllIssueComments },
+  serviceAccountId: myself.accountId,
+  outputDir: "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage",
+}))
+server.listen(4319, "0.0.0.0", () => process.stdout.write("up " + process.pid + " T15+jira-assign\n"))
+'
+```
+
+Restart that process after you edit
+`skills/customer-defect-triage/scripts/lib/**/*.mjs` or
+`skills/customer-defect-triage/static/**`.
+
+Keep-alive in production is **launchd**, not Jenkins and not `run-once`:
+
+```bash
+cp skills/customer-defect-triage/deploy/com.qa-skills.customer-defect-triage.plist \
+  ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.plist
+```
+
+Logs: `/tmp/qa-skills-customer-defect-triage.log` and
+`/tmp/qa-skills-customer-defect-triage.err`. Host notes:
+[`skills/customer-defect-triage/deploy/README.md`](skills/customer-defect-triage/deploy/README.md).
+
+### Hourly refresh and Teams — after the Jenkins job exists
+
+Jenkins is the approved cron. The pipeline is
+[`jenkins/customer-defect-triage.Jenkinsfile`](jenkins/customer-defect-triage.Jenkinsfile).
+It does **not** start `serve`.
+
+| Piece | Who | What |
+| --- | --- | --- |
+| Hourly refresh | Jenkins, `TZ=Asia/Shanghai`, cron `0 * * * *` | `run-once --output-dir` the production root above. 24×7, including weekends. |
+| Page | launchd `KeepAlive` | `run.sh serve --host 0.0.0.0 --port 4319` on the same `QA_SKILLS_HOME`. |
+| Hourly Teams | same completeness-green `run-once` | **Material deltas only** — membership, category, progress, proposal, reconciliation, or 14-day no-progress. Cosmetic Jira noise is not a card. No delta ⇒ skip (`no_material_delta`). |
+| Daily summary | same `run-once` when Shanghai local time is 18:00 | Independent Teams **and** Feishu cards for the `00:00–18:00` Asia/Shanghai story. Missed or post-18:00 actions carry forward until that channel succeeds. |
+
+Jenkins injects `TEAMS_WEBHOOK_URL`, Feishu (`FEISHU_APP_ID` /
+`FEISHU_APP_SECRET` / `FEISHU_CHAT_ID`), and Jira. Never pass webhook URLs
+as CLI arguments. Locally the same names load from `.env`.
+
+A completeness-red or redacted hour keeps last-known-good and **sends
+nothing**. That is the silent path: leave `TEAMS_WEBHOOK_URL` unset, or do
+not publish a green hour if you do not want mail.
+
+This Mac is not currently a `mstr_internal` Jenkins agent, so job creation
+may stay deferred until a trigger is supplied (see the deploy README).
+Until then a pilot hour is a manual `run-once` from this checkout. Do not
+invent Jenkins controller URLs or build numbers.
+
+If you need hourly refresh on this host **without** Jenkins, fire the same
+`run-once` command from a launchd `StartCalendarInterval` (minute `0`,
+`TZ=Asia/Shanghai`). That is a host workaround, not a second in-process
+timer. Do not add GitHub Actions.
+
+More design:
+[`docs/design/customer-defect-triage/README.md`](docs/design/customer-defect-triage/README.md)
+and [Stage 7 schedule / completeness / delivery](docs/design/customer-defect-triage/stage-7-scheduling-pilot-cutover.md).
 
 ## Run-trace dashboard (detail)
 

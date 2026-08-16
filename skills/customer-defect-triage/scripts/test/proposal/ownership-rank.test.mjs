@@ -1,0 +1,291 @@
+import { describe, expect, it } from 'vitest'
+import {
+  LIVE_ACCOUNT_IDS,
+  LIVE_CANDIDATE_ORDER,
+} from '../../lib/owner/liveRoster.mjs'
+import { rankOwnership } from '../../lib/proposal/ownership-rank.mjs'
+
+const liveCandidates = () => LIVE_CANDIDATE_ORDER.map((candidateName) => ({
+  candidateName,
+  accountId: LIVE_ACCOUNT_IDS[candidateName],
+}))
+
+const rank = (overrides = {}) => rankOwnership({
+  issueKey: 'BCDA-1',
+  summary: '',
+  latestComment: '',
+  latestStatus: '',
+  currentAssignee: null,
+  historyPriors: [],
+  candidates: liveCandidates(),
+  ...overrides,
+})
+
+const assignee = (displayName, accountId = 'css-account') => ({ accountId, displayName })
+const lizhu = () => ({
+  accountId: LIVE_ACCOUNT_IDS.lizhu,
+  displayName: 'lizhu',
+})
+
+const both = (name) => ({
+  accountId: LIVE_ACCOUNT_IDS[name],
+  displayName: name,
+})
+
+describe('rankOwnership', () => {
+  it('falls back to lizhu at 0.40 when Xiaoning CSS has no domain', () => {
+    const ranked = rank({ currentAssignee: assignee('Xiaoning Cui') })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('css_only')
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Xiaoning (mapped to: bizhu or yaolli), but no matching domain; fallback lizhu.',
+    )
+  })
+
+  it('proposes yaolli at 0.82 when Xiaoning CSS and selector/RWD agree', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Xiaoning Cui'),
+      summary: 'SelectorBackend RWD dashboard fails to render',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('yaolli'))
+    expect(ranked.proposalConfidence).toBe(0.82)
+    expect(ranked.abstentionReason).toBe('below_threshold')
+    expect(ranked.fallbackReason).toBeNull()
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Xiaoning (mapped to: yaolli), so proposed to yaolli. Domain falls into selector/RWD.',
+    )
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'both',
+      cssDisplayName: 'Xiaoning',
+      cssQe: 'yaolli',
+      domainLabel: 'selector/RWD',
+      domainQe: 'yaolli',
+    })
+  })
+
+  it('proposes bizhu at 0.82 when Xiaoning CSS and workflow/promptbackend agree', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Xiaoning Cui'),
+      summary: 'workflow promptbackend timeout',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('bizhu'))
+    expect(ranked.proposalConfidence).toBe(0.82)
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'both',
+      cssQe: 'bizhu',
+      domainLabel: 'workflow',
+      domainQe: 'bizhu',
+    })
+  })
+
+  it('falls back to lizhu at 0.40 when Xiaoning CSS conflicts with report domain', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Xiaoning Cui'),
+      summary: 'Report dashboard fails to render',
+    })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('css_domain_conflict')
+    expect(ranked.fallbackReason).toBe('css_domain_conflict')
+    expect(ranked.disposition).toBe('human_review_required')
+    expect(ranked.proposalWhy).toEqual({
+      case: 'css_domain_conflict',
+      sentence: 'Current assignee is Xiaoning (mapped to: bizhu or yaolli), but domain falls into report (xuyin); fallback lizhu.',
+      cssDisplayName: 'Xiaoning',
+      cssQe: 'bizhu or yaolli',
+      domainLabel: 'report',
+      domainQe: 'xuyin',
+    })
+  })
+
+  it('maps Mengyuan with no domain to the declared OR list', () => {
+    const ranked = rank({ currentAssignee: assignee('Mengyuan Guan') })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('css_only')
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Mengyuan (mapped to: miyan, xuezhang or yaolli), but no matching domain; fallback lizhu.',
+    )
+  })
+
+  it('uses Mengyuan plus panel stack as css_domain_conflict', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Mengyuan Guan'),
+      summary: 'panel stack theme fails',
+    })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('css_domain_conflict')
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Mengyuan (mapped to: miyan, xuezhang or yaolli), but domain falls into panel stack (yatong); fallback lizhu.',
+    )
+  })
+
+  it('proposes miyan when Mengyuan CSS and liquid glass / cache agree', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Mengyuan Guan'),
+      summary: 'liquid glass cache miss',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('miyan'))
+    expect(ranked.proposalConfidence).toBe(0.82)
+    expect(ranked.proposalWhy.cssQe).toBe('miyan')
+  })
+
+  it('proposes pchen when Nshen CSS and Mapbox agree', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Nshen'),
+      summary: 'Mapbox layer fails',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('pchen'))
+    expect(rank({
+      currentAssignee: assignee('Ni (Season) Shen'),
+      summary: 'Mapbox layer fails',
+    }).proposedQePOC).toEqual(both('pchen'))
+  })
+
+  it('proposes yihu when Nshen CSS and PDF Export / FTP agree', () => {
+    expect(rank({
+      currentAssignee: assignee('Nshen'),
+      summary: 'PDF Export FTP pages',
+    }).proposedQePOC).toEqual(both('yihu'))
+  })
+
+  it('names the agreed QE domain, not an earlier haystack hit, in the both sentence', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Ni (Season) Shen'),
+      summary: 'Export to Excel from cube-based dashboard grid fails with Report cache',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('yihu'))
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Nshen (mapped to: yihu), so proposed to yihu. Domain falls into export.',
+    )
+    expect(ranked.proposalWhy.domainQe).toBe('yihu')
+    expect(ranked.proposalWhy.domainLabel).toBe('export')
+  })
+
+  it('proposes xuyin when Wei (Irene) Jiang or wjiang CSS and report agree', () => {
+    expect(rank({
+      currentAssignee: assignee('Wei (Irene) Jiang'),
+      summary: 'Report dashboard fails to render',
+    }).proposedQePOC).toEqual(both('xuyin'))
+    expect(rank({
+      currentAssignee: assignee('wjiang'),
+      summary: 'Report dashboard fails to render',
+    }).proposedQePOC).toEqual(both('xuyin'))
+  })
+
+  it('proposes yatong when Wei (Irene) Jiang CSS and panel stack agree', () => {
+    expect(rank({
+      currentAssignee: assignee('Wei (Irene) Jiang'),
+      summary: 'panel stack theme fails',
+    }).proposedQePOC).toEqual(both('yatong'))
+  })
+
+  it('maps Qiong and Menglu with no domain to lizhu css_only sxiong', () => {
+    const qiong = rank({ currentAssignee: assignee('Qiong Wu') })
+    expect(qiong).toMatchObject({
+      proposedQePOC: lizhu(),
+      proposalConfidence: 0.4,
+      abstentionReason: 'css_only',
+    })
+    expect(qiong.proposalWhy.sentence).toBe(
+      'Current assignee is Qiong (mapped to: sxiong), but no matching domain; fallback lizhu.',
+    )
+    const menglu = rank({ currentAssignee: assignee('Menglu') })
+    expect(menglu.proposedQePOC).toEqual(lizhu())
+    expect(menglu.abstentionReason).toBe('css_only')
+    expect(menglu.proposalWhy.sentence).toBe(
+      'Current assignee is Menglu (mapped to: sxiong), but no matching domain; fallback lizhu.',
+    )
+    expect(rank({ currentAssignee: assignee('Shen') }).abstentionReason).toBe('below_60_unmapped')
+    expect(rank({ currentAssignee: assignee('Ni') }).abstentionReason).toBe('below_60_unmapped')
+  })
+
+  it('hard-routes Jing Sun to lizhu as unmapped CSS and ignores export domain', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Jing Sun'),
+      summary: 'PDF Export pages fail for the customer',
+    })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('unmapped_css')
+    expect(ranked.fallbackReason).toBe('unmapped_css')
+    expect(ranked.proposedQePOC.accountId).not.toBe(LIVE_ACCOUNT_IDS.yihu)
+    expect(ranked.disposition).toBe('human_review_required')
+    expect(ranked.proposalWhy.sentence)
+      .toBe('Current assignee is Jing Sun (unmapped CSS); fallback lizhu.')
+  })
+
+  it('falls back to lizhu below 0.60 when the assignee and text are unknown', () => {
+    const ranked = rank({ currentAssignee: assignee('Unknown Person') })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBeLessThan(0.6)
+    expect(ranked.abstentionReason).toBe('below_60_unmapped')
+    expect(ranked.fallbackReason).toBe('below_60_unmapped')
+    expect(ranked.proposalWhy.sentence)
+      .toBe('No CSS map and no matching domain; fallback lizhu.')
+  })
+
+  it('falls back to lizhu at 0.40 for domain-only PDF Export pages', () => {
+    const ranked = rank({ summary: 'PDF Export pages' })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('domain_only')
+    expect(ranked.fallbackReason).toBe('domain_only')
+    expect(ranked.proposalWhy.sentence)
+      .toBe('Domain falls into export (yihu), but no CSS map; fallback lizhu.')
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'domain_only',
+      domainLabel: 'export',
+      domainQe: 'yihu',
+    })
+  })
+
+  it('cannot let historyPriors beat 0.60 so falls to lizhu', () => {
+    const ranked = rank({
+      historyPriors: [{ accountId: LIVE_ACCOUNT_IDS.yaolli, count: 20 }],
+    })
+    expect(ranked.proposalConfidence).toBe(0.55)
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.abstentionReason).toBe('below_60_unmapped')
+    expect(ranked.fallbackReason).toBe('below_60_unmapped')
+  })
+
+  it('never proposes nwang even when library-web-mobile is the only domain hit', () => {
+    const ranked = rank({ summary: 'library server timeout' })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposedQePOC.displayName).not.toBe('nwang')
+    expect(ranked.abstentionReason).toBe('domain_only')
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'domain_only',
+      domainLabel: 'library-web-mobile',
+      domainQe: 'nwang',
+    })
+  })
+
+  it('returns a frozen ranking without probability labels', () => {
+    const ranked = rank({ summary: 'PDF Export pages' })
+    expect(Object.isFrozen(ranked)).toBe(true)
+    expect(Object.isFrozen(ranked.ranking)).toBe(true)
+    expect(Object.isFrozen(ranked.ranking.candidates)).toBe(true)
+    expect(ranked.ranking).toMatchObject({ status: 'valid', reason: null })
+    expect(ranked.ranking.candidates[0]).not.toHaveProperty('probability')
+    expect(JSON.stringify(ranked)).not.toMatch(/probabilit/i)
+  })
+
+  it('takes eligible account IDs from the live roster argument including nwang', () => {
+    const ranked = rank()
+    expect(ranked.ranking.candidates.map((row) => row.accountId).toSorted()).toEqual(
+      liveCandidates().map((row) => row.accountId).toSorted(),
+    )
+    expect(ranked.ranking.candidates.some((row) => row.accountId === LIVE_ACCOUNT_IDS.nwang))
+      .toBe(true)
+    const withoutNwang = rank({
+      candidates: liveCandidates().filter((row) => row.candidateName !== 'nwang'),
+    })
+    expect(withoutNwang.ranking.candidates.every((row) => row.accountId !== LIVE_ACCOUNT_IDS.nwang))
+      .toBe(true)
+    expect(ranked.proposedQePOC.displayName).not.toBe('nwang')
+  })
+})

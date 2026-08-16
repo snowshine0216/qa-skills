@@ -1,3 +1,20 @@
+## [0.16.47.0] - 2026-08-16
+
+### Added
+
+- **Customer Defect Triage page.** Five-project Jira ingest, QE lens (Latest Status modal, OR filter, Assign identity), Meeting Note ranker with CSS person→QE sets and `mapped to:` why copy, and human-only Assign that writes Jira `setAssignee` plus one ADF mention comment.
+- **Operator usage in the root README.** `run-once` refresh, serve on `:4319`, hourly Jenkins, and Teams/Feishu outbox rules. The skill never auto-assigns.
+- **Exact five-project source fidelity.** Complete sanitized search, comment, and changelog evidence for BCFR, BCED, BCDA, BCVE, and BCIN.
+
+### Changed
+
+- **CSS maps are person → QE sets.** Xiaoning maps to bizhu or yaolli; Nshen to pchen or yihu; Irene/wjiang to bxu, yatong or xuyin; Mengyuan to miyan, xuezhang or yaolli. A non-`lizhu` proposal requires a domain hit in that set.
+
+### Fixed
+
+- **Assign no longer 409s on the comment timestamp bump.** The live adapter refreshes `expectedSourceRevision` from Jira `updated` before write and stores the post-comment revision.
+- **Audit journal shows live Assign events.** Successful writes append an in-memory journal row (actor, reason, note, command id).
+
 ## [0.16.46.3] - 2026-08-15
 
 ### Docs
@@ -827,11 +844,13 @@
 
 ### Added
 
+- **`customer-defect-triage` establishes a gated customer-defect workflow.** Stage 1 provides complete Jira evidence ingestion, sanitized immutable source records, live metadata reconciliation, stale-commit-resistant gate records, and a sequential roadmap through comment consolidation, lifecycle notifications, owner evaluation, knowledge synchronization, Teams delivery, scheduling, and follow-up reproduction.
 - **QA-plan orchestration accepts hash-verified local Figma PNG folders.** `--figma-frames-dir` creates self-contained evidence, bypasses live UX probing, and requires authored UX claims to cite captured PNG basenames.
 - **Run provenance is reviewable from durable records.** Parent-attested Codex dispatch receipts, trace-derived artifact producers/consumers, explainable wiki retrieval decisions, and manifest-backed sibling-plan lineage are exposed to reports and the dashboard.
 
 ### Changed
 
+- **Shared Jira reads now support complete token and offset pagination with bounded requests.** Customer-defect searches use the current JQL endpoint, fetch every comment and changelog page, reject repeated tokens and truncated page sequences, and apply a 30-second request timeout.
 - **Sibling-plan retrieval is default-off and explicitly opt-in.** Disabled runs make no sibling network calls and retain a typed, auditable outcome while the enabled benchmark path remains supported.
 - **Markdown artifacts render safely by default with an accessible raw view.** Phase cards distinguish the executing phase from prior persisted state, and annotation archival requires confirmation while preserving append-only history.
 
@@ -842,6 +861,7 @@
 
 ### Security
 
+- **Customer evidence is sanitized before persistence.** Passwords, authorization headers, cookies, tokens, signed-URL signatures, secret fields, and credential-bearing connection URLs are recursively redacted, while atomic storage and credential scans keep unsanitized bodies out of committed artifacts.
 - **Untrusted plan evidence and rendered Markdown fail closed.** Local frames are contained and hashed, unsafe active content is rejected, and model or artifact provenance is never guessed when the durable evidence is absent.
 
 ## [0.15.94.0] - 2026-08-02

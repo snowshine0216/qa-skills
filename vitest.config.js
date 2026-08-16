@@ -9,6 +9,10 @@ export default defineConfig({
       '.claude/worktrees/**',
       '.github/**',
       'output/**',
+      // The signed legacy adapter binds the retired ~/.qa-skills gate root and
+      // is kept only for historical review. Relocated StageTrust coverage under
+      // scripts/test/stageTrust/ is its active successor.
+      'skills/customer-defect-triage/scripts/test/stage-promotion.test.mjs',
       // Executed only by Playwright's runner. Vitest importing this file makes
       // Playwright reject test.use() before either runner can collect a test.
       '**/*.browser.test.mjs',
@@ -36,11 +40,11 @@ export default defineConfig({
     // number against DEFAULT_TEST_TIMEOUT_MS so the two cannot drift.
     testTimeout: 35000,
     hookTimeout: 30000,
-    // Cap workers so bash-heavy tests don't saturate CPUs and cause spawnSync
-    // kills. Vitest 4 replaced the legacy per-pool thread knob with this
-    // top-level setting (#374): the old shape ran under the flaky worker-RPC
-    // failure `[vitest-worker]: Timeout calling "onTaskUpdate"`.
-    maxWorkers: 6,
+    // The aggregate default suite includes 19 knowledge-dashboard and 8
+    // Filesystem-heavy dashboard validation retains a 35s timeout even at two
+    // workers. The aggregate root suite must run serially; skill-local runs
+    // retain their own six-worker caps.
+    maxWorkers: 1,
     // `allowOnly` defaults to !isCI and this repo has no CI, so every run is a
     // "local" run: a stray `it.only` would narrow the suite to one test and still
     // exit 0. Pinned false in all three configs so a partial suite cannot pass.

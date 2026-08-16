@@ -1,0 +1,17 @@
+{
+  "candidateCommit": "0450e975d1e8538a48e4e637506833a96df83cf3",
+  "candidateTree": "9a162953eefb8621bb0aba7cbd10e567bb387db9",
+  "corpusManifestSha256": "1c0fc4939f80680eebaaa5aa55c288380981c58eba15d095de8997006e24b171",
+  "processorLedgerSha256": "40b04b49ce580241a56a3301b8453e16a4ac2212eb67670d4aa924652aa63254",
+  "rosterApprovalSha256": "6c664e6fc54ed32cea1a55f069ebb3a4c6dc618107445b847339cbf01b1476ce",
+  "adjudicationManifestSha256": "07cba4f85ca369e3f9cb60a7bc704759cfe166aa671c6ce74b156087c12b7ab7",
+  "evaluationSha256": "056b702ed5f1fc89d1a70d231ed2a6b938c885423067c618267e21acf6efddc4",
+  "reviewers": [
+    "xuyin"
+  ],
+  "samplingMethod": "stratified",
+  "holdoutMethod": "held-out",
+  "leakageCheckPass": true,
+  "datasetVersion": "15e7110624aaa2b64cecd7e941508c099698d053a1c14523b01e43e922455212",
+  "contentSha256": "056b702ed5f1fc89d1a70d231ed2a6b938c885423067c618267e21acf6efddc4"
+}
