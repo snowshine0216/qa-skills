@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ASSIGNMENT_MARKER, RECOVERY_MARKER, findValidMarker, normalizeOverrideReason,
+  ASSIGNMENT_MARKER, RECOVERY_MARKER, findValidMarker, normalizeOverrideReason, parseMarker,
 } from '../../lib/assignment/comment.mjs'
 import { resumeAssignmentCommand } from '../../lib/assignment/command.mjs'
 import {
@@ -18,6 +18,24 @@ const startedComment = (command) => (command.receipts ?? []).some(
 )
 
 describe('assignment comment markers', () => {
+  it('parses the audit JSON even when the human note contains braces', () => {
+    const text = [
+      ': the ticket is assigned to you by . Reason: Capacity; see {capacity}',
+      'Assignment audit',
+      JSON.stringify({
+        marker: ASSIGNMENT_MARKER,
+        commandId: COMMAND.commandId,
+        payloadHash: COMMAND.payloadHash,
+        selectedAccountId: COMMAND.selectedAccountId,
+      }),
+    ].join('\n')
+    expect(parseMarker({ body: text })).toMatchObject({
+      marker: ASSIGNMENT_MARKER,
+      commandId: COMMAND.commandId,
+      payloadHash: COMMAND.payloadHash,
+    })
+  })
+
   it('accepts only service-authored markers that match the durable payload', () => {
     const valid = markerComment()
     const found = findValidMarker({

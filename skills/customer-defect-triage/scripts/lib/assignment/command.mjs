@@ -86,6 +86,7 @@ const requestedCommand = (request, payload, snapshot, deps) => {
     priorCommandId: payload.priorCommandId,
     assignmentReason: request.assignmentReason ?? null,
     assignmentNote: request.assignmentNote ?? null,
+    mentionNames: request.mentionNames ?? null,
     operatorSnapshot: snapshot,
     completed: false,
     resumable: true,

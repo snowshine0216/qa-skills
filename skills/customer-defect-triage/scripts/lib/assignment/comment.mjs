@@ -1,5 +1,6 @@
 import { adfToText, markdownToAdf } from '../../../../../lib/jira/adf.mjs'
 import { canonicalJson } from '../canonical-json.mjs'
+import { buildAssignmentNarrativeDoc } from './narrative.mjs'
 
 export const ASSIGNMENT_MARKER = 'customer-defect-triage/assignment/v1'
 export const RECOVERY_MARKER = 'customer-defect-triage/assignment-recovery/v1'
@@ -34,7 +35,7 @@ const extractText = (comment) => {
 export const parseMarker = (comment) => {
   if (comment?.marker && typeof comment.marker === 'object') return comment.marker
   const text = extractText(comment)
-  const start = text.indexOf('{')
+  const start = text.lastIndexOf('{')
   const end = text.lastIndexOf('}')
   if (start === -1 || end <= start) return null
   try {
@@ -68,6 +69,10 @@ export const buildMarkerPayload = (command, schema, extra = {}) => ({
   ...extra,
 })
 
-export const buildAssignmentComment = (command, schema = ASSIGNMENT_MARKER, extra = {}) => markdownToAdf(
-  `Assignment audit\n\`\`\`\n${canonicalJson(buildMarkerPayload(command, schema, extra))}\n\`\`\``,
-)
+export const buildAssignmentComment = (command, schema = ASSIGNMENT_MARKER, extra = {}) => {
+  const { names, mentionNames, ...markerExtra } = extra
+  const audit = markdownToAdf(
+    `Assignment audit\n\`\`\`\n${canonicalJson(buildMarkerPayload(command, schema, markerExtra))}\n\`\`\``,
+  )
+  return buildAssignmentNarrativeDoc(command, audit, { names: names ?? mentionNames })
+}
