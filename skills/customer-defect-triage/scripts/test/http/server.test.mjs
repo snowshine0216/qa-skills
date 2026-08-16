@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createReadHandlers } from '../../lib/http/reads.mjs'
 import { DEFAULT_BIND, createTriageServer } from '../../lib/http/server.mjs'
@@ -204,5 +205,51 @@ describe('triage HTTP server', () => {
     expect(live.body.movements.every((item) =>
       item.at >= live.body.window.start && item.at <= live.body.window.end)).toBe(true)
     expect(live.body.movements.map((item) => item.commandId)).not.toContain('cmd-old')
+  })
+
+  it('loads the latest hour projection when no reader is injected', async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), 'cdt-serve-hour-'))
+    const hourDir = join(outputDir, 'runtime', 'hours', 'run-2026-08-15T15')
+    mkdirSync(hourDir, { recursive: true })
+    writeFileSync(join(hourDir, 'projection.json'), `${JSON.stringify({
+      revision: 'run-2026-08-15T15',
+      rows: [{ issueKey: 'BCDA-1' }],
+      operators: { version: 'v', operators: [] },
+      health: { status: 'ok' },
+    })}\n`)
+    const result = await runTriageServe({
+      args: ['--host', '127.0.0.1', '--port', '0', '--output-dir', outputDir],
+      runtime: {},
+    })
+    opened.push(result.server)
+    const triage = await json(`http://127.0.0.1:${result.bind.port}`, '/api/triage')
+    expect(triage.response.status).toBe(200)
+    expect(triage.body.revision).toBe('run-2026-08-15T15')
+    expect(triage.body.rows.some((row) => row.issueKey === 'BCDA-1')).toBe(true)
+    expect(triage.body.totalCount).toBeGreaterThan(0)
+  })
+
+  it('picks up an hour projection written after listen', async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), 'cdt-serve-late-'))
+    const result = await runTriageServe({
+      args: ['--host', '127.0.0.1', '--port', '0', '--output-dir', outputDir],
+      runtime: {},
+    })
+    opened.push(result.server)
+    const base = `http://127.0.0.1:${result.bind.port}`
+    const empty = await json(base, '/api/triage')
+    expect(empty.body.totalCount).toBe(0)
+    const hourDir = join(outputDir, 'runtime', 'hours', 'run-2026-08-15T15')
+    mkdirSync(hourDir, { recursive: true })
+    writeFileSync(join(hourDir, 'projection.json'), `${JSON.stringify({
+      revision: 'run-2026-08-15T15',
+      rows: [{ issueKey: 'BCDA-2' }],
+      operators: { version: 'v', operators: [] },
+      health: { status: 'ok' },
+    })}\n`)
+    const later = await json(base, '/api/triage')
+    expect(later.response.status).toBe(200)
+    expect(later.body.revision).toBe('run-2026-08-15T15')
+    expect(later.body.rows.some((row) => row.issueKey === 'BCDA-2')).toBe(true)
   })
 })

@@ -345,8 +345,9 @@ knowledge dashboard (`:4318` when this page owns `:4319`). Customer-defect
 bind is `0.0.0.0:4319`.
 
 **Stock serve** (what launchd runs). It stays up and reads last-known-good
-when the runtime supplies one. With no published projection it shows an
-empty table:
+(`manifest.json` + `generations/<id>/projection.json`) or, if none, the
+latest `runtime/hours/run-*/projection.json` under the canonical output
+root. It still shows an empty table if neither exists:
 
 ```bash
 bash skills/customer-defect-triage/scripts/run.sh serve --host 0.0.0.0 --port 4319

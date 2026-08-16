@@ -1,6 +1,9 @@
+import { readdir, readFile } from 'node:fs/promises'
 import directory from '../../../config/operator-directory.json' with { type: 'json' }
 import { optionValue } from '../cli-options.mjs'
+import { CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT } from '../runtime/canonicalRoot.mjs'
 import { DEFAULT_BIND } from './constants.mjs'
+import { createDiskProjectionReader, resolveServeProjectionPath } from './diskProjection.mjs'
 import { closeServer, formatListenAnnouncement, listenServer } from './listen.mjs'
 import { createTriageServer } from './server.mjs'
 
@@ -13,10 +16,34 @@ const emptySnapshot = () => ({
   revision: null,
 })
 
+const defaultReadText = (path) => readFile(path, 'utf8')
+
+const diskProjectionReader = ({ args, runtime }) => {
+  const outputDir = optionValue(args, '--output-dir')
+    ?? runtime.canonicalRoot
+    ?? CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT
+  const projectionPath = optionValue(args, '--projection')
+  const readText = runtime.readText ?? defaultReadText
+  const loadFile = runtime.readFile ?? readFile
+  const pinned = createDiskProjectionReader({ path: projectionPath, readFile: loadFile })
+  if (pinned) return pinned
+  return async () => {
+    const path = await resolveServeProjectionPath({
+      outputDir,
+      readdir: runtime.readdir ?? readdir,
+      readText,
+    })
+    const reader = createDiskProjectionReader({ path, readFile: loadFile })
+    return reader ? reader() : emptySnapshot()
+  }
+}
+
 export const runTriageServe = async ({ args = [], runtime = {} } = {}) => {
   const host = optionValue(args, '--host') ?? DEFAULT_BIND.host
   const port = Number(optionValue(args, '--port') ?? DEFAULT_BIND.port)
-  const readProjection = runtime.readProjection ?? (async () => emptySnapshot())
+  const readProjection = typeof runtime.readProjection === 'function'
+    ? runtime.readProjection
+    : await diskProjectionReader({ args, runtime })
   const server = createTriageServer({
     readProjection,
     assignmentAdapter: runtime.assignmentAdapter,

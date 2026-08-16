@@ -1,3 +1,13 @@
+## [0.16.47.1] - 2026-08-16
+
+### Fixed
+
+- **Stock `run.sh serve` now loads tickets.** It re-reads last-known-good (`manifest.json` → `generations/<id>/projection.json`) or the latest `runtime/hours/run-*/projection.json` on each request, so a launchd process started before the first hour still picks up later snapshots. A missing or path-escaping generation pointer falls through to the hour snapshot instead of pinning an empty table.
+
+### Changed
+
+- **`serve` accepts `--output-dir` and `--projection`.** `--projection` pins one file; otherwise the canonical output root is scanned.
+
 ## [0.16.47.0] - 2026-08-16
 
 ### Added

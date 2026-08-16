@@ -72,4 +72,4 @@ The committed launchd plist is not installed. The live `:4319` process is an inj
 `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/accuracy/cohort-in-triage-7/projection.json`.
 It is not last-known-good. Logs: `/tmp/qa-skills-customer-defect-triage-accuracy.log`.
 
-Open http://127.0.0.1:4319/ or http://HANM8031-B.local:4319/. Knowledge dashboard stays at http://127.0.0.1:4318/. A default `run.sh serve` with no published last-known-good still renders an empty table.
+Open http://127.0.0.1:4319/ or http://HANM8031-B.local:4319/. Knowledge dashboard stays at http://127.0.0.1:4318/. A default `run.sh serve` reads last-known-good or the latest hour snapshot; it still renders an empty table if neither exists.

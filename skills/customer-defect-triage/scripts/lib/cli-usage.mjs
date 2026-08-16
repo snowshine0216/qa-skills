@@ -21,7 +21,7 @@ Commands:
   verify-operator-directory --directory <path> --approval <path> --fixture <path> --output-dir <dir>
   replay-assignment-commands --fixture <path> --output-dir <dir>
   replay-notifications --fixture <path> --output-dir <dir>
-  serve
+  serve [--host 0.0.0.0] [--port 4319] [--output-dir <dir>] [--projection <path>]
   write-stage-6-browser-manifest --exact-commit <oid> --exact-tree <oid> --playwright-report <path> --accessibility-report <path> --capture-dir <dir> --output <path>
   render-stage-6-review --playwright-dir <dir> --mutation-report <path> --delivery-report <path> --output-dir <dir>
   run-once [--resume] [--output-dir <dir>]
