@@ -114,11 +114,33 @@ const submitAssign = async (issueKey) => {
   announce(successAnnouncement(confirmed, controls.selected, issueKey))
 }
 
+const openLatestStatus = (trigger) => {
+  const dialog = document.getElementById('latest-status-dialog')
+  const body = dialog?.querySelector('[data-latest-status-body]')
+  if (!dialog || !body) return
+  body.textContent = trigger.getAttribute('data-latest-status') ?? ''
+  dialog.showModal()
+}
+
 const onClick = (event) => {
   const link = event.target.closest('[data-view-link]')
   if (link) {
     event.preventDefault()
     navigate(link.getAttribute('href'))
+    return
+  }
+  const latestStatus = event.target.closest('[data-action="latest-status"]')
+  if (latestStatus) {
+    openLatestStatus(latestStatus)
+    return
+  }
+  const dialog = event.target.closest('#latest-status-dialog')
+  if (event.target === dialog) {
+    dialog.close()
+    return
+  }
+  if (event.target.closest('[data-action="close-latest-status"]')) {
+    event.target.closest('dialog')?.close()
     return
   }
   const issue = event.target.closest('[data-issue]')

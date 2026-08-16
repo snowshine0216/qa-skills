@@ -134,3 +134,45 @@
 table { width: 100%; border-collapse: collapse; }
 th, td { border-bottom: 1px solid var(--rule); padding: 0.4rem; text-align: left; }
 .empty { color: var(--muted); padding: 1rem 0; }
+
+button.text-link {
+  padding: 0;
+  color: var(--cyan);
+  background: none;
+  border: 0;
+  text-transform: none;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+dialog.status-modal {
+  flex-direction: column;
+  max-width: 36rem;
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 1.1rem 1.2rem;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+
+dialog.status-modal:not([open]) {
+  display: none;
+}
+
+dialog.status-modal[open] {
+  display: flex;
+}
+
+dialog.status-modal::backdrop {
+  background: var(--shadow);
+}
+
+dialog.status-modal [data-latest-status-body] {
+  margin: 0.6rem 0 1rem;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

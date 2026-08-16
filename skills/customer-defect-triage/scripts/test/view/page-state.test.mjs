@@ -227,7 +227,8 @@ describe('page assignment and journal state', () => {
     expect(live).toContain('{MSN Healthcare Solutions - CS1058449}')
     expect(live).toContain('Waiting on customer confirmation of the reproduced path')
     expect(live).not.toMatch(/Affected Customers/)
-    expect(live).not.toMatch(/Latest status/)
+    expect(live).toContain('data-latest-status=')
+    expect(live).toMatch(/data-action="latest-status"[^>]*>Latest status</)
     expect(live).toContain('data-processing="unresolved"')
     expect(live).toContain('Processing evidence incomplete')
     expect(live).not.toMatch(/>Unresolved\s/)
@@ -320,5 +321,76 @@ describe('page assignment and journal state', () => {
     expect(live.indexOf('Needs AI or human schedule')).toBeLessThan(live.indexOf('BCFR-5960'))
     expect(live.indexOf('BCFR-5960')).toBeLessThan(live.indexOf('Other tickets'))
     expect(live.indexOf('Other tickets')).toBeLessThan(live.indexOf('BCVE-9909'))
+  })
+
+  it('renders a Latest status link only when Latest Status text exists', () => {
+    const live = renderLive({
+      triage: {
+        summaries: {}, processingAggregate: {}, roster: [],
+        rows: [
+          {
+            issueKey: 'BCDA-10857',
+            jiraUrl: 'https://example.test/BCDA-10857',
+            latestStatus: 'Waiting on customer confirmation of the reproduced path',
+          },
+          { issueKey: 'BCFR-5960', jiraUrl: 'https://example.test/BCFR-5960' },
+          { issueKey: 'BCFR-NULL', jiraUrl: 'https://example.test/BCFR-NULL', latestStatus: null },
+          { issueKey: 'BCFR-EMPTY', jiraUrl: 'https://example.test/BCFR-EMPTY', latestStatus: '' },
+          { issueKey: 'BCFR-WS', jiraUrl: 'https://example.test/BCFR-WS', latestStatus: '   ' },
+        ],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all' },
+    })
+    const slotOf = (issueKey) => {
+      const row = live.match(new RegExp(`data-issue="${issueKey}"[\\s\\S]*?</article>`))?.[0] ?? ''
+      return row.match(/<span data-field="latest-status"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? ''
+    }
+    const withText = slotOf('BCDA-10857')
+    expect(withText).toMatch(/data-latest-status="Waiting on customer confirmation of the reproduced path"/)
+    expect(withText).toMatch(/<button type="button"[^>]*data-action="latest-status"/)
+    expect(withText).toMatch(/>Latest status</)
+    for (const issueKey of ['BCFR-5960', 'BCFR-NULL', 'BCFR-EMPTY', 'BCFR-WS']) {
+      const empty = slotOf(issueKey)
+      expect(empty).toMatch(/<span data-field="latest-status"/)
+      expect(empty).not.toMatch(/data-latest-status=/)
+      expect(empty).not.toMatch(/Latest status/)
+      expect(empty).not.toContain('—')
+    }
+    expect(live).toMatch(/<dialog[^>]*id="latest-status-dialog"/)
+    expect(live).toMatch(/<h2>Latest status<\/h2>/)
+    expect(live).toContain('data-latest-status-body')
+    expect(live).toMatch(/<form method="dialog">/)
+    expect(live.match(/<dialog /g)).toHaveLength(1)
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), '../../../static/components.css'),
+      'utf8',
+    )
+    expect(css).toMatch(/dialog\.status-modal\s*\{[^}]*max-height:\s*calc\(100vh - 2rem\)/s)
+  })
+
+  it('closes Latest status from Close and hides the dialog when not open', () => {
+    const live = renderLive({
+      triage: {
+        summaries: {}, processingAggregate: {}, roster: [],
+        rows: [{
+          issueKey: 'BCDA-10857',
+          jiraUrl: 'https://example.test/BCDA-10857',
+          latestStatus: 'Waiting on customer confirmation of the reproduced path',
+        }],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all' },
+    })
+    expect(live).toMatch(/<form method="dialog">/)
+    expect(live).toMatch(/<button type="submit"[^>]*data-action="close-latest-status"/)
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), '../../../static/components.css'),
+      'utf8',
+    )
+    expect(css).toMatch(/dialog\.status-modal:not\(\[open\]\)\s*\{[^}]*display:\s*none/s)
+    expect(css).toMatch(/dialog\.status-modal\[open\]\s*\{[^}]*display:\s*flex/s)
+    const base = css.match(/dialog\.status-modal\s*\{[^}]*\}/s)?.[0] ?? ''
+    expect(base).not.toMatch(/display:\s*flex/)
   })
 })

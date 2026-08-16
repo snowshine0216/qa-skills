@@ -1,4 +1,5 @@
 import { assignControls, comparisonCopy, formatWhen, OVERRIDE_REASONS } from './state.mjs'
+import { latestStatusDialogHtml, latestStatusHtml } from './render-latest-status.mjs'
 import { escape, optionHtml } from './render-shell.mjs'
 
 const COLUMNS = [
@@ -101,7 +102,7 @@ export const renderRow = (row, roster, operator, draft) => {
     ${cell('status', 'Priority / status', `
       <p>${escape(row.priority ?? '—')}</p>
       <p>${escape(row.status ?? '—')}</p>
-      <p>${escape(row.latestStatus ?? '—')}</p>
+      ${latestStatusHtml(row)}
       <p>${escape(row.processingLabel ?? '')}</p>
       <ul class="processors">${(row.processedBy ?? []).map((item) => processorHtml(item, names)).join('')}</ul>
     `)}
@@ -194,4 +195,5 @@ export const renderLive = ({ triage, layout, filters, operator, drafts }) => `
     </div>
     ${renderBoard(triage, operator, drafts)}
   </div>
+  ${latestStatusDialogHtml()}
 `
