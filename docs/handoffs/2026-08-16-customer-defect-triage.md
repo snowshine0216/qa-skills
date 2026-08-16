@@ -6,7 +6,7 @@ Implement the approved [Customer Defect Triage Page Design](../superpowers/specs
 
 ## Acceleration directive — start here in every session
 
-**Grill is closed.** Next: write a plan (`~/.agents/templates/plan-template.md`), get approval, then implement. Do not start code in the same breath as the plan. Parent stays orchestrator; spawn `implementer` for code. TDD. No Teams. No auto-assign. Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`). `nwang` is live-roster only (`5c044c2fd8fae3561c1966c0`).
+**Plan approved. Stage 1 (plus CSS OR-map / `mapped to:` wording) and Stage 2 live Assign are implemented.** Path: `docs/superpowers/plans/2026-08-16-customer-defect-triage-assign-why.md`. `:4319` PID **32638** is the **Jira** adapter. Assign refresh-then-writes Jira `updated` (so reassign is not 409 on the comment bump) and appends `snapshot.journal`. Further Assign clicks write Jira. No Teams. No auto-assign. Do not edit sealed Stage 4 `OWNER_UNIVERSE` / `CANDIDATE_ORDER` / `promoted.json` (`11d7a013`).
 
 Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward only; never squash.
 
@@ -24,9 +24,9 @@ Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward o
 | Recorded operator masthead | **Removed.** Assign identity is a per-click modal (Acting as / Assign to / required reason + **required comment**) |
 | Assign modal **comment** | **Required (landed).** Empty and whitespace-only are invalid. **Assign & comment** is enabled only after a non-blank comment (plus Acting as, Assign to, and reason) |
 | No Teams / no auto-assign | Still in force |
-| Ranker (Stage 4, landed; **to be tightened**) | **Both** CSS map and domain must hit the **same** QE. CSS-only, domain-only, or CSS vs different domain → `lizhu`. Unmapped CSS → `lizhu`. `nwang` is never AI-proposed (no CSS map). Still no `accepted` without 0.90 and 0.85 |
-| AI proposal **why** (settled, not built) | Always a 1–2 sentence why in the **current** AI proposal cell, above or below 90%. Name the CSS assignee and the domain. No new column. Modal UI unchanged |
-| Live Assign (settled, not built) | Modal click: Jira `setAssignee` + one comment. Comment **mentions assignee and actor**. Template: `{@assignee}: the ticket is assigned to you by {@actor}. Reason: {modal reason}; {modal note}`. Then the existing audit marker. Do **not** change the Assign modal chrome |
+| Ranker (Stage 1 + OR-map amendment) | CSS person maps to a **QE set**. Propose a non-`lizhu` QE only when domain hits **one of that set**. Xiaoning → `bizhu` or `yaolli`. Nshen → `pchen` or `yihu`. wjiang / Irene → `bxu` or `yatong` or `xuyin`. Mengyuan → `miyan` or `xuezhang` or `yaolli`. Qiong/Menglu stay `sxiong`. CSS-only / domain-only / set-vs-other-domain / unmapped CSS → `lizhu`. `nwang` never AI-proposed. Still no `accepted` without 0.90 and 0.85 |
+| AI proposal **why** | Same cell, second paragraph. Parenthetical is `mapped to: {qe or OR-list}`, not bare `(yaolli)`. Both-hit names the agreed QE and that QE’s domain phrase. |
+| Live Assign (Stage 2, landed) | Modal click: Jira `setAssignee` + one comment. Comment **mentions assignee and actor**. Template: `{@assignee}: the ticket is assigned to you by {@actor}. Reason: {modal reason}; {modal note}`. Then the existing audit marker. Do **not** change the Assign modal chrome. Proven on `BCFR-5960` comment `984674`. |
 | `nwang` | Live roster only (`5c044c2fd8fae3561c1966c0`). Do **not** rewrite the sealed 12-name Stage 4 universe. Not added to `operator-directory.json` (Stage 6 still requires the approved twelve). Acting-as stays 12; QE filter + Assign-to use `projection.roster` (13) |
 
 ## Stage status
@@ -40,7 +40,7 @@ Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward o
 - QE-lens **Stage 4 — Live roster + `nwang` + ownership ranker**: `a7c672f2`. A1 18/18. A2 6/6. E1 captured. Sealed 12-name universe unchanged. No stage PR. No `stage-done`.
   - Milestone (verbatim): “Live ranking uses the Meeting Note tables (not T15 vibe scores). `nwang` is selectable on the live roster. Scores &lt; 0.60 propose `lizhu` with `below_60_unmapped`. :4319 shows the new copy. Stage 4 sealed 12-person universe and `promoted.json` are unchanged.”
 - **Assign live-wire + required comment** (user-ordered 2026-08-16): `0ffebe5b`. Local in-memory adapter (no Jira). Modal comment required. Proven with POST + modal submit on `BCFR-5960`.
-- Next: **2026-08-16 enhancements**. **Grill is closed** (rounds 1–3 settled). Next session writes the plan, gets approval, then implements. Do not implement without that plan.
+- Stage 1 + OR-map + Stage 2 landed on this branch (**uncommitted**). `:4319` PID **31826** is rebuilt T15 + **Jira** adapter.
 - Integration: `codex/customer-defect-triage` (worktree `/Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills` on `codex/customer-defect-triage-s7-surface`)
 
 ## Branch + PR
@@ -52,7 +52,7 @@ Keep Stages 1–4 and the local Assign slice as separate commits. Fast-forward o
 
 ## Environment & ports
 
-- Page: http://127.0.0.1:4319/ — T15 projection `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json` (Meeting Note overlay applied). Vibe backup: `projection.vibe.json` in the same hour dir. Serve PID **22401** with **local in-memory** `assignmentAdapter`. Assign updates memory only; disk T15 is unchanged. Restart after `scripts/lib/**/*.mjs` or `static/**` edits. Static must not import `scripts/`.
+- Page: http://127.0.0.1:4319/ — T15 `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json`. Vibe backup: `projection.vibe.json`. Serve PID **31826** with **`createT15JiraServeOptions`**. Assign writes Jira. Disk T15 is not rewritten. Restart after `scripts/lib/**/*.mjs` or `static/**` edits.
 - Restart serve (from worktree root):
 
 ```bash
@@ -97,25 +97,17 @@ server.listen(4319, "0.0.0.0", () => process.stdout.write("up " + process.pid + 
 
 Unmapped CSS (Jing Sun, Jian Li, Junjuan Qian, Sergio, Yixin Yang, Mingkang Fan, Mengru Gao) → `lizhu` + `unmapped_css` until named.
 
-## T15 snapshot after Stage 4 overlay (2026-08-16)
+## T15 snapshot after Stage 1 agreement rebuild (2026-08-16)
 
-Calibrated 25 proposal-eligible rows. All still `human_review_required`. Completeness incomplete, `notified: false`. Cards unchanged: All 25 / Escalated 4 / Needs AI or human schedule 5 / AI proposed **0** / Needs Human review **0** / No progress 28. AI proposed card stays 0 because Stage 3 counts `inTriage` only — **out of scope**.
+25 proposal-eligible rows. All `human_review_required` / `lizhu` @ 0.40. Why cases: css_only 6, css_domain_conflict 8, domain_only 4, unmapped_css 6, below_60_unmapped 1. Cards unchanged: All 25 / Escalated 4 / Needs AI or human schedule 5 / AI proposed **0** / Needs Human review **0** / No progress 28.
 
-QE=`yaolli` live: 10 rows, all `No proposal · yaolli · 82% < 90% gate`. Current assignee column still CSS names:
-
-- Xiaoning Cui: `BCFR-5960`, `BCFR-5851`
-- Mengyuan Guan: `BCDA-11122`, `BCDA-10743`, `BCDA-10775`, `BCDA-10742`
-- Ni (Season) Shen: `BCVE-9909`, `BCVE-9908`, `BCVE-9883`, `BCVE-9836`
-
-QE=`lizhu` live: 4 unmapped-CSS rows, copy `No proposal · lizhu · 40% · unmapped_css` (Jing Sun `BCVE-9510`, Jian Li `BCVE-9871`, Junjuan Qian `BCVE-9645`, Sergio `BCDA-9931`).
+QE=`yaolli` live: **empty**. QE=`lizhu` live includes the old Xiaoning/Mengyuan/Nshen/Irene/Qiong CSS-mapped tickets plus unmapped CSS. Current assignee column still CSS names.
 
 QE list includes `nwang`. `/api/operators` is still the Stage 6 twelve (Acting as). `projection.roster` is 13.
 
-Irene/Qiong tickets propose `sxiong` at 0.82 (`BCIN-8640`, `BCED-6647`, `BCED-6593`).
-
 Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 
-`BCFR-5960` `assignmentPolicy.allowed` is **true** (attention). After the local Assign submit, Current assignee is `yaolli` in memory only. Disk T15 still shows Xiaoning Cui. GET `/api/issues/BCFR-5960/assign` stays 404 (POST-only).
+`BCFR-5960` Assign is still on. Disk T15 current assignee is still Xiaoning Cui. GET `/api/issues/BCFR-5960/assign` stays 404 (POST-only). Local adapter only.
 
 ## Done (with evidence)
 
@@ -156,11 +148,28 @@ Eyeball Latest Status unchanged: `BCDA-10857` has text; `BCFR-5960` does not.
 ## Remaining (ordered)
 
 - [x] **Grill closed 2026-08-16** (rounds 1–3). Consensus is in Locked user rules + below.
-- [ ] **Write a plan** (`~/.agents/templates/plan-template.md`). Locked sequence after approval:
-  1. Tighten ranker (CSS **and** domain, else `lizhu`) and show 1–2 sentence why in the current AI cell.
-  2. Live Jira Assign: `setAssignee` + one comment that @mentions assignee and actor using the settled template + modal reason/note + audit marker. First live ticket `BCFR-5960`. Modal UI unchanged.
-- [ ] **Implement** only after the plan is approved. Parent orchestrator; `implementer` per stage; TDD.
-- [ ] Fast-forward integration when a stage is ready (never squash). QE-lens PR: none yet.
+- [x] **Plan written and approved** — `docs/superpowers/plans/2026-08-16-customer-defect-triage-assign-why.md`.
+- [x] **Stage 1 — CSS+domain agreement + why** (uncommitted). Parent re-ran A1 23/23, A2 54/54, A3 15/15. T15 rebuilt via `applyOwnershipToProjection`. 25 eligible rows: css_only 6, css_domain_conflict 8, domain_only 4, unmapped_css 6, below_60_unmapped 1. Zero non-`lizhu` proposals. Zero `nwang` proposals.
+  - `BCFR-5960` Xiaoning → `lizhu` / `css_only` / exact CSS-only sentence. Current assignee still Xiaoning Cui.
+  - `BCDA-11122` Mengyuan → exact conflict sentence (panel stack / yatong).
+  - `BCVE-9510` Jing Sun → exact unmapped sentence.
+  - `BCED-6369` (no-progress view; not default live) → exact domain-only report/xuyin sentence.
+  - E1 `docs/handoffs/evidence/s7/qe-lens/E6-why-css-only.png` + `E6-row-BCFR-5960.png`
+  - E2 `docs/handoffs/evidence/s7/qe-lens/E6-why-conflict.png` + `E6-row-BCDA-11122.png`
+  - E3 `docs/handoffs/evidence/s7/qe-lens/E6-why-unmapped-domain-policy.png` + row shots `E6-row-BCVE-9510.png`, `E6-row-BCED-6369.png`, `E6-row-BCDA-10857.png`, `E6-row-BCVE-9108.png`
+  - E4 Yaoli live empty: `E6-yaolli-filter.png`. Those 10 CSS-mapped tickets now under QE=`lizhu`: `E6-lizhu-filter.png`. Mobile: `E6-why-mobile.png`, `E6-yaolli-lizhu-filter.png`. QE list still includes `nwang`.
+  - GET `/api/issues/BCFR-5960/assign` still 404. No Jira write.
+- [x] **CSS OR-map + `mapped to:` wording** (after Stage 1). Xiaoning → bizhu|yaolli; Nshen → pchen|yihu; wjiang/Irene → bxu|yatong|xuyin; Mengyuan → miyan|xuezhang|yaolli. Parent re-ran ranker/view/universe **105/105** then the extra both-hit domain-phrase test. T15 rebuilt.
+  - `BCFR-5960`: `Current assignee is Xiaoning (mapped to: bizhu or yaolli), but no matching domain; fallback lizhu.`
+  - `BCDA-11122`: Mengyuan mapped to miyan, xuezhang or yaolli vs panel stack (yatong).
+  - `BCVE-9883`: Nshen mapped to pchen · viz (82%).
+  - `BCIN-8640`: Irene mapped to xuyin · report (82%).
+- [x] **Stage 2 live Jira Assign** on `BCFR-5960`. POST 200 `completed`. Jira assignee **Yaoli Li**. Comment `984674` by Xue Yin mentions yaolli then xuyin, text `Reason: Capacity; stage-2 live wire`, plus `Assignment audit` v1 marker. Comparison: `Human assigned a different QE` (suggested lizhu, selected yaolli). Escalated `BCFR-5847` still Assign-off. GET assign 404. Disk T15 still Xiaoning Cui.
+  - `docs/handoffs/evidence/s7/qe-lens/E7-live-assign-bcfr-5960.png`
+  - `docs/handoffs/evidence/s7/qe-lens/E7-jira-comment.txt`
+  - `docs/handoffs/evidence/s7/qe-lens/E7-assign-still-off.png`
+- [ ] Commit Stage 1 + OR-map + Stage 2 as separate commits (or one slice if you prefer). Fast-forward only. QE-lens PR: none yet.
+- [ ] Switch `:4319` back to `createT15ServeOptions` if you do not want more live Jira writes.
 - [ ] Rollback / Jenkins / Stage 7 write-gate / Feishu rotation — only if asked.
 
 ## Next enhancements (requested 2026-08-16; not implemented)
@@ -240,6 +249,11 @@ Why sentences (verbatim):
 - Unmapped CSS uses reason `unmapped_css` (copy `No proposal · lizhu · 40% · unmapped_css`) rather than `below_60_unmapped`. Unknown assignee / history-only still uses `below_60_unmapped`.
 - Ranker history prior is injectable (`historyPriors`) and capped at 0.55. The T15 overlay did not attach the Stage 4 processor ledger (weak; CSS + domain were enough for E1).
 - `/api/operators` still lists 12 names. That is Acting as, not the QE roster.
+- Stage 1 T15 has **zero** CSS+domain agreement rows. QE=`yaolli` live is empty (no proposed-to-Yaoli, no Jira-assignee-Yaoli, no leftover Yaoli-only comments on the live 25). The old 10 Xiaoning/Mengyuan/Nshen tickets are QE=`lizhu` fallbacks. Current assignee column still shows the CSS names.
+- `BCED-6369` domain-only why is on **No progress ≥14 days** (`inTriage: false`, stale), not the default live 25.
+- `BCDA-10857` is escalated **and** processed, so the AI cell is `Policy exception — no QE proposal` (escalated wins). Processed-without-escalation copy was eyeballed on `BCVE-9108`.
+- View `proposal.proposedQePOC` is now the suggested QE for ranked rows. `comparisonCopy` was not edited; it starts working once that field is set. Playwright `BCDA-42` still has null suggested QE.
+- For `both`, why `domainQe` is the **agreed** QE (not `primaryDomainOf`). `BCVE-9836` proposes `yihu` and says export, even though the haystack also hits report.
 
 ## Awaiting human confirmation
 
@@ -262,7 +276,7 @@ Why sentences (verbatim):
   11. CSS vs different domain QE → **`lizhu`**.
   12. Why sentences: the four recommended, plus the conflict sentence above.
   13. `nwang` never AI-proposed: **OK**. Humans can still assign to `nwang`.
-- **Grill closed.** Next session writes the plan. Do not implement in the same turn as the plan without approval.
+- Confirm the new `mapped to:` sentences and the live `BCFR-5960` Jira comment (`984674`). `:4319` is still Jira-wired.
 
 ## Gotchas & landmines
 
@@ -276,21 +290,18 @@ Why sentences (verbatim):
 - Journal `operator` query key is the command-actor filter, not the QE lens (`qe`).
 - `hashAssignmentPayload` keys were **not** extended. Reason/note are outside the hash.
 - `createAssignmentCommand` calls `deps.appendOutcome(entry)` (one argument). Wrap `appendOutcome(journal, entry)` at the adapter.
-- Serve processes die after the 10h wrapper cap. Current PID **22401**.
+- Serve processes die after the 10h wrapper cap. Current PID **31826** (**Jira** adapter).
 - `app.js` is 200 lines — do not grow it; extract if needed.
 - Rebuild T15 with `applyOwnershipToProjection(projection, { roster: loadLiveEligibleRoster(liveDoc) })`. Do not hand-edit proposal fields.
 - `toPresentationRoster` uses `candidateName` as `displayName` (`yaolli`, `nwang`, …).
-- Local assigns are in-memory. Restarting :4319 reloads disk T15 (Xiaoning still on `BCFR-5960`).
+- Disk T15 `BCFR-5960` current assignee is still Xiaoning. Memory + Jira are Yaoli. Restarting `:4319` reloads Xiaoning from disk until the next hour rebuild, then Jira reread will show Yaoli if ingest runs.
 
 ## Next command to run
 
 ```bash
 cd /Users/xuyin/.codex/worktrees/customer-defect-triage/qa-skills
-# NEW SESSION: grill is CLOSED. Write the plan, get approval, then implement.
-# Plan: ~/.agents/templates/plan-template.md
-# Stage A: CSS+domain same-QE ranker + why sentences in the AI cell. Rebuild T15.
-# Stage B: live Jira setAssignee + comment mentions (template in Locked rules). First ticket BCFR-5960.
-# Do not implement until the plan is approved.
+# Stage 1 + OR-map + Stage 2 are in (uncommitted).
+# Page: http://127.0.0.1:4319/  (T15 + Jira assign, PID 31826)
+# Jira BCFR-5960 is now Yaoli Li; comment 984674.
 # Do not edit sealed OWNER_UNIVERSE / CANDIDATE_ORDER / promoted.json (11d7a013).
-# Page: http://127.0.0.1:4319/  (calibrated T15 + local assign, serve PID 22401)
 ```
