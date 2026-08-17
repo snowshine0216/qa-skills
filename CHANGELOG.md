@@ -1,3 +1,14 @@
+## [0.17.1.1] - 2026-08-17
+
+### Changed
+
+- **Customer Defect Triage assign modal stays open until Jira returns.** Submit shows **Commenting** and disables the note and other fields; Escape is blocked in the capture phase so an in-flight write cannot leave the board hung.
+- **Triage display type** uses IBM Plex Sans / Avenir Next / Segoe UI instead of condensed industrial faces.
+
+### Fixed
+
+- **LAN IPv4 Assign is documented and locked by test.** Same-page `http://<host-ipv4>:4319/` is not origin-blocked; mixing loopback and LAN origins stays 403.
+
 ## [0.17.1.0] - 2026-08-17
 
 ### Added
