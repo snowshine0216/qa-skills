@@ -22,10 +22,10 @@ A locked go/no-go, after replaying Dynamic-template-v5 against the already-froze
 - [How do golden-backtest-v1 frozen inputs project into a v5 six-family snapshot?](issues/02-frozen-inputs-to-v5-snapshot.md) — project via the trial-manifest materializer; XF and BCFR Figma are holes; extra families drop; do not use primary `frozen-inputs/` (unredacted BCVE wiki) or trial `qpo/xf_audit.json`.
 - [What cost and time denominators exist on the measured golden-backtest-v1 trials?](issues/03-baseline-cost-denominators.md) — nine measured attempts have exact calls (12–19) and wall clocks (~59m–2h 12m); tokens are estimated bytes (~80k–121k), never exact. Use `run_report` metrics, not `cost_report.json`.
 - [What numerical bar counts as similar enough to go?](issues/04-similarity-bar.md) — per-case gates: contamination 0; Golden recall ≥ baseline − 0.05; unsupported rate ≤ baseline + 0.05. One weak case fails the cohort.
+- [How many v5 trials per case?](issues/05-trials-per-case.md) — three scored trials per case; no extra un-scored pilot or canary.
 
 ## Not yet specified
 
-- Whether the first replay is a one-case canary or the full three-case cohort.
 - What the replacement-boundary spec names as retained vs replaceable responsibilities (coverage spine, XF audit, checkpoint, quality refactor) after this cohort is scored.
 - How official vs analyst labeling applies once a reduced-generator evaluate seam exists.
 

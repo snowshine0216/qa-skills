@@ -11,3 +11,5 @@ Blocked by: 05
 Contamination stays a per-case hard fail if any trial is non-zero.
 
 ## Comments
+
+- 2026-08-17: [How many v5 trials per case?](05-trials-per-case.md) resolved as three scored trials per case, no extra un-scored identity. This ticket is unblocked.

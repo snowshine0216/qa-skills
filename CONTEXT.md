@@ -597,6 +597,10 @@ _Avoid_: Replace QPO (unscoped), production replacement (implies shipping in the
 The predeclared Plan-quality score floors that count as a go for a Frozen-evidence substitute: per case, contamination 0, Golden recall at least that case's pooled baseline minus 0.05, unsupported rate at most that case's pooled baseline plus 0.05. One case missing a gate is a no-go.
 _Avoid_: Similar quality, close enough, unofficial threshold.
 
+**Trial**:
+A scored generate-and-evaluate identity for one case. An attempt is a retry inside that identity and does not replace a missing trial.
+_Avoid_: Repeat (the Dynamic-template-v5 BCIN-8194 harness name), run, generate (when you mean the identity), canary or pilot (an extra un-scored identity; this replay does not use one).
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.
