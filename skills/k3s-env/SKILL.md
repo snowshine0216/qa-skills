@@ -1,6 +1,7 @@
 ---
 name: k3s-env
-description: Use when a tec-l-* MicroStrategy host runs single-node k3s, kubectl reports expired client credentials, or k3s control-plane certificates need diagnosis or rotation.
+disable-model-invocation: true
+description: Diagnose single-node MicroStrategy k3s hosts: service and API readiness, expired kubeconfig credentials, and control-plane certificates.
 version: 0.1.0
 command: bash skills/k3s-env/scripts/run.sh
 ---

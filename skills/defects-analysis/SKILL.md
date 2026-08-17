@@ -1,6 +1,7 @@
 ---
 name: defects-analysis
-description: Runs defect analysis for a Jira issue, feature, story, epic, JQL query, or release version. Use this whenever the task is to analyze defects and produce QA risk report.
+disable-model-invocation: true
+description: Runs defect analysis for a Jira issue, feature, story, epic, JQL query, or release version and produces a QA risk report.
 version: 0.2.0
 command: scripts/orchestrate.sh
 ---

@@ -24,7 +24,6 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 # invoking `node cli.mjs`, so they genuinely require nvm and cannot be hoisted.
 HELP_ONLY_BASH_SCRIPTS=(
     "skills/qa-plan-orchestrator/scripts/run.sh"
-    "skills/daily-update/scripts/run.sh"
     "skills/qa-plan-gap-miner/scripts/run.sh"
     "skills/qa-browser-test/scripts/run.sh"
     "skills/strategy-knowledge/scripts/run.sh"

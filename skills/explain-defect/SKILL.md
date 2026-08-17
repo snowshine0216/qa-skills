@@ -1,5 +1,6 @@
 ---
 name: explain-defect
+disable-model-invocation: true
 description: Explain a Jira defect — fetch summary, description, all comments, and linked PRs, then produce a structured breakdown (what happened, reproduction steps, actual result, expected result) for QA or SE engineers.
 version: 1.0.0
 command: bash skills/explain-defect/scripts/run.sh

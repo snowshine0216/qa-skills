@@ -37,6 +37,7 @@ Required SKILL.md frontmatter:
 ```yaml
 ---
 name: skill-name
+disable-model-invocation: true   # required for linked non-library skills
 description: One-line description of what this skill does
 version: 0.1.0
 command: scripts/run.sh

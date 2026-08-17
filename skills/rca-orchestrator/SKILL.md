@@ -1,5 +1,6 @@
 ---
 name: rca-orchestrator
+disable-model-invocation: true
 description: Orchestrate daily RCA workflow — fetch Jira candidates, generate RCAs via LLM bridge, publish to Jira, notify Feishu. Supports --dry-run and --reuse flags.
 command: bash skills/rca-orchestrator/scripts/run.sh
 ---

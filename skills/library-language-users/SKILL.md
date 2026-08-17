@@ -1,5 +1,6 @@
 ---
 name: library-language-users
+disable-model-invocation: true
 description: Idempotently provision MicroStrategy Library test users, each set to a specific base language. The base language (added by LCID if missing) and the duplicated user are created via REST; the user's "My Language" is set + verified via agent-browser. Runs AI-free; AI engages only on a browser-step failure.
 command: bash skills/library-language-users/scripts/run.sh
 allowed-tools: Bash, Read, Edit, Agent, Write

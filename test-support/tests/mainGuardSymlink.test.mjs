@@ -49,18 +49,13 @@ const ENTRY_POINTS = [
   { path: 'skills/qa-summary/scripts/lib/defects/build_defect_summary_spawn_manifest.mjs' },
   { path: 'skills/qa-summary/scripts/lib/review/build_summary_review_spawn_manifest.mjs' },
   { path: 'skills/qa-summary/scripts/lib/review/validate_summary_review.mjs' },
-  { path: 'skills/fix-script-failure/scripts/lib/validate-plan.mjs' },
   // Bare, these run their real (read-only but expensive) analysis of the tree.
   { path: 'skills/qa-plan-orchestrator/scripts/checkFixtureStaleness.mjs', args: ['--help'] },
   { path: 'test-support/qpo-ratchet/cli.mjs', args: ['--help'], exitsZero: true },
 
   // --- the `file://${argv[1]}` template form -------------------------------
   { path: 'lib/confluence/markdown.mjs' },
-  { path: 'skills/analyze-job-report/scripts/analyze-job-report.mjs' },
-  { path: 'skills/analyze-job-report/scripts/regenerate-report.mjs' },
-  { path: 'skills/analyze-job-report/scripts/update-spectre-baselines.mjs' },
   { path: 'skills/android-jobs-analyze/scripts/orchestrate.mjs' },
-  { path: 'skills/ci-batch-report/scripts/orchestrate.mjs' },
   { path: 'skills/fix-tracker/scripts/cli.mjs' },
   { path: 'skills/jenkins/scripts/analyze-job.mjs' },
   { path: 'skills/jenkins/scripts/analyze.mjs' },
