@@ -10,7 +10,7 @@ Canonical map: [Dynamic-template-v5 frozen replay go/no-go](../../.scratch/qpo-v
 
 - Branch: `wayfinder/qpo-v5-frozen-replay` (worktree `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 - PR: none yet
-- Last committed workstream snapshot: `4c0b2047` (`docs: handoff for Dynamic-template-v5 frozen replay wayfinder`). Ticket 05 resolution, **Trial** glossary, ticket 11, and this refresh are local until committed with this handoff.
+- Latest workstream commit: `2b8343b5` (`docs: lock three v5 trials per case and refresh handoff`). Prior snapshot: `4c0b2047`.
 
 ## Environment & ports
 
