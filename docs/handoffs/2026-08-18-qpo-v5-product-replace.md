@@ -15,7 +15,7 @@ Evidence that licensed the operator direction: [frozen replay go/no-go](../super
 
 ## Branch + PR
 
-- Replay wrap-up ships from `wayfinder/qpo-v5-frozen-replay` toward `main` (this session).
+- Replay wrap-up PR: https://github.com/xuyin_mstr/qa-skills/pull/735 (`wayfinder/qpo-v5-frozen-replay` → `main`). Not merged from this session.
 - Product replacement gets its own branch after the wayfinder map exists. Do not implement the substitute on the replay branch.
 
 ## Environment & ports
