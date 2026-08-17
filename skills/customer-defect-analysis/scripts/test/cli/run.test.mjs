@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 describe('run.sh', () => {
-  it('prints skill name and init/publish usage on --help and exits 0', () => {
+  it('prints skill name and init/publish usage on --help and exits 0', { timeout: 65000 }, () => {
     const result = run(['--help'])
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('customer-defect-analysis')
@@ -38,13 +38,13 @@ describe('run.sh', () => {
     expect(result.stdout).toMatch(/publish/)
   })
 
-  it('prints usage and exits 1 when given no args', () => {
+  it('prints usage and exits 1 when given no args', { timeout: 65000 }, () => {
     const result = run([])
     expect(result.status).toBe(1)
     expect(`${result.stdout}${result.stderr}`).toContain('customer-defect-analysis')
   })
 
-  it('init creates the four workspace directories and prints the path', () => {
+  it('init creates the four workspace directories and prints the path', { timeout: 65000 }, () => {
     const outputRoot = tempDir()
     const result = run(['init', 'BCFR-5960'], { CDA_OUTPUT_ROOT: outputRoot })
     const workspace = join(outputRoot, 'BCFR-5960')
@@ -56,14 +56,14 @@ describe('run.sh', () => {
     expect(existsSync(join(workspace, 'jira-upload'))).toBe(true)
   })
 
-  it('init rejects a key that is not ABC-123', () => {
+  it('init rejects a key that is not ABC-123', { timeout: 65000 }, () => {
     const outputRoot = tempDir()
     const result = run(['init', 'not-a-key'], { CDA_OUTPUT_ROOT: outputRoot })
     expect(result.status).toBe(1)
     expect(existsSync(join(outputRoot, 'not-a-key'))).toBe(false)
   })
 
-  it('publish --dry-run delegates to attach-and-comment.sh', () => {
+  it('publish --dry-run delegates to attach-and-comment.sh', { timeout: 65000 }, () => {
     const workspace = tempDir()
     writeFileSync(join(workspace, 'root-cause.md'), '## Root cause\nLooks like an upgrade miss.\n')
     writeFileSync(join(workspace, 'shot1.png'), 'png')

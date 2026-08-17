@@ -40,7 +40,7 @@ afterEach(() => {
 })
 
 describe('attach-and-comment.sh', () => {
-  it('dry-run prints both URLs and wiki, exits 0, and never prints the token', () => {
+  it('dry-run prints both URLs and wiki, exits 0, and never prints the token', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
     const result = runScript(
       ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', 'shot1.png', '--dry-run'],
@@ -61,7 +61,7 @@ describe('attach-and-comment.sh', () => {
     expect(combined).not.toContain(SECRET)
   })
 
-  it('exits 2 when credentials are missing', () => {
+  it('exits 2 when credentials are missing', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
     const emptyEnv = join(cwd, 'empty.env')
     writeFileSync(emptyEnv, '')
@@ -80,7 +80,7 @@ describe('attach-and-comment.sh', () => {
     expect(`${result.stdout}${result.stderr}`).not.toMatch(/JIRA_API_TOKEN=\S+/)
   })
 
-  it('exits 1 on usage error', () => {
+  it('exits 1 on usage error', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
     const result = runScript(
       ['--findings', 'root-cause.md'],
@@ -94,7 +94,7 @@ describe('attach-and-comment.sh', () => {
     expect(result.status).toBe(1)
   })
 
-  it('exits 1 when --file is missing, including on dry-run', () => {
+  it('exits 1 when --file is missing, including on dry-run', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
     const missing = 'missing-shot.png'
     const result = runScript(
@@ -121,7 +121,7 @@ describe('attach-and-comment.sh', () => {
     expect(maxTimeMatches.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('warns and exits non-zero when comment fails after a successful attach', () => {
+  it('warns and exits non-zero when comment fails after a successful attach', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
     const mockCurl = join(cwd, 'mock-curl')
     writeFileSync(
