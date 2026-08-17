@@ -10,7 +10,7 @@ Canonical map: [Dynamic-template-v5 frozen replay go/no-go](../../.scratch/qpo-v
 
 - Branch: `wayfinder/qpo-v5-frozen-replay` (worktree `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 - PR: none yet
-- Latest workstream commit: 84319a88 (`docs: lock v5 harness as adapter-only and refresh handoff`). Prior: `ddb662c8`.
+- Latest workstream commit: `dfdca956` (`docs: lock v5 harness as adapter-only and refresh handoff`). Prior: `ddb662c8`.
 
 ## Environment & ports
 
