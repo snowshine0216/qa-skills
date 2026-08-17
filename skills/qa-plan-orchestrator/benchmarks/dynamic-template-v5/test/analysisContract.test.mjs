@@ -34,6 +34,19 @@ describe('validateCoverageBrief', () => {
     expect(result).toEqual({ ok: true, errors: [], brief: validBrief() })
     expect(renderCoverageBrief(result.brief)).toContain('RISK-001')
     expect(renderCoverageBrief(result.brief)).toContain('bounded-recovery')
+    expect(renderCoverageBrief(result.brief)).toContain('# BCIN-8194 Coverage Brief')
+  })
+
+  it('accepts a parameterized feature_id and still rejects a foreign id', async () => {
+    const { validateCoverageBrief, renderCoverageBrief } = await loadSubject()
+    const brief = { ...validBrief(), feature_id: 'BCVE-6124' }
+    const accepted = validateCoverageBrief(brief, { expectedFeatureId: 'BCVE-6124' })
+    const rejected = validateCoverageBrief(validBrief(), { expectedFeatureId: 'BCVE-6124' })
+
+    expect(accepted).toEqual({ ok: true, errors: [], brief })
+    expect(rejected.ok).toBe(false)
+    expect(rejected.errors).toContain('feature_id must be BCVE-6124')
+    expect(renderCoverageBrief(brief)).toContain('# BCVE-6124 Coverage Brief')
   })
 
   it.each([

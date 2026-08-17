@@ -25,11 +25,22 @@ A locked go/no-go, after replaying Dynamic-template-v5 against the already-froze
 - [How many v5 trials per case?](issues/05-trials-per-case.md) — three scored trials per case; no extra un-scored pilot or canary.
 - [Is cost a go/no-go gate or only a diagnostic?](issues/06-cost-as-gate.md) — not a no-go; miss the Cost bar after the Similarity bar clears → go-with-caveat. Every scored trial's generate calls and estimated tokens must be ≤ that case's measured max. Wall is diagnostic.
 - [May this experiment change the recorded v5 harness?](issues/07-harness-change-policy.md) — adapter only; recorded generator and `prepare` defaults stay pinned; wrap or parameterize identity; XF/Figma placeholders stay on the adapter ticket.
+- [Does the replay get its own plan-quality campaign identity?](issues/08-replay-campaign-identity.md) — Replay campaign `dynamic-template-v5-replay` under `output/plan-quality/dynamic-template-v5-replay/`; pointer-share Frozen evidence, answer sets, and judges; mint journal, Trial identities, evaluations, reports, and a sibling `campaign.json`; do not write golden-backtest-v1.
+- [How may the adapter satisfy v5 XF and BCFR Figma without recapture?](issues/09-xf-and-bcfr-figma-placeholders.md) — reuse matcher-visible Frozen evidence as-is; XF and BCFR Figma holes get a Lock witness (empty `xf_audit.json`; BCFR `figma_metadata` states the locked N/A reason only).
+- [How does a case score roll up when a case has more than one v5 trial?](issues/10-case-score-aggregation.md) — Case score is the official pooled fraction across three score-eligible trials; no subset pool; no every-trial-must-clear.
+- [Is the first replay one case or the full three-case cohort?](issues/11-one-case-or-full-cohort.md) — Case-gated early stop; BCVE-6124 then BCFR-4963 then BCED-5432; a Similarity-bar no-go stops later cases; a Cost bar miss does not.
+- [What may the Replay campaign declare for model policy and stop gates?](issues/12-replay-campaign-model-policy.md) — recorded four-call policy (`generator: dynamic-template-v5`, `max_calls: 4`, analyze/draft required, review/refactor not, no model slug); `stop_gates` are `inputs-locked` and `per-trial-terminal` only.
+- [How does official vs analyst labeling apply on the Replay campaign?](issues/13-official-vs-analyst-label.md) — official only as Replay campaign scores; standing disclosure; not analyst-only; no new term.
+- [When may a Trial be closed without a score-eligible attempt?](issues/14-trial-close-without-score.md) — Operator close only; anytime; explicit; no attempt budget; final. Glossary: Operator close.
+- [What is the Input adapter's invocation and output contract?](issues/15-adapter-invocation-contract.md) — standalone `--case` CLI; case-scoped Replay campaign `source-run/` plus receipt; parameterized `prepare --feature` / `--expected-source-sha`; no new term.
+- [How does the reduced-generator evaluate seam bind a v5 plan?](issues/16-reduced-generator-evaluate-seam.md) — same `evaluate` verb on Replay campaign; Reduced-generator binding (`generator-binding.json`, `generator_bound` / `generator_completed`); substitute `generator_completeness` / `generator_receipts` via `verifyRun`, selected by `model_policy.generator`; sibling `campaign.json` minted.
+- [What identities and commands run one Replay campaign Trial?](issues/17-trial-command-sequence.md) — recorded `next` / `complete` / `verify` then plan-quality `bind` / `evaluate`; `--trial-id` `replay-<CASE>-t<N>-a<M>`; snapshot under `trials/.../generator/`; Operator close is `operator-close` → `operator_closed`.
+- [How does the Replay campaign report a Case score and Cost records?](issues/18-replay-campaign-report.md) — same `report` / `preliminary.*`; additive Case score + Cost records + bar bits; `bars.json` minted; Operator close omits Case score; no new term.
+- [Where is the go/no-go write-up filed and what sections does it carry?](issues/19-go-no-go-write-up.md) — tracked `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/go-no-go.md`; written once at verdict; standing disclosure then Verdict / per-case official scores / Cost records / what this map did not do; Operator close is no-go with no Case score; file not minted.
 
 ## Not yet specified
 
-- What the replacement-boundary spec names as retained vs replaceable responsibilities (coverage spine, XF audit, checkpoint, quality refactor) after this cohort is scored.
-- How official vs analyst labeling applies once a reduced-generator evaluate seam exists.
+- What the replacement-boundary spec names as retained vs replaceable responsibilities (coverage spine, XF audit, checkpoint, quality refactor) after this cohort is scored. File that spec at `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/replacement-boundary.md` only on go / go-with-caveat. Do not put it in `go-no-go.md`. On no-go, clear this fog as not licensed.
 
 ## Out of scope
 

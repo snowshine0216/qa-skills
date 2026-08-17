@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "campaign_id": "dynamic-template-v5-replay",
+  "baseline_campaign": "golden-backtest-v1",
+  "contamination_max": 0,
+  "cases": [
+    {
+      "case_id": "BCVE-6124",
+      "golden_recall_baseline": 0.587,
+      "golden_recall_covered": 360,
+      "golden_recall_eligible": 613,
+      "golden_recall_floor": 0.537,
+      "unsupported_rate_baseline": 0.530,
+      "unsupported_count": 176,
+      "unsupported_generated": 332,
+      "unsupported_rate_cap": 0.580,
+      "calls_max": 19,
+      "tokens_max": 115944
+    },
+    {
+      "case_id": "BCFR-4963",
+      "golden_recall_baseline": 0.348,
+      "golden_recall_covered": 121,
+      "golden_recall_eligible": 348,
+      "golden_recall_floor": 0.298,
+      "unsupported_rate_baseline": 0.245,
+      "unsupported_count": 34,
+      "unsupported_generated": 139,
+      "unsupported_rate_cap": 0.295,
+      "calls_max": 15,
+      "tokens_max": 120903
+    },
+    {
+      "case_id": "BCED-5432",
+      "golden_recall_baseline": 0.589,
+      "golden_recall_covered": 292,
+      "golden_recall_eligible": 496,
+      "golden_recall_floor": 0.539,
+      "unsupported_rate_baseline": 0.940,
+      "unsupported_count": 218,
+      "unsupported_generated": 232,
+      "unsupported_rate_cap": 0.990,
+      "calls_max": 13,
+      "tokens_max": 107293
+    }
+  ]
+}

@@ -28,7 +28,7 @@ async function runtimeUsage(path) {
 const resolvedRunDir = (options, mainRoot) => options.runDir || runDirFor(
   mainRoot,
   SKILL,
-  FEATURE,
+  options.feature || FEATURE,
   runIdFor(options.trialId || 'v5-pilot-1'),
 )
 
@@ -42,6 +42,7 @@ export async function runCli(argv = process.argv.slice(2), io = console) {
       trialId: options.trialId || 'v5-pilot-1',
       expectedSourceSha: options.expectedSourceSha,
       expectedTemplateSha: options.expectedTemplateSha,
+      featureId: options.feature || FEATURE,
     })
     io.log(json(result).trim())
     return 0
@@ -61,6 +62,7 @@ export async function runCli(argv = process.argv.slice(2), io = console) {
       trialId: options.trialId || 'v5-pilot-1',
       expectedSourceSha: options.expectedSourceSha,
       expectedTemplateSha: options.expectedTemplateSha,
+      featureId: options.feature || FEATURE,
     })
     io.log(json(result).trim())
     return result.ok ? 0 : 1

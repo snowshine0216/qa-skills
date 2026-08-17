@@ -19,12 +19,14 @@ const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value, null
 
 async function buildPrompt(runDir, action, run) {
   const snapshot = await readJson(join(runDir, 'source_snapshot.json'))
+  const featureId = snapshot.feature_id || 'BCIN-8194'
   const outputPath = join(runDir, outputNameFor(action))
   const common = {
     briefPath: join(runDir, 'coverage_brief.json'),
     planPath: join(runDir, 'qa_plan_final.md'),
     validationPath: join(runDir, 'plan_validation.json'),
     outputPath,
+    featureId,
   }
   if (action === 'analyze') {
     return {
@@ -34,6 +36,7 @@ async function buildPrompt(runDir, action, run) {
         lensRegistry: coverageLenses(),
         outputJsonPath: outputPath,
         outputMarkdownPath: join(runDir, 'coverage_brief.md'),
+        featureId,
       }),
     }
   }
@@ -46,6 +49,7 @@ async function buildPrompt(runDir, action, run) {
         templatePath: join(runDir, 'qa-plan-coverage-boilerplate.md'),
         templateSha256: run.experiment.template_sha256,
         outputPath,
+        featureId,
       }),
     }
   }
@@ -112,7 +116,8 @@ export async function dispatchNext(runDir) {
 
 async function promoteAnalysis(runDir, outputText) {
   const parsed = JSON.parse(outputText)
-  const validation = validateCoverageBrief(parsed)
+  const snapshot = await readJson(join(runDir, 'source_snapshot.json')).catch(() => ({}))
+  const validation = validateCoverageBrief(parsed, { expectedFeatureId: snapshot.feature_id || 'BCIN-8194' })
   if (!validation.ok) throw new Error(`invalid coverage brief: ${validation.errors.join('; ')}`)
   await writeFile(join(runDir, 'coverage_brief.md'), renderCoverageBrief(validation.brief), 'utf8')
   return { coverageValidation: validation, statePatch: {} }
@@ -120,10 +125,12 @@ async function promoteAnalysis(runDir, outputText) {
 
 async function validatePlanOutput(runDir, outputText, run, action) {
   const brief = await readJson(join(runDir, 'coverage_brief.json'))
+  const snapshot = await readJson(join(runDir, 'source_snapshot.json')).catch(() => ({}))
   const validation = validateDynamicPlan(outputText, {
     brief,
     requiredFamilies: REQUIRED_FAMILIES,
     templateSha256: run.experiment.template_sha256,
+    featureId: snapshot.feature_id || 'BCIN-8194',
   })
   await writeJson(join(runDir, 'plan_validation.json'), validation)
   if (action === 'refactor') await copyFile(join(runDir, 'qa_plan_refactored.md'), join(runDir, 'qa_plan_final.md'))

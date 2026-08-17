@@ -84,6 +84,49 @@ describe('v5 CLI lifecycle', () => {
     expect(JSON.parse(cohortIo.lines[0])).toMatchObject({ ok: true, trial_count: 3, official_score_status: 'unscored' })
   })
 
+  it('prepares a relocated feature tree only when --feature is passed', async () => {
+    const { runCli } = await import('../run.mjs')
+    const { verifyExperiment } = await import('../lib/verification.mjs')
+    const context = await fixture()
+    const defaultIo = logger()
+    expect(await runCli([
+      'prepare', '--main-root', context.mainRoot, '--source-run-dir', context.sourceRunDir,
+      '--trial-id', 'v5-pilot-1', '--expected-source-sha', context.snapshot.sha256,
+    ], defaultIo)).toBe(0)
+    const defaultManifest = JSON.parse(defaultIo.lines[0])
+    expect(defaultManifest.run_dir).toContain('/qa-plan-orchestrator-dynamic-template-v5/BCIN-8194/runs/')
+
+    const relocatedSnapshot = await buildSourceSnapshot({
+      sourceRunDir: context.sourceRunDir, outputDir: join(context.root, 'expected-bcve'), featureId: 'BCVE-6124',
+    })
+    const featureIo = logger()
+    expect(await runCli([
+      'prepare', '--main-root', context.mainRoot, '--source-run-dir', context.sourceRunDir,
+      '--trial-id', 'replay-1', '--feature', 'BCVE-6124', '--expected-source-sha', relocatedSnapshot.sha256,
+    ], featureIo)).toBe(0)
+    const featureManifest = JSON.parse(featureIo.lines[0])
+    const bound = JSON.parse(await readFile(join(featureManifest.run_dir, 'source_snapshot.json'), 'utf8'))
+    expect(featureManifest.run_dir).toContain('/qa-plan-orchestrator-dynamic-template-v5/BCVE-6124/runs/')
+    expect(bound.feature_id).toBe('BCVE-6124')
+
+    const nextIo = logger()
+    expect(await runCli(['next', '--run-dir', featureManifest.run_dir], nextIo)).toBe(0)
+    const prompt = await readFile(join(featureManifest.run_dir, 'analyze.prompt.md'), 'utf8')
+    expect(prompt).toContain('BCVE-6124')
+    expect(prompt).not.toMatch(/Analyze BCIN-8194/)
+
+    const brief = { ...coverageBrief, feature_id: 'BCVE-6124' }
+    await writeFile(join(featureManifest.run_dir, 'coverage_brief.json'), `${JSON.stringify(brief)}\n`, 'utf8')
+    expect(await runCli(['complete', '--run-dir', featureManifest.run_dir, '--action', 'analyze'], logger())).toBe(0)
+
+    const verified = await verifyExperiment({
+      mainRoot: context.mainRoot, trialId: 'replay-1', featureId: 'BCVE-6124',
+      expectedSourceSha: relocatedSnapshot.sha256, expectedTemplateSha: context.templateSha,
+    })
+    expect(verified.run_dir).toContain('/BCVE-6124/')
+    expect(verified.violations).not.toContain('missing experiment metadata')
+  })
+
   it('rejects a completed-looking run with no experiment metadata', async () => {
     const { verifyRun } = await import('../lib/verification.mjs')
     const runDir = await mkdtemp(join(tmpdir(), 'qpo-v5-no-metadata-'))

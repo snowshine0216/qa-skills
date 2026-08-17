@@ -36,11 +36,11 @@ function lensErrors(brief) {
   return errors
 }
 
-export function validateCoverageBrief(value) {
+export function validateCoverageBrief(value, { expectedFeatureId = 'BCIN-8194' } = {}) {
   const brief = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
   const errors = [
     ...(brief.schema_version === '1.0.0' ? [] : ['schema_version must be 1.0.0']),
-    ...(brief.feature_id === 'BCIN-8194' ? [] : ['feature_id must be BCIN-8194']),
+    ...(brief.feature_id === expectedFeatureId ? [] : [`feature_id must be ${expectedFeatureId}`]),
     ...sourceErrors(brief),
     ...riskErrors(brief),
     ...lensErrors(brief),
@@ -51,5 +51,5 @@ export function validateCoverageBrief(value) {
 export function renderCoverageBrief(brief) {
   const risks = list(brief?.risks).map((risk) => `- ${risk.id} <${risk.priority}> — ${risk.statement} (${list(risk.source_refs).join('; ')})`).join('\n')
   const lenses = list(brief?.lens_dispositions).map((row) => `| ${row.lens_id} | ${row.status} | ${row.reason} | ${list(row.source_refs).join('; ')} |`).join('\n')
-  return `# BCIN-8194 Coverage Brief\n\n## Risks\n\n${risks}\n\n## Lens Dispositions\n\n| lens_id | status | reason | source_refs |\n|---|---|---|---|\n${lenses}\n`
+  return `# ${brief.feature_id} Coverage Brief\n\n## Risks\n\n${risks}\n\n## Lens Dispositions\n\n| lens_id | status | reason | source_refs |\n|---|---|---|---|\n${lenses}\n`
 }

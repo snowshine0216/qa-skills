@@ -15,15 +15,15 @@ async function exists(path) {
   try { await access(path); return true } catch { return false }
 }
 
-async function freezeSnapshot(sourceRunDir) {
+async function freezeSnapshot(sourceRunDir, featureId = FEATURE) {
   const temp = await mkdtemp(join(tmpdir(), 'qpo-v5-snapshot-'))
-  const snapshot = await buildSourceSnapshot({ sourceRunDir, outputDir: temp, featureId: FEATURE })
+  const snapshot = await buildSourceSnapshot({ sourceRunDir, outputDir: temp, featureId })
   await validateSnapshot(snapshot, temp)
   return { temp, snapshot }
 }
 
-async function initializeRun({ mainRoot, experimentDir, snapshot, trialId, templateSha }) {
-  const runDir = runDirFor(mainRoot, SKILL, FEATURE, runIdFor(trialId))
+async function initializeRun({ mainRoot, experimentDir, snapshot, trialId, templateSha, featureId = FEATURE }) {
+  const runDir = runDirFor(mainRoot, SKILL, featureId, runIdFor(trialId))
   if (await exists(runDir)) throw new Error(`trial already exists: ${trialId}`)
   await mkdir(dirname(runDir), { recursive: true })
   await mkdir(runDir, { recursive: false })
@@ -54,17 +54,18 @@ export async function prepareExperiment({
   trialId = 'v5-pilot-1',
   expectedSourceSha = '494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0',
   expectedTemplateSha = '7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2',
+  featureId = FEATURE,
 } = {}) {
-  const experimentDir = join(mainRoot, 'output', SKILL, FEATURE, 'experiments', EXPERIMENT, trialId)
-  const runDir = runDirFor(mainRoot, SKILL, FEATURE, runIdFor(trialId))
+  const experimentDir = join(mainRoot, 'output', SKILL, featureId, 'experiments', EXPERIMENT, trialId)
+  const runDir = runDirFor(mainRoot, SKILL, featureId, runIdFor(trialId))
   if (await exists(experimentDir) || await exists(runDir)) throw new Error(`trial already exists: ${trialId}`)
   const templateSha = digest(await readFile(TEMPLATE_PATH))
   if (templateSha !== expectedTemplateSha) throw new Error(`template digest mismatch: expected ${expectedTemplateSha}, got ${templateSha}`)
-  const { temp, snapshot } = await freezeSnapshot(sourceRunDir)
+  const { temp, snapshot } = await freezeSnapshot(sourceRunDir, featureId)
   if (snapshot.sha256 !== expectedSourceSha) throw new Error(`source snapshot digest mismatch: expected ${expectedSourceSha}, got ${snapshot.sha256}`)
   await mkdir(dirname(experimentDir), { recursive: true })
   await cp(temp, experimentDir, { recursive: true, errorOnExist: true, force: false })
-  const initializedRunDir = await initializeRun({ mainRoot, experimentDir, snapshot, trialId, templateSha })
+  const initializedRunDir = await initializeRun({ mainRoot, experimentDir, snapshot, trialId, templateSha, featureId })
   const manifest = {
     experiment_id: EXPERIMENT,
     workflow_id: 'adaptive-coverage-boilerplate-v2',

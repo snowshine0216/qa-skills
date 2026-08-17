@@ -35,6 +35,37 @@ describe('dynamic-template-v5 prompts', () => {
     expect(prompt).toContain("status: 'covered' | 'not_applicable'")
     expect(prompt).toContain('/run/coverage_brief.json')
     expect(prompt).toContain('/run/coverage_brief.md')
+    expect(prompt).toContain('BCIN-8194')
+    expect(prompt).toContain("feature_id: 'BCIN-8194'")
+  })
+
+  it('pins identity sentences and the JSON contract to the supplied featureId', async () => {
+    const { buildAnalyzePrompt, buildDraftPrompt, buildReviewPrompt, buildRefactorPrompt } = await loadSubject()
+    const analyze = buildAnalyzePrompt({
+      snapshot, lensRegistry: [{ id: 'bounded-recovery', title: 'Bounded recovery', canonical_layer: 'Error Handling / Recovery', explanation: 'Exercise controlled faults.' }],
+      outputJsonPath: '/run/coverage_brief.json', outputMarkdownPath: '/run/coverage_brief.md', featureId: 'BCVE-6124',
+    })
+    const draft = buildDraftPrompt({
+      snapshot, briefPath: '/run/coverage_brief.json', templatePath: '/run/qa-plan-coverage-boilerplate.md',
+      templateSha256: 'template-sha-123', outputPath: '/run/qa_plan_final.md', featureId: 'BCVE-6124',
+    })
+    const review = buildReviewPrompt({
+      briefPath: '/run/coverage_brief.json', planPath: '/run/qa_plan_final.md',
+      validationPath: '/run/plan_validation.json', outputPath: '/run/review_findings.md', featureId: 'BCVE-6124',
+    })
+    const refactor = buildRefactorPrompt({
+      briefPath: '/run/coverage_brief.json', planPath: '/run/qa_plan_final.md',
+      validationPath: '/run/plan_validation.json', reviewPath: '/run/review_findings.md',
+      outputPath: '/run/qa_plan_refactored.md', featureId: 'BCVE-6124',
+    })
+
+    expect(analyze).toContain('Analyze BCVE-6124')
+    expect(analyze).toContain("feature_id: 'BCVE-6124'")
+    expect(analyze).not.toContain('Analyze BCIN-8194')
+    expect(analyze).not.toContain("feature_id: 'BCIN-8194'")
+    expect(draft).toContain('Draft the final BCVE-6124')
+    expect(review).toContain('Review the BCVE-6124')
+    expect(refactor).toContain('Refactor the BCVE-6124')
   })
 
   it('catches draft prompts that are not bound to brief, template, and both digests', async () => {

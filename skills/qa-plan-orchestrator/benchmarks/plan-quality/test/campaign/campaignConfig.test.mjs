@@ -1,5 +1,12 @@
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { readCampaignConfig, validateCasesManifest } from '../../lib/campaign/campaignConfig.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const replayCampaignPath = join(here, '../../campaigns/dynamic-template-v5-replay/campaign.json')
+const casesPath = join(here, '../../cases.json')
 
 const config = {
   campaign_id: 'golden-backtest-v1', output_root: 'output/plan-quality/golden-backtest-v1',
@@ -66,6 +73,15 @@ describe('campaign config', () => {
     await expect(readCampaignConfig({
       readFile: async () => JSON.stringify({ ...config, canaries: [overlap], historical_canaries: [overlap] }),
     }, '/campaign.json')).rejects.toThrow(/historical|overlap|disjoint/i)
+  })
+
+  it('loads the minted dynamic-template-v5-replay campaign and sibling cases.json', async () => {
+    const result = await readCampaignConfig({ readFile }, replayCampaignPath, casesPath)
+    expect(result.id).toBe('dynamic-template-v5-replay')
+    expect(result.cases).toEqual(['BCVE-6124', 'BCFR-4963', 'BCED-5432'])
+    expect(result.modelPolicy.generator).toBe('dynamic-template-v5')
+    expect(result.canaries).toEqual([])
+    expect(result.stopGates).toEqual(['inputs-locked', 'per-trial-terminal'])
   })
 
   it('rejects historical attempt 0 or a foreign case or lane', async () => {

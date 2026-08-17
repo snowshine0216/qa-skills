@@ -65,6 +65,28 @@ describe('prepareExperiment', () => {
     await expect(prepareExperiment({ ...context, mainRoot: join(context.root, 'third'), trialId: 'v5-repeat-3', expectedSourceSha: context.snapshot.sha256, expectedTemplateSha: 'wrong' })).rejects.toThrow('template digest')
   })
 
+  it('relocates prepare output when featureId is supplied and keeps the BCIN-8194 default', async () => {
+    const { prepareExperiment } = await loadSubject()
+    const context = await fixture()
+    const relocatedSnapshot = await buildSourceSnapshot({
+      sourceRunDir: context.sourceRunDir, outputDir: join(context.root, 'expected-bcve'), featureId: 'BCVE-6124',
+    })
+    const relocated = await prepareExperiment({
+      ...context, featureId: 'BCVE-6124', trialId: 'replay-1',
+      expectedSourceSha: relocatedSnapshot.sha256, expectedTemplateSha: context.templateSha,
+    })
+    const relocatedBound = JSON.parse(await readFile(join(relocated.run_dir, 'source_snapshot.json'), 'utf8'))
+    expect(relocated.run_dir).toContain('output/qa-plan-orchestrator-dynamic-template-v5/BCVE-6124/runs/')
+    expect(relocatedBound.feature_id).toBe('BCVE-6124')
+
+    const defaulted = await prepareExperiment({
+      ...context, trialId: 'v5-pilot-default', expectedSourceSha: context.snapshot.sha256, expectedTemplateSha: context.templateSha,
+    })
+    const defaultBound = JSON.parse(await readFile(join(defaulted.run_dir, 'source_snapshot.json'), 'utf8'))
+    expect(defaulted.run_dir).toContain('output/qa-plan-orchestrator-dynamic-template-v5/BCIN-8194/runs/')
+    expect(defaultBound.feature_id).toBe('BCIN-8194')
+  })
+
   it('rejects a snapshot missing any intake family', async () => {
     const { prepareExperiment } = await loadSubject()
     const root = await mkdtemp(join(tmpdir(), 'qpo-v5-missing-'))
