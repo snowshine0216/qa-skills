@@ -37,9 +37,15 @@ if ! command -v node >/dev/null 2>&1; then
   load_node_runtime
 fi
 
-node "${DEPLOY}/refresh-hour.mjs" | tee -a "$LOG"
-
-PROJ="$(ls -1dt "${OUTPUT}/runtime/hours"/run-*/projection.json 2>/dev/null | head -1 || true)"
+REFRESH_OUT="$(node "${DEPLOY}/refresh-hour.mjs" | tee -a "$LOG")"
+PROJ="$(printf '%s\n' "$REFRESH_OUT" | node -e '
+let text = ""
+process.stdin.on("data", (chunk) => { text += chunk })
+process.stdin.on("end", () => {
+  const matches = [...text.matchAll(/"projectionPath"\s*:\s*"([^"]+)"/g)]
+  process.stdout.write(matches.length ? matches[matches.length - 1][1] : "")
+})
+')"
 if [[ -z "${PROJ}" || ! -f "${PROJ}" ]]; then
   echo "refresh-and-serve: no hour projection found" >&2
   exit 1

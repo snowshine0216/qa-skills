@@ -1,3 +1,9 @@
+## [0.17.1.5] - 2026-08-18
+
+### Fixed
+
+- **30-minute CDT refresh restarts `:4319` after ingest.** The wrapper reads `projectionPath` from `refresh-hour` JSON instead of `ls` on `runtime/hours`. launchd cannot readdir `~/Documents`, so the old listing left the dashboard on a stale hour after a successful Jira pull.
+
 ## [0.17.1.4] - 2026-08-17
 
 ### Fixed

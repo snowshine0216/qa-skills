@@ -1,5 +1,9 @@
 # TODOS
 
+## Customer defect triage 30-minute refresh follow-ups (v0.17.1.5)
+
+- [ ] **Log a parse miss to the refresh `.log`, not only `.err`.** If `projectionPath` is absent, tee already wrote a green ingest to `.log` and `:4319` stays on the prior hour.
+
 ## Customer defect triage 30-minute refresh follow-ups (v0.17.1.4)
 
 - [ ] **Fail loudly when launchd’s pinned Node is missing.** The wrapper still `source`s `lib/bash/nodeRuntime.sh` from Documents if `node` is not on PATH; under launchd that is TCC 126, so ingest never runs and the old page stays up.
