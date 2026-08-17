@@ -10,17 +10,17 @@ Approved plan: [Replay campaign stack (tickets 15–18)](../superpowers/plans/20
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-17-qpo-v5-frozen-replay.md`
-- Just closed: **Stage 4 — Reduced-generator evaluate seam** (PR #730, squashed into `wayfinder/qpo-v5-frozen-replay` as `715dba9e`)
-- Next: **Stage 5 — Report additive**
-  - Milestone: "`report --campaign dynamic-template-v5-replay` writes `preliminary.{md,json,sha256}` whose official object is the per-case block (status, Case score only when `scored`, Cost records, `similarity_bar` / `cost_bar`). Campaign-pooled `metrics` remain and are labeled diagnostic. The command succeeds when the only signal is journal `operator_closed`."
-- Remaining after that: Case-gated early stop and ticket-19 `go-no-go.md`.
+- Just closed: **Stage 5 — Report additive** (PR #731, squashed into `wayfinder/qpo-v5-frozen-replay` as `96caf121`)
+- Next: **Case-gated early stop** (not a numbered plan stage; plan §After this stack)
+  - First observable: adapter `--case BCVE-6124` writes a six-family `source-run/` on the primary Replay campaign root, then Trial 1 attempt 1 is generated, bound, and evaluated before Trial 2 is generated.
+- Remaining after that: ticket-19 `go-no-go.md` once the cohort verdict exists; replacement-boundary ticket only on go / go-with-caveat.
 - Integration branch: `wayfinder/qpo-v5-frozen-replay` (worktree kept at `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 
 ## Branch + PR
 
 - Branch: `wayfinder/qpo-v5-frozen-replay` (worktree `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
-- PR: none to `m2021` / `main`. Stage 4 PR #730 is merged into the integration branch.
-- Latest integration commit: `715dba9e` (`feat(qpo): Stage 4 reduced-generator evaluate seam (#730)`). Decision tickets 01–19 are resolved. Stage 5 not started.
+- PR: none to `m2021` / `main`. Stage 5 PR #731 is merged into the integration branch.
+- Latest integration commit: `96caf121` (`feat(qpo): Stage 5 report additive per-case official block (#731)`). Decision tickets 01–19 are resolved. The numbered stage stack (1–5) is closed. Do not open the integration→base PR until the operator asks.
 
 ## Environment & ports
 
@@ -30,9 +30,9 @@ Approved plan: [Replay campaign stack (tickets 15–18)](../superpowers/plans/20
 - Replay campaign output: `/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/dynamic-template-v5-replay/`
 - Live v5 generate writes: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator-dynamic-template-v5/<CASE>/runs/dynamic-template-v5-replay-<CASE>-t<N>-a<M>/`
 - Tracker: local markdown under `.scratch/qpo-v5-frozen-replay/`
-- No services or ports required until a replay is actually run. Dashboard for existing runs is `http://127.0.0.1:4317/` if needed.
-- Consult every session: `CONTEXT.md` (Plan-quality and reduced workflows), `skills/qa-plan-orchestrator/benchmarks/plan-quality/README.md`, `skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/README.md`, `docs/superpowers/plans/evidence/qpo-dynamic-template-v5/final-report.md`, `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/README.md`.
-- Parent stays orchestrator. Code slices go to an `implementer`. One stage per `/stage-done`.
+- Dashboard for existing runs is `http://127.0.0.1:4317/` if needed.
+- Consult every session: `CONTEXT.md` (Plan-quality and reduced workflows), `skills/qa-plan-orchestrator/benchmarks/plan-quality/README.md`, `skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/README.md`, `docs/superpowers/plans/evidence/qpo-dynamic-template-v5/final-report.md`, `skills/qa-plan-orchestrator/benchmarks/plan-quality/campaigns/golden-backtest-v1/README.md`, `.scratch/qpo-v5-frozen-replay/issues/17-trial-command-sequence.md`.
+- Parent stays orchestrator. Generate is live recorded v5; bind / evaluate / report are campaign verbs already on this branch.
 
 ## Done (with evidence)
 
@@ -42,19 +42,20 @@ Approved plan: [Replay campaign stack (tickets 15–18)](../superpowers/plans/20
 - [x] Closed Stage 1 — Input adapter and `--feature` — evidence: PR #727 merged as `748e7ffc`.
 - [x] Closed Stage 2 — Additive projector — evidence: PR #728 merged as `c589fa24`.
 - [x] Closed Stage 3 — `bind`, pointer lock, `operator-close` — evidence: PR #729 merged as `99832285`.
-- [x] Closed Stage 4 — Reduced-generator evaluate seam — evidence:
-  - A1 this turn: `npx vitest run …/readReducedExactAttempt.test.mjs …/evaluation.test.mjs` → 35 passed, exit 0; fixture names include `generator_completeness` / `generator_receipts` and exclude `phase_completeness` / `model_receipts`
-  - A2 this turn: `npx vitest run …/exactAttemptReader.test.mjs …/campaignCli.test.mjs` → 70 passed, exit 0; missing `qpo-binding.json` still fail-closes on Current QPO
-  - E1 this turn: fresh `issueReducedExactAttempt` receipt `status=valid`; names match `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/s4-exact-checks.md`
-  - Merged PR #730 into `wayfinder/qpo-v5-frozen-replay` as `715dba9e`
-  - `wc -l`: `readReducedExactAttempt.mjs` 112, `reducedExactEvidence.mjs` 125, `exactChecks.mjs` 99, `campaignCli.mjs` 252 (gate +1), `productionRuntime.mjs` 226 (wire +1), `exactAttemptReader.mjs` 178 (unchanged)
+- [x] Closed Stage 4 — Reduced-generator evaluate seam — evidence: PR #730 merged as `715dba9e`.
+- [x] Closed Stage 5 — Report additive — evidence:
+  - A1 this turn: `npx vitest run …/replayReport.test.mjs …/reportRepository.test.mjs …/evaluationArchiveReport.test.mjs` → 75 passed, exit 0
+  - A2 this turn: same suite; missing/invalid `bars.json` on `modelPolicy.generator === 'dynamic-template-v5'` throws `/bars\.json/`
+  - A3 this turn: zero-receipt golden still throws `/no reportable evaluation receipts/`; heading stays `## Metrics`
+  - E1 confirmed: `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/s5-preliminary.md` — official table first; Metrics labeled diagnostic; BCVE `operator_closed` with em-dashes (no 0 / 1.0 Case score)
+  - Merged PR #731 into `wayfinder/qpo-v5-frozen-replay` as `96caf121`
+  - `wc -l`: `replayBars.mjs` 62, `replayReport.mjs` 122, `reportBuilder.mjs` 55, `reportRepository.mjs` 152
 
 ## Remaining (ordered)
 
-1. Stage 5 — `report` additive per-case block.
-2. Run Case-gated early stop: BCVE-6124 → BCFR-4963 → BCED-5432. Evaluate Trial *n* before generating Trial *n+1*.
-3. When the cohort verdict exists, author `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/go-no-go.md` per ticket 19.
-4. On go / go-with-caveat only, graduate a sibling ticket for `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/replacement-boundary.md`.
+1. Run Case-gated early stop: BCVE-6124 → BCFR-4963 → BCED-5432. Evaluate Trial *n* before generating Trial *n+1*. A Similarity-bar no-go (including Operator close) stops later cases.
+2. When the cohort verdict exists, author `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/go-no-go.md` per ticket 19.
+3. On go / go-with-caveat only, graduate a sibling ticket for `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/replacement-boundary.md`.
 
 Still fog (not tickets): replacement-boundary responsibilities after scores land. Do not invent that spec in `go-no-go.md`.
 
@@ -65,10 +66,11 @@ Still fog (not tickets): replacement-boundary responsibilities after scores land
 - Map Notes override Wayfinder’s plan-only default: replay and score are in this effort. Shipping the substitute is not.
 - Stage 1 `armExecution.mjs` grew 203 → 210 lines from passing `snapshot.feature_id` into existing helpers. No new functions. Plan said do not grow that file; the extra seven lines are the required `--feature` wiring.
 - Stage 2 added a duplicate-`operator_closed` test that the numbered plan list did not name. Shared evaluation events after `evaluation_started` still return existing `qpo_completed` / `terminal` stages (plan: do not change those).
-- Stage 2, Stage 3, and Stage 4 PRs were created with `gh pr create --base wayfinder/qpo-v5-frozen-replay` rather than full `/ship`, so the PR would not target `m2021` / `main`.
+- Stage 2, Stage 3, Stage 4, and Stage 5 PRs were created with `gh pr create --base wayfinder/qpo-v5-frozen-replay` rather than full `/ship`, so the PR would not target `m2021` / `main`.
 - Production `leaseFor.terminalEventExists` still only treats `qpo_paused` / `qpo_halted` / `qpo_completed` / `terminal` as releasable. After a successful bind, `generator_completed` is not on that list, so `replayBind` drops the attempt lease via `abort()`. Changing the list would grow `productionRuntime.mjs` past the Stage 3 wire line.
 - Stage 4 split `reducedExactEvidence.mjs` so `readReducedExactAttempt.mjs` stayed under 200 lines (plan allowed a sibling split).
 - Stage 4 `generator_completeness` and `generator_receipts` both key off a fresh `verifyRun.ok`. Ticket 16 treats receipts as already inside `verifyRun`, so they pass or fail together.
+- Stage 5 put journal-optional-read and canonical `generator/run_report.json` I/O in `replayBars.mjs` so `reportRepository.mjs` stayed thin (152 lines). Official JSON is `{ official: { cases: [{ case_id, status, golden_recall?, unsupported_rate?, cost_records?, similarity_bar?, cost_bar? }] } }` — Case score fields are omitted when not `scored`, not nested under a `case_score` key.
 
 ## Awaiting human confirmation
 
@@ -95,15 +97,16 @@ Still fog (not tickets): replacement-boundary responsibilities after scores land
 - Pointer lock (Stage 3, merged): first successful `bind` writes `inputs.lock.json` with `campaign_id: dynamic-template-v5-replay` and `source_campaign: "golden-backtest-v1"`. `assertRoot` accepts `portableCorpusRoot(source_campaign)` when that field is present. A lock without `source_campaign` still requires `campaigns/<this id>/frozen-inputs`. Do not copy the corpus.
 - `bind` (Stage 3, merged) derives `output/qa-plan-orchestrator-dynamic-template-v5/<CASE>/runs/dynamic-template-v5-replay-<CASE>-t<N>-a<M>/` from the five-tuple. No `--run-dir`. Refuse if the Trial has `operator_closed`, if that five-tuple is already bound, if the live run dir is missing, or if `qa_plan_final.md` plus `run.json`, `task.json`, `source_snapshot.json`, `run_report.json`, `trace.jsonl` are not all present. Copy those files into `trials/<CASE>/unified/trial-N/attempt-N/generator/`. Re-run recorded `verifyRun` on the copy with adapter-receipt source SHA + recorded template SHA `7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2`. Only then write sibling `generator-binding.json` (five-tuple, `sources.plan`, `sources.input_lock`, snapshot of the five verifyRun inputs) and journal the two stages with `binding_digest` = SHA-256 of that file. No live-tree paths. No `qpo/` tree. Bind/close select on `config.modelPolicy.generator === 'dynamic-template-v5'`.
 - `operator-close` takes `--campaign --case --lane --trial` only. No receipt. Next session refuses a new bind when that event exists.
-- Do not grow `campaignCli.mjs`, `productionRuntime.mjs`, `armExecution.mjs`, or `exactAttemptReader.mjs` except a dispatch/wire line. Stage 3 modules: `replayBind.mjs`, `replayOperatorClose.mjs`, `replayPointerLock.mjs`. Stage 4 modules: `readReducedExactAttempt.mjs`, `reducedExactEvidence.mjs`.
+- Do not grow `campaignCli.mjs`, `productionRuntime.mjs`, `armExecution.mjs`, or `exactAttemptReader.mjs` except a dispatch/wire line. Stage 3 modules: `replayBind.mjs`, `replayOperatorClose.mjs`, `replayPointerLock.mjs`. Stage 4 modules: `readReducedExactAttempt.mjs`, `reducedExactEvidence.mjs`. Stage 5 modules: `replayReport.mjs`, `replayBars.mjs`.
 - Evaluate (Stage 4, merged): selector is only `config.modelPolicy.generator === 'dynamic-template-v5'`. Journal stage is `generator_completed`. Production `openEvaluation` hashes `generator-binding.json`. Reader re-runs `verifyRun` on `trials/…/generator/` with adapter-receipt SHA + recorded template SHA; ignores `binding.ok`; refuses live `qa-plan-orchestrator-dynamic-template-v5` paths. Check names: eleven shared plus `generator_completeness` / `generator_receipts`. `--exact-only` may still run; it is not a Replay campaign official score.
-- `report` still throws on zero issued receipts. That is Stage 5. Do not start Case-gated early stop from a stage PR.
+- Report (Stage 5, merged): same `report` verb. Official block emits when `campaigns/<config.id>/bars.json` is valid. v5-generator + missing/invalid bars fail-closes. Zero issued receipts succeed on Replay (Operator close / `not_run`). golden-backtest-v1 still throws `no reportable evaluation receipts`. Cost records read bound `trials/…/generator/run_report.json` (`metrics.llm_calls_total` / `llm_tokens_total` / `llm_tokens_source` / `wall_clock_ms`); missing tokens omitted, never 0.
 - Do not mint `go-no-go.md` until the cohort verdict exists. Do not graduate the replacement-boundary ticket until scores land.
+- Do not start Case-gated early stop from a leftover stage PR. The stack is already on the integration branch.
 
 ## Next command to run
 
 ```
-git checkout -b wayfinder/qpo-v5-frozen-replay-s5
+node skills/qa-plan-orchestrator/benchmarks/plan-quality/scripts/adapt-replay-source-run.mjs --case BCVE-6124
 ```
 
-Then spawn an `implementer` for plan Stage 5 only (Report additive). Stay on this worktree. Do not mint go-no-go.md. Do not start Case-gated early stop.
+Stay on this worktree (`wayfinder/qpo-v5-frozen-replay`). Writes must land on the primary checkout Replay root. Then generate Trial 1 attempt 1 with recorded `prepare --feature BCVE-6124 --trial-id replay-BCVE-6124-t1-a1` plus `next` / `complete` / `verify`, then `bind` and `evaluate` that five-tuple before generating Trial 2. Do not mint `go-no-go.md` until the cohort verdict exists.
