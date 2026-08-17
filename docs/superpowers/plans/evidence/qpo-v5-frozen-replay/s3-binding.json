@@ -1,0 +1,40 @@
+{
+  "ok": true,
+  "identity": {
+    "campaign": "dynamic-template-v5-replay",
+    "case_id": "BCVE-6124",
+    "lane": "unified",
+    "trial": 1,
+    "attempt": 1
+  },
+  "sources": {
+    "plan": {
+      "path": "<campaign-output>/trials/BCVE-6124/unified/trial-1/attempt-1/generator/qa_plan_final.md",
+      "digest": "98acf32e1a70004b64cf74fc3195fbc6427da37e3987a4cec001ff107f09b844"
+    },
+    "input_lock": {
+      "path": "<campaign-output>/inputs.lock.json",
+      "digest": "3c0aa5b30858b66c274cdf7e9ee2655bf64da3bd8d0c55a0f7a9a16e20c722ff"
+    },
+    "run": {
+      "path": "<campaign-output>/trials/BCVE-6124/unified/trial-1/attempt-1/generator/run.json",
+      "digest": "77b8169bea79d709ff7f3f98d0223b32378f870b4d5755b7c8cf2ec61e3e2ce5"
+    },
+    "task": {
+      "path": "<campaign-output>/trials/BCVE-6124/unified/trial-1/attempt-1/generator/task.json",
+      "digest": "2a7e5d64c9e99d05cf3fd99af7e7d4f0848a3c5029385d18e6ccfca8401937b6"
+    },
+    "source_snapshot": {
+      "path": "<campaign-output>/trials/BCVE-6124/unified/trial-1/attempt-1/generator/source_snapshot.json",
+      "digest": "1c3ce87688f9aebbaa7233ffe15a8145610d4bbe5b5caa887c7410b6ab581d4e"
+    },
+    "run_report": {
+      "path": "<campaign-output>/trials/BCVE-6124/unified/trial-1/attempt-1/generator/run_report.json",
+      "digest": "d47d7cd3d2e531eaf2253a28e9e650e487c73923502211eaf19831bc830e34fc"
+    },
+    "trace": {
+      "path": "<campaign-output>/trials/BCVE-6124/unified/trial-1/attempt-1/generator/trace.jsonl",
+      "digest": "1cd1e08a0b19c9c91f9d070ef3ed612373bef1b6e9cf929938664c82dd24078e"
+    }
+  }
+}

@@ -18,6 +18,7 @@ import { createProductionQpoRuntime } from './productionQpoRuntime.mjs'
 import { createOperatorDecisionReader } from './operatorDecision.mjs'
 import { createCasePreparation } from './casePreparation.mjs'
 import { createPortableFrozenCorpus, portableCorpusRoot, resolvePortableCorpusPath } from './portableFrozenCorpus.mjs'
+import { createReplayServices } from './replayBind.mjs'
 import { publishCampaignFrozenCorpus } from './campaignCorpusPublication.mjs'
 import { promisify } from 'node:util'
 
@@ -215,6 +216,7 @@ export const createProductionRuntime = async ({ config, parsed, outputRoot, outp
   const casePrepare = createCasePrepare({ outputRoot, repoRoot, config, pinCommit: pinPreparationCommitBoundary })
   const services = {
     prepare: args => args.caseId ? casePrepare(args) : campaignPrepare(args), verifyInputs,
+    ...createReplayServices({ outputRoot, repoRoot }),
     ...qpo, ...operatorDecisions, openEvaluation: openEvaluation({ outputRoot, config }),
     exactEvaluate: args => issueExactAttempt({ outputRoot, repoRoot, config, ...args }), ...evaluation,
     verifyFeature: reports.verifyFeature, report: reports.report,

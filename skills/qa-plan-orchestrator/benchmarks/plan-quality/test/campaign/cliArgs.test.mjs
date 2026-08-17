@@ -62,4 +62,23 @@ describe('parseCampaignArgs', () => {
     expect(() => parseCampaignArgs(['run', ...base, '--execution-gate-assignments-file', 'relative.json'], campaign)).toThrow(/absolute/i)
     expect(() => parseCampaignArgs(['evaluate', ...base, '--execution-gate-assignments-file', '/approved/gates.json'], campaign)).toThrow(/only for run or resume/i)
   })
+
+  it('parses bind as an attempt-scoped five-tuple and refuses a missing attempt', () => {
+    const identity = { case_id: 'QAT-9001', lane: 'unified', trial: 1, attempt: 2 }
+    expect(parseCampaignArgs(['bind', '--campaign', campaign.id, '--case', 'QAT-9001', '--lane', 'unified', '--trial', '1', '--attempt', '2'], campaign))
+      .toEqual({ command: 'bind', campaign: campaign.id, identity })
+    expect(() => parseCampaignArgs(['bind', '--campaign', campaign.id, '--case', 'QAT-9001', '--lane', 'unified', '--trial', '1'], campaign)).toThrow(/attempt/i)
+  })
+
+  it('parses operator-close as a trial identity with no attempt key and refuses --attempt', () => {
+    const parsed = parseCampaignArgs(['operator-close', '--campaign', campaign.id, '--case', 'QAT-9001', '--lane', 'unified', '--trial', '1'], campaign)
+    expect(parsed).toEqual({ command: 'operator-close', campaign: campaign.id, identity: { case_id: 'QAT-9001', lane: 'unified', trial: 1 } })
+    expect(Object.hasOwn(parsed.identity, 'attempt')).toBe(false)
+    expect(() => parseCampaignArgs(['operator-close', '--campaign', campaign.id, '--case', 'QAT-9001', '--lane', 'unified', '--trial', '1', '--attempt', '1'], campaign)).toThrow(/attempt/i)
+  })
+
+  it('still treats --run-dir as an unknown flag', () => {
+    expect(() => parseCampaignArgs(['bind', '--campaign', campaign.id, '--case', 'QAT-9001', '--lane', 'unified', '--trial', '1', '--attempt', '1', '--run-dir', '/tmp/run'], campaign)).toThrow(/unknown flag --run-dir/i)
+    expect(() => parseCampaignArgs(['run', '--campaign', campaign.id, '--case', 'QAT-9001', '--lane', 'unified', '--trial', '1', '--attempt', '1', '--run-dir', '/tmp/run'], campaign)).toThrow(/unknown flag --run-dir/i)
+  })
 })

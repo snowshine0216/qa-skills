@@ -37,15 +37,15 @@ export const portableCorpusRoot = campaignId => {
 }
 
 export const resolvePortableCorpusPath = ({ repositoryRoot, lock, path }) => {
-  const root = assertRoot({ repositoryRoot, campaignId: lock?.campaign_id, root: lock?.frozen_root })
+  const root = assertRoot({ repositoryRoot, campaignId: lock?.campaign_id, root: lock?.frozen_root, sourceCampaign: lock?.source_campaign })
   if (!safeName(path) || (path !== lock.frozen_root && !path.startsWith(`${lock.frozen_root}/`))) failure('portable coordinate is unsafe')
   const absolute = resolve(repositoryRoot, path)
   if (absolute !== root && !contained(root, absolute)) failure('portable coordinate escapes frozen root')
   return absolute
 }
 
-const assertRoot = ({ repositoryRoot, campaignId, root }) => {
-  const expected = portableCorpusRoot(campaignId)
+const assertRoot = ({ repositoryRoot, campaignId, root, sourceCampaign }) => {
+  const expected = portableCorpusRoot(sourceCampaign || campaignId)
   if (root !== expected) failure('schema v2 frozen root must be repository-relative')
   const absolute = resolve(repositoryRoot, root)
   if (!contained(resolve(repositoryRoot), absolute)) failure('frozen root escapes repository')
@@ -68,7 +68,7 @@ const requiredRow = row => typeof row?.path === 'string' && SHA.test(row?.sha256
 
 const inspect = async ({ fs, hashBytes, repositoryRoot, lock }) => {
   if (lock?.schema_version !== 2 || lock?.kind !== 'qpo-portable-frozen-input-lock') failure('schema v2 lock is required')
-  const root = assertRoot({ repositoryRoot, campaignId: lock.campaign_id, root: lock.frozen_root })
+  const root = assertRoot({ repositoryRoot, campaignId: lock.campaign_id, root: lock.frozen_root, sourceCampaign: lock.source_campaign })
   if (!Array.isArray(lock.files) || lock.files.length === 0 || lock.files.some(row => !requiredRow(row))) failure('file ledger is malformed')
   const rows = await Promise.all((await fileTree({ fs, root })).map(async path => ({ path, bytes: await fs.readFile(path) })))
   const ledger = lock.files.map(row => ({ ...row })).toSorted((left, right) => left.path.localeCompare(right.path))

@@ -1,3 +1,5 @@
+import { dispatchReplayCampaignCommand } from './replayBind.mjs'
+
 const failure = message => { throw new Error(`CAMPAIGN_CLI: ${message}`) }
 const immutable = value => Object.freeze(structuredClone(value))
 const trialCommands = new Set(['run', 'resume', 'evaluate', 'verify'])
@@ -199,6 +201,8 @@ export const createCampaignCli = ({ readConfig, parseArgs, mode, services = {}, 
   const execute = async argv => {
     const config = await readConfig()
     const parsed = immutable(parseArgs(argv, config))
+    const replayed = await dispatchReplayCampaignCommand({ parsed, config, services, eventStore, leaseFor, eventId })
+    if (replayed) return replayed
     if (parsed.command === 'prepare') {
       const prepared = await requireBoundary(services.prepare, 'prepare')({ mode, campaign: parsed.campaign, caseId: parsed.caseId, captureRequestPath: parsed.captureRequestPath, captureAuthorizationPath: parsed.captureAuthorizationPath })
       if (prepared?.pending === true) {
