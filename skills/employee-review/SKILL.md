@@ -1,10 +1,10 @@
 ---
 name: employee-review
+disable-model-invocation: true
 description: |
   Write annual employee reviews in Workday. Gathers evidence from GitHub PRs and Jira
   tickets, drafts review comments per Workday form question, shows draft to you for
-  approval, then fills the form field by field. Invoke when asked to "write employee
-  reviews", "fill Workday reviews", or "annual review".
+  approval, then fills the form field by field.
 version: 1.0.0
 command: echo "doc-only skill — no executable entry point"
 ---

@@ -1,5 +1,11 @@
 # TODOS
 
+## Human-only linked skills follow-ups (v0.17.0.0)
+
+- [ ] **Codex implicit invocation.** `disable-model-invocation` is honored by Grok and Claude Code. If Codex still topic-matches campaign skills from `.agents/skills` descriptions, add a Codex-side deny (or unlink those campaigns from the Codex registry) rather than relying on the Claude flag.
+- [ ] **Stale `ci-batch-report` mention in `android-jobs-analyze`.** That skill's SKILL.md still tells operators they may have set up `ci-batch-report`; point at `jenkins` / env vars only.
+- [ ] **Instruction-layer lock-in.** The human-only contract test covers frontmatter + registries, not `CLAUDE.md`. Restoring “ALWAYS invoke qa-plan-orchestrator” would not fail CI.
+
 ## Customer defect triage follow-ups (v0.16.47.0)
 
 - [ ] **Bound bulk Jira hydration and add rate-limit retry before scheduled rollout.** Stage 1 bounds each HTTP request and fails closed on malformed pagination, but `fetchCompleteIssues` currently hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add an explicit concurrency policy plus `Retry-After` handling before Stage 7 enables unattended scheduled runs.

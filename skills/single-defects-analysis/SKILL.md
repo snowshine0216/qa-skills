@@ -1,5 +1,6 @@
 ---
 name: single-defects-analysis
+disable-model-invocation: true
 description: Generate single-defect testing analysis outputs — FC risk scoring and testing plans for downstream QA workflows.
 version: 1.0.0
 command: bash skills/single-defects-analysis/scripts/orchestrate.sh

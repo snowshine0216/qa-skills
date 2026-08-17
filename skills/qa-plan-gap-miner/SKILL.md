@@ -1,6 +1,7 @@
 ---
 name: qa-plan-gap-miner
-description: Use when mining cross-functional QA gaps from plans and defects, comparing generated and reference QA plans, or promoting reviewed plan-comparison gaps into governed cross-functional proposals.
+disable-model-invocation: true
+description: Mines cross-functional QA gaps from plans and defects, compares generated and reference QA plans, and promotes reviewed plan-comparison gaps into governed cross-functional proposals.
 version: 0.3.0
 command: bash skills/qa-plan-gap-miner/scripts/run.sh
 ---

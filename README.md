@@ -120,9 +120,7 @@ this checkout’s `.env` and `jira init` profile are what the skill sees.
 | `ready-defects` | required `search-jira.sh` | — | — |
 | `explain-defect` | REST `lib/jira` | — | optional |
 | `rca` / `rca-orchestrator` | REST and/or `jira-run.sh` | — | optional PRs |
-| `daily-update` | required `search-jira.sh` | optional | required |
 | `fix-tracker` | `jira-run.sh` | — | `gh pr` / `gh api` |
-| `fix-script-failure` / `fix-batch` | — | — | `gh pr create` |
 | `customer-defect-triage` | REST `lib/jira` | — | — |
 
 **GitHub:** `gh auth login`. Set `GITHUB_TOKEN` in `.env` when a skill needs
@@ -261,9 +259,6 @@ Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
 | `/single-defects-analysis PROJ-5678` | FC risk score + testing plan |
 | `/ready-defects` | Ready defects for the current user |
 | `/customer-defect-triage` | Refresh the customer-defect board from Jira and serve it on `:4319`. Human Assign only — see [Customer Defect Triage](#customer-defect-triage) |
-
-**CI failure analysis:** `/ci-batch-report` → `/analyze-job-report` →
-`/fix-script-failure` or `/fix-batch`.
 
 `/qa-summary` defaults to `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`
 and will run `/defects-analysis` if none exists (`GITHUB_TOKEN` required, or
@@ -487,6 +482,8 @@ Eval harness guide: `docs/eval-harness.md`.
 1. Create `skills/your-skill/SKILL.md` with frontmatter including `command: scripts/run.sh`
 2. Implement the skill under `skills/your-skill/`
 3. `bin/qa-skills list` discovers it
+
+Non-library skills linked from `.agents/skills` / `.claude/skills` are invoked only by a human (`/<name>` or `bin/qa-skills run <name>`). Agents must not start them from a topic match.
 
 ## Legacy
 

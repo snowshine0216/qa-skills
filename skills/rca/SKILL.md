@@ -1,5 +1,6 @@
 ---
 name: rca
+disable-model-invocation: true
 description: Generate a single RCA document for one Jira defect — fetch issue context, all comments, and linked GitHub PRs, then produce an 8-section root cause analysis.
 version: 1.0.0
 command: bash skills/rca/scripts/run.sh

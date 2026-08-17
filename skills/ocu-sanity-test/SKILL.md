@@ -1,5 +1,6 @@
 ---
 name: ocu-sanity-test
+disable-model-invocation: true
 description: Deterministic end-to-end MicroStrategy sanity test (Library dashboard + report, BI Web, Mobile Server). Runs AI-free via agent-browser; AI engages only on failure to classify script-bug vs product-issue and self-heal selector drift.
 command: bash skills/ocu-sanity-test/scripts/run.sh
 allowed-tools: Bash, Read, Edit, Agent, Write

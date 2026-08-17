@@ -1,3 +1,19 @@
+## [0.17.0.0] - 2026-08-17
+
+### Removed
+
+- **Seven unused linked skills.** `agent-idempotency`, `pptx`, `daily-update`, `fix-batch`, `fix-script-failure`, `analyze-job-report`, and `ci-batch-report` are gone from `skills/`, `.claude/skills`, and their owned agents (`daily-update-writer`, `ci-batch-report-analyzer`, `wdio-fix-planner`, `wdio-verify`).
+
+### Changed
+
+- **Campaign skills are human-only.** The 19 remaining non-library linked skills set `disable-model-invocation: true` so Grok/Claude load them only from `/<name>` or `bin/qa-skills run <name>`. Library skills (`jira-cli`, `github`, `confluence`, and the rest of the allowlist) are unchanged.
+- **`CLAUDE.md` no longer auto-dispatches campaign pipelines.** The “ALWAYS invoke” rule and QPO/QBT/defects/rca/eks/fix-tracker routes are gone. Existing jira/confluence/github and ship bullets stay.
+- **`sliding-semaphore` lives in `lib/`.** qa-browser-test imports the shared helper after `ci-batch-report` was deleted.
+
+### Docs
+
+- README states that non-library linked skills are invoked only by a human.
+
 ## [0.16.47.1] - 2026-08-16
 
 ### Fixed

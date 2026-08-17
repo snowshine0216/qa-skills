@@ -1,5 +1,6 @@
 ---
 name: qa-browser-test
+disable-model-invocation: true
 description: >
   Browser-based test execution for QA plans — 10-stage pipeline. Knowledge retrieval
   and capture are delegated to skills/strategy-test; subagents invoke

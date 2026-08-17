@@ -1,5 +1,6 @@
 ---
 name: fix-tracker
+disable-model-invocation: true
 description: Tracks a code fix as it propagates through the mstr-modules → react-report-editor → web-dossier build chain and serves an auto-refreshing board of every tracked fix's progress (version trail + terminal war/image versions). Collection (cron sweep) is decoupled from viewing (thin server). Verbs sweep/serve/add/remove/list/resolve.
 version: 0.1.0
 command: bash skills/fix-tracker/scripts/run.sh

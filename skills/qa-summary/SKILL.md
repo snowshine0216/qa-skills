@@ -1,5 +1,6 @@
 ---
 name: qa-summary
+disable-model-invocation: true
 description: Generate per-feature QA summary report — orchestrates planner artifact lookup, defect analysis, LLM draft generation, internal review, Confluence publish, and Feishu notification
 version: 1.0.0
 command: scripts/orchestrate.sh
