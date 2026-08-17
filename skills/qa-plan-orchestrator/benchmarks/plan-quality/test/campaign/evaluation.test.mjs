@@ -150,3 +150,58 @@ describe('exact evaluation', () => {
     await expect(service.run({ identity: { ...identity, case_id: '..' }, judge: 'generated-vs-golden', run: 1 })).rejects.toThrow(/identity/i)
   })
 })
+
+const REDUCED_NAMES = [
+  'feature_identity', 'input_digests', 'cutoff_isolation', 'jira_search_coverage', 'github_dispositions',
+  'plan_grammar', 'golden_obligation_accounting', 'defect_key_partition', 'exact_coordinates',
+  'foreign_feature_contamination', 'design_provenance', 'generator_completeness', 'generator_receipts',
+]
+const CURRENT_NAMES = [
+  'feature_identity', 'input_digests', 'cutoff_isolation', 'jira_search_coverage', 'github_dispositions',
+  'plan_grammar', 'golden_obligation_accounting', 'defect_key_partition', 'exact_coordinates',
+  'foreign_feature_contamination', 'design_provenance', 'phase_completeness', 'model_receipts',
+]
+const reducedInput = () => {
+  const value = exactInput()
+  value.sources.binding = { identity, path: '/trial/generator-binding.json', digest }
+  value.generator = { complete: true, receipts_ok: true, identity, coordinates: [coordinate('/trial/generator-binding.json')] }
+  delete value.phases
+  delete value.model
+  return value
+}
+const reducedEvaluator = value => createExactEvaluator({ expectedIdentity: identity, frozenEvidence: value, checkNames: REDUCED_NAMES })
+
+describe('reduced generator exact evaluation', () => {
+  it('uses generator_completeness and generator_receipts instead of the Current QPO pair', () => {
+    const result = reducedEvaluator(reducedInput()).evaluate({ identity })
+    expect(result.status).toBe('valid')
+    expect(result.checks.map(check => check.name)).toEqual(REDUCED_NAMES)
+    expect(result.checks.some(check => check.name === 'phase_completeness' || check.name === 'model_receipts')).toBe(false)
+  })
+
+  it('does not require child receipts, phases, or model sources on the reduced name set', () => {
+    const value = reducedInput()
+    expect(value.sources.binding.child_receipt_validation).toBeUndefined()
+    expect(value.phases).toBeUndefined()
+    expect(value.model).toBeUndefined()
+    expect(reducedEvaluator(value).evaluate({ identity }).status).toBe('valid')
+  })
+
+  it('ignores binding.ok and caller-supplied favorable generator flags', () => {
+    const value = reducedInput()
+    value.sources.binding.ok = true
+    value.generator.complete = false
+    value.generator.receipts_ok = false
+    const result = reducedEvaluator(value).evaluate({ identity, generator: { complete: true, receipts_ok: true } })
+    expect(result.status).toBe('invalid')
+    expect(result.checks.find(check => check.name === 'generator_completeness')?.status).toBe('invalid')
+    expect(result.checks.find(check => check.name === 'generator_receipts')?.status).toBe('invalid')
+  })
+
+  it('keeps the default evaluator on the Current QPO 13 names including child-receipt fail-closed', () => {
+    expect(evaluator(exactInput()).evaluate({ identity }).checks.map(check => check.name)).toEqual(CURRENT_NAMES)
+    const missingChild = exactInput()
+    delete missingChild.sources.binding.child_receipt_validation
+    expect(evaluator(missingChild).evaluate({ identity }).checks.find(check => check.name === 'feature_identity')?.status).toBe('invalid')
+  })
+})

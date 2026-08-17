@@ -1,7 +1,17 @@
 import { createHash } from 'node:crypto'
 
 const SHA = /^[0-9a-f]{64}$/
-const names = ['feature_identity', 'input_digests', 'cutoff_isolation', 'jira_search_coverage', 'github_dispositions', 'plan_grammar', 'golden_obligation_accounting', 'defect_key_partition', 'exact_coordinates', 'foreign_feature_contamination', 'design_provenance', 'phase_completeness', 'model_receipts']
+export const CURRENT_QPO_EXACT_CHECK_NAMES = Object.freeze([
+  'feature_identity', 'input_digests', 'cutoff_isolation', 'jira_search_coverage', 'github_dispositions',
+  'plan_grammar', 'golden_obligation_accounting', 'defect_key_partition', 'exact_coordinates',
+  'foreign_feature_contamination', 'design_provenance', 'phase_completeness', 'model_receipts',
+])
+export const REDUCED_GENERATOR_EXACT_CHECK_NAMES = Object.freeze([
+  'feature_identity', 'input_digests', 'cutoff_isolation', 'jira_search_coverage', 'github_dispositions',
+  'plan_grammar', 'golden_obligation_accounting', 'defect_key_partition', 'exact_coordinates',
+  'foreign_feature_contamination', 'design_provenance', 'generator_completeness', 'generator_receipts',
+])
+const names = CURRENT_QPO_EXACT_CHECK_NAMES
 const freeze = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.values(value).forEach(freeze); Object.freeze(value) } return value }
 const immutable = value => freeze(structuredClone(value))
 const safe = value => typeof value === 'string' && value.length > 0 && !/[\\/]/.test(value) && value !== '.' && value !== '..'
@@ -46,33 +56,43 @@ const coverage = rows => {
   return generatedSupports && answerSupports
 }
 const coverageCoordinates = rows => (rows ?? []).flatMap(row => [row.generated_coordinate, row.answer_coordinate, ...(row.support_coordinates ?? [])]).filter(coordinate)
-const derivedSources = (sources, identity) => {
+const derivedSources = (sources, identity, { reduced } = {}) => {
   const lock = sources?.input_lock
   const binding = sources?.binding
+  if (reduced) return same(lock?.identity, identity) && same(binding?.identity, identity) && coordinate(lock) && coordinate(binding)
   const identities = [lock?.identity, binding?.identity, binding?.task_identity, binding?.run_identity, binding?.trace_identity, binding?.plan_identity, binding?.receipt_identity]
   return identities.every(value => same(value, identity)) && coordinate(lock) && coordinate(binding)
     && binding?.child_receipt_validation?.ok === true && Array.isArray(binding.child_receipt_validation.failures) && binding.child_receipt_validation.failures.length === 0
 }
 
-export const createExactEvaluator = ({ expectedIdentity, frozenEvidence } = {}) => {
+const buildExactChecks = ({ selected, identity, expected, source, reduced }) => {
+  const row = {
+    feature_identity: () => check('feature_identity', same(identity, expected) && same(source?.identity, expected) && derivedSources(source?.sources, expected, { reduced }), source?.digests?.coordinates),
+    input_digests: () => check('input_digests', digestMatch(source?.digests), source?.digests?.coordinates),
+    cutoff_isolation: () => check('cutoff_isolation', source?.cutoff?.ok === true, source?.cutoff?.coordinates),
+    jira_search_coverage: () => check('jira_search_coverage', source?.jira?.complete === true && sameSet(source?.jira?.expected_keys, source?.jira?.searched_keys), source?.jira?.coordinates),
+    github_dispositions: () => check('github_dispositions', githubComplete(source?.github), source?.github?.coordinates),
+    plan_grammar: () => check('plan_grammar', source?.plan?.grammar_ok === true, source?.plan?.coordinates),
+    golden_obligation_accounting: () => check('golden_obligation_accounting', Number.isInteger(source?.golden?.expected_count) && source.golden.expected_count > 0 && source.golden.expected_count === source.golden.accounted_count, source?.golden?.coordinates),
+    defect_key_partition: () => check('defect_key_partition', sameSet(source?.defects?.expected_keys, [...(source?.defects?.included_keys ?? []), ...(source?.defects?.excluded_keys ?? [])]), source?.defects?.coordinates),
+    exact_coordinates: () => check('exact_coordinates', coverage(source?.exact_coverage), coverageCoordinates(source?.exact_coverage)),
+    foreign_feature_contamination: () => check('foreign_feature_contamination', Array.isArray(source?.contamination?.matches) && source.contamination.matches.length === 0, source?.contamination?.coordinates),
+    design_provenance: () => check('design_provenance', source?.design?.ok === true, source?.design?.coordinates),
+    phase_completeness: () => check('phase_completeness', source?.phases?.complete === true && same(source?.phases?.identity ?? source?.sources?.binding?.trace_identity, expected), source?.phases?.coordinates),
+    model_receipts: () => check('model_receipts', source?.model?.orchestrator_ok === true && source?.model?.children_ok === true && same(source?.model?.identity ?? source?.sources?.binding?.receipt_identity, expected) && source?.model?.child_receipt_validation?.ok !== false, source?.model?.coordinates),
+    generator_completeness: () => check('generator_completeness', source?.generator?.complete === true && same(source?.generator?.identity, expected), source?.generator?.coordinates),
+    generator_receipts: () => check('generator_receipts', source?.generator?.receipts_ok === true && same(source?.generator?.identity, expected), source?.generator?.coordinates),
+  }
+  return selected.map(name => (row[name] ?? (() => check(name, false, [])))())
+}
+
+export const createExactEvaluator = ({ expectedIdentity, frozenEvidence, checkNames, reduced = false } = {}) => {
   const expected = immutable(expectedIdentity)
   const source = immutable(frozenEvidence)
+  const selected = checkNames ?? (reduced ? REDUCED_GENERATOR_EXACT_CHECK_NAMES : names)
+  const reducedMode = reduced || selected.includes('generator_completeness')
   const evaluate = ({ identity } = {}) => {
-    const checks = [
-      check(names[0], same(identity, expected) && same(source?.identity, expected) && derivedSources(source?.sources, expected), source?.digests?.coordinates),
-      check(names[1], digestMatch(source?.digests), source?.digests?.coordinates),
-      check(names[2], source?.cutoff?.ok === true, source?.cutoff?.coordinates),
-      check(names[3], source?.jira?.complete === true && sameSet(source?.jira?.expected_keys, source?.jira?.searched_keys), source?.jira?.coordinates),
-      check(names[4], githubComplete(source?.github), source?.github?.coordinates),
-      check(names[5], source?.plan?.grammar_ok === true, source?.plan?.coordinates),
-      check(names[6], Number.isInteger(source?.golden?.expected_count) && source.golden.expected_count > 0 && source.golden.expected_count === source.golden.accounted_count, source?.golden?.coordinates),
-      check(names[7], sameSet(source?.defects?.expected_keys, [...(source?.defects?.included_keys ?? []), ...(source?.defects?.excluded_keys ?? [])]), source?.defects?.coordinates),
-      check(names[8], coverage(source?.exact_coverage), coverageCoordinates(source?.exact_coverage)),
-      check(names[9], Array.isArray(source?.contamination?.matches) && source.contamination.matches.length === 0, source?.contamination?.coordinates),
-      check(names[10], source?.design?.ok === true, source?.design?.coordinates),
-      check(names[11], source?.phases?.complete === true && same(source?.phases?.identity ?? source?.sources?.binding?.trace_identity, expected), source?.phases?.coordinates),
-      check(names[12], source?.model?.orchestrator_ok === true && source?.model?.children_ok === true && same(source?.model?.identity ?? source?.sources?.binding?.receipt_identity, expected) && source?.model?.child_receipt_validation?.ok !== false, source?.model?.coordinates),
-    ]
+    const checks = buildExactChecks({ selected, identity, expected, source, reduced: reducedMode })
     return immutable({ status: checks.every(row => row.status === 'valid') ? 'valid' : 'invalid', identity: expected, checks, rows: source?.exact_coverage ?? [], measurements: { contamination_count: source?.contamination?.matches?.length ?? 0 }, evidence_coordinates: checks.map(row => ({ name: row.name, coordinates: row.evidence_coordinates })) })
   }
   return Object.freeze({ evaluate })

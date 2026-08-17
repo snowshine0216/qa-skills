@@ -231,6 +231,18 @@ describe('exact source snapshot', () => {
   })
 })
 
+describe('Current QPO binding fail-closed', () => {
+  it('fail-closes when qpo-binding.json is missing', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'exact-missing-qpo-binding-'))
+    await expect(readExactAttempt({
+      outputRoot: root,
+      repoRoot,
+      config: { exactSources: { [identity.case_id]: { golden_path: goldenPath } } },
+      identity,
+    })).rejects.toThrow(/ENOENT|no such file|qpo-binding|EXACT_ATTEMPT/i)
+  })
+})
+
 describe('real materialized exact attempts', () => {
   it('publishes a forward-only recovery receipt when an unbound invalid exact receipt already exists', async () => {
     const attempt = await buildExactAttempt(); const path = join(attempt.root, 'evaluations/BCVE-6124/unified/trial-1/attempt-1/exact.json'); await mkdir(join(path, '..'), { recursive: true })

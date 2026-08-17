@@ -301,4 +301,33 @@ describe('campaign CLI fixture integration', () => {
     expect(dependencies.events).toEqual([])
   })
 
+  it('opens evaluation when modelPolicy.generator is dynamic-template-v5 and the journal is generator_completed', async () => {
+    const dependencies = runtime()
+    const v5 = { ...config, modelPolicy: { generator: 'dynamic-template-v5' } }
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'generator_completed', terminal: false, binding_digest: 'a'.repeat(64) } } })
+    dependencies.services.openEvaluation = async () => { dependencies.calls.push('firewall'); return { binding_digest: 'a'.repeat(64), evaluatorPath: '/evaluator', answerSetPath: '/answers' } }
+    const cli = createCampaignCli({ readConfig: async () => v5, parseArgs: parse, mode: 'fixture', ...dependencies })
+    await expect(cli.execute(args('evaluate'))).resolves.toMatchObject({ status: 'EVALUATION_COMPLETE' })
+    expect(dependencies.calls).toEqual(expect.arrayContaining(['firewall', 'exact']))
+  })
+
+  it('fail-closes a v5-generator campaign that only has qpo_completed before the firewall', async () => {
+    const dependencies = runtime()
+    const v5 = { ...config, modelPolicy: { generator: 'dynamic-template-v5' } }
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'qpo_completed', terminal: false, binding_digest: 'a'.repeat(64) } } })
+    dependencies.services.openEvaluation = async () => { throw new Error('must not open answer keys') }
+    const cli = createCampaignCli({ readConfig: async () => v5, parseArgs: parse, mode: 'fixture', ...dependencies })
+    await expect(cli.execute(args('evaluate'))).rejects.toThrow(/generator completed binding/i)
+    expect(dependencies.calls).not.toContain('exact')
+  })
+
+  it('fail-closes Current QPO evaluate when the journal only has generator_completed', async () => {
+    const dependencies = runtime()
+    dependencies.eventStore.replay = async () => ({ attempts: { 'BCVE-6124/unified/1/1': { stage: 'generator_completed', terminal: false, binding_digest: 'a'.repeat(64) } } })
+    dependencies.services.openEvaluation = async () => { throw new Error('must not open answer keys') }
+    const cli = createCampaignCli({ readConfig: async () => config, parseArgs: parse, mode: 'fixture', ...dependencies })
+    await expect(cli.execute(args('evaluate'))).rejects.toThrow(/qpo.*completed|binding/i)
+    expect(dependencies.calls).not.toContain('exact')
+  })
+
 })
