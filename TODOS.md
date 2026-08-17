@@ -1,5 +1,9 @@
 # TODOS
 
+## Dynamic-template-v5 product replacement (v0.17.1.5)
+
+- [ ] **Chart a wayfinder map** to replace production Current QPO generation with Dynamic-template-v5 under a locked replacement-boundary. Start from `docs/handoffs/2026-08-18-qpo-v5-product-replace.md`. Do not treat the Replay Similarity-bar miss on BCVE-6124 as a pass.
+
 ## Customer defect triage 30-minute refresh follow-ups (v0.17.1.4)
 
 - [ ] **Fail loudly when launchd’s pinned Node is missing.** The wrapper still `source`s `lib/bash/nodeRuntime.sh` from Documents if `node` is not on PATH; under launchd that is TCC 126, so ingest never runs and the old page stays up.

@@ -1,3 +1,15 @@
+## [0.17.1.5] - 2026-08-18
+
+### Added
+
+- **Dynamic-template-v5 Replay campaign stack.** Input adapter, additive projector, `bind` / `operator-close`, reduced-generator evaluate, and per-case official report so Frozen-evidence v5 plans can be scored against golden-backtest-v1 without minting a fake `qpo-binding.json`.
+- **Replay vs Current QPO comparison board.** Local HTML at `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/comparison/` (serve over HTTP; see that folder’s README).
+- **Frozen replay go/no-go write-up.** Scored BCVE Similarity-bar miss; operator proceeds toward a later product-replacement wayfinder map.
+
+### Fixed
+
+- **Replay projector pause.** `evaluation_paused` on a generator-marked attempt restores `generator_completed` so a second `evaluate` can finish after judges write the semantic inbox.
+
 ## [0.17.1.4] - 2026-08-17
 
 ### Fixed
