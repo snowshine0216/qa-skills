@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.qa-skills.customer-defect-triage.refresh</string>
+    <key>StartInterval</key>
+    <integer>1800</integer>
+    <key>RunAtLoad</key>
+    <false/>
+    <key>AbandonProcessGroup</key>
+    <true/>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/deploy/refresh-and-serve.sh</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>QA_SKILLS_HOME</key>
+        <string>/Users/xuyin/Documents/Repository/qa-skills</string>
+        <key>TZ</key>
+        <string>Asia/Shanghai</string>
+        <key>PATH</key>
+        <string>/Users/xuyin/.nvm/versions/node/v25.8.1/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>/tmp/qa-skills-customer-defect-triage.refresh.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/qa-skills-customer-defect-triage.refresh.err</string>
+    <key>Nice</key>
+    <integer>5</integer>
+</dict>
+</plist>

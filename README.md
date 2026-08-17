@@ -375,31 +375,17 @@ bash skills/customer-defect-triage/scripts/run.sh serve --host 0.0.0.0 --port 43
 Then open **<http://127.0.0.1:4319/>** or `http://<this-host>:4319/`. Stop
 with `Ctrl-C` if you started it in the foreground.
 
-**Current live page** (T15 snapshot + live Jira Assign). Stop whatever
-already owns `:4319` first, then from the checkout that has the code you
-want to serve:
+**Current live page** (latest hour snapshot + live Jira Assign). Stop
+whatever already owns `:4319` first, then from this checkout:
 
 ```bash
-node --input-type=module -e '
-import { readFile } from "node:fs/promises"
-import { jiraRequest, getJiraConfig, setAssignee, addComment, getIssue, getAllIssueComments } from "./lib/jira/client.mjs"
-import { createT15JiraServeOptions } from "./skills/customer-defect-triage/scripts/lib/http/jira-assignment.mjs"
-import { createTriageServer } from "./skills/customer-defect-triage/scripts/lib/http/server.mjs"
-const jiraConfig = getJiraConfig()
-const myself = await jiraRequest(jiraConfig, "GET", "/rest/api/3/myself")
-const server = createTriageServer(createT15JiraServeOptions({
-  readFile,
-  projectionPath: "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json",
-  jiraConfig,
-  jira: { setAssignee, addComment, getIssue, getAllIssueComments },
-  serviceAccountId: myself.accountId,
-  outputDir: "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage",
-}))
-server.listen(4319, "0.0.0.0", () => process.stdout.write("up " + process.pid + " T15+jira-assign\n"))
-'
+node skills/customer-defect-triage/deploy/serve-live.mjs \
+  /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-<hour>/projection.json
 ```
 
-Restart that process after you edit
+`serve-live.mjs` merges the durable assignment journal at
+`runtime/journal/assignment.jsonl` so the Audit journal tab survives a
+restart. Restart after you edit
 `skills/customer-defect-triage/scripts/lib/**/*.mjs` or
 `skills/customer-defect-triage/static/**`.
 
@@ -441,10 +427,37 @@ may stay deferred until a trigger is supplied (see the deploy README).
 Until then a pilot hour is a manual `run-once` from this checkout. Do not
 invent Jenkins controller URLs or build numbers.
 
-If you need hourly refresh on this host **without** Jenkins, fire the same
-`run-once` command from a launchd `StartCalendarInterval` (minute `0`,
-`TZ=Asia/Shanghai`). That is a host workaround, not a second in-process
-timer. Do not add GitHub Actions.
+### Local 30-minute refresh (this Mac, until Jenkins exists)
+
+This host is not a Jenkins agent. Until the hourly job exists, launchd
+runs ingest + dashboard restart every **30 minutes** (no Teams):
+
+```bash
+cp skills/customer-defect-triage/deploy/com.qa-skills.customer-defect-triage.refresh.plist \
+  ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist
+```
+
+Each fire runs `deploy/refresh-and-serve.sh`: rebuild the hour projection
+from live Jira, then restart `:4319` onto that file via `serve-live.mjs`.
+Assignment journal is not rewritten. Logs:
+`/tmp/qa-skills-customer-defect-triage.refresh.log`.
+
+One-shot (same as asking the agent to refresh):
+
+```bash
+bash skills/customer-defect-triage/deploy/refresh-and-serve.sh
+```
+
+Stop the timer:
+
+```bash
+launchctl bootout gui/$(id -u)/com.qa-skills.customer-defect-triage.refresh
+```
+
+That is a host `StartInterval` workaround, not a second in-process timer
+and not a replacement for the approved Jenkins hourly cron. Do not add
+GitHub Actions.
 
 More design:
 [`docs/design/customer-defect-triage/README.md`](docs/design/customer-defect-triage/README.md)

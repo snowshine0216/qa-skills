@@ -1,5 +1,10 @@
 # TODOS
 
+## Customer defect triage 30-minute refresh follow-ups (v0.17.1.3)
+
+- [ ] **Carry End-of-day `summaryArchive` from the latest hour.** `refresh-hour.mjs` still reseeds from pinned `run-2026-08-15T15`, so later days never accumulate.
+- [ ] **Do not throw when mid-hour `runOnce` skips ingest.** `unusedRunId` plus an empty `captured` map makes `buildProjection` throw `overlay missing live bundles` until the Shanghai hour rolls.
+
 ## Customer defect triage assign-pending follow-ups (v0.17.1.1)
 
 - [ ] **Replay skipped `load`/`paint` after an in-flight assign ends.** Browser Back during Commenting writes `state.query` then no-ops `load()`; a late pre-busy fetch can also paint a stale snapshot after busy clears.

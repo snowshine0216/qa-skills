@@ -1,3 +1,13 @@
+## [0.17.1.3] - 2026-08-17
+
+### Added
+
+- **Local 30-minute Customer Defect Triage refresh.** launchd `com.qa-skills.customer-defect-triage.refresh` runs `deploy/refresh-and-serve.sh` (ingest + restart `:4319` via `serve-live.mjs`). No Teams. Until Jenkins hourly exists on this Mac.
+
+### Fixed
+
+- **Refresh lock and listen.** The wrapper writes `refresh.lockdir/pid`, reclaims a dead lock after SIGKILL or reboot, waits for `:4319` to drop, then exits non-zero unless `serve-live` is listening. Bind errors on `:4319` exit 1 instead of crashing unhandled.
+
 ## [0.17.1.2] - 2026-08-17
 
 ### Fixed
