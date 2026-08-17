@@ -26,6 +26,7 @@ skills/jira-cli/             Jira CLI wrapper (`jira-run.sh`)
 skills/confluence/           Confluence read/publish
 skills/github/               GitHub via `gh`
 skills/customer-defect-triage/ Customer-defect board: Jira ingest, QE proposals, human Assign (port 4319)
+skills/customer-defect-analysis/ Hands-on customer-ticket repro + RCA + screenshot comment (human-only)
 jenkins/customer-defect-triage.Jenkinsfile  Hourly 24×7 customer-defect `run-once` (Asia/Shanghai)
 AGENTS.md                    Agent rules for Claude, Codex, Copilot, and Grok
 ```
@@ -122,6 +123,7 @@ this checkout’s `.env` and `jira init` profile are what the skill sees.
 | `rca` / `rca-orchestrator` | REST and/or `jira-run.sh` | — | optional PRs |
 | `fix-tracker` | `jira-run.sh` | — | `gh pr` / `gh api` |
 | `customer-defect-triage` | REST `lib/jira` | — | — |
+| `customer-defect-analysis` | required `jira-run.sh` | — | — |
 
 **GitHub:** `gh auth login`. Set `GITHUB_TOKEN` in `.env` when a skill needs
 the API token as well as the CLI.
@@ -258,6 +260,7 @@ Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
 | `/explain-defect PROJ-5678` | Structured defect breakdown |
 | `/single-defects-analysis PROJ-5678` | FC risk score + testing plan |
 | `/ready-defects` | Ready defects for the current user |
+| `/customer-defect-analysis BCFR-5960` | Reproduce on the ticket env, try in-house, classify regression/owner, comment with screenshots. Human-only — see [Customer Defect Analysis](#customer-defect-analysis) |
 | `/customer-defect-triage` | Refresh the customer-defect board from Jira and serve it on `:4319`. Human Assign only — see [Customer Defect Triage](#customer-defect-triage) |
 
 `/qa-summary` defaults to `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`
@@ -280,6 +283,27 @@ bin/feishu-send "Daily QA report ready"
 Jenkins pipelines follow `docs/jenkins-setup.md`. The `Jenkinsfile` runs
 daily RCA at 8:00 AM Asia/Shanghai on weekdays. Customer Defect Triage uses
 `jenkins/customer-defect-triage.Jenkinsfile` for hourly `run-once`.
+
+## Customer Defect Analysis
+
+Hands-on investigation of **one** customer Jira defect: reproduce on the
+ticket-provided env, try the same steps in-house, classify the regression and
+owner, then attach screenshots and a wiki comment.
+
+This is not the `:4319` customer-defect board. Do not write under
+`output/customer-defect-triage`.
+
+Output root:
+
+```text
+output/customer-defect-analysis/<ISSUE_KEY>/
+```
+
+Invoke `/customer-defect-analysis <key>` (human-only). Help:
+
+```bash
+bash skills/customer-defect-analysis/scripts/run.sh --help
+```
 
 ## Customer Defect Triage
 
