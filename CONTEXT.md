@@ -594,8 +594,20 @@ A later production change that would run Dynamic-template-v5 in place of the Cur
 _Avoid_: Replace QPO (unscoped), production replacement (implies shipping in the measurement effort).
 
 **Similarity bar**:
-The predeclared Plan-quality score floors that count as a go for a Frozen-evidence substitute: per case, contamination 0, Golden recall at least that case's pooled baseline minus 0.05, unsupported rate at most that case's pooled baseline plus 0.05. One case missing a gate is a no-go.
+The predeclared Plan-quality score floors that count as a go for a Frozen-evidence substitute: per case, contamination 0, Golden recall at least that case's pooled baseline minus 0.05, unsupported rate at most that case's pooled baseline plus 0.05. One case missing a gate is a no-go. Cost is the Cost bar, which can only produce Go-with-caveat.
 _Avoid_: Similar quality, close enough, unofficial threshold.
+
+**Cost record**:
+The generate-time pair from a scored attempt's `run_report`: exact `llm_calls_total` and `llm_tokens_total` kept with its `llm_tokens_source` badge. Wall clock is reported beside the pair and is not part of it.
+_Avoid_: cost_report.json totals, billed tokens, dollar cost, usage-sidecar sum (Current QPO pipeline writes only phase 4a).
+
+**Cost bar**:
+The predeclared cheaper check for a Frozen-evidence substitute: every scored v5 trial's Cost record is at most that case's measured golden-backtest-v1 maximum on both calls and estimated tokens. Missing or unmeasured tokens cannot pass. One case missing the bar caveats the cohort go; it is never a no-go.
+_Avoid_: Cost gate (that would flip go to no-go), cheaper (unqualified money).
+
+**Go-with-caveat**:
+A Frozen-evidence substitute verdict that cleared the Similarity bar but missed the Cost bar. The write-up must say savings were not demonstrated and the substitute should not be shipped for cost.
+_Avoid_: Qualified go, soft go, go-with-notes.
 
 **Trial**:
 A scored generate-and-evaluate identity for one case. An attempt is a retry inside that identity and does not replace a missing trial.

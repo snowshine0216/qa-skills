@@ -10,7 +10,7 @@ Canonical map: [Dynamic-template-v5 frozen replay go/no-go](../../.scratch/qpo-v
 
 - Branch: `wayfinder/qpo-v5-frozen-replay` (worktree `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 - PR: none yet
-- Latest workstream commit: `2b8343b5` (`docs: lock three v5 trials per case and refresh handoff`). Prior snapshot: `4c0b2047`.
+- Latest workstream commit: this session's docs commit locking the Cost bar. Prior: `729449ec` (`docs: cite ticket-05 commit in v5 replay handoff`).
 
 ## Environment & ports
 
@@ -33,18 +33,18 @@ Canonical map: [Dynamic-template-v5 frozen replay go/no-go](../../.scratch/qpo-v
 - [x] Added glossary terms Dynamic-template-v5, Current QPO pipeline, Frozen evidence, Plan-quality score, Frozen-evidence substitute, Similarity bar, Trial — evidence: `CONTEXT.md` section “Plan-quality and reduced workflows”.
 - [x] Resolved [How many v5 trials per case?](../../.scratch/qpo-v5-frozen-replay/issues/05-trials-per-case.md) — evidence: `Status: resolved`; `## Answer` is three scored trials per case and no extra un-scored pilot or canary; operator agreed in-session after Q1/Q2. A failed generate is a new attempt under the same trial.
 - [x] Graduated sequencing fog into [Is the first replay one case or the full three-case cohort?](../../.scratch/qpo-v5-frozen-replay/issues/11-one-case-or-full-cohort.md) — evidence: ticket exists; map **Not yet specified** no longer lists one-case vs full cohort.
+- [x] Resolved [Is cost a go/no-go gate or only a diagnostic?](../../.scratch/qpo-v5-frozen-replay/issues/06-cost-as-gate.md) — evidence: `Status: resolved` after operator confirmation (Q1–Q7 + lock). Similarity bar is the only quality no-go. Miss the Cost bar → go-with-caveat. Glossary: Cost record, Cost bar, Go-with-caveat.
 
 ## Remaining (ordered)
 
 Frontier is open + unblocked + unclaimed. First by number wins. Claim (`Status: claimed`) before any work.
 
-1. [Is cost a go/no-go gate or only a diagnostic?](../../.scratch/qpo-v5-frozen-replay/issues/06-cost-as-gate.md) — grilling, unblocked (03 resolved). Denominator is `run_report` estimated tokens + exact calls/wall. **Start here.**
-2. [May this experiment change the recorded v5 harness?](../../.scratch/qpo-v5-frozen-replay/issues/07-harness-change-policy.md) — grilling, unblocked. Pins whether only an input adapter is allowed.
-3. [Does the replay get its own plan-quality campaign identity?](../../.scratch/qpo-v5-frozen-replay/issues/08-replay-campaign-identity.md) — grilling, unblocked (01 resolved). Research recommends a new campaign under `output/plan-quality/<replay-id>/`.
-4. [How does a case score roll up when a case has more than one v5 trial?](../../.scratch/qpo-v5-frozen-replay/issues/10-case-score-aggregation.md) — grilling, unblocked (05 resolved as three scored trials). Pool vs every-trial-must-clear.
-5. [Is the first replay one case or the full three-case cohort?](../../.scratch/qpo-v5-frozen-replay/issues/11-one-case-or-full-cohort.md) — grilling, unblocked. Sequencing of the nine scored identities, not a tenth generate.
-6. [How may the adapter satisfy v5 XF and BCFR Figma without recapture?](../../.scratch/qpo-v5-frozen-replay/issues/09-xf-and-bcfr-figma-placeholders.md) — grilling, blocked by 07.
-7. After those decisions, graduate fog into tickets for: the adapter, the reduced-generator evaluate seam, the replay run, scoring, and the go/no-go write-up. Those tickets do not exist yet.
+1. [May this experiment change the recorded v5 harness?](../../.scratch/qpo-v5-frozen-replay/issues/07-harness-change-policy.md) — grilling, unblocked. Pins whether only an input adapter is allowed. If the four-call ceiling stays pinned, Cost bar calls always pass and estimated tokens decide. **Start here.**
+2. [Does the replay get its own plan-quality campaign identity?](../../.scratch/qpo-v5-frozen-replay/issues/08-replay-campaign-identity.md) — grilling, unblocked (01 resolved). Research recommends a new campaign under `output/plan-quality/<replay-id>/`.
+3. [How does a case score roll up when a case has more than one v5 trial?](../../.scratch/qpo-v5-frozen-replay/issues/10-case-score-aggregation.md) — grilling, unblocked (05 resolved as three scored trials). Plan-quality score rollup only; Cost bar rollup is already every-trial-must-clear.
+4. [Is the first replay one case or the full three-case cohort?](../../.scratch/qpo-v5-frozen-replay/issues/11-one-case-or-full-cohort.md) — grilling, unblocked. Sequencing of the nine scored identities, not a tenth generate.
+5. [How may the adapter satisfy v5 XF and BCFR Figma without recapture?](../../.scratch/qpo-v5-frozen-replay/issues/09-xf-and-bcfr-figma-placeholders.md) — grilling, blocked by 07.
+6. After those decisions, graduate fog into tickets for: the adapter, the reduced-generator evaluate seam, the replay run, scoring, and the go/no-go write-up. Those tickets do not exist yet.
 
 Still fog (not tickets): replacement-boundary responsibilities after scores land; official vs analyst labeling on the new evaluate seam.
 
@@ -74,6 +74,7 @@ Still fog (not tickets): replacement-boundary responsibilities after scores land
 - Per-case Golden recall baselines are pooled three-trial rates, not the campaign 0.53 blend: BCVE-6124 0.587, BCFR-4963 0.348, BCED-5432 0.589. BCED unsupported baseline is already 0.940, so its +0.05 cap is weak.
 - Official per-trial Golden recall (NHR excluded, from campaign breakdowns): BCVE 0.606 / 0.580 / 0.576; BCFR 0.345 / 0.339 / 0.360; BCED 0.576 / 0.599 / 0.591. Campaign **trial variance 0.27** is max−min across all nine trials (0.606 − 0.339), not a within-case statistic.
 - Dynamic-template-v5 BCIN-8194 was one un-scored pilot then three repeats, scored only with analyst/gap-miner retention (71–78%), never Plan-quality judges.
+- Cost is not a no-go. Similarity bar miss → no-go. Cost bar miss → go-with-caveat. Cost record is generate `run_report` calls + estimated tokens on the scored attempt only. Case maxima: BCVE 19 / 115,944; BCFR 15 / 120,903; BCED 13 / 107,293. Wall and judge tokens never flip the verdict. Missing tokens cannot pass and must not be written as 0.
 
 ## Next command to run
 
@@ -81,4 +82,4 @@ Still fog (not tickets): replacement-boundary responsibilities after scores land
 /wayfinder .scratch/qpo-v5-frozen-replay/map.md
 ```
 
-That claims [Is cost a go/no-go gate or only a diagnostic?](../../.scratch/qpo-v5-frozen-replay/issues/06-cost-as-gate.md) (first frontier ticket). Stay on `wayfinder/qpo-v5-frozen-replay`. One non-research ticket per session.
+That claims [May this experiment change the recorded v5 harness?](../../.scratch/qpo-v5-frozen-replay/issues/07-harness-change-policy.md) (first frontier ticket). Stay on `wayfinder/qpo-v5-frozen-replay`. One non-research ticket per session.

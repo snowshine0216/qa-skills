@@ -13,3 +13,4 @@ Contamination stays a per-case hard fail if any trial is non-zero.
 ## Comments
 
 - 2026-08-17: [How many v5 trials per case?](05-trials-per-case.md) resolved as three scored trials per case, no extra un-scored identity. This ticket is unblocked.
+- 2026-08-17: [Is cost a go/no-go gate or only a diagnostic?](06-cost-as-gate.md) locked Cost bar rollup (every scored trial ≤ case max). This ticket remains Plan-quality score rollup only.

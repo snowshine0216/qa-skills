@@ -23,6 +23,7 @@ A locked go/no-go, after replaying Dynamic-template-v5 against the already-froze
 - [What cost and time denominators exist on the measured golden-backtest-v1 trials?](issues/03-baseline-cost-denominators.md) — nine measured attempts have exact calls (12–19) and wall clocks (~59m–2h 12m); tokens are estimated bytes (~80k–121k), never exact. Use `run_report` metrics, not `cost_report.json`.
 - [What numerical bar counts as similar enough to go?](issues/04-similarity-bar.md) — per-case gates: contamination 0; Golden recall ≥ baseline − 0.05; unsupported rate ≤ baseline + 0.05. One weak case fails the cohort.
 - [How many v5 trials per case?](issues/05-trials-per-case.md) — three scored trials per case; no extra un-scored pilot or canary.
+- [Is cost a go/no-go gate or only a diagnostic?](issues/06-cost-as-gate.md) — not a no-go; miss the Cost bar after the Similarity bar clears → go-with-caveat. Every scored trial's generate calls and estimated tokens must be ≤ that case's measured max. Wall is diagnostic.
 
 ## Not yet specified
 
