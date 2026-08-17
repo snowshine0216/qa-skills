@@ -613,6 +613,10 @@ _Avoid_: Qualified go, soft go, go-with-notes.
 A scored generate-and-evaluate identity for one case. An attempt is a retry inside that identity and does not replace a missing trial.
 _Avoid_: Repeat (the Dynamic-template-v5 BCIN-8194 harness name), run, generate (when you mean the identity), canary or pilot (an extra un-scored identity; this replay does not use one).
 
+**Input adapter**:
+The only allowed change when replaying Dynamic-template-v5 on Frozen evidence: a projection onto the recorded six-family snapshot. It may wrap or parameterize identity pins; it does not retune the generator, the family set, or the recorded prepare defaults.
+_Avoid_: harness change, family-set change, prepare rewrite.
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.

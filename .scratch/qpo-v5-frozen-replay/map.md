@@ -24,6 +24,7 @@ A locked go/no-go, after replaying Dynamic-template-v5 against the already-froze
 - [What numerical bar counts as similar enough to go?](issues/04-similarity-bar.md) — per-case gates: contamination 0; Golden recall ≥ baseline − 0.05; unsupported rate ≤ baseline + 0.05. One weak case fails the cohort.
 - [How many v5 trials per case?](issues/05-trials-per-case.md) — three scored trials per case; no extra un-scored pilot or canary.
 - [Is cost a go/no-go gate or only a diagnostic?](issues/06-cost-as-gate.md) — not a no-go; miss the Cost bar after the Similarity bar clears → go-with-caveat. Every scored trial's generate calls and estimated tokens must be ≤ that case's measured max. Wall is diagnostic.
+- [May this experiment change the recorded v5 harness?](issues/07-harness-change-policy.md) — adapter only; recorded generator and `prepare` defaults stay pinned; wrap or parameterize identity; XF/Figma placeholders stay on the adapter ticket.
 
 ## Not yet specified
 

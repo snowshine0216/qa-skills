@@ -11,3 +11,5 @@ Given [How do golden-backtest-v1 frozen inputs project into a v5 six-family snap
 If [May this experiment change the recorded v5 harness?](07-harness-change-policy.md) keeps the six-family ceiling, what may the adapter write so those two holes do not become invented evidence? Options include: a placeholder derived only from the locked empty XF projection and the locked BCFR N/A reason; changing v5 to allow a family-level N/A; or dropping XF / Figma from the required set for this replay.
 
 ## Comments
+
+- 2026-08-17: [May this experiment change the recorded v5 harness?](07-harness-change-policy.md) resolved adapter-only. Six-family ceiling stays. Changing v5 to allow a family-level N/A, or dropping XF / Figma from the required set, is out of budget. This ticket is unblocked and is only: what placeholder the adapter may write from the locked empty XF projection and the locked BCFR Figma N/A reason.

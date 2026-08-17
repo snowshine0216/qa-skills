@@ -10,7 +10,7 @@ Canonical map: [Dynamic-template-v5 frozen replay go/no-go](../../.scratch/qpo-v
 
 - Branch: `wayfinder/qpo-v5-frozen-replay` (worktree `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 - PR: none yet
-- Latest workstream commit: `98b88d23` (`docs: lock Cost bar as go-with-caveat and refresh handoff`). Prior: `729449ec`.
+- Latest workstream commit: 84319a88 (`docs: lock v5 harness as adapter-only and refresh handoff`). Prior: `ddb662c8`.
 
 ## Environment & ports
 
@@ -34,17 +34,17 @@ Canonical map: [Dynamic-template-v5 frozen replay go/no-go](../../.scratch/qpo-v
 - [x] Resolved [How many v5 trials per case?](../../.scratch/qpo-v5-frozen-replay/issues/05-trials-per-case.md) — evidence: `Status: resolved`; `## Answer` is three scored trials per case and no extra un-scored pilot or canary; operator agreed in-session after Q1/Q2. A failed generate is a new attempt under the same trial.
 - [x] Graduated sequencing fog into [Is the first replay one case or the full three-case cohort?](../../.scratch/qpo-v5-frozen-replay/issues/11-one-case-or-full-cohort.md) — evidence: ticket exists; map **Not yet specified** no longer lists one-case vs full cohort.
 - [x] Resolved [Is cost a go/no-go gate or only a diagnostic?](../../.scratch/qpo-v5-frozen-replay/issues/06-cost-as-gate.md) — evidence: `Status: resolved` after operator confirmation (Q1–Q7 + lock). Similarity bar is the only quality no-go. Miss the Cost bar → go-with-caveat. Glossary: Cost record, Cost bar, Go-with-caveat.
+- [x] Resolved [May this experiment change the recorded v5 harness?](../../.scratch/qpo-v5-frozen-replay/issues/07-harness-change-policy.md) — evidence: `Status: resolved` after operator confirmation (Q1 adapter-only, Q2 keep recorded `prepare`). Glossary: Input adapter. Four-call ceiling stays, so Cost bar calls always pass.
 
 ## Remaining (ordered)
 
 Frontier is open + unblocked + unclaimed. First by number wins. Claim (`Status: claimed`) before any work.
 
-1. [May this experiment change the recorded v5 harness?](../../.scratch/qpo-v5-frozen-replay/issues/07-harness-change-policy.md) — grilling, unblocked. Pins whether only an input adapter is allowed. If the four-call ceiling stays pinned, Cost bar calls always pass and estimated tokens decide. **Start here.**
-2. [Does the replay get its own plan-quality campaign identity?](../../.scratch/qpo-v5-frozen-replay/issues/08-replay-campaign-identity.md) — grilling, unblocked (01 resolved). Research recommends a new campaign under `output/plan-quality/<replay-id>/`.
+1. [Does the replay get its own plan-quality campaign identity?](../../.scratch/qpo-v5-frozen-replay/issues/08-replay-campaign-identity.md) — grilling, unblocked (01 resolved). Research recommends a new campaign under `output/plan-quality/<replay-id>/`. **Start here.**
+2. [How may the adapter satisfy v5 XF and BCFR Figma without recapture?](../../.scratch/qpo-v5-frozen-replay/issues/09-xf-and-bcfr-figma-placeholders.md) — grilling, unblocked (07 resolved). Placeholders only; family-level N/A and dropped families are out of budget.
 3. [How does a case score roll up when a case has more than one v5 trial?](../../.scratch/qpo-v5-frozen-replay/issues/10-case-score-aggregation.md) — grilling, unblocked (05 resolved as three scored trials). Plan-quality score rollup only; Cost bar rollup is already every-trial-must-clear.
 4. [Is the first replay one case or the full three-case cohort?](../../.scratch/qpo-v5-frozen-replay/issues/11-one-case-or-full-cohort.md) — grilling, unblocked. Sequencing of the nine scored identities, not a tenth generate.
-5. [How may the adapter satisfy v5 XF and BCFR Figma without recapture?](../../.scratch/qpo-v5-frozen-replay/issues/09-xf-and-bcfr-figma-placeholders.md) — grilling, blocked by 07.
-6. After those decisions, graduate fog into tickets for: the adapter, the reduced-generator evaluate seam, the replay run, scoring, and the go/no-go write-up. Those tickets do not exist yet.
+5. After those decisions, graduate fog into tickets for: the adapter, the reduced-generator evaluate seam, the replay run, scoring, and the go/no-go write-up. Those tickets do not exist yet.
 
 Still fog (not tickets): replacement-boundary responsibilities after scores land; official vs analyst labeling on the new evaluate seam.
 
@@ -65,7 +65,8 @@ Still fog (not tickets): replacement-boundary responsibilities after scores land
 - **Trial** is the scored generate-and-evaluate identity. Do not call it a repeat (v5 BCIN-8194 harness name) or add a canary/pilot. An attempt is a retry inside a trial and does not replace a missing trial.
 - Do not rerun the Current QPO pipeline. Baseline is the existing scored golden-backtest-v1 trials.
 - Do not recapture Jira / Confluence / GitHub / Figma / wiki / XF.
-- Do not point v5 `prepare` at golden-backtest-v1. It is pinned to BCIN-8194 and source SHA `494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0`.
+- Do not point recorded v5 `prepare` at golden-backtest-v1. Defaults stay pinned to BCIN-8194 and source SHA `494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0`. Replay uses a wrapper or parameterized path; do not overwrite those defaults.
+- Do not retune v5 prompts, gates, router, four-call ceiling, required six families, or ablation-v4 matchers. Family-set change is out of budget. Ticket 09 is placeholders only.
 - Do not use `/Users/xuyin/Documents/Repository/qa-skills/output/plan-quality/golden-backtest-v1/frozen-inputs/` as adapter input — BCVE wiki staging still has credentials. Use the tracked corpus or matching `approved-inputs/` after `source_path` → `target_path` materialization.
 - Do not copy a trial’s `qpo/xf_audit.json` into the v5 snapshot. That is Current QPO output, not Frozen evidence. Locked XF is empty `xf_knowledge.json`.
 - Do not mint a synthetic 14-phase `qpo-binding.json` so stock `evaluate` will accept a v5 plan. Scoring under `--campaign golden-backtest-v1` would also append the measured journal. `PLAN_QUALITY_OUTPUT_ROOT` cannot redirect a production campaign.
@@ -75,6 +76,7 @@ Still fog (not tickets): replacement-boundary responsibilities after scores land
 - Official per-trial Golden recall (NHR excluded, from campaign breakdowns): BCVE 0.606 / 0.580 / 0.576; BCFR 0.345 / 0.339 / 0.360; BCED 0.576 / 0.599 / 0.591. Campaign **trial variance 0.27** is max−min across all nine trials (0.606 − 0.339), not a within-case statistic.
 - Dynamic-template-v5 BCIN-8194 was one un-scored pilot then three repeats, scored only with analyst/gap-miner retention (71–78%), never Plan-quality judges.
 - Cost is not a no-go. Similarity bar miss → no-go. Cost bar miss → go-with-caveat. Cost record is generate `run_report` calls + estimated tokens on the scored attempt only. Case maxima: BCVE 19 / 115,944; BCFR 15 / 120,903; BCED 13 / 107,293. Wall and judge tokens never flip the verdict. Missing tokens cannot pass and must not be written as 0.
+- Four-call ceiling is pinned, so Cost bar calls always pass (4 ≤ 13–19). Estimated tokens decide the Cost bar.
 
 ## Next command to run
 
@@ -82,4 +84,4 @@ Still fog (not tickets): replacement-boundary responsibilities after scores land
 /wayfinder .scratch/qpo-v5-frozen-replay/map.md
 ```
 
-That claims [May this experiment change the recorded v5 harness?](../../.scratch/qpo-v5-frozen-replay/issues/07-harness-change-policy.md) (first frontier ticket). Stay on `wayfinder/qpo-v5-frozen-replay`. One non-research ticket per session.
+That claims [Does the replay get its own plan-quality campaign identity?](../../.scratch/qpo-v5-frozen-replay/issues/08-replay-campaign-identity.md) (first frontier ticket). Stay on `wayfinder/qpo-v5-frozen-replay`. One non-research ticket per session.
