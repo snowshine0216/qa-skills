@@ -10,7 +10,7 @@ Canonical map: [Dynamic-template-v5 frozen replay go/no-go](../../.scratch/qpo-v
 
 - Branch: `wayfinder/qpo-v5-frozen-replay` (worktree `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 - PR: none yet
-- Latest workstream commit: this session's docs commit locking the Cost bar. Prior: `729449ec` (`docs: cite ticket-05 commit in v5 replay handoff`).
+- Latest workstream commit: `98b88d23` (`docs: lock Cost bar as go-with-caveat and refresh handoff`). Prior: `729449ec`.
 
 ## Environment & ports
 
