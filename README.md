@@ -430,20 +430,24 @@ invent Jenkins controller URLs or build numbers.
 ### Local 30-minute refresh (this Mac, until Jenkins exists)
 
 This host is not a Jenkins agent. Until the hourly job exists, launchd
-runs ingest + dashboard restart every **30 minutes** (no Teams):
+fires ingest + dashboard restart at **:00 and :30 Asia/Shanghai**
+(`StartCalendarInterval`, not 1800 seconds from install). The masthead
+shows Jira freshness in Asia/Shanghai (no Teams).
+
+macOS TCC blocks `/bin/bash` from executing scripts under `~/Documents`
+(exit 126). Install via the helper, which copies the wrapper to
+`~/Library/Application Support/`:
 
 ```bash
-cp skills/customer-defect-triage/deploy/com.qa-skills.customer-defect-triage.refresh.plist \
-  ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist
+bash skills/customer-defect-triage/deploy/install-refresh.sh
 ```
 
-Each fire runs `deploy/refresh-and-serve.sh`: rebuild the hour projection
-from live Jira, then restart `:4319` onto that file via `serve-live.mjs`.
-Assignment journal is not rewritten. Logs:
-`/tmp/qa-skills-customer-defect-triage.refresh.log`.
+Each fire runs the Application Support copy of `refresh-and-serve.sh`:
+rebuild the hour projection from live Jira, then restart `:4319` onto
+that file via `serve-live.mjs`. Assignment journal is not rewritten.
+Logs: `/tmp/qa-skills-customer-defect-triage.refresh.log`.
 
-One-shot (same as asking the agent to refresh):
+One-shot from the repo wrapper still works interactively:
 
 ```bash
 bash skills/customer-defect-triage/deploy/refresh-and-serve.sh
@@ -455,7 +459,7 @@ Stop the timer:
 launchctl bootout gui/$(id -u)/com.qa-skills.customer-defect-triage.refresh
 ```
 
-That is a host `StartInterval` workaround, not a second in-process timer
+That is a host calendar-interval workaround, not a second in-process timer
 and not a replacement for the approved Jenkins hourly cron. Do not add
 GitHub Actions.
 

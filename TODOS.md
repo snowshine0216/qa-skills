@@ -1,5 +1,9 @@
 # TODOS
 
+## Customer defect triage 30-minute refresh follow-ups (v0.17.1.4)
+
+- [ ] **Fail loudly when launchd’s pinned Node is missing.** The wrapper still `source`s `lib/bash/nodeRuntime.sh` from Documents if `node` is not on PATH; under launchd that is TCC 126, so ingest never runs and the old page stays up.
+
 ## Customer defect triage 30-minute refresh follow-ups (v0.17.1.3)
 
 - [ ] **Carry End-of-day `summaryArchive` from the latest hour.** `refresh-hour.mjs` still reseeds from pinned `run-2026-08-15T15`, so later days never accumulate.

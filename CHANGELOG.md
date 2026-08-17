@@ -1,3 +1,9 @@
+## [0.17.1.4] - 2026-08-17
+
+### Fixed
+
+- **Customer Defect Triage freshness and 30-minute timer use Asia/Shanghai.** The masthead prints `YYYY-MM-DD HH:MM:SS CST` instead of UTC ISO. launchd fires at :00 and :30 on the clock via `StartCalendarInterval`, and `install-refresh.sh` copies the wrapper to Application Support so Documents TCC no longer exits 126.
+
 ## [0.17.1.3] - 2026-08-17
 
 ### Added

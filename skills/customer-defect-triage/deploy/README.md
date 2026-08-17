@@ -45,26 +45,23 @@ The committed KeepAlive plist is **not** what the live Assign page uses. Live As
 
 ## Local 30-minute ingest + dashboard refresh
 
-Jenkins hourly `run-once` is still the approved production cron. This Mac is not a `mstr_internal` agent, so a host launchd timer stands in:
+Jenkins hourly `run-once` is still the approved production cron. This Mac is not a `mstr_internal` agent, so a host launchd timer stands in. It fires at **:00 and :30 Asia/Shanghai** (`StartCalendarInterval`), not 1800 seconds from install. The dashboard masthead shows Jira freshness in Asia/Shanghai.
 
 | Piece | Value |
 |---|---|
 | Label | `com.qa-skills.customer-defect-triage.refresh` |
-| Interval | 1800 seconds (30 minutes) |
-| Script | `skills/customer-defect-triage/deploy/refresh-and-serve.sh` |
+| Schedule | `StartCalendarInterval` minute 0 and 30 (`TZ=Asia/Shanghai`) |
+| Script | `~/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/refresh-and-serve.sh` |
 | Does | Ingest five-project Jira → write `runtime/hours/run-*/projection.json` → restart `:4319` via `serve-live.mjs` |
 | Does not | Send Teams/Feishu, auto-assign, or rewrite `runtime/journal/assignment.jsonl` |
 
-Install (idempotent; `RunAtLoad` is false so the first fire waits 30 minutes):
+`/bin/bash` cannot execute scripts under `~/Documents` (TCC → exit 126). Install via the helper (idempotent; copies the wrapper to Application Support, then `bootout`/`bootstrap`; `RunAtLoad` is false and it does not kickstart):
 
 ```bash
-cp skills/customer-defect-triage/deploy/com.qa-skills.customer-defect-triage.refresh.plist \
-  ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist
-launchctl bootout gui/$(id -u)/com.qa-skills.customer-defect-triage.refresh 2>/dev/null || true
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist
+bash skills/customer-defect-triage/deploy/install-refresh.sh
 ```
 
-Manual fire (same as an agent “re-ingest and refresh”):
+One-shot from the repo wrapper still works interactively (same as an agent “re-ingest and refresh”):
 
 ```bash
 bash skills/customer-defect-triage/deploy/refresh-and-serve.sh

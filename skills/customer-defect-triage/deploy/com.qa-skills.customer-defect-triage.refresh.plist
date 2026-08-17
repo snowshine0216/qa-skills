@@ -4,8 +4,17 @@
 <dict>
     <key>Label</key>
     <string>com.qa-skills.customer-defect-triage.refresh</string>
-    <key>StartInterval</key>
-    <integer>1800</integer>
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict>
+            <key>Minute</key>
+            <integer>0</integer>
+        </dict>
+        <dict>
+            <key>Minute</key>
+            <integer>30</integer>
+        </dict>
+    </array>
     <key>RunAtLoad</key>
     <false/>
     <key>AbandonProcessGroup</key>
@@ -13,7 +22,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/deploy/refresh-and-serve.sh</string>
+        <string>/Users/xuyin/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/refresh-and-serve.sh</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict>

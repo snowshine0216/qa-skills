@@ -8,15 +8,35 @@ const deployDir = join(dirname(fileURLToPath(import.meta.url)), '../../../deploy
 const read = (name) => readFileSync(join(deployDir, name), 'utf8')
 
 describe('30-minute refresh timer', () => {
-  it('uses a 1800-second StartInterval and does not fire at load', () => {
+  it('fires at :00 and :30 Asia/Shanghai from Application Support', () => {
     const plist = read('com.qa-skills.customer-defect-triage.refresh.plist')
-    expect(plist).toContain('<key>StartInterval</key>')
-    expect(plist).toContain('<integer>1800</integer>')
-    expect(plist).toContain('<key>RunAtLoad</key>')
-    expect(plist).toContain('<false/>')
+    expect(plist).toContain('<key>StartCalendarInterval</key>')
+    expect(plist).toContain('<integer>0</integer>')
+    expect(plist).toContain('<integer>30</integer>')
+    expect(plist).toContain('Asia/Shanghai')
+    expect(plist).toContain(
+      '/Users/xuyin/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/refresh-and-serve.sh',
+    )
     expect(plist).toContain('<key>AbandonProcessGroup</key>')
     expect(plist).toContain('<true/>')
-    expect(plist).toContain('refresh-and-serve.sh')
+    expect(plist).toContain('<key>RunAtLoad</key>')
+    expect(plist).toContain('<false/>')
+    expect(plist).toContain('QA_SKILLS_HOME')
+    expect(plist).toContain('v25.8.1')
+    expect(plist).not.toContain('StartInterval')
+  })
+
+  it('wrapper sources nodeRuntime only when node is missing from PATH', () => {
+    const script = read('refresh-and-serve.sh')
+    expect(script).toMatch(/command -v node/)
+    const guard = script.match(/if ! command -v node[\s\S]*?\nfi/)
+    expect(guard?.[0]).toContain('source')
+    expect(guard?.[0]).toContain('nodeRuntime.sh')
+    expect(guard?.[0]).toContain('load_node_runtime')
+    const sourceIndex = script.indexOf('source "${REPO}/lib/bash/nodeRuntime.sh"')
+    const ifIndex = script.indexOf('if ! command -v node')
+    expect(sourceIndex).toBeGreaterThan(ifIndex)
+    expect(script.slice(ifIndex, sourceIndex + 1)).not.toMatch(/\nfi\b/)
   })
 
   it('wrapper rebuilds the hour snapshot then restarts serve-live', () => {
@@ -58,5 +78,17 @@ describe('30-minute refresh timer', () => {
   it('serve-live reports listen errors instead of crashing unhandled', () => {
     const source = read('serve-live.mjs')
     expect(source).toContain("server.on('error'")
+  })
+
+  it('install script copies the wrapper to Application Support and bootstraps', () => {
+    const script = read('install-refresh.sh')
+    expect(script).toContain('Library/Application Support/com.qa-skills.customer-defect-triage.refresh')
+    expect(script).toContain('refresh-and-serve.sh')
+    expect(script).toContain('chmod +x')
+    expect(script).toContain('Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist')
+    expect(script).toContain('launchctl bootout')
+    expect(script).toContain('launchctl bootstrap')
+    expect(script).not.toContain('kickstart')
+    expect(script).not.toContain('TEAMS_WEBHOOK_URL')
   })
 })

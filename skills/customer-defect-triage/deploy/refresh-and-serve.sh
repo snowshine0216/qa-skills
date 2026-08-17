@@ -31,9 +31,11 @@ if ! mkdir "$LOCKDIR" 2>/dev/null; then
 fi
 echo "$$" > "$LOCKDIR/pid"
 trap 'rm -f "$LOCKDIR/pid"; rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
-# shellcheck disable=SC1091
-source "${REPO}/lib/bash/nodeRuntime.sh"
-load_node_runtime
+if ! command -v node >/dev/null 2>&1; then
+  # shellcheck disable=SC1091
+  source "${REPO}/lib/bash/nodeRuntime.sh"
+  load_node_runtime
+fi
 
 node "${DEPLOY}/refresh-hour.mjs" | tee -a "$LOG"
 
