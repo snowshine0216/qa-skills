@@ -4,6 +4,8 @@ load 'helpers/test_helper'
 
 EXPECTED_SKILLS=(
   confluence
+  customer-defect-analysis
+  customer-defect-triage
   defects-analysis
   eks-env
   github
