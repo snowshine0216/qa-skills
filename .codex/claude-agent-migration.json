@@ -3,8 +3,6 @@
   "generated_profiles": [
     "android-console-log-analyzer.toml",
     "android-image-comparison-reviewer.toml",
-    "ci-batch-report-analyzer.toml",
-    "daily-update-writer.toml",
     "explain-defect-writer.toml",
     "image-comparison-reviewer.toml",
     "improvement-suggester.toml",
@@ -44,8 +42,6 @@
     "qa-wiki-compiler.toml",
     "qa-xf-auditor.toml",
     "rca-writer.toml",
-    "testing-plan-generator.toml",
-    "wdio-fix-planner.toml",
-    "wdio-verify.toml"
+    "testing-plan-generator.toml"
   ]
 }

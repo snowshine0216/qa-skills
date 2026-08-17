@@ -292,22 +292,9 @@ Supabase, regardless of which skill framework (qa-skills or gstack) ran the skil
 
 ## Skill routing
 
-When the user's request matches an available skill, ALWAYS invoke it using the Skill
-tool as your FIRST action. Do NOT answer directly, do NOT use other tools first.
-The skill has specialized workflows that produce better results than ad-hoc answers.
-
 Key routing rules:
 
-- Generate a QA test plan for a Jira feature/ticket → invoke qa-plan-orchestrator
-- Execute a QA plan in the browser, browser-test a MicroStrategy feature, "qa BCIN-XXXX" → invoke qa-browser-test
-- Defect/risk analysis for a feature, epic, or release → invoke defects-analysis; single-defect FC score/testing plan → invoke single-defects-analysis
-- Per-feature QA summary report (Confluence + Feishu) → invoke qa-summary
-- Root cause analysis for a Jira defect → invoke rca
-- Failing WDIO spec, "fix the failing test" → invoke fix-script-failure; batch pending failures from progress.json → invoke fix-batch
-- EKS environment create/monitor/debug → invoke eks-env
 - Jira operations → invoke jira-cli; Confluence publishing → invoke confluence; GitHub operations → invoke github
-- Track a fix through the build chain → invoke fix-tracker
-- Map a qa-plan-orchestrator or qa-browser-test run's output folder to an Excel artifact map (file → stage/status/agent/prompt) for error analysis → invoke qa-artifact-map
 - Ship, deploy, push, create PR → invoke ship
 
 ## Agent skills

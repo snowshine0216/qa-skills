@@ -26,6 +26,7 @@ skills/jira-cli/             Jira CLI wrapper (`jira-run.sh`)
 skills/confluence/           Confluence read/publish
 skills/github/               GitHub via `gh`
 skills/customer-defect-triage/ Customer-defect board: Jira ingest, QE proposals, human Assign (port 4319)
+skills/customer-defect-analysis/ Hands-on customer-ticket repro + RCA + screenshot comment (human-only)
 jenkins/customer-defect-triage.Jenkinsfile  Hourly 24×7 customer-defect `run-once` (Asia/Shanghai)
 AGENTS.md                    Agent rules for Claude, Codex, Copilot, and Grok
 ```
@@ -120,10 +121,9 @@ this checkout’s `.env` and `jira init` profile are what the skill sees.
 | `ready-defects` | required `search-jira.sh` | — | — |
 | `explain-defect` | REST `lib/jira` | — | optional |
 | `rca` / `rca-orchestrator` | REST and/or `jira-run.sh` | — | optional PRs |
-| `daily-update` | required `search-jira.sh` | optional | required |
 | `fix-tracker` | `jira-run.sh` | — | `gh pr` / `gh api` |
-| `fix-script-failure` / `fix-batch` | — | — | `gh pr create` |
 | `customer-defect-triage` | REST `lib/jira` | — | — |
+| `customer-defect-analysis` | required `jira-run.sh` | — | — |
 
 **GitHub:** `gh auth login`. Set `GITHUB_TOKEN` in `.env` when a skill needs
 the API token as well as the CLI.
@@ -260,10 +260,8 @@ Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
 | `/explain-defect PROJ-5678` | Structured defect breakdown |
 | `/single-defects-analysis PROJ-5678` | FC risk score + testing plan |
 | `/ready-defects` | Ready defects for the current user |
+| `/customer-defect-analysis BCFR-5960` | Reproduce on the ticket env, try in-house, classify regression/owner, comment with screenshots. Human-only — see [Customer Defect Analysis](#customer-defect-analysis) |
 | `/customer-defect-triage` | Refresh the customer-defect board from Jira and serve it on `:4319`. Human Assign only — see [Customer Defect Triage](#customer-defect-triage) |
-
-**CI failure analysis:** `/ci-batch-report` → `/analyze-job-report` →
-`/fix-script-failure` or `/fix-batch`.
 
 `/qa-summary` defaults to `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`
 and will run `/defects-analysis` if none exists (`GITHUB_TOKEN` required, or
@@ -285,6 +283,27 @@ bin/feishu-send "Daily QA report ready"
 Jenkins pipelines follow `docs/jenkins-setup.md`. The `Jenkinsfile` runs
 daily RCA at 8:00 AM Asia/Shanghai on weekdays. Customer Defect Triage uses
 `jenkins/customer-defect-triage.Jenkinsfile` for hourly `run-once`.
+
+## Customer Defect Analysis
+
+Hands-on investigation of **one** customer Jira defect: reproduce on the
+ticket-provided env, try the same steps in-house, classify the regression and
+owner, then attach screenshots and a wiki comment.
+
+This is not the `:4319` customer-defect board. Do not write under
+`output/customer-defect-triage`.
+
+Output root:
+
+```text
+output/customer-defect-analysis/<ISSUE_KEY>/
+```
+
+Invoke `/customer-defect-analysis <key>` (human-only). Help:
+
+```bash
+bash skills/customer-defect-analysis/scripts/run.sh --help
+```
 
 ## Customer Defect Triage
 
@@ -356,31 +375,17 @@ bash skills/customer-defect-triage/scripts/run.sh serve --host 0.0.0.0 --port 43
 Then open **<http://127.0.0.1:4319/>** or `http://<this-host>:4319/`. Stop
 with `Ctrl-C` if you started it in the foreground.
 
-**Current live page** (T15 snapshot + live Jira Assign). Stop whatever
-already owns `:4319` first, then from the checkout that has the code you
-want to serve:
+**Current live page** (latest hour snapshot + live Jira Assign). Stop
+whatever already owns `:4319` first, then from this checkout:
 
 ```bash
-node --input-type=module -e '
-import { readFile } from "node:fs/promises"
-import { jiraRequest, getJiraConfig, setAssignee, addComment, getIssue, getAllIssueComments } from "./lib/jira/client.mjs"
-import { createT15JiraServeOptions } from "./skills/customer-defect-triage/scripts/lib/http/jira-assignment.mjs"
-import { createTriageServer } from "./skills/customer-defect-triage/scripts/lib/http/server.mjs"
-const jiraConfig = getJiraConfig()
-const myself = await jiraRequest(jiraConfig, "GET", "/rest/api/3/myself")
-const server = createTriageServer(createT15JiraServeOptions({
-  readFile,
-  projectionPath: "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-15T15/projection.json",
-  jiraConfig,
-  jira: { setAssignee, addComment, getIssue, getAllIssueComments },
-  serviceAccountId: myself.accountId,
-  outputDir: "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage",
-}))
-server.listen(4319, "0.0.0.0", () => process.stdout.write("up " + process.pid + " T15+jira-assign\n"))
-'
+node skills/customer-defect-triage/deploy/serve-live.mjs \
+  /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-<hour>/projection.json
 ```
 
-Restart that process after you edit
+`serve-live.mjs` merges the durable assignment journal at
+`runtime/journal/assignment.jsonl` so the Audit journal tab survives a
+restart. Restart after you edit
 `skills/customer-defect-triage/scripts/lib/**/*.mjs` or
 `skills/customer-defect-triage/static/**`.
 
@@ -422,10 +427,41 @@ may stay deferred until a trigger is supplied (see the deploy README).
 Until then a pilot hour is a manual `run-once` from this checkout. Do not
 invent Jenkins controller URLs or build numbers.
 
-If you need hourly refresh on this host **without** Jenkins, fire the same
-`run-once` command from a launchd `StartCalendarInterval` (minute `0`,
-`TZ=Asia/Shanghai`). That is a host workaround, not a second in-process
-timer. Do not add GitHub Actions.
+### Local 30-minute refresh (this Mac, until Jenkins exists)
+
+This host is not a Jenkins agent. Until the hourly job exists, launchd
+fires ingest + dashboard restart at **:00 and :30 Asia/Shanghai**
+(`StartCalendarInterval`, not 1800 seconds from install). The masthead
+shows Jira freshness in Asia/Shanghai (no Teams).
+
+macOS TCC blocks `/bin/bash` from executing scripts under `~/Documents`
+(exit 126). Install via the helper, which copies the wrapper to
+`~/Library/Application Support/`:
+
+```bash
+bash skills/customer-defect-triage/deploy/install-refresh.sh
+```
+
+Each fire runs the Application Support copy of `refresh-and-serve.sh`:
+rebuild the hour projection from live Jira, then restart `:4319` onto
+that file via `serve-live.mjs`. Assignment journal is not rewritten.
+Logs: `/tmp/qa-skills-customer-defect-triage.refresh.log`.
+
+One-shot from the repo wrapper still works interactively:
+
+```bash
+bash skills/customer-defect-triage/deploy/refresh-and-serve.sh
+```
+
+Stop the timer:
+
+```bash
+launchctl bootout gui/$(id -u)/com.qa-skills.customer-defect-triage.refresh
+```
+
+That is a host calendar-interval workaround, not a second in-process timer
+and not a replacement for the approved Jenkins hourly cron. Do not add
+GitHub Actions.
 
 More design:
 [`docs/design/customer-defect-triage/README.md`](docs/design/customer-defect-triage/README.md)
@@ -487,6 +523,8 @@ Eval harness guide: `docs/eval-harness.md`.
 1. Create `skills/your-skill/SKILL.md` with frontmatter including `command: scripts/run.sh`
 2. Implement the skill under `skills/your-skill/`
 3. `bin/qa-skills list` discovers it
+
+Non-library skills linked from `.agents/skills` / `.claude/skills` are invoked only by a human (`/<name>` or `bin/qa-skills run <name>`). Agents must not start them from a topic match.
 
 ## Legacy
 

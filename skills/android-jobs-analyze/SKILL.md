@@ -1,5 +1,6 @@
 ---
 name: android-jobs-analyze
+disable-model-invocation: true
 description: Analyze failing Android CI jobs from a Jenkins view — downloads screenshots and runs AI image comparison to classify real failures vs flakes
 command: scripts/run.sh
 ---

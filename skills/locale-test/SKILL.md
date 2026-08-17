@@ -1,5 +1,6 @@
 ---
 name: locale-test
+disable-model-invocation: true
 description: Validate MicroStrategy Library across 10 locales — interface language, prompt input formatting, and dashboard output formatting. Runs locales sequentially; produces per-locale reports and a consolidated summary.
 command: bash skills/locale-test/scripts/run.sh
 ---

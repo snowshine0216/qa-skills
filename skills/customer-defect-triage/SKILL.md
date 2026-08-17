@@ -1,6 +1,7 @@
 ---
 name: customer-defect-triage
-description: Fetch, validate, track, and reconcile customer defects from Jira with sanitization and evidence-backed lifecycle gates. Use when Codex needs to ingest customer-defect issues, verify Jira source fidelity, inspect stage readiness, or operate the customer-defect triage workflow.
+disable-model-invocation: true
+description: Fetch, validate, track, and reconcile customer defects from Jira with sanitization and evidence-backed lifecycle gates.
 version: 0.1.0
 command: bash skills/customer-defect-triage/scripts/run.sh
 ---

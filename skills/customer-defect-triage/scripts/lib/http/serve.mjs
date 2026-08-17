@@ -3,6 +3,7 @@ import directory from '../../../config/operator-directory.json' with { type: 'js
 import { optionValue } from '../cli-options.mjs'
 import { CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT } from '../runtime/canonicalRoot.mjs'
 import { DEFAULT_BIND } from './constants.mjs'
+import { withAssignmentJournal } from './assignment-journal.mjs'
 import { createDiskProjectionReader, resolveServeProjectionPath } from './diskProjection.mjs'
 import { closeServer, formatListenAnnouncement, listenServer } from './listen.mjs'
 import { createTriageServer } from './server.mjs'
@@ -25,8 +26,9 @@ const diskProjectionReader = ({ args, runtime }) => {
   const projectionPath = optionValue(args, '--projection')
   const readText = runtime.readText ?? defaultReadText
   const loadFile = runtime.readFile ?? readFile
+  const merge = async (base) => withAssignmentJournal(base, outputDir, runtime)
   const pinned = createDiskProjectionReader({ path: projectionPath, readFile: loadFile })
-  if (pinned) return pinned
+  if (pinned) return async () => merge(await pinned())
   return async () => {
     const path = await resolveServeProjectionPath({
       outputDir,
@@ -34,7 +36,7 @@ const diskProjectionReader = ({ args, runtime }) => {
       readText,
     })
     const reader = createDiskProjectionReader({ path, readFile: loadFile })
-    return reader ? reader() : emptySnapshot()
+    return merge(reader ? await reader() : emptySnapshot())
   }
 }
 

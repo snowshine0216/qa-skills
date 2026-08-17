@@ -1,5 +1,6 @@
 ---
 name: ready-defects
+disable-model-invocation: true
 description: Query Jira for ready-state defects assigned to or reported by the current user, run single-defects-analysis on each, generate an aggregate testing plan sorted by risk, and send a Feishu executive summary.
 version: 1.0.0
 command: bash skills/ready-defects/scripts/orchestrate.sh

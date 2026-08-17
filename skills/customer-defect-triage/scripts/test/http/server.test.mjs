@@ -229,6 +229,46 @@ describe('triage HTTP server', () => {
     expect(triage.body.totalCount).toBeGreaterThan(0)
   })
 
+  it('merges the durable assignment journal over a journal-free hour projection', async () => {
+    const outputDir = mkdtempSync(join(tmpdir(), 'cdt-serve-journal-'))
+    const hourDir = join(outputDir, 'runtime', 'hours', 'run-2026-08-15T15')
+    mkdirSync(hourDir, { recursive: true })
+    writeFileSync(join(hourDir, 'projection.json'), `${JSON.stringify({
+      revision: 'run-2026-08-15T15',
+      rows: [{ issueKey: 'BCDA-10742' }],
+      operators: { version: 'v', operators: [] },
+      health: { status: 'ok' },
+    })}\n`)
+    const { appendAssignmentJournal } = await import('../../lib/http/assignment-journal.mjs')
+    await appendAssignmentJournal(outputDir, {
+      eventId: 'journal:cmd-backfill',
+      issueKey: 'BCDA-10742',
+      eventType: 'assignment',
+      recordedOperator: { accountId: 'op-1', displayName: 'lizhu' },
+      assignmentReason: 'other',
+      assignmentNote: 'restored',
+      at: '2026-08-17T05:11:23.796Z',
+      commandId: 'cmd-backfill',
+      receiptIds: [],
+      proposalDecisionId: null,
+      deliveryIds: [],
+      recoveryCommandId: null,
+    })
+    const result = await runTriageServe({
+      args: ['--host', '127.0.0.1', '--port', '0', '--output-dir', outputDir],
+      runtime: {},
+    })
+    opened.push(result.server)
+    const journal = await json(`http://127.0.0.1:${result.bind.port}`, '/api/journal')
+    expect(journal.response.status).toBe(200)
+    expect(journal.body.entries).toHaveLength(1)
+    expect(journal.body.entries[0]).toMatchObject({
+      issueKey: 'BCDA-10742',
+      assignmentNote: 'restored',
+    })
+    expect(journal.body.entries[0].links.commandId).toBe('cmd-backfill')
+  })
+
   it('picks up an hour projection written after listen', async () => {
     const outputDir = mkdtempSync(join(tmpdir(), 'cdt-serve-late-'))
     const result = await runTriageServe({

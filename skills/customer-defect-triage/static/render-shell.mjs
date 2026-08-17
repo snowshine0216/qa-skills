@@ -1,3 +1,5 @@
+import { formatFreshness } from './format-freshness.mjs'
+
 const escape = (value) => String(value ?? '')
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')
@@ -13,7 +15,7 @@ export const renderShell = ({ view, freshness, live }) => `
     <div class="masthead-brand">
       <p class="eyebrow">Operations console</p>
       <h1>Customer Defect Triage</h1>
-      <p class="freshness">Jira freshness ${escape(freshness ?? 'unknown')}</p>
+      <p class="freshness">Jira freshness ${escape(formatFreshness(freshness))}</p>
     </div>
   </header>
   <nav class="views" aria-label="Triage views">

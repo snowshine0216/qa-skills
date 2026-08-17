@@ -13,6 +13,7 @@ import {
   assignedRow, invalidAssignBody, journalEventOf, liveRevisionOf, mentionNamesOf,
   prepareAssignRow, projectionsOf, refreshRowFromIssue, requestOf,
 } from './assignment-request.mjs'
+import { appendAssignmentJournal, withAssignmentJournal } from './assignment-journal.mjs'
 import { mapAssignmentStatus } from './mutations.mjs'
 
 const isCompleted = (result) =>
@@ -39,12 +40,26 @@ const assignedSnapshot = ({ snapshot, rows, issueKey, body, result, prepared, af
   }
 }
 
+const persistCompletedJournal = async (deps, event) => {
+  if (!deps.outputDir || !event) return
+  try {
+    await appendAssignmentJournal(deps.outputDir, event, deps)
+  } catch {
+    // Jira already committed; RAM snapshot still carries the event.
+  }
+}
+
 const persistAssignResult = async ({ deps, snapshot, rows, issueKey, body, result, prepared }) => {
   if (!isCompleted(result) && !isConflict(result)) return
+  const at = clockOf(deps)
+  const event = isCompleted(result)
+    ? journalEventOf(prepared, body, snapshot, result, at)
+    : null
+  await persistCompletedJournal(deps, event)
   deps.setSnapshot(assignedSnapshot({
     snapshot, rows, issueKey, body, result, prepared,
     after: await readIssue(deps, issueKey),
-    at: clockOf(deps),
+    at,
   }))
 }
 
@@ -151,7 +166,11 @@ export const createJiraAssignmentAdapter = (deps) => {
 
 export const createT15JiraServeOptions = ({ readFile, projectionPath, liveRoster, ...deps }) => {
   let snapshot = null
-  const load = async () => snapshot ?? JSON.parse(await readFile(projectionPath, 'utf8'))
+  const load = async () => withAssignmentJournal(
+    JSON.parse(await readFile(projectionPath, 'utf8')),
+    deps.outputDir,
+    deps,
+  )
   const readProjection = async () => snapshot ?? (snapshot = await load())
   return {
     readProjection,

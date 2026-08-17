@@ -1,5 +1,6 @@
 ---
 name: qa-plan-orchestrator
+disable-model-invocation: true
 description: >
   QA test plan generator for Jira feature tickets — source-family analysis,
   coverage ledger, scenario drafting, review, and Feishu notification.

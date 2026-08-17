@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createTriageServer } from '../../lib/http/server.mjs'
+import { isSameOrigin } from '../../lib/http/security.mjs'
 import { stubAdapter, trackingReader } from './fixtures.mjs'
 
 const opened = []
@@ -77,6 +78,14 @@ describe('HTTP defense in depth', () => {
     expect(ok.status).toBe(200)
     expect(denied.status).toBe(403)
     expect((await denied.json()).error).toBe('invalid_origin')
+  })
+
+  it('accepts a matching IPv4 Origin and Host', () => {
+    expect(isSameOrigin('http://192.0.2.10:4319', '192.0.2.10:4319')).toBe(true)
+  })
+
+  it('rejects a loopback Origin against another IPv4 Host', () => {
+    expect(isSameOrigin('http://127.0.0.1:4319', '192.0.2.10:4319')).toBe(false)
   })
 
   it('returns bounded safe errors without stacks or secrets', async () => {

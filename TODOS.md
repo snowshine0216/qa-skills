@@ -1,5 +1,31 @@
 # TODOS
 
+## Customer defect triage 30-minute refresh follow-ups (v0.17.1.4)
+
+- [ ] **Fail loudly when launchd’s pinned Node is missing.** The wrapper still `source`s `lib/bash/nodeRuntime.sh` from Documents if `node` is not on PATH; under launchd that is TCC 126, so ingest never runs and the old page stays up.
+
+## Customer defect triage 30-minute refresh follow-ups (v0.17.1.3)
+
+- [ ] **Carry End-of-day `summaryArchive` from the latest hour.** `refresh-hour.mjs` still reseeds from pinned `run-2026-08-15T15`, so later days never accumulate.
+- [ ] **Do not throw when mid-hour `runOnce` skips ingest.** `unusedRunId` plus an empty `captured` map makes `buildProjection` throw `overlay missing live bundles` until the Shanghai hour rolls.
+
+## Customer defect triage assign-pending follow-ups (v0.17.1.1)
+
+- [ ] **Replay skipped `load`/`paint` after an in-flight assign ends.** Browser Back during Commenting writes `state.query` then no-ops `load()`; a late pre-busy fetch can also paint a stale snapshot after busy clears.
+- [ ] **Distinguish throw-after-Jira-write from a local 500.** A non-JSON 200 or dropped connection after the POST applies currently closes the modal and invites a second command id.
+
+## Customer defect analysis follow-ups (v0.17.1.0)
+
+- [ ] **Accept the absolute `--file` path that `init` prints.** `assertSafeFilenames` rejects `isAbsolute`, so an agent that copies the printed workspace path cannot publish without `cd`.
+- [ ] **Keep Jira error bodies on failed attach/comment.** `curl … >/dev/null` drops `errorMessages` (permission, missing issue, wiki too large), so a 400 looks like a generic curl blip.
+- [ ] **Disambiguate colliding attachment basenames.** Wiki `!file|thumbnail!` uses basename only; two `--file`s that share a name collide on the ticket.
+
+## Human-only linked skills follow-ups (v0.17.0.0)
+
+- [ ] **Codex implicit invocation.** `disable-model-invocation` is honored by Grok and Claude Code. If Codex still topic-matches campaign skills from `.agents/skills` descriptions, add a Codex-side deny (or unlink those campaigns from the Codex registry) rather than relying on the Claude flag.
+- [ ] **Stale `ci-batch-report` mention in `android-jobs-analyze`.** That skill's SKILL.md still tells operators they may have set up `ci-batch-report`; point at `jenkins` / env vars only.
+- [ ] **Instruction-layer lock-in.** The human-only contract test covers frontmatter + registries, not `CLAUDE.md`. Restoring “ALWAYS invoke qa-plan-orchestrator” would not fail CI.
+
 ## Customer defect triage follow-ups (v0.16.47.0)
 
 - [ ] **Bound bulk Jira hydration and add rate-limit retry before scheduled rollout.** Stage 1 bounds each HTTP request and fails closed on malformed pagination, but `fetchCompleteIssues` currently hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add an explicit concurrency policy plus `Retry-After` handling before Stage 7 enables unattended scheduled runs.

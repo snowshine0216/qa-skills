@@ -1,5 +1,6 @@
 ---
 name: eks-env
+disable-model-invocation: true
 description: Create, monitor, configure, and debug MicroStrategy environments on EKS Anywhere (CMC on-prem Kubernetes cluster).
 version: 1.0.1
 command: echo "doc-only skill — use an explicit eks-env script from SKILL.md"

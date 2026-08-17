@@ -1,3 +1,67 @@
+## [0.17.1.4] - 2026-08-17
+
+### Fixed
+
+- **Customer Defect Triage freshness and 30-minute timer use Asia/Shanghai.** The masthead prints `YYYY-MM-DD HH:MM:SS CST` instead of UTC ISO. launchd fires at :00 and :30 on the clock via `StartCalendarInterval`, and `install-refresh.sh` copies the wrapper to Application Support so Documents TCC no longer exits 126.
+
+## [0.17.1.3] - 2026-08-17
+
+### Added
+
+- **Local 30-minute Customer Defect Triage refresh.** launchd `com.qa-skills.customer-defect-triage.refresh` runs `deploy/refresh-and-serve.sh` (ingest + restart `:4319` via `serve-live.mjs`). No Teams. Until Jenkins hourly exists on this Mac.
+
+### Fixed
+
+- **Refresh lock and listen.** The wrapper writes `refresh.lockdir/pid`, reclaims a dead lock after SIGKILL or reboot, waits for `:4319` to drop, then exits non-zero unless `serve-live` is listening. Bind errors on `:4319` exit 1 instead of crashing unhandled.
+
+## [0.17.1.2] - 2026-08-17
+
+### Fixed
+
+- **Customer Defect Triage assignment journal survives hourly refresh.** Assign events append to `runtime/journal/assignment.jsonl` instead of RAM-only `projection.journal`. Serve and T15 reload merge that file over a journal-free hour snapshot.
+
+## [0.17.1.1] - 2026-08-17
+
+### Changed
+
+- **Customer Defect Triage assign modal stays open until Jira returns.** Submit shows **Commenting** and disables the note and other fields; Escape is blocked in the capture phase so an in-flight write cannot leave the board hung.
+- **Triage display type** uses IBM Plex Sans / Avenir Next / Segoe UI instead of condensed industrial faces.
+
+### Fixed
+
+- **LAN IPv4 Assign is documented and locked by test.** Same-page `http://<host-ipv4>:4319/` is not origin-blocked; mixing loopback and LAN origins stays 403.
+
+## [0.17.1.0] - 2026-08-17
+
+### Added
+
+- **Customer Defect Analysis skill.** Human-only loop for one customer Jira ticket: ticket-env repro, in-house check, classify regression/owner, then attach screenshots and a Jira wiki `!file|thumbnail!` comment.
+- **`init` / `publish` CLI.** `bash skills/customer-defect-analysis/scripts/run.sh init <KEY>` lays out `output/customer-defect-analysis/<KEY>/`. `publish` uploads via API v3 then comments via API v2.
+
+### Changed
+
+- **`.agents` skill allowlist** includes `customer-defect-analysis` and the already-linked `customer-defect-triage`.
+
+### Docs
+
+- Root README documents the skill, slash command, CLI matrix row, and the separate output root from customer-defect-triage.
+
+## [0.17.0.0] - 2026-08-17
+
+### Removed
+
+- **Seven unused linked skills.** `agent-idempotency`, `pptx`, `daily-update`, `fix-batch`, `fix-script-failure`, `analyze-job-report`, and `ci-batch-report` are gone from `skills/`, `.claude/skills`, and their owned agents (`daily-update-writer`, `ci-batch-report-analyzer`, `wdio-fix-planner`, `wdio-verify`).
+
+### Changed
+
+- **Campaign skills are human-only.** The 19 remaining non-library linked skills set `disable-model-invocation: true` so Grok/Claude load them only from `/<name>` or `bin/qa-skills run <name>`. Library skills (`jira-cli`, `github`, `confluence`, and the rest of the allowlist) are unchanged.
+- **`CLAUDE.md` no longer auto-dispatches campaign pipelines.** The “ALWAYS invoke” rule and QPO/QBT/defects/rca/eks/fix-tracker routes are gone. Existing jira/confluence/github and ship bullets stay.
+- **`sliding-semaphore` lives in `lib/`.** qa-browser-test imports the shared helper after `ci-batch-report` was deleted.
+
+### Docs
+
+- README states that non-library linked skills are invoked only by a human.
+
 ## [0.16.47.1] - 2026-08-16
 
 ### Fixed

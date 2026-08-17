@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import liveRosterDoc from '../../../config/live-eligible-roster.json' with { type: 'json' }
+import { loadAssignmentJournal } from '../../lib/http/assignment-journal.mjs'
 import {
   createJiraAssignmentAdapter, createT15JiraServeOptions,
 } from '../../lib/http/jira-assignment.mjs'
@@ -116,6 +117,26 @@ const memoryAdapter = async (initial, extras = {}) => {
   return { adapter, getSnapshot: () => snapshot, jira, outputDir }
 }
 
+const t15OptionsOf = ({ projectionPath, outputDir, jira = fakeJira() }) => ({
+  options: createT15JiraServeOptions({
+    readFile,
+    projectionPath,
+    jira,
+    jiraConfig: jira.jiraConfig,
+    directory: loadedDirectory(),
+    approval: approvalFor(),
+    directoryBytes: directoryBytes(),
+    liveRoster: liveRosterDoc,
+    serviceAccountId: SERVICE_ACCOUNT,
+    outputDir,
+    now: () => '2026-08-16T12:00:00.000Z',
+    pid: 11,
+    ownerId: 'jira-assign-test',
+    isProcessAlive: (pid) => pid === 11,
+  }),
+  jira,
+})
+
 describe('jira assignment adapter', () => {
   it('rejects missing selected account, operator, reason, or a blank note', async () => {
     const { adapter, jira } = await memoryAdapter(snapshotOf())
@@ -205,6 +226,22 @@ describe('jira assignment adapter', () => {
       commandId: 'cmd-live-1',
     })])
   })
+
+  it('persists the assignment journal under outputDir', async () => {
+    const { adapter, outputDir } = await memoryAdapter(snapshotOf())
+    const result = await adapter.assign({ issueKey: ISSUE_KEY, body: validBody() })
+    expect(result.status).toBe(200)
+    const path = join(outputDir, 'runtime', 'journal', 'assignment.jsonl')
+    expect(await readFile(path, 'utf8')).toContain('cmd-live-1')
+    expect(await loadAssignmentJournal(outputDir)).toEqual([expect.objectContaining({
+      issueKey: ISSUE_KEY,
+      eventType: 'assignment',
+      recordedOperator: { accountId: XUYIN, displayName: 'xuyin' },
+      assignmentReason: 'capacity',
+      assignmentNote: 'stage-2 live wire',
+      commandId: 'cmd-live-1',
+    })])
+  })
 })
 
 describe('T15 jira serve options', () => {
@@ -214,24 +251,8 @@ describe('T15 jira serve options', () => {
     const disk = snapshotOf()
     const original = `${JSON.stringify(disk)}\n`
     await writeFile(projectionPath, original)
-    const jira = fakeJira()
     const outputDir = await mkdtemp(join(dir, 'out-'))
-    const options = createT15JiraServeOptions({
-      readFile,
-      projectionPath,
-      jira,
-      jiraConfig: jira.jiraConfig,
-      directory: loadedDirectory(),
-      approval: approvalFor(),
-      directoryBytes: directoryBytes(),
-      liveRoster: liveRosterDoc,
-      serviceAccountId: SERVICE_ACCOUNT,
-      outputDir,
-      now: () => '2026-08-16T12:00:00.000Z',
-      pid: 11,
-      ownerId: 'jira-assign-test',
-      isProcessAlive: (pid) => pid === 11,
-    })
+    const { options, jira } = t15OptionsOf({ projectionPath, outputDir })
     const assigned = await options.assignmentAdapter.assign({
       issueKey: ISSUE_KEY,
       body: validBody(),
@@ -252,5 +273,40 @@ describe('T15 jira serve options', () => {
     const diskBytes = await readFile(projectionPath, 'utf8')
     expect(diskBytes).toBe(original)
     expect(diskBytes).not.toContain('"journal"')
+  })
+
+  it('reloads persisted journal from a new serve options object', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 't15-jira-restart-'))
+    const projectionPath = join(dir, 'projection.json')
+    const original = `${JSON.stringify(snapshotOf())}\n`
+    await writeFile(projectionPath, original)
+    const outputDir = await mkdtemp(join(dir, 'out-'))
+    const { options } = t15OptionsOf({ projectionPath, outputDir })
+    expect((await options.assignmentAdapter.assign({
+      issueKey: ISSUE_KEY,
+      body: validBody(),
+    })).status).toBe(200)
+    const { options: restarted } = t15OptionsOf({ projectionPath, outputDir })
+    const reread = await restarted.readProjection()
+    expect(reread.journal).toEqual([expect.objectContaining({
+      issueKey: ISSUE_KEY,
+      eventType: 'assignment',
+      recordedOperator: { accountId: XUYIN, displayName: 'xuyin' },
+      assignmentReason: 'capacity',
+      assignmentNote: 'stage-2 live wire',
+      commandId: 'cmd-live-1',
+    })])
+    expect(await readFile(projectionPath, 'utf8')).toBe(original)
+    expect(original).not.toContain('"journal"')
+  })
+
+  it('reads a journal-free projection when outputDir is omitted', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 't15-jira-no-out-'))
+    const projectionPath = join(dir, 'projection.json')
+    await writeFile(projectionPath, `${JSON.stringify(snapshotOf())}\n`)
+    const { options } = t15OptionsOf({ projectionPath, outputDir: undefined })
+    const loaded = await options.readProjection()
+    expect(loaded.rows[0].issueKey).toBe(ISSUE_KEY)
+    expect(loaded.journal ?? []).toEqual([])
   })
 })
