@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { rmSync } from 'node:fs'
+import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT = fileURLToPath(
   new URL('../../lib/publish/attach-and-comment.sh', import.meta.url),
@@ -24,6 +25,7 @@ function runScript(args, envExtra, cwd) {
   return spawnSync('bash', [SCRIPT, ...args], {
     cwd,
     encoding: 'utf8',
+    timeout: BASH_TIMEOUT_MS,
     env: {
       ...process.env,
       ...envExtra,
@@ -72,7 +74,7 @@ describe('attach-and-comment.sh', () => {
     const result = spawnSync(
       'bash',
       [SCRIPT, '--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', 'shot1.png', '--dry-run'],
-      { cwd, encoding: 'utf8', env },
+      { cwd, encoding: 'utf8', timeout: BASH_TIMEOUT_MS, env },
     )
     expect(result.status).toBe(2)
     expect(`${result.stdout}${result.stderr}`).not.toMatch(/JIRA_API_TOKEN=\S+/)

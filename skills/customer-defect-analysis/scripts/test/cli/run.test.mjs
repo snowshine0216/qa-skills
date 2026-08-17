@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
+import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../../run.sh', import.meta.url))
 const temps = []
@@ -17,6 +18,7 @@ function tempDir() {
 function run(args, envExtra = {}) {
   return spawnSync('bash', [SCRIPT, ...args], {
     encoding: 'utf8',
+    timeout: BASH_TIMEOUT_MS,
     env: { ...process.env, ...envExtra },
   })
 }
@@ -71,6 +73,7 @@ describe('run.sh', () => {
       {
         cwd: workspace,
         encoding: 'utf8',
+        timeout: BASH_TIMEOUT_MS,
         env: {
           ...process.env,
           JIRA_API_TOKEN: 'cda-run-secret-token-do-not-print',
