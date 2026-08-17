@@ -104,10 +104,18 @@ test('needs-human-review', async ({ page }) => {
   await issue.getByRole('button', { name: 'Assign & comment' }).click()
   const dialog = await fillAssignDialog(page, { target: PCHEN, reason: 'capacity' })
   await expect(dialog.getByLabel('Acting as')).toHaveValue(XUYIN)
+  harness.holdAssign()
   const [request] = await Promise.all([
     page.waitForRequest((item) => item.url().includes('/assign') && item.method() === 'POST'),
     dialog.getByRole('button', { name: 'Assign & comment' }).click(),
   ])
+  await expect(page.locator('#assign-dialog')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Commenting' })).toBeDisabled()
+  await expect(dialog.getByLabel('Note')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#assign-dialog')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Commenting' })).toBeDisabled()
+  harness.releaseAssign()
   expect(request.postDataJSON()).toMatchObject({
     actionKind: 'assign',
     selectedAccountId: PCHEN,
@@ -117,6 +125,7 @@ test('needs-human-review', async ({ page }) => {
   expect(request.postDataJSON().priorCommandId).toBeUndefined()
   await expect(page.locator('[data-live-region]')).toHaveText(`Assigned BCDA-1`)
   await expect(issue.locator('[data-field="assignee"]')).toHaveAttribute('data-account', PCHEN)
+  await expect(page.locator('#assign-dialog')).toBeHidden()
 })
 
 test('assignment-pending', async ({ page }) => {

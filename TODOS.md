@@ -1,5 +1,10 @@
 # TODOS
 
+## Customer defect triage assign-pending follow-ups (v0.17.1.1)
+
+- [ ] **Replay skipped `load`/`paint` after an in-flight assign ends.** Browser Back during Commenting writes `state.query` then no-ops `load()`; a late pre-busy fetch can also paint a stale snapshot after busy clears.
+- [ ] **Distinguish throw-after-Jira-write from a local 500.** A non-JSON 200 or dropped connection after the POST applies currently closes the modal and invites a second command id.
+
 ## Customer defect analysis follow-ups (v0.17.1.0)
 
 - [ ] **Accept the absolute `--file` path that `init` prints.** `assertSafeFilenames` rejects `isAbsolute`, so an agent that copies the printed workspace path cannot publish without `cd`.
