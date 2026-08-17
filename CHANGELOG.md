@@ -1,3 +1,9 @@
+## [0.17.1.2] - 2026-08-17
+
+### Fixed
+
+- **Customer Defect Triage assignment journal survives hourly refresh.** Assign events append to `runtime/journal/assignment.jsonl` instead of RAM-only `projection.journal`. Serve and T15 reload merge that file over a journal-free hour snapshot.
+
 ## [0.17.1.1] - 2026-08-17
 
 ### Changed
