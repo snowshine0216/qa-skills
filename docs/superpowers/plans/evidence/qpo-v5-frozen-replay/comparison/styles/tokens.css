@@ -1,0 +1,50 @@
+:root {
+  --ink: #12100c;
+  --slate: #1c1914;
+  --panel: #231f18;
+  --paper: #f4ead4;
+  --paper-dim: #e4d6b8;
+  --brass: #d4a84b;
+  --brass-dim: #8a6d2d;
+  --fail: #e14a2f;
+  --pass: #3aa17a;
+  --replay: #ef7b2a;
+  --qpo: #4d86c6;
+  --muted: #9a8d76;
+  --hair: rgba(244, 234, 212, 0.12);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  --display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --mono: "ui-monospace", "SFMono-Regular", Menlo, Consolas, monospace;
+  --radius: 2px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(212, 168, 75, 0.08), transparent 55%),
+    linear-gradient(180deg, #18150f 0%, var(--ink) 40%, #0d0b08 100%);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+button, a { font: inherit; color: inherit; }
+
+.skip {
+  position: absolute;
+  left: -999px;
+  top: 0;
+}
+
+.skip:focus {
+  left: 12px;
+  top: 12px;
+  z-index: 20;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 8px 12px;
+}
