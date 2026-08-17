@@ -104,6 +104,66 @@ describe('projectCampaignEvents replay lifecycle', () => {
     expect(projection).not.toHaveProperty('trials')
   })
 
+  it('restores generator_completed after evaluation_failed so retry evaluate is legal', () => {
+    const events = [
+      { event_id: 'bound', type: 'generator_bound', identity, binding_digest: digest },
+      { event_id: 'done', type: 'generator_completed', identity, binding_digest: digest },
+      { event_id: 'evaluate', type: 'evaluation_started', identity },
+      { event_id: 'failed', type: 'evaluation_failed', identity, reason: 'EXACT_ATTEMPT: missing receipt' },
+    ]
+    expect(projectCampaignEvents(events).attempts['BCVE-6124/unified/1/1']).toMatchObject({
+      stage: 'generator_completed',
+      binding_digest: digest,
+      generator: true,
+    })
+    expect(projectCampaignEvents([
+      ...events,
+      { event_id: 'reevaluate', type: 'evaluation_started', identity },
+    ]).attempts['BCVE-6124/unified/1/1'].stage).toBe('evaluating')
+  })
+
+  it('restores generator_completed after exact_completed so full evaluate can resume', () => {
+    const exact = 'c'.repeat(64)
+    const events = [
+      { event_id: 'bound', type: 'generator_bound', identity, binding_digest: digest },
+      { event_id: 'done', type: 'generator_completed', identity, binding_digest: digest },
+      { event_id: 'evaluate', type: 'evaluation_started', identity },
+      { event_id: 'exact', type: 'exact_completed', identity, exact_digest: exact },
+    ]
+    expect(projectCampaignEvents(events).attempts['BCVE-6124/unified/1/1']).toMatchObject({
+      stage: 'generator_completed',
+      binding_digest: digest,
+      exact_digest: exact,
+      generator: true,
+    })
+  })
+
+  it('restores generator_completed after evaluation_paused so resume evaluate is legal', () => {
+    const exact = 'c'.repeat(64)
+    const events = [
+      { event_id: 'bound', type: 'generator_bound', identity, binding_digest: digest },
+      { event_id: 'done', type: 'generator_completed', identity, binding_digest: digest },
+      { event_id: 'evaluate', type: 'evaluation_started', identity },
+      { event_id: 'issued', type: 'exact_issued', identity, exact_digest: exact },
+      { event_id: 'paused', type: 'evaluation_paused', identity },
+    ]
+    const paused = projectCampaignEvents(events).attempts['BCVE-6124/unified/1/1']
+    expect(paused).toMatchObject({
+      stage: 'generator_completed',
+      binding_digest: digest,
+      exact_digest: exact,
+    })
+    expect(paused.stage).not.toBe('qpo_completed')
+    expect(projectCampaignEvents([
+      ...events,
+      { event_id: 'reevaluate', type: 'evaluation_started', identity },
+    ]).attempts['BCVE-6124/unified/1/1']).toMatchObject({
+      stage: 'evaluating',
+      binding_digest: digest,
+      exact_digest: exact,
+    })
+  })
+
   it('does not treat generator_bound as qpo_bound', () => {
     const bound = { event_id: 'bound', type: 'generator_bound', identity, binding_digest: digest }
     const qpo = { event_id: 'qpo', type: 'qpo_completed', identity, binding_digest: digest }
