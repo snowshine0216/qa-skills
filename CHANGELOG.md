@@ -1,3 +1,18 @@
+## [0.17.1.0] - 2026-08-17
+
+### Added
+
+- **Customer Defect Analysis skill.** Human-only loop for one customer Jira ticket: ticket-env repro, in-house check, classify regression/owner, then attach screenshots and a Jira wiki `!file|thumbnail!` comment.
+- **`init` / `publish` CLI.** `bash skills/customer-defect-analysis/scripts/run.sh init <KEY>` lays out `output/customer-defect-analysis/<KEY>/`. `publish` uploads via API v3 then comments via API v2.
+
+### Changed
+
+- **`.agents` skill allowlist** includes `customer-defect-analysis` and the already-linked `customer-defect-triage`.
+
+### Docs
+
+- Root README documents the skill, slash command, CLI matrix row, and the separate output root from customer-defect-triage.
+
 ## [0.17.0.0] - 2026-08-17
 
 ### Removed
