@@ -35,15 +35,16 @@ const digestJson = value => createHash('sha256').update(`${JSON.stringify(value,
 const headline = attempts => attempts.find(attempt => attempt.score_eligible && attempt.canonical_status === 'canonical') ?? attempts[0] ?? { exact: {}, reconciliation: {}, semantic_archives: [] }
 const scoreDenominator = attempts => attempts.flatMap(attempt => eligibleRows(attempt, 'recall')).length
 
-export const buildCampaignReport = ({ exact = {}, reconciliation = {}, semantic_archives = [], attempts, scope = {}, repetition = {} } = {}) => {
+export const buildCampaignReport = ({ exact = {}, reconciliation = {}, semantic_archives = [], attempts, scope = {}, repetition = {}, official, officialMarkdown } = {}) => {
   const aggregate = classifyAttempts(Array.isArray(attempts) ? attempts : [{ identity: exact.identity, exact, reconciliation, semantic_snapshots: semantic_archives }])
   const selected = headline(aggregate)
   const metrics = aggregateMetrics(aggregate)
-  const json = Object.freeze({ schema_version: 1, scope, repetition, attempts: aggregate.map(reportAttempt), metrics })
+  const json = Object.freeze({ schema_version: 1, scope, repetition, attempts: aggregate.map(reportAttempt), metrics, ...(official ? { official } : {}) })
   const digest = digestJson(json)
   const markdown = [
     '# Plan-quality campaign report', '',
-    '## Metrics', '', '| Metric | Value |', '|---|---:|', ...metricRows(metrics), '',
+    ...(officialMarkdown ? [String(officialMarkdown).trimEnd(), ''] : []),
+    official ? '## Metrics (diagnostic, not official)' : '## Metrics', '', '| Metric | Value |', '|---|---:|', ...metricRows(metrics), '',
     '## Exact evidence', '', '| Check | Status | Artifacts |', '|---|---|---|', ...exactRows(selected.exact), '',
     '## Semantic evidence', '', '| Row | Reconciliation | Judge artifacts |', '|---|---|---|', ...semanticRows(selected.reconciliation?.rows ?? []), '',
     '## Semantic archives', '', ...(selected.semantic_archives ?? []).map(archive => `- ${archive.judge ?? 'judge'}: ${link({ path: archive.destination })}`), '',

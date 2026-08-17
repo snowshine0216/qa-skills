@@ -7,6 +7,8 @@ import { expectedSemanticGroups, validateSemanticGroupRows } from './semanticCon
 import { classifyAttempts } from './attemptEligibility.mjs'
 import { parseJournal } from './journalRecord.mjs'
 import { projectCampaignEvents } from './campaignProjection.mjs'
+import { loadReplayBars, readCanonicalCostReports, readOptionalCampaignProjection } from './replayBars.mjs'
+import { buildOfficialCases, parseCostRecord, renderOfficialMarkdown } from './replayReport.mjs'
 
 const SHA = /^[0-9a-f]{64}$/
 const hashFile = async path => createHash('sha256').update(await readFile(path)).digest('hex')
@@ -127,14 +129,18 @@ export const repetitionStatus = ({ attempts, config, case_id }) => {
 
 const atomicWrite = async (path, bytes) => { const temporary = `${path}.${process.pid}.${Date.now()}.tmp`; await writeFile(temporary, bytes); await rename(temporary, path) }
 
-export const createReportRepository = ({ outputRoot, config }) => {
+export const createReportRepository = ({ outputRoot, config, campaignsRoot, readBars } = {}) => {
   const report = async ({ campaign, case_id }) => {
+    const bars = await loadReplayBars({ config, campaignsRoot, readBars })
     const attempts = classifyAttempts(await discoverIssuedAttempts({ outputRoot, campaign, case_id, cases: config.cases, lanes: config.lanes, laneTrialCount: config.laneTrialCount, canaries: config.canaries }))
-    if (!attempts.length) throw new Error('CAMPAIGN_REPORT: no reportable evaluation receipts in requested scope')
+    if (!attempts.length && !bars) throw new Error('CAMPAIGN_REPORT: no reportable evaluation receipts in requested scope')
+    const projection = bars ? await readOptionalCampaignProjection(outputRoot, readEventProjection) : null
     const repetition = repetitionStatus({ attempts, config, case_id })
     const first = attempts[0]
-    const archiveCoordinates = first.semantic_snapshots.map(snapshot => ({ destination: snapshot.receipt.destination, judge: snapshot.receipt.judge, run: snapshot.receipt.run, role: snapshot.receipt.role, identity: snapshot.receipt.identity, digest: snapshot.directoryDigest, results: snapshot.results }))
-    const built = buildCampaignReport({ exact: first.exact, reconciliation: first.reconciliation, semantic_archives: archiveCoordinates, attempts, scope: { campaign, case_id: case_id ?? null }, repetition })
+    const archiveCoordinates = (first?.semantic_snapshots ?? []).map(snapshot => ({ destination: snapshot.receipt.destination, judge: snapshot.receipt.judge, run: snapshot.receipt.run, role: snapshot.receipt.role, identity: snapshot.receipt.identity, digest: snapshot.directoryDigest, results: snapshot.results }))
+    const costRecords = bars ? await readCanonicalCostReports({ outputRoot, attempts, parseCostRecord }) : []
+    const official = bars ? buildOfficialCases({ config, attempts, projection, bars, costRecords, case_id }) : undefined
+    const built = buildCampaignReport({ exact: first?.exact ?? {}, reconciliation: first?.reconciliation ?? {}, semantic_archives: archiveCoordinates, attempts, scope: { campaign, case_id: case_id ?? null }, repetition, official, officialMarkdown: official ? renderOfficialMarkdown(official) : undefined })
     const root = case_id ? join(outputRoot, 'reports', case_id) : join(outputRoot, 'reports')
     await import('node:fs/promises').then(fs => fs.mkdir(root, { recursive: true }))
     const path = join(root, 'preliminary.md'); const jsonPath = join(root, 'preliminary.json'); const digestPath = join(root, 'preliminary.sha256')
