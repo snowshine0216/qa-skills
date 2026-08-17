@@ -626,4 +626,13 @@ describe('page assignment and journal state', () => {
     expect(cell).toContain('Unassigned')
     expect(cell).not.toMatch(/Ada|Bo|yaolli/)
   })
+
+  it('uses IBM Plex Sans display tokens without condensed Avenir', () => {
+    const theme = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), '../../../static/theme.css'),
+      'utf8',
+    )
+    expect(theme).toContain('--display: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;')
+    expect(theme).not.toContain('Avenir Next Condensed')
+  })
 })

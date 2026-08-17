@@ -3,7 +3,10 @@ import { renderJournal } from './render-journal.mjs'
 import { renderLive } from './render-live.mjs'
 import { renderShell } from './render-shell.mjs'
 import { renderSummary } from './render-summary.mjs'
-import { assignPayload, closeAssignChrome, openAssignDialog, syncAssignSubmit } from './assign-actions.mjs'
+import {
+  assignPayload, closeAssignChrome, guardAssignCancel, isAssignDialogBusy, openAssignDialog,
+  runAssignWhileBusy, syncAssignSubmit,
+} from './assign-actions.mjs'
 import {
   assignControls, layoutOf, mutationAnnouncement, parseView, readOperator, resolveOperator,
   successAnnouncement, toSearch, writeOperator,
@@ -29,9 +32,11 @@ const announce = (message) => {
   if (node) node.textContent = message
 }
 
+const busyAssignDialog = () => isAssignDialogBusy(document.getElementById('assign-dialog'))
+
 const paintMain = () => {
   const main = document.getElementById('main')
-  if (!main) return
+  if (!main || busyAssignDialog()) return
   if (state.query.view === 'summary') {
     main.innerHTML = renderSummary(state.summary, {
       dates: state.summaryDates, date: state.query.date,
@@ -51,6 +56,7 @@ const paintMain = () => {
 }
 
 const paint = () => {
+  if (busyAssignDialog()) return
   app.innerHTML = renderShell({
     view: state.query.view,
     operators: state.operators.operators,
@@ -62,6 +68,7 @@ const paint = () => {
 }
 
 const load = async () => {
+  if (busyAssignDialog()) return
   const operators = await loadOperators()
   state.operators = operators.body ?? { operators: [] }
   state.operator = resolveOperator(readOperator(), state.operators)
@@ -101,6 +108,7 @@ const openAssign = (issueKey) => {
 
 const submitAssign = async (issueKey) => {
   const dialog = document.getElementById('assign-dialog')
+  if (isAssignDialogBusy(dialog)) return
   const row = state.triage.rows.find((item) => item.issueKey === issueKey)
   const draft = state.drafts[issueKey] ?? {}
   const controls = assignControls({
@@ -109,8 +117,17 @@ const submitAssign = async (issueKey) => {
   if (!row || controls.disabled) return
   const body = assignPayload({ dialog, row, directory: state.operators })
   if (!body) return
+  let result
+  try {
+    result = await runAssignWhileBusy(dialog, () => assignIssue(issueKey, body))
+  } catch {
+    dialog?.close()
+    const failed = mutationAnnouncement(500, issueKey)
+    setDraft(issueKey, { error: failed.message })
+    announce(failed.message)
+    return
+  }
   dialog?.close()
-  const result = await assignIssue(issueKey, body)
   const outcome = mutationAnnouncement(result.response.status, issueKey)
   if (!outcome.reload) {
     setDraft(issueKey, {
@@ -197,4 +214,5 @@ app.addEventListener('click', onClick)
 app.addEventListener('change', onChange)
 app.addEventListener('input', onChange)
 app.addEventListener('submit', onSubmit)
+app.addEventListener('cancel', guardAssignCancel, true)
 await load()

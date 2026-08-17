@@ -1,6 +1,10 @@
 import { assignBody, assignControls, canSubmitAssign, defaultAssignTarget } from './state.mjs'
 
+const BUSY_FIELDS = ['assign-actor', 'assign-target', 'assign-reason', 'assign-note']
+
 export const fieldOf = (dialog, name) => dialog?.querySelector(`[data-field="${name}"]`)
+
+export const isAssignDialogBusy = (dialog) => dialog?.dataset.busy === 'true'
 
 export const actorFromDirectory = (accountId, directory) => {
   const match = (directory?.operators ?? []).find((item) => item.accountId === accountId)
@@ -12,9 +16,49 @@ export const actorFromDirectory = (accountId, directory) => {
   }
 }
 
+const setAssignControlsDisabled = (dialog, disabled) => {
+  for (const name of BUSY_FIELDS) {
+    const node = fieldOf(dialog, name)
+    if (node) node.disabled = disabled
+  }
+  const close = dialog.querySelector('[data-action="close-assign"]')
+  if (close) close.disabled = disabled
+}
+
+export const setAssignDialogBusy = (dialog, busy) => {
+  if (!dialog) return
+  if (busy) dialog.dataset.busy = 'true'
+  else delete dialog.dataset.busy
+  dialog.setAttribute('aria-busy', busy ? 'true' : 'false')
+  setAssignControlsDisabled(dialog, busy)
+  const submit = dialog.querySelector('[data-action="submit-assign"]')
+  if (submit) submit.textContent = busy ? 'Commenting' : 'Assign & comment'
+  if (busy && submit) submit.disabled = true
+  if (!busy) syncAssignSubmit(dialog)
+}
+
+export const guardAssignCancel = (event) => {
+  if (!isAssignDialogBusy(event.target)) return false
+  event.preventDefault()
+  return true
+}
+
+export const runAssignWhileBusy = async (dialog, run) => {
+  setAssignDialogBusy(dialog, true)
+  try {
+    return await run()
+  } finally {
+    setAssignDialogBusy(dialog, false)
+  }
+}
+
 export const syncAssignSubmit = (dialog) => {
   const submit = dialog?.querySelector('[data-action="submit-assign"]')
   if (!submit) return
+  if (isAssignDialogBusy(dialog)) {
+    submit.disabled = true
+    return
+  }
   submit.disabled = !canSubmitAssign({
     actorId: fieldOf(dialog, 'assign-actor')?.value,
     selectedAccountId: fieldOf(dialog, 'assign-target')?.value,
@@ -52,11 +96,11 @@ export const openAssignDialog = ({ dialog, row, draft, operator, roster }) => {
 export const closeAssignChrome = (event) => {
   const dialog = event.target.closest('dialog')
   if (event.target === dialog) {
-    dialog.close()
+    if (!isAssignDialogBusy(dialog)) dialog.close()
     return true
   }
   if (event.target.closest('[data-action="close-latest-status"], [data-action="close-assign"]')) {
-    event.target.closest('dialog')?.close()
+    if (!isAssignDialogBusy(dialog)) event.target.closest('dialog')?.close()
     return true
   }
   return Boolean(event.target.closest('[data-action="submit-assign"]'))

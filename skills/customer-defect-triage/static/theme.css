@@ -9,7 +9,7 @@
   --cyan: #8ed9d5;
   --ok: #b5d67f;
   --shadow: rgba(0, 0, 0, 0.35);
-  --display: "Avenir Next Condensed", "DIN Alternate", "Helvetica Neue Condensed", "Arial Narrow", sans-serif;
+  --display: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", "SFMono-Regular", "Menlo", "Consolas", monospace;
 }
 
@@ -25,7 +25,7 @@ html, body {
   color: var(--ink);
   font-family: var(--display);
   font-size: 15px;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
 }
 
 body::before {
@@ -46,7 +46,7 @@ body::before {
 h1, h2, h3 {
   margin: 0;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 

@@ -1,13 +1,29 @@
 import { createTriageServer } from '../../lib/http/server.mjs'
 import { applyAssignment, liveSnapshot, pendingSnapshot } from './fixtures.mjs'
 
+const createAssignHold = () => {
+  let resolve = () => {}
+  const promise = new Promise((done) => { resolve = done })
+  return { promise, resolve }
+}
+
 export const startFixtureServer = async () => {
   let snapshot = liveSnapshot()
   let assignMode = 'complete'
+  let held = null
+  const releaseAssign = () => {
+    held?.resolve()
+    held = null
+  }
+  const holdAssign = () => {
+    if (!held) held = createAssignHold()
+  }
   const server = createTriageServer({
     readProjection: async () => snapshot,
     assignmentAdapter: {
       assign: async ({ issueKey, body }) => {
+        const pending = held
+        if (pending) await pending.promise
         if (assignMode === 'stale') {
           return { status: 409, body: { error: 'stale_revision', issueKey } }
         }
@@ -34,7 +50,10 @@ export const startFixtureServer = async () => {
   const { port } = server.address()
   return {
     url: `http://127.0.0.1:${port}`,
+    holdAssign,
+    releaseAssign,
     reset() {
+      releaseAssign()
       snapshot = liveSnapshot()
       assignMode = 'complete'
     },
