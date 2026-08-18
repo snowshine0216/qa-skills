@@ -188,8 +188,8 @@ describe('convertMarkdownToXmindmark', () => {
     it('drops a section intro paragraph that sits between an H2 and a bullet', () => {
       const md = '## Section\n\nIntro text describing the section.\n\n- item'
       const result = convertMarkdownToXmindmark(md)
-      // H2 emits blank + "- Section"; then blank, dropped orphan, blank, bullet
-      expect(result).toBe('\n- Section\n\n\n- item')
+      // H2 emits blank + "- Section"; then blank, dropped orphan, blank, nested bullet
+      expect(result).toBe('\n- Section\n\n\n    - item')
     })
 
     it('keeps blank lines (xmindmark ignores them between same-level topics)', () => {
@@ -243,6 +243,158 @@ describe('convertMarkdownToXmindmark', () => {
       const result = convertMarkdownToXmindmark('Already Central\nOrphan after central\n- bullet')
       // First non-blank is central (preserved); subsequent orphan dropped; bullet kept.
       expect(result).toBe('Already Central\n- bullet')
+    })
+  })
+
+  describe('headingNest — unindented bullets nest under H2/H3', () => {
+    it('nests an unindented dash bullet under an H2', () => {
+      const md = '## Pre-Requisites\n- report-no-description — purpose'
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe('\n- Pre-Requisites\n    - report-no-description — purpose')
+    })
+
+    it('nests unindented H3 steps under Common Setup', () => {
+      const md = [
+        '## Common Setup',
+        '### CS-1 Eligible Library editor',
+        '- Sign in as editor-eligible.',
+        '- Keep Authoring closed.',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe([
+        '',
+        '- Common Setup',
+        '    - CS-1 Eligible Library editor',
+        '        - Sign in as editor-eligible.',
+        '        - Keep Authoring closed.',
+      ].join('\n'))
+    })
+
+    it('nests an already-indented H3 first bullet as a child, not a skip-level grandchild', () => {
+      const md = [
+        '## Common Setup',
+        '### CS-1',
+        '    - Sign in as editor-eligible.',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe([
+        '',
+        '- Common Setup',
+        '    - CS-1',
+        '        - Sign in as editor-eligible.',
+      ].join('\n'))
+    })
+
+    it('keeps relative indent after an unindented H3 first bullet (mixed BCED dialect)', () => {
+      const md = [
+        '## Common Setup',
+        '### CS-1 Eligible Library editor',
+        '- Sign in as editor-eligible.',
+        '    - Keep Authoring closed.',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe([
+        '',
+        '- Common Setup',
+        '    - CS-1 Eligible Library editor',
+        '        - Sign in as editor-eligible.',
+        '            - Keep Authoring closed.',
+      ].join('\n'))
+    })
+
+    it('keeps relative indent after an already-indented H3 first bullet (trial-2 nested)', () => {
+      const md = [
+        '## Common Setup',
+        '### CS-1',
+        '    - Sign in as USR_ReportAuthor26.',
+        '        - Open RPT_ObjectBrowserMixed26.',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe([
+        '',
+        '- Common Setup',
+        '    - CS-1',
+        '        - Sign in as USR_ReportAuthor26.',
+        '            - Open RPT_ObjectBrowserMixed26.',
+      ].join('\n'))
+    })
+
+    it('keeps a canonical top-layer bullet at root after Common Setup', () => {
+      const md = [
+        '## Common Setup',
+        '### CS-1 Eligible Library editor',
+        '- Sign in as editor-eligible.',
+        '- EndToEnd',
+        '    - Library Home item-info',
+        '        * <P0> Save a description',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe([
+        '',
+        '- Common Setup',
+        '    - CS-1 Eligible Library editor',
+        '        - Sign in as editor-eligible.',
+        '- EndToEnd',
+        '    - Library Home item-info',
+        '        - <P0> Save a description',
+      ].join('\n'))
+    })
+
+    it('leaves a Coverage Draft top-layer tree at root so the empty H2 is omitted', () => {
+      const md = [
+        '## Coverage Draft',
+        '- EndToEnd',
+        '    - Library Home item-info',
+        '        * <P0> Save a description',
+        '            - From CS-2, save',
+        '                - The description appears',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe([
+        '- EndToEnd',
+        '    - Library Home item-info',
+        '        - <P0> Save a description',
+        '            - From CS-2, save',
+        '                - The description appears',
+      ].join('\n'))
+    })
+
+    it('does not omit a childless H3 that has a later sibling H3', () => {
+      const md = [
+        '## Common Setup',
+        '### CS-1 Eligible Library editor',
+        '### CS-2 Library Home item-info',
+        '- Start from CS-1.',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe([
+        '',
+        '- Common Setup',
+        '    - CS-1 Eligible Library editor',
+        '    - CS-2 Library Home item-info',
+        '        - Start from CS-1.',
+      ].join('\n'))
+    })
+
+    it('omits table-only H2 roots and keeps a following H2 that has children', () => {
+      const md = [
+        '# Title',
+        '## Coverage Lens Dispositions',
+        '| a | b |',
+        '| --- | --- |',
+        '| 1 | 2 |',
+        '## Source Traceability Audit',
+        '| c | d |',
+        '## Coverage Draft',
+        '- EndToEnd',
+        '    - child',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toBe([
+        'Title',
+        '- EndToEnd',
+        '    - child',
+      ].join('\n'))
     })
   })
 
