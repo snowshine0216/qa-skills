@@ -10,8 +10,10 @@ import {
   resolvePhasePrerequisiteFiles,
 } from '../../lib/promptDrafting/phasePaths.mjs'
 import { buildReviewRefactorAgent } from '../../lib/reviewLoop/refactorAgentBuilder.mjs'
+import { validPlan } from '../../../benchmarks/dynamic-template-v5/test/fixtures.mjs'
 
 const FEATURE_ID = 'SIMP-5B'
+const V5_PHASE45_DRAFT = validPlan('v5-aliased-test-sha').replaceAll('BCIN-8194', FEATURE_ID)
 let runDir
 afterEach(() => {
   if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
@@ -34,13 +36,14 @@ describe('simplified phase5b prompt inputs', () => {
     }
     makeRunDir(task)
     const draft45 = join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md')
-    writeFileSync(draft45, '# phase 4.5 v5 draft\n')
+    writeFileSync(draft45, V5_PHASE45_DRAFT)
 
     await expect(assertPhasePrerequisites('phase5b', FEATURE_ID, runDir)).resolves.toBeUndefined()
 
     const review = await buildSinglePhaseReviewAgent('phase5b', FEATURE_ID, runDir, task)
     expect(review.inputDraftPath).toBe(draft45)
     expect(review.prompt).toContain(draft45)
+    expect(review.prompt).toContain('Coverage Lens Dispositions')
     expect(review.prompt).not.toContain('foundational_readiness_')
     expect(review.prompt).not.toContain(`review_notes_${FEATURE_ID}`)
     expect(review.prompt).not.toContain(`review_delta_${FEATURE_ID}`)

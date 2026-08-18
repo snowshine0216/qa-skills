@@ -28,9 +28,9 @@ Parked programs (do not copy items here):
 
 The replacement plan itself is done. These three remain before `simplified` is trustworthy in a live shell.
 
-- [ ] **`run.sh` simplified-arm stamp read.** The post-2.5 reader is `node -e` + `2>/dev/null || true`. Add a subprocess test that `generator: simplified` actually enters the v5 arm.
-- [ ] **4.5 / 5b / 7 consume a real v5-aliased draft.** Current consume tests use Current QPO-shaped bodies.
-- [ ] **Clear `FQPO_GENERATOR_CLI` when the CLI omits `--generator`.** A leftover export in the same shell can one-shot-stamp a later key.
+- [x] **`run.sh` simplified-arm stamp read.** Subprocess `runShSimplifiedArm.test.mjs` proves `generator: simplified` dispatches `phase_v5_analyze` (not phase3). Reader is `printTaskGeneratorStamp.mjs` (`readGeneratorStamp`); a failed read no longer swallows into comprehensive.
+- [x] **4.5 / 5b / 7 consume a real v5-aliased draft.** Consume fixtures are `validPlan('v5-aliased-test-sha')` at the 4b alias / 4.5 / 5b paths, not Current QPO-shaped bodies.
+- [x] **Clear `FQPO_GENERATOR_CLI` when the CLI omits `--generator`.** `run.sh` unsets the leftover CLI marker at process start; unstamped in-flight omit refuses instead of one-shot-stamping.
 
 ## Stage 4 — Small current-path bugs
 

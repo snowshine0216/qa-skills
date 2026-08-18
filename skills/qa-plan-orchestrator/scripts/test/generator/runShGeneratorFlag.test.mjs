@@ -9,6 +9,13 @@ import { repoRoot } from '../../../../../test-support/testRoots.mjs'
 const REPO_ROOT = repoRoot()
 const RUN_SH = join(REPO_ROOT, 'skills', 'qa-plan-orchestrator', 'scripts', 'run.sh')
 const dirs = []
+const FINALIZED_PLAN = [
+  'Plan',
+  '- Cat',
+  '    - Sub',
+  '        - <P1> Existing scenario A',
+  '            - step one',
+].join('\n')
 
 afterEach(() => {
   while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true })
@@ -23,6 +30,34 @@ function runSh(args, env = {}) {
   })
 }
 
+function tempRunDir(prefix) {
+  const runDir = mkdtempSync(join(tmpdir(), prefix))
+  dirs.push(runDir)
+  return runDir
+}
+
+function writeJson(runDir, name, value) {
+  writeFileSync(join(runDir, name), `${JSON.stringify(value, null, 2)}\n`)
+}
+
+function leftoverCliEnv(runDir) {
+  return {
+    FQPO_RUN_DIR: runDir,
+    FQPO_GENERATOR_CLI: '1',
+    FQPO_GENERATOR: 'comprehensive',
+  }
+}
+
+function expectUnstampedRefuse(result, runDir, beforeTask, beforeRun) {
+  const combined = `${result.stdout}${result.stderr}`
+  expect(result.status, combined).toBe(1)
+  expect(combined).toMatch(/--generator comprehensive/)
+  expect(readFileSync(join(runDir, 'task.json'), 'utf8')).toBe(beforeTask)
+  expect(readFileSync(join(runDir, 'run.json'), 'utf8')).toBe(beforeRun)
+  expect(JSON.parse(beforeTask).generator).toBeUndefined()
+  expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).generator).toBeUndefined()
+}
+
 describe('run.sh --generator', () => {
   it('pipeline missing value is a usage error, not an unknown option', { timeout: 70_000 }, () => {
     const result = runSh(['BCIN-1', '--generator'])
@@ -32,20 +67,13 @@ describe('run.sh --generator', () => {
   })
 
   it('refine accepts --generator comprehensive and one-shot stamps an unstamped final', { timeout: 70_000 }, () => {
-    const runDir = mkdtempSync(join(tmpdir(), 'fqpo-refine-generator-'))
-    dirs.push(runDir)
-    writeFileSync(join(runDir, 'qa_plan_final.md'), [
-      'Plan',
-      '- Cat',
-      '    - Sub',
-      '        - <P1> Existing scenario A',
-      '            - step one',
-    ].join('\n'))
-    writeFileSync(join(runDir, 'task.json'), `${JSON.stringify({
+    const runDir = tempRunDir('fqpo-refine-generator-')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), FINALIZED_PLAN)
+    writeJson(runDir, 'task.json', {
       feature_id: 'BCIN-REFINE-GEN',
       current_phase: 'phase_7_finalization',
-    }, null, 2)}\n`)
-    writeFileSync(join(runDir, 'run.json'), `${JSON.stringify({ run_key: 'refine-gen' }, null, 2)}\n`)
+    })
+    writeJson(runDir, 'run.json', { run_key: 'refine-gen' })
 
     const result = runSh(
       ['--refine', 'BCIN-REFINE-GEN', '--generator', 'comprehensive'],
@@ -57,5 +85,36 @@ describe('run.sh --generator', () => {
     expect(task.generator).toBe('comprehensive')
     expect(run.generator).toBe('comprehensive')
     expect(result.status, `${result.stdout}\n${result.stderr}`).not.toBe(0)
+  })
+})
+
+describe('run.sh leftover FQPO_GENERATOR_CLI', () => {
+  it('pipeline omit does not one-shot-stamp unstamped in-flight via leftover CLI', { timeout: 70_000 }, () => {
+    const runDir = tempRunDir('fqpo-leftover-cli-')
+    writeJson(runDir, 'task.json', {
+      feature_id: 'BCIN-LEFTOVER',
+      current_phase: 'phase_7_finalization',
+    })
+    writeJson(runDir, 'run.json', { run_key: 'leftover' })
+    const beforeTask = readFileSync(join(runDir, 'task.json'), 'utf8')
+    const beforeRun = readFileSync(join(runDir, 'run.json'), 'utf8')
+
+    const result = runSh(['BCIN-LEFTOVER'], leftoverCliEnv(runDir))
+    expectUnstampedRefuse(result, runDir, beforeTask, beforeRun)
+  })
+
+  it('refine omit does not one-shot-stamp unstamped final via leftover CLI', { timeout: 70_000 }, () => {
+    const runDir = tempRunDir('fqpo-refine-leftover-cli-')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), FINALIZED_PLAN)
+    writeJson(runDir, 'task.json', {
+      feature_id: 'BCIN-REFINE-LEFTOVER',
+      current_phase: 'phase_7_finalization',
+    })
+    writeJson(runDir, 'run.json', { run_key: 'refine-leftover' })
+    const beforeTask = readFileSync(join(runDir, 'task.json'), 'utf8')
+    const beforeRun = readFileSync(join(runDir, 'run.json'), 'utf8')
+
+    const result = runSh(['--refine', 'BCIN-REFINE-LEFTOVER'], leftoverCliEnv(runDir))
+    expectUnstampedRefuse(result, runDir, beforeTask, beforeRun)
   })
 })
