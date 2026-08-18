@@ -10,20 +10,19 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-18-qpo-v5-product-replace.md`
-- Just closed: **Stage 4 — 5b, sidecar, and Phase 7 consume** (PR https://github.com/xuyin_mstr/qa-skills/pull/744, squashed into `wayfinder/qpo-v5-product-replace` as `b1757280`)
-- Next: **Stage 5 — Frozen-evidence, dashboard, operator loop docs**
-  - Milestone: `--frozen-evidence-manifest` honors the `generator` stamp (default still `simplified`; not refused); dashboard reserved rows and wall time follow the stamp including v5 generate stages; SKILL.md operator loop still documents `run.sh` / `--resume` / `SPAWN_MANIFEST:` and does not document recorded `next` / `complete` / `verify`; golden-backtest-v1 still requires a real Current QPO `qpo-binding.json`.
-- Remaining after that: none in this plan. Do not PR the integration branch to `m2021` until the operator asks.
+- Just closed: **Stage 5 — Frozen-evidence, dashboard, operator loop docs** (PR https://github.com/xuyin_mstr/qa-skills/pull/745, squashed into `wayfinder/qpo-v5-product-replace` as `9716db31`)
+- Next: none in this plan. Do not PR the integration branch to `m2021` until the operator asks.
+- Remaining after that: none
 - Integration branch: `wayfinder/qpo-v5-product-replace` (worktree kept at `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 
 ## Branch + PR
 
-- Integration: `wayfinder/qpo-v5-product-replace` @ `b1757280`
+- Integration: `wayfinder/qpo-v5-product-replace` @ `9716db31`
 - Stage 1 PR: https://github.com/xuyin_mstr/qa-skills/pull/740 (MERGED, squash `2ea315df`)
 - Stage 2 PR: https://github.com/xuyin_mstr/qa-skills/pull/741 (MERGED, squash `c5288a2c`)
 - Stage 3 PR: https://github.com/xuyin_mstr/qa-skills/pull/743 (MERGED, squash `a420bf2a`)
 - Stage 4 PR: https://github.com/xuyin_mstr/qa-skills/pull/744 (MERGED, squash `b1757280`)
-- Stage 5 branch: create `wayfinder/qpo-v5-product-replace-s5` from this integration tip
+- Stage 5 PR: https://github.com/xuyin_mstr/qa-skills/pull/745 (MERGED, squash `9716db31`)
 - Do not implement on `wayfinder/qpo-v5-frozen-replay`.
 
 ## Environment & ports
@@ -63,10 +62,15 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
   - A1: `npx vitest run` generator-aware 5b / `executionContractEmission` / Phase 7 promotion tests — 10 files, 109 passed, exit 0; simplified 5b does not require 5a cert or ledger; simplified emit is null; comprehensive emit unchanged; Phase 7 promotes a 5b or 4.5 draft to a headered final
   - E1 confirmed: `docs/superpowers/plans/evidence/qpo-v5-product-replace/s4-final-header.md`
   - Pre-push core suites: 2610 passed, exit 0
+- [x] Stage 5 — Frozen-evidence, dashboard, operator loop docs
+  - Merge: `9716db31` (PR #745)
+  - A1: `npx vitest run` frozenGeneratorStamp + phaseAdapters + skillRegistry + qpoReservedPipeline + runReportCli + cliOptionParity + qpoInvocation + exactAttemptReader — 8 files, 146 passed, exit 0; frozen bind does not force `comprehensive`; simplified reserved set excludes 3/4a/4c/4b/5a/6 and includes v5 stages; no recorded `next`/`complete`/`verify` in Orchestrator Loop
+  - E1 confirmed: `docs/superpowers/plans/evidence/qpo-v5-product-replace/s5-operator-loop.md` (HTTP dashboard page not screenshotted; operator accepted legend source + fixture reserved rows)
+  - Pre-push core suites: 2618 passed, exit 0
 
 ## Remaining (ordered)
 
-1. Stage 5 — frozen-evidence + dashboard reserved set (`TRACE_PIPELINE` is still the comprehensive 14; switch completeness to `tracePipelineFor(stamp)`) + operator-loop docs on `wayfinder/qpo-v5-product-replace-s5`. Parent stays orchestrator: spawn an `implementer`. TDD is mandatory.
+1. Do not PR `wayfinder/qpo-v5-product-replace` to `m2021` until the operator asks.
 2. Post-ship matcher/draft retune is a later effort.
 
 ## Deviations
@@ -74,8 +78,7 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 - Ticket 19 on the replay map said replacement-boundary graduates only on go / go-with-caveat. Operator overrode the scored no-go. Replay bars unchanged.
 - Pre-push refused the first s1 push because `runShGeneratorFlag` used `BASH_TIMEOUT_MS` (60s) against the 35s default vitest budget. Those two `it` budgets are 70s.
 - Stage 2: default `isPhasePast` uses `PHASE_ORDER_UNION` (v5 between 2.5 and 3) so a `--resume` after 4.5 skips v5 generate. Required by the plan; do not revert.
-- Stage 2: the `TRACE_PIPELINE` export stays the comprehensive 14 so the production dashboard default does not silently grow. Generator-aware reserved set is `tracePipelineFor(stamp)`. Stage 5 must switch dashboard completeness to that helper.
-- Stage 2 files-touched listed dashboard skill registry / completeness if they hardcode 14; those files were not changed here. Deferred to Stage 5 as the plan already allows.
+- Stage 2: the `TRACE_PIPELINE` export stays the comprehensive 14 so the production dashboard default does not silently grow. Generator-aware reserved set is `tracePipelineFor(stamp)`. Stage 5 switched dashboard completeness to that helper via `pipelineForRun`.
 - Stage 3: `run.sh` gates v5-review / v5-refactor like 4c (`nextV5Action.mjs`). `phaseOrderContract` now allows those two nested conditionals on the simplified arm. Do not swallow that CLI (`2>/dev/null || true` skips a needed review).
 - Stage 3: recorded `dispatchNext` still writes `analyze.manifest.json` / `draft.manifest.json` beside the production `.orch-*` envelopes. Operator-facing `SPAWN_MANIFEST:` is the `.orch-*` `requests[]` file.
 - Stage 3: `prepareExperiment({ existingRunDir })` merges recorded `experiment` metadata into production `run.json` (budget/SHA for `dispatchNext`) without replacing production fields. Do not treat that as a `task.json` / `run.json` replace.
@@ -83,6 +86,10 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 - Stage 4: `executionContractEmission.mjs` was already 200 lines. Parity helpers moved to `executionContractParity.mjs`; stamp skip helpers to `simplifiedSkip.mjs` / `phase5FoundationGate.mjs`; 5b prompt wiring to `phase5bReviewContext.mjs`.
 - Stage 4: refine twin passes `task: state.task` into `prepareExecutionContract`. When `task` is omitted the I/O edge still reads `task.json`. Missing/unknown stamp still does not infer `simplified`.
 - Stage 4 spawn/postValidate still resolve a phase5a draft path then skip the foundation gate on `simplified`. That is leftover 5a coupling, not a fake cert.
+- Stage 5: frozen bind was not rewritten. Composition of `bindFrozenEvidence` + `applyGeneratorStamp` proved bind leaves `current_phase` null and writes no `generator`; default after bind is still `simplified`.
+- Stage 5: `SKILL.md` Orchestrator Loop was not rewritten. `cliOptionParity` now slices that section and forbids recorded `` `next` `` / `` `complete` `` / `` `verify` `` and `run.mjs`.
+- Stage 5: `buildQpoCommand` now passes `--generator comprehensive` so golden-backtest-v1 stays Current QPO after a fresh frozen bind. Evaluate still fail-closes without a real `qpo-binding.json`. Campaign frozen-inputs otherwise untouched.
+- Stage 5: `runReportCli` writes the same stamp-aware reserved set as dashboard `pipelineForRun`, so committed `run_report.json` and recompute agree. `productionQpoRuntime.mjs` still uses `TRACE_PIPELINE`.
 
 ## Awaiting human confirmation
 
@@ -103,7 +110,7 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 - Omitted recorded-harness args must still require six families and the BCIN default tree.
 - `nextV5Action.mjs` must fail the run on CLI error. Empty `V5_NEXT` skips review/refactor (correct only when next is `complete`).
 - Stage 4 (now live): generator-aware 5b previous draft is the Phase 4.5 draft; skip `assertPhase5FoundationReady` / 5a-named prompt inputs on `simplified`. Do **not** mint a fake 5a draft, fake foundation cert, or fake `coverage_ledger`. `prepareExecutionContract` returns null when `task.generator === 'simplified'`. Do not emit a stub sidecar.
-- Stage 5: switch dashboard completeness to `tracePipelineFor(stamp)`. Keep `TRACE_PIPELINE` as the comprehensive 14 only if the dashboard still imports it as a default — the reserved set on a `simplified` run must exclude 3/4a/4c/4b/5a/6 and include v5 stages. Operator loop must not document recorded `next` / `complete` / `verify`. Frozen bind must not force `comprehensive`. Golden-backtest-v1 still needs a real Current QPO `qpo-binding.json`.
+- Stage 5 (now live): dashboard completeness uses `tracePipelineFor(stamp)` via `pipelineForRun`. `TRACE_PIPELINE` stays the comprehensive 14 default. Simplified reserved set excludes 3/4a/4c/4b/5a/6 and includes v5 stages. Operator loop must not document recorded `next` / `complete` / `verify`. Frozen bind must not force `comprehensive`. Golden-backtest-v1 still needs a real Current QPO `qpo-binding.json` and must pass `--generator comprehensive`.
 - Durable output lives on the primary checkout `output/` tree.
 - Pre-push runs four core suites (~1 min). Spawn tests that import `BASH_TIMEOUT_MS` need a 70s `it` budget.
 - Origin fetch tracks only `main`. Push works; `gh pr create` needs `--head`. Do not `git config` a broader fetch.
@@ -111,5 +118,5 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 ## Next command to run
 
 ```
-git switch -c wayfinder/qpo-v5-product-replace-s5
+# Plan stages are closed. Do not PR wayfinder/qpo-v5-product-replace to m2021 until the operator asks.
 ```
