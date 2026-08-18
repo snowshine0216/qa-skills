@@ -6,7 +6,7 @@
 - [ ] **Assign eligibility on BCSA.** Only nwang's live `issueRestrictions` include `BCSA`; assigning lizhu (or any other QE) to a BCSA ticket fails `requireEligible`.
 - [ ] **Point launchd `QA_SKILLS_HOME` at a checkout that has this overlay.** The plist still uses the primary tree; the next :00/:30 tick can rebuild the five-project hour and replace `:4319`.
 
-## Copied-run path rebase follow-ups (v0.17.1.7)
+## Copied-run path rebase follow-ups (v0.17.1.8)
 
 - [ ] **Renamed copies whose folder name is not the recorded run id.** Rebase keys on `basename(runDir)`. A tree moved to `/tmp/inspect` whose traces still say `/runs/20260817T050707Z-24a6b8f8/` is a silent no-op.
 
