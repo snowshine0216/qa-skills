@@ -46,12 +46,13 @@ import { createServer } from 'node:http'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { join, resolve, sep } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 import { buildCrossRunIndex } from '../../lib/run-trace/crossRunIndex.mjs'
 import { collectIndexRows } from '../../lib/run-trace/indexIo.mjs'
 import { buildL0, buildFeatureTimeline, buildFeatureAggregate, buildRunDetail } from '../../lib/run-trace/dashboard/viewModel.mjs'
 import { buildRunReport } from '../../lib/run-trace/report.mjs'
 import { collectRunInputs, RUN_REPORT_FILENAME } from '../../lib/run-trace/reportIo.mjs'
+import { rebaseRunScopedTree } from '../../lib/run-trace/rebaseRunScopedPaths.mjs'
 import { isSafeSegment } from '../../lib/run-trace/layout.mjs'
 import { createDefaultRunSourceRegistry } from '../../lib/run-trace/runSources.mjs'
 import { buildAnnotation, annotationsByTarget, annotationTotals } from '../../lib/run-trace/annotations.mjs'
@@ -233,6 +234,10 @@ function reportFor({ mainRoot, skill, feature, runId }) {
       // say which happened rather than silently serving different numbers.
       return { ...computed(runDir, skill), source: 'recomputed_unparsable_report', provenance: null, run_dir: runDir, run_source: source }
     }
+    // A copied run_report.json still names the clone. Rebase in memory so
+    // provenance and disk-scan merge use the opened run dir; do not rewrite
+    // the file. collectRunInputs already rebases the recompute twin.
+    committed = rebaseRunScopedTree({ value: committed, runDir, runId: basename(runDir) })
     const { report: recomputed } = computed(runDir, skill)
     const provenance = reportProvenance({ committed, recomputed })
     return {
