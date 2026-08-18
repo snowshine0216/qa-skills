@@ -20,7 +20,7 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 ## Setup
 
 This skill reuses the Jenkins credentials already configured for the `android_ci` instance.
-No new environment variables are needed if you have already set up the `jenkins` or `ci-batch-report` skills.
+No new environment variables are needed if you have already set up the `jenkins` skill.
 
 Required variables in `.env` (see `.env.example`):
 ```

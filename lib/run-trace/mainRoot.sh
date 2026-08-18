@@ -41,7 +41,10 @@ elif [[ -z "${_dir}" ]]; then
 fi
 _QA_SKILLS_RUN_TRACE_DIR="$(CDPATH= cd "${_dir}" && pwd -P)"
 _QA_SKILLS_RESOLVE_MAIN_ROOT_CLI="${_QA_SKILLS_RUN_TRACE_DIR}/cli/resolveMainRoot.mjs"
+_QA_SKILLS_NODE_RUNTIME_SH="$(CDPATH= cd "${_QA_SKILLS_RUN_TRACE_DIR}/../bash" && pwd -P)/nodeRuntime.sh"
 unset _src _dir
+# shellcheck disable=SC1091
+source "${_QA_SKILLS_NODE_RUNTIME_SH}"
 
 qa_skills_is_managed_checkout() {
   case "$1" in
@@ -54,6 +57,7 @@ qa_skills_emit_repo_root() {
   local candidate="$1"
   local start="$2"
   if qa_skills_is_managed_checkout "${candidate}"; then
+    load_node_runtime || return $?
     node "${_QA_SKILLS_RESOLVE_MAIN_ROOT_CLI}" "${start}"
     return
   fi

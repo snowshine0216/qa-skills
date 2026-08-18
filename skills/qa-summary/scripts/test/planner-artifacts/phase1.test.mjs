@@ -400,4 +400,65 @@ describe('phase1', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it('treats a retried --post after feature_context_done as PHASE1_ALREADY_DONE without re-merging', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qa-summary-phase1-post-idempotent-'));
+    const featureKey = 'FEAT-8337';
+    const runDir = await makeRunDir(root, featureKey);
+    const cap = captureConsole();
+    const distinctiveBackground =
+      'DISTINCTIVE_MERGED_BACKGROUND_SEED_do_not_remerge_or_wipe';
+    const alreadyMergedSeed = {
+      backgroundText: distinctiveBackground,
+      problemText: 'Merged problem text from first --post.',
+      solutionText: 'Merged solution text from first --post.',
+      outOfScopeText: '',
+      outOfScopeLines: [],
+    };
+    try {
+      await writeFile(
+        join(runDir, 'task.json'),
+        `${JSON.stringify({
+          planner_run_root: 'output/qa-plan-orchestrator',
+          phase1_step: 'feature_context_done',
+        }, null, 2)}\n`,
+        'utf8'
+      );
+      await writeFile(join(runDir, 'run.json'), JSON.stringify({}, null, 2), 'utf8');
+      const seedPath = join(runDir, 'context', 'background_solution_seed.json');
+      const seedBytesBefore = `${JSON.stringify(alreadyMergedSeed, null, 2)}\n`;
+      await writeFile(seedPath, seedBytesBefore, 'utf8');
+      // If --post re-ran the merge, this design would overwrite backgroundText.
+      await writeFile(
+        join(runDir, 'context', 'feature_design.json'),
+        JSON.stringify({
+          backgroundText: 'WOULD_OVERWRITE_IF_REMERGED',
+          problemText: 'Would overwrite problem if remerged.',
+          solutionText: 'Would overwrite solution if remerged.',
+          source: 'confluence',
+        }),
+        'utf8'
+      );
+
+      const code = await runPhase1(featureKey, runDir, '--post');
+
+      expect(code).toBe(0);
+      const stdout = cap.logs.join('\n');
+      const stderr = cap.errors.join('\n');
+      expect(stdout).toContain('PHASE1_ALREADY_DONE');
+      expect(stdout).not.toContain('PHASE1_DONE');
+      expect(stderr).not.toContain('BLOCKED:');
+
+      const seedBytesAfter = await readFile(seedPath, 'utf8');
+      expect(seedBytesAfter).toBe(seedBytesBefore);
+      const seed = JSON.parse(seedBytesAfter);
+      expect(seed.backgroundText).toBe(distinctiveBackground);
+
+      const task = JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8'));
+      expect(task.phase1_step).toBe('feature_context_done');
+    } finally {
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
