@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--generator <simplified|comprehensive>] [--confirm-collapse <dimension:class>=<accept|reject>]...
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -87,6 +87,13 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          misses post-release STORIES and misfires on a feature whose
                          implementation genuinely is keyed to a defect. Prefer --as-of. Also OFF
                          by default.
+  --generator <simplified|comprehensive>
+                         Plan generator for this run. simplified (default) is Dynamic-template-v5;
+                         comprehensive is the Current QPO pipeline. A fresh run uses CLI if present,
+                         else FQPO_GENERATOR, else simplified, and stamps generator on task.json and
+                         run.json. --resume / --refine continue that stamp; omit is fine; a
+                         disagreeing CLI or env is refused. An unstamped in-flight or finalized run
+                         is refused until --generator comprehensive once.
   --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
   --force-wiki-compile   Recompile this feature's wiki article at phase 7 even when the existing
                          one already covers the collected raw content unchanged. Phase 7 skips
@@ -134,11 +141,15 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --defer-risk 
 
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux]
                                                        [--feature-type <decl>]
+                                                       [--generator <simplified|comprehensive>]
 
   --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
   --allow-provisional-ux Proceed past the refine UX-evidence gate when Figma is still unreachable (marker retained).
   --feature-type <decl>  Correct/supply this feature's decision before the refine resolves its spine
                          (same declaration grammar as the phase pipeline — see above).
+  --generator <simplified|comprehensive>
+                         Same stamp contract as the phase pipeline (see above). --refine continues
+                         the run's generator stamp and does not change a present one.
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
@@ -182,6 +193,16 @@ if [[ "${1:-}" == "--refine" ]]; then
       --feature-type)
         shift; export FQPO_FEATURE_TYPE="${1:-}"
         if [[ -z "${FQPO_FEATURE_TYPE}" ]]; then printf 'Error: --feature-type requires a value\n\n' >&2; usage >&2; exit 1; fi
+        ;;
+      --generator)
+        shift
+        if [[ -z "${1:-}" || "${1}" == --* ]]; then
+          printf 'Error: --generator requires a value (simplified or comprehensive)\n\n' >&2
+          usage >&2
+          exit 1
+        fi
+        export FQPO_GENERATOR="${1}"
+        export FQPO_GENERATOR_CLI=1
         ;;
       --*) printf 'Unknown option: %s\n\n' "${1}" >&2; usage >&2; exit 1 ;;
       *) if [[ -z "${REFINE_KEY}" ]]; then REFINE_KEY="${1}"; fi ;;
@@ -389,6 +410,16 @@ while [[ $# -gt 0 ]]; do
       shift; export FQPO_FEATURE_TYPE="${1:-}"
       if [[ -z "${FQPO_FEATURE_TYPE}" ]]; then printf 'Error: --feature-type requires a value\n\n' >&2; usage >&2; exit 1; fi
       ;;
+    --generator)
+      shift
+      if [[ -z "${1:-}" || "${1}" == --* ]]; then
+        printf 'Error: --generator requires a value (simplified or comprehensive)\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      export FQPO_GENERATOR="${1}"
+      export FQPO_GENERATOR_CLI=1
+      ;;
     --confirm-collapse)
       shift
       if [[ -z "${1:-}" ]]; then
@@ -546,6 +577,9 @@ elif [[ -n "${FROZEN_EVIDENCE_MANIFEST}" ]]; then
   node "${SCRIPT_DIR}/lib/frozenEvidence/phaseAdapters.mjs" \
     --bind "${ISSUE_KEY}" "${RUN_DIR}" "${FROZEN_EVIDENCE_MANIFEST}" "${AS_OF}"
 fi
+# Front-door stamp: Phase 0 is skipped on --resume, so this must run after
+# resolve + frozen bind. Do not export-wipe FQPO_GENERATOR when CLI is omitted.
+node "${SCRIPT_DIR}/lib/generator/applyGeneratorStamp.mjs" "${ISSUE_KEY}" "${RUN_DIR}"
 # Phase 0 needs flag names for provenance, but the external assignment source
 # path must not cross the ingestion boundary. Keep the flag name and remove its
 # following value from the downstream argv snapshot.

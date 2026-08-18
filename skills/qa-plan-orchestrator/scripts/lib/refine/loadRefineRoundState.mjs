@@ -16,12 +16,17 @@
 // ../../refine.runSmoke.test.mjs's UX-gate subprocess smokes, re-verified
 // green).
 import { readJson } from '../../../../../lib/json-io.mjs'
+import { applyGeneratorStamp } from '../generator/applyGeneratorStamp.mjs'
 import { loadState } from '../workflowState/runStateIO.mjs'
 import { runRefineUxGate } from '../uxEvidence/refineUxGate.mjs'
 
 export async function loadRefineRoundState({ featureId, runDir, manifestPath, buildRefineEvidenceManifest }) {
   const prevManifest = (await readJson(manifestPath, null)) || { hashes: {} }
   const currManifest = await buildRefineEvidenceManifest(runDir)
+
+  // Continue or one-shot-stamp generator before the UX gate. A present stamp
+  // is never changed; an unstamped finalized run needs --generator comprehensive.
+  await applyGeneratorStamp({ featureId, runDir })
 
   // loadState is a pure snapshot read (defaults a missing run.json) — reused by the
   // UX-evidence gate below, the spine-resolve prompt, and the commit phase (task.json
