@@ -1,6 +1,7 @@
 import { deepFreeze } from '../observation/schema.mjs'
 import { evidenceSha256 } from '../owner/evidenceHash.mjs'
 import { cssOwnershipOf, domainOwnersOf, haystackOf } from './ownership-signals.mjs'
+import { LIVE_CONFIDENCE_THRESHOLD } from './precision.mjs'
 import { mappedQesOf, proposalWhyOf } from './proposal-why.mjs'
 import { rankEligibleCandidates } from './ranking.mjs'
 
@@ -60,14 +61,20 @@ const lizhuDecision = (candidates, reason, proposalWhy, confidence = UNMAPPED_RA
 
 const agreedDecision = (candidates, proposalWhy) => {
   const accountId = candidates.find((row) => row.candidateName === proposalWhy.cssQe)?.accountId
+  const accepted = CSS_RAW >= LIVE_CONFIDENCE_THRESHOLD
   return {
     proposedQePOC: pocOf(candidates, accountId),
     proposalConfidence: CSS_RAW,
-    abstentionReason: 'below_threshold',
+    abstentionReason: accepted ? null : 'below_threshold',
     fallbackReason: null,
     proposalWhy,
   }
 }
+
+const liveDisposition = (decided) =>
+  decided.proposalWhy?.case === 'both' && decided.proposalConfidence >= LIVE_CONFIDENCE_THRESHOLD
+    ? 'accepted'
+    : 'human_review_required'
 
 const decide = (ranking, candidates, css, domainOwners, extras) => {
   const proposalWhy = proposalWhyOf({ css, domainOwners, ...extras })
@@ -101,9 +108,10 @@ export const rankOwnership = (input = {}) => {
     eligibleAccountIds: candidates.map((row) => row.accountId),
     scoredOutput: { candidates: scoreRows(input, css, domainOwners) },
   })
+  const decided = withoutNwang(decide(ranking, candidates, css, domainOwners, extras), candidates)
   return deepFreeze({
     ranking,
-    ...withoutNwang(decide(ranking, candidates, css, domainOwners, extras), candidates),
-    disposition: 'human_review_required',
+    ...decided,
+    disposition: liveDisposition(decided),
   })
 }

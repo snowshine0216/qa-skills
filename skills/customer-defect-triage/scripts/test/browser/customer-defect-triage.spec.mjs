@@ -198,7 +198,7 @@ test('no-proposal', async ({ page }) => {
   await openView(page, harness.url)
   const issue = row(page, 'BCDA-42')
   await expect(issue.getByText('Human selected · No AI proposal')).toBeVisible()
-  await expect(issue.getByText(/No proposal · 62% < 90% gate/)).toBeVisible()
+  await expect(issue.getByText(/No proposal · 62% < 80% gate/)).toBeVisible()
   await finishJourney(page, 'no-proposal')
 })
 

@@ -9,7 +9,7 @@ import { fetchCompleteIssues, fetchStaleIssues } from '../scripts/lib/jira-sourc
 import { createDefaultIngest } from '../scripts/lib/operations/ingest.mjs'
 import { runOnce } from '../scripts/lib/operations/run-once.mjs'
 import { hourlyRunId } from '../scripts/lib/operations/schedule.mjs'
-import { loadLiveEligibleRoster } from '../scripts/lib/owner/liveRoster.mjs'
+import { approveLiveEligibleRoster, loadLiveEligibleRoster } from '../scripts/lib/owner/liveRoster.mjs'
 import { applyOwnershipToProjection } from '../scripts/lib/proposal/apply-ownership.mjs'
 import { LIVE_SOURCE_PROJECTS } from '../scripts/lib/source-scope.mjs'
 import { createVersionBundle } from '../scripts/lib/version-bundle.mjs'
@@ -108,7 +108,7 @@ const hourRow = (ingested, bundle, now) => {
     projectName: fields.project?.name ?? null,
     company: null,
     summary: fields.summary ?? null,
-    inTriage: ingested.membership?.inTriage === true,
+    inTriage: ingested.eligible === true || ingested.membership?.escalated === true,
     escalated: ingested.membership?.escalated === true,
     unscheduled: ingested.membership?.unscheduled === true,
     supportOnly: ingested.membership?.supportOnly === true,
@@ -242,6 +242,7 @@ const main = async () => {
     fetchCompleteIssues: captureFetch(fetchCompleteIssues, captured),
     fetchStaleIssues: captureFetch(fetchStaleIssues, captured),
     jiraConfig: getJiraConfig(),
+    rosterPolicy: approveLiveEligibleRoster(liveRosterDoc),
   })
   const runtime = bindCompletenessRuntime({
     ingestJira: ingest,

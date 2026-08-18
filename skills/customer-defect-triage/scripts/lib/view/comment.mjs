@@ -1,5 +1,8 @@
+import { LIVE_CONFIDENCE_THRESHOLD } from '../proposal/precision.mjs'
 import { NO_COMMENTS } from './constants.mjs'
 import { processorsOf } from './processed.mjs'
+
+const BELOW_GATE = `< ${Math.round(LIVE_CONFIDENCE_THRESHOLD * 100)}% gate`
 
 export const latestCommentOf = (row) => {
   const comment = row?.latestComment
@@ -69,8 +72,8 @@ const noProposalCopy = (row) => {
     : low && suggested
       ? `No proposal · ${suggested} · ${pct}% · ${reason}`
       : suggested
-        ? `No proposal · ${suggested} · ${pct}% < 90% gate`
-        : `No proposal · ${pct}% < 90% gate`
+        ? `No proposal · ${suggested} · ${pct}% ${BELOW_GATE}`
+        : `No proposal · ${pct}% ${BELOW_GATE}`
   return Object.freeze({
     copy,
     proposedQePOC: row?.proposedQePOC ?? null,

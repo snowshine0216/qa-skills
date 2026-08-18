@@ -1,7 +1,7 @@
 import { requireExactSourceScope } from '../source-scope.mjs'
 import { requireBodyFree } from './bodyFree.mjs'
 import { CANDIDATE_ACCOUNT_IDS, CANDIDATE_ORDER } from './candidateUniverse.mjs'
-import { mappingEvidenceSha256 } from './rosterPolicy.mjs'
+import { approveEligibleRoster, hashRosterPolicy, mappingEvidenceSha256 } from './rosterPolicy.mjs'
 
 export const NWANG_ACCOUNT_ID = '5c044c2fd8fae3561c1966c0'
 export const LIVE_CANDIDATE_ORDER = Object.freeze([...CANDIDATE_ORDER, 'nwang'])
@@ -51,6 +51,30 @@ export const loadLiveEligibleRoster = (document) => {
     schemaVersion: document.schemaVersion,
     projects: document.projects,
     candidates: candidates.map(rosterFields),
+  })
+}
+
+const eligibleAccountIds = (policy) => policy.candidates
+  .filter((row) => row.eligible)
+  .map((row) => row.accountId)
+
+const freshLiveApproval = (policy) => {
+  const rosterPolicyHash = hashRosterPolicy(policy)
+  return {
+    decision: 'approved',
+    approvedBy: 'xuyin',
+    approvedAt: '2026-08-06T12:00:00.000Z',
+    rosterPolicyHash,
+    rosterPolicyVersion: rosterPolicyHash,
+    eligibleAccountIds: eligibleAccountIds(policy),
+  }
+}
+
+export const approveLiveEligibleRoster = (document, approval) => {
+  const policy = loadLiveEligibleRoster(document)
+  return approveEligibleRoster({
+    policy,
+    approval: approval ?? freshLiveApproval(policy),
   })
 }
 

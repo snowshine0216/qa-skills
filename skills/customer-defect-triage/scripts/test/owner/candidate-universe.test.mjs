@@ -8,18 +8,30 @@ import {
   loadCandidateUniverse,
 } from '../../lib/owner/candidateUniverse.mjs'
 import {
+  approveLiveEligibleRoster,
   LIVE_ACCOUNT_IDS,
   LIVE_CANDIDATE_ORDER,
   loadLiveEligibleRoster,
   toPresentationRoster,
 } from '../../lib/owner/liveRoster.mjs'
-import { mappingEvidenceSha256 } from '../../lib/owner/rosterPolicy.mjs'
+import {
+  approveEligibleRoster,
+  findEligibleCandidate,
+  hashRosterPolicy,
+  loadEligibleRoster,
+  mappingEvidenceSha256,
+} from '../../lib/owner/rosterPolicy.mjs'
 import { bodyFree } from '../../lib/owner/bodyFree.mjs'
 import {
   CANDIDATE_ACCOUNT_IDS,
   CANDIDATE_ORDER,
   EXACT_PROJECTS,
 } from './fixtures.mjs'
+import { validApproval } from './rosterFixtures.mjs'
+
+const LIZHU_ACCOUNT_ID = '557058:65fbcfd5-7a9a-49f4-998d-298bfa908a5b'
+const BCSA_LIZHU_AT = '2026-08-06T12:00:00.000Z'
+const BCSA_4944 = { project: 'BCSA', issueKey: 'BCSA-4944' }
 
 const loaded = () => loadCandidateUniverse(universe)
 
@@ -126,5 +138,39 @@ describe('live eligible roster', () => {
         row.candidateName === 'nwang' ? { ...row, accountId: 'wrong-nwang' } : row
       )),
     })).toThrow(/nwang|13|live/i)
+  })
+
+  it('makes every live candidate BCSA-eligible without adding BCSA to document projects', () => {
+    const policy = liveLoaded()
+    expect(policy.projects).toEqual([...EXACT_PROJECTS])
+    expect(liveRoster.projects).toEqual([...EXACT_PROJECTS])
+    expect(policy.projects).not.toContain('BCSA')
+    expect(policy.candidates).toHaveLength(13)
+    expect(policy.candidates.every((row) => row.issueRestrictions.projects.includes('BCSA'))).toBe(true)
+
+    const sealed = loadEligibleRoster(sealedRoster)
+    expect(sealed.candidates.every((row) => !row.issueRestrictions.projects.includes('BCSA'))).toBe(true)
+  })
+
+  it('finds lizhu on BCSA against the approved live roster and not the sealed twelve', () => {
+    const live = findEligibleCandidate(
+      approveLiveEligibleRoster(liveRoster),
+      LIZHU_ACCOUNT_ID,
+      BCSA_LIZHU_AT,
+      BCSA_4944,
+    )
+    expect(live).not.toBeNull()
+    expect(live.candidateName).toBe('lizhu')
+
+    const sealedPolicy = loadEligibleRoster(sealedRoster)
+    expect(findEligibleCandidate(
+      approveEligibleRoster({
+        policy: sealedPolicy,
+        approval: validApproval({ policy: sealedPolicy, hashRosterPolicy }),
+      }),
+      LIZHU_ACCOUNT_ID,
+      BCSA_LIZHU_AT,
+      BCSA_4944,
+    )).toBeNull()
   })
 })

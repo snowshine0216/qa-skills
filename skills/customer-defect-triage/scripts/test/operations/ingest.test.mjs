@@ -3,9 +3,11 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import roster from '../../../config/eligible-roster.json' with { type: 'json' }
 import sourceDefaults from '../../../config/jira-source.json' with { type: 'json' }
+import liveRoster from '../../../config/live-eligible-roster.json' with { type: 'json' }
 import { ingestJira } from '../../lib/operations/ingest.mjs'
 import { phaseIngest } from '../../lib/operations/phases.mjs'
 import { runOnce } from '../../lib/operations/run-once.mjs'
+import { approveLiveEligibleRoster } from '../../lib/owner/liveRoster.mjs'
 import { approveEligibleRoster, hashRosterPolicy, loadEligibleRoster } from '../../lib/owner/rosterPolicy.mjs'
 import { sha256 } from '../../lib/sha256.mjs'
 import { EXACT_SOURCE_PROJECTS, LIVE_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
@@ -69,6 +71,21 @@ const processedIssue = hydrated({
     created: '2026-08-05T05:10:00.000Z',
     updated: '2026-08-05T05:10:00.000Z',
     body: 'affectedCustomersText must not persist',
+  }],
+})
+const NWANG_ACCOUNT_ID = '5c044c2fd8fae3561c1966c0'
+const nwangBcsaIssue = hydrated({
+  key: 'BCSA-5391',
+  fields: {
+    updated: '2026-08-14T16:03:00.000Z',
+    project: { id: '14', key: 'BCSA', name: 'BI-SA', projectTypeKey: 'software' },
+  },
+  comments: [{
+    id: 'c-nwang-5391',
+    author: { accountId: NWANG_ACCOUNT_ID, accountType: 'atlassian', displayName: 'Hidden QE' },
+    created: '2026-08-05T05:10:00.000Z',
+    updated: '2026-08-05T05:10:00.000Z',
+    body: 'already processed live ticket',
   }],
 })
 const alreadyProcessedLive = hydrated({
@@ -371,6 +388,64 @@ describe('ingestJira', () => {
       membership: expect.objectContaining({ customerDefect: true }),
     })
     expect(ingested.eligibleFingerprints).toContain(fingerprintOf(bcsaIssue))
+  })
+
+  it('credits an nwang comment on a live-six BCSA issue against the approved live roster', async () => {
+    const { createDefaultIngest } = await import('../../lib/operations/ingest.mjs')
+    const outputDir = await tempOutput('live-bcsa-nwang')
+    const ingest = createDefaultIngest({
+      fetchCompleteIssues: async (_jiraConfig, sourceConfig, options) => {
+        expect(sourceConfig.projects).toEqual([...LIVE_SOURCE_PROJECTS])
+        expect(options.since).toBeDefined()
+        return {
+          fieldIds: {},
+          issues: [nwangBcsaIssue],
+          queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: 1 },
+        }
+      },
+      jiraConfig: {},
+      rosterPolicy: approveLiveEligibleRoster(liveRoster),
+    })
+    const ingested = await ingest({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: [...LIVE_SOURCE_PROJECTS], now: NOW },
+    })
+    const row = ingested.issues.find((item) => item.issueKey === 'BCSA-5391')
+
+    expect(row.processedBy.map(({ accountId }) => accountId)).toContain(NWANG_ACCOUNT_ID)
+    expect(row.alreadyProcessed).toBe(true)
+    expect(row.decision.disposition).toBe('not_proposal_eligible')
+    expect(ingested.decisions).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        issueKey: 'BCSA-5391',
+        disposition: 'not_proposal_eligible',
+      }),
+    ]))
+  })
+
+  it('does not credit an nwang BCSA comment against the sealed twelve-name roster', async () => {
+    const outputDir = await tempOutput('sealed-bcsa-nwang')
+    const ingested = await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: [...LIVE_SOURCE_PROJECTS], now: NOW },
+      fetchCompleteIssues: async (_jiraConfig, sourceConfig, options) => {
+        expect(sourceConfig.projects).toEqual([...LIVE_SOURCE_PROJECTS])
+        expect(options.since).toBeDefined()
+        return {
+          fieldIds: {},
+          issues: [nwangBcsaIssue],
+          queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: 1 },
+        }
+      },
+      sourceConfig: { ...sourceDefaults, projects: [...LIVE_SOURCE_PROJECTS] },
+      now: NOW,
+      rosterPolicy: approvedRoster(),
+    })
+    const row = ingested.issues.find((item) => item.issueKey === 'BCSA-5391')
+
+    expect(row.processedBy).toEqual([])
+    expect(row.alreadyProcessed).toBe(false)
+    expect(row.processedBy.some((item) => item.accountId === NWANG_ACCOUNT_ID)).toBe(false)
   })
 })
 

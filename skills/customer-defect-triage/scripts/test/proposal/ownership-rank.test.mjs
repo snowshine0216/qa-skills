@@ -50,7 +50,8 @@ describe('rankOwnership', () => {
     })
     expect(ranked.proposedQePOC).toEqual(both('yaolli'))
     expect(ranked.proposalConfidence).toBe(0.82)
-    expect(ranked.abstentionReason).toBe('below_threshold')
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
     expect(ranked.fallbackReason).toBeNull()
     expect(ranked.proposalWhy.sentence).toBe(
       'Current assignee is Xiaoning (mapped to: yaolli), so proposed to yaolli. Domain falls into selector/RWD.',
@@ -287,7 +288,8 @@ describe('rankOwnership', () => {
     })
     expect(ranked.proposedQePOC).toEqual(both('nwang'))
     expect(ranked.proposalConfidence).toBe(0.82)
-    expect(ranked.abstentionReason).toBe('below_threshold')
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
     expect(ranked.fallbackReason).toBeNull()
     expect(ranked.proposalWhy).toMatchObject({
       case: 'both',
@@ -308,7 +310,8 @@ describe('rankOwnership', () => {
     })
     expect(ranked.proposedQePOC).toEqual(both('nwang'))
     expect(ranked.proposalConfidence).toBe(0.82)
-    expect(ranked.abstentionReason).toBe('below_threshold')
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
     expect(ranked.fallbackReason).toBeNull()
     expect(ranked.proposalWhy).toMatchObject({
       case: 'both',
@@ -328,6 +331,8 @@ describe('rankOwnership', () => {
     })
     expect(ranked.proposedQePOC).toEqual(both('nwang'))
     expect(ranked.proposalConfidence).toBe(0.82)
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
     expect(ranked.proposalWhy.domainLabel).toBe('sec auth')
     expect(ranked.proposalWhy.sentence).toBe(
       'Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.',

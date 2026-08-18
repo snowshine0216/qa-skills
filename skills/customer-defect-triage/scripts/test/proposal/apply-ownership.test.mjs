@@ -79,6 +79,8 @@ describe('applyOwnershipToProjection', () => {
       displayName: 'yaolli',
     })
     expect(next.rows[0].proposalConfidence).toBe(0.82)
+    expect(next.rows[0].disposition).toBe('accepted')
+    expect(next.rows[0].abstentionReason).toBeNull()
     expect(next.rows[0].proposalWhy.sentence)
       .toBe('Current assignee is Xiaoning (mapped to: yaolli), so proposed to yaolli. Domain falls into selector/RWD.')
     expect(next.rows[0].currentAssignee).toEqual({
@@ -148,7 +150,8 @@ describe('applyOwnershipToProjection', () => {
       displayName: 'nwang',
     })
     expect(next.rows[0].proposalConfidence).toBe(0.82)
-    expect(next.rows[0].abstentionReason).toBe('below_threshold')
+    expect(next.rows[0].disposition).toBe('accepted')
+    expect(next.rows[0].abstentionReason).toBeNull()
     expect(next.rows[0].fallbackReason).toBeNull()
     expect(next.rows[0].proposalWhy).toMatchObject({
       case: 'both',

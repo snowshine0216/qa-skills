@@ -7,7 +7,7 @@ import { loadAssignmentJournal } from '../../lib/http/assignment-journal.mjs'
 import {
   createJiraAssignmentAdapter, createT15JiraServeOptions,
 } from '../../lib/http/jira-assignment.mjs'
-import { loadLiveEligibleRoster } from '../../lib/owner/liveRoster.mjs'
+import { loadLiveEligibleRoster, NWANG_ACCOUNT_ID } from '../../lib/owner/liveRoster.mjs'
 import {
   REV, SERVICE_ACCOUNT, XUYIN, YAOLLI, approvalFor, directoryBytes, loadedDirectory,
 } from '../assignment/fixtures.mjs'
@@ -225,6 +225,33 @@ describe('jira assignment adapter', () => {
       assignmentNote: 'stage-2 live wire',
       commandId: 'cmd-live-1',
     })])
+  })
+
+  it('assigns lizhu on a BCSA key against the live roster', async () => {
+    const { adapter, jira } = await memoryAdapter(snapshotOf({
+      row: { issueKey: 'BCSA-4944' },
+    }))
+    const result = await adapter.assign({
+      issueKey: 'BCSA-4944',
+      body: validBody({ selectedAccountId: LIZHU }),
+    })
+    expect(result).toEqual({
+      status: 200,
+      body: { issueKey: 'BCSA-4944', state: 'completed', selectedAccountId: LIZHU },
+    })
+    expect(jira.calls.setAssignee).toEqual([{ issueKey: 'BCSA-4944', accountId: LIZHU }])
+  })
+
+  it('still assigns nwang on a BCSA key against the live roster', async () => {
+    const { adapter, jira } = await memoryAdapter(snapshotOf({
+      row: { issueKey: 'BCSA-4944' },
+    }))
+    const result = await adapter.assign({
+      issueKey: 'BCSA-4944',
+      body: validBody({ selectedAccountId: NWANG_ACCOUNT_ID, commandId: 'cmd-live-nwang-bcsa' }),
+    })
+    expect(result.status).toBe(200)
+    expect(jira.calls.setAssignee).toEqual([{ issueKey: 'BCSA-4944', accountId: NWANG_ACCOUNT_ID }])
   })
 
   it('persists the assignment journal under outputDir', async () => {
