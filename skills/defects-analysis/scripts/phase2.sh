@@ -6,7 +6,10 @@ RUN_DIR="${2:-}"
 CONTEXT_DIR="$RUN_DIR/context"
 TS="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="${REPO_ROOT:-$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)}"
+CODE_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+# shellcheck source=/dev/null
+source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
+REPO_ROOT="${REPO_ROOT:-${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${SCRIPT_DIR}")}}"
 
 [[ -n "$RAW_INPUT" && -n "$RUN_DIR" ]] || { echo "Usage: phase2.sh <input> <run-dir>" >&2; exit 1; }
 [[ -f "$CONTEXT_DIR/feature_keys.json" ]] || { echo "Missing feature_keys.json" >&2; exit 1; }

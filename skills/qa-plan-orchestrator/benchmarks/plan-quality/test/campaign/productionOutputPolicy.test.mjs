@@ -57,6 +57,20 @@ describe('production output policy', () => {
     } finally { await rm(sandbox, { recursive: true, force: true }) }
   })
 
+  it('rejects a Grok managed primary before creating directories', async () => {
+    const sandbox = await mkdtemp(join(tmpdir(), 'output-policy-'))
+    const primary = join(sandbox, '.grok', 'worktrees', 'repo', 'clone')
+    try {
+      await mkdir(join(primary, '.git'), { recursive: true })
+      await expect(policy({
+        repoRoot: primary,
+        campaign: 'golden-backtest-v1',
+        ...dependencies({ primary }),
+      })).rejects.toThrow(/managed|primary/i)
+      await expect(access(join(primary, 'output'))).rejects.toThrow()
+    } finally { await rm(sandbox, { recursive: true, force: true }) }
+  })
+
   it('permits an explicitly injected fixture root without consulting Git', async () => {
     const fixture = await mkdtemp(join(tmpdir(), 'output-policy-fixture-'))
     try {

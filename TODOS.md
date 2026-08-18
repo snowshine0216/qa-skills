@@ -1,5 +1,10 @@
 # TODOS
 
+## Main-root managed clones follow-ups (v0.17.1.6)
+
+- [ ] **Codex/Claude standalone source-repo adapter.** Those prefixes are classified as managed and fail closed unless `QA_SKILLS_MAIN_ROOT` is set. Add a registry walk only if those runtimes start shipping standalone clones.
+- [ ] **Load node before `qa_skills_main_repo_root` on a managed clone.** Bash delegates to `cli/resolveMainRoot.mjs` before `load_node_runtime`; a Grok session with node only via nvm can fail at `REPO_ROOT=`.
+
 ## Customer defect triage 30-minute refresh follow-ups (v0.17.1.5)
 
 - [ ] **Log a parse miss to the refresh `.log`, not only `.err`.** If `projectionPath` is absent, tee already wrote a green ingest to `.log` and `:4319` stays on the prior hour.

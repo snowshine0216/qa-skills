@@ -10,9 +10,10 @@ import { ensureUser } from './lib/users.mjs'
 import { setMyLanguage } from './lib/browserSetLanguage.mjs'
 import { runCommand } from './lib/agentBrowser.mjs'
 import { renderReport } from './lib/report.mjs'
+import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
-const OUTPUT_ROOT = join(SKILL_DIR, '..', '..', 'output', 'library-language-users')
+const OUTPUT_ROOT = join(resolveMainRepoRoot({ env: process.env }), 'output', 'library-language-users')
 
 function parseArgs(argv) {
   const out = {}

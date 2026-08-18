@@ -37,13 +37,13 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
 import { computePins } from './test/support/coverageContractPins.mjs'
+import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const REPO_ROOT = resolve(SCRIPT_DIR, '../../..')
+const CODE_ROOT = resolve(SCRIPT_DIR, '../../..')
 const FIXTURE_ROOT = join(SCRIPT_DIR, 'test', 'fixtures', 'coverage-contract-real-plans')
-const DEFAULT_REVIEW_DIR = join(REPO_ROOT, 'output', 'fixture-refresh', 'coverage-contract-real-plans')
+const DEFAULT_REVIEW_DIR = join(resolveMainRepoRoot({ env: process.env }), 'output', 'fixture-refresh', 'coverage-contract-real-plans')
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 
@@ -110,7 +110,7 @@ function readProvenance(dir) {
 function runCheck() {
   const dirs = fixtureDirs()
   if (dirs.length === 0) {
-    console.error(`No fixtures found under ${relative(REPO_ROOT, FIXTURE_ROOT)}`)
+    console.error(`No fixtures found under ${relative(CODE_ROOT, FIXTURE_ROOT)}`)
     return 1
   }
 
@@ -182,7 +182,7 @@ function runStage({ from, apply, reviewDir }) {
         // record's run_path would emit provenance that names one artifact while
         // hashing another — a provenance record that lies is worse than none,
         // and both --check and fixtureProvenance.test.mjs would still pass.
-        run_path: relative(REPO_ROOT, sourcePath),
+        run_path: relative(CODE_ROOT, sourcePath),
         generated_at: statSync(sourcePath).mtime.toISOString(),
         sha256: sha256(bytes),
         // The human-review narrative cannot be regenerated. It is preserved when
@@ -209,7 +209,7 @@ function runStage({ from, apply, reviewDir }) {
 
     const bytesChanged = existing != null && existing.fixture_sha256 !== sha256(bytes)
     const drift = diffPins(existing?.pins, pins)
-    console.log(`${apply ? 'APPLIED' : 'STAGED '} ${key} -> ${relative(REPO_ROOT, outDir)}`)
+    console.log(`${apply ? 'APPLIED' : 'STAGED '} ${key} -> ${relative(CODE_ROOT, outDir)}`)
     console.log(`  sha256: ${provenance.fixture_sha256}`)
     console.log(`  pins:\n${pinLines(pins)}`)
     console.log(drift.length > 0 ? `  PIN DELTA vs committed:\n${drift.join('\n')}` : '  pin delta vs committed: none')

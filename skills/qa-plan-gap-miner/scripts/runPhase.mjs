@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { execSync } from 'node:child_process'
 import * as fs from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { resolveInputs } from './lib/resolveInputs.mjs'
 import { validateInputs } from './lib/validateInputs.mjs'
 import { loadExistingPatterns } from './lib/loadExistingPatterns.mjs'
@@ -20,7 +19,6 @@ import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { applyComparisonPromotionToFs } from './lib/applyComparisonPromotionToFs.mjs'
 
 const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]*-\d+$/
-const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 
 class FatalError extends Error {
   constructor(message, exitCode = 1) {
@@ -258,7 +256,7 @@ function runComparePlans({ planAPath, planBPath, resume }, repoRoot) {
 
 async function main() {
   const repoRoot = process.env.GAP_MINER_REPO_ROOT
-    ?? execSync(`git -C "${SCRIPT_DIR}" rev-parse --show-toplevel`, { encoding: 'utf8' }).trim()
+    ?? resolveMainRepoRoot({ env: process.env })
 
   const args = parseArgs(process.argv.slice(2))
 

@@ -10,9 +10,10 @@ import { buildFailureContext } from './lib/failure.mjs'
 import { KNOWN_HANDLERS } from './lib/handlers/index.mjs'
 import { HANDLERS } from './lib/handlers/registry.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
+import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
-const OUTPUT_ROOT = join(SKILL_DIR, '..', '..', 'output', 'ocu-sanity-test')
+const OUTPUT_ROOT = join(resolveMainRepoRoot({ env: process.env }), 'output', 'ocu-sanity-test')
 const BASE_PARTS = ['part1-dashboard', 'part2-report', 'part3-web', 'part4-mobile']
 const CATCH_ERROR_PART = 'part5-unpublish-cube-error'
 

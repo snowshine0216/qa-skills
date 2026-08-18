@@ -59,7 +59,10 @@ done
 [[ "$MODE" == "config-only" || "$MODE" == "full" ]] || { echo "invalid --mode: $MODE" >&2; exit 2; }
 
 # ---------- output dir ----------
-REPO_ROOT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || { cd "$HERE/../../.." && pwd; })"
+CODE_ROOT="$(cd "$HERE/../../.." && pwd)"
+# shellcheck source=/dev/null
+source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
+REPO_ROOT="${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${HERE}")}"
 RUN_DIR="$REPO_ROOT/output/eks-env/migration-tanzu-to-eks/$ALIAS"
 mkdir -p "$RUN_DIR/tanzu-source" "$RUN_DIR/eks-current"
 LOG="$RUN_DIR/migration.log"

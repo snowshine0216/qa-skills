@@ -1,3 +1,9 @@
+## [0.17.1.6] - 2026-08-18
+
+### Fixed
+
+- **Standalone Grok clones write durable output to the primary checkout.** `resolveMainRepoRoot` and `qa_skills_main_repo_root` no longer treat an independent clone under `/.grok/worktrees/` as the data root. They walk Grok's `worktrees.db` `source_repo` (including symlink-relocated clones) and throw `MAIN_ROOT_MANAGED_CHECKOUT` instead of minting `output/` that `:4317` cannot see. `QA_SKILLS_MAIN_ROOT` still wins. QBT, QPO, and the remaining `output/<skill>/` writers use that resolver.
+
 ## [0.17.1.5] - 2026-08-18
 
 ### Fixed

@@ -3,13 +3,14 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
+import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { buildInputPrompt } from './lib/build-input-prompt.mjs'
 import { buildBrowserPrompt } from './lib/build-browser-prompt.mjs'
 import { buildValidatorPrompt } from './lib/build-validator-prompt.mjs'
 import { buildSummaryPrompt } from './lib/build-summary-prompt.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const REPO_ROOT = resolve(SCRIPT_DIR, '../../..')
+const REPO_ROOT = resolveMainRepoRoot({ env: process.env })
 const CONFIG_PATH = resolve(SCRIPT_DIR, '../locales.config.json')
 
 function makeRunTimestamp() {

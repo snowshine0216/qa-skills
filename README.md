@@ -205,8 +205,9 @@ Bind is `0.0.0.0:4319`. Operator usage is in
 **qa-plan-portal** — HTML viewer for promoted plans (`tools/qa-plan-portal/`).
 Published service; local publish via that folder’s `publish.sh`.
 
-Both dashboards resolve the **main** checkout through `git --git-common-dir`,
-so a linked worktree still reads the durable `output/` tree.
+Both dashboards resolve the **primary** checkout (`resolveMainRepoRoot`). A
+linked worktree or a standalone Grok/Codex/Claude managed clone is not the
+data root.
 
 ## Benchmarks
 
@@ -319,8 +320,8 @@ All durable runs, journals, projections, outboxes, and gates live only at:
 /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage
 ```
 
-Do not write this campaign under `~/.qa-skills` or a linked worktree's
-`output/`. Help: `bash skills/customer-defect-triage/scripts/run.sh --help`.
+Do not write this campaign under `~/.qa-skills` or a linked worktree or
+standalone managed clone's `output/`. Help: `bash skills/customer-defect-triage/scripts/run.sh --help`.
 
 ### 1. Refresh Jira tickets (ingest, not assign)
 

@@ -18,7 +18,8 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 
 - **Mutable runs:** Write durable campaign state, captures, receipts, workspaces,
   evaluations, and reports below the primary Git checkout's `output/` tree.
-  Treat linked or managed-worktree `output/` trees as disposable scratch space.
+  Grok/Codex/Claude managed clones (standalone or linked) are never the data
+  root. Treat their `output/` trees as disposable scratch space.
 - **Customer defect triage:** Its only production root is `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage`. Never write this campaign beneath `~/.qa-skills`; follow `docs/design/customer-defect-triage/structured-layout.md` for its gate, run, and durable-record hierarchy.
 - **Immutable evidence:** Publish sanitized, hash-verified benchmark inputs and
   their audit/provenance projection under the owning tracked benchmark directory.

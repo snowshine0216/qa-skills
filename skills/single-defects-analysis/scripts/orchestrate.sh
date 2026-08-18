@@ -5,7 +5,10 @@ RAW_INPUT="${1:-}"
 REFRESH_MODE="${2:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
+CODE_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+# shellcheck source=/dev/null
+source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
+REPO_ROOT="${REPO_ROOT:-${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${SCRIPT_DIR}")}}"
 
 # Normalize input: accept Jira browse URLs (e.g. https://jira.example.com/browse/ABC-123) or issue key
 ISSUE_KEY=""

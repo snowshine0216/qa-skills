@@ -2,7 +2,10 @@
 
 COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_ROOT="$(cd "${COMMON_DIR}/../.." && pwd)"
-REPO_ROOT="$(cd "${SKILL_ROOT}/../.." && pwd)"
+CODE_ROOT="$(cd "${SKILL_ROOT}/../.." && pwd)"
+# shellcheck source=/dev/null
+source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
+REPO_ROOT="${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${COMMON_DIR}" "${SKILL_ROOT}/../..")}"
 
 # Output directory: all artifacts under output/rca-orchestrator/<date>/
 RUNS_ROOT="${REPO_ROOT}/output/rca-orchestrator"
@@ -17,7 +20,7 @@ REUSE_OUTPUT="${REUSE_OUTPUT:-}"   # 'true' | ''
 DEFAULT_RUN_TZ="${RCA_ORCHESTRATOR_TZ:-Asia/Shanghai}"
 
 # Skill helper paths
-JIRA_CLI_SCRIPTS="${REPO_ROOT}/skills/jira-cli/scripts"
+JIRA_CLI_SCRIPTS="${CODE_ROOT}/skills/jira-cli/scripts"
 BUILD_ADF_SH="${JIRA_CLI_SCRIPTS}/build-adf.sh"
 OWNER_MANAGER_MAPPING="${SKILL_ROOT}/config/owner-manager-mapping.json"
 

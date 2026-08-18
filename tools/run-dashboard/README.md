@@ -32,9 +32,10 @@ Open <http://127.0.0.1:4317>. Stop it with `Ctrl-C`. It is also a `run-dashboard
 | `--main-root <dir>` | override the resolved main repo root |
 | `--floor <version>` | eligibility floor for the cross-run index |
 
-`--main-root` is rarely needed: `lib/run-trace/paths.mjs` resolves the **main** checkout through
-`git --git-common-dir`, so running this from a linked worktree still reads the `output/` tree the runs
-actually live in rather than the worktree's own empty one.
+`--main-root` is rarely needed: `lib/run-trace/paths.mjs` `resolveMainRepoRoot`
+resolves the **primary** checkout, so running this from a linked worktree or a
+standalone Grok/Codex/Claude managed clone still reads the `output/` tree the
+runs actually live in rather than the clone's own empty one.
 
 ### If it will not start
 

@@ -228,8 +228,10 @@ Canonical and legacy forms of the same artifact never legitimately coexist — o
 fail closed on that ambiguity; only `migrate-run-artifacts` resolves it (see **Canonical Run
 Artifacts & Migration**).
 
-The run root is **run-scoped and resolved against the MAIN worktree**, so a re-run never
-clobbers its predecessor and a linked worktree does not write runs that die with it. Feature
+The run root is **run-scoped and resolved against the primary checkout**. A
+Grok/Codex/Claude managed clone (standalone or linked) is not the data root.
+`QA_SKILLS_MAIN_ROOT` is the override. A re-run never clobbers its predecessor,
+and a clone or linked worktree does not write runs that die with it. Feature
 key is `--run-id`; the run id under `runs/` is minted at Stage 1 and named by `--resume-run-id`.
 
 Strategy-test run dir: `<run-dir>/strategy-test/<FEATURE_KEY>/`, stored ABSOLUTE in

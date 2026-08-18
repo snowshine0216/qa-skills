@@ -13,6 +13,7 @@ const REPO_ROOT = execSync('git rev-parse --show-toplevel', { encoding: 'utf8', 
 const runOrchestrate = (args = '', env = {}) => {
   const e = {
     ...process.env,
+    QA_SKILLS_MAIN_ROOT: REPO_ROOT,
     JIRA_BASE_URL: 'http://fake-jira.test',
     JIRA_EMAIL: 'test@example.com',
     JIRA_API_TOKEN: 'fake-token',

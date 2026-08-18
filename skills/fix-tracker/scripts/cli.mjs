@@ -1,9 +1,9 @@
 // skills/fix-tracker/scripts/cli.mjs
-import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
+import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { loadRegistry, addEntry, removeEntry } from './lib/registry.mjs'
 import { runSweep } from './lib/sweep.mjs'
 import { resolveFix } from './lib/resolve.mjs'
@@ -16,7 +16,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 
 function resolveRepoRoot() {
   return process.env.QA_SKILLS_REPO_ROOT
-    ?? execSync(`git -C "${SCRIPT_DIR}" rev-parse --show-toplevel`, { encoding: 'utf8' }).trim()
+    ?? resolveMainRepoRoot({ env: process.env })
 }
 
 function loadTopology() {
