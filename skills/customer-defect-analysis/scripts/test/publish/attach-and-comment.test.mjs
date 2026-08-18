@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,6 +33,70 @@ function runScript(args, envExtra, cwd) {
   })
 }
 
+function writeMockCurl(dir, {
+  attachBody = '{"ok":true}',
+  attachExit = 0,
+  commentBody = '{"ok":true}',
+  commentExit = 0,
+  recordFormFile = '',
+} = {}) {
+  const mockCurl = join(dir, 'mock-curl')
+  writeFileSync(
+    mockCurl,
+    `#!/usr/bin/env bash
+out=""
+next_is_out=0
+url=""
+has_fail=0
+has_fail_with_body=0
+form_log='${recordFormFile}'
+for arg in "$@"; do
+  if [[ "$next_is_out" -eq 1 ]]; then
+    out="$arg"
+    next_is_out=0
+    continue
+  fi
+  if [[ "$arg" == "-o" ]]; then
+    next_is_out=1
+    continue
+  fi
+  if [[ "$arg" == "--fail-with-body" ]]; then
+    has_fail_with_body=1
+  elif [[ "$arg" == "--fail" ]]; then
+    has_fail=1
+  fi
+  if [[ -n "$form_log" && "$arg" == file=@* ]]; then
+    printf '%s\n' "$arg" >> "$form_log"
+  fi
+  if [[ "$arg" == *"/attachments"* || "$arg" == *"/comment"* ]]; then
+    url="$arg"
+  fi
+done
+write_body() {
+  if [[ "$has_fail" -eq 1 && "$has_fail_with_body" -eq 0 ]]; then
+    return
+  fi
+  if [[ -n "$out" ]]; then
+    printf '%s' "$1" > "$out"
+  else
+    printf '%s' "$1"
+  fi
+}
+if [[ "$url" == *"/attachments"* ]]; then
+  write_body '${attachBody}'
+  exit ${attachExit}
+fi
+if [[ "$url" == *"/comment"* ]]; then
+  write_body '${commentBody}'
+  exit ${commentExit}
+fi
+exit 0
+`,
+  )
+  chmodSync(mockCurl, 0o755)
+  return mockCurl
+}
+
 afterEach(() => {
   while (temps.length > 0) {
     rmSync(temps.pop(), { recursive: true, force: true })
@@ -59,6 +123,51 @@ describe('attach-and-comment.sh', () => {
     expect(result.stdout).toContain('h3. Root cause')
     expect(result.stdout).toContain('!shot1.png|thumbnail!')
     expect(combined).not.toContain(SECRET)
+  })
+
+  it('accepts an absolute --file path on dry-run', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    const absFile = join(cwd, 'shot1.png')
+    const result = runScript(
+      ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', absFile, '--dry-run'],
+      {
+        JIRA_API_TOKEN: SECRET,
+        JIRA_BASE_URL: 'https://example.atlassian.net',
+        JIRA_USER_EMAIL: 'qa@example.com',
+      },
+      cwd,
+    )
+    const combined = `${result.stdout}${result.stderr}`
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('!shot1.png|thumbnail!')
+    expect(combined).not.toContain('Unsafe filename')
+  })
+
+  it('dry-run uses parent-prefixed thumbnails when basenames collide', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    mkdirSync(join(cwd, 'customer-env'))
+    mkdirSync(join(cwd, 'inhouse'))
+    writeFileSync(join(cwd, 'customer-env', 'shot.png'), 'png')
+    writeFileSync(join(cwd, 'inhouse', 'shot.png'), 'png')
+    const result = runScript(
+      [
+        '--issue', 'BCFR-5960',
+        '--findings', 'root-cause.md',
+        '--file', 'customer-env/shot.png',
+        '--file', 'inhouse/shot.png',
+        '--dry-run',
+      ],
+      {
+        JIRA_API_TOKEN: SECRET,
+        JIRA_BASE_URL: 'https://example.atlassian.net',
+        JIRA_USER_EMAIL: 'qa@example.com',
+      },
+      cwd,
+    )
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('!customer-env-shot.png|thumbnail!')
+    expect(result.stdout).toContain('!inhouse-shot.png|thumbnail!')
+    expect(result.stdout).not.toContain('!shot.png|thumbnail!')
   })
 
   it('exits 2 when credentials are missing', { timeout: 65000 }, () => {
@@ -117,28 +226,18 @@ describe('attach-and-comment.sh', () => {
     const source = readFileSync(SCRIPT, 'utf8')
     const connectMatches = source.match(/--connect-timeout 10/g) ?? []
     const maxTimeMatches = source.match(/--max-time 60/g) ?? []
+    const failWithBodyMatches = source.match(/--fail-with-body/g) ?? []
     expect(connectMatches.length).toBeGreaterThanOrEqual(2)
     expect(maxTimeMatches.length).toBeGreaterThanOrEqual(2)
+    expect(failWithBodyMatches.length).toBeGreaterThanOrEqual(2)
   })
 
   it('warns and exits non-zero when comment fails after a successful attach', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
-    const mockCurl = join(cwd, 'mock-curl')
-    writeFileSync(
-      mockCurl,
-      `#!/usr/bin/env bash
-for arg in "$@"; do
-  if [[ "$arg" == *"/attachments"* ]]; then
-    exit 0
-  fi
-  if [[ "$arg" == *"/comment"* ]]; then
-    exit 22
-  fi
-done
-exit 0
-`,
-    )
-    chmodSync(mockCurl, 0o755)
+    const mockCurl = writeMockCurl(cwd, {
+      commentBody: '{"errorMessages":["You do not have permission to comment on this issue."],"errors":{}}',
+      commentExit: 22,
+    })
     const result = runScript(
       ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', 'shot1.png'],
       {
@@ -151,9 +250,66 @@ exit 0
     )
     const combined = `${result.stdout}${result.stderr}`
     expect(result.status).not.toBe(0)
+    expect(combined).toContain('errorMessages')
+    expect(combined).toContain('You do not have permission to comment on this issue.')
     expect(combined).toContain(
       'Attached 1 file(s); comment failed. Re-run will re-upload those files.',
     )
     expect(combined).not.toContain(SECRET)
+    expect(combined).not.toMatch(/JIRA_API_TOKEN/)
+  })
+
+  it('prints Jira errorMessages when attach fails', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    const mockCurl = writeMockCurl(cwd, {
+      attachBody: '{"errorMessages":["You do not have permission to attach files to this issue."],"errors":{}}',
+      attachExit: 22,
+    })
+    const result = runScript(
+      ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', 'shot1.png'],
+      {
+        JIRA_API_TOKEN: SECRET,
+        JIRA_BASE_URL: 'https://example.atlassian.net',
+        JIRA_USER_EMAIL: 'qa@example.com',
+        CDA_CURL: mockCurl,
+      },
+      cwd,
+    )
+    const combined = `${result.stdout}${result.stderr}`
+    expect(result.status).not.toBe(0)
+    expect(combined).toContain('errorMessages')
+    expect(combined).toContain('You do not have permission to attach files to this issue.')
+    expect(combined).not.toContain(SECRET)
+    expect(combined).not.toMatch(/JIRA_API_TOKEN/)
+  })
+
+  it('uploads colliding basenames with distinct filename= fields', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    mkdirSync(join(cwd, 'customer-env'))
+    mkdirSync(join(cwd, 'inhouse'))
+    writeFileSync(join(cwd, 'customer-env', 'shot.png'), 'png')
+    writeFileSync(join(cwd, 'inhouse', 'shot.png'), 'png')
+    const formLog = join(cwd, 'form-args.txt')
+    const mockCurl = writeMockCurl(cwd, { recordFormFile: formLog })
+    const result = runScript(
+      [
+        '--issue', 'BCFR-5960',
+        '--findings', 'root-cause.md',
+        '--file', 'customer-env/shot.png',
+        '--file', 'inhouse/shot.png',
+      ],
+      {
+        JIRA_API_TOKEN: SECRET,
+        JIRA_BASE_URL: 'https://example.atlassian.net',
+        JIRA_USER_EMAIL: 'qa@example.com',
+        CDA_CURL: mockCurl,
+      },
+      cwd,
+    )
+    expect(result.status).toBe(0)
+    const formArgs = readFileSync(formLog, 'utf8')
+    expect(formArgs).toContain('filename=customer-env-shot.png')
+    expect(formArgs).toContain('filename=inhouse-shot.png')
+    expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET)
   })
 })

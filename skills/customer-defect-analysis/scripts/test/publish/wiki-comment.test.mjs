@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { buildWikiComment } from '../../lib/publish/wiki-comment.mjs'
+import { buildWikiComment, uniqueAttachmentNames } from '../../lib/publish/wiki-comment.mjs'
 
 const SOURCE_PATH = fileURLToPath(
   new URL('../../lib/publish/wiki-comment.mjs', import.meta.url),
@@ -92,5 +92,50 @@ describe('buildWikiComment', () => {
     })
     expect(first).toBe(second)
     expect(source).not.toMatch(/\b(writeFileSync|appendFileSync|mkdirSync|fetch)\b/)
+  })
+})
+
+describe('uniqueAttachmentNames', () => {
+  it('keeps basename when every file name is distinct', () => {
+    expect(uniqueAttachmentNames({ files: ['shot1.png', 'customer-env/shot2.png'] })).toEqual([
+      'shot1.png',
+      'shot2.png',
+    ])
+  })
+
+  it('prefixes colliding basenames with the parent directory', () => {
+    expect(uniqueAttachmentNames({
+      files: ['customer-env/shot.png', 'inhouse/shot.png'],
+    })).toEqual([
+      'customer-env-shot.png',
+      'inhouse-shot.png',
+    ])
+  })
+
+  it('prefixes colliding absolute paths with the parent directory', () => {
+    expect(uniqueAttachmentNames({
+      files: ['/tmp/customer-env/shot.png', '/var/inhouse/shot.png'],
+    })).toEqual([
+      'customer-env-shot.png',
+      'inhouse-shot.png',
+    ])
+  })
+
+  it('replaces unsafe parent characters with a dash', () => {
+    expect(uniqueAttachmentNames({
+      files: ['foo|bar/shot.png', 'inhouse/shot.png'],
+    })).toEqual([
+      'foo-bar-shot.png',
+      'inhouse-shot.png',
+    ])
+  })
+
+  it('appends -2 when parent-prefixed names still collide', () => {
+    expect(uniqueAttachmentNames({
+      files: ['foo/bar/shot.png', 'baz/bar/shot.png'],
+    })).toEqual([
+      'bar-shot.png',
+      'bar-shot.png-2',
+    ])
   })
 })

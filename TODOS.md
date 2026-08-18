@@ -20,9 +20,9 @@ Parked programs (do not copy items here):
 
 ## Stage 2 — Customer defect analysis publish
 
-- [ ] **Accept the absolute `--file` path that `init` prints.** `assertSafeFilenames` rejects `isAbsolute`, so an agent that copies the printed workspace path cannot publish without `cd`.
-- [ ] **Keep Jira error bodies on failed attach/comment.** `curl … >/dev/null` drops `errorMessages` (permission, missing issue, wiki too large), so a 400 looks like a generic curl blip.
-- [ ] **Disambiguate colliding attachment basenames.** Wiki `!file|thumbnail!` uses basename only; two `--file`s that share a name collide on the ticket.
+- [x] **Accept the absolute `--file` path that `init` prints.** `assertSafeFilenames` rejects `isAbsolute`, so an agent that copies the printed workspace path cannot publish without `cd`.
+- [x] **Keep Jira error bodies on failed attach/comment.** `curl … >/dev/null` drops `errorMessages` (permission, missing issue, wiki too large), so a 400 looks like a generic curl blip.
+- [x] **Disambiguate colliding attachment basenames.** Wiki `!file|thumbnail!` uses basename only; two `--file`s that share a name collide on the ticket.
 
 ## Stage 3 — Dynamic-template-v5 leftovers
 

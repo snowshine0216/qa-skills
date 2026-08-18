@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { isAbsolute } from 'node:path'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 
 function stripSlash(url) {
@@ -19,7 +18,7 @@ export function commentPayload(wikiBody) {
 }
 
 function isUnsafeFilename(name) {
-  return !name || name.includes('..') || isAbsolute(name) || /[;|!\n\r]/.test(name)
+  return !name || name.includes('..') || /[;|!\n\r]/.test(name)
 }
 
 export function assertSafeFilenames(names) {

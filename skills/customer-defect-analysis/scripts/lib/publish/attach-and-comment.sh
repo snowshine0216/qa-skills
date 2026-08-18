@@ -102,6 +102,18 @@ if [[ ${#FILES[@]} -gt 0 ]]; then
       exit 1
     fi
   done
+  name_args=()
+  for file in "${FILES[@]}"; do
+    name_args+=(--file "${file}")
+  done
+  ATTACHMENT_NAMES=()
+  while IFS= read -r name; do
+    ATTACHMENT_NAMES+=("${name}")
+  done < <(node "${WIKI_JS}" names "${name_args[@]}")
+  if [[ ${#ATTACHMENT_NAMES[@]} -ne ${#FILES[@]} ]]; then
+    echo "Could not resolve unique attachment names" >&2
+    exit 1
+  fi
 fi
 
 TITLE="${TITLE:-${ISSUE}}"
@@ -131,25 +143,35 @@ command -v "${CURL}" >/dev/null || {
 
 attached=0
 if [[ ${#FILES[@]} -gt 0 ]]; then
-  for file in "${FILES[@]}"; do
-    "${CURL}" -sS --fail \
+  for i in "${!FILES[@]}"; do
+    file="${FILES[$i]}"
+    name="${ATTACHMENT_NAMES[$i]}"
+    attach_body="$(mktemp)"
+    if ! "${CURL}" -sS --fail-with-body \
       --connect-timeout 10 \
       --max-time 60 \
       -u "${LOGIN}:${JIRA_API_TOKEN}" \
       -H 'X-Atlassian-Token: no-check' \
-      -F "file=@${file}" \
-      "${ATTACH_URL}" >/dev/null
+      -F "file=@${file};filename=${name}" \
+      -o "${attach_body}" \
+      "${ATTACH_URL}"; then
+      cat "${attach_body}" >&2
+      rm -f "${attach_body}"
+      exit 1
+    fi
+    rm -f "${attach_body}"
     attached=$((attached + 1))
   done
 fi
 
 wiki_file="$(mktemp)"
 payload_file="$(mktemp)"
-trap 'rm -f "${wiki_file}" "${payload_file}"' EXIT
+comment_body="$(mktemp)"
+trap 'rm -f "${wiki_file}" "${payload_file}" "${comment_body}"' EXIT
 printf '%s' "${WIKI}" > "${wiki_file}"
 node "${ATTACH_JS}" payload "${wiki_file}" > "${payload_file}"
 
-if ! "${CURL}" -sS --fail \
+if ! "${CURL}" -sS --fail-with-body \
   --connect-timeout 10 \
   --max-time 60 \
   -u "${LOGIN}:${JIRA_API_TOKEN}" \
@@ -157,7 +179,9 @@ if ! "${CURL}" -sS --fail \
   -H 'Content-Type: application/json' \
   -X POST \
   --data-binary @"${payload_file}" \
-  "${COMMENT_URL}" >/dev/null; then
+  -o "${comment_body}" \
+  "${COMMENT_URL}"; then
+  cat "${comment_body}" >&2
   if [[ "${attached}" -gt 0 ]]; then
     echo "Attached ${attached} file(s); comment failed. Re-run will re-upload those files." >&2
   fi
