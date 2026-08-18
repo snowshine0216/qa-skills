@@ -1,5 +1,9 @@
 # TODOS
 
+## Copied-run path rebase follow-ups (v0.17.1.7)
+
+- [ ] **Renamed copies whose folder name is not the recorded run id.** Rebase keys on `basename(runDir)`. A tree moved to `/tmp/inspect` whose traces still say `/runs/20260817T050707Z-24a6b8f8/` is a silent no-op.
+
 ## Main-root managed clones follow-ups (v0.17.1.6)
 
 - [ ] **Codex/Claude standalone source-repo adapter.** Those prefixes are classified as managed and fail closed unless `QA_SKILLS_MAIN_ROOT` is set. Add a registry walk only if those runtimes start shipping standalone clones.
