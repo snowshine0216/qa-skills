@@ -1,3 +1,4 @@
+import { rowHumanLookedIn } from '../view/attention.mjs'
 import { reduceLifecycle } from './generation.mjs'
 import { deriveRecentAssignment } from './recentAssignment.mjs'
 
@@ -40,7 +41,8 @@ const isOpen = (row, lifecycle) => lifecycle
 const primaryOf = (row) => {
   if (isEscalated(row)) return ESCALATED
   if (!isUnscheduled(row)) return null
-  return row.disposition === 'accepted' ? AI_PROPOSED : NEEDS_REVIEW
+  if (row.disposition === 'accepted') return AI_PROPOSED
+  return rowHumanLookedIn(row) ? null : NEEDS_REVIEW
 }
 
 const blockedDisposition = (row, processedBy) =>

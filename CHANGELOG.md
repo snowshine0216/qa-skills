@@ -1,3 +1,19 @@
+## [0.17.1.10] - 2026-08-18
+
+### Added
+
+- **Live hour ingest credits Ning (`nwang`) comments on BCSA as `processedBy`.** `refresh-hour` feeds the approved 13-name live roster into ingest. Sealed Stage 4 stays 12 names / five projects.
+- **Live both-hit proposals at ≥ 80% are accepted.** CSS+domain agreement (raw 0.82) shows as `nwang · 82%` / `yaolli · 82%` and counts on the AI proposed card. Sealed `evaluate-proposals` still requires 0.90 / 0.85.
+
+### Changed
+
+- **Every live roster QE is BCSA-assignable.** Document-level live roster projects stay the sealed five. Assign-to still lists 13.
+- **Hour `inTriage` follows eligibility or escalation** so accepted both-hits and escalated rows appear on the summary cards.
+
+### Fixed
+
+- **Human-processed below-gate tickets are not Unscheduled · Needs human review.** A CSS/human comment (BCFR-5851 / Xiaoning) makes the row Not active triage and turns Assign off. Bot-only tickets still need review. Accepted both-hits stay AI proposed.
+
 ## [0.17.1.9] - 2026-08-18
 
 ### Fixed

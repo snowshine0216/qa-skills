@@ -136,4 +136,56 @@ describe('deriveTriageSummaries', () => {
       'No progress ≥14 days': 0,
     })
   })
+
+  it('drops unscheduled HRR from Needs review when a human already commented', () => {
+    const summaries = deriveTriageSummaries([
+      row({
+        issueKey: 'BCFR-5851', inTriage: true, escalated: false, unscheduled: true,
+        disposition: 'human_review_required',
+        comments: [{
+          author: {
+            accountId: 'person-xiaoning',
+            displayName: 'Xiaoning Cui',
+            accountType: 'atlassian',
+          },
+        }],
+      }),
+    ])
+    expect(summaries['Unscheduled · Needs human review'].count).toBe(0)
+  })
+
+  it('keeps unscheduled HRR on Needs review when only Jira Integration commented', () => {
+    const summaries = deriveTriageSummaries([
+      row({
+        issueKey: 'BCSA-5409', inTriage: true, escalated: false, unscheduled: true,
+        disposition: 'human_review_required',
+        comments: [{
+          author: {
+            accountId: '712020:82dc7a64-83b7-48c8-9fe6-ce896a320b6c',
+            displayName: 'Jira Integration',
+            accountType: 'app',
+          },
+        }],
+      }),
+    ])
+    expect(summaries['Unscheduled · Needs human review'].count).toBe(1)
+  })
+
+  it('keeps unscheduled accepted on AI proposed when a human also commented', () => {
+    const summaries = deriveTriageSummaries([
+      row({
+        issueKey: 'BCIN-8640', inTriage: true, escalated: false, unscheduled: true,
+        disposition: 'accepted', proposedQePOC: { accountId: 'qe-1' },
+        comments: [{
+          author: {
+            accountId: 'person-xiaoning',
+            displayName: 'Xiaoning Cui',
+            accountType: 'atlassian',
+          },
+        }],
+      }),
+    ])
+    expect(summaries['Unscheduled · AI proposed'].count).toBe(1)
+    expect(summaries['Unscheduled · Needs human review'].count).toBe(0)
+  })
 })

@@ -1,4 +1,5 @@
 export const CONFIDENCE_THRESHOLD = 0.9
+export const LIVE_CONFIDENCE_THRESHOLD = 0.8
 export const MINIMUM_LOWER_BOUND = 0.85
 export const Z_ONE_SIDED_95 = 1.6448536269514722
 

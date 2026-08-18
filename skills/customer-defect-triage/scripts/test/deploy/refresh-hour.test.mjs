@@ -15,6 +15,19 @@ describe('refresh-hour live six ingest', () => {
     expect(source).not.toContain('projects: [...EXACT_SOURCE_PROJECTS]')
   })
 
+  it('injects the approved live roster into createDefaultIngest', () => {
+    expect(source).toContain('rosterPolicy')
+    expect(source).toContain('approveLiveEligibleRoster')
+    expect(source).not.toContain('projects: [...EXACT_SOURCE_PROJECTS]')
+  })
+
+  it('marks hour inTriage from eligibility or escalation so summary cards count live rows', () => {
+    expect(source).toContain(
+      'inTriage: ingested.eligible === true || ingested.membership?.escalated === true',
+    )
+    expect(source).not.toContain('inTriage: ingested.membership?.inTriage === true')
+  })
+
   it('imports skill modules relative to this worktree', () => {
     expect(source).toMatch(/from ['"]\.\.\/scripts\//)
     expect(source).toMatch(/from ['"]\.\.\/config\//)

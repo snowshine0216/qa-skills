@@ -1,0 +1,67 @@
+{
+  "claim": "both-hit >=0.80 accepted; AI proposed card is 5; 4944 stays domain_only",
+  "runId": "run-2026-08-18T12-27",
+  "projectionPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-18T12-27/projection.json",
+  "acceptedKeys": [
+    "BCIN-8640",
+    "BCSA-5409",
+    "BCVE-9836",
+    "BCED-6593",
+    "BCVE-9908"
+  ],
+  "liveStrip": {
+    "AI proposed": 5,
+    "Escalated": 4,
+    "Needs Human review": 8
+  },
+  "BCSA-5409": {
+    "issueKey": "BCSA-5409",
+    "inTriage": true,
+    "eligible": true,
+    "currentAssignee": {
+      "accountId": "557058:faafb4ee-d823-4f37-80d4-dc87ab29ca49",
+      "displayName": "Menglu Xia"
+    },
+    "processedBy": [],
+    "disposition": "accepted",
+    "proposedQePOC": {
+      "accountId": "5c044c2fd8fae3561c1966c0",
+      "displayName": "nwang"
+    },
+    "proposalConfidence": 0.82,
+    "abstentionReason": null,
+    "proposalWhy": {
+      "case": "both",
+      "sentence": "Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.",
+      "cssDisplayName": "Menglu",
+      "cssQe": "nwang",
+      "domainLabel": "sec auth",
+      "domainQe": "nwang"
+    }
+  },
+  "BCSA-4944": {
+    "issueKey": "BCSA-4944",
+    "inTriage": false,
+    "eligible": false,
+    "currentAssignee": {
+      "accountId": "615793ec198b4f006842ee39",
+      "displayName": "Cheng Qi"
+    },
+    "processedBy": [],
+    "disposition": "human_review_required",
+    "proposedQePOC": {
+      "accountId": "557058:65fbcfd5-7a9a-49f4-998d-298bfa908a5b",
+      "displayName": "lizhu"
+    },
+    "proposalConfidence": 0.4,
+    "abstentionReason": "domain_only",
+    "proposalWhy": {
+      "case": "domain_only",
+      "sentence": "Domain falls into sec auth (nwang), but no CSS map; fallback lizhu.",
+      "cssDisplayName": null,
+      "cssQe": null,
+      "domainLabel": "sec auth",
+      "domainQe": "nwang"
+    }
+  }
+}
