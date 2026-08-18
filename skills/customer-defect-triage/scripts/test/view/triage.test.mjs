@@ -124,14 +124,22 @@ describe('buildTriageViewModel', () => {
       latestComment: { copy: 'No comments yet', createdAt: '2026-07-01T08:00:00.000Z' },
     })
     expect(view.rows[0].lastUpdate.at).toBe('2026-08-10T12:00:00.000Z')
-    expect(view.rows[0].proposal.copy).toMatch(/No proposal · 62% < 90% gate/)
+    expect(view.rows[0].proposal.copy).toMatch(/No proposal · 62% < 80% gate/)
     const named = model([sourceRow({
       issueKey: 'BCDA-62',
       proposedQePOC: { accountId: XUYIN, displayName: 'xuyin' },
       proposalConfidence: 0.62,
       abstentionReason: 'below_threshold',
     })]).rows[0]
-    expect(named.proposal.copy).toBe('No proposal · xuyin · 62% < 90% gate')
+    expect(named.proposal.copy).toBe('No proposal · xuyin · 62% < 80% gate')
+    const accepted = model([sourceRow({
+      issueKey: 'BCSA-5409',
+      disposition: 'accepted',
+      proposedQePOC: { accountId: YAOLLI, displayName: 'nwang' },
+      proposalConfidence: 0.82,
+      abstentionReason: null,
+    })]).rows[0]
+    expect(accepted.proposal.copy).toBe('nwang · 82%')
     const belowSixty = model([sourceRow({
       issueKey: 'BCDA-64',
       proposedQePOC: { accountId: XUYIN, displayName: 'lizhu' },
@@ -277,7 +285,7 @@ describe('buildTriageViewModel', () => {
       sourceRow({
         issueKey: 'BCFR-2', project: { key: 'BCFR' }, company: 'Beta',
         priority: { name: 'High' }, status: { name: 'In Progress' },
-        latestComment: { excerpt: 'need logs', authorDisplayName: 'pchen', at: NOW },
+        latestComment: { excerpt: 'need logs', authorDisplayName: 'Jira Integration', at: NOW },
       }),
     ]
     const view = model(rows, {
@@ -609,5 +617,35 @@ describe('buildTriageViewModel', () => {
     expect(view.attentionRows).toEqual([])
     expect(view.otherRows).toEqual([])
     expect(view.rows.map((row) => row.issueKey)).toEqual(['BCDA-83', 'BCFR-7000'])
+  })
+
+  it('keeps unscheduled human-looked HRR off Needs review and Assign', () => {
+    const row = humanLookedRow({ inTriage: true, unscheduled: true })
+    const view = model([row])
+    expect(view.rows[0].category).toBe('Not active triage')
+    expect(view.rows[0].assignmentPolicy.allowed).toBe(false)
+    expect(view.rows[0].assignmentPolicy.code).toBe('human_already_processed')
+    expect(view.rows[0].assignmentPolicy.reason).toMatch(/human already processed|assign not needed/i)
+    expect(view.summaries['Unscheduled · Needs human review'].issueKeys).not.toContain(row.issueKey)
+  })
+
+  it('keeps unscheduled bot-only HRR on Needs review with Assign on', () => {
+    const row = botOnlyRow({ inTriage: true, unscheduled: true, escalated: false })
+    const view = model([row])
+    expect(view.rows[0].category).toBe('Unscheduled · Needs human review')
+    expect(view.rows[0].assignmentPolicy.allowed).toBe(true)
+    expect(view.summaries['Unscheduled · Needs human review'].issueKeys).toContain(row.issueKey)
+  })
+
+  it('keeps accepted both-hit AI proposed when a human also commented', () => {
+    const row = {
+      ...acceptedRow(),
+      comments: humanLookedRow().comments,
+      latestComment: humanLookedRow().latestComment,
+    }
+    const view = model([row])
+    expect(view.rows[0].category).toBe('Unscheduled · AI proposed')
+    expect(view.summaries['Unscheduled · AI proposed'].count).toBe(1)
+    expect(view.summaries['Unscheduled · AI proposed'].issueKeys).toContain(row.issueKey)
   })
 })

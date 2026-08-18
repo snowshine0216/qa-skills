@@ -29,6 +29,13 @@ const displayNameIsHuman = (name, policy) => {
 export const humanLookedIn = (comments, policy = defaultPolicy) =>
   (comments ?? []).some((item) => classifyAuthor(authorOf(item), policy) === 'human')
 
+export const rowHumanLookedIn = (row, policy = defaultPolicy) => {
+  const comments = commentsOf(row)
+  if (comments.length) return humanLookedIn(comments, policy)
+  const name = latestDisplayName(row)
+  return name ? displayNameIsHuman(name, policy) : false
+}
+
 export const needsAttention = (row, policy = defaultPolicy) => {
   if (typeof row?.needsAttention === 'boolean') return row.needsAttention
   if (row?.escalated === true || row?.movedOutOfScope === true) return false
