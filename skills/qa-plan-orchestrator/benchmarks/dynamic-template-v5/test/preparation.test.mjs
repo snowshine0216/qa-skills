@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -93,5 +93,51 @@ describe('prepareExperiment', () => {
     const sourceRunDir = join(root, 'source-run')
     await sourceFixture(sourceRunDir, { omit: 'figma' })
     await expect(prepareExperiment({ mainRoot: join(root, 'main'), sourceRunDir, trialId: 'v5-pilot-1' })).rejects.toThrow('missing required source family: figma')
+  })
+
+  it('merges into an existing production runDir without the experiment tree or BCIN SHA pin', async () => {
+    const { prepareExperiment } = await loadSubject()
+    const root = await mkdtemp(join(tmpdir(), 'qpo-v5-live-prep-'))
+    const existingRunDir = join(root, 'output', 'qa-plan-orchestrator', 'LIVE-1', 'runs', 'run-live')
+    await write(join(existingRunDir, 'context', 'jira_issue_LIVE-1.md'), 'jira evidence\n')
+    await write(join(existingRunDir, 'context', 'github_diff_LIVE-1.md'), 'github evidence\n')
+    const productionTask = {
+      feature_id: 'LIVE-1',
+      generator: 'simplified',
+      requested_source_families: ['jira', 'github'],
+      run_key: 'prod-run-key',
+      current_phase: 'phase_2_5_coverage_spine',
+    }
+    const productionRun = { run_key: 'prod-run-key', generator: 'simplified', flags: ['--resume'] }
+    await write(join(existingRunDir, 'task.json'), `${JSON.stringify(productionTask, null, 2)}\n`)
+    await write(join(existingRunDir, 'run.json'), `${JSON.stringify(productionRun, null, 2)}\n`)
+
+    const manifest = await prepareExperiment({
+      existingRunDir,
+      sourceRunDir: existingRunDir,
+      featureId: 'LIVE-1',
+      requiredFamilies: ['jira', 'github'],
+    })
+    const task = JSON.parse(await readFile(join(existingRunDir, 'task.json'), 'utf8'))
+    const run = JSON.parse(await readFile(join(existingRunDir, 'run.json'), 'utf8'))
+    const snapshot = JSON.parse(await readFile(join(existingRunDir, 'source_snapshot.json'), 'utf8'))
+
+    expect(manifest.run_dir).toBe(existingRunDir)
+    expect(snapshot.sha256).toBe(manifest.source_snapshot_sha256)
+    expect(snapshot.sha256).not.toBe('494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0')
+    expect(task).toMatchObject({
+      generator: 'simplified',
+      requested_source_families: ['jira', 'github'],
+      run_key: 'prod-run-key',
+      current_phase: 'phase_2_5_coverage_spine',
+    })
+    expect(task.dynamic_state.max_calls).toBe(4)
+    expect(run.run_key).toBe('prod-run-key')
+    expect(run.generator).toBe('simplified')
+    expect(run.flags).toEqual(['--resume'])
+    await access(join(existingRunDir, 'qa-plan-coverage-boilerplate.md'))
+    await access(join(existingRunDir, 'sources', 'context', 'jira_issue_LIVE-1.md'))
+    await expect(access(join(root, 'output', 'qa-plan-orchestrator-dynamic-template-v5'))).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(access(join(existingRunDir, 'run_report.json'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

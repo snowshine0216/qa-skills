@@ -1,6 +1,6 @@
 // Stage 2: generator-selected sequence. comprehensive stays today's PHASE_ORDER;
 // simplified omits 3/4a/4c/4b/5a/6 and inserts the four v5 gates. v5 handlers
-// exist and fail closed until Stage 3 wraps Dynamic-template-v5.
+// fail closed on a missing required family until a live snapshot can be bound.
 import { describe, expect, it } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -131,19 +131,24 @@ describe('tracePipelineFor', () => {
   })
 })
 
-describe('v5 generate halt', () => {
-  it('runPhaseV5Generate throws HALT_V5_GENERATE_NOT_WIRED', async () => {
-    await expect(runPhaseV5Generate('phase_v5_analyze', 'FEAT', '/tmp')).rejects.toThrow(
-      /HALT_V5_GENERATE_NOT_WIRED/,
-    )
+describe('v5 generate fail-closed before wrap outputs', () => {
+  it('empty unprepared runDir fails closed on missing required family', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'fqpo-v5-empty-'))
+    try {
+      await expect(runPhaseV5Generate('phase_v5_analyze', 'FEAT', runDir)).rejects.toThrow(
+        /missing required source family: jira/,
+      )
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 
-  it.each(V5_PHASE_IDS)('dispatchPhase(%s) throws HALT_V5_GENERATE_NOT_WIRED', async (phaseId) => {
+  it.each(V5_PHASE_IDS)('dispatchPhase(%s) fails closed on missing required family', async (phaseId) => {
     const runDir = mkdtempSync(join(tmpdir(), 'fqpo-v5-halt-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     try {
       await expect(dispatchPhase(phaseId, 'FEAT-V5', runDir, false)).rejects.toThrow(
-        /HALT_V5_GENERATE_NOT_WIRED/,
+        /missing required source family: jira/,
       )
     } finally {
       rmSync(runDir, { recursive: true, force: true })

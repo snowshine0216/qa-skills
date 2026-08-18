@@ -10,7 +10,8 @@
 //
 // After Stage 2 the script branches after Phase 2.5. A file-order scan would
 // see v5 + 4.5/5b/7 AND 3…7, which is neither pipeline. Each arm is parsed
-// separately; 4c stays the only nested conditional, on the comprehensive arm.
+// separately. Nested conditionals: comprehensive 4c, and simplified
+// v5-review / v5-refactor (same not_run shape as 4c).
 
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -188,8 +189,23 @@ describe('run.sh is the phase-order authority', () => {
   it('simplified arm is 0…2.5 + four v5 + 4.5 + 5b + 7 and never 3/4a/4c/4b/5a/6', () => {
     const labels = BRANCHES.simplified.map((c) => phaseLabel(c.phaseId))
     expect(labels).toEqual(SIMPLIFIED_LABELS)
-    expect(BRANCHES.simplified.filter((c) => c.conditional)).toEqual([])
+    expect(BRANCHES.simplified.filter((c) => c.conditional).map((c) => phaseLabel(c.phaseId)))
+      .toEqual(['v5-review', 'v5-refactor'])
     for (const omitted of OMITTED_ON_SIMPLIFIED) expect(labels).not.toContain(omitted)
+  })
+
+  it('does not swallow nextV5Action failures at the review/refactor gates', () => {
+    const captures = RUN_SH.split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.includes('nextV5Action.mjs'))
+    expect(captures).toHaveLength(2)
+    for (const line of captures) {
+      expect(line).toMatch(/V5_NEXT="\$\(node "\$\{SCRIPT_DIR\}\/lib\/generator\/nextV5Action\.mjs" "\$\{RUN_DIR\}"\)"/)
+      expect(line).not.toMatch(/2>\/dev\/null/)
+      expect(line).not.toMatch(/\|\|\s*true/)
+    }
+    expect(RUN_SH).toMatch(/if \[\[ "\$\{V5_NEXT\}" == "review" \|\| "\$\{V5_NEXT\}" == "refactor" \]\]/)
+    expect(RUN_SH).toMatch(/if \[\[ "\$\{V5_NEXT\}" == "refactor" \]\]/)
   })
 
   it('runs 4.5 between 4b and 5a on the comprehensive arm, not after phase 6', () => {
@@ -227,6 +243,10 @@ describe('the run_phase parser sees phases in every shape run.sh could use', () 
       'run_phase phase2_5',
       'if [[ "${GENERATOR}" == "simplified" ]]; then',
       '  run_phase phase_v5_analyze',
+      '  V5_NEXT="$(node "${SCRIPT_DIR}/lib/generator/nextV5Action.mjs" "${RUN_DIR}")"',
+      '  if [[ "${V5_NEXT}" == "review" || "${V5_NEXT}" == "refactor" ]]; then',
+      '    run_phase phase_v5_review',
+      '  fi',
       '  run_phase phase7',
       'else',
       '  run_phase phase3',
@@ -237,7 +257,10 @@ describe('the run_phase parser sees phases in every shape run.sh could use', () 
       'fi',
     ].join('\n')
     const parsed = parseGeneratorPhaseBranches(snippet)
-    expect(parsed.simplified.map((c) => c.phaseId)).toEqual(['phase0', 'phase2_5', 'phase_v5_analyze', 'phase7'])
+    expect(parsed.simplified.map((c) => c.phaseId)).toEqual([
+      'phase0', 'phase2_5', 'phase_v5_analyze', 'phase_v5_review', 'phase7',
+    ])
+    expect(parsed.simplified.find((c) => c.phaseId === 'phase_v5_review').conditional).toBe(true)
     expect(parsed.comprehensive.map((c) => c.phaseId)).toEqual(['phase0', 'phase2_5', 'phase3', 'phase4c', 'phase7'])
     expect(parsed.comprehensive.find((c) => c.phaseId === 'phase4c').conditional).toBe(true)
     expect(parsed.comprehensive.find((c) => c.phaseId === 'phase3').conditional).toBe(false)
@@ -251,6 +274,15 @@ describe('SKILL.md phase table matches run.sh', () => {
 
   it('documents the simplified Dynamic-template-v5 sequence in execution order', () => {
     expect(DOCUMENTED.simplified).toEqual(BRANCHES.simplified.map((c) => phaseLabel(c.phaseId)))
+  })
+
+  it('marks simplified v5-review and v5-refactor as conditional', () => {
+    const review = SKILL_MD.split('\n').find((l) => /^\|\s*v5-review\s*\|/.test(l))
+    const refactor = SKILL_MD.split('\n').find((l) => /^\|\s*v5-refactor\s*\|/.test(l))
+    expect(review).toBeTruthy()
+    expect(refactor).toBeTruthy()
+    expect(review).toMatch(/conditional/i)
+    expect(refactor).toMatch(/conditional/i)
   })
 
   it('marks the conditionally-dispatched comprehensive phase as conditional', () => {

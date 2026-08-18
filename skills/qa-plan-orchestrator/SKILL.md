@@ -81,10 +81,10 @@ unconditional — `4c` runs only in exhaustive-draft mode.
 | 1 | Evidence Gathering | Spawn source-family agents (Jira, Confluence, GitHub, Figma) in parallel |
 | 2 | Artifact Index | Build artifact lookup table from context directory |
 | 2.5 | Coverage Spine Resolver | Resolve the feature decision and coverage spine (ADR 0025); runs the capability-evidence lane |
-| v5-analyze | Dynamic-template-v5 analyze | Evidence analysis after the coverage spine. Mechanical prepare runs inside this phase once Stage 3 wraps the recorded harness |
+| v5-analyze | Dynamic-template-v5 analyze | Evidence analysis after the coverage spine. Mechanical prepare runs inside this phase |
 | v5-draft | Dynamic-template-v5 draft | Draft that replaces Current QPO 4a / 4c / 4b |
-| v5-review | Dynamic-template-v5 review | Conditional review. Reserved so a no-review run shows `not_run` |
-| v5-refactor | Dynamic-template-v5 refactor | Refactor that replaces Current QPO 5a / 6 |
+| v5-review | Dynamic-template-v5 review | **Conditional** review. Dispatched only when the v5 draft has blocking gaps. Reserved so a no-review run shows `not_run` |
+| v5-refactor | Dynamic-template-v5 refactor | **Conditional** refactor. Dispatched only when review requires a rewrite. Replaces Current QPO 5a / 6 |
 | 4.5 | XF Audit | Audit the v5 draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs after v5 refactor and before 5b |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |

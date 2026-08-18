@@ -4,10 +4,10 @@ const REQUIRED_FAMILIES = Object.freeze(['jira', 'confluence', 'github', 'figma'
 const list = (value) => Array.isArray(value) ? value : []
 const text = (value) => typeof value === 'string' ? value.trim() : ''
 
-function sourceErrors(brief) {
+function sourceErrors(brief, requiredFamilies = REQUIRED_FAMILIES) {
   const rows = list(brief?.source_families)
   const ids = new Set(rows.map(({ id }) => id))
-  return REQUIRED_FAMILIES.filter((id) => !ids.has(id)).map((id) => `missing source family: ${id}`)
+  return requiredFamilies.filter((id) => !ids.has(id)).map((id) => `missing source family: ${id}`)
 }
 
 function riskErrors(brief) {
@@ -36,12 +36,12 @@ function lensErrors(brief) {
   return errors
 }
 
-export function validateCoverageBrief(value, { expectedFeatureId = 'BCIN-8194' } = {}) {
+export function validateCoverageBrief(value, { expectedFeatureId = 'BCIN-8194', requiredFamilies = REQUIRED_FAMILIES } = {}) {
   const brief = value && typeof value === 'object' && !Array.isArray(value) ? value : {}
   const errors = [
     ...(brief.schema_version === '1.0.0' ? [] : ['schema_version must be 1.0.0']),
     ...(brief.feature_id === expectedFeatureId ? [] : [`feature_id must be ${expectedFeatureId}`]),
-    ...sourceErrors(brief),
+    ...sourceErrors(brief, requiredFamilies),
     ...riskErrors(brief),
     ...lensErrors(brief),
   ]

@@ -715,10 +715,16 @@ if [[ "${GENERATOR}" == "simplified" ]]; then
   run_phase phase_v5_draft
 
   log_info "--- Phase v5 review: Dynamic-template-v5 ---"
-  run_phase phase_v5_review
+  V5_NEXT="$(node "${SCRIPT_DIR}/lib/generator/nextV5Action.mjs" "${RUN_DIR}")"
+  if [[ "${V5_NEXT}" == "review" || "${V5_NEXT}" == "refactor" ]]; then
+    run_phase phase_v5_review
+  fi
 
   log_info "--- Phase v5 refactor: Dynamic-template-v5 ---"
-  run_phase phase_v5_refactor
+  V5_NEXT="$(node "${SCRIPT_DIR}/lib/generator/nextV5Action.mjs" "${RUN_DIR}")"
+  if [[ "${V5_NEXT}" == "refactor" ]]; then
+    run_phase phase_v5_refactor
+  fi
 
   log_info "--- Phase 4.5: XF Audit ---"
   run_phase phase4_5

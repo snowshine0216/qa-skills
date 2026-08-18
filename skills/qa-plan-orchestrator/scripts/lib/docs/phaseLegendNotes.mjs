@@ -49,7 +49,7 @@ export const PHASE_LEGEND_NOTES = {
   },
   phase_v5_analyze: {
     label: 'v5-A',
-    note: 'Dynamic-template-v5 evidence analysis after the coverage spine. Mechanical prepare runs inside this phase once Stage 3 wraps the recorded harness. Until then the phase <strong>HALTs</strong> <code>HALT_V5_GENERATE_NOT_WIRED</code>.',
+    note: 'Dynamic-template-v5 evidence analysis after the coverage spine. Mechanical prepare runs inside this phase.',
   },
   phase_v5_draft: {
     label: 'v5-D',
@@ -61,7 +61,7 @@ export const PHASE_LEGEND_NOTES = {
   },
   phase_v5_refactor: {
     label: 'v5-F',
-    note: 'Dynamic-template-v5 refactor. Replaces Current QPO 5a / 6 on a <code>simplified</code> run.',
+    note: 'Dynamic-template-v5 <strong>conditional</strong> refactor. Reserved so a no-review run shows <code>not_run</code>. Replaces Current QPO 5a / 6 on a <code>simplified</code> run.',
   },
   phase_4_5_xf_audit: {
     label: 'P4.5',

@@ -68,6 +68,23 @@ describe('dynamic-template-v5 prompts', () => {
     expect(refactor).toContain('Refactor the BCVE-6124')
   })
 
+  it('does not force unrequested xf/wiki/confluence/figma when requiredFamilies is passed', async () => {
+    const { buildAnalyzePrompt } = await loadSubject()
+    const prompt = buildAnalyzePrompt({
+      snapshot,
+      lensRegistry: [{ id: 'bounded-recovery', title: 'Bounded recovery', canonical_layer: 'Error Handling / Recovery', explanation: 'Exercise controlled faults.' }],
+      outputJsonPath: '/run/coverage_brief.json',
+      outputMarkdownPath: '/run/coverage_brief.md',
+      requiredFamilies: ['jira', 'github'],
+    })
+
+    expect(prompt).toContain("'jira' | 'github'")
+    expect(prompt).not.toContain("'xf'")
+    expect(prompt).not.toContain("'wiki'")
+    expect(prompt).not.toContain("'confluence'")
+    expect(prompt).not.toContain("'figma'")
+  })
+
   it('catches draft prompts that are not bound to brief, template, and both digests', async () => {
     const { buildDraftPrompt } = await loadSubject()
     const prompt = buildDraftPrompt({

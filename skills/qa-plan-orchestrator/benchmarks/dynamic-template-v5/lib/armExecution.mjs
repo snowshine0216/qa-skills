@@ -1,10 +1,9 @@
-import { copyFile, readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { buildGateRecord, buildIoRecord, buildLlmRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
-import { renderCoverageBrief, validateCoverageBrief } from './analysisContract.mjs'
 import { coverageLenses } from './coverageLenses.mjs'
-import { validateDynamicPlan } from './planContract.mjs'
+import { evaluateOutput, gateFor } from './armEvaluation.mjs'
 import { buildAnalyzePrompt, buildDraftPrompt, buildRefactorPrompt, buildReviewPrompt } from './prompts.mjs'
 import {
   closeStage, now, openStage, outputNameFor, refreshReport, stageFor,
@@ -17,7 +16,7 @@ const REQUIRED_FAMILIES = Object.freeze(['jira', 'confluence', 'github', 'figma'
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
 const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
 
-async function buildPrompt(runDir, action, run) {
+async function buildPrompt(runDir, action, run, requiredFamilies = REQUIRED_FAMILIES) {
   const snapshot = await readJson(join(runDir, 'source_snapshot.json'))
   const featureId = snapshot.feature_id || 'BCIN-8194'
   const outputPath = join(runDir, outputNameFor(action))
@@ -37,6 +36,7 @@ async function buildPrompt(runDir, action, run) {
         outputJsonPath: outputPath,
         outputMarkdownPath: join(runDir, 'coverage_brief.md'),
         featureId,
+        requiredFamilies,
       }),
     }
   }
@@ -85,7 +85,8 @@ function llmRecord(run, pending, action, lifecycle, extra = {}) {
   })
 }
 
-export async function dispatchNext(runDir) {
+export async function dispatchNext(runDir, options = {}) {
+  const requiredFamilies = options.requiredFamilies ?? REQUIRED_FAMILIES
   const [run, task] = await Promise.all([
     readJson(join(runDir, 'run.json')),
     readJson(join(runDir, 'task.json')),
@@ -95,7 +96,7 @@ export async function dispatchNext(runDir) {
   if (decision.action === 'complete') return decision
   const used = Number(run.experiment.subagent_calls_used) || 0
   if (used >= run.experiment.subagent_budget) throw new Error(`subagent budget exhausted: ${used}/${run.experiment.subagent_budget}`)
-  const { outputPath, prompt } = await buildPrompt(runDir, decision.action, run)
+  const { outputPath, prompt } = await buildPrompt(runDir, decision.action, run, requiredFamilies)
   const promptPath = join(runDir, `${decision.action}.prompt.md`)
   const manifestPath = join(runDir, `${decision.action}.manifest.json`)
   const pending = {
@@ -110,52 +111,8 @@ export async function dispatchNext(runDir) {
   await openStage(runDir, stageFor(decision.action), decision.reason)
   await appendTrace(runDir, llmRecord(run, pending, decision.action, 'dispatched'))
   const committed = await commitPendingDispatch({ runDir, run, task, pending, used, writeJson })
-  await refreshReport(runDir)
+  if (!options.skipReportRefresh) await refreshReport(runDir)
   return committed
-}
-
-async function promoteAnalysis(runDir, outputText) {
-  const parsed = JSON.parse(outputText)
-  const snapshot = await readJson(join(runDir, 'source_snapshot.json')).catch(() => ({}))
-  const validation = validateCoverageBrief(parsed, { expectedFeatureId: snapshot.feature_id || 'BCIN-8194' })
-  if (!validation.ok) throw new Error(`invalid coverage brief: ${validation.errors.join('; ')}`)
-  await writeFile(join(runDir, 'coverage_brief.md'), renderCoverageBrief(validation.brief), 'utf8')
-  return { coverageValidation: validation, statePatch: {} }
-}
-
-async function validatePlanOutput(runDir, outputText, run, action) {
-  const brief = await readJson(join(runDir, 'coverage_brief.json'))
-  const snapshot = await readJson(join(runDir, 'source_snapshot.json')).catch(() => ({}))
-  const validation = validateDynamicPlan(outputText, {
-    brief,
-    requiredFamilies: REQUIRED_FAMILIES,
-    templateSha256: run.experiment.template_sha256,
-    featureId: snapshot.feature_id || 'BCIN-8194',
-  })
-  await writeJson(join(runDir, 'plan_validation.json'), validation)
-  if (action === 'refactor') await copyFile(join(runDir, 'qa_plan_refactored.md'), join(runDir, 'qa_plan_final.md'))
-  return { planValidation: validation, statePatch: { validation } }
-}
-
-const reviewFindings = (text) => String(text).split('\n')
-  .filter((line) => /^\s*(?:[-*]\s*)?BLOCKING_FINDING\b/i.test(line))
-  .map((line) => line.trim())
-
-async function evaluateOutput(runDir, action, outputText, run) {
-  if (action === 'analyze') return promoteAnalysis(runDir, outputText)
-  if (action === 'draft' || action === 'refactor') return validatePlanOutput(runDir, outputText, run, action)
-  return { statePatch: { review: { blocking_findings: reviewFindings(outputText) } } }
-}
-
-function gateFor(action, evaluation) {
-  if (action === 'analyze') {
-    return { gate: 'coverage_brief_contract', verdict: evaluation.coverageValidation.ok ? 'pass' : 'fail', violations: evaluation.coverageValidation.errors }
-  }
-  if (action === 'draft' || action === 'refactor') {
-    const gaps = evaluation.planValidation.blocking_gaps
-    return { gate: 'dynamic_plan_contract', verdict: gaps.length === 0 ? 'pass' : 'fail', violations: gaps }
-  }
-  return { gate: 'conditional_review_findings', verdict: 'pass', violations: [] }
 }
 
 async function recordSuccessfulBoundary(runDir, { run, pending, action, usage, evaluation, elapsedMs }) {
@@ -174,7 +131,8 @@ async function recordSuccessfulBoundary(runDir, { run, pending, action, usage, e
   for (const record of records) await appendTrace(runDir, record)
 }
 
-export async function completeAction(runDir, action, { runtimeUsage } = {}) {
+export async function completeAction(runDir, action, { runtimeUsage, requiredFamilies, skipReportRefresh } = {}) {
+  const families = requiredFamilies ?? REQUIRED_FAMILIES
   const startedAt = Date.now()
   const taskPath = join(runDir, 'task.json')
   const [run, task] = await Promise.all([readJson(join(runDir, 'run.json')), readJson(taskPath)])
@@ -182,7 +140,7 @@ export async function completeAction(runDir, action, { runtimeUsage } = {}) {
   if (!pending || pending.action !== action) throw new Error(`pending action mismatch: expected ${pending?.action ?? 'none'}, received ${action}`)
   const outputText = await readFile(pending.output_path, 'utf8')
   const usage = await writeUsageSidecar({ promptPath: pending.prompt_path, outputPath: pending.output_path, runtimeUsage })
-  const evaluation = await evaluateOutput(runDir, action, outputText, run)
+  const evaluation = await evaluateOutput(runDir, action, outputText, run, families)
   const stateBeforeCompletion = { ...task.dynamic_state, ...evaluation.statePatch }
   const dynamicState = recordCompletion(stateBeforeCompletion, { action, output_path: pending.output_path })
   await recordSuccessfulBoundary(runDir, { run, pending, action, usage, evaluation, elapsedMs: Date.now() - startedAt })
@@ -205,6 +163,6 @@ export async function completeAction(runDir, action, { runtimeUsage } = {}) {
     reason: next.reason,
     durationMs: 0,
   }))
-  await refreshReport(runDir)
+  if (!skipReportRefresh) await refreshReport(runDir)
   return next
 }

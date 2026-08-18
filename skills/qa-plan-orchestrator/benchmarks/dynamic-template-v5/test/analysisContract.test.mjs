@@ -49,6 +49,23 @@ describe('validateCoverageBrief', () => {
     expect(renderCoverageBrief(brief)).toContain('# BCVE-6124 Coverage Brief')
   })
 
+  it('does not require xf or wiki when requiredFamilies is the live requested-only list', async () => {
+    const { validateCoverageBrief } = await loadSubject()
+    const brief = {
+      ...validBrief(),
+      source_families: ['jira', 'github'].map((id) => ({
+        id, disposition: 'used', source_refs: [`${id}:artifact`],
+      })),
+    }
+    const accepted = validateCoverageBrief(brief, { requiredFamilies: ['jira', 'github'] })
+    const rejected = validateCoverageBrief(brief)
+
+    expect(accepted.ok).toBe(true)
+    expect(rejected.ok).toBe(false)
+    expect(rejected.errors).toContain('missing source family: xf')
+    expect(rejected.errors).toContain('missing source family: wiki')
+  })
+
   it.each([
     ['a required source family is absent', (brief) => ({ ...brief, source_families: brief.source_families.slice(1) }), 'missing source family: jira'],
     ['a risk has no source reference', (brief) => ({ ...brief, risks: [{ ...brief.risks[0], source_refs: [] }] }), 'RISK-001 requires source_refs'],

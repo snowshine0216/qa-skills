@@ -125,4 +125,43 @@ describe('completeAction', () => {
     expect(task.dynamic_state.validation.blocking_gaps).toEqual([])
     expect(JSON.parse(await readFile(join(runDir, 'plan_validation.json'), 'utf8')).deterministic_quality).toBe(1)
   })
+
+  it('skips V5_PIPELINE report refresh when skipReportRefresh is set', async () => {
+    const { dispatchNext } = await loadSubject()
+    const runDir = await mkdtemp(join(tmpdir(), 'qpo-v5-skip-report-'))
+    await writeFile(join(runDir, 'run.json'), `${JSON.stringify({ run_key: 'run-4', experiment: { subagent_budget: 4, subagent_calls_used: 0, template_sha256: 'template-sha' } })}\n`, 'utf8')
+    await writeFile(join(runDir, 'task.json'), `${JSON.stringify({ pending_action: null, dynamic_state: { calls: [], validation: null, review: null, max_calls: 4 } })}\n`, 'utf8')
+    await writeFile(join(runDir, 'source_snapshot.json'), `${JSON.stringify({ sha256: 'source-sha', files: [{ family: 'jira', path: 'context/jira.md' }] })}\n`, 'utf8')
+    await writeFile(join(runDir, 'qa-plan-coverage-boilerplate.md'), '# template\n', 'utf8')
+
+    await dispatchNext(runDir, { skipReportRefresh: true, requiredFamilies: ['jira', 'github'] })
+    await expect(readFile(join(runDir, 'run_report.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    const prompt = await readFile(join(runDir, 'analyze.prompt.md'), 'utf8')
+    expect(prompt).toContain("'jira' | 'github'")
+    expect(prompt).not.toContain("'xf'")
+  })
+
+  it('accepts a requested-only analyze brief when requiredFamilies is passed', async () => {
+    const { completeAction } = await loadSubject()
+    const runDir = await mkdtemp(join(tmpdir(), 'qpo-v5-arm-requested-'))
+    const promptPath = join(runDir, 'analyze.prompt.md')
+    const outputPath = join(runDir, 'coverage_brief.json')
+    const liveBrief = {
+      ...brief,
+      source_families: ['jira', 'github'].map((id) => ({ id, disposition: 'used', source_refs: [`${id}:artifact`] })),
+    }
+    await writeFile(promptPath, 'Analyze requested families.', 'utf8')
+    await writeFile(outputPath, `${JSON.stringify(liveBrief, null, 2)}\n`, 'utf8')
+    await writeFile(join(runDir, 'run.json'), `${JSON.stringify({ run_key: 'run-5', experiment: { subagent_calls_used: 1 } })}\n`, 'utf8')
+    await writeFile(join(runDir, 'task.json'), `${JSON.stringify({
+      pending_action: { action: 'analyze', prompt_path: promptPath, output_path: outputPath, manifest_path: join(runDir, 'analyze.manifest.json') },
+      dynamic_state: { calls: [], validation: null, review: null, max_calls: 4 },
+    })}\n`, 'utf8')
+
+    const next = await completeAction(runDir, 'analyze', {
+      requiredFamilies: ['jira', 'github'],
+      skipReportRefresh: true,
+    })
+    expect(next.action).toBe('draft')
+  })
 })
