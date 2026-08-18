@@ -4,13 +4,11 @@ import { renderLive } from './render-live.mjs'
 import { renderShell } from './render-shell.mjs'
 import { renderSummary } from './render-summary.mjs'
 import {
-  assignPayload, closeAssignChrome, guardAssignCancel, isAssignDialogBusy, openAssignDialog,
-  runAssignWhileBusy, syncAssignSubmit,
+  closeAssignChrome, guardAssignCancel, isAssignDialogBusy, openAssignDialog, syncAssignSubmit,
 } from './assign-actions.mjs'
-import {
-  assignControls, layoutOf, mutationAnnouncement, parseView, readOperator, resolveOperator,
-  successAnnouncement, toSearch, writeOperator,
-} from './state.mjs'
+import { submitAssignIssue } from './assign-submit.mjs'
+import { layoutOf, parseView, readOperator, resolveOperator, toSearch, writeOperator } from './state.mjs'
+import { createViewRefresh } from './view-refresh.mjs'
 
 const app = document.getElementById('app')
 const state = {
@@ -36,7 +34,7 @@ const busyAssignDialog = () => isAssignDialogBusy(document.getElementById('assig
 
 const paintMain = () => {
   const main = document.getElementById('main')
-  if (!main || busyAssignDialog()) return
+  if (!main) return
   if (state.query.view === 'summary') {
     main.innerHTML = renderSummary(state.summary, {
       dates: state.summaryDates, date: state.query.date,
@@ -55,8 +53,7 @@ const paintMain = () => {
   }
 }
 
-const paint = () => {
-  if (busyAssignDialog()) return
+const paintView = () => {
   app.innerHTML = renderShell({
     view: state.query.view,
     operators: state.operators.operators,
@@ -67,22 +64,28 @@ const paint = () => {
   paintMain()
 }
 
-const load = async () => {
-  if (busyAssignDialog()) return
+let refresh
+const loadView = async ({ generation }) => {
   const operators = await loadOperators()
+  if (!refresh.isCurrent(generation)) return
   state.operators = operators.body ?? { operators: [] }
   state.operator = resolveOperator(readOperator(), state.operators)
   if (readOperator() && !state.operator) writeOperator(null)
   if (state.query.view === 'summary') {
     state.summaryDates = (await loadSummaries()).body?.dates ?? []
+    if (!refresh.isCurrent(generation)) return
     state.summary = (await loadSummary(state.query.date)).body ?? {}
   }
   else if (state.query.view === 'journal') state.journal = (await loadJournal(state.query)).body ?? { entries: [] }
   else if (state.query.view === 'live' || state.query.view === 'no-progress') {
     state.triage = (await loadTriage(state.query)).body ?? state.triage
   }
-  paint()
+  if (!refresh.isCurrent(generation)) return
+  refresh.requestPaint(generation)
 }
+
+refresh = createViewRefresh({ isBusy: busyAssignDialog, load: loadView, paint: paintView })
+const load = () => refresh.requestLoad(state.query)
 
 const navigate = (search) => {
   history.pushState({}, '', search || '/')
@@ -107,46 +110,24 @@ const openAssign = (issueKey) => {
 }
 
 const submitAssign = async (issueKey) => {
-  const dialog = document.getElementById('assign-dialog')
-  if (isAssignDialogBusy(dialog)) return
-  const row = state.triage.rows.find((item) => item.issueKey === issueKey)
-  const draft = state.drafts[issueKey] ?? {}
-  const controls = assignControls({
-    row, operator: state.operator, draft, roster: state.triage.roster,
+  const applied = await submitAssignIssue({
+    dialog: document.getElementById('assign-dialog'),
+    issueKey,
+    row: state.triage.rows.find((item) => item.issueKey === issueKey),
+    draft: state.drafts[issueKey] ?? {},
+    operator: state.operator,
+    roster: state.triage.roster,
+    directory: state.operators,
+    assignIssue,
+    setDraft,
+    announce,
+    writeOperator,
+    resolveOperator,
+    load,
+    onBusyCleared: () => refresh.onBusyCleared(),
+    rowAfterLoad: (key) => state.triage.rows.find((item) => item.issueKey === key),
   })
-  if (!row || controls.disabled) return
-  const body = assignPayload({ dialog, row, directory: state.operators })
-  if (!body) return
-  let result
-  try {
-    result = await runAssignWhileBusy(dialog, () => assignIssue(issueKey, body))
-  } catch {
-    dialog?.close()
-    const failed = mutationAnnouncement(500, issueKey)
-    setDraft(issueKey, { error: failed.message })
-    announce(failed.message)
-    return
-  }
-  dialog?.close()
-  const outcome = mutationAnnouncement(result.response.status, issueKey)
-  if (!outcome.reload) {
-    setDraft(issueKey, {
-      error: outcome.tone === 'stale'
-        ? 'Stale revision — review the refreshed Jira state.'
-        : outcome.message,
-    })
-    announce(outcome.message)
-    return
-  }
-  const operator = {
-    accountId: body.recordedOperatorAccountId,
-    operatorDirectoryVersion: body.operatorDirectoryVersion,
-  }
-  writeOperator(operator)
-  state.operator = resolveOperator(operator, state.operators)
-  await load()
-  const confirmed = state.triage.rows.find((item) => item.issueKey === issueKey)
-  announce(successAnnouncement(confirmed, body.selectedAccountId, issueKey))
+  if (applied?.nextOperator) state.operator = applied.nextOperator
 }
 
 const openLatestStatus = (trigger) => {
@@ -209,7 +190,7 @@ window.addEventListener('resize', () => {
   const next = layoutOf(window.innerWidth)
   if (next === state.layout) return
   state.layout = next
-  paintMain()
+  refresh.requestPaint()
 })
 app.addEventListener('click', onClick)
 app.addEventListener('change', onChange)

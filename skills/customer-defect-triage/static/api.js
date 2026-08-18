@@ -1,15 +1,30 @@
+export function parseJsonText(text) {
+  if (text == null || !String(text).trim()) return { ok: false, body: null }
+  try {
+    return { ok: true, body: JSON.parse(text) }
+  } catch {
+    return { ok: false, body: null }
+  }
+}
+
 const json = async (response) => {
-  const text = await response.text()
-  return { response, body: text ? JSON.parse(text) : null }
+  const parsed = parseJsonText(await response.text())
+  return { response, body: parsed.body, parseOk: parsed.ok }
 }
 
 export const getJson = (path) => fetch(path).then(json)
 
-export const postJson = (path, body) => fetch(path, {
-  method: 'POST',
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify(body),
-}).then(json)
+export const postJson = async (path, body) => {
+  try {
+    return await json(await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }))
+  } catch {
+    return { response: null, body: null, parseOk: false, transport: true }
+  }
+}
 
 const query = (params) => {
   const search = new URLSearchParams()

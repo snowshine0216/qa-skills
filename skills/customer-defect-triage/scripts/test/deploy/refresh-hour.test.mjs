@@ -36,6 +36,18 @@ describe('refresh-hour live six ingest', () => {
     )
   })
 
+  it('reuses the latest hour when mid-hour ingest leaves captured empty', () => {
+    expect(source).toContain('resolveHourProjection')
+    expect(source).toContain('reused')
+  })
+
+  it('carries summaryArchive from the latest hour instead of a pinned run', () => {
+    expect(source).toContain('readLatestSummaryArchive')
+    expect(source).toContain("join(OUTPUT_DIR, 'runtime/hours')")
+    expect(source).not.toContain('run-2026-08-15T15')
+    expect(source).not.toContain('PRIOR_PROJECTION')
+  })
+
   it('stamps git HEAD from this file\'s repo, not the primary checkout path', () => {
     expect(source).toMatch(/import\.meta\.url/)
     expect(source).not.toMatch(

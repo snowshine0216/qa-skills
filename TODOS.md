@@ -10,13 +10,13 @@ Parked programs (do not copy items here):
 
 ## Stage 1 — Customer defect triage live ops
 
-- [ ] **Pull `main` on the launchd checkout and restart `:4319`.** Assign & comment used `crypto.randomUUID`, which is missing on `http://10.197.104.237:4319/`. After merge, pull `/Users/xuyin/Documents/Repository/qa-skills` and run `bash skills/customer-defect-triage/deploy/refresh-and-serve.sh`.
-- [ ] **Log a parse miss to the refresh `.log`, not only `.err`.** If `projectionPath` is absent, tee already wrote a green ingest to `.log` and `:4319` stays on the prior hour.
-- [ ] **Fail loudly when launchd’s pinned Node is missing.** The wrapper still `source`s `lib/bash/nodeRuntime.sh` from Documents if `node` is not on PATH; under launchd that is TCC 126, so ingest never runs and the old page stays up.
-- [ ] **Carry End-of-day `summaryArchive` from the latest hour.** `refresh-hour.mjs` still reseeds from pinned `run-2026-08-15T15`, so later days never accumulate.
-- [ ] **Do not throw when mid-hour `runOnce` skips ingest.** `unusedRunId` plus an empty `captured` map makes `buildProjection` throw `overlay missing live bundles` until the Shanghai hour rolls.
-- [ ] **Replay skipped `load`/`paint` after an in-flight assign ends.** Browser Back during Commenting writes `state.query` then no-ops `load()`; a late pre-busy fetch can also paint a stale snapshot after busy clears.
-- [ ] **Distinguish throw-after-Jira-write from a local 500.** A non-JSON 200 or dropped connection after the POST applies currently closes the modal and invites a second command id.
+- [x] **Pull `main` on the launchd checkout and restart `:4319`.** Documents checkout was already at `7592a1e66` (v0.17.1.12). Restarted `serve-live` on `run-2026-08-18T17-30` without a mid-hour ingest rebuild so the UUID fallback is live before items 4–5 land.
+- [x] **Log a parse miss to the refresh `.log`, not only `.err`.** Wrapper now `log`s and echoes to stderr before `exit 1`.
+- [x] **Fail loudly when launchd’s pinned Node is missing.** Missing `node` no longer sources `nodeRuntime.sh`; it checks v25.8.1, writes `.log`/`.err`, and exits 1.
+- [x] **Carry End-of-day `summaryArchive` from the latest hour.** `readLatestSummaryArchive` walks `runtime/hours/*/projection.json` instead of pinned `run-2026-08-15T15`.
+- [x] **Do not throw when mid-hour `runOnce` skips ingest.** Empty `captured` reuses the latest hour projection; a real ingest still fails closed on missing keys.
+- [x] **Replay skipped `load`/`paint` after an in-flight assign ends.** `createViewRefresh` queues the latest query while Commenting and replays after busy clears; stale generations do not paint.
+- [x] **Distinguish throw-after-Jira-write from a local 500.** 200/202 with unreadable body or a dropped POST is `tone: unknown` + reload; draft keeps the same `commandId`.
 
 ## Stage 2 — Customer defect analysis publish
 

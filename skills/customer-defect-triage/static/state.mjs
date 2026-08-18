@@ -118,24 +118,7 @@ export const needsOverride = (row, selectedId) => {
   return true
 }
 
-export const mutationAnnouncement = (status, issueKey, kind = 'assign') => {
-  const noun = kind === 'repair' ? 'repair' : 'assignment'
-  if (status === 200) return { reload: true, tone: 'pending-confirm', message: null }
-  if (status === 202) {
-    return { reload: false, tone: 'reconciling', message: `Reconciling ${noun} for ${issueKey}` }
-  }
-  if (status === 409) {
-    return { reload: false, tone: 'stale', message: `Stale revision for ${issueKey}` }
-  }
-  const label = kind === 'repair' ? 'Repair' : 'Assignment'
-  return { reload: false, tone: 'error', message: `${label} error for ${issueKey}` }
-}
-
-export const successAnnouncement = (row, selectedAccountId, issueKey) => (
-  row?.currentAssignee?.accountId === selectedAccountId
-    ? `Assigned ${issueKey}`
-    : `Reconciling assignment for ${issueKey}`
-)
+export { mutationAnnouncement, successAnnouncement } from './assign-outcome.mjs'
 
 export const selectedAccountOf = (row, draft) =>
   draft?.selectedAccountId || row.assignmentCommand?.selectedAccountId || ''
