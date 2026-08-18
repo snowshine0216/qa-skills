@@ -90,4 +90,42 @@ describe('portable frozen corpus', () => {
     await expect(fixture.corpus.publish({ repositoryRoot: fixture.repositoryRoot, campaignId, destination, files: { 'BCVE-6124/unified/source/token.md': Buffer.from('Authorization: Bearer abcdefghijklmnopqrstuvwxyz') } })).rejects.toThrow(/credential/i)
     await expect(fixture.corpus.publish({ repositoryRoot: fixture.repositoryRoot, campaignId, destination, files: { 'BCVE-6124/unified/audit/answer-sets.json': Buffer.from('{}') } })).rejects.toThrow(/unallowlisted/i)
   })
+
+  it('accepts a replay pointer lock whose frozen_root is the source campaign corpus', async () => {
+    const fixture = await makeFixture()
+    const replayId = 'dynamic-template-v5-replay'
+    const replayLock = {
+      ...fixture.lock,
+      campaign_id: replayId,
+      source_campaign: campaignId,
+      frozen_root: portableCorpusRoot(campaignId),
+    }
+    await expect(fixture.corpus.inspect({ repositoryRoot: fixture.repositoryRoot, lock: replayLock })).resolves.toMatchObject({
+      ok: true, root: portableCorpusRoot(campaignId),
+    })
+    expect(resolvePortableCorpusPath({ repositoryRoot: fixture.repositoryRoot, lock: replayLock, path: replayLock.frozen_root }))
+      .toBe(join(fixture.repositoryRoot, portableCorpusRoot(campaignId)))
+    await expect(fixture.corpus.inspect({
+      repositoryRoot: fixture.repositoryRoot,
+      lock: { ...replayLock, frozen_root: portableCorpusRoot(replayId) },
+    })).rejects.toThrow(/PORTABLE_FROZEN_CORPUS/i)
+    await expect(fixture.corpus.inspect({
+      repositoryRoot: fixture.repositoryRoot,
+      lock: { ...fixture.lock, campaign_id: replayId, frozen_root: portableCorpusRoot(campaignId) },
+    })).rejects.toThrow(/PORTABLE_FROZEN_CORPUS/i)
+    const selfRoot = join(fixture.repositoryRoot, portableCorpusRoot(replayId), 'BCVE-6124/unified/native')
+    await fs.mkdir(selfRoot, { recursive: true })
+    await fs.writeFile(join(selfRoot, 'jira.json'), fixture.bytes)
+    const selfCoordinate = `${portableCorpusRoot(replayId)}/BCVE-6124/unified/native/jira.json`
+    const selfLock = {
+      ...fixture.lock,
+      campaign_id: replayId,
+      frozen_root: portableCorpusRoot(replayId),
+      files: [{ path: selfCoordinate, sha256: sha(fixture.bytes), byte_size: fixture.bytes.length }],
+      corpus_tree_digest: fixture.lock.corpus_tree_digest,
+    }
+    await expect(fixture.corpus.inspect({ repositoryRoot: fixture.repositoryRoot, lock: selfLock })).resolves.toMatchObject({
+      ok: true, root: portableCorpusRoot(replayId),
+    })
+  })
 })

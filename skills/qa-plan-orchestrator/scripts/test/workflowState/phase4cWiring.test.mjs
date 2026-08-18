@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PHASE_ORDER, isPhasePast } from '../../lib/workflowState/phaseOrder.mjs'
+import { PHASE_ORDER, isPhasePast, phaseOrderFor } from '../../lib/workflowState/phaseOrder.mjs'
 import { resolvePhaseSpawnOutputFiles } from '../../lib/promptDrafting/phasePaths.mjs'
 import { isCachedOutputResume } from '../../lib/spawn/runSpawnPhase.mjs'
 
@@ -14,6 +14,16 @@ describe('phase4c wiring', () => {
     expect(i4a).toBeGreaterThanOrEqual(0)
     expect(i4c).toBe(i4a + 1)
     expect(i4b).toBe(i4c + 1)
+  })
+  it('4c stays between 4a and 4b on the comprehensive arm only', () => {
+    const comprehensive = phaseOrderFor('comprehensive')
+    const simplified = phaseOrderFor('simplified')
+    expect(comprehensive).toEqual([...PHASE_ORDER])
+    expect(comprehensive.indexOf('phase_4c_compress'))
+      .toBe(comprehensive.indexOf('phase_4a_subcategory_draft') + 1)
+    expect(simplified).not.toContain('phase_4c_compress')
+    expect(simplified).not.toContain('phase_4a_subcategory_draft')
+    expect(simplified).not.toContain('phase_4b_top_category_draft')
   })
   it('4c is not "already complete" right after 4a, but IS after 4b', () => {
     expect(isPhasePast('phase_4a_subcategory_draft', 'phase_4c_compress')).toBe(false)

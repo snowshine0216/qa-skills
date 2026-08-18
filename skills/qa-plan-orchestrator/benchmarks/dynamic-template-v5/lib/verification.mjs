@@ -45,7 +45,7 @@ export async function verifyRun(runDir, { expectedSourceSha = EXPECTED_SOURCE, e
   return { ok: violations.length === 0, run_dir: runDir, calls_used: experiment?.subagent_calls_used ?? null, violations }
 }
 
-export async function verifyExperiment({ mainRoot, trialId, expectedSourceSha, expectedTemplateSha }) {
-  const runDir = runDirFor(mainRoot, SKILL, FEATURE, runIdFor(trialId))
+export async function verifyExperiment({ mainRoot, trialId, expectedSourceSha, expectedTemplateSha, featureId = FEATURE }) {
+  const runDir = runDirFor(mainRoot, SKILL, featureId, runIdFor(trialId))
   return verifyRun(runDir, { expectedSourceSha, expectedTemplateSha })
 }

@@ -13,7 +13,7 @@ drafts scenarios, reviews, and promotes `qa_plan_final.md`. Reads and writes
 [`qa-browser-test`](../qa-browser-test/README.md) executes the plan;
 [`qa-plan-gap-miner`](../qa-plan-gap-miner/SKILL.md) compares or mines gaps.
 
-Eight numbered phases (0–7), fourteen executed steps (0.5, 2.5, 4a/4c/4b/4.5, 5a/5b).
+Eight numbered phases (0–7). The `generator` stamp selects the executed sequence: `simplified` (default) runs Dynamic-template-v5 generate after 2.5, then 4.5 / 5b / 7; `comprehensive` keeps the fourteen Current QPO steps.
 
 ## Run
 
@@ -23,6 +23,13 @@ From the repo root, in this checkout:
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --request-file /tmp/operator-request.txt
 bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --resume
 ```
+
+`--generator simplified|comprehensive` (env: `FQPO_GENERATOR`) selects the plan
+generator. Unset means `simplified` (Dynamic-template-v5). `comprehensive` is
+the Current QPO pipeline. A fresh run uses CLI if present, else env, else
+`simplified`, and stamps `generator` on `task.json` and `run.json`. `--resume`
+and `--refine` keep that stamp; omit is fine; a disagreeing flag is refused.
+An unstamped in-flight or finalized run needs `--generator comprehensive` once.
 
 Needs `jira` on PATH (`jira-run.sh`) for Phase 1, plus this repo’s `.env`
 (`JIRA_BASE_URL`, `JIRA_API_TOKEN`, `JIRA_EMAIL`). See the root README Jira

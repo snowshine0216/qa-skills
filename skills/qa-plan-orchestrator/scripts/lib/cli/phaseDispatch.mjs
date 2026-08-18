@@ -60,6 +60,14 @@ async function routePhase(phaseId, featureId, runDir, dryRun) {
   } else if (phaseId === 'phase2_5') {
     const { runPhase2_5 } = await import('../runPhase2_5.mjs')
     await runPhase2_5(featureId, runDir)
+  } else if (
+    phaseId === 'phase_v5_analyze'
+    || phaseId === 'phase_v5_draft'
+    || phaseId === 'phase_v5_review'
+    || phaseId === 'phase_v5_refactor'
+  ) {
+    const { runPhaseV5Generate } = await import('../generator/runPhaseV5Generate.mjs')
+    await runPhaseV5Generate(phaseId, featureId, runDir)
   } else if (phaseId === 'phase3') {
     await runSpawnPhase(featureId, runDir, 'phase3')
   } else if (phaseId === 'phase4a') {

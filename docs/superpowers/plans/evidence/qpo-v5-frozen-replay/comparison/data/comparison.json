@@ -1,0 +1,1108 @@
+{
+  "generated_at": "2026-08-17T22:31:49.951Z",
+  "snapshot": {
+    "replay_report_digest": "817cf7d0b2db4b1a1712072981ec351a81341982922ddb7f1179cee8c27b2397",
+    "golden_report_digest": "a7705790ff0b46a099aa9ddd97199b4027dbf6d350fe8fd76d3b2aafe7b914ea"
+  },
+  "verdict": {
+    "result": "no-go",
+    "flipping_gate": "similarity_bar",
+    "flipping_case": "BCVE-6124",
+    "reason": "Replay unsupported rate 0.6029411764705882 missed bars.json cap 0.580 (baseline 0.530). Ticket 04: one weak case fails the cohort.",
+    "operator_override": "BCFR-4963 and BCED-5432 were operator-continued after the BCVE Similarity-bar fail; both later passed both bars.",
+    "replacement_boundary": "not licensed"
+  },
+  "disclosure": "These are Replay campaign official scores from the reduced-generator evaluate seam. They are not official golden-backtest-v1 rows. Current QPO phase_completeness and model_receipts were not required.",
+  "cases": [
+    {
+      "case_id": "BCVE-6124",
+      "bars": {
+        "golden_recall_baseline": 0.587,
+        "golden_recall_floor": 0.537,
+        "golden_recall_covered": 360,
+        "golden_recall_eligible": 613,
+        "unsupported_rate_baseline": 0.53,
+        "unsupported_rate_cap": 0.58,
+        "unsupported_count": 176,
+        "unsupported_generated": 332,
+        "calls_max": 19,
+        "tokens_max": 115944
+      },
+      "current_qpo": {
+        "label": "Current QPO (golden-backtest-v1)",
+        "golden_recall": 0.5872756933115824,
+        "golden_covered": 360,
+        "golden_eligible": 613,
+        "unsupported_rate": 0.53,
+        "unsupported_count": 176,
+        "unsupported_generated": 332,
+        "defect_recall": 0.14625850340136054,
+        "defect_covered": 43,
+        "defect_eligible": 294,
+        "trials": [
+          {
+            "trial": 1,
+            "attempt": 2,
+            "exact": {
+              "golden": {
+                "covered": 37,
+                "missing": 175,
+                "total": 212
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 100,
+                "total": 100
+              },
+              "generated": {
+                "covered": 49,
+                "missing": 49,
+                "unsupported": 49,
+                "total": 98
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 398,
+                "covered": 179,
+                "missing": 219
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 80,
+                  "covered_semantic": 86,
+                  "covered_exact": 37,
+                  "needs_human_review": 9
+                },
+                "defect": {
+                  "missing": 90,
+                  "needs_human_review": 3,
+                  "covered_semantic": 7
+                },
+                "generated": {
+                  "covered_exact": 49,
+                  "missing": 49
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 19,
+              "tokens": 115944,
+              "tokens_source": "mixed",
+              "wall_clock_ms": 7236250,
+              "stage_time_ms": 7559754
+            }
+          },
+          {
+            "trial": 2,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 39,
+                "missing": 173,
+                "total": 212
+              },
+              "defect": {
+                "covered": 2,
+                "missing": 98,
+                "total": 100
+              },
+              "generated": {
+                "covered": 51,
+                "missing": 59,
+                "unsupported": 59,
+                "total": 110
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 415,
+                "covered": 190,
+                "missing": 225
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 87,
+                  "covered_semantic": 81,
+                  "covered_exact": 39,
+                  "needs_human_review": 5
+                },
+                "defect": {
+                  "missing": 79,
+                  "covered_semantic": 17,
+                  "covered_exact": 2,
+                  "needs_human_review": 2
+                },
+                "generated": {
+                  "covered_exact": 51,
+                  "missing": 59
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 19,
+              "tokens": 80516,
+              "tokens_source": "estimated",
+              "wall_clock_ms": 6744267,
+              "stage_time_ms": 7538044
+            }
+          },
+          {
+            "trial": 3,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 39,
+                "missing": 173,
+                "total": 212
+              },
+              "defect": {
+                "covered": 2,
+                "missing": 98,
+                "total": 100
+              },
+              "generated": {
+                "covered": 56,
+                "missing": 68,
+                "unsupported": 68,
+                "total": 124
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 426,
+                "covered": 190,
+                "missing": 236
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 86,
+                  "covered_semantic": 78,
+                  "needs_human_review": 9,
+                  "covered_exact": 39
+                },
+                "defect": {
+                  "missing": 82,
+                  "covered_semantic": 15,
+                  "covered_exact": 2,
+                  "needs_human_review": 1
+                },
+                "generated": {
+                  "covered_exact": 56,
+                  "missing": 68
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 16,
+              "tokens": 106221,
+              "tokens_source": "estimated",
+              "wall_clock_ms": 5024243,
+              "stage_time_ms": 5700716
+            }
+          }
+        ]
+      },
+      "replay": {
+        "label": "Dynamic-template-v5 replay",
+        "status": "scored",
+        "golden_recall": 0.5939086294416244,
+        "unsupported_rate": 0.6029411764705882,
+        "similarity_bar": "fail",
+        "cost_bar": "pass",
+        "trials": [
+          {
+            "trial": 1,
+            "attempt": 2,
+            "exact": {
+              "golden": {
+                "covered": 33,
+                "missing": 179,
+                "total": 212
+              },
+              "defect": {
+                "covered": 2,
+                "missing": 98,
+                "total": 100
+              },
+              "generated": {
+                "covered": 27,
+                "missing": 19,
+                "unsupported": 19,
+                "total": 46
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 339,
+                "covered": 151,
+                "missing": 188
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 83,
+                  "covered_semantic": 80,
+                  "needs_human_review": 16,
+                  "covered_exact": 33
+                },
+                "defect": {
+                  "missing": 86,
+                  "covered_semantic": 9,
+                  "covered_exact": 2,
+                  "needs_human_review": 3
+                },
+                "generated": {
+                  "missing": 19,
+                  "covered_exact": 27
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 22800,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 813193
+            }
+          },
+          {
+            "trial": 2,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 47,
+                "missing": 165,
+                "total": 212
+              },
+              "defect": {
+                "covered": 2,
+                "missing": 98,
+                "total": 100
+              },
+              "generated": {
+                "covered": 27,
+                "missing": 17,
+                "unsupported": 17,
+                "total": 44
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 330,
+                "covered": 156,
+                "missing": 174
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 73,
+                  "covered_semantic": 72,
+                  "covered_exact": 47,
+                  "needs_human_review": 20
+                },
+                "defect": {
+                  "missing": 84,
+                  "covered_semantic": 8,
+                  "needs_human_review": 6,
+                  "covered_exact": 2
+                },
+                "generated": {
+                  "missing": 17,
+                  "covered_exact": 27
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 22493,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 841172
+            }
+          },
+          {
+            "trial": 3,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 0,
+                "missing": 212,
+                "total": 212
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 100,
+                "total": 100
+              },
+              "generated": {
+                "covered": 0,
+                "missing": 46,
+                "unsupported": 46,
+                "total": 46
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 345,
+                "covered": 131,
+                "missing": 214
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 84,
+                  "covered_semantic": 119,
+                  "needs_human_review": 9
+                },
+                "defect": {
+                  "missing": 84,
+                  "needs_human_review": 4,
+                  "covered_semantic": 12
+                },
+                "generated": {
+                  "missing": 46
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 24922,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 841716
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "BCFR-4963",
+      "bars": {
+        "golden_recall_baseline": 0.348,
+        "golden_recall_floor": 0.298,
+        "golden_recall_covered": 121,
+        "golden_recall_eligible": 348,
+        "unsupported_rate_baseline": 0.245,
+        "unsupported_rate_cap": 0.295,
+        "unsupported_count": 34,
+        "unsupported_generated": 139,
+        "calls_max": 15,
+        "tokens_max": 120903
+      },
+      "current_qpo": {
+        "label": "Current QPO (golden-backtest-v1)",
+        "golden_recall": 0.34770114942528735,
+        "golden_covered": 121,
+        "golden_eligible": 348,
+        "unsupported_rate": 0.245,
+        "unsupported_count": 34,
+        "unsupported_generated": 139,
+        "defect_recall": 0.41935483870967744,
+        "defect_covered": 13,
+        "defect_eligible": 31,
+        "trials": [
+          {
+            "trial": 1,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 11,
+                "missing": 107,
+                "total": 118
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 11,
+                "total": 11
+              },
+              "generated": {
+                "covered": 32,
+                "missing": 13,
+                "unsupported": 13,
+                "total": 45
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 171,
+                "covered": 76,
+                "missing": 95
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 76,
+                  "covered_semantic": 29,
+                  "covered_exact": 11,
+                  "needs_human_review": 2
+                },
+                "defect": {
+                  "missing": 6,
+                  "covered_semantic": 4,
+                  "needs_human_review": 1
+                },
+                "generated": {
+                  "covered_exact": 32,
+                  "missing": 13
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 13,
+              "tokens": 114994,
+              "tokens_source": "mixed",
+              "wall_clock_ms": 5007508,
+              "stage_time_ms": 5005997
+            }
+          },
+          {
+            "trial": 2,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 10,
+                "missing": 108,
+                "total": 118
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 11,
+                "total": 11
+              },
+              "generated": {
+                "covered": 34,
+                "missing": 15,
+                "unsupported": 15,
+                "total": 49
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 177,
+                "covered": 79,
+                "missing": 98
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 78,
+                  "covered_semantic": 30,
+                  "covered_exact": 10
+                },
+                "defect": {
+                  "missing": 5,
+                  "needs_human_review": 1,
+                  "covered_semantic": 5
+                },
+                "generated": {
+                  "covered_exact": 34,
+                  "missing": 15
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 15,
+              "tokens": 120903,
+              "tokens_source": "mixed",
+              "wall_clock_ms": 5996336,
+              "stage_time_ms": 6528412
+            }
+          },
+          {
+            "trial": 3,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 15,
+                "missing": 103,
+                "total": 118
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 11,
+                "total": 11
+              },
+              "generated": {
+                "covered": 39,
+                "missing": 6,
+                "unsupported": 6,
+                "total": 45
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 170,
+                "covered": 84,
+                "missing": 86
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "needs_human_review": 4,
+                  "covered_semantic": 26,
+                  "covered_exact": 15,
+                  "missing": 73
+                },
+                "defect": {
+                  "missing": 7,
+                  "covered_semantic": 4
+                },
+                "generated": {
+                  "covered_exact": 39,
+                  "missing": 6
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 15,
+              "tokens": 104769,
+              "tokens_source": "mixed",
+              "wall_clock_ms": 7933055,
+              "stage_time_ms": 8543309
+            }
+          }
+        ]
+      },
+      "replay": {
+        "label": "Dynamic-template-v5 replay",
+        "status": "scored",
+        "golden_recall": 0.7621776504297995,
+        "unsupported_rate": 0.06711409395973154,
+        "similarity_bar": "pass",
+        "cost_bar": "pass",
+        "trials": [
+          {
+            "trial": 1,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 117,
+                "missing": 1,
+                "total": 118
+              },
+              "defect": {
+                "covered": 11,
+                "missing": 0,
+                "total": 11
+              },
+              "generated": {
+                "covered": 68,
+                "missing": 0,
+                "unsupported": 0,
+                "total": 68
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 197,
+                "covered": 196,
+                "missing": 1
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 1,
+                  "covered_exact": 117
+                },
+                "defect": {
+                  "covered_exact": 11
+                },
+                "generated": {
+                  "covered_exact": 68
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 16278,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 1113383
+            }
+          },
+          {
+            "trial": 2,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 117,
+                "missing": 1,
+                "total": 118
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 11,
+                "total": 11
+              },
+              "generated": {
+                "covered": 47,
+                "missing": 0,
+                "unsupported": 0,
+                "total": 47
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 176,
+                "covered": 172,
+                "missing": 4
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 1,
+                  "covered_exact": 117
+                },
+                "defect": {
+                  "covered_semantic": 8,
+                  "missing": 3
+                },
+                "generated": {
+                  "covered_exact": 47
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 16344,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 941523
+            }
+          },
+          {
+            "trial": 3,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 14,
+                "missing": 104,
+                "total": 118
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 11,
+                "total": 11
+              },
+              "generated": {
+                "covered": 24,
+                "missing": 10,
+                "unsupported": 10,
+                "total": 34
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 156,
+                "covered": 62,
+                "missing": 94
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 81,
+                  "covered_semantic": 18,
+                  "covered_exact": 14,
+                  "needs_human_review": 5
+                },
+                "defect": {
+                  "covered_semantic": 6,
+                  "needs_human_review": 2,
+                  "missing": 3
+                },
+                "generated": {
+                  "covered_exact": 24,
+                  "missing": 10
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 15513,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 943170
+            }
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "BCED-5432",
+      "bars": {
+        "golden_recall_baseline": 0.589,
+        "golden_recall_floor": 0.539,
+        "golden_recall_covered": 292,
+        "golden_recall_eligible": 496,
+        "unsupported_rate_baseline": 0.94,
+        "unsupported_rate_cap": 0.99,
+        "unsupported_count": 218,
+        "unsupported_generated": 232,
+        "calls_max": 13,
+        "tokens_max": 107293
+      },
+      "current_qpo": {
+        "label": "Current QPO (golden-backtest-v1)",
+        "golden_recall": 0.5887096774193549,
+        "golden_covered": 292,
+        "golden_eligible": 496,
+        "unsupported_rate": 0.94,
+        "unsupported_count": 218,
+        "unsupported_generated": 232,
+        "defect_recall": 0.07692307692307693,
+        "defect_covered": 3,
+        "defect_eligible": 39,
+        "trials": [
+          {
+            "trial": 1,
+            "attempt": 2,
+            "exact": {
+              "golden": {
+                "covered": 3,
+                "missing": 168,
+                "total": 171
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 13,
+                "total": 13
+              },
+              "generated": {
+                "covered": 5,
+                "missing": 73,
+                "unsupported": 73,
+                "total": 78
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 249,
+                "covered": 97,
+                "missing": 152
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "covered_semantic": 88,
+                  "needs_human_review": 13,
+                  "covered_exact": 3,
+                  "missing": 67
+                },
+                "defect": {
+                  "missing": 12,
+                  "covered_semantic": 1
+                },
+                "generated": {
+                  "covered_exact": 5,
+                  "missing": 73
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 13,
+              "tokens": 101840,
+              "tokens_source": "mixed",
+              "wall_clock_ms": 4634579,
+              "stage_time_ms": 4633018
+            }
+          },
+          {
+            "trial": 2,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 3,
+                "missing": 168,
+                "total": 171
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 13,
+                "total": 13
+              },
+              "generated": {
+                "covered": 5,
+                "missing": 72,
+                "unsupported": 72,
+                "total": 77
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 257,
+                "covered": 106,
+                "missing": 151
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "covered_semantic": 97,
+                  "covered_exact": 3,
+                  "missing": 67,
+                  "needs_human_review": 4
+                },
+                "defect": {
+                  "missing": 12,
+                  "covered_semantic": 1
+                },
+                "generated": {
+                  "covered_exact": 5,
+                  "missing": 72
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 12,
+              "tokens": 104085,
+              "tokens_source": "mixed",
+              "wall_clock_ms": 3567789,
+              "stage_time_ms": 3566192
+            }
+          },
+          {
+            "trial": 3,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 3,
+                "missing": 168,
+                "total": 171
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 13,
+                "total": 13
+              },
+              "generated": {
+                "covered": 4,
+                "missing": 73,
+                "unsupported": 73,
+                "total": 77
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 261,
+                "covered": 106,
+                "missing": 155
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "covered_semantic": 98,
+                  "covered_exact": 3,
+                  "missing": 70
+                },
+                "defect": {
+                  "missing": 12,
+                  "covered_semantic": 1
+                },
+                "generated": {
+                  "covered_exact": 4,
+                  "missing": 73
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 12,
+              "tokens": 107293,
+              "tokens_source": "mixed",
+              "wall_clock_ms": 3563958,
+              "stage_time_ms": 3562376
+            }
+          }
+        ]
+      },
+      "replay": {
+        "label": "Dynamic-template-v5 replay",
+        "status": "scored",
+        "golden_recall": 0.6399176954732511,
+        "unsupported_rate": 0.9787234042553191,
+        "similarity_bar": "pass",
+        "cost_bar": "pass",
+        "trials": [
+          {
+            "trial": 1,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 0,
+                "missing": 171,
+                "total": 171
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 13,
+                "total": 13
+              },
+              "generated": {
+                "covered": 0,
+                "missing": 68,
+                "unsupported": 68,
+                "total": 68
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 241,
+                "covered": 98,
+                "missing": 143
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "covered_semantic": 96,
+                  "missing": 65,
+                  "needs_human_review": 10
+                },
+                "defect": {
+                  "needs_human_review": 1,
+                  "missing": 10,
+                  "covered_semantic": 2
+                },
+                "generated": {
+                  "missing": 68
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 20611,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 990596
+            }
+          },
+          {
+            "trial": 2,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 4,
+                "missing": 167,
+                "total": 171
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 13,
+                "total": 13
+              },
+              "generated": {
+                "covered": 4,
+                "missing": 58,
+                "unsupported": 58,
+                "total": 62
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 232,
+                "covered": 119,
+                "missing": 113
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "missing": 46,
+                  "covered_semantic": 109,
+                  "needs_human_review": 12,
+                  "covered_exact": 4
+                },
+                "defect": {
+                  "needs_human_review": 2,
+                  "missing": 9,
+                  "covered_semantic": 2
+                },
+                "generated": {
+                  "missing": 58,
+                  "covered_exact": 4
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 20050,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 1046262
+            }
+          },
+          {
+            "trial": 3,
+            "attempt": 1,
+            "exact": {
+              "golden": {
+                "covered": 0,
+                "missing": 171,
+                "total": 171
+              },
+              "defect": {
+                "covered": 0,
+                "missing": 13,
+                "total": 13
+              },
+              "generated": {
+                "covered": 0,
+                "missing": 58,
+                "unsupported": 58,
+                "total": 58
+              }
+            },
+            "recon": {
+              "denominators": {
+                "eligible": 235,
+                "covered": 106,
+                "missing": 129
+              },
+              "status": "valid",
+              "dispositions": {
+                "golden": {
+                  "needs_human_review": 5,
+                  "covered_semantic": 102,
+                  "missing": 64
+                },
+                "defect": {
+                  "covered_semantic": 4,
+                  "missing": 7,
+                  "needs_human_review": 2
+                },
+                "generated": {
+                  "missing": 58
+                }
+              }
+            },
+            "contamination": 0,
+            "cost": {
+              "calls": 2,
+              "tokens": 21277,
+              "tokens_source": "estimated",
+              "wall_clock_ms": null,
+              "stage_time_ms": 1114911
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

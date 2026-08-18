@@ -33,7 +33,7 @@ export const buildQpoCommand = ({ identity, generatorRoot, manifestPath, receipt
   if (![generatorRoot, manifestPath, receiptPath, asOf].every(value => typeof value === 'string' && value) || !validIdentity(identity)) failure('complete QPO command inputs are required')
   if (typeof noDesign !== 'boolean') failure('no-design command declaration must be boolean')
   if (executionGateAssignmentsPath !== undefined && !isAbsolute(executionGateAssignmentsPath)) failure('execution-gate assignment source must be absolute')
-  const args = [join(generatorRoot, 'skills/qa-plan-orchestrator/scripts/run.sh'), identity.case_id, '--frozen-evidence-manifest', manifestPath, '--as-of', asOf, '--run-id', runId(identity), '--dry-run']
+  const args = [join(generatorRoot, 'skills/qa-plan-orchestrator/scripts/run.sh'), identity.case_id, '--frozen-evidence-manifest', manifestPath, '--as-of', asOf, '--run-id', runId(identity), '--dry-run', '--generator', 'comprehensive']
   const gateArgs = executionGateAssignmentsPath ? ['--execution-gate-assignments-file', executionGateAssignmentsPath] : []
   return immutable({ command: 'bash', args: [...args, ...(noDesign ? ['--no-design'] : []), ...gateArgs, ...(resume ? ['--resume'] : [])], env: { PLAN_QUALITY_ORCHESTRATOR_RECEIPT: receiptPath } })
 }

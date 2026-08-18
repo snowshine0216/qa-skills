@@ -13,6 +13,7 @@ import {
 } from './reviewRoundPaths.mjs'
 import { loadPendingRefactorRepair } from './refactorRepairPaths.mjs'
 import { resolveCertifiedPhase5aDraftPath } from '../reviewContracts/foundationalReadinessStore.mjs'
+import { isSimplifiedGenerator } from '../generator/simplifiedSkip.mjs'
 
 const SUPPORTED_PHASES = new Set(['phase5a', 'phase5b'])
 
@@ -49,7 +50,7 @@ async function resolveInputDraftPath({ phaseId, featureId, runDir, task, repair,
   if (protectedDraft) return protectedDraft
   if (repair) return resolveRepairInputDraftPath(repair, repairInput)
   const firstValidPhase5b = Number(task?.phase5b_round || 0) === 0 || task?.latest_draft_phase === 'phase5a'
-  if (phaseId !== 'phase5b' || !firstValidPhase5b) return fallback
+  if (phaseId !== 'phase5b' || !firstValidPhase5b || isSimplifiedGenerator(task)) return fallback
   return await resolveCertifiedPhase5aDraftPath(runDir, featureId) || fallback
 }
 

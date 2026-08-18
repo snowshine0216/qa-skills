@@ -571,6 +571,84 @@ _Avoid_: Priority budget as a cap (it no longer gates drafting — it is recorde
 The new `.github/agents/qa-compress.agent.md` (+ byte-identical `.claude/agents/` mirror) modeled on [[Refine|qa-refine-diff]]: `model: sonnet`, `tools: [Read, Write]`, input is ONE candidate group (verbatim scenario blocks) + spine dimension context + the [[Steps-identical merge licence]], output is ONE [[Compress disposition]] JSON to the non-empty per-group `output_file` named in the task prompt, prompt states "Do NOT spawn or dispatch any subagents." The two spawn-bridge invariants bind it: a non-empty `output_file` (else the orchestrator re-emits the spawn forever) and no sub-spawn (else chains stall 3–4 deep).
 _Avoid_: refine-diff agent (different schema + role), an agent that reads the whole draft (it sees ONE group per call).
 
+### Plan-quality and reduced workflows
+
+**Dynamic-template-v5**:
+The four-call experiment workflow (mandatory analyze and draft, then review and refactor only when deterministic gates fail) that drafts a QA plan from a pinned six-family snapshot and the coverage boilerplate. It is a reduced generator, not a product feature.
+_Avoid_: Dynamic workflow (that name already means the DDA + Dynamic dashboard execution path, e.g. BCFR-4963), v5 (alone), adaptive workflow.
+
+**Current QPO pipeline**:
+The production fourteen-stage `qa-plan-orchestrator` generator that produced the measured golden-backtest-v1 trials.
+_Avoid_: Control (ambiguous with the BCIN-8194 ablation control), current workflow, full QPO.
+
+**Frozen evidence**:
+Hash-bound intake already captured and locked for a case. Replay reads it; it does not recapture Jira, Confluence, GitHub, Figma, wiki, or XF.
+_Avoid_: Snapshot (overloaded with wiki snapshot articles and v5 source snapshots), captured evidence (vague about lock/hash identity).
+
+**Plan-quality score**:
+The golden-backtest exact-before-semantic evaluation: Golden recall, P0/P1 recall, post-cutoff defect recall, unsupported rate, contamination, judge disagreement, and trial variance. This is the comparison instrument for a v5 replay against existing measured trials.
+_Avoid_: Analyst retention (the v5-vs-control gap-miner score on BCIN-8194), unofficial score, quality (unqualified), unqualified official (Replay campaign scores are official only on that campaign).
+
+**Frozen-evidence substitute**:
+A later production change that would run Dynamic-template-v5 in place of the Current QPO pipeline only when intake is already Frozen evidence. Live capture, checkpoint, and publishing stay outside that substitute.
+_Avoid_: Replace QPO (unscoped), production replacement (implies shipping in the measurement effort).
+
+**Production generator substitution**:
+The product change that makes Dynamic-template-v5 the default plan generator on a live `qa-plan-orchestrator` run, while the Current QPO pipeline remains selectable by a [[Generator token]].
+_Avoid_: Frozen-evidence substitute (frozen-intake only), replace QPO (unscoped), dynamic workflow.
+
+**Generator token**:
+The closed enum `simplified` | `comprehensive` on `FQPO_GENERATOR`, `--generator`, and the run stamp `generator`. `simplified` is Dynamic-template-v5 (unset default). `comprehensive` is the Current QPO pipeline.
+_Avoid_: current-qpo, dynamic-template-v5 (as flag values), legacy, `--comprehensive` (no alias).
+
+**Similarity bar**:
+The predeclared Plan-quality score floors that count as a go for a Frozen-evidence substitute: per case, contamination 0, and a Case score whose Golden recall is at least that case's pooled baseline minus 0.05 and whose unsupported rate is at most that case's pooled baseline plus 0.05. One case missing a gate is a no-go. Cost is the Cost bar, which can only produce Go-with-caveat.
+_Avoid_: Similar quality, close enough, unofficial threshold.
+
+**Case score**:
+The eligibility-official pooled Golden recall and unsupported rate of one case's three score-eligible trials on the campaign that owns them: (sum covered)/(sum eligible), with needs-human-review rows out of the recall denominator. It exists only when those three trials exist. It is the object that faces the Similarity bar. Contamination is not part of it.
+_Avoid_: Trial score, case average, pooled rate (unqualified), campaign score, unqualified official.
+
+**Cost record**:
+The generate-time pair from a scored attempt's `run_report`: exact `llm_calls_total` and `llm_tokens_total` kept with its `llm_tokens_source` badge. Wall clock is reported beside the pair and is not part of it.
+_Avoid_: cost_report.json totals, billed tokens, dollar cost, usage-sidecar sum (Current QPO pipeline writes only phase 4a).
+
+**Cost bar**:
+The predeclared cheaper check for a Frozen-evidence substitute: every scored v5 trial's Cost record is at most that case's measured golden-backtest-v1 maximum on both calls and estimated tokens. Missing or unmeasured tokens cannot pass. One case missing the bar caveats the cohort go; it is never a no-go.
+_Avoid_: Cost gate (that would flip go to no-go), cheaper (unqualified money).
+
+**Go-with-caveat**:
+A Frozen-evidence substitute verdict that cleared the Similarity bar but missed the Cost bar. The write-up must say savings were not demonstrated and the substitute should not be shipped for cost.
+_Avoid_: Qualified go, soft go, go-with-notes.
+
+**Trial**:
+A scored generate-and-evaluate identity for one case. An attempt is a retry inside that identity and does not replace a missing trial. An Operator close ends that identity with no score-eligible attempt.
+_Avoid_: Repeat (the Dynamic-template-v5 BCIN-8194 harness name), run, generate (when you mean the identity), canary or pilot (an extra un-scored identity; this replay does not use one).
+
+**Input adapter**:
+The only allowed change when replaying Dynamic-template-v5 on Frozen evidence: a projection onto the recorded six-family snapshot. It may wrap or parameterize identity pins; it does not retune the generator, the family set, or the recorded prepare defaults.
+_Avoid_: harness change, family-set change, prepare rewrite.
+
+**Replay campaign**:
+The plan-quality campaign `dynamic-template-v5-replay` that holds Dynamic-template-v5 Trial identities for this Frozen-evidence substitute go/no-go, isolated from golden-backtest-v1. Official scores on this campaign are eligibility-official here only.
+_Avoid_: golden-backtest-v2, v5 campaign (that is the Dynamic-template-v5 run tree), unqualified official Plan-quality score.
+
+**Reduced-generator binding**:
+The digest-bound proof that a reduced generate finished, which Replay campaign evaluate opens instead of a Current QPO `qpo-binding.json`.
+_Avoid_: qpo-binding, v5-binding, synthetic binding.
+
+**Case-gated early stop**:
+The replay rule that generates and scores one case at a time and treats a Similarity-bar no-go as the cohort verdict without generating later cases. An Operator close of any Trial on the current case is one such no-go.
+_Avoid_: Full-cohort-then-look, canary case, one-case pilot.
+
+**Operator close**:
+The operator's explicit, final statement that a Replay campaign Trial will receive no score-eligible attempt. Case-gated early stop then treats that case as unable to clear the Similarity bar.
+_Avoid_: attempt cap, auto-close, abort identity, per-trial-terminal, operator decision.
+
+**Lock witness**:
+A matcher-satisfying file the Input adapter writes so a required Dynamic-template-v5 family is present, whose only claim is a fact already in Frozen evidence or the lock.
+_Avoid_: Placeholder (an XF template substitution slot), absence witness, family presence file, dummy evidence.
+
 ## Flagged ambiguities
 
 None yet. Future ones go here with a resolution.

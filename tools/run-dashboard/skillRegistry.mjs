@@ -35,7 +35,8 @@
 //
 // Nothing here is an LLM client, and nothing here may become one. Every label,
 // tag and verdict this tool shows is computed by code.
-import { TRACE_PIPELINE } from '../../skills/qa-plan-orchestrator/scripts/lib/workflowState/phasePipeline.mjs'
+import { TRACE_PIPELINE, tracePipelineFor } from '../../skills/qa-plan-orchestrator/scripts/lib/workflowState/phasePipeline.mjs'
+import { readGeneratorStamp } from '../../skills/qa-plan-orchestrator/scripts/lib/generator/generatorEnv.mjs'
 import { PHASE_LEGEND_NOTES } from '../../skills/qa-plan-orchestrator/scripts/lib/docs/phaseLegendNotes.mjs'
 import { TRACE_PIPELINE as BROWSER_TEST_PIPELINE } from '../../skills/qa-browser-test/scripts/lib/run-context/stagePipeline.mjs'
 import { STAGE_LEGEND_NOTES } from '../../skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs'
@@ -72,6 +73,7 @@ const flattenNotes = (notes) => Object.fromEntries(
 const REGISTRY = Object.freeze({
   'qa-plan-orchestrator': Object.freeze({
     pipeline: TRACE_PIPELINE,
+    pipelineForRun: (runJson) => tracePipelineFor(readGeneratorStamp(runJson)),
     phaseNotes: Object.freeze(flattenNotes(PHASE_LEGEND_NOTES)),
     costEvents: COST_EVENTS_FILENAME,
     resolveArtifactOwnership: resolveQpoArtifactOwnership,

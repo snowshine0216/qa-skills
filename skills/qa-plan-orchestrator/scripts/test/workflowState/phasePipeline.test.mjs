@@ -7,14 +7,20 @@
 // expectation missing its evidence because the keys were never in the same
 // vocabulary.
 import { describe, it, expect } from 'vitest'
-import { PHASE_ORDER } from '../../lib/workflowState/phaseOrder.mjs'
+import {
+  PHASE_ORDER,
+  PHASE_ORDER_SIMPLIFIED,
+} from '../../lib/workflowState/phaseOrder.mjs'
 import {
   GATE_TO_PHASE,
   PHASE_TO_GATE,
   TRACE_PIPELINE,
   gateForPhase,
   phaseForGate,
+  tracePipelineFor,
 } from '../../lib/workflowState/phasePipeline.mjs'
+
+const UNION_GATES = [...new Set([...PHASE_ORDER, ...PHASE_ORDER_SIMPLIFIED])]
 
 describe('PHASE_TO_GATE / GATE_TO_PHASE', () => {
   it('covers every entry in PHASE_ORDER — a gate with no phase id is an unjoinable expectation', () => {
@@ -23,8 +29,14 @@ describe('PHASE_TO_GATE / GATE_TO_PHASE', () => {
     expect(unmapped, `gates with no phase id: ${unmapped.join(', ')}`).toEqual([])
   })
 
-  it('maps every phase id to a gate that is actually in PHASE_ORDER', () => {
-    const strays = Object.entries(PHASE_TO_GATE).filter(([, gate]) => !PHASE_ORDER.includes(gate))
+  it('covers every simplified gate so a v5 stage is joinable', () => {
+    const unmapped = PHASE_ORDER_SIMPLIFIED.filter((gate) => !GATE_TO_PHASE[gate])
+
+    expect(unmapped, `simplified gates with no phase id: ${unmapped.join(', ')}`).toEqual([])
+  })
+
+  it('maps every phase id to a gate that is in the comprehensive or simplified order', () => {
+    const strays = Object.entries(PHASE_TO_GATE).filter(([, gate]) => !UNION_GATES.includes(gate))
 
     expect(strays.map(([phase]) => phase)).toEqual([])
   })
@@ -35,7 +47,7 @@ describe('PHASE_TO_GATE / GATE_TO_PHASE', () => {
 
     expect(new Set(gates).size).toBe(gates.length)
     expect(new Set(phases).size).toBe(phases.length)
-    expect(gates.length).toBe(PHASE_ORDER.length)
+    expect(gates.length).toBe(UNION_GATES.length)
   })
 
   it('round-trips both ways', () => {
@@ -72,5 +84,25 @@ describe('TRACE_PIPELINE', () => {
   it('is frozen, so a consumer cannot mutate the shared registry', () => {
     expect(Object.isFrozen(TRACE_PIPELINE)).toBe(true)
     expect(TRACE_PIPELINE.every((entry) => Object.isFrozen(entry))).toBe(true)
+  })
+})
+
+describe('tracePipelineFor', () => {
+  it('returns the comprehensive reserved set for the default dashboard export', () => {
+    expect(tracePipelineFor('comprehensive')).toHaveLength(14)
+    expect(tracePipelineFor('comprehensive').map((entry) => entry.gate)).toEqual([...PHASE_ORDER])
+    expect(tracePipelineFor(undefined).map((entry) => entry.gate)).toEqual([...PHASE_ORDER])
+  })
+
+  it('simplified omits 3/4a/4c/4b/5a/6 and includes the four v5 stages', () => {
+    const stages = tracePipelineFor('simplified').map((entry) => entry.stage)
+    expect(stages).toEqual([
+      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase_v5_analyze', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor',
+      'phase4_5', 'phase5b', 'phase7',
+    ])
+    for (const omitted of ['phase3', 'phase4a', 'phase4c', 'phase4b', 'phase5a', 'phase6']) {
+      expect(stages).not.toContain(omitted)
+    }
   })
 })

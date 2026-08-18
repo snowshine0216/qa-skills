@@ -1,6 +1,7 @@
-const COMMANDS = new Set(['prepare', 'verify', 'run', 'resume', 'evaluate', 'report'])
+const COMMANDS = new Set(['prepare', 'verify', 'run', 'resume', 'evaluate', 'report', 'bind', 'operator-close'])
 const IDENTITY_FLAGS = Object.freeze(['case', 'lane', 'trial', 'attempt'])
 const ALLOWED_FLAGS = new Set(['campaign', 'case', 'lane', 'trial', 'attempt', 'inputs-only', 'exact-only', 'operator-decision-receipt', 'parent-receipt', 'capture-request', 'capture-authorization', 'execution-gate-assignments-file'])
+const REPLAY_EXTRAS = Object.freeze(['inputsOnly', 'exactOnly', 'parent-receipt', 'operator-decision-receipt', 'execution-gate-assignments-file'])
 
 const failure = message => { throw new Error(`CAMPAIGN_ARGS: ${message}`) }
 const readFlags = argv => argv.slice(1).reduce((flags, token, index, tokens) => {
@@ -27,9 +28,23 @@ const requiredIdentity = (flags, campaign) => {
   return Object.freeze({ case_id: flags.case, lane: flags.lane, trial, attempt: positive(flags.attempt, 'attempt') })
 }
 
+const requiredTrialIdentity = (flags, campaign) => {
+  if (!flags.case || !flags.lane || !flags.trial) failure('explicit --case, --lane, and --trial are required')
+  if (!campaign.cases.includes(flags.case)) failure(`unknown case ${flags.case}`)
+  if (!campaign.lanes.includes(flags.lane)) failure(`unknown lane ${flags.lane}`)
+  const trial = positive(flags.trial, 'trial')
+  const limit = campaign.laneMaxTrialCount?.(flags.lane) ?? campaign.laneTrialCount?.(flags.lane)
+  if (limit && trial > limit) failure(`--trial exceeds configured count for ${flags.lane}`)
+  return Object.freeze({ case_id: flags.case, lane: flags.lane, trial })
+}
+
+const refuseReplayExtras = (flags, command) => {
+  if (REPLAY_EXTRAS.some(key => flags[key])) failure(`extra flags are not valid for ${command}`)
+}
+
 export const parseCampaignArgs = (argv, campaign) => {
   const [command] = argv
-  if (!COMMANDS.has(command)) failure('command must be prepare, verify, run, resume, evaluate, or report')
+  if (!COMMANDS.has(command)) failure('command must be prepare, verify, run, resume, evaluate, report, bind, or operator-close')
   const flags = readFlags(argv)
   if (flags.campaign !== campaign.id) failure(`--campaign ${campaign.id} is required`)
   const executionGateAssignmentsPath = flags['execution-gate-assignments-file']
@@ -47,6 +62,15 @@ export const parseCampaignArgs = (argv, campaign) => {
   }
   if ((captureRequestPath || captureAuthorizationPath) && command !== 'prepare') failure('capture request flags are valid only for prepare')
   if (command === 'prepare' && (captureRequestPath || captureAuthorizationPath)) failure('case prepare requires --case, --capture-request and --capture-authorization')
+  if (command === 'bind') {
+    refuseReplayExtras(flags, command)
+    return Object.freeze({ command, campaign: campaign.id, identity: requiredIdentity(flags, campaign) })
+  }
+  if (command === 'operator-close') {
+    refuseReplayExtras(flags, command)
+    if (flags.attempt) failure('--attempt is not valid for operator-close')
+    return Object.freeze({ command, campaign: campaign.id, identity: requiredTrialIdentity(flags, campaign) })
+  }
   const hasTrialFlags = IDENTITY_FLAGS.slice(1).some(flag => flags[flag])
   const caseScoped = ['verify', 'report'].includes(command) && flags.case && !hasTrialFlags && !flags.inputsOnly
   if (caseScoped) {

@@ -60,6 +60,19 @@ describe('validateDynamicPlan', () => {
     expect(result).toEqual({ blocking_gaps: [], deterministic_quality: 1, retained_risk_ids: ['RISK-001'] })
   })
 
+  it('accepts Feature QA Plan (BCVE-6124) when featureId is that case', async () => {
+    const { validateDynamicPlan } = await loadSubject()
+    const plan = validPlan().replace('Feature QA Plan (BCIN-8194)', 'Feature QA Plan (BCVE-6124)')
+    const result = validateDynamicPlan(plan, {
+      brief, requiredFamilies: families, templateSha256: 'template-sha-123', featureId: 'BCVE-6124',
+    })
+
+    expect(result.blocking_gaps).toEqual([])
+    expect(validateDynamicPlan(validPlan(), {
+      brief, requiredFamilies: families, templateSha256: 'template-sha-123', featureId: 'BCVE-6124',
+    }).blocking_gaps).toContain('missing BCVE-6124 plan title')
+  })
+
   it.each([
     ['feature title', (plan) => plan.replace('Feature QA Plan (BCIN-8194)', 'Feature QA Plan'), 'missing BCIN-8194 plan title'],
     ['Pre-Requisites', (plan) => plan.replace('## Pre-Requisites', '## Setup'), 'missing ## Pre-Requisites'],

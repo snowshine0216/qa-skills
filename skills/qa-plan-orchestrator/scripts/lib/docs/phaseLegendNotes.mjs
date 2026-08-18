@@ -47,6 +47,22 @@ export const PHASE_LEGEND_NOTES = {
     label: 'P4b',
     note: 'top-category draft — runs after P4c in exhaustive mode, straight after P4a in legacy mode. Canonical layering validators + checklist stubs. → <code>drafts/qa_plan_phase4b_r{N}.md</code>',
   },
+  phase_v5_analyze: {
+    label: 'v5-A',
+    note: 'Dynamic-template-v5 evidence analysis after the coverage spine. Mechanical prepare runs inside this phase.',
+  },
+  phase_v5_draft: {
+    label: 'v5-D',
+    note: 'Dynamic-template-v5 draft. Replaces Current QPO 4a / 4c / 4b on a <code>simplified</code> run.',
+  },
+  phase_v5_review: {
+    label: 'v5-R',
+    note: 'Dynamic-template-v5 conditional review. Reserved so a no-review run shows <code>not_run</code>, the same as 4c on a non-exhaustive Current QPO run.',
+  },
+  phase_v5_refactor: {
+    label: 'v5-F',
+    note: 'Dynamic-template-v5 <strong>conditional</strong> refactor. Reserved so a no-review run shows <code>not_run</code>. Replaces Current QPO 5a / 6 on a <code>simplified</code> run.',
+  },
   phase_4_5_xf_audit: {
     label: 'P4.5',
     note: 'retrieves XF reservoir (catalog already fresh from P0), then <strong>mergeXfInjections</strong> creates next draft round',

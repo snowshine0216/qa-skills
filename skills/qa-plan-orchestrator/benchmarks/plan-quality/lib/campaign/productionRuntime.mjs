@@ -13,11 +13,13 @@ import { createLease } from './lease.mjs'
 import { createFilesystemProjectionLock } from './projectionLock.mjs'
 import { createReportRepository } from './reportRepository.mjs'
 import { issueExactAttempt } from './exactAttemptReader.mjs'
+import { evaluationBindingFile, isReducedGenerator, issueReducedExactAttempt } from './readReducedExactAttempt.mjs'
 import { createProductionEvaluation } from './semanticRuntime.mjs'
 import { createProductionQpoRuntime } from './productionQpoRuntime.mjs'
 import { createOperatorDecisionReader } from './operatorDecision.mjs'
 import { createCasePreparation } from './casePreparation.mjs'
 import { createPortableFrozenCorpus, portableCorpusRoot, resolvePortableCorpusPath } from './portableFrozenCorpus.mjs'
+import { createReplayServices } from './replayBind.mjs'
 import { publishCampaignFrozenCorpus } from './campaignCorpusPublication.mjs'
 import { promisify } from 'node:util'
 
@@ -185,7 +187,7 @@ export const createInputVerifier = (outputRoot, campaign, { repositoryRoot, allo
 }
 
 const openEvaluation = ({ outputRoot, config }) => async ({ identity, binding_digest }) => {
-  const bindingPath = join(attemptRoot(outputRoot, identity, 'trials'), 'qpo-binding.json')
+  const bindingPath = join(attemptRoot(outputRoot, identity, 'trials'), evaluationBindingFile(config))
   if (await hashFile(bindingPath) !== binding_digest) throw new Error('CAMPAIGN_RUNTIME: binding digest drift')
   const evaluatorPath = join(attemptRoot(outputRoot, identity, 'evaluations'), 'evaluator'); await mkdir(evaluatorPath, { recursive: true })
   const answerSetPath = realpath(join(config.answerSets.golden_root, identity.case_id))
@@ -215,8 +217,9 @@ export const createProductionRuntime = async ({ config, parsed, outputRoot, outp
   const casePrepare = createCasePrepare({ outputRoot, repoRoot, config, pinCommit: pinPreparationCommitBoundary })
   const services = {
     prepare: args => args.caseId ? casePrepare(args) : campaignPrepare(args), verifyInputs,
+    ...createReplayServices({ outputRoot, repoRoot }),
     ...qpo, ...operatorDecisions, openEvaluation: openEvaluation({ outputRoot, config }),
-    exactEvaluate: args => issueExactAttempt({ outputRoot, repoRoot, config, ...args }), ...evaluation,
+    exactEvaluate: args => (isReducedGenerator(config) ? issueReducedExactAttempt : issueExactAttempt)({ outputRoot, repoRoot, config, ...args }), ...evaluation,
     verifyFeature: reports.verifyFeature, report: reports.report,
   }
   return createCampaignCli({ readConfig: async () => ({ ...config, outputRoot }), parseArgs: () => parsed, mode: 'live', eventStore, leaseFor, services })

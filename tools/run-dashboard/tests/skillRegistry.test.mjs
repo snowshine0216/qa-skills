@@ -98,4 +98,40 @@ describe('skillProfile', () => {
   it.each(['constructor', 'toString', '__proto__'])('answers %s with empty defaults', (name) => {
     expect(skillProfile(name).pipeline).toEqual([])
   })
+
+  it('keeps the qa-plan-orchestrator default pipeline as the comprehensive 14', () => {
+    expect(skillProfile('qa-plan-orchestrator').pipeline.map((row) => row.stage)).toEqual([
+      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase3', 'phase4a', 'phase4c', 'phase4b', 'phase4_5',
+      'phase5a', 'phase5b', 'phase6', 'phase7',
+    ])
+  })
+
+  it('reserves the Dynamic-template-v5 sequence for a simplified stamp', () => {
+    const stages = skillProfile('qa-plan-orchestrator')
+      .pipelineForRun({ generator: 'simplified' })
+      .map((row) => row.stage)
+    expect(stages).toEqual([
+      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase_v5_analyze', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor',
+      'phase4_5', 'phase5b', 'phase7',
+    ])
+    for (const omitted of ['phase3', 'phase4a', 'phase4c', 'phase4b', 'phase5a', 'phase6']) {
+      expect(stages).not.toContain(omitted)
+    }
+  })
+
+  it.each([
+    ['absent run json', undefined],
+    ['missing stamp', {}],
+    ['unknown stamp', { generator: 'legacy' }],
+    ['comprehensive stamp', { generator: 'comprehensive' }],
+  ])('does not infer simplified from %s', (_label, runJson) => {
+    const stages = skillProfile('qa-plan-orchestrator').pipelineForRun(runJson).map((row) => row.stage)
+    expect(stages).toEqual([
+      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase3', 'phase4a', 'phase4c', 'phase4b', 'phase4_5',
+      'phase5a', 'phase5b', 'phase6', 'phase7',
+    ])
+  })
 })

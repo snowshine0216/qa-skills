@@ -8,9 +8,10 @@ const REQUIRED_LAYERS = Object.freeze([
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const list = (value) => Array.isArray(value) ? value : []
 
-function structuralGaps(content, templateSha256) {
+function structuralGaps(content, templateSha256, featureId = 'BCIN-8194') {
   const gaps = []
-  if (!/^Feature QA Plan \(BCIN-8194\)\s*$/m.test(content)) gaps.push('missing BCIN-8194 plan title')
+  const titleGap = featureId === 'BCIN-8194' ? 'missing BCIN-8194 plan title' : `missing ${featureId} plan title`
+  if (!new RegExp(`^Feature QA Plan \\(${escape(featureId)}\\)\\s*$`, 'm').test(content)) gaps.push(titleGap)
   if (!/^## Pre-Requisites\s*$/m.test(content)) gaps.push('missing ## Pre-Requisites')
   if (!/^\s+\* <P[0-3]> /m.test(content)) gaps.push('no prioritized scenarios')
   if (templateSha256 && !content.includes(`template_sha256: ${templateSha256}`)) gaps.push(`missing template digest: ${templateSha256}`)
@@ -63,11 +64,11 @@ function journeyGaps(content) {
   return gaps
 }
 
-export function validateDynamicPlan(text, { brief = {}, requiredFamilies = [], templateSha256 = null } = {}) {
+export function validateDynamicPlan(text, { brief = {}, requiredFamilies = [], templateSha256 = null, featureId = 'BCIN-8194' } = {}) {
   const content = String(text ?? '')
   const traceability = traceabilityGaps(content, brief, requiredFamilies)
   const blockingGaps = [...new Set([
-    ...structuralGaps(content, templateSha256),
+    ...structuralGaps(content, templateSha256, featureId),
     ...traceability.gaps,
     ...journeyGaps(content),
   ])]

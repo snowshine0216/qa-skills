@@ -1,6 +1,10 @@
+const DEFAULT_FAMILIES = Object.freeze(['jira', 'confluence', 'github', 'figma', 'wiki', 'xf'])
+
 const sourceIndex = (snapshot) => snapshot.files
   .map((file) => `- ${file.family}: sources/${file.path}`)
   .join('\n')
+
+const familyUnion = (requiredFamilies) => requiredFamilies.map((id) => `'${id}'`).join(' | ')
 
 const frozenEvidence = (snapshot) => [
   `Frozen source snapshot SHA-256: ${snapshot.sha256}`,
@@ -8,17 +12,17 @@ const frozenEvidence = (snapshot) => [
   sourceIndex(snapshot),
 ].join('\n')
 
-export function buildAnalyzePrompt({ snapshot, lensRegistry, outputJsonPath, outputMarkdownPath }) {
+export function buildAnalyzePrompt({ snapshot, lensRegistry, outputJsonPath, outputMarkdownPath, featureId = 'BCIN-8194', requiredFamilies = DEFAULT_FAMILIES }) {
   const lenses = lensRegistry.map((lens) => `- ${lens.id} → ${lens.canonical_layer}: ${lens.explanation}`).join('\n')
   const contract = [
-    "Root: { schema_version: '1.0.0', feature_id: 'BCIN-8194', source_families: SourceFamily[], risks: Risk[], lens_dispositions: LensDisposition[] }",
-    "SourceFamily: { id: 'jira' | 'confluence' | 'github' | 'figma' | 'wiki' | 'xf', disposition: 'used', source_refs: string[] }",
+    `Root: { schema_version: '1.0.0', feature_id: '${featureId}', source_families: SourceFamily[], risks: Risk[], lens_dispositions: LensDisposition[] }`,
+    `SourceFamily: { id: ${familyUnion(requiredFamilies)}, disposition: 'used', source_refs: string[] }`,
     "Risk: { id: 'RISK-###', priority: 'P0' | 'P1' | 'P2' | 'P3', statement: string, source_refs: string[], surfaces: string[], lens_ids: string[] }",
     "LensDisposition: { lens_id: string, status: 'covered' | 'not_applicable', reason: string, source_refs: string[] }",
     'Every source_refs array must be non-empty. Emit exactly one SourceFamily per required family and one LensDisposition per required lens.',
   ].join('\n')
   return [
-    'Analyze BCIN-8194 evidence into a typed coverage brief before drafting any scenarios.',
+    `Analyze ${featureId} evidence into a typed coverage brief before drafting any scenarios.`,
     frozenEvidence(snapshot),
     `Required coverage lenses:\n${lenses}`,
     `Required JSON contract:\n${contract}`,
@@ -29,9 +33,9 @@ export function buildAnalyzePrompt({ snapshot, lensRegistry, outputJsonPath, out
   ].join('\n\n')
 }
 
-export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSha256, outputPath }) {
+export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSha256, outputPath, featureId = 'BCIN-8194' }) {
   return [
-    'Draft the final BCIN-8194 QA plan from the typed coverage brief and frozen evidence.',
+    `Draft the final ${featureId} QA plan from the typed coverage brief and frozen evidence.`,
     frozenEvidence(snapshot),
     `Coverage brief: ${briefPath}`,
     `Coverage boilerplate: ${templatePath}`,
@@ -43,9 +47,9 @@ export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSh
   ].join('\n\n')
 }
 
-export function buildReviewPrompt({ briefPath, planPath, validationPath, outputPath }) {
+export function buildReviewPrompt({ briefPath, planPath, validationPath, outputPath, featureId = 'BCIN-8194' }) {
   return [
-    'Review the BCIN-8194 candidate against its typed coverage brief and deterministic validation gaps.',
+    `Review the ${featureId} candidate against its typed coverage brief and deterministic validation gaps.`,
     `Coverage brief: ${briefPath}`,
     `Candidate plan: ${planPath}`,
     `Deterministic validation: ${validationPath}`,
@@ -56,9 +60,9 @@ export function buildReviewPrompt({ briefPath, planPath, validationPath, outputP
   ].join('\n\n')
 }
 
-export function buildRefactorPrompt({ briefPath, planPath, validationPath, reviewPath, outputPath }) {
+export function buildRefactorPrompt({ briefPath, planPath, validationPath, reviewPath, outputPath, featureId = 'BCIN-8194' }) {
   return [
-    'Refactor the BCIN-8194 candidate only to resolve the supplied deterministic gaps and blocking findings.',
+    `Refactor the ${featureId} candidate only to resolve the supplied deterministic gaps and blocking findings.`,
     `Coverage brief: ${briefPath}`,
     `Candidate plan: ${planPath}`,
     `Deterministic validation: ${validationPath}`,

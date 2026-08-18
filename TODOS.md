@@ -23,6 +23,14 @@
 
 - [ ] **Log a parse miss to the refresh `.log`, not only `.err`.** If `projectionPath` is absent, tee already wrote a green ingest to `.log` and `:4319` stays on the prior hour.
 
+## Dynamic-template-v5 product replacement (v0.17.1.11)
+
+- [x] **Chart a wayfinder map** to replace production Current QPO generation with Dynamic-template-v5 under a locked replacement-boundary. Start from `docs/handoffs/2026-08-18-qpo-v5-product-replace.md`. Do not treat the Replay Similarity-bar miss on BCVE-6124 as a pass.
+- [ ] **Post-ship matcher / v5 draft retune.** Later effort after `simplified` is live. Do not rewrite Replay bars as a pass.
+- [ ] **`run.sh` simplified-arm stamp read.** The post-2.5 reader is `node -e` + `2>/dev/null || true`. Add a subprocess test that `generator: simplified` actually enters the v5 arm.
+- [ ] **4.5 / 5b / 7 consume a real v5-aliased draft.** Current consume tests use Current QPO-shaped bodies.
+- [ ] **Clear `FQPO_GENERATOR_CLI` when the CLI omits `--generator`.** A leftover export in the same shell can one-shot-stamp a later key.
+
 ## Customer defect triage 30-minute refresh follow-ups (v0.17.1.4)
 
 - [ ] **Fail loudly when launchd’s pinned Node is missing.** The wrapper still `source`s `lib/bash/nodeRuntime.sh` from Documents if `node` is not on PATH; under launchd that is TCC 126, so ingest never runs and the old page stays up.

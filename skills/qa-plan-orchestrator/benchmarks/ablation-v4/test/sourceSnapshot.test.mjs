@@ -13,10 +13,14 @@ const FAMILY_FILES = Object.freeze({
   xf: ['xf_audit.json'],
 })
 
+function isOmitted(omit, family) {
+  return Array.isArray(omit) ? omit.includes(family) : family === omit
+}
+
 async function fixture({ omit } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'qpo-ablation-source-'))
   for (const [family, paths] of Object.entries(FAMILY_FILES)) {
-    if (family === omit) continue
+    if (isOmitted(omit, family)) continue
     for (const relPath of paths) {
       const path = join(root, relPath)
       await mkdir(join(path, '..'), { recursive: true })
@@ -43,6 +47,32 @@ describe('BCIN-8194 v4 source snapshot', () => {
     const outputDir = await mkdtemp(join(tmpdir(), 'qpo-ablation-output-'))
     await expect(buildSourceSnapshot({ sourceRunDir, outputDir, featureId: 'BCIN-8194' }))
       .rejects.toThrow('missing required source family: xf')
+  })
+
+  it('accepts a requested-only jira+github snapshot when requiredFamilies is passed', async () => {
+    const sourceRunDir = await fixture({ omit: ['confluence', 'figma', 'wiki', 'xf'] })
+    const outputDir = await mkdtemp(join(tmpdir(), 'qpo-ablation-requested-'))
+    const snapshot = await buildSourceSnapshot({
+      sourceRunDir, outputDir, featureId: 'BCIN-8194', requiredFamilies: ['jira', 'github'],
+    })
+    expect(snapshot.families.map((row) => row.id)).toEqual(['jira', 'github'])
+    expect(snapshot.files).toHaveLength(2)
+  })
+
+  it('treats xf as optional when requiredFamilies omits it', async () => {
+    const sourceRunDir = await fixture({ omit: 'xf' })
+    const outputDir = await mkdtemp(join(tmpdir(), 'qpo-ablation-no-xf-'))
+    await expect(buildSourceSnapshot({
+      sourceRunDir, outputDir, featureId: 'BCIN-8194', requiredFamilies: ['jira', 'github'],
+    })).resolves.toMatchObject({ feature_id: 'BCIN-8194' })
+  })
+
+  it('still fail-closes on a missing requested family when requiredFamilies is passed', async () => {
+    const sourceRunDir = await fixture({ omit: 'jira' })
+    const outputDir = await mkdtemp(join(tmpdir(), 'qpo-ablation-missing-jira-'))
+    await expect(buildSourceSnapshot({
+      sourceRunDir, outputDir, featureId: 'BCIN-8194', requiredFamilies: ['jira', 'github'],
+    })).rejects.toThrow('missing required source family: jira')
   })
 
   it('detects a changed copied file and traversal-shaped manifest paths', async () => {

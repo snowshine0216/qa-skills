@@ -86,7 +86,7 @@ function seedRunDir() {
     }],
   }, null, 2))
   writeFileSync(join(runDir, 'task.json'), JSON.stringify({
-    feature_id: FEATURE_ID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required',
+    feature_id: FEATURE_ID, feature_type: 'parity-port', legacy_reference: 'Workstation', capability_applicability: 'required', generator: 'comprehensive',
   }, null, 2))
   writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(STALE_SPINE, null, 2))
   writeFileSync(

@@ -45,7 +45,7 @@ import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
 import { runPhase5bReconciliation } from '../runPhase5bReconciliation.mjs'
 import { archiveReviewRoundMaterials } from '../reviewLoop/archiveReviewRound.mjs'
 import { buildPhase5bCompletionState } from './reviewCompletionState.mjs'
-import { assertPhase5FoundationReady } from '../reviewContracts/foundationalReadinessStore.mjs'
+import { assertPhase5FoundationReadyUnlessSimplified } from '../generator/phase5FoundationGate.mjs'
 import { completeRefactorRepair, pendingRefactorRepairOutputFiles } from '../reviewLoop/refactorRepairPaths.mjs'
 async function runPhase5bValidations(featureId, runDir, state, { checkpointAuditContent, checkpointDeltaContent, beforeContent, afterContent, draftPath }) {
   const coverageLedger = await loadCoverageLedgerDocument(featureId, runDir)
@@ -155,7 +155,7 @@ async function enforcePhase5bDraftChange({
 
 export async function postValidatePhase5b(featureId, runDir, state) {
   const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
-  await assertPhase5FoundationReady({ featureId, runDir, draftPath: phase5aDraftPath })
+  await assertPhase5FoundationReadyUnlessSimplified({ featureId, runDir, draftPath: phase5aDraftPath, task: state.task })
   const draftPath = await resolveDraftPath(state.task, runDir, 'phase5b')
   const { reviewNotes: checkpointAuditPath, reviewDelta: checkpointDeltaPath } =
     await resolveReadableReviewRoundPaths({

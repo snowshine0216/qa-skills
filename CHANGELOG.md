@@ -1,3 +1,22 @@
+## [0.17.1.11] - 2026-08-18
+
+### Added
+
+- **Production generator substitution.** A live `qa-plan-orchestrator` run defaults to Dynamic-template-v5 (`--generator simplified` / unset). `--generator comprehensive` keeps the Current QPO pipeline. Stamp is on `task.json` / `run.json`; resume and refine refuse a disagreeing token and refuse an unstamped in-flight run until `--generator comprehensive` once.
+- **Dynamic-template-v5 Replay campaign stack.** Input adapter, additive projector, `bind` / `operator-close`, reduced-generator evaluate, and per-case official report so Frozen-evidence v5 plans can be scored against golden-backtest-v1 without minting a fake `qpo-binding.json`.
+- **Replay vs Current QPO comparison board.** Local HTML at `docs/superpowers/plans/evidence/qpo-v5-frozen-replay/comparison/` (serve over HTTP; see that folder’s README).
+- **Frozen replay go/no-go write-up.** Scored BCVE Similarity-bar miss; operator proceeds toward a later product-replacement wayfinder map.
+
+### Changed
+
+- **Live default generator is Dynamic-template-v5.** Unset `FQPO_GENERATOR` stamps `simplified`. Current QPO (phases 3 / 4a / 4c / 4b / 5a / 6 and the execution-contract sidecar) runs only when the stamp is `comprehensive`.
+
+### Fixed
+
+- **Replay projector pause.** `evaluation_paused` on a generator-marked attempt restores `generator_completed` so a second `evaluate` can finish after judges write the semantic inbox.
+- **v5 alias resume after a truncated copy.** `aliasV5Draft` recopies the intact plan onto `drafts/qa_plan_phase4b_r1.md` via `writeFileAtomic` and unlinks root `qa_plan_final.md` only after dest bytes match.
+- **Live v5 wrap no longer bricks `task.json` on a crash mid-write.** `runContext` / `armExecution` use `writeJsonAtomic`; a truncated existing `task.json` fails closed instead of being replaced with `{}`.
+
 ## [0.17.1.10] - 2026-08-18
 
 ### Added

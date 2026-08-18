@@ -9,7 +9,7 @@
 // PHASE_ORDER, so adding a phase to the pipeline without documenting it is a
 // test failure rather than an unnoticed omission.
 import { describe, it, expect } from 'vitest'
-import { PHASE_ORDER } from '../../lib/workflowState/phaseOrder.mjs'
+import { PHASE_ORDER, PHASE_ORDER_SIMPLIFIED } from '../../lib/workflowState/phaseOrder.mjs'
 import {
   PHASE_LEGEND_NOTES,
   buildPhaseLegendRows,
@@ -35,9 +35,21 @@ describe('buildPhaseLegendRows', () => {
     expect(() => buildPhaseLegendRows(withoutPhase7)).toThrow(/phase_7_finalization/)
   })
 
-  it('refuses to render when a legend note names a phase that is not in PHASE_ORDER', () => {
+  it('refuses to render when a legend note names a phase that is not in either order', () => {
     const withGhost = { ...PHASE_LEGEND_NOTES, phase_9_imaginary: { label: 'P9', note: 'ghost' } }
     expect(() => buildPhaseLegendRows(withGhost)).toThrow(/phase_9_imaginary/)
+  })
+
+  it('emits the simplified sequence when given PHASE_ORDER_SIMPLIFIED', () => {
+    expect(buildPhaseLegendRows(PHASE_LEGEND_NOTES, PHASE_ORDER_SIMPLIFIED).map((row) => row.phase))
+      .toEqual([...PHASE_ORDER_SIMPLIFIED])
+  })
+
+  it('keeps v5 notes for the four Dynamic-template-v5 gates', () => {
+    for (const gate of ['phase_v5_analyze', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor']) {
+      expect(PHASE_LEGEND_NOTES[gate]?.label, `label for ${gate}`).toMatch(/\S/)
+      expect(PHASE_LEGEND_NOTES[gate]?.note, `note for ${gate}`).toMatch(/\S/)
+    }
   })
 })
 

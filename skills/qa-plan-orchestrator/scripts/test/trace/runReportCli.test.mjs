@@ -146,6 +146,43 @@ describe('runReportCli — single run', () => {
     expect(runReportCli(['--run-dir', join(root, 'nope')], io)).toBe(3)
     expect(lines.join('\n')).toMatch(/NO_RUN_DIR/)
   })
+
+  it('writes reserved rows from the generator stamp, including unused v5 generate', () => {
+    const runDir = seedRun('BCIN-8194', '20260724T084616Z-stampv5')
+    writeFileSync(join(runDir, 'run.json'), JSON.stringify({
+      run_key: '20260724T084616Z-stampv5', started_at: T0, finalized_at: T1, generator: 'simplified',
+    }), 'utf8')
+    writeFileSync(join(runDir, 'cost_events.jsonl'), [
+      costLine('phase0', 'start', 'open', T0),
+      costLine('phase0', 'end', 'close', T1),
+      costLine('phase_v5_analyze', 'start', 'open', T0),
+      costLine('phase_v5_analyze', 'end', 'close', T1),
+      costLine('phase_v5_draft', 'start', 'open', T0),
+      costLine('phase_v5_draft', 'end', 'close', T1),
+    ].join('\n') + '\n', 'utf8')
+    writeFileSync(join(runDir, 'trace.jsonl'), [
+      stageLine('phase0', 'open'), stageLine('phase0', 'close'),
+      stageLine('phase_v5_analyze', 'open'), stageLine('phase_v5_analyze', 'close'),
+      stageLine('phase_v5_draft', 'open'), stageLine('phase_v5_draft', 'close'),
+    ].join('\n') + '\n', 'utf8')
+    const { io } = collect()
+
+    expect(runReportCli(['--run-dir', runDir, '--generated-at', GENERATED_AT], io)).toBe(0)
+    const stages = JSON.parse(readFileSync(join(runDir, 'run_report.json'), 'utf8')).stages
+    expect(stages.map((row) => row.stage)).toEqual([
+      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase_v5_analyze', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor',
+      'phase4_5', 'phase5b', 'phase7',
+    ])
+    expect(stages.filter((row) => row.outcome === 'not_run').map((row) => row.stage)).toEqual([
+      'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase_v5_review', 'phase_v5_refactor',
+      'phase4_5', 'phase5b', 'phase7',
+    ])
+    for (const omitted of ['phase3', 'phase4a', 'phase4c', 'phase4b', 'phase5a', 'phase6']) {
+      expect(stages.map((row) => row.stage)).not.toContain(omitted)
+    }
+  })
 })
 
 describe('runReportCli — feature mode enumerates by DIRECTORY', () => {

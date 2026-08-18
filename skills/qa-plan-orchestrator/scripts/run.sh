@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--confirm-collapse <dimension:class>=<accept|reject>]...
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--generator <simplified|comprehensive>] [--confirm-collapse <dimension:class>=<accept|reject>]...
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -87,6 +87,13 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          misses post-release STORIES and misfires on a feature whose
                          implementation genuinely is keyed to a defect. Prefer --as-of. Also OFF
                          by default.
+  --generator <simplified|comprehensive>
+                         Plan generator for this run. simplified (default) is Dynamic-template-v5;
+                         comprehensive is the Current QPO pipeline. A fresh run uses CLI if present,
+                         else FQPO_GENERATOR, else simplified, and stamps generator on task.json and
+                         run.json. --resume / --refine continue that stamp; omit is fine; a
+                         disagreeing CLI or env is refused. An unstamped in-flight or finalized run
+                         is refused until --generator comprehensive once.
   --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
   --force-wiki-compile   Recompile this feature's wiki article at phase 7 even when the existing
                          one already covers the collected raw content unchanged. Phase 7 skips
@@ -134,11 +141,15 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --defer-risk 
 
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux]
                                                        [--feature-type <decl>]
+                                                       [--generator <simplified|comprehensive>]
 
   --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
   --allow-provisional-ux Proceed past the refine UX-evidence gate when Figma is still unreachable (marker retained).
   --feature-type <decl>  Correct/supply this feature's decision before the refine resolves its spine
                          (same declaration grammar as the phase pipeline — see above).
+  --generator <simplified|comprehensive>
+                         Same stamp contract as the phase pipeline (see above). --refine continues
+                         the run's generator stamp and does not change a present one.
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
@@ -182,6 +193,16 @@ if [[ "${1:-}" == "--refine" ]]; then
       --feature-type)
         shift; export FQPO_FEATURE_TYPE="${1:-}"
         if [[ -z "${FQPO_FEATURE_TYPE}" ]]; then printf 'Error: --feature-type requires a value\n\n' >&2; usage >&2; exit 1; fi
+        ;;
+      --generator)
+        shift
+        if [[ -z "${1:-}" || "${1}" == --* ]]; then
+          printf 'Error: --generator requires a value (simplified or comprehensive)\n\n' >&2
+          usage >&2
+          exit 1
+        fi
+        export FQPO_GENERATOR="${1}"
+        export FQPO_GENERATOR_CLI=1
         ;;
       --*) printf 'Unknown option: %s\n\n' "${1}" >&2; usage >&2; exit 1 ;;
       *) if [[ -z "${REFINE_KEY}" ]]; then REFINE_KEY="${1}"; fi ;;
@@ -389,6 +410,16 @@ while [[ $# -gt 0 ]]; do
       shift; export FQPO_FEATURE_TYPE="${1:-}"
       if [[ -z "${FQPO_FEATURE_TYPE}" ]]; then printf 'Error: --feature-type requires a value\n\n' >&2; usage >&2; exit 1; fi
       ;;
+    --generator)
+      shift
+      if [[ -z "${1:-}" || "${1}" == --* ]]; then
+        printf 'Error: --generator requires a value (simplified or comprehensive)\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      export FQPO_GENERATOR="${1}"
+      export FQPO_GENERATOR_CLI=1
+      ;;
     --confirm-collapse)
       shift
       if [[ -z "${1:-}" ]]; then
@@ -546,6 +577,9 @@ elif [[ -n "${FROZEN_EVIDENCE_MANIFEST}" ]]; then
   node "${SCRIPT_DIR}/lib/frozenEvidence/phaseAdapters.mjs" \
     --bind "${ISSUE_KEY}" "${RUN_DIR}" "${FROZEN_EVIDENCE_MANIFEST}" "${AS_OF}"
 fi
+# Front-door stamp: Phase 0 is skipped on --resume, so this must run after
+# resolve + frozen bind. Do not export-wipe FQPO_GENERATOR when CLI is omitted.
+node "${SCRIPT_DIR}/lib/generator/applyGeneratorStamp.mjs" "${ISSUE_KEY}" "${RUN_DIR}"
 # Phase 0 needs flag names for provenance, but the external assignment source
 # path must not cross the ingestion boundary. Keep the flag name and remove its
 # following value from the downstream argv snapshot.
@@ -664,50 +698,88 @@ run_phase phase2
 log_info "--- Phase 2.5: Coverage Spine Resolver ---"
 run_phase phase2_5
 
-log_info "--- Phase 3: Coverage Mapping ---"
-run_phase phase3
-
-log_info "--- Phase 4a: Subcategory Draft ---"
-run_phase phase4a
-
-log_info "--- Phase 4c: Compress (exhaustive draft only) ---"
-# Item 003 fix round 1 (finding 1) + fix round 2 (finding 2): key off the task's STAMPED
-# drafting_mode (set once at phase-4a start, in postValidatePhase3) ONLY — never the live env
-# var. The stamp is written before this gate is ever reached on a post-003 run, so an
-# UNSTAMPED task.json can only be a pre-003 in-flight run resumed mid-pipeline — legacy by
-# definition: dispatching 4c against its legacy 4a draft (with every validator still in
-# legacy mode and no contradiction warning) was the old env-fallback's only reachable live
-# path. Unstamped -> LEGACY (skip 4c), with a loud warning when the env var disagrees,
-# matching the node sites' stamp-wins semantics.
-PHASE4C_DRAFTING_MODE="$(node -e '
+# Sequence branch: read the generator STAMP only — never live env. Same shape as
+# the 4c drafting_mode gate below. Unknown/missing stamp → comprehensive (the
+# front door already refused unstamped in-flight; do not infer simplified here).
+GENERATOR="$(node -e '
   try {
     const task = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    process.stdout.write(task.drafting_mode === "exhaustive" || task.drafting_mode === "legacy" ? task.drafting_mode : "");
+    process.stdout.write(task.generator === "simplified" || task.generator === "comprehensive" ? task.generator : "");
   } catch { process.stdout.write(""); }
 ' "${RUN_DIR}/task.json" 2>/dev/null || true)"
-if [[ "${PHASE4C_DRAFTING_MODE}" == "exhaustive" ]]; then
-  run_phase phase4c
-elif [[ -z "${PHASE4C_DRAFTING_MODE}" && "${FQPO_EXHAUSTIVE_DRAFT:-}" == "1" ]]; then
-  log_info "WARNING: FQPO_EXHAUSTIVE_DRAFT=1 but ${RUN_DIR}/task.json has no drafting_mode stamp (pre-003 in-flight run) — treating this run as LEGACY and skipping phase 4c. Start a fresh run to use the exhaustive pipeline."
+if [[ "${GENERATOR}" == "simplified" ]]; then
+  log_info "--- Phase v5 analyze: Dynamic-template-v5 ---"
+  run_phase phase_v5_analyze
+
+  log_info "--- Phase v5 draft: Dynamic-template-v5 ---"
+  run_phase phase_v5_draft
+
+  log_info "--- Phase v5 review: Dynamic-template-v5 ---"
+  V5_NEXT="$(node "${SCRIPT_DIR}/lib/generator/nextV5Action.mjs" "${RUN_DIR}")"
+  if [[ "${V5_NEXT}" == "review" || "${V5_NEXT}" == "refactor" ]]; then
+    run_phase phase_v5_review
+  fi
+
+  log_info "--- Phase v5 refactor: Dynamic-template-v5 ---"
+  V5_NEXT="$(node "${SCRIPT_DIR}/lib/generator/nextV5Action.mjs" "${RUN_DIR}")"
+  if [[ "${V5_NEXT}" == "refactor" ]]; then
+    run_phase phase_v5_refactor
+  fi
+
+  log_info "--- Phase 4.5: XF Audit ---"
+  run_phase phase4_5
+
+  log_info "--- Phase 5b: Checkpoint Refactor ---"
+  run_phase phase5b
+
+  log_info "--- Phase 7: Finalization ---"
+  run_phase phase7 ${DRY_RUN_FLAG:-}
+else
+  log_info "--- Phase 3: Coverage Mapping ---"
+  run_phase phase3
+
+  log_info "--- Phase 4a: Subcategory Draft ---"
+  run_phase phase4a
+
+  log_info "--- Phase 4c: Compress (exhaustive draft only) ---"
+  # Item 003 fix round 1 (finding 1) + fix round 2 (finding 2): key off the task's STAMPED
+  # drafting_mode (set once at phase-4a start, in postValidatePhase3) ONLY — never the live env
+  # var. The stamp is written before this gate is ever reached on a post-003 run, so an
+  # UNSTAMPED task.json can only be a pre-003 in-flight run resumed mid-pipeline — legacy by
+  # definition: dispatching 4c against its legacy 4a draft (with every validator still in
+  # legacy mode and no contradiction warning) was the old env-fallback's only reachable live
+  # path. Unstamped -> LEGACY (skip 4c), with a loud warning when the env var disagrees,
+  # matching the node sites' stamp-wins semantics.
+  PHASE4C_DRAFTING_MODE="$(node -e '
+    try {
+      const task = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      process.stdout.write(task.drafting_mode === "exhaustive" || task.drafting_mode === "legacy" ? task.drafting_mode : "");
+    } catch { process.stdout.write(""); }
+  ' "${RUN_DIR}/task.json" 2>/dev/null || true)"
+  if [[ "${PHASE4C_DRAFTING_MODE}" == "exhaustive" ]]; then
+    run_phase phase4c
+  elif [[ -z "${PHASE4C_DRAFTING_MODE}" && "${FQPO_EXHAUSTIVE_DRAFT:-}" == "1" ]]; then
+    log_info "WARNING: FQPO_EXHAUSTIVE_DRAFT=1 but ${RUN_DIR}/task.json has no drafting_mode stamp (pre-003 in-flight run) — treating this run as LEGACY and skipping phase 4c. Start a fresh run to use the exhaustive pipeline."
+  fi
+
+  log_info "--- Phase 4b: Top-Category Draft ---"
+  run_phase phase4b
+
+  log_info "--- Phase 4.5: XF Audit ---"
+  run_phase phase4_5
+
+  log_info "--- Phase 5a: Review & Refactor ---"
+  run_phase phase5a
+
+  log_info "--- Phase 5b: Checkpoint Refactor ---"
+  run_phase phase5b
+
+  log_info "--- Phase 6: Quality Refactor ---"
+  run_phase phase6
+
+  log_info "--- Phase 7: Finalization ---"
+  run_phase phase7 ${DRY_RUN_FLAG:-}
 fi
-
-log_info "--- Phase 4b: Top-Category Draft ---"
-run_phase phase4b
-
-log_info "--- Phase 4.5: XF Audit ---"
-run_phase phase4_5
-
-log_info "--- Phase 5a: Review & Refactor ---"
-run_phase phase5a
-
-log_info "--- Phase 5b: Checkpoint Refactor ---"
-run_phase phase5b
-
-log_info "--- Phase 6: Quality Refactor ---"
-run_phase phase6
-
-log_info "--- Phase 7: Finalization ---"
-run_phase phase7 ${DRY_RUN_FLAG:-}
 
 log_info "=== QA Plan Orchestrator Complete: ${ISSUE_KEY} ==="
 

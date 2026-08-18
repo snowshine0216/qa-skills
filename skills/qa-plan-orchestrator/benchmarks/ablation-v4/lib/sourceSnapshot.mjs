@@ -37,8 +37,12 @@ function snapshotDigest(snapshot) {
   return digest(canonical(unsigned))
 }
 
-function familyRows(files) {
-  return REQUIRED_SOURCE_FAMILIES.map((id) => ({
+function resolvedFamilies(requiredFamilies) {
+  return requiredFamilies ?? REQUIRED_SOURCE_FAMILIES
+}
+
+function familyRows(files, requiredFamilies) {
+  return resolvedFamilies(requiredFamilies).map((id) => ({
     id,
     files: files.filter((file) => file.family === id).map((file) => file.path),
   }))
@@ -50,7 +54,7 @@ function requireFamilies(families) {
   }
 }
 
-export async function buildSourceSnapshot({ sourceRunDir, outputDir, featureId }) {
+export async function buildSourceSnapshot({ sourceRunDir, outputDir, featureId, requiredFamilies }) {
   const selected = (await filesBelow(sourceRunDir))
     .map((path) => ({ path, family: sourceFamilyOf(path) }))
     .filter((row) => row.family)
@@ -62,7 +66,7 @@ export async function buildSourceSnapshot({ sourceRunDir, outputDir, featureId }
     await copyFile(join(sourceRunDir, row.path), target)
     files.push({ ...row, bytes: bytes.length, sha256: digest(bytes) })
   }
-  const families = familyRows(files)
+  const families = familyRows(files, requiredFamilies)
   requireFamilies(families)
   const unsigned = {
     schema_version: '1.0.0',
@@ -76,7 +80,7 @@ export async function buildSourceSnapshot({ sourceRunDir, outputDir, featureId }
   return snapshot
 }
 
-export async function validateSnapshot(snapshot, outputDir) {
+export async function validateSnapshot(snapshot, outputDir, { requiredFamilies } = {}) {
   const seen = new Set()
   for (const file of snapshot?.files ?? []) {
     if (!isSafeRelativePath(file.path)) throw new Error(`unsafe source path: ${file.path}`)
@@ -85,7 +89,7 @@ export async function validateSnapshot(snapshot, outputDir) {
     const bytes = await readFile(join(outputDir, 'sources', file.path))
     if (digest(bytes) !== file.sha256) throw new Error(`digest mismatch: ${file.path}`)
   }
-  const families = familyRows(snapshot.files ?? [])
+  const families = familyRows(snapshot.files ?? [], requiredFamilies)
   requireFamilies(families)
   if (snapshotDigest(snapshot) !== snapshot.sha256) throw new Error('source snapshot digest mismatch')
   return true

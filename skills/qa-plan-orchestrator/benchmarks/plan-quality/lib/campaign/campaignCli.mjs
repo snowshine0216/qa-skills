@@ -1,3 +1,6 @@
+import { dispatchReplayCampaignCommand } from './replayBind.mjs'
+import { assertEvaluableAttempt } from './readReducedExactAttempt.mjs'
+
 const failure = message => { throw new Error(`CAMPAIGN_CLI: ${message}`) }
 const immutable = value => Object.freeze(structuredClone(value))
 const trialCommands = new Set(['run', 'resume', 'evaluate', 'verify'])
@@ -142,16 +145,16 @@ const executeTrial = async ({ command, identity, services, eventStore, leaseFor,
   }
 }
 
-const openEvaluation = async ({ identity, services, eventStore }) => {
+const openEvaluation = async ({ identity, services, eventStore, config }) => {
   const attempt = (await eventStore.replay()).attempts?.[attemptKey(identity)]
-  if (attempt?.stage !== 'qpo_completed' || !SHA.test(attempt.binding_digest ?? '')) failure('evaluation requires the same attempt QPO completed binding')
+  assertEvaluableAttempt(attempt, config)
   const opened = await requireBoundary(services.openEvaluation, 'openEvaluation')({ identity, binding_digest: attempt.binding_digest })
   if (opened?.binding_digest !== attempt.binding_digest) failure('answer-key firewall did not bind this QPO attempt')
   return immutable({ ...opened, ...(attempt.exact_digest ? { exact_digest: attempt.exact_digest } : {}) })
 }
 
-const executeEvaluation = async ({ identity, exactOnly, services, eventStore, leaseFor, eventId }) => {
-  const opened = await openEvaluation({ identity, services, eventStore })
+const executeEvaluation = async ({ identity, exactOnly, services, eventStore, leaseFor, eventId, config }) => {
+  const opened = await openEvaluation({ identity, services, eventStore, config })
   const lease = await acquireLease(leaseFor, identity)
   let started = false
   try {
@@ -199,6 +202,8 @@ export const createCampaignCli = ({ readConfig, parseArgs, mode, services = {}, 
   const execute = async argv => {
     const config = await readConfig()
     const parsed = immutable(parseArgs(argv, config))
+    const replayed = await dispatchReplayCampaignCommand({ parsed, config, services, eventStore, leaseFor, eventId })
+    if (replayed) return replayed
     if (parsed.command === 'prepare') {
       const prepared = await requireBoundary(services.prepare, 'prepare')({ mode, campaign: parsed.campaign, caseId: parsed.caseId, captureRequestPath: parsed.captureRequestPath, captureAuthorizationPath: parsed.captureAuthorizationPath })
       if (prepared?.pending === true) {
@@ -220,7 +225,7 @@ export const createCampaignCli = ({ readConfig, parseArgs, mode, services = {}, 
         return status('TRIAL_VALID', 'TRIAL_VALID', { verification: immutable(verification) })
       }
       if (parsed.command === 'evaluate') {
-        const evaluation = await executeEvaluation({ identity, exactOnly: parsed.exactOnly, services, eventStore, leaseFor, eventId })
+        const evaluation = await executeEvaluation({ identity, exactOnly: parsed.exactOnly, services, eventStore, leaseFor, eventId, config })
         if (evaluation.exactInvalid) return status('EXACT_INVALID', 'EXACT_INVALID', evaluation)
         if (evaluation.exactOnly) return status('EXACT_VALID', 'EXACT_VALID', evaluation)
         if (evaluation.terminal === 'paused') return status('EVALUATION_PAUSED', 'EVALUATION_PAUSED', evaluation)

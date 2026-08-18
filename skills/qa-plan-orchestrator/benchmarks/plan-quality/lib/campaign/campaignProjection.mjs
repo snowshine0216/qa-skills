@@ -1,3 +1,5 @@
+import { applyReplayEvent } from './replayProjection.mjs'
+
 const keyFor = identity => `${identity.case_id}/${identity.lane}/${identity.trial}/${identity.attempt}`
 const failure = message => { throw new Error(`CAMPAIGN_PROJECTION: ${message}`) }
 const deepFreeze = value => {
@@ -99,6 +101,8 @@ const transition = (prior, event) => {
 }
 
 const projectEvent = (state, event) => {
+  const replayed = applyReplayEvent(state, event)
+  if (replayed !== undefined) return replayed
   if (!event?.event_id || !event?.type || !validIdentity(event.identity)) failure('complete event identity is required')
   const key = keyFor(event.identity)
   const prior = state.attempts[key]

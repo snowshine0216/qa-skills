@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "campaign_id": "dynamic-template-v5-replay",
+  "output_root": "output/plan-quality/dynamic-template-v5-replay",
+  "cases": [
+    "BCVE-6124",
+    "BCFR-4963",
+    "BCED-5432"
+  ],
+  "lanes": {
+    "unified": {
+      "trials_required": 3,
+      "design_evidence": "retrospective"
+    }
+  },
+  "canaries": [],
+  "historical_canaries": [],
+  "model_policy": {
+    "generator": "dynamic-template-v5",
+    "max_calls": 4,
+    "analyze": {
+      "agent": "default",
+      "model_source": "harness-default",
+      "runtime": "codex",
+      "required": true
+    },
+    "draft": {
+      "agent": "default",
+      "model_source": "harness-default",
+      "runtime": "codex",
+      "required": true
+    },
+    "review": {
+      "agent": "default",
+      "model_source": "harness-default",
+      "runtime": "codex",
+      "required": false
+    },
+    "refactor": {
+      "agent": "default",
+      "model_source": "harness-default",
+      "runtime": "codex",
+      "required": false
+    }
+  },
+  "stop_gates": [
+    "inputs-locked",
+    "per-trial-terminal"
+  ],
+  "capture_contracts": {
+    "BCVE-6124": {
+      "as_of": "2026-06-26T03:46:01.689Z",
+      "research_selector_input": {
+        "raw_decision": "{\n  \"schema_version\": 1,\n  \"feature_key\": \"BCVE-6124\",\n  \"entry\": {\n    \"feature_type\": \"net-new\",\n    \"capability_applicability\": \"not-applicable\"\n  }\n}\n",
+        "task": {
+          "knowledge_pack_key": null,
+          "deep_research_topics": [],
+          "supplemental_confluence_jira_keys": [
+            "BCVE-6124"
+          ],
+          "supplemental_confluence_page_ids": [
+            "6252429596",
+            "6256132182"
+          ],
+          "wiki_query_sources": [
+            {
+              "source": "feature_key",
+              "text": "BCVE-6124"
+            },
+            {
+              "source": "jira_summary",
+              "text": "Release Google Map (V1) as the new map solution within the Strategy application"
+            },
+            {
+              "source": "confluence_title",
+              "text": "26.09 - Google Maps"
+            }
+          ],
+          "wiki_selected_source_ids": [
+            "admin-modeling-application-url",
+            "context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729",
+            "import-prompt-progress",
+            "language-preference-requires-relogin"
+          ],
+          "xf_selected_source_ids": []
+        }
+      },
+      "google_maps_research": {
+        "provider": "tavily",
+        "query": "Google Maps JavaScript API documentation site:developers.google.com/maps",
+        "source_url_prefix": "https://developers.google.com/maps/"
+      }
+    },
+    "BCFR-4963": {
+      "as_of": "2026-07-14T08:00:51.486Z",
+      "research_selector_input": {
+        "raw_decision": "{\n  \"schema_version\": 1,\n  \"feature_key\": \"BCFR-4963\",\n  \"entry\": {\n    \"feature_type\": \"net-new\",\n    \"capability_applicability\": \"not-applicable\"\n  }\n}\n",
+        "task": {
+          "knowledge_pack_key": null,
+          "deep_research_topics": [],
+          "supplemental_confluence_jira_keys": [
+            "BCFR-4963"
+          ],
+          "supplemental_confluence_page_ids": [
+            "6442582234"
+          ],
+          "wiki_query_sources": [
+            {
+              "source": "feature_key",
+              "text": "BCFR-4963"
+            },
+            {
+              "source": "jira_summary",
+              "text": "Improve dynamic filter performance when the connect-live based dashboard is configured as load page on demand"
+            },
+            {
+              "source": "confluence_title",
+              "text": "BCFR-4963 Improve dynamic filter performance when the connect-live based dashboard is configured as load page on demand"
+            }
+          ],
+          "wiki_selected_source_ids": [
+            "capability-matrix-microstrategy-web-history-list-subscript-44e7bd64",
+            "context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729",
+            "import-prompt-progress",
+            "session-timeout-handling",
+            "sortable-element-list-in-the-report-view-filter-editor-bcin-8211-BCIN-8211"
+          ],
+          "xf_selected_source_ids": []
+        }
+      }
+    },
+    "BCED-5432": {
+      "as_of": "2026-07-10T02:23:11.442Z",
+      "research_selector_input": {
+        "raw_decision": "{\n  \"schema_version\": 1,\n  \"feature_key\": \"BCED-5432\",\n  \"entry\": {\n    \"feature_type\": \"parity-port\",\n    \"legacy_reference\": \"Workstation\",\n    \"capability_applicability\": \"required\"\n  }\n}\n",
+        "task": {
+          "knowledge_pack_key": null,
+          "deep_research_topics": [],
+          "capability_query": "Workstation Change Journal comments",
+          "capability_source_ids": [
+            "6456639687"
+          ],
+          "supplemental_confluence_jira_keys": [
+            "BCED-5432"
+          ],
+          "supplemental_confluence_page_ids": [
+            "6169165951",
+            "6456639687"
+          ],
+          "wiki_query_sources": [
+            {
+              "source": "feature_key",
+              "text": "BCED-5432"
+            },
+            {
+              "source": "jira_summary",
+              "text": "Allow authors to enter Change Journal comments before saving changes for Dashboard and Report"
+            },
+            {
+              "source": "confluence_title",
+              "text": "BCED-5432: Allow authors to enter Change Journal comments before saving changes for Dashboard and Report"
+            }
+          ],
+          "wiki_selected_source_ids": [
+            "capability-matrix-microstrategy-web-history-list-subscript-44e7bd64",
+            "context-menu-multi-selection-state-isolation-for-unselected-mosaic-models-BCIN-8729",
+            "import-prompt-progress",
+            "report-editor-selectors",
+            "sortable-element-list-in-the-report-view-filter-editor-bcin-8211-BCIN-8211"
+          ],
+          "xf_selected_source_ids": []
+        }
+      }
+    }
+  },
+  "answer_sets": {
+    "golden_root": "skills/qa-plan-orchestrator/benchmarks/knowledge-corpus/candidates",
+    "defects_root": "skills/qa-plan-orchestrator/benchmarks/plan-quality/fixtures/defects",
+    "cases_manifest": "skills/qa-plan-orchestrator/benchmarks/plan-quality/cases.json"
+  },
+  "design_sources": {
+    "BCVE-6124": {
+      "se_url": "https://microstrategy.atlassian.net/wiki/spaces/EE/pages/5954437310/26.09+-+Google+Maps",
+      "figma_url": "https://www.figma.com/design/mNp0lQDETZCpLxQ30VLfG2/BCVE-6124-Release-Google-Map--V1--as-the-new-map-solution-within-the-Strategy-application?node-id=16-100&t=34J4vlXsQG5jLf0d-1",
+      "figma_capture_required": true,
+      "figma_views": [
+        "overview",
+        "popover",
+        "library-main-view",
+        "googlemaps-styles",
+        "google-map",
+        "entry-point"
+      ]
+    },
+    "BCFR-4963": {
+      "se_url": "https://microstrategy.atlassian.net/wiki/spaces/~609d3d028cbda700684acd9d/pages/6442582234",
+      "figma_url": null,
+      "figma_not_applicable_reason": "No approved Figma design exists for BCFR-4963."
+    },
+    "BCED-5432": {
+      "se_url": "https://microstrategy.atlassian.net/wiki/spaces/~5d53a99292705e0c1c5e7aca/pages/6456639687",
+      "figma_url": "https://www.figma.com/design/IkFSFORxVRX9yhvK5YUWzC/BCED-5432--Library--Allow-authors-to-enter-Change-Journal-comments-before-saving-changes-for-Dashbor?node-id=0-1&t=FOjAjZkfulqbVDnJ-1",
+      "figma_capture_required": true,
+      "figma_views": [
+        "overview",
+        "save-location-comments",
+        "save-comments-only-dialog",
+        "required-comment-enforcement",
+        "application-comments-toggle",
+        "application-enforcement-states"
+      ]
+    }
+  }
+}

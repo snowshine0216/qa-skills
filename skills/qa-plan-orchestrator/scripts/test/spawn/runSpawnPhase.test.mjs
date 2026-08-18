@@ -364,3 +364,40 @@ describe('runSpawnPhase — Phase 5a review return dispatches the next round', (
     )
   })
 })
+
+describe('runSpawnPhase — phase5b foundation gate follows the generator stamp', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    vi.restoreAllMocks()
+  })
+
+  it('comprehensive 5b without a foundation cert throws HALT_PHASE5_FOUNDATION_DRIFT', async () => {
+    const featureId = 'TEST-SPAWN-5B-FOUNDATION'
+    runDir = buildFixture(featureId, { current_phase: 'phase_5a_review_refactor' })
+    const reviewModule = await import('../../lib/reviewLoop/runReviewRefactorRound.mjs')
+    const reviewSpy = vi.spyOn(reviewModule, 'runReviewRefactorRound').mockResolvedValue(undefined)
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5b')).rejects.toThrow(/HALT_PHASE5_FOUNDATION_DRIFT/)
+    expect(reviewSpy).not.toHaveBeenCalled()
+  })
+
+  it('simplified 5b without a foundation cert still dispatches the review round', async () => {
+    const featureId = 'TEST-SPAWN-5B-SIMPLIFIED'
+    runDir = buildFixture(featureId, {
+      generator: 'simplified',
+      current_phase: 'phase_4_5_xf_audit',
+    })
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# v5 draft\n')
+    const reviewModule = await import('../../lib/reviewLoop/runReviewRefactorRound.mjs')
+    const reviewSpy = vi.spyOn(reviewModule, 'runReviewRefactorRound').mockResolvedValue(undefined)
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5b')).resolves.toBeUndefined()
+    expect(reviewSpy).toHaveBeenCalledWith({
+      phaseId: 'phase5b',
+      featureId,
+      runDir,
+      task: expect.objectContaining({ generator: 'simplified' }),
+    })
+  })
+})

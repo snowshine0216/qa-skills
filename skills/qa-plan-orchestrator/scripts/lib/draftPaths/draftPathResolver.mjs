@@ -24,6 +24,7 @@ import { readdir, mkdir, copyFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileExists } from '../../../../../lib/json-io.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
+import { previousPhaseMap } from '../generator/simplifiedSkip.mjs'
 
 // Resolves an operator-facing draftPath (possibly relative, possibly already
 // absolute under runDir) to an absolute path, or '' when absent/blank.
@@ -94,14 +95,7 @@ export async function resolvePreviousDraftPath(task, runDir, phaseId, options = 
   const returnDraft = await resolveReturnDraftPath(task, runDir, phaseId, excluded)
   if (returnDraft) return returnDraft
 
-  const previousMap = {
-    phase4c: 'phase4a',
-    phase4b: 'phase4a',
-    phase4_5: 'phase4b',
-    phase5a: 'phase4b',
-    phase5b: 'phase5a',
-    phase6: 'phase5b',
-  }
+  const previousMap = previousPhaseMap(task)
   // Item 003 fix round 1 (finding 1): when phase4c ran, phase4b's coverage-preservation
   // "before" is the COMPRESSED draft, not the pre-compress 4a candidate draft — resolved via
   // the ACTUAL artifact on disk (an empty-groups 4c still writes qa_plan_phase4c_r<round>.md),
