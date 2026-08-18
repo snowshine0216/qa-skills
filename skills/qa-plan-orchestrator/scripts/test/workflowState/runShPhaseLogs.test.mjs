@@ -52,7 +52,7 @@ function withRunDir(task, fn) {
 // Every gate is already reached, so every phase skips EXCEPT the one named by
 // return_to_phase — decidePhaseLifecycle's rerunRequested branch. That gives a
 // run in which exactly one phase is dispatched.
-const ALL_COMPLETE = { feature_id: 'BCIN-TEST', current_phase: 'phase_7_finalization' }
+const ALL_COMPLETE = { feature_id: 'BCIN-TEST', generator: 'comprehensive', current_phase: 'phase_7_finalization' }
 const ONLY = (phaseId, extra = {}) => ({ ...ALL_COMPLETE, return_to_phase: phaseId, ...extra })
 const ONLY_PHASE0 = ONLY('phase0')
 

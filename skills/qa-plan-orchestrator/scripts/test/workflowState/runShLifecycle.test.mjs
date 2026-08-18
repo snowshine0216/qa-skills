@@ -36,6 +36,7 @@ describe('run.sh lifecycle cost events', () => {
     try {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
         feature_id: 'BCIN-TEST',
+        generator: 'comprehensive',
         current_phase: 'phase_5b_checkpoint_refactor',
         return_to_phase: 'phase5a',
         phase5a_round: 5,
@@ -70,6 +71,7 @@ describe('run.sh lifecycle cost events', () => {
     try {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
         feature_id: 'BCIN-TEST',
+        generator: 'comprehensive',
         current_phase: 'phase_7_finalization',
       }), 'utf8')
       const phaseStub = writePhaseStub(runDir, `
@@ -102,6 +104,7 @@ console.log(\`PHASE_ALREADY_COMPLETE: \${phaseId}\`)
     try {
       writeFileSync(join(runDir, 'task.json'), JSON.stringify({
         feature_id: 'BCIN-TEST',
+        generator: 'comprehensive',
         current_phase: 'phase_3_coverage_mapping',
         phase4a_round: 0,
       }), 'utf8')
