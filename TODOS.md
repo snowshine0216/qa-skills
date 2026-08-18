@@ -1,5 +1,9 @@
 # TODOS
 
+## Customer defect triage LAN HTTP assign (v0.17.1.12)
+
+- [ ] **Pull `main` on the launchd checkout and restart `:4319`.** Assign & comment used `crypto.randomUUID`, which is missing on `http://10.197.104.237:4319/`. After merge, pull `/Users/xuyin/Documents/Repository/qa-skills` and run `bash skills/customer-defect-triage/deploy/refresh-and-serve.sh`.
+
 ## Customer defect triage BCSA overlay follow-ups (v0.17.1.7)
 
 - [x] **Ingest `processedBy` for BCSA / nwang.** Hour ingest uses `approveLiveEligibleRoster`. Ning comments on BCSA-5391 count as processed.

@@ -1,3 +1,9 @@
+## [0.17.1.12] - 2026-08-18
+
+### Fixed
+
+- **Customer Defect Triage Assign & comment works on LAN HTTP.** `crypto.randomUUID` is missing on insecure contexts such as `http://10.197.104.237:4319/`; mint a UUID v4 from `getRandomValues` instead.
+
 ## [0.17.1.11] - 2026-08-18
 
 ### Added

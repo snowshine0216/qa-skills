@@ -4,7 +4,8 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
-  closeAssignChrome, guardAssignCancel, runAssignWhileBusy, setAssignDialogBusy, syncAssignSubmit,
+  assignPayload, closeAssignChrome, createCommandId, guardAssignCancel, runAssignWhileBusy,
+  setAssignDialogBusy, syncAssignSubmit,
 } from '../../../static/assign-actions.mjs'
 import { assignDialogHtml } from '../../../static/render-assign-modal.mjs'
 
@@ -108,5 +109,58 @@ describe('assign dialog busy state', () => {
     expect(dialog.dataset.busy).not.toBe('true')
     expect(control(dialog, '[data-field="assign-note"]').disabled).toBe(false)
     expect(control(dialog, '[data-action="submit-assign"]').textContent).toBe('Assign & comment')
+  })
+})
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+const getRandomValuesOnly = {
+  getRandomValues: (buf) => globalThis.crypto.getRandomValues(buf),
+}
+
+describe('createCommandId', () => {
+  it('uses randomUUID when present', () => {
+    expect(createCommandId({ randomUUID: () => '11111111-1111-4111-8111-111111111111' }))
+      .toBe('11111111-1111-4111-8111-111111111111')
+  })
+
+  it('mints a v4 UUID from getRandomValues when randomUUID is missing', () => {
+    const first = createCommandId(getRandomValuesOnly)
+    const second = createCommandId(getRandomValuesOnly)
+    expect(first).toMatch(UUID_V4)
+    expect(second).toMatch(UUID_V4)
+    expect(first).not.toBe(second)
+  })
+})
+
+describe('assignPayload', () => {
+  it('mints commandId via createId', () => {
+    const dialog = mountAssignDialog()
+    const body = assignPayload({
+      dialog,
+      row: { sourceRevision: 'rev-1', proposalDecisionFingerprint: 'fp-1', assignmentCommand: null },
+      directory: { version: 'dir-1', operators: [{ accountId: 'op-1', displayName: 'Pat' }] },
+      createId: () => 'cmd-fixed',
+    })
+    expect(body).toMatchObject({
+      commandId: 'cmd-fixed',
+      selectedAccountId: 'qe-a',
+      assignmentReason: 'capacity',
+      assignmentNote: 'handoff',
+      recordedOperatorAccountId: 'op-1',
+      actionKind: 'assign',
+    })
+  })
+
+  it('still builds a body when randomUUID is absent', () => {
+    const dialog = mountAssignDialog()
+    const body = assignPayload({
+      dialog,
+      row: { sourceRevision: 'rev-1', proposalDecisionFingerprint: 'fp-1', assignmentCommand: null },
+      directory: { version: 'dir-1', operators: [{ accountId: 'op-1', displayName: 'Pat' }] },
+      createId: () => createCommandId(getRandomValuesOnly),
+    })
+    expect(body).not.toBeNull()
+    expect(body.commandId).toMatch(UUID_V4)
   })
 })

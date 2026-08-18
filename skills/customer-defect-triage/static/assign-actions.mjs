@@ -93,6 +93,17 @@ export const openAssignDialog = ({ dialog, row, draft, operator, roster }) => {
   return true
 }
 
+export function createCommandId(webCrypto = globalThis.crypto) {
+  if (typeof webCrypto?.randomUUID === 'function') return webCrypto.randomUUID()
+  const bytes = Uint8Array.from(webCrypto.getRandomValues(new Uint8Array(16)), (value, index) => {
+    if (index === 6) return (value & 0x0f) | 0x40
+    if (index === 8) return (value & 0x3f) | 0x80
+    return value
+  })
+  const hex = [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export const closeAssignChrome = (event) => {
   const dialog = event.target.closest('dialog')
   if (event.target === dialog) {
@@ -106,13 +117,13 @@ export const closeAssignChrome = (event) => {
   return Boolean(event.target.closest('[data-action="submit-assign"]'))
 }
 
-export const assignPayload = ({ dialog, row, directory }) => {
+export const assignPayload = ({ dialog, row, directory, createId = createCommandId }) => {
   const operator = actorFromDirectory(fieldOf(dialog, 'assign-actor')?.value, directory)
   return assignBody(row, {
     selectedAccountId: fieldOf(dialog, 'assign-target')?.value ?? '',
     assignmentReason: fieldOf(dialog, 'assign-reason')?.value ?? '',
     assignmentNote: fieldOf(dialog, 'assign-note')?.value ?? '',
     operator,
-    commandId: crypto.randomUUID(),
+    commandId: createId(),
   })
 }
