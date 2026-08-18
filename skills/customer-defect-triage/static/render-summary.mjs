@@ -40,7 +40,7 @@ export const renderSummary = (summary, extras = {}) => `
     ${card('Tickets processed by humans', `<p>${escape(summary.cards?.humanProcessed?.count ?? 0)}</p>`)}
     ${card('QE processing', `<p>${escape(summary.cards?.qeProcessing?.processed ?? 0)} processed · ${escape(summary.cards?.qeProcessing?.unresolved ?? 0)} unresolved</p>`)}
     ${card('Entered / left triage', `<p>${escape(summary.cards?.membership?.entered ?? 0)} / ${escape(summary.cards?.membership?.exited ?? 0)}</p>`)}
-    ${card('Moved out of five projects', `<p>${escape(summary.cards?.movedOut?.count ?? 0)}</p><p>${escape((summary.cards?.movedOut?.issueKeys ?? []).join(', ') || '—')}</p>`)}
+    ${card('Moved out of source projects', `<p>${escape(summary.cards?.movedOut?.count ?? 0)}</p><p>${escape((summary.cards?.movedOut?.issueKeys ?? []).join(', ') || '—')}</p>`)}
     ${card('Moved and QE-processed', `<p>${escape(summary.cards?.movedProcessed?.count ?? 0)}</p><p>${escape((summary.cards?.movedProcessed?.issueKeys ?? []).join(', ') || '—')}</p>`)}
   </section>
   <section class="carry">

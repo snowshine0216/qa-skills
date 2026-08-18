@@ -5,7 +5,7 @@ import {
   getJiraFields,
   searchJqlPages,
 } from '../../../../lib/jira/client.mjs'
-import { requireExactSourceScope } from './source-scope.mjs'
+import { requireAllowedSourceScope } from './source-scope.mjs'
 
 const quoteJql = (value) =>
   `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
@@ -13,7 +13,7 @@ const quoteJql = (value) =>
 const projectValue = (project) => /^[A-Z][A-Z0-9]+$/.test(project) ? project : quoteJql(project)
 
 const projectClause = ({ projects }) =>
-  `project IN (${requireExactSourceScope(projects).map(projectValue).join(', ')})`
+  `project IN (${requireAllowedSourceScope(projects).map(projectValue).join(', ')})`
 
 const formatJiraMinute = (value) => {
   const date = new Date(value)

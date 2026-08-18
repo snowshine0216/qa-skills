@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { comparisonCopy } from '../../../static/state.mjs'
 import { bodyFree } from '../../lib/owner/bodyFree.mjs'
+import { LIVE_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
 import { PROCESSING_UNSEEN } from '../../lib/view/constants.mjs'
 import { parseTriageQuery } from '../../lib/view/query.mjs'
 import { buildTriageViewModel } from '../../lib/view/triage.mjs'
@@ -287,6 +288,22 @@ describe('buildTriageViewModel', () => {
     expect(model(rows, { q: 'no-such' }).rows).toEqual([])
   })
 
+  it('filters hour-projection project objects by key, not display name', () => {
+    const rows = [
+      sourceRow({
+        issueKey: 'BCSA-5409',
+        project: { key: 'BCSA', name: 'BI-SecAuth CTC' },
+      }),
+      sourceRow({
+        issueKey: 'BCFR-2',
+        project: { key: 'BCFR', name: 'BI-Framework CTC' },
+      }),
+    ]
+    const view = model(rows, { project: 'BCSA' })
+    expect(view.rows.map((row) => row.issueKey)).toEqual(['BCSA-5409'])
+    expect(model(rows, { project: 'BI-SecAuth CTC' }).rows).toEqual([])
+  })
+
   it('disables ordinary assignment for non-triage and escalated-plus-unscheduled exception', () => {
     const hidden = model([nonTriageProcessed()], { processing: 'processed' }).rows[0]
     expect(hidden.assignmentPolicy).toMatchObject({
@@ -322,8 +339,23 @@ describe('buildTriageViewModel', () => {
       movedOutOfScope: true,
     }]).rows[0]
     expect(moved.assignmentPolicy).toMatchObject({ allowed: false, code: 'moved_out_of_scope' })
-    expect(moved.category).toBe('Moved out of five projects')
+    expect(moved.assignmentPolicy.reason).toBe('Moved out of the source projects — assignment is unavailable')
+    expect(moved.category).toBe('Moved out of source projects')
     expect(moved.originIssueKey).toBe('BCED-6813')
+  })
+
+  it('exposes sourceProjects from the projection or the live six', () => {
+    const omitted = model(liveRows())
+    expect(omitted.sourceProjects).toEqual([...LIVE_SOURCE_PROJECTS])
+    expect(omitted.sourceProjects).toContain('BCSA')
+    expect(model(liveRows(), {}, { sourceProjects: [] }).sourceProjects)
+      .toEqual([...LIVE_SOURCE_PROJECTS])
+    const stamped = model(liveRows(), {}, {
+      sourceProjects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA'],
+    })
+    expect(stamped.sourceProjects).toEqual(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA'])
+    expect(stamped.sourceProjects).toContain('BCSA')
+    expect(Object.isFrozen(stamped.sourceProjects)).toBe(true)
   })
 
   it('exposes prior completed command id and origin proposal ref for reassignment', () => {

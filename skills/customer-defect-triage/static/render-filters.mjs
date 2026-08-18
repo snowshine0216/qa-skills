@@ -1,5 +1,7 @@
 import { escape, optionHtml } from './render-shell.mjs'
 
+const FALLBACK_SOURCE_PROJECTS = ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA']
+
 const filterOptions = (values, current) => ['', ...values].map((value) =>
   optionHtml(value, value || 'All', value === current)).join('')
 
@@ -8,16 +10,19 @@ const qeOptions = (roster, current) => [
   ...(roster ?? []).map((item) => optionHtml(item.accountId, item.displayName, item.accountId === current)),
 ].join('')
 
-export const renderFilters = (filters = {}, roster = []) => `
+const projectsOf = (sourceProjects) =>
+  Array.isArray(sourceProjects) && sourceProjects.length > 0 ? sourceProjects : FALLBACK_SOURCE_PROJECTS
+
+export const renderFilters = (filters = {}, roster = [], sourceProjects) => `
   <form class="filters" aria-label="Live filters">
     <label>Search <input name="q" type="search" aria-label="Search" value="${escape(filters.q)}"></label>
-    <label>Project <select name="project" aria-label="Project">${filterOptions(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN'], filters.project)}</select></label>
+    <label>Project <select name="project" aria-label="Project">${filterOptions(projectsOf(sourceProjects), filters.project)}</select></label>
     <label>Priority <select name="priority" aria-label="Priority">${filterOptions(['Highest', 'High', 'Medium', 'Low'], filters.priority)}</select></label>
     <label>Status <select name="status" aria-label="Status">${filterOptions(['Open', 'In Progress', 'Assignment reconciliation', 'Recently assigned'], filters.status)}</select></label>
     <label>Last update <input name="updated" type="date" aria-label="Last update" value="${escape(filters.updated)}"></label>
     <label>Category
       <select name="category" aria-label="Category">
-        ${['', 'Escalated', 'Unscheduled · AI proposed', 'Unscheduled · Needs human review', 'Not active triage', 'Moved out of five projects']
+        ${['', 'Escalated', 'Unscheduled · AI proposed', 'Unscheduled · Needs human review', 'Not active triage', 'Moved out of source projects']
           .map((value) => optionHtml(value, value || 'All', value === (filters.category ?? ''))).join('')}
       </select>
     </label>

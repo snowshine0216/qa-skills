@@ -1,3 +1,19 @@
+## [0.17.1.7] - 2026-08-18
+
+### Added
+
+- **Customer Defect Triage live ingest includes BI-SecAuth CTC (`BCSA`).** Hour refresh fetches the six-project overlay (`BCFR, BCED, BCDA, BCVE, BCIN, BCSA`). Sealed Stage 1 source contract stays the five keys.
+- **Menglu/Lulu maps to Ning (`nwang`); Auth/login and sec-auth are Ning's domain.** Shuai (`sxiong`) keeps grids/dashboard only. `nwang` is AI-proposed only on a CSS+domain both-hit.
+
+### Changed
+
+- **Triage project filter matches Jira project key.** Hour rows carry `{ key, name }`; `?project=BCSA` no longer compares against `BI-SecAuth CTC`.
+- **Moved-out copy says “source projects”** on the category filter, summary card, and assignment-disabled reason.
+
+### Fixed
+
+- **`refresh-hour.mjs` imports this checkout's skill code.** Relative imports replace hardcoded primary-checkout paths so a worktree refresh actually runs the overlay.
+
 ## [0.17.1.6] - 2026-08-18
 
 ### Fixed

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildProposalWhy,
+  domainLabelOf,
   formatMappedQes,
   proposalWhyOf,
 } from '../../lib/proposal/proposal-why.mjs'
@@ -142,5 +143,38 @@ describe('proposalWhyOf', () => {
       case: 'css_only',
       cssQe: 'bizhu or yaolli',
     })
+  })
+
+  it('names nwang for a Menglu both-hit', () => {
+    expect(proposalWhyOf({
+      css: {
+        mappedQes: ['nwang'],
+        mappedQe: 'nwang',
+        cssDisplayName: 'Menglu',
+      },
+      domainOwners: ['nwang'],
+      haystack: 'login fails',
+    })).toMatchObject({
+      case: 'both',
+      cssQe: 'nwang',
+      domainLabel: 'auth/login',
+      domainQe: 'nwang',
+      sentence:
+        'Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into auth/login.',
+    })
+  })
+})
+
+describe('domainLabelOf', () => {
+  it('selects nwang labels from haystack and BCSA project', () => {
+    expect(domainLabelOf('nwang', { haystack: 'library server timeout' })).toBe('library-web-mobile')
+    expect(domainLabelOf('nwang', { haystack: 'login fails' })).toBe('auth/login')
+    expect(domainLabelOf('nwang', { haystack: 'authentication timeout' })).toBe('auth/login')
+    expect(domainLabelOf('nwang', { haystack: 'sec auth handshake' })).toBe('sec auth')
+    expect(domainLabelOf('nwang', { haystack: 'secauth handshake' })).toBe('sec auth')
+    expect(domainLabelOf('nwang', { haystack: 'security auth handshake' })).toBe('sec auth')
+    expect(domainLabelOf('nwang', { haystack: 'bi-secauth handshake' })).toBe('sec auth')
+    expect(domainLabelOf('nwang', { haystack: '', project: 'BCSA' })).toBe('sec auth')
+    expect(domainLabelOf('sxiong', { haystack: 'dashboard' })).toBe('grids/dashboard')
   })
 })

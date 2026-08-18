@@ -1,4 +1,5 @@
 import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
+import { LIVE_SOURCE_PROJECTS } from '../source-scope.mjs'
 import { needsAttention } from './attention.mjs'
 import { LIVE_VIEW, NO_PROGRESS, SUMMARY_KEYS, TITLE } from './constants.mjs'
 import { metricStripOf } from './metricStrip.mjs'
@@ -24,6 +25,10 @@ const viewRowsOf = (rows, filters) => {
   if (isNoProgressView(filters)) return rows.filter(isNoProgressRow)
   return rows.filter((row) => !isStaleOnly(row))
 }
+
+const sourceProjectsOf = (value) => Array.isArray(value) && value.length > 0
+  ? Object.freeze([...value])
+  : LIVE_SOURCE_PROJECTS
 
 export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
   const fetched = Array.isArray(projection?.rows) ? projection.rows : []
@@ -52,6 +57,7 @@ export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
     summaries,
     processingAggregate: processingAggregate(rows),
     filters: Object.freeze({ ...filters }),
+    sourceProjects: sourceProjectsOf(projection?.sourceProjects),
     roster: Object.freeze((projection?.roster ?? []).map((item) => Object.freeze({ ...item }))),
     rows: Object.freeze(visible),
     attentionRows: Object.freeze(qeLens ? [] : visible.filter((row) => row.needsAttention)),

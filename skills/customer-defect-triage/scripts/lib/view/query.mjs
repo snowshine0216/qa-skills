@@ -16,7 +16,11 @@ const named = (value) => (value && typeof value === 'object' ? value.name ?? val
 
 export const priorityRank = (row) => PRIORITY_RANK[String(named(row?.priority)).toLowerCase()] ?? 0
 
-export const projectKey = (row) => named(row?.project)
+export const projectKey = (row) => {
+  const value = row?.project
+  if (value && typeof value === 'object') return value.key ?? value.name ?? ''
+  return named(value)
+}
 
 const updatedAt = (row) => row?.updatedAt ?? row?.lastUpdate?.at ?? row?.lastMeaningfulProgressAt ?? ''
 

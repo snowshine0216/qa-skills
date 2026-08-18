@@ -1,6 +1,6 @@
 import { evaluateSupportOnly } from './support-only.mjs'
 import { validateSupportActorApproval } from './source-approvals.mjs'
-import { hasExactSourceScope } from './source-scope.mjs'
+import { hasAllowedSourceScope } from './source-scope.mjs'
 
 export const SOURCE_MEMBERSHIP_REASONS = Object.freeze([
   'escalated', 'untouched_unscheduled', 'not_triage_eligible', 'not_customer_defect',
@@ -11,7 +11,7 @@ const fieldValue = (issue, fieldId) => issue?.fields?.[fieldId]
 const hasField = (issue, fieldId) => Object.hasOwn(issue?.fields ?? {}, fieldId)
 
 const hasRequiredPolicy = (policy) => typeof policy?.issueType === 'string' &&
-  hasExactSourceScope(policy.projects) &&
+  hasAllowedSourceScope(policy.projects) &&
   ['affectedCustomersField', 'executiveEscalationField', 'releaseField']
     .every((key) => typeof policy[key] === 'string' && policy[key])
 

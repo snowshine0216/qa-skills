@@ -133,4 +133,20 @@ describe('evaluateSourceMembership', () => {
     expect(evaluateSourceMembership({ issue: candidate, comments: [], policy: APPROVED_POLICY }))
       .toMatchObject({ customerDefect: false, inTriage: false, reason: 'not_customer_defect' })
   })
+
+  it('keeps BCSA out of a five-project policy', () => {
+    const candidate = issue({ fields: { project: { key: 'BCSA' } } })
+    expect(evaluateSourceMembership({ issue: candidate, comments, policy: APPROVED_POLICY }))
+      .toMatchObject({ customerDefect: false, inTriage: false, reason: 'not_customer_defect' })
+  })
+
+  it('includes a BCSA unscheduled customer defect under the live-six policy', () => {
+    const livePolicy = {
+      ...APPROVED_POLICY,
+      projects: Object.freeze(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA']),
+    }
+    const candidate = issue({ fields: { project: { key: 'BCSA' } } })
+    expect(evaluateSourceMembership({ issue: candidate, comments, policy: livePolicy }))
+      .toMatchObject({ customerDefect: true, unscheduled: true, inTriage: true })
+  })
 })
