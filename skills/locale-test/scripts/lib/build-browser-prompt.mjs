@@ -28,7 +28,7 @@ Use \`agent-browser --ignore-https-errors\` flags when launching (lab environmen
 
 ### STEP 1 — Login
 \`\`\`bash
-agent-browser --ignore-https-errors open "${locale.url}"
+agent-browser --headed --ignore-https-errors open "${locale.url}"
 agent-browser wait --load networkidle
 agent-browser snapshot -i
 \`\`\`
@@ -99,10 +99,16 @@ Note the **exact format** of those datetime values — the expected format is \`
 Do NOT select or click any element from the list. Confirm the Selected box shows "(none)".
 
 ### STEP 5 — Fill Prompt 1 and Prompt 2 only
-Type the number value directly into Prompt 1, and type the full datetime string directly into Prompt 2 as a single value — do NOT split it into date and time parts, do NOT use the date picker or time picker:
+Type the number value directly into Prompt 1. For Prompt 2, click the calendar icon, navigate the calendar controls, and select May 15, 2022. Do not type the date into the date textbox. Then fill the separate hour input, minute input, and second input with \`21\`, \`01\`, and \`15\` respectively. The resulting logical datetime must equal \`${inputs.datetimeValue}\`:
 \`\`\`bash
 agent-browser fill <ref-for-prompt1-textbox> "${inputs.numberValue}"
-agent-browser fill <ref-for-prompt2-textbox> "${inputs.datetimeValue}"
+agent-browser click <ref-for-prompt2-calendar-icon>
+agent-browser snapshot -i
+# Use the calendar month/year controls as needed, then select May 15, 2022.
+agent-browser click <ref-for-May-15-2022-calendar-cell>
+agent-browser fill <ref-for-prompt2-hour-input> "21"
+agent-browser fill <ref-for-prompt2-minute-input> "01"
+agent-browser fill <ref-for-prompt2-second-input> "15"
 agent-browser wait 3000
 \`\`\`
 After filling:
@@ -153,9 +159,15 @@ agent-browser wait --load networkidle
 agent-browser wait 3000
 agent-browser snapshot -i
 \`\`\`
-Clear the Prompt 2 input field completely, then type the full datetime string "${inputs.datetimeValue2}" directly into the field as a single value — do NOT split it into date and time parts, do NOT use the date picker or time picker:
+For Prompt 2, click the calendar icon and select May 16, 2022. Do not type the date into the date textbox. Then fill the separate hour input, minute input, and second input with \`21\`, \`01\`, and \`15\` respectively. The resulting logical datetime must equal \`${inputs.datetimeValue2}\`:
 \`\`\`bash
-agent-browser fill <ref-for-prompt2-textbox> "${inputs.datetimeValue2}"
+agent-browser click <ref-for-prompt2-calendar-icon>
+agent-browser snapshot -i
+# Use the calendar month/year controls as needed, then select May 16, 2022.
+agent-browser click <ref-for-May-16-2022-calendar-cell>
+agent-browser fill <ref-for-prompt2-hour-input> "21"
+agent-browser fill <ref-for-prompt2-minute-input> "01"
+agent-browser fill <ref-for-prompt2-second-input> "15"
 agent-browser wait 2000
 agent-browser snapshot -i
 agent-browser screenshot ${screenshotDir}/06-reprompt-filled.png

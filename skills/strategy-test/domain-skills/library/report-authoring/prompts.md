@@ -138,3 +138,20 @@ const r=document.querySelector('.mstrPromptEditor'); r.innerText // after outer 
 ```
 
 Evidence: scenario-38, Library 26.08 (11.6.0800), report RPT_NestedPrompt (CD1249EC934C1469D6C661847DA4821A) -> Save As BCIN8324_S38_NestedPromptCopy (E8F8B564F24B7D6EE2C7CC813E303853). Chain: PMT_NestedOuter_Region (element-list, Region) gates FLT_NestedPrompt_Region (shortcut filter) gates PMT_NestedInner_CallCenter (Call Center elements).
+
+## Consumption can prompt before any grid exists; answer it before asserting view data, then use fresh `/edit` + Resume for saved defaults
+
+```text
+# Consumption open: branch before reading the grid.
+playwright-cli --raw eval '() => !![...document.querySelectorAll(".mstrPromptEditor")].find(e=>e.offsetParent)'
+# If true, answer through the visible UI and Apply; wait for a non-zero row/column status.
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+
+# A fresh editor is a separate saved-default oracle.
+playwright-cli goto '<report consumption URL>/edit'
+playwright-cli click '[data-feature-id="report-authoring-toolbar-resume"]'
+```
+
+A prompted report can open in consumption mode at `0 Rows, 0 Columns` with `.mstrPromptEditor` already visible. A scenario that expects consumption-grid formatting must answer that initial prompt first. Entering a fresh `/edit` URL then starts paused; Resume opens the object's saved defaults, not the already-answered consumption instance, so these are two separate checkpoints.
+
+Evidence: locale-test Scenario 2, Library 26.08, prompted report `R01_Year/Dat/Cost/Rev`.
