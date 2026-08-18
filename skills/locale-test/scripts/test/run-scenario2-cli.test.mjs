@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const runner = new URL('../run-scenario2.mjs', import.meta.url).pathname
 
@@ -45,7 +46,7 @@ describe('run-scenario2 CLI', () => {
       '--config', fixtureConfig(root),
       '--output-root', outputRoot,
       '--headed',
-    ], { encoding: 'utf8' })
+    ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
     expect(result.status).toBe(0)
     const manifestPath = result.stdout.match(/SPAWN_MANIFEST:\s*(.+)/)?.[1]?.trim()

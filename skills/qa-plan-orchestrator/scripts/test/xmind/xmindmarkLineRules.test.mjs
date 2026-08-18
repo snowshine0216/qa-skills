@@ -7,19 +7,30 @@
 import { describe, it, expect } from 'vitest'
 import { tryHeadingRule, tryTableRowRule, tryBulletRule, tryNumberedListRule } from '../../lib/xmind/xmindmarkLineRules.mjs'
 
-const BASE_STATE = { centralEmitted: false, preservedTableSection: false, preservedTableHeaders: null, lastTopicIndent: -4 }
+const BASE_STATE = {
+  centralEmitted: false,
+  preservedTableSection: false,
+  preservedTableHeaders: null,
+  lastTopicIndent: -4,
+  headingNest: 0,
+  headingListShift: null,
+}
 
 describe('tryHeadingRule', () => {
   it('converts an H1 into the central topic and resets state', () => {
-    const result = tryHeadingRule('# Title', { ...BASE_STATE, centralEmitted: true, lastTopicIndent: 4 })
+    const result = tryHeadingRule('# Title', { ...BASE_STATE, centralEmitted: true, lastTopicIndent: 4, headingNest: 4 })
     expect(result.emit).toEqual(['Title'])
     expect(result.state.lastTopicIndent).toBe(-4)
+    expect(result.state.headingNest).toBe(0)
+    expect(result.state.headingListShift).toBeNull()
   })
 
   it('converts an H2 into a blank line + root-level topic', () => {
     const result = tryHeadingRule('## Section', BASE_STATE)
     expect(result.emit).toEqual(['', '- Section'])
     expect(result.state.lastTopicIndent).toBe(0)
+    expect(result.state.headingNest).toBe(4)
+    expect(result.state.headingListShift).toBeNull()
   })
 
   it('converts an H3 into a 4-space-indented subtopic and flags a preserved table section', () => {
@@ -27,6 +38,8 @@ describe('tryHeadingRule', () => {
     expect(result.emit).toEqual(['    - Test Dashboards'])
     expect(result.state.preservedTableSection).toBe(true)
     expect(result.state.lastTopicIndent).toBe(4)
+    expect(result.state.headingNest).toBe(8)
+    expect(result.state.headingListShift).toBeNull()
   })
 
   it('returns null for a non-heading line', () => {
@@ -77,6 +90,56 @@ describe('tryBulletRule', () => {
     const result = tryBulletRule('  - item', '- item', BASE_STATE)
     expect(result.emit).toEqual(['  - item'])
     expect(result.state.lastTopicIndent).toBe(2)
+  })
+
+  it('emits a dash bullet at sourceIndent + headingNest', () => {
+    const result = tryBulletRule('- item', '- item', { ...BASE_STATE, headingNest: 4 })
+    expect(result.emit).toEqual(['    - item'])
+    expect(result.state.lastTopicIndent).toBe(4)
+  })
+
+  it('resets headingNest when the bullet is a canonical top-layer title', () => {
+    const result = tryBulletRule('- EndToEnd', '- EndToEnd', { ...BASE_STATE, headingNest: 8 })
+    expect(result.emit).toEqual(['- EndToEnd'])
+    expect(result.state.headingNest).toBe(0)
+    expect(result.state.headingListShift).toBe(0)
+    expect(result.state.lastTopicIndent).toBe(0)
+  })
+
+  it('shifts the first indented bullet under headingNest to the heading, not past it', () => {
+    const result = tryBulletRule('    - Sign in', '- Sign in', { ...BASE_STATE, headingNest: 8 })
+    expect(result.emit).toEqual(['        - Sign in'])
+    expect(result.state.headingListShift).toBe(4)
+    expect(result.state.lastTopicIndent).toBe(8)
+  })
+
+  it('persists headingListShift for a later deeper bullet in the same section', () => {
+    const first = tryBulletRule('    - Sign in', '- Sign in', { ...BASE_STATE, headingNest: 8 })
+    const second = tryBulletRule('        - nested', '- nested', first.state)
+    expect(second.emit).toEqual(['            - nested'])
+    expect(second.state.headingListShift).toBe(4)
+  })
+
+  it('persists an indent-0 first-bullet shift for a later indent-4 child', () => {
+    const first = tryBulletRule('- Sign in', '- Sign in', { ...BASE_STATE, headingNest: 8 })
+    expect(first.emit).toEqual(['        - Sign in'])
+    expect(first.state.headingListShift).toBe(8)
+    const second = tryBulletRule('    - Keep closed', '- Keep closed', first.state)
+    expect(second.emit).toEqual(['            - Keep closed'])
+  })
+
+  it('does not recompute a negative shift after top-layer headingListShift 0', () => {
+    const top = tryBulletRule('- EndToEnd', '- EndToEnd', { ...BASE_STATE, headingNest: 8, headingListShift: 4 })
+    const child = tryBulletRule('    - child', '- child', top.state)
+    expect(child.emit).toEqual(['    - child'])
+    expect(child.state.headingListShift).toBe(0)
+  })
+
+  it('clears a persisted headingListShift when a later heading is converted', () => {
+    const first = tryBulletRule('- Sign in', '- Sign in', { ...BASE_STATE, headingNest: 8 })
+    const heading = tryHeadingRule('### CS-2', first.state)
+    expect(heading.state.headingListShift).toBeNull()
+    expect(heading.state.headingNest).toBe(8)
   })
 
   it('returns null for a non-bullet line', () => {

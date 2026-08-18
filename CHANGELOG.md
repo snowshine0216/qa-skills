@@ -1,3 +1,10 @@
+## [0.17.1.13] - 2026-08-18
+
+### Fixed
+
+- **QA plan XMind no longer paints Pre-Requisites and Common Setup as P1 categories.** Unindented and already-indented bullets nest under H2/H3; canonical coverage layers stay first-level; empty table-only H2s with a later sibling are omitted.
+- **Scenario 2 locale CLI test bounds its `spawnSync`.** The unbounded-exec gate refused pushes after that file landed without a measured timeout.
+
 ## [0.17.1.12] - 2026-08-18
 
 ### Fixed
