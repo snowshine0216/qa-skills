@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { buildGateRecord, buildIoRecord, buildLlmRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { coverageLenses } from './coverageLenses.mjs'
@@ -14,7 +15,7 @@ import { commitPendingDispatch, reconcilePendingDispatchBudget } from '../../lib
 
 const REQUIRED_FAMILIES = Object.freeze(['jira', 'confluence', 'github', 'figma', 'wiki', 'xf'])
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
-const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+const writeJson = writeJsonAtomic
 
 async function buildPrompt(runDir, action, run, requiredFamilies = REQUIRED_FAMILIES) {
   const snapshot = await readJson(join(runDir, 'source_snapshot.json'))

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { appendFile, readFile, stat } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { buildCloseEvent, buildFailEvent, buildOpenEvent } from '../../../../../lib/cost-tracker/lifecycle.mjs'
 import { buildGateRecord, buildIoRecord, buildStageRecord, buildStepRecord } from '../../../../../lib/run-trace/events.mjs'
 import { generateRunReport } from '../../../../../lib/run-trace/reportIo.mjs'
@@ -24,8 +25,7 @@ export const stageFor = (action) => ({ analyze: 'evidence_analysis', draft: 'pla
 export const outputNameFor = (action) => ({ analyze: 'coverage_brief.json', draft: 'qa_plan_final.md', review: 'review_findings.md', refactor: 'qa_plan_refactored.md' })[action]
 
 export async function writeJson(path, value) {
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, json(value), 'utf8')
+  await writeJsonAtomic(path, value)
 }
 
 export async function readJson(path) {

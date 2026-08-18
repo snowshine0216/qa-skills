@@ -140,4 +140,25 @@ describe('prepareExperiment', () => {
     await expect(access(join(root, 'output', 'qa-plan-orchestrator-dynamic-template-v5'))).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(access(join(existingRunDir, 'run_report.json'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
+
+  it('rejects a truncated existing task.json and does not replace it with an empty object', async () => {
+    const { prepareExperiment } = await loadSubject()
+    const root = await mkdtemp(join(tmpdir(), 'qpo-v5-trunc-task-'))
+    const existingRunDir = join(root, 'output', 'qa-plan-orchestrator', 'LIVE-TRUNC', 'runs', 'run-live')
+    const truncated = '{"feature_id":"LIVE-TRUNC","generator":'
+    await write(join(existingRunDir, 'context', 'jira_issue_LIVE-TRUNC.md'), 'jira evidence\n')
+    await write(join(existingRunDir, 'context', 'github_diff_LIVE-TRUNC.md'), 'github evidence\n')
+    await write(join(existingRunDir, 'task.json'), truncated)
+    await write(join(existingRunDir, 'run.json'), `${JSON.stringify({ run_key: 'prod-run-key' }, null, 2)}\n`)
+
+    await expect(prepareExperiment({
+      existingRunDir,
+      sourceRunDir: existingRunDir,
+      featureId: 'LIVE-TRUNC',
+      requiredFamilies: ['jira', 'github'],
+    })).rejects.toThrow()
+
+    expect(await readFile(join(existingRunDir, 'task.json'), 'utf8')).toBe(truncated)
+  })
 })
+

@@ -49,7 +49,14 @@ async function initializeRun({ mainRoot, experimentDir, snapshot, trialId, templ
 }
 
 async function readJsonIfPresent(path) {
-  try { return JSON.parse(await readFile(path, 'utf8')) } catch { return {} }
+  let text
+  try {
+    text = await readFile(path, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return {}
+    throw error
+  }
+  return JSON.parse(text)
 }
 
 function mergedLiveTask(task) {
