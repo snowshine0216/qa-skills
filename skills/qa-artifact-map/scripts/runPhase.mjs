@@ -18,9 +18,8 @@
 // dispatchSummarizer.mjs's header comment for why that must not be the mapped
 // folder itself), and the run-state is marked 'manifest_emitted'.
 import { mkdirSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { resolveInputs } from './lib/resolveInputs.mjs'
 import { walkOutputFolder } from './lib/walk.mjs'
 import { classifyAll } from './lib/classify.mjs'
@@ -37,7 +36,6 @@ import { buildSkillRunPath } from '../../../lib/output.mjs'
 import qaPlanOrchestratorTarget from '../targets/qa-plan-orchestrator.mjs'
 import qaBrowserTestTarget from '../targets/qa-browser-test.mjs'
 
-const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const TARGETS = [qaPlanOrchestratorTarget, qaBrowserTestTarget]
 
 // Must match walk.mjs's NARRATIVE_SIDECAR literal exactly — see that file's
@@ -60,7 +58,7 @@ async function runDeterministicPipeline(outputFolderAbsPath, target) {
 
 function resolveRepoRoot() {
   return process.env.QA_ARTIFACT_MAP_REPO_ROOT
-    ?? execFileSync('git', ['-C', SCRIPT_DIR, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+    ?? resolveMainRepoRoot({ env: process.env })
 }
 
 async function main() {

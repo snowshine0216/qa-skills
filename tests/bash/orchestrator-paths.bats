@@ -67,6 +67,7 @@ run_qpo_fresh_input_preflight() {
 
     # Set up test environment with required variables
     export DEFAULT_RUN_TZ="America/New_York"
+    export QA_SKILLS_MAIN_ROOT="${REPO_ROOT}"
     RUN_DATE="2025-01-15-test-$$"  # Use unique date to avoid conflicts
 
     # Create realistic RUN_DIR structure in the actual output location
@@ -303,6 +304,7 @@ EOF
     setup_test_dir "orchestrator_error_handling"
 
     export DEFAULT_RUN_TZ="America/New_York"
+    export QA_SKILLS_MAIN_ROOT="${REPO_ROOT}"
     RUN_DATE="2025-01-15-test-error-$$"
 
     # Test --post handler with missing .gen-manifest.json

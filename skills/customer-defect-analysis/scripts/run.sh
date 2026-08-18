@@ -33,7 +33,11 @@ init_workspace() {
     return 1
   fi
   local repo_root output_root workspace
-  repo_root="$(git -C "${SCRIPT_DIR}" rev-parse --show-toplevel)"
+  local code_root
+  code_root="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
+  # shellcheck source=/dev/null
+  source "${code_root}/lib/run-trace/mainRoot.sh"
+  repo_root="${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${SCRIPT_DIR}")}"
   output_root="${CDA_OUTPUT_ROOT:-${repo_root}/output/customer-defect-analysis}"
   workspace="${output_root}/${key}"
   mkdir -p \

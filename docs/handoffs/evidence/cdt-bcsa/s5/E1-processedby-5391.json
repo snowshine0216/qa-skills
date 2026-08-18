@@ -1,0 +1,25 @@
+{
+  "claim": "BCSA-5391 processedBy nwang after live roster ingest",
+  "runId": "run-2026-08-18T12-27",
+  "projectionPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-2026-08-18T12-27/projection.json",
+  "row": {
+    "issueKey": "BCSA-5391",
+    "inTriage": false,
+    "eligible": false,
+    "currentAssignee": {
+      "accountId": "557058:faafb4ee-d823-4f37-80d4-dc87ab29ca49",
+      "displayName": "Menglu Xia"
+    },
+    "processedBy": [
+      {
+        "accountId": "5c044c2fd8fae3561c1966c0"
+      }
+    ],
+    "disposition": "not_proposal_eligible",
+    "proposedQePOC": null,
+    "proposalConfidence": null,
+    "abstentionReason": null,
+    "proposalWhy": null
+  },
+  "control_BCSA-5409_processedBy": []
+}

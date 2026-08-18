@@ -79,6 +79,8 @@ describe('applyOwnershipToProjection', () => {
       displayName: 'yaolli',
     })
     expect(next.rows[0].proposalConfidence).toBe(0.82)
+    expect(next.rows[0].disposition).toBe('accepted')
+    expect(next.rows[0].abstentionReason).toBeNull()
     expect(next.rows[0].proposalWhy.sentence)
       .toBe('Current assignee is Xiaoning (mapped to: yaolli), so proposed to yaolli. Domain falls into selector/RWD.')
     expect(next.rows[0].currentAssignee).toEqual({
@@ -135,6 +137,32 @@ describe('applyOwnershipToProjection', () => {
     expect(next.rows[2]).toEqual(exception)
     expect(next.rows[3]).toEqual(ineligible)
     expect(next.rows.every((item) => item.proposalWhy === undefined)).toBe(true)
+  })
+
+  it('proposes nwang when Menglu CSS meets a BCSA project key object', () => {
+    const next = apply([row({
+      issueKey: 'BCSA-1',
+      currentAssignee: { accountId: 'css-menglu', displayName: 'Menglu' },
+      project: { key: 'BCSA' },
+    })])
+    expect(next.rows[0].proposedQePOC).toEqual({
+      accountId: LIVE_ACCOUNT_IDS.nwang,
+      displayName: 'nwang',
+    })
+    expect(next.rows[0].proposalConfidence).toBe(0.82)
+    expect(next.rows[0].disposition).toBe('accepted')
+    expect(next.rows[0].abstentionReason).toBeNull()
+    expect(next.rows[0].fallbackReason).toBeNull()
+    expect(next.rows[0].proposalWhy).toMatchObject({
+      case: 'both',
+      cssDisplayName: 'Menglu',
+      cssQe: 'nwang',
+      domainLabel: 'sec auth',
+      domainQe: 'nwang',
+    })
+    expect(next.rows[0].proposalWhy.sentence).toBe(
+      'Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.',
+    )
   })
 
   it('replaces roster with the live presentation roster including nwang and does not mutate input', () => {

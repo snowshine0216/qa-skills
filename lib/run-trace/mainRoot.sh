@@ -26,10 +26,44 @@
 #   $1  directory to resolve from (required)
 #   $2  last-resort root if every strategy fails (optional; defaults to $1)
 
+# Captured at source time so the function can find the node twin after being
+# sourced into another script. A standalone clone under these prefixes has its
+# own .git, so --git-common-dir's parent is the clone — delegate to node rather
+# than returning that clone as the data root.
+# `${var%/*}` rather than `dirname`: run.sh usage errors must not fork
+# path-surgery binaries (tests/bash/run-sh-usage-exec-budget.bats).
+_src="${BASH_SOURCE[0]}"
+_dir="${_src%/*}"
+if [[ "${_dir}" == "${_src}" ]]; then
+  _dir='.'
+elif [[ -z "${_dir}" ]]; then
+  _dir='/'
+fi
+_QA_SKILLS_RUN_TRACE_DIR="$(CDPATH= cd "${_dir}" && pwd -P)"
+_QA_SKILLS_RESOLVE_MAIN_ROOT_CLI="${_QA_SKILLS_RUN_TRACE_DIR}/cli/resolveMainRoot.mjs"
+unset _src _dir
+
+qa_skills_is_managed_checkout() {
+  case "$1" in
+    */.grok/worktrees/*|*/.codex/worktrees/*|*/.claude/worktrees/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+qa_skills_emit_repo_root() {
+  local candidate="$1"
+  local start="$2"
+  if qa_skills_is_managed_checkout "${candidate}"; then
+    node "${_QA_SKILLS_RESOLVE_MAIN_ROOT_CLI}" "${start}"
+    return
+  fi
+  printf '%s\n' "${candidate}"
+}
+
 qa_skills_main_repo_root() {
   local start="${1:-${PWD}}"
   local fallback="${2:-${start}}"
-  local common_dir dir gitdir
+  local common_dir dir gitdir parent resolved next
 
   common_dir="$(git -C "${start}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
   if [[ -n "${common_dir}" && "${common_dir}" == /* ]]; then
@@ -38,9 +72,10 @@ qa_skills_main_repo_root() {
     # external exec costs ~0.25s (see run.sh's prologue for the measurement).
     # `common_dir` is guaranteed absolute by the guard above, so the only shape
     # needing care is a root child ('/.git'), where stripping leaves ''.
-    local parent="${common_dir%/*}"
-    (cd "${parent:-/}" && pwd -P)
-    return 0
+    parent="${common_dir%/*}"
+    resolved="$(cd "${parent:-/}" && pwd -P)"
+    qa_skills_emit_repo_root "${resolved}" "${start}"
+    return
   fi
 
   # Filesystem fallback: walk up to the nearest .git — a DIRECTORY in the main
@@ -48,13 +83,25 @@ qa_skills_main_repo_root() {
   # linked one. Used when git is absent from PATH or predates --path-format.
   dir="$(cd "${start}" && pwd -P)"
   while [[ "${dir}" != "/" ]]; do
-    if [[ -d "${dir}/.git" ]]; then (cd "${dir}" && pwd -P); return 0; fi
+    if [[ -d "${dir}/.git" ]]; then
+      qa_skills_emit_repo_root "${dir}" "${start}"
+      return
+    fi
     if [[ -f "${dir}/.git" ]]; then
       gitdir="$(sed -n 's/^gitdir: *//p' "${dir}/.git")"
       [[ "${gitdir}" == /* ]] || gitdir="${dir}/${gitdir}"
-      if [[ -d "${gitdir}" ]]; then (cd "${gitdir}/../../.." && pwd -P); return 0; fi
+      if [[ -d "${gitdir}" ]]; then
+        resolved="$(cd "${gitdir}/../../.." && pwd -P)"
+        qa_skills_emit_repo_root "${resolved}" "${start}"
+        return
+      fi
     fi
-    dir="$(dirname "${dir}")"
+    next="${dir%/*}"
+    [[ -n "${next}" ]] || next="/"
+    if [[ "${next}" == "${dir}" ]]; then
+      break
+    fi
+    dir="${next}"
   done
 
   (cd "${fallback}" && pwd -P)

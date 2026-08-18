@@ -1,5 +1,28 @@
 # TODOS
 
+## Customer defect triage BCSA overlay follow-ups (v0.17.1.7)
+
+- [x] **Ingest `processedBy` for BCSA / nwang.** Hour ingest uses `approveLiveEligibleRoster`. Ning comments on BCSA-5391 count as processed.
+- [x] **Assign eligibility on BCSA.** Every live candidate `issueRestrictions` includes `BCSA`. Fake-Jira lizhu on BCSA-4944 no longer throws.
+- [x] **Point launchd `QA_SKILLS_HOME` at a checkout that has this overlay.** Primary `/Users/xuyin/Documents/Repository/qa-skills` merged `origin/main` (`cfb901dc7`) and is serving `run-2026-08-18T11-13` (47 rows, 5 BCSA). Plist still points at that tree.
+
+## Customer defect triage live filters (v0.17.1.9)
+
+- [x] **Land last-update Shanghai match and the 8-column filter row.** After this ships, pull `main` on the launchd checkout (`/Users/xuyin/Documents/Repository/qa-skills`) and restart `:4319` so disk matches GitHub.
+
+## Copied-run path rebase follow-ups (v0.17.1.8)
+
+- [ ] **Renamed copies whose folder name is not the recorded run id.** Rebase keys on `basename(runDir)`. A tree moved to `/tmp/inspect` whose traces still say `/runs/20260817T050707Z-24a6b8f8/` is a silent no-op.
+
+## Main-root managed clones follow-ups (v0.17.1.6)
+
+- [ ] **Codex/Claude standalone source-repo adapter.** Those prefixes are classified as managed and fail closed unless `QA_SKILLS_MAIN_ROOT` is set. Add a registry walk only if those runtimes start shipping standalone clones.
+- [ ] **Load node before `qa_skills_main_repo_root` on a managed clone.** Bash delegates to `cli/resolveMainRoot.mjs` before `load_node_runtime`; a Grok session with node only via nvm can fail at `REPO_ROOT=`.
+
+## Customer defect triage 30-minute refresh follow-ups (v0.17.1.5)
+
+- [ ] **Log a parse miss to the refresh `.log`, not only `.err`.** If `projectionPath` is absent, tee already wrote a green ingest to `.log` and `:4319` stays on the prior hour.
+
 ## Dynamic-template-v5 product replacement (v0.17.1.5)
 
 - [ ] **Chart a wayfinder map** to replace production Current QPO generation with Dynamic-template-v5 under a locked replacement-boundary. Start from `docs/handoffs/2026-08-18-qpo-v5-product-replace.md`. Do not treat the Replay Similarity-bar miss on BCVE-6124 as a pass.

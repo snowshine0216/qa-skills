@@ -1,0 +1,121 @@
+{
+  "runId": "run-2026-08-18T10-09",
+  "generatedAt": "2026-08-18T02:09:12.914Z",
+  "sourceProjects": [
+    "BCFR",
+    "BCED",
+    "BCDA",
+    "BCVE",
+    "BCIN",
+    "BCSA"
+  ],
+  "rowCount": 47,
+  "bcsaCount": 5,
+  "bcsaKeys": [
+    "BCSA-5409",
+    "BCSA-5391",
+    "BCSA-4944",
+    "BCSA-5184",
+    "BCSA-5302"
+  ],
+  "bcsa": [
+    {
+      "issueKey": "BCSA-5409",
+      "project": "BCSA",
+      "assignee": "Menglu Xia",
+      "proposedQePOC": "nwang",
+      "proposalConfidence": 0.82,
+      "abstentionReason": "below_threshold",
+      "proposalWhy": {
+        "case": "both",
+        "sentence": "Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.",
+        "cssDisplayName": "Menglu",
+        "cssQe": "nwang",
+        "domainLabel": "sec auth",
+        "domainQe": "nwang"
+      },
+      "inTriage": false,
+      "escalated": false
+    },
+    {
+      "issueKey": "BCSA-5391",
+      "project": "BCSA",
+      "assignee": "Menglu Xia",
+      "proposedQePOC": "nwang",
+      "proposalConfidence": 0.82,
+      "abstentionReason": "below_threshold",
+      "proposalWhy": {
+        "case": "both",
+        "sentence": "Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.",
+        "cssDisplayName": "Menglu",
+        "cssQe": "nwang",
+        "domainLabel": "sec auth",
+        "domainQe": "nwang"
+      },
+      "inTriage": false,
+      "escalated": false
+    },
+    {
+      "issueKey": "BCSA-4944",
+      "project": "BCSA",
+      "assignee": "Cheng Qi",
+      "proposedQePOC": "lizhu",
+      "proposalConfidence": 0.4,
+      "abstentionReason": "domain_only",
+      "proposalWhy": {
+        "case": "domain_only",
+        "sentence": "Domain falls into sec auth (nwang), but no CSS map; fallback lizhu.",
+        "cssDisplayName": null,
+        "cssQe": null,
+        "domainLabel": "sec auth",
+        "domainQe": "nwang"
+      },
+      "inTriage": false,
+      "escalated": false
+    },
+    {
+      "issueKey": "BCSA-5184",
+      "project": "BCSA",
+      "assignee": "Jian Chen",
+      "proposedQePOC": "lizhu",
+      "proposalConfidence": 0.4,
+      "abstentionReason": "domain_only",
+      "proposalWhy": {
+        "case": "domain_only",
+        "sentence": "Domain falls into sec auth (nwang), but no CSS map; fallback lizhu.",
+        "cssDisplayName": null,
+        "cssQe": null,
+        "domainLabel": "sec auth",
+        "domainQe": "nwang"
+      },
+      "inTriage": false,
+      "escalated": false
+    },
+    {
+      "issueKey": "BCSA-5302",
+      "project": "BCSA",
+      "assignee": "Jian Chen",
+      "proposedQePOC": "lizhu",
+      "proposalConfidence": 0.4,
+      "abstentionReason": "domain_only",
+      "proposalWhy": {
+        "case": "domain_only",
+        "sentence": "Domain falls into grids/dashboard (sxiong), but no CSS map; fallback lizhu.",
+        "cssDisplayName": null,
+        "cssQe": null,
+        "domainLabel": "grids/dashboard",
+        "domainQe": "sxiong"
+      },
+      "inTriage": false,
+      "escalated": false
+    }
+  ],
+  "rebuild": {
+    "fetched": 47,
+    "liveOpen": 22,
+    "stale14d": 25,
+    "eligible": 14,
+    "escalated": 4,
+    "inTriage": 4
+  }
+}

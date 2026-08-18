@@ -17,6 +17,7 @@
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { buildCompilePrompt } from './compilePromptBuilder.mjs'
 import { buildCompileManifest } from './compileManifestBuilder.mjs'
 import {
@@ -91,8 +92,8 @@ function readRawRows(rawRunDir) {
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-// scripts/lib/compile → scripts/lib → scripts → skill → skills → repo root
-const DEFAULT_REPO_ROOT = join(__dirname, '..', '..', '..', '..', '..')
+// scripts/lib/compile → scripts/lib → scripts → skill → skills → this checkout
+const CODE_ROOT = join(__dirname, '..', '..', '..', '..', '..')
 
 function _readGaps(runDir) {
   if (!runDir) return undefined
@@ -112,9 +113,9 @@ function defaultPaths() {
   // wrote their run output, which is not what KNOWLEDGE_DIR is about.
   const knowledgeDir = process.env.KNOWLEDGE_DIR
     ? resolve(process.env.KNOWLEDGE_DIR)
-    : join(DEFAULT_REPO_ROOT, 'knowledge')
+    : join(CODE_ROOT, 'knowledge')
   return {
-    outputDir: join(DEFAULT_REPO_ROOT, 'output'),
+    outputDir: join(resolveMainRepoRoot({ env: process.env }), 'output'),
     knowledgeDir,
     rawDir: join(knowledgeDir, 'raw'),
   }

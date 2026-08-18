@@ -34,7 +34,7 @@ The command fails closed when the relocated Stage 1 evidence, historical seal ch
 
 ## Current implementation scope
 
-Stage 1 establishes source-faithful Jira ingestion, sanitization, and reconciliation. Later lifecycle, ownership, notification, server, scheduling, and follow-up behaviors remain governed by the roadmap in `docs/design/customer-defect-triage/README.md`.
+Stage 1 establishes source-faithful Jira ingestion, sanitization, and reconciliation. Later lifecycle, ownership, notification, server, scheduling, and follow-up behaviors remain governed by the roadmap in `docs/design/customer-defect-triage/README.md`. Live ingest and refresh use the six-project overlay including `BCSA`; the sealed Stage 1 source contract remains the five keys.
 
 ## Stage 2 recovery layout
 

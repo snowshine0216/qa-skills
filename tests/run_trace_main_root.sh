@@ -24,11 +24,18 @@ MAIN_ROOT_SH="${ROOT}/lib/run-trace/mainRoot.sh"
 # shellcheck source=/dev/null
 source "${MAIN_ROOT_SH}"
 
-EXPECTED="$(cd "$(dirname "$(git -C "${ROOT}" rev-parse --path-format=absolute --git-common-dir)")" && pwd -P)"
-
-if [[ "${EXPECTED}" == "${ROOT}" ]]; then
+GIT_PARENT="$(cd "$(dirname "$(git -C "${ROOT}" rev-parse --path-format=absolute --git-common-dir)")" && pwd -P)"
+if qa_skills_is_managed_checkout "${GIT_PARENT}"; then
+  # Standalone managed clone: git-common-dir parent is the clone, not the data root.
+  EXPECTED="$(qa_skills_main_repo_root "${ROOT}")"
+  [[ "${EXPECTED}" != "${GIT_PARENT}" ]] \
+    || fail "managed clone ${GIT_PARENT} must not be the data root"
+  printf 'mode: MANAGED CLONE (primary=%s clone=%s)\n' "${EXPECTED}" "${ROOT}"
+elif [[ "${GIT_PARENT}" == "${ROOT}" ]]; then
+  EXPECTED="${GIT_PARENT}"
   printf 'mode: MAIN CHECKOUT (main root == current root; the worktree case is not exercised)\n'
 else
+  EXPECTED="${GIT_PARENT}"
   printf 'mode: LINKED WORKTREE (main=%s current=%s)\n' "${EXPECTED}" "${ROOT}"
 fi
 
@@ -74,4 +81,44 @@ qbt_code="$(bash -c 'source "$1" >/dev/null 2>&1; printf "%s" "${CODE_ROOT}"' _ 
   "${ROOT}/skills/qa-browser-test/scripts/lib/common.sh")"
 [[ "${qbt_code}" == "${ROOT}" ]] || fail "qa-browser-test CODE_ROOT is '${qbt_code}', expected '${ROOT}'"
 
-printf 'PASS: run_trace_main_root (7 assertions)\n'
+# 8. A standalone clone under .grok/worktrees is not the data root. Build a
+#    real temp git repo + fixture DB so this assertion does not depend on the
+#    live home DB or on ROOT itself being managed.
+managed_sandbox="$(mktemp -d "${TMPDIR:-/tmp}/run-trace-managed-XXXXXX")"
+cleanup_managed() { rm -rf "${managed_sandbox}"; }
+trap cleanup_managed EXIT
+managed_primary="$(mkdir -p "${managed_sandbox}/primary" && cd "${managed_sandbox}/primary" && pwd -P)"
+managed_clone="$(mkdir -p "${managed_sandbox}/.grok/worktrees/repo/clone" && cd "${managed_sandbox}/.grok/worktrees/repo/clone" && pwd -P)"
+git -C "${managed_primary}" init -q -b main
+git -C "${managed_primary}" config user.email 'test@example.com'
+git -C "${managed_primary}" config user.name 'Test'
+printf 'ok\n' > "${managed_primary}/VERSION"
+git -C "${managed_primary}" add -A
+git -C "${managed_primary}" commit -qm init
+git -C "${managed_clone}" init -q -b main
+git -C "${managed_clone}" config user.email 'test@example.com'
+git -C "${managed_clone}" config user.name 'Test'
+printf 'ok\n' > "${managed_clone}/VERSION"
+git -C "${managed_clone}" add -A
+git -C "${managed_clone}" commit -qm init
+managed_db="${managed_sandbox}/worktrees.db"
+sqlite3 "${managed_db}" "CREATE TABLE worktrees (path TEXT UNIQUE NOT NULL, source_repo TEXT NOT NULL);"
+sqlite3 "${managed_db}" "INSERT INTO worktrees (path, source_repo) VALUES ('${managed_clone}', '${managed_primary}');"
+got_managed="$(GROK_WORKTREES_DB="${managed_db}" qa_skills_main_repo_root "${managed_clone}")"
+[[ "${got_managed}" == "${managed_primary}" ]] \
+  || fail "managed clone resolved '${got_managed}', expected '${managed_primary}'"
+
+empty_db="${managed_sandbox}/empty.db"
+sqlite3 "${empty_db}" "CREATE TABLE worktrees (path TEXT UNIQUE NOT NULL, source_repo TEXT NOT NULL);"
+managed_err="${managed_sandbox}/fail-closed.err"
+if got_closed="$(GROK_WORKTREES_DB="${empty_db}" qa_skills_main_repo_root "${managed_clone}" 2>"${managed_err}")"; then
+  fail "managed clone without source should fail, got '${got_closed}'"
+fi
+grep -q 'MAIN_ROOT_MANAGED_CHECKOUT' "${managed_err}" \
+  || fail "fail-closed stderr missing MAIN_ROOT_MANAGED_CHECKOUT: $(cat "${managed_err}")"
+grep -q 'QA_SKILLS_MAIN_ROOT' "${managed_err}" \
+  || fail "fail-closed stderr missing QA_SKILLS_MAIN_ROOT: $(cat "${managed_err}")"
+grep -q "${managed_clone}" "${managed_err}" \
+  || fail "fail-closed stderr missing clone path: $(cat "${managed_err}")"
+
+printf 'PASS: run_trace_main_root (9 assertions)\n'

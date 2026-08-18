@@ -83,9 +83,13 @@
 - Each skill should do one thing well (single responsibility)
 - Skills should be composable: output of one can feed into another
 - Clear inputs and outputs with no hidden dependencies
-- **Per-issue shell skills:** Output goes to `output/<skill-name>/<issue_key>/` at repo root.
-  In bash: `REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"` then
-  `RUN_DIR="${REPO_ROOT}/output/<skill-name>/${ISSUE_KEY}"`.
+- **Per-issue shell skills:** Output goes to `output/<skill-name>/<issue_key>/`
+  at the primary checkout (`qa_skills_main_repo_root` / `resolveMainRepoRoot`),
+  never the current clone. A Grok/Codex/Claude managed clone is not the data
+  root. `QA_SKILLS_MAIN_ROOT` is the override.
+  In bash: source `lib/run-trace/mainRoot.sh`, then
+  `REPO_ROOT="${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "$SCRIPT_DIR")}"`
+  and `RUN_DIR="${REPO_ROOT}/output/<skill-name>/${ISSUE_KEY}"`.
 - **Always reuse existing skill:** For jira / conflunce / github related command, always check existing scripts to see if it can be re-used. They are in `skills/jira-cli`, `skills/confluence`, `skills/github`
 
 ### Spawn Bridge

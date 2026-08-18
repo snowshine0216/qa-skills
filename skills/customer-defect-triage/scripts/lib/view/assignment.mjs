@@ -1,5 +1,5 @@
 import { deriveRecentAssignment } from '../lifecycle/recentAssignment.mjs'
-import { needsAttention } from './attention.mjs'
+import { needsAttention, rowHumanLookedIn } from './attention.mjs'
 import { AI_PROPOSED, ESCALATED, MOVED_OUT, NEEDS_REVIEW, NOT_ACTIVE } from './constants.mjs'
 import { processorsOf } from './processed.mjs'
 
@@ -10,7 +10,8 @@ export const overlayOf = (row) => row?.recentAssignment ?? deriveRecentAssignmen
 export const primaryCategory = (row) => {
   if (row?.escalated) return ESCALATED
   if (!row?.unscheduled) return null
-  return row?.disposition === 'accepted' ? AI_PROPOSED : NEEDS_REVIEW
+  if (row?.disposition === 'accepted') return AI_PROPOSED
+  return rowHumanLookedIn(row) ? NOT_ACTIVE : NEEDS_REVIEW
 }
 
 export const isLiveRow = (row) => {
@@ -38,7 +39,7 @@ export const assignmentPolicyOf = (row) => {
     return Object.freeze({
       allowed: false,
       code: 'moved_out_of_scope',
-      reason: 'Moved out of the five customer-defect projects — assignment is unavailable',
+      reason: 'Moved out of the source projects — assignment is unavailable',
     })
   }
   if (membershipLabel(row) === NOT_ACTIVE && !needsAttention(row)) {
@@ -60,6 +61,13 @@ export const assignmentPolicyOf = (row) => {
       allowed: false,
       code: 'rostered_qe_already_processed',
       reason: 'Rostered QE already processed — not proposal eligible',
+    })
+  }
+  if (rowHumanLookedIn(row) && row?.disposition !== 'accepted') {
+    return Object.freeze({
+      allowed: false,
+      code: 'human_already_processed',
+      reason: 'Human already processed — assign not needed',
     })
   }
   return Object.freeze({ allowed: true, code: null, reason: null })

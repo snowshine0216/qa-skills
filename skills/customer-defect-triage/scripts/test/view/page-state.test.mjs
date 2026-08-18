@@ -253,7 +253,7 @@ describe('page assignment and journal state', () => {
         movedProcessed: { count: 1, issueKeys: ['BCED-6813 → AHSC-3452'] },
       },
     })
-    expect(summary).toContain('Moved out of five projects')
+    expect(summary).toContain('Moved out of source projects')
     expect(summary).toContain('Moved and QE-processed')
     const live = renderLive({
       triage: {
@@ -265,7 +265,10 @@ describe('page assignment and journal state', () => {
     })
     expect(live).toContain('data-field="scope"')
     expect(live).toContain('Key / project')
+    expect(live).toContain('name="project"')
+    expect(live).toMatch(/<option[^>]*>BCSA/)
     expect(live).toContain('name="category"')
+    expect(live).toContain('Moved out of source projects')
     expect(live).toContain('name="processing"')
     expect(live).toContain('All tickets')
     expect(live).toContain('Active triage only')
@@ -280,10 +283,32 @@ describe('page assignment and journal state', () => {
     expect(desktop).toMatch(/\.cell\s*\{[^}]*min-width:\s*0/s)
     expect(desktop).toMatch(/\.cell\s*\{[^}]*overflow:\s*visible/s)
     expect(desktop).toMatch(
-      /\.filters\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(10rem,\s*1fr\)\)/s,
+      /\.filters\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\)/s,
     )
+    expect(desktop).toMatch(/\.filters label\s*\{[^}]*min-width:\s*0/s)
+    expect(desktop).toMatch(/\.filters input,\s*\.filters select\s*\{[^}]*width:\s*100%/s)
+    const filterForm = live.match(/<form class="filters"[^>]*>[\s\S]*?<\/form>/)?.[0] ?? ''
+    const filterLabels = [...filterForm.matchAll(/<label>([\s\S]*?)<\/label>/g)].map(([, inner]) => inner)
+    expect(filterLabels).toHaveLength(8)
+    for (const inner of filterLabels) {
+      expect(inner).toMatch(/^<span>[^<]+<\/span>\s*<(?:input|select)\b/)
+    }
     expect(medium).toMatch(/\[data-field="scope"\][^{]*\{\s*grid-area:\s*scope/)
     expect(medium).toMatch(/\.grid-header\s*\{\s*display:\s*none;/)
+    const stamped = renderLive({
+      triage: {
+        summaries: {}, processingAggregate: {}, roster: [],
+        sourceProjects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA'],
+        rows: [{ issueKey: 'BCDA-1', jiraUrl: 'https://example.test/BCDA-1' }],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all' },
+    })
+    const projectSelect = stamped.match(/<select name="project"[^>]*>[\s\S]*?<\/select>/)?.[0] ?? ''
+    expect(projectSelect).toContain('name="project"')
+    for (const project of ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA']) {
+      expect(projectSelect).toContain(`>${project}</option>`)
+    }
   })
 
   it('parses no-progress as a fourth live board view', () => {
@@ -562,7 +587,7 @@ describe('page assignment and journal state', () => {
       filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all', qe: '' },
     })
     expect(live.match(/name="qe"/g)).toHaveLength(1)
-    expect(live).toMatch(/<label>QE\s*<select name="qe" aria-label="QE">/)
+    expect(live).toMatch(/<label><span>QE<\/span>\s*<select name="qe" aria-label="QE">/)
     expect(live).toMatch(/<select name="qe"[^>]*>[\s\S]*<option value=""[^>]*>All<\/option>/)
     expect(live).toContain('>Ada</option>')
     expect(live).toContain('>Bo</option>')

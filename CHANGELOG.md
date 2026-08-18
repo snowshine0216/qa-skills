@@ -1,4 +1,4 @@
-## [0.17.1.5] - 2026-08-18
+## [Unreleased]
 
 ### Added
 
@@ -9,6 +9,63 @@
 ### Fixed
 
 - **Replay projector pause.** `evaluation_paused` on a generator-marked attempt restores `generator_completed` so a second `evaluate` can finish after judges write the semantic inbox.
+
+## [0.17.1.10] - 2026-08-18
+
+### Added
+
+- **Live hour ingest credits Ning (`nwang`) comments on BCSA as `processedBy`.** `refresh-hour` feeds the approved 13-name live roster into ingest. Sealed Stage 4 stays 12 names / five projects.
+- **Live both-hit proposals at ≥ 80% are accepted.** CSS+domain agreement (raw 0.82) shows as `nwang · 82%` / `yaolli · 82%` and counts on the AI proposed card. Sealed `evaluate-proposals` still requires 0.90 / 0.85.
+
+### Changed
+
+- **Every live roster QE is BCSA-assignable.** Document-level live roster projects stay the sealed five. Assign-to still lists 13.
+- **Hour `inTriage` follows eligibility or escalation** so accepted both-hits and escalated rows appear on the summary cards.
+
+### Fixed
+
+- **Human-processed below-gate tickets are not Unscheduled · Needs human review.** A CSS/human comment (BCFR-5851 / Xiaoning) makes the row Not active triage and turns Assign off. Bot-only tickets still need review. Accepted both-hits stay AI proposed.
+
+## [0.17.1.9] - 2026-08-18
+
+### Fixed
+
+- **Customer Defect Triage last-update filter uses the Asia/Shanghai calendar day.** A Jira `-0400` evening matches the next CST date, not the ISO `YYYY-MM-DD` prefix. The column is still the browser's local `toLocaleString()`.
+- **Live filter row stays one aligned strip.** Eight columns on desktop, four on medium; Category and Processing native selects no longer overflow into each other.
+
+## [0.17.1.8] - 2026-08-18
+
+### Fixed
+
+- **Copied Grok-clone runs no longer fail completeness for files that landed.** `:4317` was matching the disk scan (main-root paths) against clone-absolute `io.path` values left in `trace.jsonl` after `cp` into the primary checkout. `collectRunInputs` and a fresh `run_report.json` now rebase `/runs/<folder-id>/` strings onto the opened run dir in memory; the oracle files stay byte-identical. Unsafe relatives (`..`, prose sentences) are left alone.
+
+## [0.17.1.7] - 2026-08-18
+
+### Added
+
+- **Customer Defect Triage live ingest includes BI-SecAuth CTC (`BCSA`).** Hour refresh fetches the six-project overlay (`BCFR, BCED, BCDA, BCVE, BCIN, BCSA`). Sealed Stage 1 source contract stays the five keys.
+- **Menglu/Lulu maps to Ning (`nwang`); Auth/login and sec-auth are Ning's domain.** Shuai (`sxiong`) keeps grids/dashboard only. `nwang` is AI-proposed only on a CSS+domain both-hit.
+
+### Changed
+
+- **Triage project filter matches Jira project key.** Hour rows carry `{ key, name }`; `?project=BCSA` no longer compares against `BI-SecAuth CTC`.
+- **Moved-out copy says “source projects”** on the category filter, summary card, and assignment-disabled reason.
+
+### Fixed
+
+- **`refresh-hour.mjs` imports this checkout's skill code.** Relative imports replace hardcoded primary-checkout paths so a worktree refresh actually runs the overlay.
+
+## [0.17.1.6] - 2026-08-18
+
+### Fixed
+
+- **Standalone Grok clones write durable output to the primary checkout.** `resolveMainRepoRoot` and `qa_skills_main_repo_root` no longer treat an independent clone under `/.grok/worktrees/` as the data root. They walk Grok's `worktrees.db` `source_repo` (including symlink-relocated clones) and throw `MAIN_ROOT_MANAGED_CHECKOUT` instead of minting `output/` that `:4317` cannot see. `QA_SKILLS_MAIN_ROOT` still wins. QBT, QPO, and the remaining `output/<skill>/` writers use that resolver.
+
+## [0.17.1.5] - 2026-08-18
+
+### Fixed
+
+- **30-minute CDT refresh restarts `:4319` after ingest.** The wrapper reads `projectionPath` from `refresh-hour` JSON instead of `ls` on `runtime/hours`. launchd cannot readdir `~/Documents`, so the old listing left the dashboard on a stale hour after a successful Jira pull.
 
 ## [0.17.1.4] - 2026-08-17
 

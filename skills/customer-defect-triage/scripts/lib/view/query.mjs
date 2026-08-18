@@ -1,7 +1,7 @@
 import { needsAttention } from './attention.mjs'
 import {
   PROCESSING_ALL, PROCESSING_LIVE, PROCESSING_NONE, PROCESSING_PROCESSED,
-  PROCESSING_UNRESOLVED, PROCESSING_UNSEEN,
+  PROCESSING_UNRESOLVED, PROCESSING_UNSEEN, TIMEZONE,
 } from './constants.mjs'
 import { categoryOf, isLiveRow, recentStateOf } from './assignment.mjs'
 import { latestCommentOf } from './comment.mjs'
@@ -16,9 +16,28 @@ const named = (value) => (value && typeof value === 'object' ? value.name ?? val
 
 export const priorityRank = (row) => PRIORITY_RANK[String(named(row?.priority)).toLowerCase()] ?? 0
 
-export const projectKey = (row) => named(row?.project)
+export const projectKey = (row) => {
+  const value = row?.project
+  if (value && typeof value === 'object') return value.key ?? value.name ?? ''
+  return named(value)
+}
 
 const updatedAt = (row) => row?.updatedAt ?? row?.lastUpdate?.at ?? row?.lastMeaningfulProgressAt ?? ''
+
+const shanghaiCalendarDate = (value) => {
+  if (value == null || value === '') return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
+
+const matchesUpdated = (row, updated) =>
+  !updated || shanghaiCalendarDate(updatedAt(row)) === updated
 
 const qeMatchRank = (row, qe) => {
   if (row?.proposedQePOC?.accountId === qe) return 3
@@ -77,7 +96,7 @@ export const filterRows = (rows, filters = {}) => (rows ?? []).filter((row) =>
   && (!filters.priority || named(row.priority) === filters.priority)
   && matchesStatus(row, filters.status)
   && (!filters.category || categoryOf(row) === filters.category)
-  && (!filters.updated || String(row.updatedAt ?? '').startsWith(filters.updated))
+  && matchesUpdated(row, filters.updated)
   && matchesQe(row, filters.qe))
 
 export const parseTriageQuery = (params) => Object.freeze({

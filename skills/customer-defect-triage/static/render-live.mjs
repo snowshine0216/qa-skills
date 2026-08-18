@@ -161,7 +161,7 @@ export const renderLive = ({ triage, layout, filters, operator, operators, draft
     <p data-processing="multi">Multi-QE <span>${escape(triage.processingAggregate?.multiQe ?? 0)}</span></p>
     <p class="hint">Comment authors missing or roster match could not be evaluated — not Jira status.</p>
   </section>
-  ${renderFilters(filters, triage.roster)}
+  ${renderFilters(filters, triage.roster, triage.sourceProjects)}
   <div class="triage-board" data-layout="${escape(layout)}">
     <div class="grid-header" data-grid-header>
       ${COLUMNS.map(([, label]) => `<span>${escape(label)}</span>`).join('')}

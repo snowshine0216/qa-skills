@@ -1,26 +1,34 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
-import { getJiraConfig } from '/Users/xuyin/Documents/Repository/qa-skills/lib/env.mjs'
-import { bindCompletenessRuntime } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/completeness/from-state.mjs'
-import { fetchCompleteIssues, fetchStaleIssues } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/jira-source.mjs'
-import { createDefaultIngest } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/operations/ingest.mjs'
-import { runOnce } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/operations/run-once.mjs'
-import { hourlyRunId } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/operations/schedule.mjs'
-import { loadLiveEligibleRoster } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/owner/liveRoster.mjs'
-import { applyOwnershipToProjection } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/proposal/apply-ownership.mjs'
-import { EXACT_SOURCE_PROJECTS } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/source-scope.mjs'
-import { createVersionBundle } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/version-bundle.mjs'
-import { needsAttention } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/view/attention.mjs'
-import { mentionDisplayNames, affectedCustomersText, latestStatusText } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/view/presentation.mjs'
-import { writeTodaySummary } from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/scripts/lib/view/summaryArchive.mjs'
-import { adfToText } from '/Users/xuyin/Documents/Repository/qa-skills/lib/jira/adf.mjs'
-import liveRosterDoc from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/config/live-eligible-roster.json' with { type: 'json' }
-import operatorDoc from '/Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/config/operator-directory.json' with { type: 'json' }
+import { fileURLToPath } from 'node:url'
+import { getJiraConfig } from '../../../lib/env.mjs'
+import { isMainModule } from '../../../lib/isMainModule.mjs'
+import { bindCompletenessRuntime } from '../scripts/lib/completeness/from-state.mjs'
+import { fetchCompleteIssues, fetchStaleIssues } from '../scripts/lib/jira-source.mjs'
+import { createDefaultIngest } from '../scripts/lib/operations/ingest.mjs'
+import { runOnce } from '../scripts/lib/operations/run-once.mjs'
+import { hourlyRunId } from '../scripts/lib/operations/schedule.mjs'
+import { approveLiveEligibleRoster, loadLiveEligibleRoster } from '../scripts/lib/owner/liveRoster.mjs'
+import { applyOwnershipToProjection } from '../scripts/lib/proposal/apply-ownership.mjs'
+import { LIVE_SOURCE_PROJECTS } from '../scripts/lib/source-scope.mjs'
+import { createVersionBundle } from '../scripts/lib/version-bundle.mjs'
+import { needsAttention } from '../scripts/lib/view/attention.mjs'
+import { mentionDisplayNames, affectedCustomersText, latestStatusText } from '../scripts/lib/view/presentation.mjs'
+import { writeTodaySummary } from '../scripts/lib/view/summaryArchive.mjs'
+import { adfToText } from '../../../lib/jira/adf.mjs'
+import liveRosterDoc from '../config/live-eligible-roster.json' with { type: 'json' }
+import operatorDoc from '../config/operator-directory.json' with { type: 'json' }
 
 const OUTPUT_DIR = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
 const PRIOR_PROJECTION = join(OUTPUT_DIR, 'runtime/hours/run-2026-08-15T15/projection.json')
-const WORKTREE = '/Users/xuyin/Documents/Repository/qa-skills'
+const WORKTREE = fileURLToPath(new URL('../../..', import.meta.url))
+
+export const attachLiveSourceProjects = (projection) => ({
+  ...projection,
+  sourceProjects: [...LIVE_SOURCE_PROJECTS],
+})
+
 const FIELD = {
   affectedCustomers: 'customfield_10355',
   latestStatus: 'customfield_10050',
@@ -100,7 +108,7 @@ const hourRow = (ingested, bundle, now) => {
     projectName: fields.project?.name ?? null,
     company: null,
     summary: fields.summary ?? null,
-    inTriage: ingested.membership?.inTriage === true,
+    inTriage: ingested.eligible === true || ingested.membership?.escalated === true,
     escalated: ingested.membership?.escalated === true,
     unscheduled: ingested.membership?.unscheduled === true,
     supportOnly: ingested.membership?.supportOnly === true,
@@ -210,7 +218,7 @@ const buildProjection = async ({ runId, now, ingested, captured }) => {
     }),
     rows,
   }, { roster: loadLiveEligibleRoster(liveRosterDoc) })
-  return ranked
+  return attachLiveSourceProjects(ranked)
 }
 
 const shanghaiMinute = (iso) => new Intl.DateTimeFormat('en-GB', {
@@ -234,6 +242,7 @@ const main = async () => {
     fetchCompleteIssues: captureFetch(fetchCompleteIssues, captured),
     fetchStaleIssues: captureFetch(fetchStaleIssues, captured),
     jiraConfig: getJiraConfig(),
+    rosterPolicy: approveLiveEligibleRoster(liveRosterDoc),
   })
   const runtime = bindCompletenessRuntime({
     ingestJira: ingest,
@@ -254,7 +263,7 @@ const main = async () => {
       requestedModel: 'gpt-5.6-terra',
       requestedReasoning: 'medium',
     }),
-    projects: [...EXACT_SOURCE_PROJECTS],
+    projects: [...LIVE_SOURCE_PROJECTS],
     proposalNeeded: false,
   }
   process.stdout.write(`refresh start ${runId} ${now}\n`)
@@ -286,4 +295,6 @@ const main = async () => {
   process.stdout.write('\n')
 }
 
-await main()
+if (isMainModule(import.meta.url)) {
+  await main()
+}

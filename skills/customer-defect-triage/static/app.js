@@ -193,6 +193,7 @@ const onChange = (event) => {
     syncAssignSubmit(dialog)
     return
   }
+  if (event.type === 'input' && event.target?.type !== 'search') return
   const form = event.target.closest('.filters')
   if (form) {
     const data = Object.fromEntries(new FormData(form).entries())

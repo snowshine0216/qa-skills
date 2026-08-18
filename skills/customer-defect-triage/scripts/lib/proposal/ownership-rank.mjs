@@ -1,6 +1,7 @@
 import { deepFreeze } from '../observation/schema.mjs'
 import { evidenceSha256 } from '../owner/evidenceHash.mjs'
 import { cssOwnershipOf, domainOwnersOf, haystackOf } from './ownership-signals.mjs'
+import { LIVE_CONFIDENCE_THRESHOLD } from './precision.mjs'
 import { mappedQesOf, proposalWhyOf } from './proposal-why.mjs'
 import { rankEligibleCandidates } from './ranking.mjs'
 
@@ -60,21 +61,23 @@ const lizhuDecision = (candidates, reason, proposalWhy, confidence = UNMAPPED_RA
 
 const agreedDecision = (candidates, proposalWhy) => {
   const accountId = candidates.find((row) => row.candidateName === proposalWhy.cssQe)?.accountId
-  const proposedQePOC = pocOf(candidates, accountId)
-  if (proposedQePOC.displayName === 'nwang') {
-    return lizhuDecision(candidates, 'domain_only', proposalWhy)
-  }
+  const accepted = CSS_RAW >= LIVE_CONFIDENCE_THRESHOLD
   return {
-    proposedQePOC,
+    proposedQePOC: pocOf(candidates, accountId),
     proposalConfidence: CSS_RAW,
-    abstentionReason: 'below_threshold',
+    abstentionReason: accepted ? null : 'below_threshold',
     fallbackReason: null,
     proposalWhy,
   }
 }
 
-const decide = (ranking, candidates, css, domainOwners) => {
-  const proposalWhy = proposalWhyOf({ css, domainOwners })
+const liveDisposition = (decided) =>
+  decided.proposalWhy?.case === 'both' && decided.proposalConfidence >= LIVE_CONFIDENCE_THRESHOLD
+    ? 'accepted'
+    : 'human_review_required'
+
+const decide = (ranking, candidates, css, domainOwners, extras) => {
+  const proposalWhy = proposalWhyOf({ css, domainOwners, ...extras })
   if (proposalWhy.case === 'both') return agreedDecision(candidates, proposalWhy)
   if (proposalWhy.case !== 'below_60_unmapped') {
     return lizhuDecision(candidates, proposalWhy.case, proposalWhy)
@@ -89,20 +92,26 @@ const decide = (ranking, candidates, css, domainOwners) => {
 
 const withoutNwang = (decided, candidates) => {
   if (decided.proposedQePOC?.displayName !== 'nwang') return decided
+  if (decided.proposalWhy?.case === 'both' && decided.proposalWhy.cssQe === 'nwang') {
+    return decided
+  }
   return lizhuDecision(candidates, decided.abstentionReason, decided.proposalWhy)
 }
 
 export const rankOwnership = (input = {}) => {
   const candidates = input.candidates ?? []
   const css = cssOwnershipOf(input.currentAssignee?.displayName)
-  const domainOwners = css.unmapped ? [] : domainOwnersOf(haystackOf(input))
+  const haystack = haystackOf(input)
+  const extras = { haystack, project: input.project }
+  const domainOwners = css.unmapped ? [] : domainOwnersOf(haystack, input.project)
   const ranking = rankEligibleCandidates({
     eligibleAccountIds: candidates.map((row) => row.accountId),
     scoredOutput: { candidates: scoreRows(input, css, domainOwners) },
   })
+  const decided = withoutNwang(decide(ranking, candidates, css, domainOwners, extras), candidates)
   return deepFreeze({
     ranking,
-    ...withoutNwang(decide(ranking, candidates, css, domainOwners), candidates),
-    disposition: 'human_review_required',
+    ...decided,
+    disposition: liveDisposition(decided),
   })
 }

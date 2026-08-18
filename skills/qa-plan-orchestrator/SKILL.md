@@ -38,7 +38,9 @@ binding in the run provenance, and never falls back to live retrieval when a
 locked input is missing, unsafe, or changed. Its campaign-specific operating
 steps, cohort, outputs, and review gates belong in the benchmark README, not
 this skill contract. Mutable campaign work resolves below the primary Git
-checkout's `output/` tree; an approved frozen corpus is a sanitized, tracked
+checkout's `output/` tree. A Grok/Codex/Claude managed clone (standalone or
+linked) is not the data root; `QA_SKILLS_MAIN_ROOT` is the override. An
+approved frozen corpus is a sanitized, tracked
 benchmark input with repository-relative lock coordinates. A clean checkout
 must be able to materialize and verify it without any `output/` directory.
 

@@ -2,6 +2,7 @@ import { lstat, mkdir, realpath } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { execFile as execFileCallback } from 'node:child_process'
 import { promisify } from 'node:util'
+import { isManagedCheckout } from '../../../../../../lib/run-trace/managedCheckout.mjs'
 
 const execFile = promisify(execFileCallback)
 const pathParts = path => path.split(sep).filter(Boolean)
@@ -43,7 +44,7 @@ const resolvePrimaryRoot = async ({ repoRoot, runGit, fs }) => {
   const primaryRoot = dirname(resolve(commonDir.trim()))
   const matches = worktreePaths(listing).filter(path => path === primaryRoot)
   if (matches.length !== 1) failure('primary worktree layout is ambiguous')
-  if (pathParts(primaryRoot).join('/').includes('.codex/worktrees')) failure('primary worktree cannot be a Codex worktree')
+  if (isManagedCheckout(primaryRoot)) failure('primary worktree cannot be a managed checkout')
   if (!await regularDirectory({ fs, path: primaryRoot })) failure('primary checkout is not a regular directory')
   return primaryRoot
 }

@@ -13,6 +13,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$(cd "$HERE/.." && pwd)"
 ENTRY="$SCRIPTS/migrate-from-tanzu.sh"
 REPO_ROOT="$(cd "$HERE/../../../.." && pwd)"
+export QA_SKILLS_MAIN_ROOT="${QA_SKILLS_MAIN_ROOT:-$REPO_ROOT}"
 
 pass=0
 fail=0

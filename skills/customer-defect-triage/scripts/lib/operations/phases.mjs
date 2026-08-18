@@ -1,7 +1,7 @@
 import { holdProjectionLease } from '../journal/lease.mjs'
 import { deepFreeze } from '../observation/schema.mjs'
 import { reserveProposalBudget } from '../proposal/budget.mjs'
-import { requireExactSourceScope } from '../source-scope.mjs'
+import { requireAllowedSourceScope } from '../source-scope.mjs'
 import { advanceDeliveryCursor, advanceSourceCursor } from './cursors.mjs'
 import {
   completePhase, markNotEvaluated, skipPhase, stopPhase,
@@ -39,7 +39,7 @@ export const phaseReconcile = (state) => ({
 })
 
 export const phaseIngest = async (state, input, runtime = {}) => {
-  requireExactSourceScope(input.projects)
+  requireAllowedSourceScope(input.projects)
   const ingested = runtime.ingestJira ? await runtime.ingestJira({ state, input }) : null
   const write = ingested?.sourceWrite ?? input.sourceWrite
   return {

@@ -52,7 +52,7 @@ Jenkins hourly `run-once` is still the approved production cron. This Mac is not
 | Label | `com.qa-skills.customer-defect-triage.refresh` |
 | Schedule | `StartCalendarInterval` minute 0 and 30 (`TZ=Asia/Shanghai`) |
 | Script | `~/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/refresh-and-serve.sh` |
-| Does | Ingest five-project Jira → write `runtime/hours/run-*/projection.json` → restart `:4319` via `serve-live.mjs` |
+| Does | Ingest live six (`BCFR…BCIN,BCSA`) → write `runtime/hours/run-*/projection.json` → restart `:4319` via `serve-live.mjs` |
 | Does not | Send Teams/Feishu, auto-assign, or rewrite `runtime/journal/assignment.jsonl` |
 
 `/bin/bash` cannot execute scripts under `~/Documents` (TCC → exit 126). Install via the helper (idempotent; copies the wrapper to Application Support, then `bootout`/`bootstrap`; `RunAtLoad` is false and it does not kickstart):

@@ -14,7 +14,7 @@ import { CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT } from '../runtime/canonicalRoot.mjs
 import { sha256 } from '../sha256.mjs'
 import { evaluateSourceMembership } from '../source-policy.mjs'
 import { normalizeSourceRecordV2 } from '../source-record.mjs'
-import { EXACT_SOURCE_PROJECTS, requireExactSourceScope } from '../source-scope.mjs'
+import { EXACT_SOURCE_PROJECTS, requireAllowedSourceScope } from '../source-scope.mjs'
 import { writeSourceRecord } from '../source-store.mjs'
 import { rosterPolicyFrom } from '../stage4/roster.mjs'
 
@@ -140,7 +140,7 @@ export async function ingestJira({
   sourceConfig, jiraConfig = {}, rosterPolicy, deriveProcessedBy: derive, buildCommentRows: buildRows,
   now, outputDir,
 } = {}) {
-  const projects = requireExactSourceScope(input.projects ?? sourceConfig?.projects)
+  const projects = requireAllowedSourceScope(input.projects ?? sourceConfig?.projects)
   const activeConfig = { ...sourceConfig, projects }
   const at = now ?? input.now ?? new Date().toISOString()
   const fetched = await fetchIssues(jiraConfig, activeConfig, {
@@ -177,16 +177,22 @@ const loadRosterPolicy = async (runtime) => {
   }
 }
 
-export const createDefaultIngest = (runtime = {}) => async ({ state, input }) => ingestJira({
-  state,
-  input: { ...input, projects: [...EXACT_SOURCE_PROJECTS] },
-  fetchCompleteIssues: runtime.fetchCompleteIssues ?? fetchCompleteIssues,
-  fetchStaleIssues: runtime.fetchStaleIssues ?? (runtime.fetchCompleteIssues ? undefined : fetchStaleIssues),
-  writeSourceRecord: runtime.writeSourceRecord ?? writeSourceRecord,
-  sourceConfig: runtime.sourceConfig ?? { ...sourceDefaults, projects: [...EXACT_SOURCE_PROJECTS] },
-  jiraConfig: runtime.jiraConfig ?? (runtime.fetchCompleteIssues ? {} : getJiraConfig()),
-  rosterPolicy: await loadRosterPolicy(runtime),
-  deriveProcessedBy: runtime.deriveProcessedBy,
-  now: input.now ?? runtime.now?.(),
-  outputDir: state.outputDir,
-})
+const defaultProjectsOf = (projects) =>
+  projects === undefined ? EXACT_SOURCE_PROJECTS : requireAllowedSourceScope(projects)
+
+export const createDefaultIngest = (runtime = {}) => async ({ state, input }) => {
+  const projects = [...defaultProjectsOf(input.projects)]
+  return ingestJira({
+    state,
+    input: { ...input, projects },
+    fetchCompleteIssues: runtime.fetchCompleteIssues ?? fetchCompleteIssues,
+    fetchStaleIssues: runtime.fetchStaleIssues ?? (runtime.fetchCompleteIssues ? undefined : fetchStaleIssues),
+    writeSourceRecord: runtime.writeSourceRecord ?? writeSourceRecord,
+    sourceConfig: runtime.sourceConfig ?? { ...sourceDefaults, projects },
+    jiraConfig: runtime.jiraConfig ?? (runtime.fetchCompleteIssues ? {} : getJiraConfig()),
+    rosterPolicy: await loadRosterPolicy(runtime),
+    deriveProcessedBy: runtime.deriveProcessedBy,
+    now: input.now ?? runtime.now?.(),
+    outputDir: state.outputDir,
+  })
+}

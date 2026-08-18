@@ -14,6 +14,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { injectKnowledge } from '../../lib/compile/knowledgeInjector.mjs'
+import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(here, '..', '..', '..', '..', '..')
@@ -38,10 +39,10 @@ describe('injectKnowledge — KNOWLEDGE_DIR', () => {
     expect(seen.rawDir).toBe(join('/tmp/elsewhere-knowledge', 'raw'))
   })
 
-  it('leaves outputDir repo-rooted — KNOWLEDGE_DIR does not move source output', async () => {
+  it('leaves outputDir on the primary checkout — KNOWLEDGE_DIR does not move source output', async () => {
     vi.stubEnv('KNOWLEDGE_DIR', '/tmp/elsewhere-knowledge')
     const seen = await seenPathsFor()
-    expect(seen.outputDir).toBe(join(repoRoot, 'output'))
+    expect(seen.outputDir).toBe(join(resolveMainRepoRoot({ env: process.env }), 'output'))
   })
 
   it('falls back to the repo knowledge dir when KNOWLEDGE_DIR is unset', async () => {

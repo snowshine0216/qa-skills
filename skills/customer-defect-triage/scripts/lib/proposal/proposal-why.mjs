@@ -2,7 +2,7 @@ import { LIVE_CANDIDATE_ORDER } from '../owner/liveRoster.mjs'
 
 export const DOMAIN_PHRASES = Object.freeze({
   yaolli: 'selector/RWD',
-  sxiong: 'grids/auth',
+  sxiong: 'grids/dashboard',
   xuyin: 'report',
   pchen: 'viz',
   xuezhang: 'transaction',
@@ -65,9 +65,22 @@ export const mappedQesOf = (css = {}) => {
 export const primaryDomainOf = (domainOwners = []) =>
   LIVE_CANDIDATE_ORDER.find((name) => domainOwners.includes(name)) ?? null
 
+const SEC_AUTH_PHRASES = Object.freeze(['sec auth', 'secauth', 'security auth', 'bi-secauth'])
+const AUTH_LOGIN_PHRASES = Object.freeze(['authentication', 'login'])
+
+export const domainLabelOf = (domainQe, { haystack = '', project } = {}) => {
+  if (!domainQe) return null
+  if (domainQe !== 'nwang') return DOMAIN_PHRASES[domainQe] ?? null
+  const text = String(haystack ?? '')
+  if (project === 'BCSA' || SEC_AUTH_PHRASES.some((phrase) => text.includes(phrase))) {
+    return 'sec auth'
+  }
+  if (AUTH_LOGIN_PHRASES.some((phrase) => text.includes(phrase))) return 'auth/login'
+  return DOMAIN_PHRASES.nwang
+}
+
 const agreedQeOf = (css, domainOwners) => LIVE_CANDIDATE_ORDER.find((name) =>
-  name !== 'nwang'
-  && mappedQesOf(css).includes(name)
+  mappedQesOf(css).includes(name)
   && domainOwners.includes(name)) ?? null
 
 export const whyCaseOf = (css, domainOwners = []) => {
@@ -85,7 +98,7 @@ const cssQeOf = (whyCase, css, agreedQe) => {
   return mapped.length > 0 ? formatMappedQes(mapped) : css.mappedQe ?? null
 }
 
-export const proposalWhyOf = ({ css = {}, domainOwners = [] } = {}) => {
+export const proposalWhyOf = ({ css = {}, domainOwners = [], haystack = '', project } = {}) => {
   const whyCase = whyCaseOf(css, domainOwners)
   const agreedQe = agreedQeOf(css, domainOwners)
   const domainQe = whyCase === 'both' ? agreedQe : primaryDomainOf(domainOwners)
@@ -93,7 +106,7 @@ export const proposalWhyOf = ({ css = {}, domainOwners = [] } = {}) => {
     case: whyCase,
     cssDisplayName: css.cssDisplayName ?? null,
     cssQe: cssQeOf(whyCase, css, agreedQe),
-    domainLabel: domainQe ? DOMAIN_PHRASES[domainQe] ?? null : null,
+    domainLabel: domainQe ? domainLabelOf(domainQe, { haystack, project }) : null,
     domainQe,
   })
 }

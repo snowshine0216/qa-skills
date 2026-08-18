@@ -6,7 +6,10 @@ RUN_DIR="${2:-}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONTEXT_DIR="$RUN_DIR/context"
 RUN_KEY="$(basename "$RUN_DIR")"
-REPO_ROOT="${REPO_ROOT:-$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)}"
+CODE_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+# shellcheck source=/dev/null
+source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
+REPO_ROOT="${REPO_ROOT:-${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${SCRIPT_DIR}")}}"
 RUNS_ROOT="${RUNS_ROOT:-$REPO_ROOT/output/defects-analysis}"
 
 # Parse named args after positional $1/$2

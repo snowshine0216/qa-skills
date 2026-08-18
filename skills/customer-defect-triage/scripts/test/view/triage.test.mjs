@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { comparisonCopy } from '../../../static/state.mjs'
 import { bodyFree } from '../../lib/owner/bodyFree.mjs'
+import { LIVE_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
 import { PROCESSING_UNSEEN } from '../../lib/view/constants.mjs'
 import { parseTriageQuery } from '../../lib/view/query.mjs'
 import { buildTriageViewModel } from '../../lib/view/triage.mjs'
@@ -123,14 +124,22 @@ describe('buildTriageViewModel', () => {
       latestComment: { copy: 'No comments yet', createdAt: '2026-07-01T08:00:00.000Z' },
     })
     expect(view.rows[0].lastUpdate.at).toBe('2026-08-10T12:00:00.000Z')
-    expect(view.rows[0].proposal.copy).toMatch(/No proposal · 62% < 90% gate/)
+    expect(view.rows[0].proposal.copy).toMatch(/No proposal · 62% < 80% gate/)
     const named = model([sourceRow({
       issueKey: 'BCDA-62',
       proposedQePOC: { accountId: XUYIN, displayName: 'xuyin' },
       proposalConfidence: 0.62,
       abstentionReason: 'below_threshold',
     })]).rows[0]
-    expect(named.proposal.copy).toBe('No proposal · xuyin · 62% < 90% gate')
+    expect(named.proposal.copy).toBe('No proposal · xuyin · 62% < 80% gate')
+    const accepted = model([sourceRow({
+      issueKey: 'BCSA-5409',
+      disposition: 'accepted',
+      proposedQePOC: { accountId: YAOLLI, displayName: 'nwang' },
+      proposalConfidence: 0.82,
+      abstentionReason: null,
+    })]).rows[0]
+    expect(accepted.proposal.copy).toBe('nwang · 82%')
     const belowSixty = model([sourceRow({
       issueKey: 'BCDA-64',
       proposedQePOC: { accountId: XUYIN, displayName: 'lizhu' },
@@ -276,7 +285,7 @@ describe('buildTriageViewModel', () => {
       sourceRow({
         issueKey: 'BCFR-2', project: { key: 'BCFR' }, company: 'Beta',
         priority: { name: 'High' }, status: { name: 'In Progress' },
-        latestComment: { excerpt: 'need logs', authorDisplayName: 'pchen', at: NOW },
+        latestComment: { excerpt: 'need logs', authorDisplayName: 'Jira Integration', at: NOW },
       }),
     ]
     const view = model(rows, {
@@ -285,6 +294,22 @@ describe('buildTriageViewModel', () => {
     expect(view.rows.map((row) => row.issueKey)).toEqual(['BCFR-2'])
     expect(counts(view.summaries)['Unscheduled · Needs human review']).toBe(2)
     expect(model(rows, { q: 'no-such' }).rows).toEqual([])
+  })
+
+  it('filters hour-projection project objects by key, not display name', () => {
+    const rows = [
+      sourceRow({
+        issueKey: 'BCSA-5409',
+        project: { key: 'BCSA', name: 'BI-SecAuth CTC' },
+      }),
+      sourceRow({
+        issueKey: 'BCFR-2',
+        project: { key: 'BCFR', name: 'BI-Framework CTC' },
+      }),
+    ]
+    const view = model(rows, { project: 'BCSA' })
+    expect(view.rows.map((row) => row.issueKey)).toEqual(['BCSA-5409'])
+    expect(model(rows, { project: 'BI-SecAuth CTC' }).rows).toEqual([])
   })
 
   it('disables ordinary assignment for non-triage and escalated-plus-unscheduled exception', () => {
@@ -322,8 +347,23 @@ describe('buildTriageViewModel', () => {
       movedOutOfScope: true,
     }]).rows[0]
     expect(moved.assignmentPolicy).toMatchObject({ allowed: false, code: 'moved_out_of_scope' })
-    expect(moved.category).toBe('Moved out of five projects')
+    expect(moved.assignmentPolicy.reason).toBe('Moved out of the source projects — assignment is unavailable')
+    expect(moved.category).toBe('Moved out of source projects')
     expect(moved.originIssueKey).toBe('BCED-6813')
+  })
+
+  it('exposes sourceProjects from the projection or the live six', () => {
+    const omitted = model(liveRows())
+    expect(omitted.sourceProjects).toEqual([...LIVE_SOURCE_PROJECTS])
+    expect(omitted.sourceProjects).toContain('BCSA')
+    expect(model(liveRows(), {}, { sourceProjects: [] }).sourceProjects)
+      .toEqual([...LIVE_SOURCE_PROJECTS])
+    const stamped = model(liveRows(), {}, {
+      sourceProjects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA'],
+    })
+    expect(stamped.sourceProjects).toEqual(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA'])
+    expect(stamped.sourceProjects).toContain('BCSA')
+    expect(Object.isFrozen(stamped.sourceProjects)).toBe(true)
   })
 
   it('exposes prior completed command id and origin proposal ref for reassignment', () => {
@@ -577,5 +617,35 @@ describe('buildTriageViewModel', () => {
     expect(view.attentionRows).toEqual([])
     expect(view.otherRows).toEqual([])
     expect(view.rows.map((row) => row.issueKey)).toEqual(['BCDA-83', 'BCFR-7000'])
+  })
+
+  it('keeps unscheduled human-looked HRR off Needs review and Assign', () => {
+    const row = humanLookedRow({ inTriage: true, unscheduled: true })
+    const view = model([row])
+    expect(view.rows[0].category).toBe('Not active triage')
+    expect(view.rows[0].assignmentPolicy.allowed).toBe(false)
+    expect(view.rows[0].assignmentPolicy.code).toBe('human_already_processed')
+    expect(view.rows[0].assignmentPolicy.reason).toMatch(/human already processed|assign not needed/i)
+    expect(view.summaries['Unscheduled · Needs human review'].issueKeys).not.toContain(row.issueKey)
+  })
+
+  it('keeps unscheduled bot-only HRR on Needs review with Assign on', () => {
+    const row = botOnlyRow({ inTriage: true, unscheduled: true, escalated: false })
+    const view = model([row])
+    expect(view.rows[0].category).toBe('Unscheduled · Needs human review')
+    expect(view.rows[0].assignmentPolicy.allowed).toBe(true)
+    expect(view.summaries['Unscheduled · Needs human review'].issueKeys).toContain(row.issueKey)
+  })
+
+  it('keeps accepted both-hit AI proposed when a human also commented', () => {
+    const row = {
+      ...acceptedRow(),
+      comments: humanLookedRow().comments,
+      latestComment: humanLookedRow().latestComment,
+    }
+    const view = model([row])
+    expect(view.rows[0].category).toBe('Unscheduled · AI proposed')
+    expect(view.summaries['Unscheduled · AI proposed'].count).toBe(1)
+    expect(view.summaries['Unscheduled · AI proposed'].issueKeys).toContain(row.issueKey)
   })
 })

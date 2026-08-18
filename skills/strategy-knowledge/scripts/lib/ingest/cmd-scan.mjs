@@ -5,6 +5,7 @@
 
 import { readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 
 const ALLOWED_SOURCES = ['qa-plan-orchestrator', 'qa-browser-test', 'defects-analysis']
 const JIRA_KEY_REGEX = /^[A-Z][A-Z0-9]+-\d+$/
@@ -18,11 +19,11 @@ if (!knowledgeDir || process.argv.includes('--help') || process.argv.includes('-
   process.exit(process.argv.includes('--help') || process.argv.includes('-h') ? 0 : 1)
 }
 
-const repoRoot = join(knowledgeDir, '..')
 // OUTPUT_DIR_OVERRIDE is a test-only escape hatch that lets unit tests point
 // the scan at a scoped tmp dir instead of the real repo `output/`, which
 // prevents cross-test contamination (see Issue #111).
-const outputDir = process.env.OUTPUT_DIR_OVERRIDE || join(repoRoot, 'output')
+const outputDir = process.env.OUTPUT_DIR_OVERRIDE
+  || join(resolveMainRepoRoot({ env: process.env }), 'output')
 const rawDir = join(knowledgeDir, 'raw')
 
 const uncollected = []

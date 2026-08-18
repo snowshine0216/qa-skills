@@ -38,9 +38,9 @@ const CSS_MAP = Object.freeze([
   },
   {
     shortName: 'Menglu',
-    tokens: Object.freeze(['menglu']),
+    tokens: Object.freeze(['menglu', 'lulu']),
     phrases: Object.freeze([]),
-    mappedQes: Object.freeze(['sxiong']),
+    mappedQes: Object.freeze(['nwang']),
   },
 ])
 
@@ -53,8 +53,11 @@ const UNMAPPED = Object.freeze({
 
 export const DOMAIN_KEYWORDS = Object.freeze({
   yaolli: Object.freeze(['rwd', 'responsive', 'selectorbackend', 'selector backend']),
-  sxiong: Object.freeze(['grids', 'grid', 'authentication', 'login']),
-  nwang: Object.freeze(['library-web-mobile', 'library web mobile', 'library server']),
+  sxiong: Object.freeze(['grids', 'grid', 'dashboard']),
+  nwang: Object.freeze([
+    'library-web-mobile', 'library web mobile', 'library server',
+    'authentication', 'login', 'sec auth', 'secauth', 'security auth', 'bi-secauth',
+  ]),
   xuyin: Object.freeze(['report', 'library home', 'snapshot']),
   pchen: Object.freeze(['viz', 'visualization', 'mapbox', 'chart']),
   xuezhang: Object.freeze(['transaction', 'ios library', 'bi web gui']),
@@ -110,6 +113,10 @@ export const haystackOf = (input) => {
   return [input?.summary ?? '', comment, status].join(' ').toLowerCase()
 }
 
-export const domainOwnersOf = (haystack) => Object.freeze(Object.entries(DOMAIN_KEYWORDS)
-  .filter(([, keywords]) => keywords.some((keyword) => haystack.includes(keyword)))
-  .map(([name]) => name))
+export const domainOwnersOf = (haystack, project) => {
+  const owners = Object.entries(DOMAIN_KEYWORDS)
+    .filter(([, keywords]) => keywords.some((keyword) => haystack.includes(keyword)))
+    .map(([name]) => name)
+  if (project === 'BCSA' && !owners.includes('nwang')) return Object.freeze([...owners, 'nwang'])
+  return Object.freeze(owners)
+}

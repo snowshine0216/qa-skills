@@ -50,7 +50,8 @@ describe('rankOwnership', () => {
     })
     expect(ranked.proposedQePOC).toEqual(both('yaolli'))
     expect(ranked.proposalConfidence).toBe(0.82)
-    expect(ranked.abstentionReason).toBe('below_threshold')
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
     expect(ranked.fallbackReason).toBeNull()
     expect(ranked.proposalWhy.sentence).toBe(
       'Current assignee is Xiaoning (mapped to: yaolli), so proposed to yaolli. Domain falls into selector/RWD.',
@@ -61,6 +62,14 @@ describe('rankOwnership', () => {
       cssQe: 'yaolli',
       domainLabel: 'selector/RWD',
       domainQe: 'yaolli',
+    })
+    expect(rank({
+      currentAssignee: assignee('Xiaoning Cui'),
+      summary: 'RWD dashboard fails to render',
+    })).toMatchObject({
+      proposedQePOC: both('yaolli'),
+      proposalConfidence: 0.82,
+      proposalWhy: { cssQe: 'yaolli', domainLabel: 'selector/RWD', domainQe: 'yaolli' },
     })
   })
 
@@ -182,7 +191,7 @@ describe('rankOwnership', () => {
     }).proposedQePOC).toEqual(both('yatong'))
   })
 
-  it('maps Qiong and Menglu with no domain to lizhu css_only sxiong', () => {
+  it('maps Qiong to sxiong and Menglu or Lulu to nwang with no domain as lizhu css_only', () => {
     const qiong = rank({ currentAssignee: assignee('Qiong Wu') })
     expect(qiong).toMatchObject({
       proposedQePOC: lizhu(),
@@ -194,9 +203,17 @@ describe('rankOwnership', () => {
     )
     const menglu = rank({ currentAssignee: assignee('Menglu') })
     expect(menglu.proposedQePOC).toEqual(lizhu())
+    expect(menglu.proposalConfidence).toBe(0.4)
     expect(menglu.abstentionReason).toBe('css_only')
     expect(menglu.proposalWhy.sentence).toBe(
-      'Current assignee is Menglu (mapped to: sxiong), but no matching domain; fallback lizhu.',
+      'Current assignee is Menglu (mapped to: nwang), but no matching domain; fallback lizhu.',
+    )
+    const lulu = rank({ currentAssignee: assignee('Lulu') })
+    expect(lulu.proposedQePOC).toEqual(lizhu())
+    expect(lulu.proposalConfidence).toBe(0.4)
+    expect(lulu.abstentionReason).toBe('css_only')
+    expect(lulu.proposalWhy.sentence).toBe(
+      'Current assignee is Menglu (mapped to: nwang), but no matching domain; fallback lizhu.',
     )
     expect(rank({ currentAssignee: assignee('Shen') }).abstentionReason).toBe('below_60_unmapped')
     expect(rank({ currentAssignee: assignee('Ni') }).abstentionReason).toBe('below_60_unmapped')
@@ -262,6 +279,120 @@ describe('rankOwnership', () => {
       domainLabel: 'library-web-mobile',
       domainQe: 'nwang',
     })
+  })
+
+  it('proposes nwang at 0.82 when Menglu CSS and login agree', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Menglu'),
+      summary: 'login fails for the customer',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('nwang'))
+    expect(ranked.proposalConfidence).toBe(0.82)
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
+    expect(ranked.fallbackReason).toBeNull()
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'both',
+      cssDisplayName: 'Menglu',
+      cssQe: 'nwang',
+      domainLabel: 'auth/login',
+      domainQe: 'nwang',
+    })
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into auth/login.',
+    )
+  })
+
+  it('proposes nwang at 0.82 when Menglu CSS and BCSA project agree', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Menglu'),
+      project: 'BCSA',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('nwang'))
+    expect(ranked.proposalConfidence).toBe(0.82)
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
+    expect(ranked.fallbackReason).toBeNull()
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'both',
+      cssQe: 'nwang',
+      domainLabel: 'sec auth',
+      domainQe: 'nwang',
+    })
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.',
+    )
+  })
+
+  it('proposes nwang at 0.82 when Menglu CSS and sec auth agree', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Menglu'),
+      summary: 'sec auth handshake fails',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('nwang'))
+    expect(ranked.proposalConfidence).toBe(0.82)
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
+    expect(ranked.proposalWhy.domainLabel).toBe('sec auth')
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.',
+    )
+  })
+
+  it('proposes sxiong at 0.82 when Qiong CSS and grid or dashboard agree', () => {
+    const grid = rank({
+      currentAssignee: assignee('Qiong Wu'),
+      summary: 'grid layout fails',
+    })
+    expect(grid.proposedQePOC).toEqual(both('sxiong'))
+    expect(grid.proposalConfidence).toBe(0.82)
+    expect(grid.proposalWhy).toMatchObject({
+      case: 'both',
+      cssQe: 'sxiong',
+      domainLabel: 'grids/dashboard',
+      domainQe: 'sxiong',
+    })
+    expect(grid.proposalWhy.sentence).toBe(
+      'Current assignee is Qiong (mapped to: sxiong), so proposed to sxiong. Domain falls into grids/dashboard.',
+    )
+    expect(rank({
+      currentAssignee: assignee('Qiong Wu'),
+      summary: 'dashboard widget fails',
+    }).proposedQePOC).toEqual(both('sxiong'))
+  })
+
+  it('falls back to lizhu when Qiong CSS conflicts with login domain', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Qiong Wu'),
+      summary: 'login fails for the customer',
+    })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('css_domain_conflict')
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'css_domain_conflict',
+      cssQe: 'sxiong',
+      domainLabel: 'auth/login',
+      domainQe: 'nwang',
+    })
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Qiong (mapped to: sxiong), but domain falls into auth/login (nwang); fallback lizhu.',
+    )
+  })
+
+  it('falls back to lizhu at 0.40 for domain-only login', () => {
+    const ranked = rank({ summary: 'login fails for the customer' })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('domain_only')
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'domain_only',
+      domainLabel: 'auth/login',
+      domainQe: 'nwang',
+    })
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Domain falls into auth/login (nwang), but no CSS map; fallback lizhu.',
+    )
   })
 
   it('returns a frozen ranking without probability labels', () => {

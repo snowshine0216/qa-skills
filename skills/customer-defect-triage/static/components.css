@@ -66,18 +66,35 @@
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: end;
   gap: 0.5rem;
   margin: 0.8rem 0 1rem;
 }
 
 .filters label, .operator span, .cell-label {
-  display: block;
   margin-bottom: 0.2rem;
   color: var(--muted);
   font-size: 0.68rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+
+.filters label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.filters input, .filters select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.operator span, .cell-label {
+  display: block;
 }
 
 .triage-board {

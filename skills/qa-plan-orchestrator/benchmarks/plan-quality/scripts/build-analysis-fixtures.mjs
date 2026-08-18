@@ -4,9 +4,11 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertAnalysisIdentity } from '../lib/analysisFixtureIdentity.mjs'
+import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 
 const CASE_IDS = Object.freeze(['BCVE-6124', 'BCFR-4963', 'BCVE-6862', 'BCED-5432'])
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
+const codeRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
+const repoRoot = resolveMainRepoRoot({ env: process.env })
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
 const readArtifact = async path => {
@@ -87,7 +89,7 @@ async function buildFixture(caseId) {
 }
 
 for (const caseId of CASE_IDS) {
-  const outputPath = join(repoRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'plan-quality', 'fixtures', 'analysis', `${caseId}.json`)
+  const outputPath = join(codeRoot, 'skills', 'qa-plan-orchestrator', 'benchmarks', 'plan-quality', 'fixtures', 'analysis', `${caseId}.json`)
   const fixture = await buildFixture(caseId)
   await mkdir(dirname(outputPath), { recursive: true })
   await writeFile(outputPath, `${JSON.stringify(fixture, null, 2)}\n`)

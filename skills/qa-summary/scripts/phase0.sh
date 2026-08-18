@@ -5,7 +5,10 @@ feature_key="$1"
 run_dir="${2:-}"
 MODE="${3:-}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)"
+CODE_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+# shellcheck source=/dev/null
+source "${CODE_ROOT}/lib/run-trace/mainRoot.sh"
+REPO_ROOT="${REPO_ROOT:-${QA_SKILLS_MAIN_ROOT:-$(qa_skills_main_repo_root "${SCRIPT_DIR}")}}"
 
 [[ -n "$feature_key" ]] || { echo "Usage: phase0.sh <feature-key> [run-dir] [--post]" >&2; exit 1; }
 
