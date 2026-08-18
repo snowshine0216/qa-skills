@@ -2,8 +2,8 @@
 
 ## Customer defect triage BCSA overlay follow-ups (v0.17.1.7)
 
-- [ ] **Ingest `processedBy` for BCSA / nwang.** Live hour still loads the sealed Stage 4 roster (12 QEs, five-project restrictions, no `nwang`), so BCSA comments never count as processed.
-- [ ] **Assign eligibility on BCSA.** Only nwang's live `issueRestrictions` include `BCSA`; assigning lizhu (or any other QE) to a BCSA ticket fails `requireEligible`.
+- [x] **Ingest `processedBy` for BCSA / nwang.** Hour ingest uses `approveLiveEligibleRoster`. Ning comments on BCSA-5391 count as processed.
+- [x] **Assign eligibility on BCSA.** Every live candidate `issueRestrictions` includes `BCSA`. Fake-Jira lizhu on BCSA-4944 no longer throws.
 - [x] **Point launchd `QA_SKILLS_HOME` at a checkout that has this overlay.** Primary `/Users/xuyin/Documents/Repository/qa-skills` merged `origin/main` (`cfb901dc7`) and is serving `run-2026-08-18T11-13` (47 rows, 5 BCSA). Plist still points at that tree.
 
 ## Customer defect triage live filters (v0.17.1.9)
