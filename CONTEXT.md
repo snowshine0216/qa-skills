@@ -593,6 +593,14 @@ _Avoid_: Analyst retention (the v5-vs-control gap-miner score on BCIN-8194), uno
 A later production change that would run Dynamic-template-v5 in place of the Current QPO pipeline only when intake is already Frozen evidence. Live capture, checkpoint, and publishing stay outside that substitute.
 _Avoid_: Replace QPO (unscoped), production replacement (implies shipping in the measurement effort).
 
+**Production generator substitution**:
+The product change that makes Dynamic-template-v5 the default plan generator on a live `qa-plan-orchestrator` run, while the Current QPO pipeline remains selectable by a [[Generator token]].
+_Avoid_: Frozen-evidence substitute (frozen-intake only), replace QPO (unscoped), dynamic workflow.
+
+**Generator token**:
+The closed enum `simplified` | `comprehensive` on `FQPO_GENERATOR`, `--generator`, and the run stamp `generator`. `simplified` is Dynamic-template-v5 (unset default). `comprehensive` is the Current QPO pipeline.
+_Avoid_: current-qpo, dynamic-template-v5 (as flag values), legacy, `--comprehensive` (no alias).
+
 **Similarity bar**:
 The predeclared Plan-quality score floors that count as a go for a Frozen-evidence substitute: per case, contamination 0, and a Case score whose Golden recall is at least that case's pooled baseline minus 0.05 and whose unsupported rate is at most that case's pooled baseline plus 0.05. One case missing a gate is a no-go. Cost is the Cost bar, which can only produce Go-with-caveat.
 _Avoid_: Similar quality, close enough, unofficial threshold.
