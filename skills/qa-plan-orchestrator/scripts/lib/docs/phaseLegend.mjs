@@ -11,7 +11,7 @@
 // because "fix the number" would have left all three phases undocumented.)
 //
 // Pure module: no fs, no process. The applier owns the I/O.
-import { PHASE_ORDER } from '../workflowState/phaseOrder.mjs'
+import { PHASE_ORDER, PHASE_ORDER_SIMPLIFIED } from '../workflowState/phaseOrder.mjs'
 import { PHASE_LEGEND_NOTES, PHASE_LEGEND_FOOTER } from './phaseLegendNotes.mjs'
 
 export { PHASE_LEGEND_NOTES } from './phaseLegendNotes.mjs'
@@ -20,25 +20,29 @@ export const LEGEND_START = '<!-- PHASE_LEGEND:START — generated from PHASE_OR
 export const LEGEND_END = '<!-- PHASE_LEGEND:END -->'
 
 /**
- * One row per PHASE_ORDER entry, in PHASE_ORDER sequence.
+ * One row per `order` entry (default: comprehensive PHASE_ORDER).
  *
  * Throws on drift in EITHER direction — a phase with no note, or a note for a
- * phase that is not in the pipeline. Both are documentation bugs, and a throw
- * here is what converts them into a red test instead of a silent omission.
+ * phase that is not in either generator order. Both are documentation bugs,
+ * and a throw here is what converts them into a red test instead of a silent
+ * omission. Default emission stays the comprehensive fourteen so the published
+ * workflow card does not silently grow.
  *
  * @param {Record<string, {label: string, note: string}>} [notes]
+ * @param {readonly string[]} [order]
  * @returns {Array<{phase: string, label: string, note: string}>}
  */
-export function buildPhaseLegendRows(notes = PHASE_LEGEND_NOTES) {
-  const missing = PHASE_ORDER.filter((phase) => !notes[phase])
+export function buildPhaseLegendRows(notes = PHASE_LEGEND_NOTES, order = PHASE_ORDER) {
+  const missing = order.filter((phase) => !notes[phase])
   if (missing.length > 0) {
     throw new Error(`phase legend is missing a note for: ${missing.join(', ')}`)
   }
-  const ghosts = Object.keys(notes).filter((phase) => !PHASE_ORDER.includes(phase))
+  const known = new Set([...PHASE_ORDER, ...PHASE_ORDER_SIMPLIFIED])
+  const ghosts = Object.keys(notes).filter((phase) => !known.has(phase))
   if (ghosts.length > 0) {
     throw new Error(`phase legend documents phases absent from PHASE_ORDER: ${ghosts.join(', ')}`)
   }
-  return PHASE_ORDER.map((phase) => ({ phase, label: notes[phase].label, note: notes[phase].note }))
+  return order.map((phase) => ({ phase, label: notes[phase].label, note: notes[phase].note }))
 }
 
 const renderRow = ({ phase, label, note }) =>

@@ -11,16 +11,16 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 
 - Plan: `docs/superpowers/plans/2026-08-18-qpo-v5-product-replace.md`
 - Just closed: **Stage 1 — Flag contract and generator stamp** (PR https://github.com/xuyin_mstr/qa-skills/pull/740, squashed into `wayfinder/qpo-v5-product-replace` as `2ea315df`)
-- Next: **Stage 2 — Generator-selected sequence**
+- Next: **Stage 2 — Generator-selected sequence** (implemented on this branch, rebased onto integration; close with `/stage-done`)
   - Milestone: `run.sh` with stamp `comprehensive` still executes the fourteen-stage Current QPO order (only 4c conditional); stamp `simplified` executes `0 → 0.5 → 1 → 2 → 2.5 →` v5 phase ids `→ 4.5 → 5b → 7` and never calls 3 / 4a / 4c / 4b / 5a / 6; `TRACE_PIPELINE` / SKILL.md phase table / `phaseOrderContract` are generator-aware; v5 phases halt `HALT_V5_GENERATE_NOT_WIRED` until Stage 3.
 - Remaining after that: Stage 3 — live snapshot and v5 wrap; Stage 4 — 5b, sidecar, and Phase 7 consume; Stage 5 — frozen-evidence, dashboard, operator loop docs.
 - Integration branch: `wayfinder/qpo-v5-product-replace` (worktree kept at `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 
 ## Branch + PR
 
-- Integration: `wayfinder/qpo-v5-product-replace` @ `2ea315df`
+- Integration: `wayfinder/qpo-v5-product-replace` @ `fd57fdb8` (Stage 1 squash `2ea315df` plus Stage 1 handoff)
 - Stage 1 PR: https://github.com/xuyin_mstr/qa-skills/pull/740 (MERGED, squash)
-- Stage 2 branch: `wayfinder/qpo-v5-product-replace-s2` (local, still based on pre-squash s1; rebase onto integration before `/stage-done`)
+- Stage 2 branch: `wayfinder/qpo-v5-product-replace-s2` (rebased onto integration)
 - Do not implement on `wayfinder/qpo-v5-frozen-replay`.
 
 ## Environment & ports
@@ -41,10 +41,11 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
   - A4: generatorEnv.mjs 98 lines, applyGeneratorStamp.mjs 45 lines (both ≤ 200)
   - E1 confirmed: `docs/superpowers/plans/evidence/qpo-v5-product-replace/s1-flag-docs.md`
   - Hook fix on the way out: `runShGeneratorFlag` its now use `{ timeout: 70_000 }` so pre-push spawn-timeout-budget passes
+- [x] Stage 2 implementation (not yet merged): generator-selected `run_phase` sequence; E1 at `docs/superpowers/plans/evidence/qpo-v5-product-replace/s2-phase-tables.md`
 
 ## Remaining (ordered)
 
-1. Rebase `wayfinder/qpo-v5-product-replace-s2` onto integration, then `/stage-done` Stage 2 (E1 already confirmed: `s2-phase-tables.md`).
+1. `/stage-done` Stage 2 from `wayfinder/qpo-v5-product-replace-s2` (E1 already confirmed: `s2-phase-tables.md`).
 2. Stage 3 wrap recorded v5 into the production `runDir`.
 3. Stage 4 consume (5b / no sidecar / Phase 7).
 4. Stage 5 frozen-evidence + dashboard + operator-loop docs.
@@ -55,10 +56,11 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 - Ticket 19 on the replay map said replacement-boundary graduates only on go / go-with-caveat. Operator overrode the scored no-go. Replay bars unchanged.
 - Stage 1 intermediate on integration: both tokens still execute the fourteen-stage loop until Stage 2 merges.
 - Pre-push refused the first s1 push because `runShGeneratorFlag` used `BASH_TIMEOUT_MS` (60s) against the 35s default vitest budget. Raised those two `it` budgets to 70s (same pattern as `runShPhaseLogs.test.mjs`).
+- Stage 2: default `isPhasePast` uses `PHASE_ORDER_UNION` so a `--resume` after 4.5 skips v5 generate.
 
 ## Awaiting human confirmation
 
-- none
+- none (Stage 2 E1 already confirmed: `docs/superpowers/plans/evidence/qpo-v5-product-replace/s2-phase-tables.md`)
 
 ## Gotchas & landmines
 
@@ -68,8 +70,8 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 - Stamp check runs at the `run.sh` front door (Phase 0 is skipped on `--resume`).
 - First entry = `current_phase` null. Unstamped in-flight = `current_phase` set and no stamp. Unstamped refuse needs **CLI** `--generator comprehensive`.
 - Flag docs: tokens only, no Replay/BCVE score text.
-- Do not skip 3–6 by jumping `current_phase`.
-- `isPhasePast` default on Stage 2 is `PHASE_ORDER_UNION`. Do not revert it.
+- Do not mint a fake `qpo-binding.json`. Do not skip 3–6 by jumping `current_phase`.
+- `isPhasePast` default on Stage 2 is `PHASE_ORDER_UNION` (v5 between 2.5 and 3). Do not revert it to comprehensive-only or `--resume` after 4.5 re-opens v5.
 - v5 `run_phase` ids halt `HALT_V5_GENERATE_NOT_WIRED` until Stage 3.
 - Durable output lives on the primary checkout `output/` tree.
 - Pre-push runs four core suites (~1 min). Spawn tests that import `BASH_TIMEOUT_MS` need a 70s `it` budget.
@@ -77,7 +79,6 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 ## Next command to run
 
 ```
-git switch wayfinder/qpo-v5-product-replace-s2
-git rebase --onto wayfinder/qpo-v5-product-replace 3ea0f91a
-# Then /stage-done for Stage 2
+# On wayfinder/qpo-v5-product-replace-s2 after rebase onto integration:
+# /stage-done for Stage 2
 ```

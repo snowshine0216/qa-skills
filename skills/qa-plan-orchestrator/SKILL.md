@@ -42,16 +42,15 @@ checkout's `output/` tree; an approved frozen corpus is a sanitized, tracked
 benchmark input with repository-relative lock coordinates. A clean checkout
 must be able to materialize and verify it without any `output/` directory.
 
-The pipeline runs **eight numbered phases (0–7)**, of which three carry
-subphases: phase 0 has a `0.5` gate, phase 2 has a `2.5` resolver, and phase 4
-splits into `4a`, `4c`, `4b` and `4.5`. That is **fourteen executed steps** in
-total, thirteen of them unconditional — `4c` runs only in exhaustive-draft mode.
-(This document previously called the pipeline "7-phase", which matched neither
-the phase numbering nor the step count.)
+The `generator` stamp selects the executed sequence. `scripts/run.sh` is the phase-order authority;
+`phaseOrderContract.test.mjs` parses each branch and fails if the matching table disagrees.
 
-The table below is listed in **execution order**, which is the order
-`scripts/run.sh` invokes `run_phase`. `run.sh` is the phase-order authority;
-`phaseOrderContract.test.mjs` parses it and fails if this table disagrees.
+### Current QPO pipeline (`comprehensive`)
+
+Eight numbered phases (0–7), of which three carry subphases: phase 0 has a `0.5`
+gate, phase 2 has a `2.5` resolver, and phase 4 splits into `4a`, `4c`, `4b` and
+`4.5`. That is **fourteen executed steps** in total, thirteen of them
+unconditional — `4c` runs only in exhaustive-draft mode.
 
 | Phase | Name | Description |
 |-------|------|-------------|
@@ -68,6 +67,26 @@ The table below is listed in **execution order**, which is the order
 | 5a | Review & Refactor | Audit context artifacts, refactor draft, produce review notes |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 6 | Quality Refactor | Final layering, few-shot cleanup, promotion-readiness |
+| 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
+
+### Dynamic-template-v5 (`simplified`)
+
+`0 → 0.5 → 1 → 2 → 2.5 →` Dynamic-template-v5 analyze / draft / review / refactor
+`→ 4.5 → 5b → 7`. Phases 3, 4a, 4c, 4b, 5a, and 6 do not run.
+
+| Phase | Name | Description |
+|-------|------|-------------|
+| 0 | Runtime Setup | Reindex knowledge catalog + promote pending drafts, load task state, retrieve wiki knowledge, write runtime setup artifacts |
+| 0.5 | UX Evidence Preflight Gate | Gate the run on Figma/UX evidence when a design link is supplied; `--allow-provisional-ux` is the escape hatch |
+| 1 | Evidence Gathering | Spawn source-family agents (Jira, Confluence, GitHub, Figma) in parallel |
+| 2 | Artifact Index | Build artifact lookup table from context directory |
+| 2.5 | Coverage Spine Resolver | Resolve the feature decision and coverage spine (ADR 0025); runs the capability-evidence lane |
+| v5-analyze | Dynamic-template-v5 analyze | Evidence analysis after the coverage spine. Mechanical prepare runs inside this phase once Stage 3 wraps the recorded harness |
+| v5-draft | Dynamic-template-v5 draft | Draft that replaces Current QPO 4a / 4c / 4b |
+| v5-review | Dynamic-template-v5 review | Conditional review. Reserved so a no-review run shows `not_run` |
+| v5-refactor | Dynamic-template-v5 refactor | Refactor that replaces Current QPO 5a / 6 |
+| 4.5 | XF Audit | Audit the v5 draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs after v5 refactor and before 5b |
+| 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
 ## Usage

@@ -698,50 +698,82 @@ run_phase phase2
 log_info "--- Phase 2.5: Coverage Spine Resolver ---"
 run_phase phase2_5
 
-log_info "--- Phase 3: Coverage Mapping ---"
-run_phase phase3
-
-log_info "--- Phase 4a: Subcategory Draft ---"
-run_phase phase4a
-
-log_info "--- Phase 4c: Compress (exhaustive draft only) ---"
-# Item 003 fix round 1 (finding 1) + fix round 2 (finding 2): key off the task's STAMPED
-# drafting_mode (set once at phase-4a start, in postValidatePhase3) ONLY — never the live env
-# var. The stamp is written before this gate is ever reached on a post-003 run, so an
-# UNSTAMPED task.json can only be a pre-003 in-flight run resumed mid-pipeline — legacy by
-# definition: dispatching 4c against its legacy 4a draft (with every validator still in
-# legacy mode and no contradiction warning) was the old env-fallback's only reachable live
-# path. Unstamped -> LEGACY (skip 4c), with a loud warning when the env var disagrees,
-# matching the node sites' stamp-wins semantics.
-PHASE4C_DRAFTING_MODE="$(node -e '
+# Sequence branch: read the generator STAMP only — never live env. Same shape as
+# the 4c drafting_mode gate below. Unknown/missing stamp → comprehensive (the
+# front door already refused unstamped in-flight; do not infer simplified here).
+GENERATOR="$(node -e '
   try {
     const task = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    process.stdout.write(task.drafting_mode === "exhaustive" || task.drafting_mode === "legacy" ? task.drafting_mode : "");
+    process.stdout.write(task.generator === "simplified" || task.generator === "comprehensive" ? task.generator : "");
   } catch { process.stdout.write(""); }
 ' "${RUN_DIR}/task.json" 2>/dev/null || true)"
-if [[ "${PHASE4C_DRAFTING_MODE}" == "exhaustive" ]]; then
-  run_phase phase4c
-elif [[ -z "${PHASE4C_DRAFTING_MODE}" && "${FQPO_EXHAUSTIVE_DRAFT:-}" == "1" ]]; then
-  log_info "WARNING: FQPO_EXHAUSTIVE_DRAFT=1 but ${RUN_DIR}/task.json has no drafting_mode stamp (pre-003 in-flight run) — treating this run as LEGACY and skipping phase 4c. Start a fresh run to use the exhaustive pipeline."
+if [[ "${GENERATOR}" == "simplified" ]]; then
+  log_info "--- Phase v5 analyze: Dynamic-template-v5 ---"
+  run_phase phase_v5_analyze
+
+  log_info "--- Phase v5 draft: Dynamic-template-v5 ---"
+  run_phase phase_v5_draft
+
+  log_info "--- Phase v5 review: Dynamic-template-v5 ---"
+  run_phase phase_v5_review
+
+  log_info "--- Phase v5 refactor: Dynamic-template-v5 ---"
+  run_phase phase_v5_refactor
+
+  log_info "--- Phase 4.5: XF Audit ---"
+  run_phase phase4_5
+
+  log_info "--- Phase 5b: Checkpoint Refactor ---"
+  run_phase phase5b
+
+  log_info "--- Phase 7: Finalization ---"
+  run_phase phase7 ${DRY_RUN_FLAG:-}
+else
+  log_info "--- Phase 3: Coverage Mapping ---"
+  run_phase phase3
+
+  log_info "--- Phase 4a: Subcategory Draft ---"
+  run_phase phase4a
+
+  log_info "--- Phase 4c: Compress (exhaustive draft only) ---"
+  # Item 003 fix round 1 (finding 1) + fix round 2 (finding 2): key off the task's STAMPED
+  # drafting_mode (set once at phase-4a start, in postValidatePhase3) ONLY — never the live env
+  # var. The stamp is written before this gate is ever reached on a post-003 run, so an
+  # UNSTAMPED task.json can only be a pre-003 in-flight run resumed mid-pipeline — legacy by
+  # definition: dispatching 4c against its legacy 4a draft (with every validator still in
+  # legacy mode and no contradiction warning) was the old env-fallback's only reachable live
+  # path. Unstamped -> LEGACY (skip 4c), with a loud warning when the env var disagrees,
+  # matching the node sites' stamp-wins semantics.
+  PHASE4C_DRAFTING_MODE="$(node -e '
+    try {
+      const task = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+      process.stdout.write(task.drafting_mode === "exhaustive" || task.drafting_mode === "legacy" ? task.drafting_mode : "");
+    } catch { process.stdout.write(""); }
+  ' "${RUN_DIR}/task.json" 2>/dev/null || true)"
+  if [[ "${PHASE4C_DRAFTING_MODE}" == "exhaustive" ]]; then
+    run_phase phase4c
+  elif [[ -z "${PHASE4C_DRAFTING_MODE}" && "${FQPO_EXHAUSTIVE_DRAFT:-}" == "1" ]]; then
+    log_info "WARNING: FQPO_EXHAUSTIVE_DRAFT=1 but ${RUN_DIR}/task.json has no drafting_mode stamp (pre-003 in-flight run) — treating this run as LEGACY and skipping phase 4c. Start a fresh run to use the exhaustive pipeline."
+  fi
+
+  log_info "--- Phase 4b: Top-Category Draft ---"
+  run_phase phase4b
+
+  log_info "--- Phase 4.5: XF Audit ---"
+  run_phase phase4_5
+
+  log_info "--- Phase 5a: Review & Refactor ---"
+  run_phase phase5a
+
+  log_info "--- Phase 5b: Checkpoint Refactor ---"
+  run_phase phase5b
+
+  log_info "--- Phase 6: Quality Refactor ---"
+  run_phase phase6
+
+  log_info "--- Phase 7: Finalization ---"
+  run_phase phase7 ${DRY_RUN_FLAG:-}
 fi
-
-log_info "--- Phase 4b: Top-Category Draft ---"
-run_phase phase4b
-
-log_info "--- Phase 4.5: XF Audit ---"
-run_phase phase4_5
-
-log_info "--- Phase 5a: Review & Refactor ---"
-run_phase phase5a
-
-log_info "--- Phase 5b: Checkpoint Refactor ---"
-run_phase phase5b
-
-log_info "--- Phase 6: Quality Refactor ---"
-run_phase phase6
-
-log_info "--- Phase 7: Finalization ---"
-run_phase phase7 ${DRY_RUN_FLAG:-}
 
 log_info "=== QA Plan Orchestrator Complete: ${ISSUE_KEY} ==="
 

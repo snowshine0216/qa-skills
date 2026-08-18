@@ -1,7 +1,7 @@
 // The phase-id <-> gate-id join, and the ordered pipeline the run-trace
 // completeness gate takes its RESERVED row set from.
 //
-// Two vocabularies name the same fourteen things, and everything downstream
+// Two vocabularies name the same stages, and everything downstream
 // depends on keeping them straight:
 //
 //   PHASE_ORDER      gate ids     phase_4a_subcategory_draft   task.current_phase
@@ -14,7 +14,7 @@
 // stage" violations on a run where nothing went wrong. Extracted here so both
 // directions are derived from ONE table and pinned by one test, rather than
 // hand-written twice and drifting.
-import { PHASE_ORDER } from './phaseOrder.mjs'
+import { PHASE_ORDER, phaseOrderFor } from './phaseOrder.mjs'
 
 export const PHASE_TO_GATE = Object.freeze({
   phase0: 'phase_0_runtime_setup',
@@ -31,6 +31,10 @@ export const PHASE_TO_GATE = Object.freeze({
   phase5b: 'phase_5b_checkpoint_refactor',
   phase6: 'phase_6_quality_refactor',
   phase7: 'phase_7_finalization',
+  phase_v5_analyze: 'phase_v5_analyze',
+  phase_v5_draft: 'phase_v5_draft',
+  phase_v5_review: 'phase_v5_review',
+  phase_v5_refactor: 'phase_v5_refactor',
 })
 
 // Derived, never hand-written: a reverse map typed out by hand is a second
@@ -40,14 +44,26 @@ export const GATE_TO_PHASE = Object.freeze(
   Object.fromEntries(Object.entries(PHASE_TO_GATE).map(([phase, gate]) => [gate, phase])),
 )
 
+function pipelineForOrder(order) {
+  return Object.freeze(
+    order.map((gate, index) => Object.freeze({ gate, stage: GATE_TO_PHASE[gate] ?? null, index })),
+  )
+}
+
 /**
  * The gate's reserved row set: every phase in pipeline order, whether or not it
  * ran. `index` is carried so a consumer can order rows without re-deriving it
  * from PHASE_ORDER and without inheriting an accidental sort.
+ *
+ * TRACE_PIPELINE stays the comprehensive reserved set (length 14) so the
+ * production dashboard default does not silently grow. Use tracePipelineFor
+ * when the generator stamp is known.
  */
-export const TRACE_PIPELINE = Object.freeze(
-  PHASE_ORDER.map((gate, index) => Object.freeze({ gate, stage: GATE_TO_PHASE[gate] ?? null, index })),
-)
+export const TRACE_PIPELINE = pipelineForOrder(PHASE_ORDER)
+
+export function tracePipelineFor(generator) {
+  return pipelineForOrder(phaseOrderFor(generator))
+}
 
 /** The gate id for a phase id, or null. Never undefined — an absent join must be explicit. */
 export function gateForPhase(phaseId) {
