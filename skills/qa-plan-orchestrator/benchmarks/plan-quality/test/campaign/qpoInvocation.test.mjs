@@ -34,7 +34,7 @@ describe('QPO invocation', () => {
   it('constructs the ordinary frozen QPO command with exact cutoff, run id, receipt, and dry-run', () => {
     const result = buildQpoCommand({ identity, generatorRoot: '/generator', manifestPath: '/frozen/manifest.json', receiptPath: '/trial/orchestrator-receipt.json', asOf: '2026-01-01T00:00:00.000Z', resume: true })
     expect(result.command).toBe('bash')
-    expect(result.args).toEqual(['/generator/skills/qa-plan-orchestrator/scripts/run.sh', 'BCVE-6124', '--frozen-evidence-manifest', '/frozen/manifest.json', '--as-of', '2026-01-01T00:00:00.000Z', '--run-id', 'pq-golden-backtest-v1-BCVE-6124-unified-t1-a1', '--dry-run', '--resume'])
+    expect(result.args).toEqual(['/generator/skills/qa-plan-orchestrator/scripts/run.sh', 'BCVE-6124', '--frozen-evidence-manifest', '/frozen/manifest.json', '--as-of', '2026-01-01T00:00:00.000Z', '--run-id', 'pq-golden-backtest-v1-BCVE-6124-unified-t1-a1', '--dry-run', '--generator', 'comprehensive', '--resume'])
     expect(result.env.PLAN_QUALITY_ORCHESTRATOR_RECEIPT).toBe('/trial/orchestrator-receipt.json')
   })
 

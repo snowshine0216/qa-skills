@@ -13,7 +13,7 @@ drafts scenarios, reviews, and promotes `qa_plan_final.md`. Reads and writes
 [`qa-browser-test`](../qa-browser-test/README.md) executes the plan;
 [`qa-plan-gap-miner`](../qa-plan-gap-miner/SKILL.md) compares or mines gaps.
 
-Eight numbered phases (0–7), fourteen executed steps (0.5, 2.5, 4a/4c/4b/4.5, 5a/5b).
+Eight numbered phases (0–7). The `generator` stamp selects the executed sequence: `simplified` (default) runs Dynamic-template-v5 generate after 2.5, then 4.5 / 5b / 7; `comprehensive` keeps the fourteen Current QPO steps.
 
 ## Run
 

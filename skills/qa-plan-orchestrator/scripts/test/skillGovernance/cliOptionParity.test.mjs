@@ -110,3 +110,28 @@ describe('SKILL.md documents every option run.sh prints', () => {
   })
 
 })
+
+function orchestratorLoopSection(markdown) {
+  const start = markdown.indexOf('\n## Orchestrator Loop\n')
+  expect(start).toBeGreaterThan(-1)
+  const fromHeading = markdown.slice(start + 1)
+  const next = fromHeading.search(/\n## /)
+  return next === -1 ? fromHeading : fromHeading.slice(0, next)
+}
+
+describe('SKILL.md Orchestrator Loop', () => {
+  const loop = orchestratorLoopSection(SKILL_MD)
+
+  it('documents the run.sh / --resume / SPAWN_MANIFEST: loop', () => {
+    expect(loop).toMatch(/run\.sh/)
+    expect(loop).toContain('--resume')
+    expect(loop).toContain('SPAWN_MANIFEST:')
+  })
+
+  it('does not document recorded Dynamic-template-v5 verbs as operator commands', () => {
+    expect(loop).not.toMatch(/`next`/)
+    expect(loop).not.toMatch(/`complete`/)
+    expect(loop).not.toMatch(/`verify`/)
+    expect(loop).not.toContain('run.mjs')
+  })
+})

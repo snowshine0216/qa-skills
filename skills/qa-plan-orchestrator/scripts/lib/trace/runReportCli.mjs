@@ -18,11 +18,17 @@
 //   exit 2  usage error
 //   exit 3  nothing to report on
 import { statSync } from 'node:fs'
-import { generateRunReport } from '../../../../../lib/run-trace/reportIo.mjs'
+import { collectRunInputs, generateRunReport } from '../../../../../lib/run-trace/reportIo.mjs'
 import { listFeatureRuns } from '../../../../../lib/run-trace/runRegistry.mjs'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
-import { TRACE_PIPELINE } from '../workflowState/phasePipeline.mjs'
+import { readGeneratorStamp } from '../generator/generatorEnv.mjs'
+import { TRACE_PIPELINE, tracePipelineFor } from '../workflowState/phasePipeline.mjs'
+
+function pipelineForCommittedReport(runDir) {
+  const { runJson } = collectRunInputs(runDir)
+  return runJson ? tracePipelineFor(readGeneratorStamp(runJson)) : TRACE_PIPELINE
+}
 
 const SKILL = 'qa-plan-orchestrator'
 
@@ -132,7 +138,7 @@ export function runReportCli(argv = process.argv.slice(2), io = console) {
 
   const results = targets.dirs.map((runDir) => generateRunReport({
     runDir,
-    pipeline: TRACE_PIPELINE,
+    pipeline: pipelineForCommittedReport(runDir),
     generatedAt: options.generatedAt || null,
   }))
 
