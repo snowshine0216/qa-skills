@@ -1,3 +1,10 @@
+## [0.17.1.9] - 2026-08-18
+
+### Fixed
+
+- **Customer Defect Triage last-update filter uses the Asia/Shanghai calendar day.** A Jira `-0400` evening matches the next CST date, not the ISO `YYYY-MM-DD` prefix. The column is still the browser's local `toLocaleString()`.
+- **Live filter row stays one aligned strip.** Eight columns on desktop, four on medium; Category and Processing native selects no longer overflow into each other.
+
 ## [0.17.1.8] - 2026-08-18
 
 ### Fixed

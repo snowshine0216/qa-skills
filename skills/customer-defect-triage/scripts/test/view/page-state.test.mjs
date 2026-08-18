@@ -283,8 +283,16 @@ describe('page assignment and journal state', () => {
     expect(desktop).toMatch(/\.cell\s*\{[^}]*min-width:\s*0/s)
     expect(desktop).toMatch(/\.cell\s*\{[^}]*overflow:\s*visible/s)
     expect(desktop).toMatch(
-      /\.filters\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(10rem,\s*1fr\)\)/s,
+      /\.filters\s*\{[^}]*grid-template-columns:\s*repeat\(8,\s*minmax\(0,\s*1fr\)\)/s,
     )
+    expect(desktop).toMatch(/\.filters label\s*\{[^}]*min-width:\s*0/s)
+    expect(desktop).toMatch(/\.filters input,\s*\.filters select\s*\{[^}]*width:\s*100%/s)
+    const filterForm = live.match(/<form class="filters"[^>]*>[\s\S]*?<\/form>/)?.[0] ?? ''
+    const filterLabels = [...filterForm.matchAll(/<label>([\s\S]*?)<\/label>/g)].map(([, inner]) => inner)
+    expect(filterLabels).toHaveLength(8)
+    for (const inner of filterLabels) {
+      expect(inner).toMatch(/^<span>[^<]+<\/span>\s*<(?:input|select)\b/)
+    }
     expect(medium).toMatch(/\[data-field="scope"\][^{]*\{\s*grid-area:\s*scope/)
     expect(medium).toMatch(/\.grid-header\s*\{\s*display:\s*none;/)
     const stamped = renderLive({
@@ -579,7 +587,7 @@ describe('page assignment and journal state', () => {
       filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all', qe: '' },
     })
     expect(live.match(/name="qe"/g)).toHaveLength(1)
-    expect(live).toMatch(/<label>QE\s*<select name="qe" aria-label="QE">/)
+    expect(live).toMatch(/<label><span>QE<\/span>\s*<select name="qe" aria-label="QE">/)
     expect(live).toMatch(/<select name="qe"[^>]*>[\s\S]*<option value=""[^>]*>All<\/option>/)
     expect(live).toContain('>Ada</option>')
     expect(live).toContain('>Bo</option>')

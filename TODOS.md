@@ -4,7 +4,11 @@
 
 - [ ] **Ingest `processedBy` for BCSA / nwang.** Live hour still loads the sealed Stage 4 roster (12 QEs, five-project restrictions, no `nwang`), so BCSA comments never count as processed.
 - [ ] **Assign eligibility on BCSA.** Only nwang's live `issueRestrictions` include `BCSA`; assigning lizhu (or any other QE) to a BCSA ticket fails `requireEligible`.
-- [ ] **Point launchd `QA_SKILLS_HOME` at a checkout that has this overlay.** The plist still uses the primary tree; the next :00/:30 tick can rebuild the five-project hour and replace `:4319`.
+- [x] **Point launchd `QA_SKILLS_HOME` at a checkout that has this overlay.** Primary `/Users/xuyin/Documents/Repository/qa-skills` merged `origin/main` (`cfb901dc7`) and is serving `run-2026-08-18T11-13` (47 rows, 5 BCSA). Plist still points at that tree.
+
+## Customer defect triage live filters (v0.17.1.9)
+
+- [x] **Land last-update Shanghai match and the 8-column filter row.** After this ships, pull `main` on the launchd checkout (`/Users/xuyin/Documents/Repository/qa-skills`) and restart `:4319` so disk matches GitHub.
 
 ## Copied-run path rebase follow-ups (v0.17.1.8)
 
