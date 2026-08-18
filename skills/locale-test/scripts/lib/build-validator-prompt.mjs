@@ -13,6 +13,7 @@ export function buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths 
 - Expected number format: ${locale.numberFormat}
 - Expected datetime format (input + grid display, Format1): ${locale.datetimeFormat1}
 - Expected datetime format (reprompt input, Format2): ${locale.datetimeFormat2}
+- Expected filter panel display: ${locale.filterPanelExpected ?? 'locale-appropriate filter display'}
 
 ## Input values that were typed into the prompts
 - Number (Prompt 1): ${inputs.numberValue}
@@ -79,7 +80,7 @@ export function buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths 
 
 ### Format checks
 1. **Prompt 3 element list datetime format**: Does the datetime format observed in Prompt 3's Available list match \`${locale.datetimeFormat1}\`?
-2. **Filter panel datetime format**: Does the datetime shown in the filter panel on the result page match \`${locale.datetimeFormat1}\`?
+2. **Filter panel datetime format**: Validate the filter panel's own localized display. The Date prompt time component cannot become a filter, so do not require the filter panel value to equal the submitted prompt datetime or preserve its time. When a locale-specific expected filter display is provided above, compare against that value; otherwise judge whether the display is localized appropriately for ${locale.locale}.
 3. **Result grid datetime format**: Does the datetime format in the result grid Day column match \`${locale.datetimeFormat1}\`?
 4. **Result grid number format**: Does the number format in the result grid Cost/Revenue column match the pattern \`${locale.numberFormat}\`?
 5. **First row date value (grid 1)**: The first data row Day value is "${extracted.firstRowDate}". The datetime entered was May 15 2022 9:01:15 PM. The first day after that filter is **May 16, 2022**. Does the displayed value equal May 16 2022 9:01:15 PM formatted per \`${locale.datetimeFormat1}\`?

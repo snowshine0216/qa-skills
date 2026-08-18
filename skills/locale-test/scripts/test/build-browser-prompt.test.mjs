@@ -20,6 +20,7 @@ describe('buildBrowserPrompt', () => {
   it('includes Library URL', () => {
     const p = buildBrowserPrompt({ locale, dashboard, inputs, outputDir })
     expect(p).toContain('https://mstr.example.com/MicroStrategyLibrary/app')
+    expect(p).toContain('--headed')
   })
 
   it('includes credentials', () => {
@@ -38,6 +39,19 @@ describe('buildBrowserPrompt', () => {
     expect(p).toContain('1.234,44')
     expect(p).toContain('15/03/2022 21:01:15')
     expect(p).toContain('2022-05-16 21:01:15')
+  })
+
+  it('uses the calendar icon for dates and input fields for time values', () => {
+    const p = buildBrowserPrompt({ locale, dashboard, inputs, outputDir })
+
+    expect(p).toContain('click the calendar icon')
+    expect(p).toContain('select May 15, 2022')
+    expect(p).toContain('select May 16, 2022')
+    expect(p).toContain('hour input')
+    expect(p).toContain('minute input')
+    expect(p).toContain('second input')
+    expect(p).not.toContain('type the full datetime string directly into Prompt 2 as a single value')
+    expect(p).not.toContain('do NOT use the date picker or time picker')
   })
 
   it('includes all 8 screenshot filenames', () => {

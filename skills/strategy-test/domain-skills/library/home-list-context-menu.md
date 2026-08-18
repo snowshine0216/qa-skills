@@ -51,3 +51,16 @@ playwright-cli --raw eval '() => { const m=[...document.querySelectorAll(".ant-d
 ```
 
 Evidence: BCIN-8194 Stage-5 object creation (SUB_MultiContent), Library 26.08 Browse Folders content grid
+
+## Global-search result rows have no home-list context menu; open the exact result and enter authoring from consumption mode
+
+```text
+playwright-cli click "getByRole('button', { name: /View all results|查看所有结果/ })"
+playwright-cli click "getByRole('link', { name: '<exact object name>', exact: true }).first()"
+playwright-cli tab-select 1
+playwright-cli click '[data-feature-id="navbar-authoring-enter"]'
+```
+
+Global-search rows use `.mstrd-GlobalSearchResultListItem`, not the Home/Browse-Folders `.ant-dropdown-trigger` row. Dispatching `contextmenu` on the result opens no `.ant-dropdown` or `.mstrmojo-ui-Menu`. When an object is absent from Home, treat search-result → consumption → `navbar-authoring-enter` as the authoring fallback; do not report the missing Home context menu as a localization failure.
+
+Evidence: locale-test Scenario 2, Library 26.08, `D11_Dash_Auth` absent from the user's Home but present in global search.
