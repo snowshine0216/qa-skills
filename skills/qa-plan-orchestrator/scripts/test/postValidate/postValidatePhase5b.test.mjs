@@ -47,6 +47,32 @@ const ONE_SCENARIO_SILENTLY_DROPPED = [
 const CHECKPOINT_AUDIT = '# Checkpoint Audit\n\nNothing flagged.\n'
 const CHECKPOINT_DELTA_RETURN = '## Final Disposition\n- return phase5b\n'
 
+const ACCEPTING_CHECKPOINT_AUDIT = [
+  '## Checkpoint Summary',
+  '| group | checkpoint | status | evidence | required_action |',
+  '| --- | --- | --- | --- | --- |',
+  ...Array.from({ length: 17 }, (_, index) => (
+    `| quality | Checkpoint ${index + 1} | pass | 4.5 draft | none |`
+  )),
+  '| readiness | supporting_context_and_gap_readiness | pass | no supporting issues requested | none |',
+  '',
+  '## Release Recommendation',
+  '',
+  '- Ship after the 4.5 draft checkpoint pass.',
+  '',
+].join('\n')
+
+const ACCEPTING_CHECKPOINT_DELTA = [
+  '## Blocking Checkpoint Resolution',
+  '- none',
+  '## Advisory Checkpoint Resolution',
+  '- none',
+  '## Final Disposition',
+  '- accept',
+  '',
+].join('\n')
+
+
 describe('resolveAcceptedPhase5bDraftPath', () => {
   it('advances a stale Phase 5a pointer when reconciliation made no rewrite', () => {
     expect(resolveAcceptedPhase5bDraftPath({
@@ -155,5 +181,56 @@ describe('postValidatePhase5b — reviewed coverage preservation is wired to a r
 
     expect(existsSync(reviewOutput)).toBe(false)
     expect(existsSync(refactorOutput)).toBe(false)
+  })
+})
+
+describe('postValidatePhase5b — foundation gate follows the generator stamp', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  it('comprehensive without a cert throws HALT_PHASE5_FOUNDATION_DRIFT', async () => {
+    const featureId = 'TEST-5B-FOUNDATION-COMP'
+    runDir = mkdtempSync(join(tmpdir(), 'phase5b-foundation-comp-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }))
+
+    await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
+      .rejects.toThrow(/HALT_PHASE5_FOUNDATION_DRIFT/)
+  })
+
+  it('simplified without a cert or ledger completes 5b post-validation', async () => {
+    const featureId = 'TEST-5B-FOUNDATION-SIMP'
+    runDir = mkdtempSync(join(tmpdir(), 'phase5b-foundation-simp-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: featureId,
+      generator: 'simplified',
+    }))
+    const executableDraft = [
+      '- Sorting',
+      '    - Ascending',
+      '        - <P1> scenario alpha',
+      '            - Applies to: Library-Report/grid',
+      '            - Open the grid and sort ascending',
+      '                - Rows appear in ascending order',
+      '        - <P1> scenario beta',
+      '            - Applies to: Library-Report/grid',
+      '            - Open the grid and sort descending',
+      '                - Rows appear in descending order',
+      '',
+    ].join('\n')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), executableDraft)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), executableDraft)
+    writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}.md`), ACCEPTING_CHECKPOINT_AUDIT)
+    writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), ACCEPTING_CHECKPOINT_DELTA)
+
+    await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
+      .resolves.toBeUndefined()
+    expect(existsSync(join(runDir, 'context', `coverage_ledger_${featureId}.json`))).toBe(false)
+    expect(existsSync(join(runDir, 'context', `foundational_readiness_${featureId}.json`))).toBe(false)
   })
 })

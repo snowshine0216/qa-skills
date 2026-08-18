@@ -24,7 +24,7 @@ import { spawnPhase4cAgents } from './spawnPhase4c.mjs'
 import { countDispatchedReviewRounds, OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume } from './maxAttemptsGuardrail.mjs'
 import { isLegacyReviewSelfLoop, isReviewPhase } from '../reviewLoop/reviewTransition.mjs'
 import { runRevalidateCurrentBoundary } from '../reviewLoop/revalidateCurrentBoundary.mjs'
-import { assertPhase5FoundationReady } from '../reviewContracts/foundationalReadinessStore.mjs'
+import { assertPhase5FoundationReadyUnlessSimplified } from '../generator/phase5FoundationGate.mjs'
 
 export { OrchestratorMaxAttemptsError, resolveMaxAttemptsCeiling, isCachedOutputResume }
 const PHASE_TO_GATE = {
@@ -137,7 +137,7 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
       }
     } else {
       const phase5aDraftPath = await findLatestPhaseDraftPath(runDir, 'phase5a')
-      await assertPhase5FoundationReady({ featureId, runDir, draftPath: phase5aDraftPath })
+      await assertPhase5FoundationReadyUnlessSimplified({ featureId, runDir, draftPath: phase5aDraftPath, task: state.task })
     }
     await runReviewRefactorRound({
       phaseId,

@@ -8,6 +8,11 @@ import {
   resolveReadableReviewRoundPaths,
   reviewRoundPaths,
 } from '../reviewLoop/reviewRoundPaths.mjs'
+import {
+  fallbackPhase5bDraftName,
+  isSimplifiedGenerator,
+  phase5bPrerequisiteFiles,
+} from '../generator/simplifiedSkip.mjs'
 
 export {
   parseDraftRound,
@@ -80,7 +85,7 @@ export function resolvePhasePaths(phaseId, featureId, runDir, task = {}) {
   }
 
   return {
-    inputDraftPath: currentDraft || fallbackInputDraft(phaseId, featureId, runDir),
+    inputDraftPath: currentDraft || fallbackInputDraft(phaseId, featureId, runDir, task),
     outputDraftPath: outputDrafts[phaseId] || null,
     reviewRubricPath: join(getSkillRoot(), 'references', 'review-rubric-phase5b.md'),
   }
@@ -106,10 +111,10 @@ function resolveLatestDraftPath(task, runDir) {
   return draftPath.startsWith(runDir) ? draftPath : join(runDir, draftPath)
 }
 
-function fallbackInputDraft(phaseId, featureId, runDir) {
+function fallbackInputDraft(phaseId, featureId, runDir, task = {}) {
   if (phaseId === 'phase4b') return join(runDir, 'drafts', `qa_plan_phase4a_r1.md`)
   if (phaseId === 'phase5a') return join(runDir, 'drafts', `qa_plan_phase4b_r1.md`)
-  if (phaseId === 'phase5b') return join(runDir, 'drafts', `qa_plan_phase5a_r1.md`)
+  if (phaseId === 'phase5b') return join(runDir, 'drafts', fallbackPhase5bDraftName(task))
   if (phaseId === 'phase6') return join(runDir, 'drafts', `qa_plan_phase5b_r1.md`)
   return ''
 }
@@ -139,12 +144,9 @@ export function resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task =
       join(runDir, 'context', `artifact_lookup_${featureId}.md`),
       paths.inputDraftPath,
     ],
-    phase5b: [
-      join(runDir, 'context', `artifact_lookup_${featureId}.md`),
-      join(runDir, 'context', `review_notes_${featureId}.md`),
-      join(runDir, 'context', `review_delta_${featureId}.md`),
-      paths.inputDraftPath,
-    ],
+    phase5b: phase5bPrerequisiteFiles({
+      featureId, runDir, task, inputDraftPath: paths.inputDraftPath,
+    }),
     phase6: [
       join(runDir, 'context', `artifact_lookup_${featureId}.md`),
       join(runDir, 'context', `review_notes_${featureId}.md`),
@@ -161,6 +163,7 @@ export function resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task =
 export async function resolveReadablePhasePrerequisiteFiles(phaseId, featureId, runDir, task) {
   const required = resolvePhasePrerequisiteFiles(phaseId, featureId, runDir, task)
   if (phaseId !== 'phase5b' && phaseId !== 'phase6') return required
+  if (phaseId === 'phase5b' && isSimplifiedGenerator(task)) return required
 
   const paths = resolvePhasePaths(phaseId, featureId, runDir, task)
   const phase5a = await resolveReadableReviewRoundPaths({

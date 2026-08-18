@@ -106,11 +106,11 @@ async function writeCommitCandidate(runDir, plan) {
   return candidatePath
 }
 
-async function prepareCommitContract({ prepareExecutionContractFn, runDir, featureId, plannedCommit }) {
+async function prepareCommitContract({ prepareExecutionContractFn, runDir, featureId, plannedCommit, state }) {
   if (!prepareExecutionContractFn) return { candidatePath: null, executionContract: null }
   const candidatePath = await writeCommitCandidate(runDir, plannedCommit)
   const executionContract = await prepareExecutionContractFn({
-    featureId, runDir, planText: plannedCommit, sourcePath: candidatePath,
+    featureId, runDir, planText: plannedCommit, sourcePath: candidatePath, task: state.task,
   })
   return { candidatePath, executionContract }
 }
@@ -131,7 +131,7 @@ export async function commitRefinedRound({
     runDir, featureId, plan, willClearFigmaPending, taskWithMarker, taskAfterClear, run: state.run, pendingReview,
   })
   const { candidatePath, executionContract } = await prepareCommitContract({
-    prepareExecutionContractFn, runDir, featureId, plannedCommit,
+    prepareExecutionContractFn, runDir, featureId, plannedCommit, state,
   })
 
   // P0-1: commitRefinedPlan (write-temp -> copy-archive -> atomic-rename) — finalPath

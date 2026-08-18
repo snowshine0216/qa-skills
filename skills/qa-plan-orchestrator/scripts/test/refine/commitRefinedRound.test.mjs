@@ -209,3 +209,38 @@ describe('commitRefinedRound — figma-pending clears ONLY on captureArrived (AD
     expect(task.provisional.some((m) => m.kind === 'figma-pending')).toBe(false)
   })
 })
+
+describe('commitRefinedRound — simplified generator does not write a sidecar', () => {
+  let runDir
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('passes state.task into prepareExecutionContractFn and writes no sidecar when it returns null', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const seen = []
+    const sidecars = []
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath,
+      plan: 'NEW PLAN', auditSidecar: { removed: [] },
+      state: baseState(runDir, {
+        task: { feature_id: FEATURE_ID, generator: 'simplified', provisional: [] },
+      }),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+      prepareExecutionContractFn: async (args) => {
+        seen.push(args)
+        return null
+      },
+      writeExecutionContractSidecarFn: async (...args) => sidecars.push(args),
+    })
+
+    expect(seen).toHaveLength(1)
+    expect(seen[0].task).toEqual(expect.objectContaining({ generator: 'simplified' }))
+    expect(sidecars).toEqual([])
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+})

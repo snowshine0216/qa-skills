@@ -187,6 +187,39 @@ describe('resolvePreviousDraftPath', () => {
     const runDir = makeRunDir()
     await expect(resolvePreviousDraftPath({}, runDir, 'phase1')).rejects.toThrow(/No previous draft mapping configured for phase1/)
   })
+
+  it('simplified phase5b previous is the latest 4.5 draft when no 5a file exists', async () => {
+    const runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# xf r1')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r2.md'), '# xf r2')
+    const before = await resolvePreviousDraftPath({ generator: 'simplified' }, runDir, 'phase5b')
+    expect(before).toBe(join(runDir, 'drafts', 'qa_plan_phase4_5_r2.md'))
+  })
+
+  it('unstamped and comprehensive phase5b previous stay phase5a even when a 4.5 draft exists', async () => {
+    const runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# xf')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'), '# 5a')
+    expect(await resolvePreviousDraftPath({}, runDir, 'phase5b'))
+      .toBe(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'))
+    expect(await resolvePreviousDraftPath({ generator: 'comprehensive' }, runDir, 'phase5b'))
+      .toBe(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'))
+    expect(await resolvePreviousDraftPath({ generator: 'unknown-token' }, runDir, 'phase5b'))
+      .toBe(join(runDir, 'drafts', 'qa_plan_phase5a_r1.md'))
+  })
+
+  it('simplified phase5b self-loop still wins over the 4.5 previous map', async () => {
+    const runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# xf')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), '# 5b self-loop')
+    const task = {
+      generator: 'simplified',
+      return_to_phase: 'phase5b',
+      latest_draft_path: 'drafts/qa_plan_phase5b_r1.md',
+    }
+    expect(await resolvePreviousDraftPath(task, runDir, 'phase5b'))
+      .toBe(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'))
+  })
 })
 
 // Adversarial pre-landing review (A1/A2). Choosing the interposed draft on

@@ -28,32 +28,10 @@ import { buildExecutionContract } from './executionContractBuilder.mjs'
 import { validateExecutionContract } from './executionContractSchema.mjs'
 import { resolveObservableSubstitutions } from './observabilityContract.mjs'
 import { loadExecutionGateAssignments } from './executionGateAssignmentsInput.mjs'
+import { isParityCapabilityRun, jiraNamesImplementationChanges } from './executionContractParity.mjs'
+import { isSimplifiedGenerator } from '../generator/simplifiedSkip.mjs'
 
 export const EXECUTION_CONTRACT_FILENAME = 'qa_execution_contract.json'
-// Pure: a parity-port feature whose capability matrix is required is legitimate
-// grounds for the execution-contract sidecar even without a change-derived risk
-// ledger. Its scenarios already carry the surface matrices the campaign model
-// collapses to one master + canaries, and the parity capability matrix (captured
-// in the spine) is the risk basis. Without this carve-out such a run is
-// legacy-inert (no risk_vectors[] -> no sidecar), so the qa-browser-test consumer
-// fans every Applies-to surface coordinate into a full master — the surface
-// triplication this fix removes.
-export function isParityCapabilityRun(spine) {
-  return String(spine?.feature_type ?? '').trim() === 'parity-port'
-    && String(spine?.capability_applicability ?? '').trim() === 'required'
-}
-
-// Pure: does the Jira artifact name implementation changes (PRs/commits) that
-// GitHub evidence is expected to corroborate?
-const IMPLEMENTATION_CHANGE_PATTERNS = [
-  /github\.com\/[^\s)]+\/pull\/\d+/i,
-  /\bpull requests?\b/i,
-  /\bPR[\s#-]?\d+\b/,
-  /\/commit\/[0-9a-f]{7,40}\b/i,
-]
-export function jiraNamesImplementationChanges(jiraText) {
-  return IMPLEMENTATION_CHANGE_PATTERNS.some((re) => re.test(String(jiraText ?? '')))
-}
 
 // Hard error, never legacy fallback: an existing sidecar must validate; a
 // sidecar with no risk machinery behind it would be digest-stale the moment
@@ -139,12 +117,14 @@ async function resolveObjectsManifest({ runDir, featureId, sourcePath, classifyF
 }
 
 // Build + validate the contract from the EXACT final-plan bytes about to be
-// written. Returns null when the run is legacy-inert (no risk_vectors[]);
-// throws on any refusal rule. Nothing is written here — the caller writes the
-// plan first, then persists via writeExecutionContractSidecar. `sourcePath`
-// (the pre-promotion draft, already on disk) and `classifyFn` (test injection)
-// drive the fixture-manifest resolution below — see resolveObjectsManifest.
-export async function prepareExecutionContract({ featureId, runDir, planText, sourcePath, classifyFn }) {
+// written. Returns null when the run is stamped simplified or is legacy-inert
+// (no risk_vectors[]); throws on any refusal rule. Nothing is written here —
+// the caller writes the plan first, then persists via writeExecutionContractSidecar.
+// `sourcePath` (the pre-promotion draft, already on disk) and `classifyFn`
+// (test injection) drive fixture-manifest resolution — see resolveObjectsManifest.
+export async function prepareExecutionContract({ featureId, runDir, planText, sourcePath, classifyFn, task }) {
+  const stampTask = task !== undefined ? task : await readJson(join(runDir, 'task.json'), null)
+  if (isSimplifiedGenerator(stampTask)) return null
   const ledgerJson = await readJson(join(runDir, 'context', `coverage_ledger_${featureId}.json`), null)
   const parsed = parseRiskLedgerJson(ledgerJson || {})
   // A parity-capability run has valid execution-contract grounds even with no

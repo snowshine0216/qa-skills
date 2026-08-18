@@ -122,6 +122,20 @@ describe('declaredPhaseIo — inputs are the phase\'s real prerequisite contract
       join(RUN_DIR, 'xf_audit.json'),
     ])
   })
+
+  it('simplified phase5b declares artifact lookup and the 4.5 draft, not 5a notes', () => {
+    const task = {
+      generator: 'simplified',
+      latest_draft_path: join(RUN_DIR, 'drafts', 'qa_plan_phase4_5_r1.md'),
+    }
+    expect(ins(declaredPhaseIo('phase5b', FEATURE, RUN_DIR, task))).toEqual([
+      join(RUN_DIR, 'task.json'),
+      join(RUN_DIR, 'run.json'),
+      join(RUN_DIR, 'context', `artifact_lookup_${FEATURE}.md`),
+      join(RUN_DIR, 'drafts', 'qa_plan_phase4_5_r1.md'),
+      join(RUN_DIR, 'xf_audit.json'),
+    ])
+  })
 })
 
 // The bug this section exists to prevent from returning: inputs used to be

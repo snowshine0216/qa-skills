@@ -83,7 +83,9 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
   const sourcePath = await selectPromotionSource(runDir, state.task)
   const finalPath = join(runDir, 'qa_plan_final.md')
   const finalContent = await assembleFinalPlanContent({ featureId, runDir, state, pendingReview, sourcePath })
-  const executionContract = await prepareExecutionContract({ featureId, runDir, planText: finalContent, sourcePath, classifyFn })
+  const executionContract = await prepareExecutionContract({
+    featureId, runDir, planText: finalContent, sourcePath, classifyFn, task: state.task,
+  })
 
   const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {
