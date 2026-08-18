@@ -1,0 +1,28 @@
+# install-refresh.sh from this worktree: exit 0
+# Wrapper copied to ~/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/
+# One-shot serve-live is listening on :4319 with run-2026-08-18T10-09 (live six).
+# launchd QA_SKILLS_HOME remains the primary checkout; the next :00/:30 tick will
+# run that checkout until this branch is there.
+
+gui/975594374/com.qa-skills.customer-defect-triage.refresh = {
+	active count = 0
+	path = /Users/xuyin/Library/LaunchAgents/com.qa-skills.customer-defect-triage.refresh.plist
+	type = LaunchAgent
+	state = not running
+
+	program = /bin/bash
+	arguments = {
+		/bin/bash
+		/Users/xuyin/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/refresh-and-serve.sh
+	}
+
+	stdout path = /tmp/qa-skills-customer-defect-triage.refresh.log
+	stderr path = /tmp/qa-skills-customer-defect-triage.refresh.err
+
+	environment = {
+		TZ => Asia/Shanghai
+		QA_SKILLS_HOME => /Users/xuyin/Documents/Repository/qa-skills
+		PATH => /Users/xuyin/.nvm/versions/node/v25.8.1/bin:/usr/bin:/bin:/usr/sbin:/sbin
+		XPC_SERVICE_NAME => com.qa-skills.customer-defect-triage.refresh
+	}
+}

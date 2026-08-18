@@ -137,6 +137,31 @@ describe('applyOwnershipToProjection', () => {
     expect(next.rows.every((item) => item.proposalWhy === undefined)).toBe(true)
   })
 
+  it('proposes nwang when Menglu CSS meets a BCSA project key object', () => {
+    const next = apply([row({
+      issueKey: 'BCSA-1',
+      currentAssignee: { accountId: 'css-menglu', displayName: 'Menglu' },
+      project: { key: 'BCSA' },
+    })])
+    expect(next.rows[0].proposedQePOC).toEqual({
+      accountId: LIVE_ACCOUNT_IDS.nwang,
+      displayName: 'nwang',
+    })
+    expect(next.rows[0].proposalConfidence).toBe(0.82)
+    expect(next.rows[0].abstentionReason).toBe('below_threshold')
+    expect(next.rows[0].fallbackReason).toBeNull()
+    expect(next.rows[0].proposalWhy).toMatchObject({
+      case: 'both',
+      cssDisplayName: 'Menglu',
+      cssQe: 'nwang',
+      domainLabel: 'sec auth',
+      domainQe: 'nwang',
+    })
+    expect(next.rows[0].proposalWhy.sentence).toBe(
+      'Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.',
+    )
+  })
+
   it('replaces roster with the live presentation roster including nwang and does not mutate input', () => {
     const input = {
       rows: [row({

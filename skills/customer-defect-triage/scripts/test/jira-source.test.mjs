@@ -8,6 +8,7 @@ import {
   resolveRequiredFields,
 } from '../lib/jira-source.mjs'
 import { getAllIssueChangelog, getAllIssueComments, searchJqlPages } from '../../../../lib/jira/client.mjs'
+import { LIVE_SOURCE_PROJECTS } from '../lib/source-scope.mjs'
 
 const SOURCE = {
   issueType: 'Defect',
@@ -123,6 +124,17 @@ describe('source JQL', () => {
     expect(buildStaleScopeJql(SOURCE, { days: 14 })).not.toContain('Executive Escalation')
     expect(buildStaleScopeJql(SOURCE, { days: 14 })).not.toContain('Unscheduled')
     expect(buildStaleScopeJql(SOURCE)).toBe(buildStaleScopeJql(SOURCE, { days: 14 }))
+  })
+
+  it.each([
+    ['open', (config) => buildOpenScopeJql(config)],
+    ['changed', (config) => buildChangedScopeJql(config, '2026-08-03T00:00:59.000Z')],
+    ['stale', (config) => buildStaleScopeJql(config, { days: 14 })],
+  ])('includes BCSA once in the live-six %s scope', (_label, buildJql) => {
+    const live = { ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }
+    const jql = buildJql(live)
+    expect(jql).toContain('project IN (BCFR, BCED, BCDA, BCVE, BCIN, BCSA)')
+    expect(jql.split('BCSA')).toHaveLength(2)
   })
 })
 

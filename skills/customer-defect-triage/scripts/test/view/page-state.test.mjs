@@ -253,7 +253,7 @@ describe('page assignment and journal state', () => {
         movedProcessed: { count: 1, issueKeys: ['BCED-6813 → AHSC-3452'] },
       },
     })
-    expect(summary).toContain('Moved out of five projects')
+    expect(summary).toContain('Moved out of source projects')
     expect(summary).toContain('Moved and QE-processed')
     const live = renderLive({
       triage: {
@@ -265,7 +265,10 @@ describe('page assignment and journal state', () => {
     })
     expect(live).toContain('data-field="scope"')
     expect(live).toContain('Key / project')
+    expect(live).toContain('name="project"')
+    expect(live).toMatch(/<option[^>]*>BCSA/)
     expect(live).toContain('name="category"')
+    expect(live).toContain('Moved out of source projects')
     expect(live).toContain('name="processing"')
     expect(live).toContain('All tickets')
     expect(live).toContain('Active triage only')
@@ -284,6 +287,20 @@ describe('page assignment and journal state', () => {
     )
     expect(medium).toMatch(/\[data-field="scope"\][^{]*\{\s*grid-area:\s*scope/)
     expect(medium).toMatch(/\.grid-header\s*\{\s*display:\s*none;/)
+    const stamped = renderLive({
+      triage: {
+        summaries: {}, processingAggregate: {}, roster: [],
+        sourceProjects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA'],
+        rows: [{ issueKey: 'BCDA-1', jiraUrl: 'https://example.test/BCDA-1' }],
+      },
+      layout: 'desktop', operator: null, drafts: {},
+      filters: { q: '', project: '', priority: '', status: '', updated: '', category: '', processing: 'all' },
+    })
+    const projectSelect = stamped.match(/<select name="project"[^>]*>[\s\S]*?<\/select>/)?.[0] ?? ''
+    expect(projectSelect).toContain('name="project"')
+    for (const project of ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA']) {
+      expect(projectSelect).toContain(`>${project}</option>`)
+    }
   })
 
   it('parses no-progress as a fourth live board view', () => {

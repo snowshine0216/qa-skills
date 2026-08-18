@@ -38,7 +38,7 @@ export const assignmentPolicyOf = (row) => {
     return Object.freeze({
       allowed: false,
       code: 'moved_out_of_scope',
-      reason: 'Moved out of the five customer-defect projects — assignment is unavailable',
+      reason: 'Moved out of the source projects — assignment is unavailable',
     })
   }
   if (membershipLabel(row) === NOT_ACTIVE && !needsAttention(row)) {

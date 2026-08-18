@@ -34,6 +34,7 @@ const applyRow = (row, { candidates, rankOwnership }) => {
     currentAssignee: row.currentAssignee,
     historyPriors: row.historyPriors,
     candidates,
+    project: row.project?.key ?? (typeof row.project === 'string' ? row.project : null),
   })
   return {
     ...row,

@@ -60,12 +60,8 @@ const lizhuDecision = (candidates, reason, proposalWhy, confidence = UNMAPPED_RA
 
 const agreedDecision = (candidates, proposalWhy) => {
   const accountId = candidates.find((row) => row.candidateName === proposalWhy.cssQe)?.accountId
-  const proposedQePOC = pocOf(candidates, accountId)
-  if (proposedQePOC.displayName === 'nwang') {
-    return lizhuDecision(candidates, 'domain_only', proposalWhy)
-  }
   return {
-    proposedQePOC,
+    proposedQePOC: pocOf(candidates, accountId),
     proposalConfidence: CSS_RAW,
     abstentionReason: 'below_threshold',
     fallbackReason: null,
@@ -73,8 +69,8 @@ const agreedDecision = (candidates, proposalWhy) => {
   }
 }
 
-const decide = (ranking, candidates, css, domainOwners) => {
-  const proposalWhy = proposalWhyOf({ css, domainOwners })
+const decide = (ranking, candidates, css, domainOwners, extras) => {
+  const proposalWhy = proposalWhyOf({ css, domainOwners, ...extras })
   if (proposalWhy.case === 'both') return agreedDecision(candidates, proposalWhy)
   if (proposalWhy.case !== 'below_60_unmapped') {
     return lizhuDecision(candidates, proposalWhy.case, proposalWhy)
@@ -89,20 +85,25 @@ const decide = (ranking, candidates, css, domainOwners) => {
 
 const withoutNwang = (decided, candidates) => {
   if (decided.proposedQePOC?.displayName !== 'nwang') return decided
+  if (decided.proposalWhy?.case === 'both' && decided.proposalWhy.cssQe === 'nwang') {
+    return decided
+  }
   return lizhuDecision(candidates, decided.abstentionReason, decided.proposalWhy)
 }
 
 export const rankOwnership = (input = {}) => {
   const candidates = input.candidates ?? []
   const css = cssOwnershipOf(input.currentAssignee?.displayName)
-  const domainOwners = css.unmapped ? [] : domainOwnersOf(haystackOf(input))
+  const haystack = haystackOf(input)
+  const extras = { haystack, project: input.project }
+  const domainOwners = css.unmapped ? [] : domainOwnersOf(haystack, input.project)
   const ranking = rankEligibleCandidates({
     eligibleAccountIds: candidates.map((row) => row.accountId),
     scoredOutput: { candidates: scoreRows(input, css, domainOwners) },
   })
   return deepFreeze({
     ranking,
-    ...withoutNwang(decide(ranking, candidates, css, domainOwners), candidates),
+    ...withoutNwang(decide(ranking, candidates, css, domainOwners, extras), candidates),
     disposition: 'human_review_required',
   })
 }

@@ -8,7 +8,7 @@ import { phaseIngest } from '../../lib/operations/phases.mjs'
 import { runOnce } from '../../lib/operations/run-once.mjs'
 import { approveEligibleRoster, hashRosterPolicy, loadEligibleRoster } from '../../lib/owner/rosterPolicy.mjs'
 import { sha256 } from '../../lib/sha256.mjs'
-import { EXACT_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
+import { EXACT_SOURCE_PROJECTS, LIVE_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
 import { CANDIDATE_ACCOUNT_IDS } from '../owner/fixtures.mjs'
 import { validApproval } from '../owner/rosterFixtures.mjs'
 import { baseInput, fakeRuntime, NOW, tempOutput } from './fixtures.mjs'
@@ -321,6 +321,56 @@ describe('ingestJira', () => {
       noProgress14Days: false, stale14d: false,
     })
     expect(ingested.summarySnapshot.window.date).toBe('2026-08-15')
+  })
+
+  it('createDefaultIngest honors live-six input.projects on the fetch config', async () => {
+    const { createDefaultIngest } = await import('../../lib/operations/ingest.mjs')
+    const outputDir = await tempOutput('live-six-default')
+    const captured = {}
+    const ingest = createDefaultIngest({
+      fetchCompleteIssues: async (_jiraConfig, sourceConfig, options) => {
+        captured.projects = sourceConfig.projects
+        expect(options.since).toBeDefined()
+        return { fieldIds: {}, issues: [], queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: 0 } }
+      },
+      jiraConfig: {},
+    })
+    await ingest({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: LIVE_SOURCE_PROJECTS, now: NOW },
+    })
+    expect(captured.projects).toEqual([...LIVE_SOURCE_PROJECTS])
+  })
+
+  it('treats a live-six BCSA unscheduled customer defect as a customer defect', async () => {
+    const outputDir = await tempOutput('live-bcsa')
+    const bcsaIssue = hydrated({
+      key: 'BCSA-4004',
+      fields: {
+        project: { id: '14', key: 'BCSA', name: 'BI-SA', projectTypeKey: 'software' },
+      },
+    })
+    const ingested = await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: [...LIVE_SOURCE_PROJECTS], now: NOW },
+      fetchCompleteIssues: async (_jiraConfig, sourceConfig, options) => {
+        expect(sourceConfig.projects).toEqual([...LIVE_SOURCE_PROJECTS])
+        expect(options.since).toBeDefined()
+        return {
+          fieldIds: {},
+          issues: [bcsaIssue],
+          queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: 1 },
+        }
+      },
+      sourceConfig: { ...sourceDefaults, projects: [...LIVE_SOURCE_PROJECTS] },
+      now: NOW,
+    })
+    expect(ingested.issues).toHaveLength(1)
+    expect(ingested.issues[0]).toMatchObject({
+      issueKey: 'BCSA-4004',
+      membership: expect.objectContaining({ customerDefect: true }),
+    })
+    expect(ingested.eligibleFingerprints).toContain(fingerprintOf(bcsaIssue))
   })
 })
 

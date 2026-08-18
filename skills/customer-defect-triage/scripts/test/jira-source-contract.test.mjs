@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { buildOpenScopeJql } from '../lib/jira-source.mjs'
+import { LIVE_SOURCE_PROJECTS } from '../lib/source-scope.mjs'
 
 const configPath = new URL('../../config/jira-source.json', import.meta.url)
 
@@ -16,6 +17,18 @@ describe('revised source JQL contract', () => {
       'ORDER BY updated ASC, key ASC'
     )
     for (const project of ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN']) {
+      expect(jql.split(project)).toHaveLength(2)
+    }
+    expect(jql).not.toContain('BCEN')
+    expect(jql).not.toContain('BHDE')
+  })
+
+  it('builds live-six JQL from a committed-config override and excludes BCEN and BHDE', async () => {
+    const config = JSON.parse(await readFile(configPath, 'utf8'))
+    const jql = buildOpenScopeJql({ ...config, projects: [...LIVE_SOURCE_PROJECTS] })
+
+    expect(jql).toContain('project IN (BCFR, BCED, BCDA, BCVE, BCIN, BCSA)')
+    for (const project of LIVE_SOURCE_PROJECTS) {
       expect(jql.split(project)).toHaveLength(2)
     }
     expect(jql).not.toContain('BCEN')
