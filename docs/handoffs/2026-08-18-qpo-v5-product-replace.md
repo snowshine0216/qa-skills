@@ -10,18 +10,19 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-18-qpo-v5-product-replace.md`
-- Just closed: **Stage 2 — Generator-selected sequence** (PR https://github.com/xuyin_mstr/qa-skills/pull/741, squashed into `wayfinder/qpo-v5-product-replace` as `c5288a2c`)
-- Next: **Stage 3 — Live snapshot and v5 wrap**
-  - Milestone: After Phase 2.5 a `simplified` run prepares a requested-only snapshot from the live production `runDir`, dispatches v5 analyze / draft / conditional review / refactor as ordinary production `SPAWN_MANIFEST:` envelopes (one action per `--resume`), writes into that same `runDir` (not the experiment tree), and aliases the v5 plan to `drafts/qa_plan_phase4b_r1.md`. Recorded BCIN-8194 six-family prepare stays the default when optional args are omitted.
-- Remaining after that: Stage 4 — 5b, sidecar, and Phase 7 consume; Stage 5 — frozen-evidence, dashboard, operator loop docs.
+- Just closed: **Stage 3 — Live snapshot and v5 wrap** (PR https://github.com/xuyin_mstr/qa-skills/pull/743, squashed into `wayfinder/qpo-v5-product-replace` as `a420bf2a`)
+- Next: **Stage 4 — 5b, sidecar, and Phase 7 consume**
+  - Milestone: A `simplified` run that already has a v5/4.5 draft can run Phase 4.5 → 5b → 7: 5b reviews the 4.5 draft without a 5a foundation cert; Phase 7 writes a headered `qa_plan_final.md` plus `latest` and does **not** emit `qa_execution_contract.json`; `comprehensive` Phase 7 / refine emission is unchanged.
+- Remaining after that: Stage 5 — frozen-evidence, dashboard, operator loop docs.
 - Integration branch: `wayfinder/qpo-v5-product-replace` (worktree kept at `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-17-de0a706c`)
 
 ## Branch + PR
 
-- Integration: `wayfinder/qpo-v5-product-replace` @ `c5288a2c`
+- Integration: `wayfinder/qpo-v5-product-replace` @ `a420bf2a`
 - Stage 1 PR: https://github.com/xuyin_mstr/qa-skills/pull/740 (MERGED, squash `2ea315df`)
 - Stage 2 PR: https://github.com/xuyin_mstr/qa-skills/pull/741 (MERGED, squash `c5288a2c`)
-- Stage 3 branch: create `wayfinder/qpo-v5-product-replace-s3` from this integration tip
+- Stage 3 PR: https://github.com/xuyin_mstr/qa-skills/pull/743 (MERGED, squash `a420bf2a`)
+- Stage 4 branch: create `wayfinder/qpo-v5-product-replace-s4` from this integration tip
 - Do not implement on `wayfinder/qpo-v5-frozen-replay`.
 
 ## Environment & ports
@@ -50,13 +51,18 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
   - A2: `npx vitest run skills/qa-plan-orchestrator/scripts/test/generator/simplifiedSequence.test.mjs` — 1 file, 14 passed, exit 0; v5 ids throw `HALT_V5_GENERATE_NOT_WIRED`; comprehensive still routes 3/4a/4c/4b/5a/6
   - E1 confirmed: `docs/superpowers/plans/evidence/qpo-v5-product-replace/s2-phase-tables.md`
   - Pre-push core suites: 2610 passed, exit 0
+- [x] Stage 3 — Live snapshot and v5 wrap
+  - Merge: `a420bf2a` (PR #743)
+  - A1: `npx vitest run skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/preparation.test.mjs skills/qa-plan-orchestrator/benchmarks/dynamic-template-v5/test/run.test.mjs skills/qa-plan-orchestrator/benchmarks/ablation-v4/test/sourceSnapshot.test.mjs` — 3 files, 14 passed, exit 0
+  - A2: `npx vitest run skills/qa-plan-orchestrator/scripts/test/generator/requestedSnapshotFamilies.test.mjs skills/qa-plan-orchestrator/scripts/test/generator/liveSnapshotPrepare.test.mjs skills/qa-plan-orchestrator/scripts/test/generator/v5Wrap.test.mjs` — 3 files, 19 passed, exit 0; requested-only jira+github succeeds; missing jira/github fail closed; xf/wiki miss at prepare ok; production `requests[]` envelopes; blocking-gaps draft dispatches review; no live verify/compare
+  - E1 confirmed: `docs/superpowers/plans/evidence/qpo-v5-product-replace/s3-wrap-tree.md`
+  - Pre-push core suites: 2610 passed, exit 0
 
 ## Remaining (ordered)
 
-1. Stage 3 — live snapshot and v5 wrap on `wayfinder/qpo-v5-product-replace-s3`. Parent stays orchestrator: spawn an `implementer` for the wrap. TDD is mandatory.
-2. Stage 4 — 5b / no sidecar / Phase 7 consume.
-3. Stage 5 — frozen-evidence + dashboard reserved set (still uses `TRACE_PIPELINE` = comprehensive 14 until then) + operator-loop docs.
-4. Post-ship matcher/draft retune is a later effort.
+1. Stage 4 — 5b / no sidecar / Phase 7 consume on `wayfinder/qpo-v5-product-replace-s4`. Parent stays orchestrator: spawn an `implementer`. TDD is mandatory.
+2. Stage 5 — frozen-evidence + dashboard reserved set (still uses `TRACE_PIPELINE` = comprehensive 14 until then) + operator-loop docs.
+3. Post-ship matcher/draft retune is a later effort.
 
 ## Deviations
 
@@ -65,6 +71,10 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 - Stage 2: default `isPhasePast` uses `PHASE_ORDER_UNION` (v5 between 2.5 and 3) so a `--resume` after 4.5 skips v5 generate. Required by the plan; do not revert.
 - Stage 2: the `TRACE_PIPELINE` export stays the comprehensive 14 so the production dashboard default does not silently grow. Generator-aware reserved set is `tracePipelineFor(stamp)`. Stage 5 must switch dashboard completeness to that helper.
 - Stage 2 files-touched listed dashboard skill registry / completeness if they hardcode 14; those files were not changed here. Deferred to Stage 5 as the plan already allows.
+- Stage 3: `run.sh` gates v5-review / v5-refactor like 4c (`nextV5Action.mjs`). `phaseOrderContract` now allows those two nested conditionals on the simplified arm. Do not swallow that CLI (`2>/dev/null || true` skips a needed review).
+- Stage 3: recorded `dispatchNext` still writes `analyze.manifest.json` / `draft.manifest.json` beside the production `.orch-*` envelopes. Operator-facing `SPAWN_MANIFEST:` is the `.orch-*` `requests[]` file.
+- Stage 3: `prepareExperiment({ existingRunDir })` merges recorded `experiment` metadata into production `run.json` (budget/SHA for `dispatchNext`) without replacing production fields. Do not treat that as a `task.json` / `run.json` replace.
+- Stage 3 plan listed `contracts.mjs`; required-family optionality landed on `sourceSnapshot.mjs` instead. Omitted args still use `REQUIRED_SOURCE_FAMILIES`.
 
 ## Awaiting human confirmation
 
@@ -80,10 +90,11 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 - Do not skip 3–6 by jumping `current_phase`.
 - Do not mint a fake `qpo-binding.json`.
 - `isPhasePast` default is `PHASE_ORDER_UNION`. Do not revert it to comprehensive-only or `--resume` after 4.5 re-opens v5.
-- v5 `run_phase` ids currently halt `HALT_V5_GENERATE_NOT_WIRED`. Stage 3 replaces that halt with the wrap; do not no-op into 4.5.
-- Stage 3 wrap: `sourceRunDir` = live `runDir`. Compute snapshot SHA; never use the BCIN default SHA on a live key. Merge bind files into the existing run. Do not replace `task.json` / `run.json`. Do not `refreshReport` with `V5_PIPELINE`. Do not call live `verify` / `compare`. After last `complete`, alias draft to `drafts/qa_plan_phase4b_r1.md` and stamp `latest_draft_path` / `latest_draft_phase: 'phase4b'`. Do not leave the only copy at root `qa_plan_final.md`.
+- v5 wrap is live: `sourceRunDir` = live `runDir`. Compute snapshot SHA; never use the BCIN default SHA on a live key. Merge bind files into the existing run. Do not replace `task.json` / `run.json`. Do not `refreshReport` with `V5_PIPELINE`. Do not call live `verify` / `compare`. After last `complete`, alias draft to `drafts/qa_plan_phase4b_r1.md` and stamp `latest_draft_path` / `latest_draft_phase: 'phase4b'`. Do not leave the only copy at root `qa_plan_final.md`.
 - Requested-only (ticket 10): jira + github always; confluence only if design was ingested; figma only if `--figma-url` / `--figma-frames-dir`; wiki miss allowed; xf **not** required at prepare. Fail closed on missing required family. No Lock witness. No auto-`comprehensive`.
 - Omitted recorded-harness args must still require six families and the BCIN default tree.
+- `nextV5Action.mjs` must fail the run on CLI error. Empty `V5_NEXT` skips review/refactor (correct only when next is `complete`).
+- Stage 4: generator-aware 5b previous draft is the Phase 4.5 draft; skip `assertPhase5FoundationReady` / 5a-named prompt inputs on `simplified`. Do **not** mint a fake 5a draft, fake foundation cert, or fake `coverage_ledger`. `prepareExecutionContract` returns null when `task.generator === 'simplified'`. Do not emit a stub sidecar.
 - Durable output lives on the primary checkout `output/` tree.
 - Pre-push runs four core suites (~1 min). Spawn tests that import `BASH_TIMEOUT_MS` need a 70s `it` budget.
 - Origin fetch tracks only `main`. Push works; `gh pr create` needs `--head`. Do not `git config` a broader fetch.
@@ -91,5 +102,5 @@ Implementation plan: [2026-08-18-qpo-v5-product-replace](../superpowers/plans/20
 ## Next command to run
 
 ```
-git switch -c wayfinder/qpo-v5-product-replace-s3
+git switch -c wayfinder/qpo-v5-product-replace-s4
 ```
