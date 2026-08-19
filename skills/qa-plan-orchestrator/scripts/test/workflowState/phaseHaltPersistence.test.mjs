@@ -43,6 +43,29 @@ describe('persistPhaseHalt', () => {
     expect(readFileSync(join(runDir, 'trace.jsonl'), 'utf8')).toMatch(/phase_halt.*failed/)
   })
 
+  it('records an operator-ask halt as halted and appends an asked decision-chain event', async () => {
+    const { runDir, state } = fixture()
+    const error = new Error(`HALT_ROUTING_UNCONFIRMED
+PHASE: phase2_5
+REASON: this feature has no complete decided answer.
+NEXT_ACTION: re-run with --feature-type "<declaration>", then --resume.`)
+    const result = await persistPhaseHalt({
+      featureId: 'BCVE-8232', runDir, phaseId: 'phase2_5', state, error,
+    })
+    expect(result.persisted).toBe(true)
+    const haltLine = readFileSync(join(runDir, 'trace.jsonl'), 'utf8')
+      .split('\n').find((line) => line.includes('"name":"phase_halt"') || line.includes('phase_halt'))
+    expect(haltLine).toMatch(/"status":"halted"/)
+    expect(haltLine).not.toMatch(/"status":"failed"/)
+    expect(JSON.parse(readFileSync(state.runPath, 'utf8')).decision_chain).toEqual([
+      expect.objectContaining({
+        event: 'asked',
+        phase_id: 'phase2_5',
+        reason: expect.stringContaining('HALT_ROUTING_UNCONFIRMED'),
+      }),
+    ])
+  })
+
   it('never persists an OrchestratorSpawnSignal as a halt', async () => {
     const { runDir, state } = fixture()
     const result = await persistPhaseHalt({

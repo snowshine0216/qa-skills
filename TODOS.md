@@ -75,3 +75,11 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [x] **Make dashboard artifact reads descriptor-confined.** Open artifacts with no-follow semantics and verify the opened descriptor remains below the resolved run root, so a concurrent local path swap cannot escape confinement between validation and read.
 - [x] **Parse legacy migration verdicts only from explicit disposition sections.** Replace document-wide `- accept` / `- return phase5a` matching with the shared disposition parser.
 - [x] **Preserve migration integrity errors during trace-attempt resolution.** Do not let `resolveTraceAttempt()` convert a typed legacy migration failure into attempt `1`.
+
+## Followups — run dashboard I/O and halt (v0.17.1.17)
+
+- [ ] **Copy “prior” is not strictly earlier.** Dashboard copy exclusion treats any non-staging `out` as prior, so a later same-basename same-sha file can hide an earlier phase’s original from Outputs.
+- [ ] **Attempt step line omits `halted`.** View-model `STEP_KEYS` includes `halted`; `attempt-detail.mjs` still prints only ok / failed / skipped.
+- [ ] **Unreadable `trace.jsonl` still attributes wiki clones as `out`.** Capture WARNs on non-ENOENT reads but copy exclusion is off for that close.
+- [ ] **`includes('/sources/')` matches any checkout named `sources`.** Staging detection should be path-prefix from the run root, not a substring.
+- [ ] **`HALT_COLLAPSE_UNCONFIRMED` can append `asked` after an `answered` stamp.** Phase 2.5 stamps routing then may halt on collapse; the chain should stay asked-then-answered.

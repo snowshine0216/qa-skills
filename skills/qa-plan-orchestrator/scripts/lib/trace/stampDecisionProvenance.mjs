@@ -28,10 +28,20 @@ const orNull = (value) => {
  */
 export function stampDecisionProvenance(run, decision) {
   if (!run || !decision) return run
+  const answered = {
+    event: 'answered',
+    feature_type: orNull(decision.feature_type),
+    capability_applicability: orNull(decision.capability_applicability),
+    legacy_reference: orNull(decision.legacy_reference),
+    source: orNull(decision.source),
+    ...(decision.timestamp ? { ts: decision.timestamp } : {}),
+  }
+  const chain = Array.isArray(run.decision_chain) ? run.decision_chain : []
   return Object.assign(run, {
     feature_type: orNull(decision.feature_type),
     legacy_reference: orNull(decision.legacy_reference),
     capability_applicability: orNull(decision.capability_applicability),
     routing_source: orNull(decision.source),
+    decision_chain: [...chain, answered],
   })
 }
