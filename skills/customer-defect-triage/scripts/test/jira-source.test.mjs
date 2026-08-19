@@ -5,9 +5,11 @@ import {
   buildStaleScopeJql,
   fetchCompleteIssues,
   fetchStaleIssues,
+  JIRA_HYDRATE_CONCURRENCY,
   resolveRequiredFields,
 } from '../lib/jira-source.mjs'
 import { getAllIssueChangelog, getAllIssueComments, searchJqlPages } from '../../../../lib/jira/client.mjs'
+import { JIRA_HYDRATE_DEFAULT_RETRY_AFTER_MS, JIRA_HYDRATE_MAX_RETRY_AFTER_MS } from '../lib/jiraSource/retry.mjs'
 import { LIVE_SOURCE_PROJECTS } from '../lib/source-scope.mjs'
 
 const SOURCE = {
@@ -216,7 +218,9 @@ describe('fetchCompleteIssues', () => {
     expect(getChangelog).toHaveBeenCalledTimes(4)
     expect(search).toHaveBeenCalledTimes(2)
     expect(search.mock.calls[1][1].jql).not.toContain('statusCategory')
-    expect(result.queryEvidence).toEqual({ openPages: 1, changedPages: 2, distinctKeys: 4 })
+    expect(result.queryEvidence).toEqual({
+      openPages: 1, changedPages: 2, distinctKeys: 4, asOf: expect.any(String),
+    })
   })
 
   it('hydrates extra JQL hits and additional keys without changing the default two-search path', async () => {
@@ -259,6 +263,312 @@ describe('fetchCompleteIssues', () => {
     expect(search).toHaveBeenCalledTimes(2)
     expect(baseline.issues.map(({ issue }) => issue.key).toSorted()).toEqual(['BCDA-1', 'BCDA-2'])
   })
+
+  it('hydrates distinct keys without exceeding the sliding-window concurrency cap', async () => {
+    const keys = ['BCDA-1', 'BCDA-2', 'BCDA-3', 'BCDA-4', 'BCDA-5', 'BCDA-6']
+    let inFlight = 0
+    let peakInFlight = 0
+    const hold = []
+    const getIssue = vi.fn((_config, key) => new Promise((resolve) => {
+      inFlight += 1
+      peakInFlight = Math.max(peakInFlight, inFlight)
+      hold.push(() => {
+        inFlight -= 1
+        resolve({ key, fields: { updated: '2026-08-03T01:00:00.000Z' } })
+      })
+    }))
+    const pending = fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: keys.map((key) => ({ key })), pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })
+
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(JIRA_HYDRATE_CONCURRENCY).toBe(4)
+    expect(hold).toHaveLength(JIRA_HYDRATE_CONCURRENCY)
+    expect(peakInFlight).toBe(JIRA_HYDRATE_CONCURRENCY)
+
+    hold.slice(0, JIRA_HYDRATE_CONCURRENCY).forEach((release) => release())
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(hold).toHaveLength(keys.length)
+    expect(peakInFlight).toBe(JIRA_HYDRATE_CONCURRENCY)
+
+    hold.slice(JIRA_HYDRATE_CONCURRENCY).forEach((release) => release())
+    const result = await pending
+    expect(peakInFlight).toBe(JIRA_HYDRATE_CONCURRENCY)
+    expect(result.issues).toHaveLength(keys.length)
+    expect(getIssue).toHaveBeenCalledTimes(keys.length)
+  })
+
+  it('retries a hydrate-issue HTTP 429 honoring Retry-After seconds', async () => {
+    const sleep = vi.fn(async () => {})
+    const rateLimited = Object.assign(new Error('Too Many Requests'), {
+      type: 'JIRA_API_ERROR',
+      status: 429,
+      retryAfter: '2',
+    })
+    const getIssue = vi.fn()
+      .mockRejectedValueOnce(rateLimited)
+      .mockResolvedValueOnce({ key: 'BCDA-1', fields: { updated: '2026-08-03T01:00:00.000Z' } })
+
+    const result = await fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+      sleep,
+    })
+
+    expect(getIssue).toHaveBeenCalledTimes(2)
+    expect(sleep).toHaveBeenCalledWith(2000)
+    expect(result.issues[0].issue.key).toBe('BCDA-1')
+  })
+
+  it('retries a hydrate-issue HTTP 429 with the default delay when Retry-After is missing', async () => {
+    const sleep = vi.fn(async () => {})
+    const rateLimited = Object.assign(new Error('Too Many Requests'), {
+      type: 'JIRA_API_ERROR',
+      status: 429,
+    })
+    const getIssue = vi.fn()
+      .mockRejectedValueOnce(rateLimited)
+      .mockResolvedValueOnce({ key: 'BCDA-1', fields: { updated: '2026-08-03T01:00:00.000Z' } })
+
+    await fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+      sleep,
+    })
+
+    expect(getIssue).toHaveBeenCalledTimes(2)
+    expect(JIRA_HYDRATE_DEFAULT_RETRY_AFTER_MS).toBe(1000)
+    expect(sleep).toHaveBeenCalledWith(JIRA_HYDRATE_DEFAULT_RETRY_AFTER_MS)
+  })
+
+  it('caps a hydrate-issue HTTP 429 Retry-After delay at the named maximum', async () => {
+    const sleep = vi.fn(async () => {})
+    const rateLimited = Object.assign(new Error('Too Many Requests'), {
+      type: 'JIRA_API_ERROR',
+      status: 429,
+      retryAfter: '999999',
+    })
+    const getIssue = vi.fn()
+      .mockRejectedValueOnce(rateLimited)
+      .mockResolvedValueOnce({ key: 'BCDA-1', fields: { updated: '2026-08-03T01:00:00.000Z' } })
+
+    await fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+      sleep,
+    })
+
+    expect(getIssue).toHaveBeenCalledTimes(2)
+    expect(JIRA_HYDRATE_MAX_RETRY_AFTER_MS).toBe(60_000)
+    expect(sleep).toHaveBeenCalledWith(JIRA_HYDRATE_MAX_RETRY_AFTER_MS)
+  })
+
+  it('stops retrying a hydrate-issue HTTP 429 after three attempts', async () => {
+    const sleep = vi.fn(async () => {})
+    const rateLimited = Object.assign(new Error('Too Many Requests'), {
+      type: 'JIRA_API_ERROR',
+      status: 429,
+      retryAfter: '1',
+    })
+    const getIssue = vi.fn(async () => {
+      throw rateLimited
+    })
+
+    await expect(fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+      sleep,
+    })).rejects.toMatchObject({ type: 'JIRA_API_ERROR', status: 429 })
+
+    expect(getIssue).toHaveBeenCalledTimes(3)
+    expect(sleep).toHaveBeenCalledTimes(2)
+    expect(sleep).toHaveBeenNthCalledWith(1, 1000)
+    expect(sleep).toHaveBeenNthCalledWith(2, 1000)
+  })
+
+  it('does not retry a permanent hydrate-issue 4xx other than 429', async () => {
+    const sleep = vi.fn(async () => {})
+    const notFound = Object.assign(new Error('Not Found'), {
+      type: 'JIRA_API_ERROR',
+      status: 404,
+    })
+    const getIssue = vi.fn(async () => {
+      throw notFound
+    })
+
+    await expect(fetchCompleteIssues({}, SOURCE, { since: '2026-08-03T00:00:00.000Z' }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+      sleep,
+    })).rejects.toMatchObject({ type: 'JIRA_API_ERROR', status: 404 })
+
+    expect(getIssue).toHaveBeenCalledTimes(1)
+    expect(sleep).not.toHaveBeenCalled()
+  })
+
+  it('records the declared asOf on queryEvidence and hydrates a revision at that cutoff', async () => {
+    const asOf = '2026-08-03T12:00:00.000Z'
+    const result = await fetchCompleteIssues({}, SOURCE, {
+      since: '2026-08-03T00:00:00.000Z',
+      asOf,
+    }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue: vi.fn(async () => ({ key: 'BCDA-1', fields: { updated: asOf } })),
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })
+
+    expect(result.queryEvidence.asOf).toBe(asOf)
+    expect(result.issues[0].issue.key).toBe('BCDA-1')
+    expect(result.issues[0].issue.fields.updated).toBe(asOf)
+  })
+
+  it('rejects a hydrated revision strictly after asOf', async () => {
+    const asOf = '2026-08-03T12:00:00.000Z'
+    await expect(fetchCompleteIssues({}, SOURCE, {
+      since: '2026-08-03T00:00:00.000Z',
+      asOf,
+    }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue: vi.fn(async () => ({
+        key: 'BCDA-1',
+        fields: { updated: '2026-08-03T12:00:00.001Z' },
+      })),
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })).rejects.toThrow(/BCDA-1.*as-of snapshot/)
+  })
+
+  it('rejects a missing or invalid updated timestamp', async () => {
+    const asOf = '2026-08-03T12:00:00.000Z'
+    const deps = {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    }
+    await expect(fetchCompleteIssues({}, SOURCE, {
+      since: '2026-08-03T00:00:00.000Z',
+      asOf,
+    }, {
+      ...deps,
+      getIssue: vi.fn(async () => ({ key: 'BCDA-1', fields: {} })),
+    })).rejects.toThrow(/BCDA-1/)
+    await expect(fetchCompleteIssues({}, SOURCE, {
+      since: '2026-08-03T00:00:00.000Z',
+      asOf,
+    }, {
+      ...deps,
+      searchJqlPages: vi.fn()
+        .mockResolvedValueOnce({ issues: [{ key: 'BCDA-1' }], pageCount: 1 })
+        .mockResolvedValueOnce({ issues: [], pageCount: 1 }),
+      getIssue: vi.fn(async () => ({ key: 'BCDA-1', fields: { updated: 'not-a-timestamp' } })),
+    })).rejects.toThrow(/BCDA-1/)
+  })
+
+  it('rejects an invalid options.asOf before searching', async () => {
+    const searchJqlPages = vi.fn()
+    await expect(fetchCompleteIssues({}, SOURCE, {
+      since: '2026-08-03T00:00:00.000Z',
+      asOf: 'not-a-timestamp',
+    }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages,
+      getIssue: vi.fn(),
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })).rejects.toThrow(/as-of snapshot/)
+    expect(searchJqlPages).not.toHaveBeenCalled()
+  })
 })
 
 describe('fetchStaleIssues', () => {
@@ -282,5 +592,77 @@ describe('fetchStaleIssues', () => {
     expect(search.mock.calls[0][1].jql).toBe(buildStaleScopeJql(SOURCE, { days: 14 }))
     expect(result.issues.map(({ issue }) => issue.key)).toEqual(['BCIN-9182', 'BCVE-9312'])
     expect(getIssue.mock.calls.map((call) => call[1]).sort()).toEqual(['BCIN-9182', 'BCVE-9312'])
+  })
+
+  it('hydrates stale keys without exceeding the sliding-window concurrency cap', async () => {
+    const keys = ['BCDA-1', 'BCDA-2', 'BCDA-3', 'BCDA-4', 'BCDA-5', 'BCDA-6']
+    let inFlight = 0
+    let peakInFlight = 0
+    const hold = []
+    const getIssue = vi.fn((_config, key) => new Promise((resolve) => {
+      inFlight += 1
+      peakInFlight = Math.max(peakInFlight, inFlight)
+      hold.push(() => {
+        inFlight -= 1
+        resolve({ key, fields: { updated: '2026-07-20T00:00:00.000Z' } })
+      })
+    }))
+    const pending = fetchStaleIssues({}, SOURCE, { days: 14 }, {
+      getJiraFields: vi.fn(async () => [
+        { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+        { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+        { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+        { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+      ]),
+      searchJqlPages: vi.fn().mockResolvedValue({ issues: keys.map((key) => ({ key })), pageCount: 1 }),
+      getIssue,
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })
+
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(hold).toHaveLength(JIRA_HYDRATE_CONCURRENCY)
+    expect(peakInFlight).toBe(JIRA_HYDRATE_CONCURRENCY)
+
+    hold.slice(0, JIRA_HYDRATE_CONCURRENCY).forEach((release) => release())
+    for (let i = 0; i < 20; i += 1) await Promise.resolve()
+    expect(hold).toHaveLength(keys.length)
+    expect(peakInFlight).toBe(JIRA_HYDRATE_CONCURRENCY)
+
+    hold.slice(JIRA_HYDRATE_CONCURRENCY).forEach((release) => release())
+    const result = await pending
+    expect(peakInFlight).toBe(JIRA_HYDRATE_CONCURRENCY)
+    expect(result.issues).toHaveLength(keys.length)
+    expect(getIssue).toHaveBeenCalledTimes(keys.length)
+  })
+
+  it('records options.asOf on queryEvidence and rejects a revision after it', async () => {
+    const asOf = '2026-08-03T12:00:00.000Z'
+    const catalog = [
+      { id: 'customers', name: SOURCE.requiredFields.affectedCustomers.catalogName },
+      { id: 'latest', name: SOURCE.requiredFields.latestStatus.catalogName },
+      { id: 'release', name: SOURCE.requiredFields.release.catalogName },
+      { id: 'escalation', name: SOURCE.requiredFields.executiveEscalation.catalogName },
+    ]
+    const recorded = await fetchStaleIssues({}, SOURCE, { days: 14, asOf }, {
+      getJiraFields: vi.fn(async () => catalog),
+      searchJqlPages: vi.fn().mockResolvedValue({ issues: [{ key: 'BCIN-9182' }], pageCount: 1 }),
+      getIssue: vi.fn(async () => ({ key: 'BCIN-9182', fields: { updated: asOf } })),
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })
+    expect(recorded.queryEvidence.asOf).toBe(asOf)
+    expect(recorded.issues[0].issue.key).toBe('BCIN-9182')
+
+    await expect(fetchStaleIssues({}, SOURCE, { days: 14, asOf }, {
+      getJiraFields: vi.fn(async () => catalog),
+      searchJqlPages: vi.fn().mockResolvedValue({ issues: [{ key: 'BCIN-9182' }], pageCount: 1 }),
+      getIssue: vi.fn(async () => ({
+        key: 'BCIN-9182',
+        fields: { updated: '2026-08-03T12:00:00.001Z' },
+      })),
+      getAllIssueComments: vi.fn(async () => []),
+      getAllIssueChangelog: vi.fn(async () => []),
+    })).rejects.toThrow(/BCIN-9182.*as-of snapshot/)
   })
 })

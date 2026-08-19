@@ -10,27 +10,27 @@ Jira wiki `!file|thumbnail!` only renders **after** the file is an attachment on
 bash skills/customer-defect-analysis/scripts/run.sh publish \
   --issue BCFR-5960 \
   --findings output/customer-defect-analysis/BCFR-5960/analysis/root-cause.md \
-  --file output/customer-defect-analysis/BCFR-5960/customer-env/repro.png \
-  --file output/customer-defect-analysis/BCFR-5960/inhouse/check.png \
+  --file output/customer-defect-analysis/BCFR-5960/customer-env/shot.png \
+  --file output/customer-defect-analysis/BCFR-5960/inhouse/shot.png \
   --dry-run
 
 # Post
 bash skills/customer-defect-analysis/scripts/run.sh publish \
   --issue BCFR-5960 \
   --findings output/customer-defect-analysis/BCFR-5960/analysis/root-cause.md \
-  --file output/customer-defect-analysis/BCFR-5960/customer-env/repro.png \
-  --file output/customer-defect-analysis/BCFR-5960/inhouse/check.png
+  --file output/customer-defect-analysis/BCFR-5960/customer-env/shot.png \
+  --file output/customer-defect-analysis/BCFR-5960/inhouse/shot.png
 ```
 
 `--dry-run` prints the attachments URL, the comment URL, and the wiki body. Use it first if you are unsure.
 
 ## Paths
 
-`--file` values must be **relative** (no `..`, not absolute) and are preflighted to exist before any Jira POST, including `--dry-run`. Names containing `;`, `|`, `!`, or a newline are rejected. If the comment POST fails after attachments landed, the script warns that those files are already on the ticket (no rollback) and exits non-zero. Run from the repo root so `output/…/shot.png` is legal. Wiki lines use the basename:
+`--file` may be absolute (the workspace path `init` prints) or relative. Paths containing `..` are rejected. Names containing `;`, `|`, `!`, or a newline are rejected. Files are preflighted to exist before any Jira POST, including `--dry-run`. Absolute paths do not require `cd` to the repo root. If the comment POST fails after attachments landed, the script warns that those files are already on the ticket (no rollback) and exits non-zero. Wiki thumbnails use the basename when every `--file` name is unique. When two or more share a basename, the uploaded name and thumbnail become `<parent-dir>-<basename>`:
 
 ```
-!repro.png|thumbnail!
-!check.png|thumbnail!
+!customer-env-shot.png|thumbnail!
+!inhouse-shot.png|thumbnail!
 ```
 
 ## Credentials

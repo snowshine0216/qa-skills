@@ -9,7 +9,7 @@ import { PHASE_TO_GATE } from './phasePipeline.mjs'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 import { resolveNextReviewRound } from '../reviewLoop/reviewRoundPaths.mjs'
 import { isLegacyReviewSelfLoop, isReviewPhase } from '../reviewLoop/reviewTransition.mjs'
-import { migrateLegacyReviewBackedgeFromRunDir } from '../reviewLoop/legacyBackedgeMigration.mjs'
+import { LegacyBackedgeMigrationError, migrateLegacyReviewBackedgeFromRunDir } from '../reviewLoop/legacyBackedgeMigration.mjs'
 
 // Item 003 fix round 3 (finding 1): phase4c is round-tracked — omitting it pinned the
 // cost-tracker attempt number for phase4c at 1 across every round.
@@ -84,7 +84,8 @@ export async function decidePhaseLifecycleFromRunDir({ runDir, phaseId }) {
 }
 
 /**
- * The attempt a trace record must carry, and never throws.
+ * The attempt a trace record must carry. Typed legacy-migration integrity
+ * failures propagate; other read failures fall back to 1.
  *
  * dispatchPhase is handed no round. run.sh resolves one through this module and
  * writes the cost-tracker OPEN hook BEFORE invoking node, so by the time a phase
@@ -98,7 +99,8 @@ export async function resolveTraceAttempt(runDir, phaseId) {
     const { attempt } = await decidePhaseLifecycleFromRunDir({ runDir, phaseId })
     const value = Number(attempt)
     return Number.isFinite(value) && value > 0 ? value : 1
-  } catch {
+  } catch (error) {
+    if (error instanceof LegacyBackedgeMigrationError) throw error
     return 1
   }
 }

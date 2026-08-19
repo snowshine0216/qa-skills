@@ -113,14 +113,14 @@ export async function buildSinglePhaseReviewAgent(phaseId, featureId, runDir, ta
   if (phaseId !== 'phase5a' && phaseId !== 'phase5b') {
     throw new Error(`buildSinglePhaseReviewAgent only supports phase5a and phase5b, got: ${phaseId}`)
   }
-  const { paths, roundPaths, phase5aArtifacts } = await resolveReviewRoundContext(phaseId, featureId, runDir, task, options)
+  const { paths, roundPaths, phase5aArtifacts, draftMarkdown } = await resolveReviewRoundContext(phaseId, featureId, runDir, task, options)
   const refBlock = getPhaseReferenceInstructions(phaseId, SKILL_ROOT)
   const checklistPath = join(SKILL_ROOT, 'references', 'subagent-quick-checklist.md')
   const phase5aReviewSeed = options.phase5aReviewSeed === true || isPhase5aReviewSeedEnabled(task)
   const frozenSupplementalBlock = await buildFrozenSupplementalResearchBlock(phaseId, runDir)
   const description = phaseId === 'phase5a'
     ? await buildPhase5aReviewDescription(featureId, runDir, paths, roundPaths, { phase5aReviewSeed })
-    : buildPhase5bReviewDescription(featureId, paths, phase5aArtifacts, roundPaths, Boolean(frozenSupplementalBlock))
+    : buildPhase5bReviewDescription(featureId, paths, phase5aArtifacts, roundPaths, Boolean(frozenSupplementalBlock), draftMarkdown)
   const supplementalRule = frozenSupplementalBlock
     ? 'Do not invoke a live supplemental-research skill.'
     : 'Use only the shared skills `confluence`, `jira-cli`, and `tavily-search` for any bounded supplemental research.'

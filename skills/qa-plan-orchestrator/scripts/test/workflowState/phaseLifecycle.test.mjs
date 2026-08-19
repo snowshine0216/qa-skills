@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { decidePhaseLifecycle, resolveLifecycleAttempt } from '../../lib/workflowState/phaseLifecycle.mjs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { LegacyBackedgeMigrationError } from '../../lib/reviewLoop/legacyBackedgeMigration.mjs'
+import { decidePhaseLifecycle, resolveLifecycleAttempt, resolveTraceAttempt } from '../../lib/workflowState/phaseLifecycle.mjs'
 
 describe('phase lifecycle preflight', () => {
   it('skips a phase already past its gate with no rerun request', () => {
@@ -88,5 +92,22 @@ describe('phase lifecycle preflight', () => {
 
   it('uses attempt 1 for non-round phases', () => {
     expect(resolveLifecycleAttempt({ phaseId: 'phase3', task: { phase3_round: 9 }, openAttempt: null })).toBe(1)
+  })
+})
+
+describe('resolveTraceAttempt', () => {
+  it('does not convert a typed legacy migration failure into attempt 1', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'trace-attempt-legacy-integrity-'))
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      current_phase: 'phase_5b_checkpoint_refactor',
+      return_to_phase: 'phase5a',
+      phase5a_round: 5,
+      phase5b_round: 1,
+    }))
+    try {
+      await expect(resolveTraceAttempt(runDir, 'phase5a')).rejects.toBeInstanceOf(LegacyBackedgeMigrationError)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })

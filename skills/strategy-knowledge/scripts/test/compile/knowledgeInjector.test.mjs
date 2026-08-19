@@ -218,4 +218,44 @@ describe('injectKnowledge — skip gate', () => {
       rmSync(s.root, { recursive: true, force: true })
     }
   })
+
+  it('skips on a later run when staging rawDir is new but knowledgeDir still holds the stamp', async () => {
+    const s = scaffold('inject-skip-durable-stamp-', {
+      catalogEntries: [articleEntry({ type: 'operational' })],
+    })
+    const llmOutputFile = join(s.root, 'llm.md')
+    writeFileSync(llmOutputFile, [
+      '---',
+      'title: Lessons',
+      'type: operational',
+      'tags: [library]',
+      'status: draft',
+      'source: qa-browser-test/BCIN-2681',
+      '---',
+      '',
+      '## Key facts',
+      '',
+      '- the grid keeps its sort across a reopen',
+    ].join('\n'))
+    const staging1 = join(s.root, 'run-1', '.staging', 'wiki')
+    const staging2 = join(s.root, 'run-2', '.staging', 'wiki')
+    try {
+      const compiled = await injectKnowledge('qa-browser-test', 'BCIN-2681', undefined, {
+        outputDir: s.outputDir, knowledgeDir: s.knowledgeDir, rawDir: staging1, llmOutputFile,
+      })
+      expect(compiled.compiled).toBe(true)
+      expect(compiled.error).toBeUndefined()
+
+      const result = await injectKnowledge('qa-browser-test', 'BCIN-2681', undefined, {
+        outputDir: s.outputDir, knowledgeDir: s.knowledgeDir, rawDir: staging2,
+      })
+      expect(result.skipped).toBe(true)
+      expect(result.pending).toBeUndefined()
+      expect(result.compiled).toBe(false)
+      expect(result.reason).toMatch(/^article_already_current:/)
+      expect(result.reason).not.toMatch(/^no_stamp:/)
+    } finally {
+      rmSync(s.root, { recursive: true, force: true })
+    }
+  })
 })

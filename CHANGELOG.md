@@ -1,3 +1,10 @@
+## [0.17.1.15] - 2026-08-19
+
+### Fixed
+
+- **Required TODOS stages 1–7.** Hour refresh fails loud on a missing projection or pinned Node; Assign replays load after Commenting; CDA publish accepts init’s absolute `--file`, keeps Jira error bodies, and disambiguates colliding attachment basenames; `simplified` enters the v5 arm and leftover `FQPO_GENERATOR_CLI` cannot one-shot-stamp; managed-clone `REPO_ROOT=` loads node first; wiki resume compiles `wiki_generation` and Phase 7 cost closes on `runPhase.mjs` recovery; CDT hydrate is bounded with 429 retry, left-scope prune, and serialized rebuild; dashboard artifact reads stay descriptor-confined, legacy migration verdicts parse only from disposition sections, and typed migration failures are not attempt `1`.
+- **KeepAlive wrapper keeps Stage 1 loud-fail.** Merging `main` (#754) into the required-fixes branch preserves `last-projection.path` / kickstart while missing Node still exits 1 without sourcing `nodeRuntime.sh`, and a missing projection still logs to `.log` and stderr.
+
 ## [0.17.1.14] - 2026-08-19
 
 ### Fixed

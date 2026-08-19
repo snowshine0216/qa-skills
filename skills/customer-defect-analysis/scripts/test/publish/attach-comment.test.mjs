@@ -40,8 +40,12 @@ describe('assertSafeFilenames', () => {
     expect(() => assertSafeFilenames(['foo/../bar.png'])).toThrow()
   })
 
-  it('throws when a path is absolute', () => {
-    expect(() => assertSafeFilenames(['/tmp/shot1.png'])).toThrow()
+  it('accepts an otherwise-safe absolute path', () => {
+    expect(() => assertSafeFilenames(['/tmp/shot1.png'])).not.toThrow()
+  })
+
+  it('throws when an absolute path contains ..', () => {
+    expect(() => assertSafeFilenames(['/tmp/../secret.png'])).toThrow(/Unsafe filename/)
   })
 
   it('throws on curl -F filename spoof', () => {

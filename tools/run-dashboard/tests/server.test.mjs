@@ -729,6 +729,31 @@ describe('GET /api/artifact', () => {
     }
   })
 
+  it('does not serve outside bytes after a confined artifact is swapped to an outside symlink', async () => {
+    const file = join(mainRoot, 'output', SKILL, FEATURE, 'runs', RUN_ID, 'context', 'swap.md')
+    writeFileSync(file, 'in-run-bytes')
+    try {
+      const first = await get(query('context/swap.md'))
+      expect(first.status).toBe(200)
+      expect(first.text).toBe('in-run-bytes')
+      rmSync(file)
+      symlinkSync('/etc/hosts', file)
+      const second = await get(query('context/swap.md'))
+      expect(second.status).toBe(403)
+      expect(second.json().error).toBe('OUTSIDE_RUN_DIR')
+    } finally {
+      rmSync(file, { force: true })
+    }
+  })
+
+  it('reads served artifact bytes from a confined descriptor, not a post-check path', () => {
+    const source = readFileSync(join(TOOL_ROOT, 'server.mjs'), 'utf8')
+    expect(source).toMatch(/readConfinedArtifact/)
+    const start = source.indexOf('function routeArtifact')
+    const end = source.indexOf('MAX_ANNOTATION_BYTES')
+    expect(source.slice(start, end)).not.toMatch(/readFileSync\(/)
+  })
+
   it('refuses an artifact over the viewer cap with 413 and names the size', async () => {
     // trace.jsonl on a long run is unbounded, and the page puts an artifact into
     // ONE text node. Refusing beats serving bytes that kill the tab.

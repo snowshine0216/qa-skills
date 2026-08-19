@@ -91,17 +91,27 @@ export function migrateLegacyWikiGeneration(run, runDir) {
   })
 }
 
+function isStickyCompiledWiki(prior, patch) {
+  return prior.status === 'compiled' && patch.force !== true
+}
+
+function stampWikiTransitionTimes(next, now) {
+  const stamped = { ...next }
+  if (stamped.status === 'pending') {
+    stamped.started_at = stamped.started_at ?? now
+    stamped.pending_at = now ?? stamped.pending_at
+  }
+  if (isTerminalWikiStatus(stamped.status)) {
+    stamped.completed_at = now ?? stamped.completed_at
+  }
+  return stamped
+}
+
 export function applyWikiTransition(current, patch) {
   const prior = { ...defaultWikiGeneration(), ...current }
-  if (isTerminalWikiStatus(prior.status)) return prior
-  const now = patch.now ?? null
+  if (isStickyCompiledWiki(prior, patch)) return prior
   const next = applyWikiPatch(prior, patch)
-  if (next.status === 'pending') {
-    next.started_at = next.started_at ?? now
-    next.pending_at = now ?? next.pending_at
-  }
-  if (isTerminalWikiStatus(next.status)) next.completed_at = now ?? next.completed_at
-  return next
+  return stampWikiTransitionTimes(next, patch.now ?? null)
 }
 
 function applyWikiPatch(prior, patch) {
@@ -114,7 +124,12 @@ function applyWikiPatch(prior, patch) {
   for (const key of keys) {
     if (patch[key] !== undefined) next[key] = patch[key]
   }
-  return next
+  if (next.status !== 'pending' && next.status !== 'not_started') return next
+  return {
+    ...next,
+    error: patch.error !== undefined ? next.error : null,
+    reason: patch.reason !== undefined ? next.reason : null,
+  }
 }
 
 export function assignWikiGeneration(run, patch) {

@@ -162,6 +162,11 @@ async function runPhase1Post(featureKey, runDir) {
     return 2;
   }
 
+  if (task.phase1_step === 'feature_context_done') {
+    console.log('PHASE1_ALREADY_DONE');
+    return 0;
+  }
+
   if (task.phase1_step !== 'feature_context_spawned') {
     console.error(`BLOCKED: Expected phase1_step 'feature_context_spawned', got '${task.phase1_step}'.`);
     return 2;

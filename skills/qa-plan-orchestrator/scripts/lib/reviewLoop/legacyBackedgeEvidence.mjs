@@ -1,3 +1,8 @@
+import { extractDisposition } from '../postValidate/reviewDispositionParsing.mjs'
+
+const PHASE5A_DISPOSITION_HEADINGS = ['## Verdict After Refactor', '## Final Disposition']
+const PHASE5B_DISPOSITION_HEADINGS = ['## Final Disposition']
+
 export function legacyShapeKind(task) {
   const commonShape = task?.return_to_phase === 'phase5a' && Number(task?.phase5a_round) === 5
   if (!commonShape) return null
@@ -51,8 +56,9 @@ export function legacyEvidence({ phase5aDraft, phase5aDelta, phase5bAudit, phase
       validDispatchReceipt(phase5bDispatchReceipt, phase5bReviewOutput) && validPostBackedgeTrace(trace))
   const phase5aDisposition = shapeKind === 'post_backedge' ? 'return phase5a' : 'accept'
   return {
-    phase5aAccepted: new RegExp(`^\\s*-\\s*${phase5aDisposition}\\s*$`, 'mi').test(phase5aDelta.content),
-    phase5bCheckpoint: phase5bAudit.content.trim().length > 0 && /^\s*-\s*return phase5a\s*$/mi.test(phase5bDelta.content),
+    phase5aAccepted: extractDisposition(phase5aDelta.content, PHASE5A_DISPOSITION_HEADINGS) === phase5aDisposition,
+    phase5bCheckpoint: phase5bAudit.content.trim().length > 0 &&
+      extractDisposition(phase5bDelta.content, PHASE5B_DISPOSITION_HEADINGS) === 'return phase5a',
     lineageValid: phase5aDraft.content.trim().length > 0 && hasPostBackedgeLineage,
   }
 }

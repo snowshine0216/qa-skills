@@ -117,13 +117,13 @@ export const closeAssignChrome = (event) => {
   return Boolean(event.target.closest('[data-action="submit-assign"]'))
 }
 
-export const assignPayload = ({ dialog, row, directory, createId = createCommandId }) => {
+export const assignPayload = ({ dialog, row, directory, createId = createCommandId, commandId }) => {
   const operator = actorFromDirectory(fieldOf(dialog, 'assign-actor')?.value, directory)
   return assignBody(row, {
     selectedAccountId: fieldOf(dialog, 'assign-target')?.value ?? '',
     assignmentReason: fieldOf(dialog, 'assign-reason')?.value ?? '',
     assignmentNote: fieldOf(dialog, 'assign-note')?.value ?? '',
     operator,
-    commandId: createId(),
+    commandId: commandId ?? createId(),
   })
 }

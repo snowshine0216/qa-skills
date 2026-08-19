@@ -100,6 +100,73 @@ describe('wiki generation transitions', () => {
     expect(again).toEqual(compiled)
     expect(isTerminalWikiStatus(again.status)).toBe(true)
   })
+
+  it('allows leaving failed toward pending and clears the prior error', () => {
+    const failed = applyWikiTransition(defaultWikiGeneration(), {
+      status: 'failed',
+      error: 'compile refused: missing frontmatter',
+      reason: 'retry compile',
+      now,
+    })
+    const pending = applyWikiTransition(failed, {
+      status: 'pending',
+      ...pendingPaths,
+      now: '2026-08-13T13:00:00.000Z',
+    })
+    expect(pending.status).toBe('pending')
+    expect(pending.error).toBeNull()
+    expect(pending.reason).toBeNull()
+    expect(pending.manifest_path).toBe(pendingPaths.manifest_path)
+    expect(pending.pending_at).toBe('2026-08-13T13:00:00.000Z')
+  })
+
+  it('allows leaving skipped toward compiled', () => {
+    const skipped = applyWikiTransition(defaultWikiGeneration(), {
+      status: 'skipped',
+      reason: 'article_already_current: lessons-BCIN-1',
+      now,
+    })
+    const compiled = applyWikiTransition(skipped, {
+      status: 'compiled',
+      reason: 'compiled',
+      error: null,
+      article_snapshot_path: 'context/wiki_article_BCIN-1.md',
+      now: '2026-08-13T13:00:00.000Z',
+    })
+    expect(compiled.status).toBe('compiled')
+    expect(compiled.reason).toBe('compiled')
+    expect(compiled.completed_at).toBe('2026-08-13T13:00:00.000Z')
+  })
+
+  it('keeps compiled sticky without force', () => {
+    const compiled = applyWikiTransition(defaultWikiGeneration(), {
+      status: 'compiled',
+      article_snapshot_path: 'context/wiki_article_BCIN-1.md',
+      now,
+    })
+    expect(applyWikiTransition(compiled, {
+      status: 'failed',
+      error: 'stale',
+      now: '2026-08-13T13:00:00.000Z',
+    })).toEqual(compiled)
+  })
+
+  it('resets compiled when patch.force is true', () => {
+    const compiled = applyWikiTransition(defaultWikiGeneration(), {
+      status: 'compiled',
+      article_snapshot_path: 'context/wiki_article_BCIN-1.md',
+      now,
+    })
+    const pending = applyWikiTransition(compiled, {
+      status: 'pending',
+      force: true,
+      ...pendingPaths,
+      now: '2026-08-13T13:00:00.000Z',
+    })
+    expect(pending.status).toBe('pending')
+    expect(pending.manifest_path).toBe(pendingPaths.manifest_path)
+    expect(pending.pending_at).toBe('2026-08-13T13:00:00.000Z')
+  })
 })
 
 describe('legacy pending-field migration', () => {

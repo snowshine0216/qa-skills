@@ -7,6 +7,7 @@ import {
   assignPayload, closeAssignChrome, createCommandId, guardAssignCancel, runAssignWhileBusy,
   setAssignDialogBusy, syncAssignSubmit,
 } from '../../../static/assign-actions.mjs'
+import { submitAssignIssue } from '../../../static/assign-submit.mjs'
 import { assignDialogHtml } from '../../../static/render-assign-modal.mjs'
 
 const roster = [{ accountId: 'qe-a', displayName: 'Ada' }]
@@ -152,6 +153,23 @@ describe('assignPayload', () => {
     })
   })
 
+  it('reuses a draft commandId instead of minting another', () => {
+    const dialog = mountAssignDialog()
+    const minted = []
+    const body = assignPayload({
+      dialog,
+      row: { sourceRevision: 'rev-1', proposalDecisionFingerprint: 'fp-1', assignmentCommand: null },
+      directory: { version: 'dir-1', operators: [{ accountId: 'op-1', displayName: 'Pat' }] },
+      commandId: 'cmd-retry',
+      createId: () => {
+        minted.push(true)
+        return 'cmd-new'
+      },
+    })
+    expect(body.commandId).toBe('cmd-retry')
+    expect(minted).toEqual([])
+  })
+
   it('still builds a body when randomUUID is absent', () => {
     const dialog = mountAssignDialog()
     const body = assignPayload({
@@ -164,3 +182,74 @@ describe('assignPayload', () => {
     expect(body.commandId).toMatch(UUID_V4)
   })
 })
+
+const assignRow = {
+  issueKey: 'BCDA-1',
+  sourceRevision: 'rev-1',
+  proposalDecisionFingerprint: 'fp-1',
+  assignmentCommand: null,
+  assignmentPolicy: { allowed: true, code: null, reason: null },
+  proposal: { proposedQePOC: null },
+}
+const directory = { version: 'dir-1', operators: [{ accountId: 'op-1', displayName: 'Pat' }] }
+const operator = { accountId: 'op-1', displayName: 'Pat', operatorDirectoryVersion: 'dir-1' }
+
+const submitDeps = (dialog, assignIssue, extras = {}) => {
+  const drafts = []
+  const announced = []
+  const loads = []
+  const busyClears = []
+  return {
+    drafts,
+    announced,
+    loads,
+    busyClears,
+    args: {
+      dialog,
+      issueKey: 'BCDA-1',
+      row: assignRow,
+      draft: extras.draft ?? {},
+      operator,
+      roster,
+      directory,
+      assignIssue,
+      setDraft: (_key, patch) => { drafts.push(patch) },
+      announce: (message) => { announced.push(message) },
+      writeOperator: () => {},
+      resolveOperator: (value) => value,
+      load: async () => { loads.push(true) },
+      onBusyCleared: async () => { busyClears.push(true) },
+      rowAfterLoad: () => ({ ...assignRow, currentAssignee: { accountId: 'qe-a' } }),
+    },
+  }
+}
+
+describe('submitAssignIssue', () => {
+  it('reloads an unreadable 200 and keeps the same commandId', async () => {
+    const dialog = mountAssignDialog()
+    dialog.close = () => {}
+    const deps = submitDeps(dialog, async () => ({
+      response: { status: 200 }, body: null, parseOk: false,
+    }), { draft: { commandId: 'cmd-retry' } })
+    await submitAssignIssue(deps.args)
+    expect(deps.drafts[0].commandId).toBe('cmd-retry')
+    expect(deps.drafts.at(-1).commandId).toBe('cmd-retry')
+    expect(deps.loads).toEqual([true])
+    expect(deps.busyClears).toEqual([true])
+    expect(deps.announced.join(' ')).toMatch(/unknown/i)
+    expect(deps.announced.join(' ')).not.toMatch(/error/i)
+  })
+
+  it('treats a throw as unknown and does not mint a new commandId', async () => {
+    const dialog = mountAssignDialog()
+    dialog.close = () => {}
+    const deps = submitDeps(dialog, async () => {
+      throw new Error('dropped')
+    }, { draft: { commandId: 'cmd-retry' } })
+    await submitAssignIssue(deps.args)
+    expect(deps.drafts.every((patch) => patch.commandId === 'cmd-retry')).toBe(true)
+    expect(deps.loads).toEqual([true])
+    expect(deps.announced.join(' ')).toMatch(/unknown/i)
+  })
+})
+

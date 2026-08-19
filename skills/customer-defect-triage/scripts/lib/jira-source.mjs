@@ -5,7 +5,11 @@ import {
   getJiraFields,
   searchJqlPages,
 } from '../../../../lib/jira/client.mjs'
+import { declareAsOf } from './jiraSource/asOf.mjs'
+import { hydrateKeys } from './jiraSource/hydrate.mjs'
 import { requireAllowedSourceScope } from './source-scope.mjs'
+
+export { JIRA_HYDRATE_CONCURRENCY } from './jiraSource/constants.mjs'
 
 const quoteJql = (value) =>
   `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
@@ -82,27 +86,7 @@ const distinctKeys = (...groups) => [
   ...new Set(groups.flat().map((item) => typeof item === 'string' ? item : item?.key).filter(Boolean)),
 ]
 
-const hydrateIssue = async (jiraConfig, issueKey, deps) => {
-  const issue = await deps.getIssue(jiraConfig, issueKey)
-  const [comments, changelog] = await Promise.all([
-    deps.getAllIssueComments(jiraConfig, issueKey),
-    deps.getAllIssueChangelog(jiraConfig, issueKey),
-  ])
-  return { issue, comments, changelog }
-}
-
-const byRevisionAndKey = (left, right) => {
-  const leftRevision = left.issue?.fields?.updated ?? ''
-  const rightRevision = right.issue?.fields?.updated ?? ''
-  return leftRevision.localeCompare(rightRevision) || left.issue.key.localeCompare(right.issue.key)
-}
-
 const searchRequest = (jql) => ({ jql, fields: ['key'], maxResults: 100 })
-
-const hydrateKeys = async (jiraConfig, keys, deps) => {
-  const issues = await Promise.all(keys.map((key) => hydrateIssue(jiraConfig, key, deps)))
-  return [...issues].sort(byRevisionAndKey)
-}
 
 const sourceReads = (overrides) => ({
   getJiraFields, searchJqlPages, getIssue, getAllIssueComments, getAllIssueChangelog,
@@ -110,6 +94,7 @@ const sourceReads = (overrides) => ({
 })
 
 export async function fetchCompleteIssues(jiraConfig, sourceConfig, options, overrides = {}) {
+  const asOf = declareAsOf({ asOf: options.asOf, now: overrides.now })
   const deps = sourceReads(overrides)
   const jiraFields = await deps.getJiraFields(jiraConfig)
   const fieldIds = resolveRequiredFields(jiraFields, sourceConfig.requiredFields)
@@ -127,16 +112,18 @@ export async function fetchCompleteIssues(jiraConfig, sourceConfig, options, ove
   )
   return {
     fieldIds,
-    issues: await hydrateKeys(jiraConfig, keys, deps),
+    issues: await hydrateKeys(jiraConfig, keys, deps, { asOf }),
     queryEvidence: {
       openPages: open.pageCount,
       changedPages: changed.pageCount,
       distinctKeys: keys.length,
+      asOf,
     },
   }
 }
 
 export async function fetchStaleIssues(jiraConfig, sourceConfig, options = {}, overrides = {}) {
+  const asOf = declareAsOf({ asOf: options.asOf, now: overrides.now })
   const deps = sourceReads(overrides)
   const jiraFields = await deps.getJiraFields(jiraConfig)
   const fieldIds = resolveRequiredFields(jiraFields, sourceConfig.requiredFields)
@@ -147,7 +134,7 @@ export async function fetchStaleIssues(jiraConfig, sourceConfig, options = {}, o
   const keys = distinctKeys(stale.issues, options.additionalKeys ?? [])
   return {
     fieldIds,
-    issues: await hydrateKeys(jiraConfig, keys, deps),
-    queryEvidence: { stalePages: stale.pageCount, distinctKeys: keys.length },
+    issues: await hydrateKeys(jiraConfig, keys, deps, { asOf }),
+    queryEvidence: { stalePages: stale.pageCount, distinctKeys: keys.length, asOf },
   }
 }

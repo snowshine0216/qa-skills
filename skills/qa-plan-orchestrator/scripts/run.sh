@@ -166,6 +166,11 @@ fi
 # Clear any parent-shell value before any downstream subprocess; the validated
 # CLI branch exports its explicit value only for the snapshot subprocess.
 unset FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE
+# Short-lived CLI marker, never a supported inherited channel. A leftover
+# export from an earlier invocation in the same shell would otherwise look
+# like --generator and one-shot-stamp an unstamped in-flight key. Do not
+# unset FQPO_GENERATOR — inherited env is a supported default channel.
+unset FQPO_GENERATOR_CLI
 
 is_truthy() {
   case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
@@ -701,12 +706,8 @@ run_phase phase2_5
 # Sequence branch: read the generator STAMP only — never live env. Same shape as
 # the 4c drafting_mode gate below. Unknown/missing stamp → comprehensive (the
 # front door already refused unstamped in-flight; do not infer simplified here).
-GENERATOR="$(node -e '
-  try {
-    const task = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    process.stdout.write(task.generator === "simplified" || task.generator === "comprehensive" ? task.generator : "");
-  } catch { process.stdout.write(""); }
-' "${RUN_DIR}/task.json" 2>/dev/null || true)"
+# A failed read must fail the run; do not swallow into the comprehensive arm.
+GENERATOR="$(node "${SCRIPT_DIR}/lib/generator/printTaskGeneratorStamp.mjs" "${RUN_DIR}/task.json")"
 if [[ "${GENERATOR}" == "simplified" ]]; then
   log_info "--- Phase v5 analyze: Dynamic-template-v5 ---"
   run_phase phase_v5_analyze

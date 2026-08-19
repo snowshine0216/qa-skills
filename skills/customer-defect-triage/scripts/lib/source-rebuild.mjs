@@ -1,10 +1,12 @@
-import { createHash } from 'node:crypto'
-import { appendFile, lstat, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { appendFile, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { normalizeSourceRecordV2 } from './source-record.mjs'
 import { sanitizeV2SourceRecord } from './source-store.mjs'
 import { generationDigest, publishGeneration } from './source-publication.mjs'
 import { requireExactSourceScope } from './source-scope.mjs'
+import { withRebuildLock } from './sourceRebuild/rebuildLock.mjs'
+import { isOperationalGenerationReadError } from './sourceRebuild/operationalReadError.mjs'
 
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`
 const hash = (value) => createHash('sha256').update(value).digest('hex')
@@ -148,7 +150,10 @@ const publishedMismatchCount = async ({ outputDir, files, deps }) => {
     const manifest = JSON.parse(await deps.readFile(join(outputDir, 'manifest.json'), 'utf8'))
     if (!safeGenerationReference(manifest?.generation)) return { replayMismatchCount: 1, generation: null }
     const root = join(outputDir, manifest.generation)
-    const matches = await sameGenerationTree({ root, files, deps }).catch(() => false)
+    const matches = await sameGenerationTree({ root, files, deps }).catch((error) => {
+      if (isOperationalGenerationReadError(error)) throw error
+      return false
+    })
     return { replayMismatchCount: matches ? 0 : 1, generation: matches ? manifest.generation : null }
   } catch (error) {
     if (error?.code === 'ENOENT') return { replayMismatchCount: 0, generation: null }
@@ -157,19 +162,24 @@ const publishedMismatchCount = async ({ outputDir, files, deps }) => {
 }
 
 export async function rebuildSourceArtifacts({ fixture, outputDir, commit = null }, overrides = {}) {
-  const deps = { appendFile, lstat, mkdir, readFile, readdir, rename, writeFile, publish: publishGeneration, ...overrides }
-  requireExactSourceScope(fixture?.policy?.projects)
-  const journals = await preserveJournals({ outputDir, journals: fixture?.journals, deps })
-  const replayFixture = { ...fixture, journals }
-  const initial = buildSourceGeneration(replayFixture)
-  const replay = await publishedMismatchCount({ outputDir, files: initial.files, deps })
-  const built = buildSourceGeneration(replayFixture, replay.replayMismatchCount)
-  validateSourceGeneration(built)
-  const generation = replay.generation ?? `generations/${generationDigest(built.files)}`
-  if (!replay.generation) await deps.publish({ outputDir, generation, files: built.files })
-  const result = Object.freeze({ ...built.report, generation, commit })
-  const temporaryResult = join(outputDir, '.result.json.tmp')
-  await deps.writeFile(temporaryResult, json(result), 'utf8')
-  await deps.rename(temporaryResult, join(outputDir, 'result.json'))
-  return result
+  const deps = {
+    appendFile, lstat, mkdir, readFile, readdir, rename, rm, writeFile,
+    publish: publishGeneration, nonce: randomUUID, ...overrides,
+  }
+  return withRebuildLock({ outputDir, deps, run: async () => {
+    requireExactSourceScope(fixture?.policy?.projects)
+    const journals = await preserveJournals({ outputDir, journals: fixture?.journals, deps })
+    const replayFixture = { ...fixture, journals }
+    const initial = buildSourceGeneration(replayFixture)
+    const replay = await publishedMismatchCount({ outputDir, files: initial.files, deps })
+    const built = buildSourceGeneration(replayFixture, replay.replayMismatchCount)
+    validateSourceGeneration(built)
+    const generation = replay.generation ?? `generations/${generationDigest(built.files)}`
+    if (!replay.generation) await deps.publish({ outputDir, generation, files: built.files })
+    const result = Object.freeze({ ...built.report, generation, commit })
+    const temporaryResult = join(outputDir, `.result.${deps.nonce()}.tmp`)
+    await deps.writeFile(temporaryResult, json(result), 'utf8')
+    await deps.rename(temporaryResult, join(outputDir, 'result.json'))
+    return result
+  } })
 }

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,12 +16,17 @@ import { createVersionBundle } from '../scripts/lib/version-bundle.mjs'
 import { needsAttention } from '../scripts/lib/view/attention.mjs'
 import { mentionDisplayNames, affectedCustomersText, latestStatusText } from '../scripts/lib/view/presentation.mjs'
 import { writeTodaySummary } from '../scripts/lib/view/summaryArchive.mjs'
+import {
+  persistResolvedHour,
+  readLatestSummaryArchive,
+  refreshResultPayload,
+  resolveHourProjection,
+} from '../scripts/lib/deploy/hourProjection.mjs'
 import { adfToText } from '../../../lib/jira/adf.mjs'
 import liveRosterDoc from '../config/live-eligible-roster.json' with { type: 'json' }
 import operatorDoc from '../config/operator-directory.json' with { type: 'json' }
 
 const OUTPUT_DIR = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
-const PRIOR_PROJECTION = join(OUTPUT_DIR, 'runtime/hours/run-2026-08-15T15/projection.json')
 const WORKTREE = fileURLToPath(new URL('../../..', import.meta.url))
 
 export const attachLiveSourceProjects = (projection) => ({
@@ -190,14 +195,7 @@ const rebuildSummary = ({ runId, now, ingested, projection }) => ({
   ),
 })
 
-const priorArchive = async () => {
-  try {
-    const prior = JSON.parse(await readFile(PRIOR_PROJECTION, 'utf8'))
-    return prior.summaryArchive ?? {}
-  } catch {
-    return {}
-  }
-}
+const priorArchive = () => readLatestSummaryArchive(join(OUTPUT_DIR, 'runtime/hours'))
 
 const buildProjection = async ({ runId, now, ingested, captured }) => {
   const missing = ingested.filter((row) => !captured.has(row.issueKey)).map((row) => row.issueKey)
@@ -270,29 +268,26 @@ const main = async () => {
   const result = await runOnce(input, runtime)
   const state = JSON.parse(await readFile(join(OUTPUT_DIR, 'runs', runId, 'state.json'), 'utf8'))
   const ingested = state.ingestedIssues ?? []
-  const projection = await buildProjection({ runId, now, ingested, captured })
-  const hourDir = join(OUTPUT_DIR, 'runtime/hours', runId)
-  await mkdir(hourDir, { recursive: true })
-  const projectionPath = join(hourDir, 'projection.json')
-  await writeFile(projectionPath, `${JSON.stringify(projection)}\n`)
-  await writeFile(join(hourDir, 'ranking-summary.json'), `${JSON.stringify(rankingSummary(projection), null, 2)}\n`)
-  await writeFile(join(hourDir, 'rebuild-summary.json'), `${JSON.stringify(rebuildSummary({
-    runId, now, ingested, projection,
+  const hoursRoot = join(OUTPUT_DIR, 'runtime/hours')
+  const resolved = await resolveHourProjection({
+    hoursRoot,
+    captured,
+    ingested,
+    buildProjection: () => buildProjection({ runId, now, ingested, captured }),
+  })
+  const projection = resolved.projection
+  const projectionPath = resolved.reused
+    ? resolved.projectionPath
+    : await persistResolvedHour({
+      hoursRoot,
+      runId,
+      resolved,
+      ranking: rankingSummary(projection),
+      rebuild: rebuildSummary({ runId, now, ingested, projection }),
+    })
+  process.stdout.write(`${JSON.stringify(refreshResultPayload({
+    result, runId, state, captured, ingested, projection, projectionPath,
   }), null, 2)}\n`)
-  process.stdout.write(JSON.stringify({
-    status: result.status,
-    runId,
-    runReportPath: result.runReportPath ?? null,
-    completeness: state.completeness ?? null,
-    captured: captured.size,
-    ingested: ingested.length,
-    rows: projection.rows.length,
-    live: projection.rows.filter((row) => row.stale14d !== true || row.escalated === true).length,
-    stale14d: projection.rows.filter((row) => row.stale14d === true).length,
-    attention: projection.rows.filter((row) => row.needsAttention === true).length,
-    projectionPath,
-  }, null, 2))
-  process.stdout.write('\n')
 }
 
 if (isMainModule(import.meta.url)) {

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
-import { OrchestratorSpawnSignal, runSingleAgent } from '../spawnAgents.mjs'
+import { runSingleAgent } from '../spawnAgents.mjs'
 
 const WIKI_COMPILER_AGENT_ID = 'wiki-compile'
 const WIKI_COMPILER_AGENT_NAME = 'qa-wiki-compiler'
@@ -35,10 +35,5 @@ export async function relayPendingWikiCompile({ manifestPath, outputFile, runDir
 }
 
 export async function relayOrThrowPending({ manifestPath, outputFile, runDir, phaseId }) {
-  try {
-    await relayPendingWikiCompile({ manifestPath, outputFile, runDir, phaseId })
-  } catch (error) {
-    if (error instanceof OrchestratorSpawnSignal) throw error
-    throw new OrchestratorSpawnSignal(manifestPath)
-  }
+  await relayPendingWikiCompile({ manifestPath, outputFile, runDir, phaseId })
 }

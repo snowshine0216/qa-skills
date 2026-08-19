@@ -1,26 +1,17 @@
-// Stage 4: simplified Phase 7 promotes a 4.5 or 5b draft to a headered
-// qa_plan_final.md, moves latest on a managed run dir, and does not emit
-// qa_execution_contract.json.
+// Stage 3: simplified Phase 7 promotes a v5-aliased 4.5 or 5b draft to a
+// headered qa_plan_final.md, moves latest on a managed run dir, and does not
+// emit qa_execution_contract.json. Comprehensive still uses Current QPO risk
+// fixtures so the sidecar contrast stays intact.
 import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { completePhase7Finalization, promoteAndWriteFinalPlan } from '../../lib/final/phase7PlanPromotion.mjs'
 import { riskVectorSemanticId } from '../../lib/risk/semanticId.mjs'
+import { validPlan } from '../../../benchmarks/dynamic-template-v5/test/fixtures.mjs'
 
 const FEATURE_ID = 'BCIN-9001'
-const PLAN_BODY = [
-  '# LLM-generated title (must be stripped)',
-  '',
-  'Feature QA Plan',
-  '- EndToEnd',
-  '    * <P1> scenario one',
-  '',
-  '## Pre-Requisites',
-  '',
-  'No additional fixtures required.',
-  '',
-].join('\n')
+const V5_ALIASED_DRAFT = validPlan('v5-aliased-test-sha').replaceAll('BCIN-8194', FEATURE_ID)
 
 const RISK = {
   kind: 'state-transition',
@@ -94,7 +85,7 @@ describe('simplified Phase 7 consume', () => {
   it('promotes a 4.5 draft to a headered final, writes latest, and emits no sidecar', async () => {
     const runId = '20260818T000000Z-s4consume'
     const runDir = makeManagedRunDir(runId)
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), PLAN_BODY)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), V5_ALIASED_DRAFT)
     writeRiskLedger(runDir)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ generator: 'simplified' }))
     const state = simplifiedState()
@@ -114,9 +105,10 @@ describe('simplified Phase 7 consume', () => {
 
     expect(result.sourcePath).toBe(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'))
     expect(written).toContain(`# Feature QA Plan — ${FEATURE_ID}`)
+    expect(written).toContain(`Feature QA Plan (${FEATURE_ID})`)
+    expect(written).toContain('Coverage Lens Dispositions')
     expect(written).toContain(`| Feature ID | ${FEATURE_ID} |`)
     expect(written).toContain('| Plan Generated |')
-    expect(written).not.toContain('LLM-generated title (must be stripped)')
     expect(sidecarExists).toBe(false)
     expect(readFileSync(join(sandbox, 'output', 'qa-plan-orchestrator', FEATURE_ID, 'latest'), 'utf8').trim())
       .toBe(runId)
@@ -124,8 +116,8 @@ describe('simplified Phase 7 consume', () => {
 
   it('promotes a 5b draft when that is the newest phase on disk', async () => {
     const runDir = makeManagedRunDir('20260818T000000Z-s45b')
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), '# older 4.5\n')
-    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), PLAN_BODY)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), V5_ALIASED_DRAFT)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), V5_ALIASED_DRAFT)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ generator: 'simplified' }))
     const state = simplifiedState()
 
@@ -136,7 +128,8 @@ describe('simplified Phase 7 consume', () => {
     expect(result.sourcePath).toBe(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'))
     const written = readFileSync(result.finalPath, 'utf8')
     expect(written).toContain(`# Feature QA Plan — ${FEATURE_ID}`)
-    expect(written).toContain('Feature QA Plan')
+    expect(written).toContain(`Feature QA Plan (${FEATURE_ID})`)
+    expect(written).toContain('Coverage Lens Dispositions')
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
   })
 })

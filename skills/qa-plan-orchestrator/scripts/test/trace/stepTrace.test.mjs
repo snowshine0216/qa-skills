@@ -77,6 +77,21 @@ describe('recordStep', () => {
       expect(steps(runDir)).toEqual([])
     })
   })
+
+  it('does not append an attempt-1 step when legacy migration integrity fails', async () => {
+    await withRunDir({
+      'task.json': JSON.stringify({
+        current_phase: 'phase_5b_checkpoint_refactor',
+        return_to_phase: 'phase5a',
+        phase5a_round: 5,
+        phase5b_round: 1,
+      }),
+    }, async (runDir) => {
+      await expect(recordStep(runDir, { phaseId: 'phase5a', name: 'legacy_integrity', status: 'ok' }))
+        .resolves.toBeUndefined()
+      expect(steps(runDir).filter((row) => row.attempt === 1)).toEqual([])
+    })
+  })
 })
 
 describe('recordFailedStep', () => {

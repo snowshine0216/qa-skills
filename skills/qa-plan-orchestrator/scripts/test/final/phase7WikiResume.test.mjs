@@ -104,12 +104,23 @@ function archives(runDir) {
   return readdirSync(runDir).filter((name) => /^qa_plan_final_\d{8}_\d{6}Z\.md$/.test(name))
 }
 
+function writeWikiCompileManifest(manifestPath, outputFile, task = 'Compile the collected QA evidence.') {
+  writeFileSync(manifestPath, JSON.stringify({
+    requests: [{
+      openclaw: {
+        agentName: 'qa-wiki-compiler',
+        args: { label: 'wiki-compile', task, output_file: outputFile, output_format: 'markdown' },
+      },
+    }],
+  }))
+}
+
 function pendingResult(runDir, featureId = FEATURE_ID) {
   const rawDir = join(runDir, '.staging', 'wiki', 'qa-plan-orchestrator', featureId)
   mkdirSync(rawDir, { recursive: true })
   const manifestPath = join(rawDir, 'spawn_manifest_compile.json')
   const llmOutputFile = join(rawDir, 'llm_compile_output.md')
-  writeFileSync(manifestPath, JSON.stringify({ requests: [] }))
+  writeWikiCompileManifest(manifestPath, llmOutputFile)
   return { compiled: false, pending: true, manifestPath, llmOutputFile }
 }
 
@@ -301,6 +312,45 @@ describe('Phase 7 wiki resume', () => {
       expect(readTask(runDir).overall_status).toBe('completed')
     } finally {
       rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('resumes compile from confined wiki_generation after wiki_pending_* are deleted', async () => {
+    const runDir = seedRunDir()
+    const knowledgeRoot = mkdtempSync(join(tmpdir(), 'wiki-confined-'))
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    notifyFeishu.mockResolvedValue(undefined)
+
+    try {
+      injectKnowledge.mockImplementation(async () => pendingResult(runDir))
+      const first = await dispatchPhase('phase7', FEATURE_ID, runDir, false).then(
+        () => { throw new Error('expected OrchestratorSpawnSignal') },
+        (error) => error,
+      )
+      expect(first).toBeInstanceOf(OrchestratorSpawnSignal)
+
+      const pendingRun = readRun(runDir)
+      expect(pendingRun.wiki_generation.status).toBe('pending')
+      const confinedLlm = join(runDir, pendingRun.wiki_generation.llm_output_path)
+      delete pendingRun.wiki_pending_llm_output_file
+      delete pendingRun.wiki_pending_manifest_path
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify(pendingRun, null, 2))
+
+      const compiled = compiledResult(knowledgeRoot)
+      writeFileSync(confinedLlm, ARTICLE)
+      injectKnowledge.mockClear()
+      injectKnowledge.mockImplementation(async (_source, _key, _runDir, opts) => {
+        expect(opts.llmOutputFile).toBe(confinedLlm)
+        return compiled
+      })
+      await dispatchPhase('phase7', FEATURE_ID, runDir, false)
+
+      expect(injectKnowledge).toHaveBeenCalledTimes(1)
+      expect(injectKnowledge.mock.calls[0][3].llmOutputFile).toBe(confinedLlm)
+      expect(readRun(runDir).wiki_generation.status).toBe('compiled')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+      rmSync(knowledgeRoot, { recursive: true, force: true })
     }
   })
 })

@@ -84,6 +84,15 @@ describe('page assignment and journal state', () => {
     expect(mutationAnnouncement(200, 'BCDA-40').tone).not.toBe('success')
   })
 
+  it('treats an unknown assign outcome as reload, not a local error', () => {
+    for (const kind of ['assign', 'repair']) {
+      const unknown = mutationAnnouncement('unknown', 'BCDA-1', kind)
+      expect(unknown).toMatchObject({ reload: true, tone: 'unknown' })
+      expect(unknown.message).toMatch(/unknown/i)
+      expect(unknown.message).not.toMatch(/error/i)
+    }
+  })
+
   it('enables Assign to open the modal without a recorded operator or selected QE', () => {
     expect(assignControls({
       row: firstRow, operator: null, draft: {}, roster,

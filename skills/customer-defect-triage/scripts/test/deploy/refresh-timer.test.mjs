@@ -26,17 +26,28 @@ describe('30-minute refresh timer', () => {
     expect(plist).not.toContain('StartInterval')
   })
 
-  it('wrapper sources nodeRuntime only when node is missing from PATH', () => {
+  it('wrapper logs a missing projection to the refresh .log and stderr', () => {
+    const script = read('refresh-and-serve.sh')
+    const miss = script.slice(script.indexOf('if [[ -z "${PROJ}"'))
+    const missBlock = miss.slice(0, miss.indexOf('exit 1') + 'exit 1'.length)
+    expect(missBlock).toContain('log "refresh-and-serve: no hour projection found"')
+    expect(missBlock).toMatch(/echo ["']refresh-and-serve: no hour projection found["'] >&2/)
+    expect(missBlock.indexOf('log "refresh-and-serve: no hour projection found"'))
+      .toBeLessThan(missBlock.indexOf('exit 1'))
+  })
+
+  it('wrapper fails loud when node is missing and does not source nodeRuntime', () => {
     const script = read('refresh-and-serve.sh')
     expect(script).toMatch(/command -v node/)
+    expect(script).toContain('/Users/xuyin/.nvm/versions/node/v25.8.1/bin/node')
+    expect(script).not.toContain('nodeRuntime.sh')
+    expect(script).not.toContain('load_node_runtime')
     const guard = script.match(/if ! command -v node[\s\S]*?\nfi/)
-    expect(guard?.[0]).toContain('source')
-    expect(guard?.[0]).toContain('nodeRuntime.sh')
-    expect(guard?.[0]).toContain('load_node_runtime')
-    const sourceIndex = script.indexOf('source "${REPO}/lib/bash/nodeRuntime.sh"')
-    const ifIndex = script.indexOf('if ! command -v node')
-    expect(sourceIndex).toBeGreaterThan(ifIndex)
-    expect(script.slice(ifIndex, sourceIndex + 1)).not.toMatch(/\nfi\b/)
+    expect(guard?.[0]).toMatch(/\blog\b/)
+    expect(guard?.[0]).toMatch(/>&2/)
+    expect(guard?.[0]).toMatch(/exit 1/)
+    expect(guard?.[0]).not.toContain('source')
+    expect(guard?.[0]).toContain('v25.8.1')
   })
 
   it('wrapper rebuilds the hour snapshot then restarts serve-live', () => {

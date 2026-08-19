@@ -34,9 +34,14 @@ fi
 echo "$$" > "$LOCKDIR/pid"
 trap 'rm -f "$LOCKDIR/pid"; rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
 if ! command -v node >/dev/null 2>&1; then
-  # shellcheck disable=SC1091
-  source "${REPO}/lib/bash/nodeRuntime.sh"
-  load_node_runtime
+  PINNED_NODE="/Users/xuyin/.nvm/versions/node/v25.8.1/bin/node"
+  pinned_state="missing"
+  if [[ -x "${PINNED_NODE}" ]]; then
+    pinned_state="present but not on PATH"
+  fi
+  log "refresh-and-serve: node missing from PATH; pinned ${PINNED_NODE} is ${pinned_state}"
+  echo "refresh-and-serve: node missing from PATH; pinned ${PINNED_NODE} is ${pinned_state}" >&2
+  exit 1
 fi
 
 REFRESH_OUT="$(node "${DEPLOY}/refresh-hour.mjs" | tee -a "$LOG")"
@@ -49,6 +54,7 @@ process.stdin.on("end", () => {
 })
 ')"
 if [[ -z "${PROJ}" || ! -f "${PROJ}" ]]; then
+  log "refresh-and-serve: no hour projection found"
   echo "refresh-and-serve: no hour projection found" >&2
   exit 1
 fi
