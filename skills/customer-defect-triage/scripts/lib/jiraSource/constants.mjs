@@ -1,0 +1,1 @@
+export const JIRA_HYDRATE_CONCURRENCY = 4

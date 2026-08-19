@@ -17,6 +17,7 @@ import { normalizeSourceRecordV2 } from '../source-record.mjs'
 import { EXACT_SOURCE_PROJECTS, requireAllowedSourceScope } from '../source-scope.mjs'
 import { writeSourceRecord } from '../source-store.mjs'
 import { rosterPolicyFrom } from '../stage4/roster.mjs'
+import { issueKeyOf, pruneSourceRecords, unionIssuesByKey } from './pruneSourceRecords.mjs'
 
 export const DEFAULT_ROSTER_APPROVAL_PATH = join(
   CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT, 'gates', 'stage-4', 'approvals', 'final-eligible-roster.json',
@@ -117,17 +118,6 @@ const decisionRow = (row) => ({
   disposition: row.decision.disposition,
 })
 
-const issueKeyOf = (bundle) => bundle?.issue?.key ?? null
-
-const unionIssuesByKey = (openIssues, staleIssues) => {
-  const merged = new Map()
-  for (const bundle of [...(openIssues ?? []), ...(staleIssues ?? [])]) {
-    const key = issueKeyOf(bundle)
-    if (key && !merged.has(key)) merged.set(key, bundle)
-  }
-  return [...merged.values()]
-}
-
 const tagIngestRow = (row, { sourceRevision, staleKeys, now }) => ({
   ...row,
   noProgress14Days: isNoProgress14Days({ lastMeaningfulProgressAt: sourceRevision, now }),
@@ -138,26 +128,31 @@ export async function ingestJira({
   state, input = {}, fetchCompleteIssues: fetchIssues, fetchStaleIssues: fetchStale,
   writeSourceRecord: writeRecord = writeSourceRecord,
   sourceConfig, jiraConfig = {}, rosterPolicy, deriveProcessedBy: derive, buildCommentRows: buildRows,
-  now, outputDir,
+  now, outputDir, readdir, unlink,
 } = {}) {
   const projects = requireAllowedSourceScope(input.projects ?? sourceConfig?.projects)
   const activeConfig = { ...sourceConfig, projects }
   const at = now ?? input.now ?? new Date().toISOString()
   const fetched = await fetchIssues(jiraConfig, activeConfig, {
     since: parseableSince(state?.sourceCursor?.watermark, at),
+    asOf: at,
   })
   const staleFetched = typeof fetchStale === 'function'
-    ? await fetchStale(jiraConfig, activeConfig, { days: 14 })
+    ? await fetchStale(jiraConfig, activeConfig, { days: 14, asOf: at })
     : { issues: [] }
   const staleKeys = new Set((staleFetched.issues ?? []).map(issueKeyOf).filter(Boolean))
   const sourceDir = join(outputDir ?? state.outputDir, 'runtime', 'source')
-  const rows = await Promise.all(unionIssuesByKey(fetched.issues, staleFetched.issues).map(async (bundle) => {
+  const staged = unionIssuesByKey(fetched.issues, staleFetched.issues)
+  const rows = await Promise.all(staged.map(async (bundle) => {
     const persisted = await persistOne(sourceDir, bundle, activeConfig, writeRecord)
     return tagIngestRow(
       decideOne({ bundle, ...persisted, sourceConfig: activeConfig, rosterPolicy, now: at, derive, buildRows }),
       { sourceRevision: persisted.record.sourceRevision ?? bundle.issue?.fields?.updated, staleKeys, now: at },
     )
   }))
+  await pruneSourceRecords({
+    sourceDir, snapshotKeys: staged.map(issueKeyOf).filter(Boolean), readdir, unlink,
+  })
   return {
     sourceWrite: sourceWriteOf(rows, at),
     issues: rows,

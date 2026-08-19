@@ -150,6 +150,100 @@ describe('rebuildSourceArtifacts', () => {
     expect(await readFile(join(root, 'manifest.json'), 'utf8')).toBe(repairedManifest)
   })
 
+  it('writes a nonce-scoped result temp then renames it to result.json', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'source-rebuild-nonce-'))
+    const written = []
+    await rebuildSourceArtifacts({ fixture: fixture(), outputDir: root }, {
+      nonce: () => 'rebuild-nonce',
+      writeFile: async (path, content, encoding) => {
+        written.push(path)
+        return writeFile(path, content, encoding)
+      },
+    })
+    const nonceTemp = join(root, '.result.rebuild-nonce.tmp')
+    expect(written).toContain(nonceTemp)
+    expect(await readFile(join(root, 'result.json'), 'utf8')).toContain('"replayMismatchCount": 0')
+    expect(await readFile(join(root, '.result.json.tmp'), 'utf8').catch(() => null)).toBeNull()
+    expect(await readFile(nonceTemp, 'utf8').catch(() => null)).toBeNull()
+  })
+
+  it('creates a missing nested outputDir before taking the exclusive rebuild lock', async () => {
+    const outputDir = join(await mkdtemp(join(tmpdir(), 'source-rebuild-nested-')), 'nested', 'out')
+    await rebuildSourceArtifacts({ fixture: fixture(), outputDir })
+    expect(await readFile(join(outputDir, 'result.json'), 'utf8')).toContain('"replayMismatchCount": 0')
+  })
+
+  it('refuses a second rebuild while .rebuild.lock is already held', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'source-rebuild-lock-'))
+    const journalPath = join(root, 'journals', 'ingestion.jsonl')
+    const seeded = '{"event":"historic"}\n'
+    await mkdir(join(root, 'journals'), { recursive: true })
+    await writeFile(journalPath, seeded)
+    const lockPath = join(root, '.rebuild.lock')
+    await mkdir(lockPath)
+    await writeFile(join(lockPath, 'pid'), `${process.pid}\n`)
+    await expect(rebuildSourceArtifacts({ fixture: fixture(), outputDir: root }))
+      .rejects.toThrow(/already in progress/)
+    expect(await readFile(journalPath, 'utf8')).toBe(seeded)
+    expect(await readFile(join(root, 'manifest.json'), 'utf8').catch(() => null)).toBeNull()
+  })
+
+  it.each([
+    ['empty leftover lock directory', async (lockPath) => mkdir(lockPath)],
+    ['dead holder pid', async (lockPath) => {
+      await mkdir(lockPath)
+      await writeFile(join(lockPath, 'pid'), '999999\n')
+    }],
+  ])('reclaims a stale .rebuild.lock (%s) and writes result.json', async (_label, seedLock) => {
+    const root = await mkdtemp(join(tmpdir(), 'source-rebuild-stale-lock-'))
+    await seedLock(join(root, '.rebuild.lock'))
+    await rebuildSourceArtifacts({ fixture: fixture(), outputDir: root }, {
+      isProcessAlive: () => false,
+    })
+    expect(await readFile(join(root, 'result.json'), 'utf8')).toContain('"replayMismatchCount": 0')
+  })
+
+  it('releases .rebuild.lock so a later rebuild of the same fixture can replay with zero mismatch', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'source-rebuild-lock-release-'))
+    await rebuildSourceArtifacts({ fixture: fixture(), outputDir: root })
+    const replay = await rebuildSourceArtifacts({ fixture: fixture(), outputDir: root })
+    expect(replay.replayMismatchCount).toBe(0)
+  })
+
+  it('propagates EACCES from generation reads instead of publishing a repair', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'source-rebuild-eacces-'))
+    await rebuildSourceArtifacts({ fixture: fixture(), outputDir: root })
+    const before = await readFile(join(root, 'manifest.json'), 'utf8')
+    await expect(rebuildSourceArtifacts({ fixture: fixture(), outputDir: root }, {
+      readFile: async (path, encoding) => {
+        if (String(path).includes('/generations/')) {
+          const error = new Error('permission denied')
+          error.code = 'EACCES'
+          throw error
+        }
+        return readFile(path, encoding)
+      },
+    })).rejects.toMatchObject({ code: 'EACCES' })
+    expect(await readFile(join(root, 'manifest.json'), 'utf8')).toBe(before)
+  })
+
+  it('propagates EIO from generation readdir instead of publishing a repair', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'source-rebuild-eio-'))
+    await rebuildSourceArtifacts({ fixture: fixture(), outputDir: root })
+    const before = await readFile(join(root, 'manifest.json'), 'utf8')
+    await expect(rebuildSourceArtifacts({ fixture: fixture(), outputDir: root }, {
+      readdir: async (path) => {
+        if (String(path).includes('/generations/')) {
+          const error = new Error('input/output error')
+          error.code = 'EIO'
+          throw error
+        }
+        throw new Error(`unexpected readdir: ${path}`)
+      },
+    })).rejects.toMatchObject({ code: 'EIO' })
+    expect(await readFile(join(root, 'manifest.json'), 'utf8')).toBe(before)
+  })
+
   it('exposes fixture rebuild as the A3 command with required zero counts', async () => {
     const outputDir = await mkdtemp(join(tmpdir(), 'source-a3-'))
     const fixturePath = join(outputDir, 'fixture.json')

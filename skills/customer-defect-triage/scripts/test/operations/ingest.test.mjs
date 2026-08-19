@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import roster from '../../../config/eligible-roster.json' with { type: 'json' }
@@ -300,6 +300,35 @@ describe('ingestJira', () => {
     expect(ingested.issues).toHaveLength(2)
   })
 
+  it('passes the same asOf to complete and stale fetches', async () => {
+    const outputDir = await tempOutput('shared-as-of')
+    const captured = []
+    await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: PROJECTS, now: NOW },
+      fetchCompleteIssues: async (_jiraConfig, _sourceConfig, options) => {
+        captured.push(options.asOf)
+        expect(options.since).toBeDefined()
+        return {
+          fieldIds: {},
+          issues: [alreadyProcessedLive],
+          queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: 1 },
+        }
+      },
+      fetchStaleIssues: async (_jiraConfig, _sourceConfig, options) => {
+        captured.push(options.asOf)
+        return {
+          fieldIds: {},
+          issues: [staleScheduled],
+          queryEvidence: { stalePages: 1, distinctKeys: 1 },
+        }
+      },
+      sourceConfig: SOURCE_CONFIG,
+      now: NOW,
+    })
+    expect(captured).toEqual([NOW, NOW])
+  })
+
   it('returns a Shanghai-day summary snapshot without rewriting a past archive date', async () => {
     const { putTodaySummary, writeTodaySummary } = await import('../../lib/view/summaryArchive.mjs')
     const outputDir = await tempOutput('summary-snap')
@@ -446,6 +475,103 @@ describe('ingestJira', () => {
     expect(row.processedBy).toEqual([])
     expect(row.alreadyProcessed).toBe(false)
     expect(row.processedBy.some((item) => item.accountId === NWANG_ACCOUNT_ID)).toBe(false)
+  })
+
+  it('prunes a leftover source record whose key left the staged snapshot', async () => {
+    const outputDir = await tempOutput('prune-departed')
+    const sourceDir = join(outputDir, 'runtime', 'source')
+    await mkdir(sourceDir, { recursive: true })
+    await writeFile(join(sourceDir, 'BCDA-999.json'), '{}\n')
+
+    const ingested = await runIngest(outputDir, [eligibleIssue])
+
+    expect(ingested.issues.map((row) => row.issueKey)).toEqual(['BCDA-1001'])
+    expect(await readFile(join(sourceDir, 'BCDA-1001.json'), 'utf8')).toContain('"issueKey": "BCDA-1001"')
+    expect(await readFile(join(sourceDir, 'BCDA-999.json'), 'utf8').catch(() => null)).toBeNull()
+  })
+
+  it('does not prune nonce temp files or non-issue files', async () => {
+    const outputDir = await tempOutput('prune-nonce')
+    const sourceDir = join(outputDir, 'runtime', 'source')
+    await mkdir(sourceDir, { recursive: true })
+    const nonceName = '.BCDA-1001.aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.tmp'
+    await writeFile(join(sourceDir, nonceName), 'temp\n')
+    await writeFile(join(sourceDir, 'notes.txt'), 'keep\n')
+    await writeFile(join(sourceDir, 'not-an-issue.json'), '{}\n')
+    await writeFile(join(sourceDir, 'BCDA-999.json'), '{}\n')
+
+    await runIngest(outputDir, [eligibleIssue])
+
+    expect(await readFile(join(sourceDir, nonceName), 'utf8')).toBe('temp\n')
+    expect(await readFile(join(sourceDir, 'notes.txt'), 'utf8')).toBe('keep\n')
+    expect(await readFile(join(sourceDir, 'not-an-issue.json'), 'utf8')).toBe('{}\n')
+    expect(await readFile(join(sourceDir, 'BCDA-999.json'), 'utf8').catch(() => null)).toBeNull()
+  })
+
+  it('does not prune a quarantined in-snapshot key', async () => {
+    const outputDir = await tempOutput('prune-quarantine')
+    const sourceDir = join(outputDir, 'runtime', 'source')
+    await mkdir(sourceDir, { recursive: true })
+    await writeFile(join(sourceDir, 'BCDA-1001.json'), '{"kept":true}\n')
+    await writeFile(join(sourceDir, 'BCDA-999.json'), '{}\n')
+
+    const ingested = await runIngest(outputDir, [eligibleIssue], {
+      writeSourceRecord: async () => ({ path: null }),
+    })
+
+    expect(ingested.issues.map((row) => row.issueKey)).toEqual(['BCDA-1001'])
+    expect(ingested.sourceWrite.durable).toBe(false)
+    expect(await readFile(join(sourceDir, 'BCDA-1001.json'), 'utf8')).toBe('{"kept":true}\n')
+    expect(await readFile(join(sourceDir, 'BCDA-999.json'), 'utf8').catch(() => null)).toBeNull()
+  })
+
+  it('keeps a stale-only snapshot key while pruning a departed record', async () => {
+    const outputDir = await tempOutput('prune-stale-snapshot')
+    const sourceDir = join(outputDir, 'runtime', 'source')
+    await mkdir(sourceDir, { recursive: true })
+    await writeFile(join(sourceDir, 'BCIN-9182.json'), '{}\n')
+    await writeFile(join(sourceDir, 'BCDA-999.json'), '{}\n')
+
+    const ingested = await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: PROJECTS, now: NOW },
+      fetchCompleteIssues: fetchOf(eligibleIssue),
+      fetchStaleIssues: fetchStaleOf(staleScheduled),
+      sourceConfig: SOURCE_CONFIG,
+      now: NOW,
+    })
+
+    expect(ingested.issues.map((row) => row.issueKey).toSorted()).toEqual(['BCDA-1001', 'BCIN-9182'])
+    expect(await readFile(join(sourceDir, 'BCIN-9182.json'), 'utf8')).toContain('"issueKey": "BCIN-9182"')
+    expect(await readFile(join(sourceDir, 'BCDA-999.json'), 'utf8').catch(() => null)).toBeNull()
+  })
+
+  it('fails closed when prune unlink throws', async () => {
+    const outputDir = await tempOutput('prune-unlink')
+    const sourceDir = join(outputDir, 'runtime', 'source')
+    await mkdir(sourceDir, { recursive: true })
+    await writeFile(join(sourceDir, 'BCDA-999.json'), '{}\n')
+
+    await expect(runIngest(outputDir, [eligibleIssue], {
+      unlink: async () => { throw new Error('unlink failed') },
+    })).rejects.toThrow('unlink failed')
+    expect(await readFile(join(sourceDir, 'BCDA-999.json'), 'utf8')).toBe('{}\n')
+  })
+
+  it('does not prune source records when fetch throws', async () => {
+    const outputDir = await tempOutput('prune-fetch-throw')
+    const sourceDir = join(outputDir, 'runtime', 'source')
+    await mkdir(sourceDir, { recursive: true })
+    await writeFile(join(sourceDir, 'BCDA-999.json'), '{}\n')
+
+    await expect(ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: PROJECTS, now: NOW },
+      fetchCompleteIssues: async () => { throw new Error('fetch failed') },
+      sourceConfig: SOURCE_CONFIG,
+      now: NOW,
+    })).rejects.toThrow('fetch failed')
+    expect(await readFile(join(sourceDir, 'BCDA-999.json'), 'utf8')).toBe('{}\n')
   })
 })
 

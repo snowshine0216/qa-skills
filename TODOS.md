@@ -53,11 +53,11 @@ The replacement plan itself is done. These three remain before `simplified` is t
 
 Land before Stage 7 enables unattended scheduled runs.
 
-- [ ] **Bound bulk Jira hydration and add rate-limit retry.** `fetchCompleteIssues` hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add a concurrency policy plus `Retry-After` handling.
-- [ ] **Prune stale source records when a Jira issue leaves the active snapshot.** Publish from a complete staged key set so zero-mismatch evidence cannot retain an out-of-scope issue.
-- [ ] **Fence Jira search and hydration to one declared as-of snapshot.** Record a cutoff and reject or retry revisions that cross it so the roster represents one reproducible Jira view.
-- [ ] **Serialize source rebuild publication and use per-run temporary result files.** Concurrent rebuilds can append competing journal suffixes and share `.result.json.tmp`.
-- [ ] **Propagate operational generation-read failures.** Treat permissions and transient I/O errors as failures rather than ordinary replay mismatches.
+- [x] **Bound bulk Jira hydration and add rate-limit retry.** `fetchCompleteIssues` hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add a concurrency policy plus `Retry-After` handling.
+- [x] **Prune stale source records when a Jira issue leaves the active snapshot.** Publish from a complete staged key set so zero-mismatch evidence cannot retain an out-of-scope issue.
+- [x] **Fence Jira search and hydration to one declared as-of snapshot.** Record a cutoff and reject or retry revisions that cross it so the roster represents one reproducible Jira view.
+- [x] **Serialize source rebuild publication and use per-run temporary result files.** Concurrent rebuilds can append competing journal suffixes and share `.result.json.tmp`.
+- [x] **Propagate operational generation-read failures.** Treat permissions and transient I/O errors as failures rather than ordinary replay mismatches.
 - [ ] **Make excluded-project fixture accounting observe supplied inputs.** Define whether A3 counts rejected BCEN/BHDE fixture records or only emitted records, then add an excluded-input regression.
 - [ ] **Strengthen local approval provenance.** Hash binding detects byte drift but does not authenticate the human identity in locally writable approval files.
 
