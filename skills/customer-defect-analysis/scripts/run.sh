@@ -11,13 +11,16 @@ usage() {
   cat <<'USAGE'
 customer-defect-analysis
 
-Hands-on investigation of one customer Jira defect.
+Gated investigation of one customer Jira defect: repro, inspect, draft, then approve before publish.
 
 Usage:
   bash skills/customer-defect-analysis/scripts/run.sh --help
   bash skills/customer-defect-analysis/scripts/run.sh init <ISSUE_KEY>
   bash skills/customer-defect-analysis/scripts/run.sh publish \
     --issue <ISSUE_KEY> --findings <path> --file <path> [--file <path> ...]
+
+init creates analysis/network. Confirm repro in analysis/repro.md.
+Draft analysis/jira-comment.md, then wait for explicit approve before publish.
 USAGE
 }
 
@@ -44,6 +47,7 @@ init_workspace() {
     "${workspace}/customer-env" \
     "${workspace}/inhouse" \
     "${workspace}/analysis" \
+    "${workspace}/analysis/network" \
     "${workspace}/jira-upload"
   printf '%s\n' "${workspace}"
 }

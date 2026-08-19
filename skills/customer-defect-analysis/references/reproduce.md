@@ -57,3 +57,7 @@ Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are 
 Resolve in-house hosts from `QA_BI_*` / `QA_LIBRARY_*` or `skills/strategy-test/env.json`. Never hardcode a `tec-l-*` lab host. Did-not-repro is a valid result — screenshot the healthy state.
 
 Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (login, named-session, waits, BI Web / Library READMEs).
+
+## After a confirmed repro
+
+Stay on the same playwright-cli session and capture requests: [inspect.md](./inspect.md).
