@@ -1,3 +1,9 @@
+## [0.17.1.17] - 2026-08-19
+
+### Fixed
+
+- **Run dashboard Phase I/O and operator-ask halt.** Wiki-staging and live-snapshot clones of an earlier output show as that phase’s Inputs, not Outputs. Operator questions render `halted` (amber), not failed; answering appends an ask→answer chain on `run.json`, and a later close is clean rather than recovered-from-failure.
+
 ## [0.17.1.16] - 2026-08-19
 
 ### Changed
