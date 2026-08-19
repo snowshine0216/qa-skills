@@ -6,8 +6,9 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { OrchestratorSpawnSignal } from '../spawnAgents.mjs'
-import { recordFailedStep } from '../trace/stepTrace.mjs'
+import { recordFailedStep, recordStep } from '../trace/stepTrace.mjs'
 import { saveState } from './runStateIO.mjs'
+import { isOperatorAskHalt } from '../../../../../lib/run-trace/operatorHalt.mjs'
 
 const TASK_PHASES = Object.freeze({
   phase0_5: 'phase_0_5_ux_preflight',
@@ -45,6 +46,21 @@ function appendBlockingIssues(run, { phaseId, issues, haltPath, timestamp }) {
   return [...existing, ...incoming.filter((issue) => !keys.has(`${issue.phase_id}:${issue.message}`))]
 }
 
+function appendAsked(run, event) {
+  const chain = Array.isArray(run.decision_chain) ? run.decision_chain : []
+  return [...chain, event]
+}
+
+async function recordPhaseHaltStep(runDir, { phaseId, error }) {
+  if (isOperatorAskHalt(error)) {
+    await recordStep(runDir, {
+      phaseId, name: 'phase_halt', status: 'halted', reason: errorMessage(error),
+    })
+    return
+  }
+  await recordFailedStep(runDir, { phaseId, name: 'phase_halt', error })
+}
+
 /** Persist one terminal phase halt. Returns inertly for spawn control flow. */
 export async function persistPhaseHalt({
   featureId, runDir, phaseId, state, error, blockingIssues = [], feedback = null,
@@ -54,11 +70,16 @@ export async function persistPhaseHalt({
   const issues = issueMessages(blockingIssues, error)
   const haltPath = join(runDir, `halt_${phaseId}.md`)
   await writeFile(haltPath, haltMarkdown({ featureId, phaseId, error, issues, feedback }), 'utf8')
-  await recordFailedStep(runDir, { phaseId, name: 'phase_halt', error })
+  await recordPhaseHaltStep(runDir, { phaseId, error })
   state.task.current_phase = TASK_PHASES[phaseId] ?? phaseId
   state.task.overall_status = 'blocked'
   state.task.terminal = { status: 'blocked', phase_id: phaseId, reason: errorMessage(error), halt_path: haltPath, timestamp }
   state.run.blocking_issues = appendBlockingIssues(state.run, { phaseId, issues, haltPath, timestamp })
+  if (isOperatorAskHalt(error)) {
+    state.run.decision_chain = appendAsked(state.run, {
+      event: 'asked', phase_id: phaseId, ts: timestamp, reason: errorMessage(error),
+    })
+  }
   await saveState(state)
   return { persisted: true, haltPath }
 }

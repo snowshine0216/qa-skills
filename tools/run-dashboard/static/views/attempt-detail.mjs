@@ -11,6 +11,7 @@ export const DISPOSITION_STYLE = {
   closed_with_recorded_errors: { cls: 'errored', dot: 'warn', pill: 'closed', pillCls: 'amber' },
   failed: { cls: 'failed', dot: 'bad', pill: 'failed', pillCls: 'red' },
   paused: { cls: 'errored', dot: 'warn', pill: 'paused', pillCls: 'amber' },
+  halted: { cls: 'errored', dot: 'warn', pill: 'halted', pillCls: 'amber' },
   untraced: { cls: 'errored', dot: 'warn', pill: 'untraced', pillCls: 'amber' },
   skipped: { cls: 'notrun', dot: 'skip', pill: 'skipped', pillCls: null },
 }

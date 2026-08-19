@@ -18,6 +18,13 @@ describe('stampDecisionProvenance', () => {
       legacy_reference: 'MicroStrategy Web History List subscription',
       capability_applicability: 'required',
       routing_source: 'parity-map',
+      decision_chain: [{
+        event: 'answered',
+        feature_type: 'parity-port',
+        capability_applicability: 'required',
+        legacy_reference: 'MicroStrategy Web History List subscription',
+        source: 'parity-map',
+      }],
     })
   })
 
@@ -50,5 +57,34 @@ describe('stampDecisionProvenance', () => {
     stampDecisionProvenance(run, decision())
     expect(run.feature_type).toBe('parity-port')
     expect(run.routing_source).toBe('parity-map')
+  })
+
+  it('appends answered events without rewriting earlier chain entries', () => {
+    const run = {}
+    stampDecisionProvenance(run, decision())
+    stampDecisionProvenance(run, decision({
+      feature_type: 'net-new',
+      legacy_reference: undefined,
+      source: 'declaration',
+    }))
+    expect(run.feature_type).toBe('net-new')
+    expect(run.routing_source).toBe('declaration')
+    expect(run.capability_applicability).toBe('required')
+    expect(run.decision_chain).toEqual([
+      {
+        event: 'answered',
+        feature_type: 'parity-port',
+        capability_applicability: 'required',
+        legacy_reference: 'MicroStrategy Web History List subscription',
+        source: 'parity-map',
+      },
+      {
+        event: 'answered',
+        feature_type: 'net-new',
+        capability_applicability: 'required',
+        legacy_reference: null,
+        source: 'declaration',
+      },
+    ])
   })
 })

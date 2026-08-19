@@ -33,10 +33,22 @@ const workflowRows = (ctx, run) => {
   ]
 }
 
+const decisionChainRows = (ctx, run) => {
+  const chain = Array.isArray(run.decision_chain) ? run.decision_chain : []
+  if (chain.length === 0) return []
+  const text = chain.map((entry) => {
+    const event = entry?.event || 'event'
+    const extra = entry?.feature_type || entry?.phase_id || ''
+    return extra ? `${event} · ${extra}` : event
+  }).join(' → ')
+  return recordRow(ctx, 'decision chain', text)
+}
+
 const identityRows = (ctx, run) => [
   ...recordRow(ctx, 'feature_type', run.feature_type),
   ...recordRow(ctx, 'routing source', run.routing_source),
   ...recordRow(ctx, 'legacy reference', run.legacy_reference),
+  ...decisionChainRows(ctx, run),
   ...recordRow(ctx, 'evidence reused from', run.evidence_reused_from),
   el(ctx, 'dt', { text: 'VERSION' }),
   el(ctx, 'dd', {}, [
