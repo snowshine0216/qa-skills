@@ -1,3 +1,9 @@
+## [0.17.1.14] - 2026-08-19
+
+### Fixed
+
+- **Customer Defect Triage live dashboard survives reboot.** KeepAlive `serve-live` starts at login from `last-projection.path`; the :00/:30 refresh timer still ingests and kickstarts serve. `/bin/bash` still cannot execute Documents scripts. Install/refresh wait for a *new* `:4319` PID (not the pre-kill listener) and `listen_pids` no longer aborts under `set -e` when the port is empty.
+
 ## [0.17.1.13] - 2026-08-18
 
 ### Fixed

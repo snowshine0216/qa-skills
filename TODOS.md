@@ -1,5 +1,10 @@
 # TODOS
 
+## Customer defect triage KeepAlive after reboot (v0.17.1.14)
+
+- [ ] **After merge, pull primary checkout and reinstall launchd wrappers.** `git -C /Users/xuyin/Documents/Repository/qa-skills pull` then `bash skills/customer-defect-triage/deploy/install-refresh.sh` so Application Support matches Git.
+- [ ] **`serve-live.mjs` still calls Jira `/myself` before listen.** KeepAlive can crash-loop for 10s intervals until network/Jira is up; stock `run.sh serve` listened from disk without that gate.
+
 ## Customer defect triage LAN HTTP assign (v0.17.1.12)
 
 - [ ] **Pull `main` on the launchd checkout and restart `:4319`.** Assign & comment used `crypto.randomUUID`, which is missing on `http://10.197.104.237:4319/`. After merge, pull `/Users/xuyin/Documents/Repository/qa-skills` and run `bash skills/customer-defect-triage/deploy/refresh-and-serve.sh`.
