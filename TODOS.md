@@ -2,11 +2,20 @@
 
 Active required work only. Completed, deferred, and outdated items were archived
 2026-08-18 to [`docs/archive/2026-08-18-todos-pre-cleanup.md`](docs/archive/2026-08-18-todos-pre-cleanup.md).
+Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
+[`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](docs/superpowers/plans/2026-08-18-todos-required-fixes.md));
+checked items below are that landing record. Open leftovers were never in those
+plan milestones.
 
 Parked programs (do not copy items here):
 
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
+
+## Host ops after required-fixes merge
+
+- [ ] **After merge, pull the launchd checkout and reinstall wrappers.** `git -C /Users/xuyin/Documents/Repository/qa-skills pull` then `bash skills/customer-defect-triage/deploy/install-refresh.sh` so Application Support gets KeepAlive `serve-live.sh` plus Stage 1 loud-fail logging. launchd does not `git pull`.
+- [ ] **`serve-live.mjs` still calls Jira `/myself` before listen.** KeepAlive can crash-loop for 10s intervals until network/Jira is up; stock `run.sh serve` listened from disk without that gate.
 
 ## Stage 1 — Customer defect triage live ops
 

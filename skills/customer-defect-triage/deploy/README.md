@@ -31,17 +31,24 @@ Suggested job name when it is created: `customer-defect-triage/rollout`.
 
 ## Independent `serve`
 
-`launchd`, not Jenkins, keeps stock `run.sh serve` alive. Install from this file after the Stage 7 candidate is checked out at `QA_SKILLS_HOME` and port `4319` is free:
+`launchd` KeepAlive starts `serve-live.sh` at login from
+`last-projection.path` (not stock `run.sh serve`). The wrapper lives in
+Application Support and `exec`s `deploy/serve-live.mjs` (Jira adapter +
+durable journal merge). `/bin/bash` still cannot execute scripts under
+`~/Documents` (TCC → exit 126). After reboot the page is up with the last
+snapshot; freshness catches up at the next :00/:30 ingest (refresh
+`RunAtLoad` is false on purpose).
+
+Install **both** jobs with the unified helper (idempotent; copies both
+wrappers, seeds the pointer, bootstraps both, kickstarts **serve** only):
 
 ```bash
-cp skills/customer-defect-triage/deploy/com.qa-skills.customer-defect-triage.plist \
-  ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.plist
+bash skills/customer-defect-triage/deploy/install-refresh.sh
 ```
 
-Logs: `/tmp/qa-skills-customer-defect-triage.log` and `/tmp/qa-skills-customer-defect-triage.err`.
-
-The committed KeepAlive plist is **not** what the live Assign page uses. Live Assign is `deploy/serve-live.mjs` (Jira adapter + durable journal merge). The 30-minute refresh job below starts and restarts that process.
+KeepAlive label `com.qa-skills.customer-defect-triage`: `RunAtLoad` true,
+`KeepAlive` true, `ThrottleInterval` 10. Logs:
+`/tmp/qa-skills-customer-defect-triage.log` and `.err`.
 
 ## Local 30-minute ingest + dashboard refresh
 
@@ -50,16 +57,12 @@ Jenkins hourly `run-once` is still the approved production cron. This Mac is not
 | Piece | Value |
 |---|---|
 | Label | `com.qa-skills.customer-defect-triage.refresh` |
-| Schedule | `StartCalendarInterval` minute 0 and 30 (`TZ=Asia/Shanghai`) |
+| Schedule | `StartCalendarInterval` minute 0 and 30 (`TZ=Asia/Shanghai`); `RunAtLoad` false |
 | Script | `~/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/refresh-and-serve.sh` |
-| Does | Ingest live six (`BCFR…BCIN,BCSA`) → write `runtime/hours/run-*/projection.json` → restart `:4319` via `serve-live.mjs` |
-| Does not | Send Teams/Feishu, auto-assign, or rewrite `runtime/journal/assignment.jsonl` |
+| Does | Ingest live six (`BCFR…BCIN,BCSA`) → write `runtime/hours/run-*/projection.json` → write `last-projection.path` → `launchctl kickstart -k` KeepAlive serve (nohup fallback if that job is not loaded) |
+| Does not | Send Teams/Feishu, auto-assign, rewrite `runtime/journal/assignment.jsonl`, or ingest on bootstrap |
 
-`/bin/bash` cannot execute scripts under `~/Documents` (TCC → exit 126). Install via the helper (idempotent; copies the wrapper to Application Support, then `bootout`/`bootstrap`; `RunAtLoad` is false and it does not kickstart):
-
-```bash
-bash skills/customer-defect-triage/deploy/install-refresh.sh
-```
+`/bin/bash` cannot execute scripts under `~/Documents` (TCC → exit 126). The installer above copies both wrappers to Application Support. It does **not** kickstart the refresh label.
 
 One-shot from the repo wrapper still works interactively (same as an agent “re-ingest and refresh”):
 
@@ -70,16 +73,14 @@ bash skills/customer-defect-triage/deploy/refresh-and-serve.sh
 Status / stop:
 
 ```bash
+launchctl print gui/$(id -u)/com.qa-skills.customer-defect-triage
 launchctl print gui/$(id -u)/com.qa-skills.customer-defect-triage.refresh
 launchctl bootout gui/$(id -u)/com.qa-skills.customer-defect-triage.refresh
+launchctl bootout gui/$(id -u)/com.qa-skills.customer-defect-triage
 ```
 
 Logs: `/tmp/qa-skills-customer-defect-triage.refresh.log` and
 `/tmp/qa-skills-customer-defect-triage.refresh.err`.
-
-Do not install this timer and the KeepAlive `serve` plist against the same
-port at the same time: refresh kills the `:4319` listener so the page picks
-up the new hour snapshot.
 
 ## Manual pilot `run-once`
 
@@ -108,9 +109,9 @@ Recorded in `docs/handoffs/2026-08-15-customer-defect-triage.md`: shadow and can
 
 ## Live triage page (pilot)
 
-The KeepAlive plist is not installed. The live `:4319` process is
-`deploy/serve-live.mjs` from the primary checkout, reading the latest
-`runtime/hours/run-*/projection.json` and merging
-`runtime/journal/assignment.jsonl`. The 30-minute refresh job restarts it.
+KeepAlive `serve-live` is installed and starts at login from
+`last-projection.path`. The live `:4319` process is `deploy/serve-live.mjs`
+from the primary checkout, merging `runtime/journal/assignment.jsonl`. The
+:00/:30 refresh timer ingests a new hour snapshot and kickstarts serve.
 
-Open http://127.0.0.1:4319/ or http://HANM8031-B.local:4319/. Knowledge dashboard stays at http://127.0.0.1:4318/. A default `run.sh serve` reads last-known-good or the latest hour snapshot and the assignment journal; it still renders an empty table if neither projection exists.
+Open http://127.0.0.1:4319/ or http://HANM8031-B.local:4319/. Knowledge dashboard stays at http://127.0.0.1:4318/. A default `run.sh serve` reads last-known-good or the latest hour snapshot and the assignment journal; it still renders an empty table if neither projection exists. Launchd does not run that stock command.

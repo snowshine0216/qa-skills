@@ -3,6 +3,22 @@
     "id": "AEF36DD8134957EED3BF9D930FFD51D7",
     "name": "D01_OverR01_Prompt"
   },
+  "scenario2": {
+    "dashboardAuthoring": {
+      "name": "D11_Dash_Auth"
+    },
+    "reportAuthoring": {
+      "name": "R01_Year/Dat/Cost/Rev"
+    },
+    "libraryToolbar": {
+      "name": "D20_Bookmark+Share"
+    },
+    "expected": {
+      "dashboardFilterDate": "2021-05-15",
+      "reportPromptDate": "2020-05-12",
+      "reportPromptNumber": "12345.67"
+    }
+  },
   "locales": [
     {
       "locale": "en-US",
@@ -32,7 +48,8 @@
       "url": "https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/app",
       "numberFormat": "1,234,567.89",
       "datetimeFormat1": "yyyy-M-d H:mm:ss",
-      "datetimeFormat2": "yyyy-MM-dd H:mm:ss"
+      "datetimeFormat2": "yyyy-MM-dd H:mm:ss",
+      "filterPanelExpected": "2021-05-15 上午 12:00:00"
     },
     {
       "locale": "nl-BE",

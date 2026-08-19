@@ -6,6 +6,8 @@ OUTPUT="${REPO}/output/customer-defect-triage"
 DEPLOY="${REPO}/skills/customer-defect-triage/deploy"
 LOG="/tmp/qa-skills-customer-defect-triage.refresh.log"
 ERR="/tmp/qa-skills-customer-defect-triage.refresh.err"
+SUPPORT="${HOME}/Library/Application Support/com.qa-skills.customer-defect-triage.refresh"
+POINTER="${SUPPORT}/last-projection.path"
 
 log() { echo "$*" | tee -a "$LOG"; }
 
@@ -57,16 +59,58 @@ if [[ -z "${PROJ}" || ! -f "${PROJ}" ]]; then
   exit 1
 fi
 
-PIDS="$(lsof -tiTCP:4319 -sTCP:LISTEN || true)"
+mkdir -p "$SUPPORT"
+tmp="${POINTER}.tmp.$$"
+printf '%s\n' "$PROJ" > "$tmp"
+mv "$tmp" "$POINTER"
+
+listen_pids() {
+  /usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true
+}
+
+old_still_listening() {
+  local old="$1" now="$2" pid
+  [[ -z "$old" ]] && return 1
+  for pid in $old; do
+    [[ " ${now} " == *" ${pid} "* ]] && return 0
+  done
+  return 1
+}
+
+wait_for_replaced_listener() {
+  local old="$1" waited=0 now=""
+  while [[ "$waited" -lt 45 ]]; do
+    now="$(listen_pids)"
+    if [[ -n "$now" ]] && ! old_still_listening "$old" "$now"; then
+      log "refresh-and-serve: listening ${PROJ} pids ${now}"
+      return 0
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  return 1
+}
+
+if launchctl print "gui/$(id -u)/com.qa-skills.customer-defect-triage" >/dev/null 2>&1; then
+  OLD_PIDS="$(listen_pids)"
+  launchctl kickstart -k "gui/$(id -u)/com.qa-skills.customer-defect-triage"
+  if wait_for_replaced_listener "$OLD_PIDS"; then
+    exit 0
+  fi
+  log "refresh-and-serve: :4319 never started listening"
+  exit 1
+fi
+
+PIDS="$(/usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN || true)"
 if [[ -n "${PIDS}" ]]; then
   # shellcheck disable=SC2086
   kill ${PIDS} || true
   waited=0
-  while [[ -n "$(lsof -tiTCP:4319 -sTCP:LISTEN || true)" && "$waited" -lt 15 ]]; do
+  while [[ -n "$(/usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN || true)" && "$waited" -lt 15 ]]; do
     sleep 1
     waited=$((waited + 1))
   done
-  if [[ -n "$(lsof -tiTCP:4319 -sTCP:LISTEN || true)" ]]; then
+  if [[ -n "$(/usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN || true)" ]]; then
     log "refresh-and-serve: :4319 still listening after kill"
     exit 1
   fi
@@ -76,7 +120,7 @@ nohup node "${DEPLOY}/serve-live.mjs" "${PROJ}" >>"$LOG" 2>>"$ERR" &
 CHILD=$!
 waited=0
 while [[ "$waited" -lt 45 ]]; do
-  if [[ -n "$(lsof -tiTCP:4319 -sTCP:LISTEN || true)" ]] && kill -0 "$CHILD" 2>/dev/null; then
+  if [[ -n "$(/usr/sbin/lsof -tiTCP:4319 -sTCP:LISTEN || true)" ]] && kill -0 "$CHILD" 2>/dev/null; then
     log "refresh-and-serve: listening ${PROJ} pid ${CHILD}"
     exit 0
   fi
@@ -89,4 +133,3 @@ while [[ "$waited" -lt 45 ]]; do
 done
 log "refresh-and-serve: :4319 never started listening"
 exit 1
-

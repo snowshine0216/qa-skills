@@ -16,6 +16,7 @@
  */
 
 import { tryHeadingRule, tryTableRowRule, tryBulletRule, tryNumberedListRule } from './xmindmarkLineRules.mjs'
+import { omitEmptyH2OriginRoots } from './xmindmarkEmptyH2.mjs'
 
 /**
  * @param {string} markdown
@@ -26,46 +27,56 @@ export function convertMarkdownToXmindmark(markdown) {
   // leaving trailing '\r', and drop the trailing empty element a
   // terminal newline would otherwise produce.
   const raw = markdown.split(/\r\n|\r|\n/)
-  const lines = raw[raw.length - 1] === '' ? raw.slice(0, -1) : raw
+  const sourceLines = raw[raw.length - 1] === '' ? raw.slice(0, -1) : raw
+  const { lines, h2OriginIndexes } = convertSourceLines(sourceLines)
+  return omitEmptyH2OriginRoots(lines, h2OriginIndexes).join('\n')
+}
+
+function convertSourceLines(sourceLines) {
   const out = []
-  // lastTopicIndent sentinel -4 = central-topic level, so a numbered-list
-  // child computed as lastTopicIndent + 4 lands at indent 0 when no other
-  // parent topic is present.
-  let state = { centralEmitted: false, preservedTableSection: false, preservedTableHeaders: null, lastTopicIndent: -4 }
+  const h2OriginIndexes = []
+  let state = {
+    centralEmitted: false,
+    preservedTableSection: false,
+    preservedTableHeaders: null,
+    lastTopicIndent: -4, // sentinel: numbered child at lastTopicIndent+4 lands at 0
+    headingNest: 0,
+    headingListShift: null,
+  }
 
-  for (const line of lines) {
+  for (const line of sourceLines) {
     const stripped = line.trim()
-
-    // Rules 1-3: headings (see xmindmarkLineRules.mjs for each rule's detail)
     const heading = tryHeadingRule(line, state)
-    if (heading) { out.push(...heading.emit); state = heading.state; continue }
+    if (heading) {
+      out.push(...heading.emit)
+      if (line.startsWith('## ')) h2OriginIndexes.push(out.length - 1)
+      state = heading.state
+      continue
+    }
 
-    if (stripped === '---') continue // Rule 4: bare separator → drop
+    if (stripped === '---') continue
 
-    const tableRow = tryTableRowRule(line, stripped, state) // Rule 5
+    const tableRow = tryTableRowRule(line, stripped, state)
     if (tableRow) { out.push(...tableRow.emit); state = tableRow.state; continue }
 
-    const bullet = tryBulletRule(line, stripped, state) // Rules 6-8
+    const bullet = tryBulletRule(line, stripped, state)
     if (bullet) { out.push(...bullet.emit); state = bullet.state; continue }
 
-    const numbered = tryNumberedListRule(line, state) // Rule 9
+    const numbered = tryNumberedListRule(line, state)
     if (numbered) { out.push(...numbered.emit); state = numbered.state; continue }
 
-    // Rule 10: blank line → preserve as-is
     if (stripped === '') {
       out.push(line)
       state = { ...state, preservedTableHeaders: null }
       continue
     }
 
-    // Rule 11: first unmatched non-blank line is the implicit central topic
     if (!state.centralEmitted) {
       out.push(line)
       state = { ...state, centralEmitted: true, lastTopicIndent: -4 }
       continue
     }
-    // Default: drop orphan free-text — not valid XMindMark content.
   }
 
-  return out.join('\n')
+  return { lines: out, h2OriginIndexes }
 }

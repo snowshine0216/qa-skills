@@ -8,11 +8,12 @@
     <true/>
     <key>RunAtLoad</key>
     <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>-lc</string>
-        <string>source "$HOME/.nvm/nvm.sh" &amp;&amp; nvm use 22 &amp;&amp; cd "$QA_SKILLS_HOME" &amp;&amp; bash skills/customer-defect-triage/scripts/run.sh serve --host 0.0.0.0 --port 4319</string>
+        <string>/Users/xuyin/Library/Application Support/com.qa-skills.customer-defect-triage.refresh/serve-live.sh</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict>
@@ -20,6 +21,12 @@
         <string>/Users/xuyin/Documents/Repository/qa-skills</string>
         <key>TZ</key>
         <string>Asia/Shanghai</string>
+        <key>PATH</key>
+        <string>/Users/xuyin/.nvm/versions/node/v25.8.1/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>CDT_SERVE_HOST</key>
+        <string>0.0.0.0</string>
+        <key>CDT_SERVE_PORT</key>
+        <string>4319</string>
     </dict>
     <key>StandardOutPath</key>
     <string>/tmp/qa-skills-customer-defect-triage.log</string>

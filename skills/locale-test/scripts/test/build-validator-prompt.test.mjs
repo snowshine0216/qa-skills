@@ -8,6 +8,7 @@ const locale = {
   numberFormat: '1.234.567,89',
   datetimeFormat1: 'd/MM/yyyy H:mm:ss',
   datetimeFormat2: 'yyyy-MM-dd H:mm:ss',
+  filterPanelExpected: '16/05/2021 00:00:00',
 }
 const inputs = {
   numberValue: '1.234,44',
@@ -81,6 +82,14 @@ describe('buildValidatorPrompt', () => {
     expect(p).toContain('1.234.567,89')
     expect(p).toContain('d/MM/yyyy H:mm:ss')
     expect(p).toContain('yyyy-MM-dd H:mm:ss')
+    expect(p).toContain('16/05/2021 00:00:00')
+  })
+
+  it('does not require the prompt time to become a filter', () => {
+    const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
+
+    expect(p).toContain('time component cannot become a filter')
+    expect(p).toContain('do not require the filter panel value to equal the submitted prompt datetime')
   })
 
   it('includes all extracted format fields', () => {

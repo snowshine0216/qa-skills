@@ -1,19 +1,131 @@
 # locale-test Handoff
 
-_Last updated: 2026-05-24 (updated after run `20260524-155948`)_
+_Last updated: 2026-08-18 (Scenario 2 nine-locale run and validation refinements)_
 
 ## What this skill does
 
-`locale-test` validates MicroStrategy Library across multiple locales in a single command. For each locale it:
+`locale-test` validates MicroStrategy Library across multiple locales. Scenario 1 uses `agent-browser`; Scenario 2 keeps browser execution in `playwright-cli`. Both scenarios use the same four-phase artifact contract. For each locale the skill:
 
 1. Generates locale-correct prompt input values (number + datetime)
-2. Drives a browser agent to log in, open a dashboard, fill prompts, capture screenshots, and navigate to a second dashboard
+2. Drives the scenario-specific browser runner to exercise the configured Library objects and capture screenshots
 3. Validates all observed output against locale format expectations
-4. Writes a per-locale `report.md` and a consolidated `summary.md`
+4. Writes `inputs.json`, `extracted-output.json`, `validation.json`, a per-locale `report.md`, and a consolidated `summary.md`
 
 ---
 
-## Work completed in this session
+## Current Scenario 2 contract — 2026-08-18
+
+### Execution and entry points
+
+- Scenario definition: `skills/locale-test/Scenario2.txt`
+- Runner: `bash skills/locale-test/scripts/run-scenario2.sh`
+- Default browser mode: **Headless On**
+- Interactive debugging only: add `--headed`
+- Browser implementation: `playwright-cli` with `skills/locale-test/playwright.config.json`
+- Dedicated agent role: `locale-playwright-runner`
+- Every locale uses its own named session, captures up to 25 canonical checkpoints, and closes only that session
+- A single locale can be selected with `--locale <locale>`; credentials and URL can be overridden only with a single selected locale
+
+Scenario 2 uses these fixed objects:
+
+| Surface | Object |
+|---|---|
+| Dashboard Authoring | `D11_Dash_Auth` |
+| Report consumption/authoring/prompt | `R01_Year/Dat/Cost/Rev` |
+| Bookmark and Share toolbar | `D20_Bookmark+Share` |
+
+The flow covers Dashboard Authoring and its Filter/date-picker surfaces, Report consumption and authoring panels, Resume Data Retrieval and its applied result, all Library Home blades, bookmark/share toolbar lists, and the final return to Library Home.
+
+### Scenario 2 input behavior
+
+- For a Date prompt, select the calendar date through the date-input icon.
+- Enter hour, minute, and second through the time input controls.
+- Do not assume that an entered time becomes part of the resulting filter. A visible filter value such as `2021-05-15 00:00:00` can be expected even when a time was entered.
+- Scenario 1's historical instruction to type one complete datetime string directly into one field does **not** apply to Scenario 2.
+
+### Scenario 2 validation contract
+
+Each locale has exactly **35 checks**.
+
+- `Dashboard grid 2 number format` was removed because Grid 2 has no metric. Grid 2 validates datetime only.
+- `Dashboard Day filter date format` compares the logical calendar date only; ignore the displayed time and day-period wording.
+- `Report prompt date format` compares the logical calendar date only; ignore time and hour zero-padding.
+- `Dashboard Cost number format` compares numeric value, sign, and decimal separator; grouping separators are not judged.
+- `Report Filter panel metric number format` uses the same grouping-insensitive rule.
+- `Report prompt default number value` verifies numeric value `12345.67`; prompt defaults intentionally omit grouping.
+- For `fr-BE`, a period grouping separator is expected and accepted for all number-format checks even when the configured example uses a narrow no-break space.
+- OOTB product strings are judged for locale language. Object names, attribute/metric names, data values, product names, and file-format names are not translation failures.
+- A panel or blade passes only from its own visibly opened screenshot/observation; evidence from another surface cannot substitute for missing evidence.
+- Overall locale status is PASSED only when all 35 checks pass.
+
+The rule-bearing implementation files are:
+
+- `scripts/lib/build-scenario2-browser-prompt.mjs`
+- `scripts/lib/build-scenario2-validator-prompt.mjs`
+- `scripts/lib/build-scenario2-report-prompt.mjs`
+- `scripts/run-scenario2.mjs`
+
+The current Scenario 2 test suite passes **60/60 tests** across 11 test files.
+
+### Locale format source of truth
+
+For the provisioned batch users, `skills/locale-test/locale.xlsx` is the authoritative source for `Datetime Format1` and `Datetime Format2`. The workbook uses `nn` for minutes; normalize `nn` to `mm` when passing the pattern to JavaScript prompts and validators.
+
+Important verified datetime corrections used by the latest reports:
+
+| Locale | `locale.xlsx` Format1 | Validator equivalent | Decision |
+|---|---|---|---|
+| `mt-MT` | `dd/MM/yyyy HH:nn:ss` | `dd/MM/yyyy HH:mm:ss` | Do not compare against the stale `M/d/yyyy H:mm:ss` value |
+| `cs-CZ` | `d.M.yyyy H:nn:ss` | `d.M.yyyy H:mm:ss` | No spaces are required around the dots |
+
+The `fr-BE` correction is a separate user-approved number rule: a displayed period grouping separator is expected even when the configured number example uses a narrow no-break space.
+
+The current runner reads locale presentation formats from its JSON locale entries; it does not directly parse `locale.xlsx`. Before scheduling a new batch, synchronize the selected users' workbook formats into the runtime config/source locale list. Do not rely on a stale `spawn_manifest.json` as the format authority.
+
+### Latest nine-locale Scenario 2 result
+
+Consolidated summary:
+
+`output/locale-test/20260817-235433-scenario2/summary.md`
+
+| Locale | PASS | FAIL | Overall |
+|---|---:|---:|---|
+| `ca-ES` | 28 | 7 | FAILED |
+| `ga-IE` | 26 | 9 | FAILED |
+| `lt-LT` | 26 | 9 | FAILED |
+| `mt-MT` | 21 | 14 | FAILED |
+| `cs-CZ` | 26 | 9 | FAILED |
+| `hu-HU` | 23 | 12 | FAILED |
+| `fr-BE` | 25 | 10 | FAILED |
+| `lv-LV` | 18 | 17 | FAILED |
+| `sk-SK` | 21 | 14 | FAILED |
+| **Total** | **214** | **101** | **0/9 locales passed** |
+
+There are 315 checks and 224 screenshot artifacts. `lt-LT` has 24/25 screenshots because checkpoint `05-dashboard-date-picker.png` is missing; all other locales have 25/25.
+
+The `ca-ES` report is under the earlier single-locale run:
+
+`output/locale-test/20260817-230713-scenario2/ca-ES/report.md`
+
+The remaining eight reports are under:
+
+`output/locale-test/20260817-235433-scenario2/<locale>/report.md`
+
+### Report-only correction workflow
+
+When a comparison rule changes but the captured UI evidence remains valid:
+
+1. Update `Scenario2.txt`, browser/extraction instructions when the checkpoint shape changes, validator rules, report prompt, and tests.
+2. Recalculate `validation.json` from the existing `extracted-output.json` and screenshots.
+3. Regenerate each affected `report.md`, then regenerate `summary.md` from all final reports.
+4. Do not rewrite `extracted-output.json` or screenshots merely to change a verdict.
+5. Verify 35 ordered checks per locale, report/JSON status alignment, failure-row totals, screenshot links, and summary arithmetic.
+
+The 2026-08-18 refinements were report-only corrections: no browser rerun was required.
+
+---
+
+## Historical Scenario 1 work — 2026-05-24
 
 ### 1. Fixed number input value (pinned to 12344.44)
 
@@ -64,7 +176,7 @@ Added `sequential: true` to the spawn manifest so locales are executed one at a 
 
 ---
 
-## Full test run results — `output/locale-test/20260524-155948/`
+## Historical Scenario 1 test run — `output/locale-test/20260524-155948/`
 
 | Locale | Language | Checks | Result | Notes |
 |--------|----------|--------|--------|-------|
@@ -85,7 +197,7 @@ Added `sequential: true` to the spawn manifest so locales are executed one at a 
 
 ---
 
-## Known code issues (from code review)
+## Historical code-review notes — verify before acting
 
 ### ℹ️ INFO — Summary prompt contains stale `passed: null` values (cosmetic data-flow smell)
 - **File:** `skills/locale-test/scripts/run.mjs` + `scripts/lib/build-summary-prompt.mjs`
@@ -102,7 +214,7 @@ Added `sequential: true` to the spawn manifest so locales are executed one at a 
 
 ---
 
-## Known issues / bugs
+## Historical Scenario 1 issues / bugs
 
 ### 🐛 BUG-1 — Filter badge shows wrong year and AM/PM format
 - **Affected:** `en-US`, `en-IE`, `es-AR`, `nl-BE` (and likely others)
@@ -128,7 +240,7 @@ Added `sequential: true` to the spawn manifest so locales are executed one at a 
 
 ---
 
-## Output structure
+## Historical Scenario 1 output structure
 
 ```
 output/locale-test/<timestamp>/
@@ -154,7 +266,7 @@ output/locale-test/<timestamp>/
 
 ---
 
-## Pending / next steps
+## Historical Scenario 1 pending / next steps
 
 - [ ] **BUG-2:** File defect for Chinese `亚洲上海时间` shown in en-PH and en-SG
 - [ ] **BUG-3 (es-AR):** Reprompt ISO date truncates year to `22` — try locale-native `d/M/yyyy HH:mm:ss` format instead

@@ -364,40 +364,34 @@ This is a different server from the run-trace dashboard (`:4317`) and the
 knowledge dashboard (`:4318` when this page owns `:4319`). Customer-defect
 bind is `0.0.0.0:4319`.
 
-**Stock serve** (what launchd runs). It stays up and reads last-known-good
+**Stock serve** (manual only). It reads last-known-good
 (`manifest.json` + `generations/<id>/projection.json`) or, if none, the
 latest `runtime/hours/run-*/projection.json` under the canonical output
-root. It still shows an empty table if neither exists:
+root. It still shows an empty table if neither exists. Launchd does **not**
+run this command:
 
 ```bash
 bash skills/customer-defect-triage/scripts/run.sh serve --host 0.0.0.0 --port 4319
 ```
 
-Then open **<http://127.0.0.1:4319/>** or `http://<this-host>:4319/`. Stop
-with `Ctrl-C` if you started it in the foreground.
-
-**Current live page** (latest hour snapshot + live Jira Assign). Stop
-whatever already owns `:4319` first, then from this checkout:
+**Live page** (what launchd KeepAlive runs). `serve-live.sh` in Application
+Support `exec`s `deploy/serve-live.mjs` from `last-projection.path` (Jira
+Assign + durable journal merge). `/bin/bash` still cannot execute scripts
+under `~/Documents` (TCC → exit 126). After reboot/login the page is up with
+the last snapshot; freshness catches up at the next :00/:30 ingest.
 
 ```bash
-node skills/customer-defect-triage/deploy/serve-live.mjs \
-  /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage/runtime/hours/run-<hour>/projection.json
+bash skills/customer-defect-triage/deploy/install-refresh.sh
 ```
 
-`serve-live.mjs` merges the durable assignment journal at
-`runtime/journal/assignment.jsonl` so the Audit journal tab survives a
-restart. Restart after you edit
+Then open **<http://127.0.0.1:4319/>** or `http://<this-host>:4319/`.
+`serve-live.mjs` merges `runtime/journal/assignment.jsonl` so the Audit
+journal tab survives a restart. Restart after you edit
 `skills/customer-defect-triage/scripts/lib/**/*.mjs` or
-`skills/customer-defect-triage/static/**`.
+`skills/customer-defect-triage/static/**` (`launchctl kickstart -k`
+the KeepAlive label, or re-run the installer).
 
-Keep-alive in production is **launchd**, not Jenkins and not `run-once`:
-
-```bash
-cp skills/customer-defect-triage/deploy/com.qa-skills.customer-defect-triage.plist \
-  ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.qa-skills.customer-defect-triage.plist
-```
-
+Keep-alive in production is **launchd**, not Jenkins and not `run-once`.
 Logs: `/tmp/qa-skills-customer-defect-triage.log` and
 `/tmp/qa-skills-customer-defect-triage.err`. Host notes:
 [`skills/customer-defect-triage/deploy/README.md`](skills/customer-defect-triage/deploy/README.md).
@@ -411,7 +405,7 @@ It does **not** start `serve`.
 | Piece | Who | What |
 | --- | --- | --- |
 | Hourly refresh | Jenkins, `TZ=Asia/Shanghai`, cron `0 * * * *` | `run-once --output-dir` the production root above. 24×7, including weekends. |
-| Page | launchd `KeepAlive` | `run.sh serve --host 0.0.0.0 --port 4319` on the same `QA_SKILLS_HOME`. |
+| Page | launchd `KeepAlive` | Application Support `serve-live.sh` → `serve-live.mjs` on `0.0.0.0:4319` from `last-projection.path`. |
 | Hourly Teams | same completeness-green `run-once` | **Material deltas only** — membership, category, progress, proposal, reconciliation, or 14-day no-progress. Cosmetic Jira noise is not a card. No delta ⇒ skip (`no_material_delta`). |
 | Daily summary | same `run-once` when Shanghai local time is 18:00 | Independent Teams **and** Feishu cards for the `00:00–18:00` Asia/Shanghai story. Missed or post-18:00 actions carry forward until that channel succeeds. |
 
@@ -436,17 +430,20 @@ fires ingest + dashboard restart at **:00 and :30 Asia/Shanghai**
 shows Jira freshness in Asia/Shanghai (no Teams).
 
 macOS TCC blocks `/bin/bash` from executing scripts under `~/Documents`
-(exit 126). Install via the helper, which copies the wrapper to
-`~/Library/Application Support/`:
+(exit 126). The unified helper copies both wrappers to Application Support,
+seeds `last-projection.path`, bootstraps KeepAlive serve **and** the refresh
+timer, and kickstarts **serve** only (`RunAtLoad` stays false on refresh so
+install does not ingest):
 
 ```bash
 bash skills/customer-defect-triage/deploy/install-refresh.sh
 ```
 
-Each fire runs the Application Support copy of `refresh-and-serve.sh`:
-rebuild the hour projection from live Jira, then restart `:4319` onto
-that file via `serve-live.mjs`. Assignment journal is not rewritten.
-Logs: `/tmp/qa-skills-customer-defect-triage.refresh.log`.
+Each :00/:30 fire runs the Application Support copy of
+`refresh-and-serve.sh`: rebuild the hour projection from live Jira, write
+`last-projection.path`, then `kickstart -k` KeepAlive serve. Assignment
+journal is not rewritten. Logs:
+`/tmp/qa-skills-customer-defect-triage.refresh.log`.
 
 One-shot from the repo wrapper still works interactively:
 

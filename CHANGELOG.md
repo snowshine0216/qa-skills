@@ -1,3 +1,16 @@
+## [0.17.1.14] - 2026-08-19
+
+### Fixed
+
+- **Customer Defect Triage live dashboard survives reboot.** KeepAlive `serve-live` starts at login from `last-projection.path`; the :00/:30 refresh timer still ingests and kickstarts serve. `/bin/bash` still cannot execute Documents scripts. Install/refresh wait for a *new* `:4319` PID (not the pre-kill listener) and `listen_pids` no longer aborts under `set -e` when the port is empty.
+
+## [0.17.1.13] - 2026-08-18
+
+### Fixed
+
+- **QA plan XMind no longer paints Pre-Requisites and Common Setup as P1 categories.** Unindented and already-indented bullets nest under H2/H3; canonical coverage layers stay first-level; empty table-only H2s with a later sibling are omitted.
+- **Scenario 2 locale CLI test bounds its `spawnSync`.** The unbounded-exec gate refused pushes after that file landed without a measured timeout.
+
 ## [0.17.1.12] - 2026-08-18
 
 ### Fixed

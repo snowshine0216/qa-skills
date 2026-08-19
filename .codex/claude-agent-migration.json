@@ -9,6 +9,7 @@
     "locale-browser-runner.toml",
     "locale-input-generator.toml",
     "locale-output-validator.toml",
+    "locale-playwright-runner.toml",
     "locale-summary-generator.toml",
     "qa-artifact-map-summarizer.toml",
     "qa-capability-draft-resolver.toml",
