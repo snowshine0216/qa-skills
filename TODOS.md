@@ -14,15 +14,7 @@ Parked programs (do not copy items here):
 
 ## Host ops after required-fixes merge
 
-- [ ] **After merge, check out `main` on the launchd checkout and reinstall wrappers.** Documents may sit on `fix/cda-gated-workflow` even when SHA equals `main`. Then:
-
-```
-git -C /Users/xuyin/Documents/Repository/qa-skills checkout main
-git -C /Users/xuyin/Documents/Repository/qa-skills pull
-bash /Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/deploy/install-refresh.sh
-```
-
-Application Support then gets KeepAlive `serve-live.sh` plus Stage 1 loud-fail logging. launchd does not `git pull`.
+- [x] **After merge, check out `main` on the launchd checkout and reinstall wrappers.** Documents had uncommitted CDA WIP on `fix/cda-gated-workflow`; stashed as `cda-gated-workflow WIP before required-fixes pull`, checked out `main`, fast-forwarded to `16d9f39bb` (v0.17.1.15). `install-refresh.sh` exit 0 (2026-08-19 11:56). KeepAlive `com.qa-skills.customer-defect-triage` running pid 87526; http://127.0.0.1:4319/ → 200. Application Support wrapper has Stage 1 loud-fail (no `nodeRuntime.sh`) plus KeepAlive `last-projection.path` / kickstart. Pointer: `runtime/hours/run-2026-08-19T11-30/projection.json`.
 - [ ] **`serve-live.mjs` still calls Jira `/myself` before listen.** KeepAlive can crash-loop for 10s intervals until network/Jira is up; stock `run.sh serve` listened from disk without that gate.
 
 ## Stage 1 — Customer defect triage live ops

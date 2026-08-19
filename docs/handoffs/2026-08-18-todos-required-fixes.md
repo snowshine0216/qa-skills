@@ -3,8 +3,8 @@
 ## Goal
 
 Land the slim required backlog from [`TODOS.md`](../../TODOS.md) onto `main`. Plan stages
-1–7 are closed. Leftovers that need a design decision stay in `TODOS.md`; host-ops
-reinstall happens after this PR merges.
+1–7 are closed. Host-ops reinstall after #757 is done. Leftovers that need a design
+decision stay in `TODOS.md`.
 
 Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowers/plans/2026-08-18-todos-required-fixes.md).
 
@@ -18,9 +18,9 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 
 ## Branch + PR
 
-- Branch: `cursor/1b5b2eee`
-- Integration→main PR: https://github.com/xuyin_mstr/qa-skills/pull/757
-- Merged `origin/main` (v0.17.1.14 KeepAlive #754) as `414b92615`
+- Branch: `chore/check-off-launchd-reinstall` (follow-up from `main` after #757)
+- Integration→main PR: https://github.com/xuyin_mstr/qa-skills/pull/757 — MERGED as `16d9f39bb`
+- Merged `origin/main` (v0.17.1.14 KeepAlive #754) into integration as `414b92615`
 - VERSION: `0.17.1.15`
 
 ## Environment & ports
@@ -28,7 +28,7 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 - Live page: http://127.0.0.1:4319/ and http://10.197.104.237:4319/ — `serve-live` on Documents checkout. That URL is CDT, not the QPO error dashboard.
 - Production output: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` only. Never write this campaign under `~/.qa-skills` or a worktree `output/`.
 - launchd: `com.qa-skills.customer-defect-triage.refresh` and KeepAlive `com.qa-skills.customer-defect-triage`. `QA_SKILLS_HOME=/Users/xuyin/Documents/Repository/qa-skills`. Timer runs the Application Support *copy* of `refresh-and-serve.sh`, not this worktree's file.
-- Documents checkout was on `fix/cda-gated-workflow` at the same SHA as `main` (`fe3f57ef9`) before this landing. After merge, check out `main` and pull, then `bash skills/customer-defect-triage/deploy/install-refresh.sh`.
+- Documents checkout is on `main` at `16d9f39bb` (v0.17.1.15). Uncommitted CDA WIP was stashed as `cda-gated-workflow WIP before required-fixes pull`. Restore with `git -C /Users/xuyin/Documents/Repository/qa-skills stash pop` only after switching back to `fix/cda-gated-workflow`.
 
 ## Done (with evidence)
 
@@ -44,10 +44,12 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 - [x] Stage 7 pre-push — 150 files, 2681 passed
 - [x] Stage 7 merged — PR #756 squash `8d3439093`
 - [x] Merged `origin/main` into integration — `414b92615`. Wrapper auto-merge kept Stage 1 loud-fail (no `nodeRuntime.sh`) plus KeepAlive `last-projection.path` / kickstart. Deploy tests: 2 files, 11 passed, vitest 4.1.10, exit 0 (2026-08-19 11:43)
+- [x] Integration→main PR #757 merged as `16d9f39bb` (v0.17.1.15)
+- [x] Pre-push on push to `cursor/1b5b2eee`: 150 files, 2683 passed
+- [x] Documents `main` pulled to `16d9f39bb`; `install-refresh.sh` exit 0; KeepAlive pid 87526; http://127.0.0.1:4319/ → 200 (2026-08-19 11:56)
 
 ## Remaining (ordered)
 
-- [ ] Merge PR #757 into `main`, then on Documents checkout: `git checkout main && git pull` and `bash skills/customer-defect-triage/deploy/install-refresh.sh` (KeepAlive + Stage 1 loud-fail copy)
 - [ ] Codex implicit invocation (Stage 4 leftover; not in the Stage 4 milestone) — needs a Codex-side check, not a Claude flag
 - [ ] Excluded-project fixture accounting; local approval provenance (in `TODOS.md` Stage 6 list, not in the plan Stage 6 milestone)
 - [ ] `serve-live.mjs` still calls Jira `/myself` before listen (KeepAlive leftover from #754)
@@ -69,7 +71,7 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 - Stage 7 `decorateArtifactOpenPaths` still injects `confineExistingFile` for listing `open_path`; GET `/api/artifact` and served-byte sha256 use `readConfinedArtifact` (no-follow fd). Listing is not the byte-read seam.
 - Stage 7 disposition headings are copied from post-validate: `## Verdict After Refactor` and `## Final Disposition`.
 - Stage 7 `recordStep` still never throws; a typed migration error means no attempt-1 row is written. `resolveTraceAttempt` itself rethrows `LegacyBackedgeMigrationError`.
-- Leftover parking: Codex deny, excluded-project A3 accounting, and approval identity are design questions, not merge blockers. Host-ops reinstall is the only leftover that must run in this session after #757 lands.
+- Leftover parking: Codex deny, excluded-project A3 accounting, approval identity, and KeepAlive `/myself` are design questions, not merge blockers. Host-ops reinstall ran after #757 (`install-refresh.sh` exit 0).
 
 ## Awaiting human confirmation
 
@@ -105,14 +107,14 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 - CDT hydrate: `JIRA_HYDRATE_CONCURRENCY = 4`; 429 retry max 3 via `withHydrateRetry`. Search is not retried. `asOf` equal timestamps are allowed; strictly later `fields.updated` fails closed. Ingest prunes only `/^[A-Z][A-Z0-9]+-\d+\.json$/` under `runtime/source`. Rebuild lock is `outputDir/.rebuild.lock` with a `pid` file; live pid blocks, empty/dead pid is reclaimed. Result temp is `.result.${nonce}.tmp`. Generation-read `EACCES`/`EPERM`/`EIO`/`EMFILE`/`ENOSPC` must throw, not `replayMismatchCount: 1`.
 - Dashboard artifact bytes: `readConfinedArtifact` realpaths the run root, `O_RDONLY|O_NOFOLLOW` the leaf, then verifies the fd (`/dev/fd/${fd}` and/or `/proc/self/fd/${fd}`, else parent+basename ino match) stays under `root+sep`. Symlink-to-outside is 403 `OUTSIDE_RUN_DIR`, not 404.
 - Do not stage `.codex/config.toml` or `output.tar.gz`.
-- Documents primary checkout may sit on `fix/cda-gated-workflow` even when SHA equals `main`. After #757 lands, check out `main` before pull.
+- Documents primary checkout may sit on `fix/cda-gated-workflow` even when SHA equals `main`. After #757 it was switched to `main`; CDA WIP is stash `cda-gated-workflow WIP before required-fixes pull`.
 
 ## Next command to run
 
-After #757 is merged:
+Workstream closed on `main` at `16d9f39bb`. Leftovers in `TODOS.md` are design questions; do not start them from this handoff.
 
 ```
-git -C /Users/xuyin/Documents/Repository/qa-skills checkout main
-git -C /Users/xuyin/Documents/Repository/qa-skills pull
-bash /Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/deploy/install-refresh.sh
+# restore CDA WIP only after leaving main:
+git -C /Users/xuyin/Documents/Repository/qa-skills checkout fix/cda-gated-workflow
+git -C /Users/xuyin/Documents/Repository/qa-skills stash pop
 ```
