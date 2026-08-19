@@ -14,7 +14,15 @@ Parked programs (do not copy items here):
 
 ## Host ops after required-fixes merge
 
-- [ ] **After merge, pull the launchd checkout and reinstall wrappers.** `git -C /Users/xuyin/Documents/Repository/qa-skills pull` then `bash skills/customer-defect-triage/deploy/install-refresh.sh` so Application Support gets KeepAlive `serve-live.sh` plus Stage 1 loud-fail logging. launchd does not `git pull`.
+- [ ] **After merge, check out `main` on the launchd checkout and reinstall wrappers.** Documents may sit on `fix/cda-gated-workflow` even when SHA equals `main`. Then:
+
+```
+git -C /Users/xuyin/Documents/Repository/qa-skills checkout main
+git -C /Users/xuyin/Documents/Repository/qa-skills pull
+bash /Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/deploy/install-refresh.sh
+```
+
+Application Support then gets KeepAlive `serve-live.sh` plus Stage 1 loud-fail logging. launchd does not `git pull`.
 - [ ] **`serve-live.mjs` still calls Jira `/myself` before listen.** KeepAlive can crash-loop for 10s intervals until network/Jira is up; stock `run.sh serve` listened from disk without that gate.
 
 ## Stage 1 — Customer defect triage live ops
@@ -35,7 +43,7 @@ Parked programs (do not copy items here):
 
 ## Stage 3 — Dynamic-template-v5 leftovers
 
-The replacement plan itself is done. These three remain before `simplified` is trustworthy in a live shell.
+The replacement plan itself is done. The three `simplified` trust items below landed.
 
 - [x] **`run.sh` simplified-arm stamp read.** Subprocess `runShSimplifiedArm.test.mjs` proves `generator: simplified` dispatches `phase_v5_analyze` (not phase3). Reader is `printTaskGeneratorStamp.mjs` (`readGeneratorStamp`); a failed read no longer swallows into comprehensive.
 - [x] **4.5 / 5b / 7 consume a real v5-aliased draft.** Consume fixtures are `validPlan('v5-aliased-test-sha')` at the 4b alias / 4.5 / 5b paths, not Current QPO-shaped bodies.
@@ -60,7 +68,7 @@ The replacement plan itself is done. These three remain before `simplified` is t
 
 ## Stage 6 — Triage scheduled-rollout gates
 
-Land before Stage 7 enables unattended scheduled runs.
+Plan-milestone ingest gates landed. The two open items below need a design decision, not a merge.
 
 - [x] **Bound bulk Jira hydration and add rate-limit retry.** `fetchCompleteIssues` hydrates all distinct issue keys concurrently and does not retry Jira 429 responses. Add a concurrency policy plus `Retry-After` handling.
 - [x] **Prune stale source records when a Jira issue leaves the active snapshot.** Publish from a complete staged key set so zero-mismatch evidence cannot retain an out-of-scope issue.

@@ -2,8 +2,9 @@
 
 ## Goal
 
-Clear the slim required backlog in [`TODOS.md`](../../TODOS.md). All seven plan stages are
-closed on integration. Leftovers sit outside the plan milestones.
+Land the slim required backlog from [`TODOS.md`](../../TODOS.md) onto `main`. Plan stages
+1–7 are closed. Leftovers that need a design decision stay in `TODOS.md`; host-ops
+reinstall happens after this PR merges.
 
 Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowers/plans/2026-08-18-todos-required-fixes.md).
 
@@ -12,20 +13,22 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 - Plan: `docs/superpowers/plans/2026-08-18-todos-required-fixes.md`
 - Just closed: **Stage 7 — QPO forward-only review** (PR #756, squashed into `cursor/1b5b2eee` as `8d3439093`)
 - Next: **none** — plan Stages 1–7 are complete. Leftovers below are not a plan stage.
-- Remaining after that: Codex implicit invocation leftover; install `refresh-and-serve.sh` onto the launchd Application Support copy; excluded-project fixture accounting; local approval provenance
+- Remaining after that: Codex implicit invocation; excluded-project fixture accounting; local approval provenance; KeepAlive `/myself` pre-listen crash-loop
 - Integration branch: `cursor/1b5b2eee` (worktree kept at `/Users/xuyin/.cursor/worktrees/qa-skills/i2m3`)
 
 ## Branch + PR
 
 - Branch: `cursor/1b5b2eee`
-- Stage 7 PR: https://github.com/xuyin_mstr/qa-skills/pull/756 — MERGED (squash)
-- Integration SHA: `8d3439093`
+- Integration→main PR: https://github.com/xuyin_mstr/qa-skills/pull/757
+- Merged `origin/main` (v0.17.1.14 KeepAlive #754) as `414b92615`
+- VERSION: `0.17.1.15`
 
 ## Environment & ports
 
-- Live page: http://127.0.0.1:4319/ and http://10.197.104.237:4319/ — `serve-live` on Documents checkout, hour `run-2026-08-18T17-30` at last restart. That URL is CDT, not the QPO error dashboard.
+- Live page: http://127.0.0.1:4319/ and http://10.197.104.237:4319/ — `serve-live` on Documents checkout. That URL is CDT, not the QPO error dashboard.
 - Production output: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage` only. Never write this campaign under `~/.qa-skills` or a worktree `output/`.
-- launchd: `com.qa-skills.customer-defect-triage.refresh`, `QA_SKILLS_HOME=/Users/xuyin/Documents/Repository/qa-skills`. Timer runs the Application Support *copy* of `refresh-and-serve.sh`, not this worktree's file.
+- launchd: `com.qa-skills.customer-defect-triage.refresh` and KeepAlive `com.qa-skills.customer-defect-triage`. `QA_SKILLS_HOME=/Users/xuyin/Documents/Repository/qa-skills`. Timer runs the Application Support *copy* of `refresh-and-serve.sh`, not this worktree's file.
+- Documents checkout was on `fix/cda-gated-workflow` at the same SHA as `main` (`fe3f57ef9`) before this landing. After merge, check out `main` and pull, then `bash skills/customer-defect-triage/deploy/install-refresh.sh`.
 
 ## Done (with evidence)
 
@@ -37,25 +40,27 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 - [x] Stage 4 merged — PR #752 squash `60d3211dd`
 - [x] Stage 5 merged — PR #753 squash `a3521dce0`
 - [x] Stage 6 merged — PR #755 squash `fb078b1fd`
-- [x] Stage 7 A1 — 6 files, 167 passed, vitest 4.1.10, exit 0 (2026-08-19 11:17). Suites: `artifactOpenPath` + `server` + `confinedArtifactRead` + `legacyBackedgeMigration` + `phaseLifecycle` + `stepTrace`
+- [x] Stage 7 A1 — 6 files, 167 passed, vitest 4.1.10, exit 0 (2026-08-19 11:17)
 - [x] Stage 7 pre-push — 150 files, 2681 passed
 - [x] Stage 7 merged — PR #756 squash `8d3439093`
+- [x] Merged `origin/main` into integration — `414b92615`. Wrapper auto-merge kept Stage 1 loud-fail (no `nodeRuntime.sh`) plus KeepAlive `last-projection.path` / kickstart. Deploy tests: 2 files, 11 passed, vitest 4.1.10, exit 0 (2026-08-19 11:43)
 
 ## Remaining (ordered)
 
-- [ ] Codex implicit invocation (Stage 4 leftover; not in the Stage 4 milestone)
-- [ ] Install the new `refresh-and-serve.sh` onto the launchd Application Support copy so Stage 1 items 2–3 fire on the timer
+- [ ] Merge PR #757 into `main`, then on Documents checkout: `git checkout main && git pull` and `bash skills/customer-defect-triage/deploy/install-refresh.sh` (KeepAlive + Stage 1 loud-fail copy)
+- [ ] Codex implicit invocation (Stage 4 leftover; not in the Stage 4 milestone) — needs a Codex-side check, not a Claude flag
 - [ ] Excluded-project fixture accounting; local approval provenance (in `TODOS.md` Stage 6 list, not in the plan Stage 6 milestone)
+- [ ] `serve-live.mjs` still calls Jira `/myself` before listen (KeepAlive leftover from #754)
 
 ## Deviations
 
 - Stage 2 used `--fail-with-body` because real curl `--fail -o` writes zero bytes on HTTP 400.
 - Remaining-collision suffix is `bar-shot.png-2`, not `bar-shot-2.png`.
-- No VERSION bump on stage PRs (Stages 1–7 did not bump; PATCH would stack per stage).
+- No VERSION bump on stage PRs (Stages 1–7 did not bump; PATCH stacked once at integration→main as `0.17.1.15`).
 - Stage 3 5b consume proof is a v5 cue in the simplified 5b prompt (`Coverage Lens Dispositions`), not the full draft body; the agent is still told to `Read` the 4.5 path. Phase 7 keeps both the production H1 and the v5 title line (`Feature QA Plan (KEY)` is not an H1, so it is not stripped).
 - Full `npm test` on this worktree: vitest gate red with 6 failures that also fail on pre-Stage-2 integration (CDT stageTrust, missing `@axe-core/playwright`, missing `knowledge/_catalog.json`, missing QPO output tree). Isolation + bats + cleanup green. Pre-push core suites 2681 passed.
 - Stage 4 plan listed `cli/resolveMainRoot.mjs`; the fix is `lib/run-trace/mainRoot.sh` calling `load_node_runtime` before that CLI. The CLI itself is unchanged.
-- Stage 4 Codex implicit invocation stayed open — out of the plan milestone.
+- Stage 4 Codex implicit invocation stayed open — out of the plan milestone. Untracked `.codex/config.toml` (`approval_policy = "never"`) is local Codex config, not a skill deny; do not commit it or `output.tar.gz`.
 - `mainRootManagedNode.test.mjs` first landing failed `#374` unbounded-exec and spawn-budget gates; bounded with `SMALL_BINARY_TIMEOUT_MS` and raised vitest budgets (second commit, folded into the squash).
 - Stage 5 QPO still does not pass `knowledgeDir` into inject; it defaults to repo `knowledge/`, which is durable. Skip stamps live under `knowledgeDir/raw/<source>/<runKey>`, while collect/digest stay on the caller’s per-run staging `rawDir`.
 - Stage 6 Retry-After honors integer seconds only (HTTP-date skipped). Missing header sleeps `JIRA_HYDRATE_DEFAULT_RETRY_AFTER_MS` (1000); delays cap at `JIRA_HYDRATE_MAX_RETRY_AFTER_MS` (60000). Hydrate concurrency is 4; 429 retries max 3.
@@ -64,6 +69,7 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 - Stage 7 `decorateArtifactOpenPaths` still injects `confineExistingFile` for listing `open_path`; GET `/api/artifact` and served-byte sha256 use `readConfinedArtifact` (no-follow fd). Listing is not the byte-read seam.
 - Stage 7 disposition headings are copied from post-validate: `## Verdict After Refactor` and `## Final Disposition`.
 - Stage 7 `recordStep` still never throws; a typed migration error means no attempt-1 row is written. `resolveTraceAttempt` itself rethrows `LegacyBackedgeMigrationError`.
+- Leftover parking: Codex deny, excluded-project A3 accounting, and approval identity are design questions, not merge blockers. Host-ops reinstall is the only leftover that must run in this session after #757 lands.
 
 ## Awaiting human confirmation
 
@@ -81,7 +87,7 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 ## Gotchas & landmines
 
 - Do not confuse this workstream with [`docs/handoffs/2026-08-18-customer-defect-triage.md`](2026-08-18-customer-defect-triage.md) (BCSA processedBy gate).
-- launchd does not `git pull`. Wrapper changes do not reach `:00`/`:30` until Application Support is recopied.
+- launchd does not `git pull`. Wrapper changes do not reach `:00`/`:30` until Application Support is recopied via `install-refresh.sh`.
 - `writeMockCurl` must keep the `--fail` vs `--fail-with-body` split or A3 will pass against a mock and fail against Jira.
 - Keep sealed Stage 4 five-project `EXACT_SOURCE_PROJECTS` and the sealed 12-name roster. Live overlay stays six projects including BCSA.
 - `attach-and-comment.sh` is 189 lines (11 under the 200 cap).
@@ -98,7 +104,15 @@ Plan: [`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../superpowe
 - Disk identifier names can disagree with Cursor overlays — trust `sed`/`rg` on disk.
 - CDT hydrate: `JIRA_HYDRATE_CONCURRENCY = 4`; 429 retry max 3 via `withHydrateRetry`. Search is not retried. `asOf` equal timestamps are allowed; strictly later `fields.updated` fails closed. Ingest prunes only `/^[A-Z][A-Z0-9]+-\d+\.json$/` under `runtime/source`. Rebuild lock is `outputDir/.rebuild.lock` with a `pid` file; live pid blocks, empty/dead pid is reclaimed. Result temp is `.result.${nonce}.tmp`. Generation-read `EACCES`/`EPERM`/`EIO`/`EMFILE`/`ENOSPC` must throw, not `replayMismatchCount: 1`.
 - Dashboard artifact bytes: `readConfinedArtifact` realpaths the run root, `O_RDONLY|O_NOFOLLOW` the leaf, then verifies the fd (`/dev/fd/${fd}` and/or `/proc/self/fd/${fd}`, else parent+basename ino match) stays under `root+sep`. Symlink-to-outside is 403 `OUTSIDE_RUN_DIR`, not 404.
+- Do not stage `.codex/config.toml` or `output.tar.gz`.
+- Documents primary checkout may sit on `fix/cda-gated-workflow` even when SHA equals `main`. After #757 lands, check out `main` before pull.
 
 ## Next command to run
 
-Plan stages are done. Review or merge the integration→main PR when ready (do not auto-merge). Leftovers are in Remaining.
+After #757 is merged:
+
+```
+git -C /Users/xuyin/Documents/Repository/qa-skills checkout main
+git -C /Users/xuyin/Documents/Repository/qa-skills pull
+bash /Users/xuyin/Documents/Repository/qa-skills/skills/customer-defect-triage/deploy/install-refresh.sh
+```
