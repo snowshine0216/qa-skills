@@ -63,6 +63,6 @@ Land before Stage 7 enables unattended scheduled runs.
 
 ## Stage 7 — QPO forward-only review
 
-- [ ] **Make dashboard artifact reads descriptor-confined.** Open artifacts with no-follow semantics and verify the opened descriptor remains below the resolved run root, so a concurrent local path swap cannot escape confinement between validation and read.
-- [ ] **Parse legacy migration verdicts only from explicit disposition sections.** Replace document-wide `- accept` / `- return phase5a` matching with the shared disposition parser.
-- [ ] **Preserve migration integrity errors during trace-attempt resolution.** Do not let `resolveTraceAttempt()` convert a typed legacy migration failure into attempt `1`.
+- [x] **Make dashboard artifact reads descriptor-confined.** Open artifacts with no-follow semantics and verify the opened descriptor remains below the resolved run root, so a concurrent local path swap cannot escape confinement between validation and read.
+- [x] **Parse legacy migration verdicts only from explicit disposition sections.** Replace document-wide `- accept` / `- return phase5a` matching with the shared disposition parser.
+- [x] **Preserve migration integrity errors during trace-attempt resolution.** Do not let `resolveTraceAttempt()` convert a typed legacy migration failure into attempt `1`.

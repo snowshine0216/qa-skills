@@ -29,10 +29,10 @@
 //     OBSERVED; it does not act on the run.
 //
 // `/api/artifact` is the only route that reads arbitrary bytes, and it is
-// CONFINED: the run directory is derived from safe segments, the requested path
-// is resolved against it, both sides are realpath'd, and anything landing
-// outside is 403 — not 404, which would read as "no such file" and hide the
-// attempt.
+// CONFINED: the run directory is derived from safe segments, the file is opened
+// with no-follow, the opened descriptor is verified under the canonical run
+// root, and anything landing outside is 403 — not 404, which would read as
+// "no such file" and hide the attempt.
 //
 // IT SERVES RAW BYTES, INCLUDING CREDENTIAL-BEARING ONES. This is a deliberate
 // product decision (design doc §3.2), not an oversight: the route used to scan
@@ -66,6 +66,7 @@ import { skillProfile } from './skillRegistry.mjs'
 import { resolveExecutionContract, resolveExecutionEvidence } from '../../lib/run-trace/executionContract.mjs'
 import { renderMarkdown } from './markdownRenderer.mjs'
 import { decorateArtifactOpenPaths } from './artifactOpenPath.mjs'
+import { readConfinedArtifact } from './confinedArtifactRead.mjs'
 import {
   DASHBOARD_ASSET_MANIFEST,
   DASHBOARD_REVISION_HEADER,
@@ -490,7 +491,7 @@ function routeRun(res, { mainRoot }, skill, feature, runId) {
     artifacts: detail.artifacts,
     runDir: found.run_dir,
     confineFile: confineExistingFile,
-    sha256File: sha256ExistingFile,
+    sha256File: (path) => sha256ExistingFile(found.run_dir, path),
   }) }
   return sendJson(res, 200, {
     detail: decoratedDetail,
@@ -533,14 +534,10 @@ function confineExistingFile(runDir, requested) {
   try { return statSync(real).isFile() ? real : null } catch { return null }
 }
 
-function sha256ExistingFile(path) {
-  try {
-    const { size } = statSync(path)
-    if (size > MAX_ARTIFACT_BYTES) return null
-    return createHash('sha256').update(readFileSync(path)).digest('hex')
-  } catch {
-    return null
-  }
+function sha256ExistingFile(runDir, requested) {
+  const result = readConfinedArtifact({ runDir, requested, maxBytes: MAX_ARTIFACT_BYTES })
+  if (!result.ok) return null
+  return createHash('sha256').update(result.bytes).digest('hex')
 }
 
 // `diff`/`patch` are here for the raw change diffs phase 1 saves alongside its
@@ -576,6 +573,17 @@ const artifactContentType = (path) => {
 // whose sha does not match the report, which is worse than refusing.
 const MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
 
+function sendArtifactRefusal(res, result, requested, runDir) {
+  if (result.reason === 'outside') {
+    return sendError(res, 403, 'OUTSIDE_RUN_DIR', `${requested} resolves outside ${runDir}`)
+  }
+  if (result.reason === 'too_large') {
+    return sendError(res, 413, 'ARTIFACT_TOO_LARGE',
+      `${requested} is ${result.size} bytes, over the ${MAX_ARTIFACT_BYTES}-byte viewer cap — open it directly at ${result.servedPath}`)
+  }
+  return sendError(res, 404, 'NO_SUCH_ARTIFACT', `${requested} is not a file in the run directory`)
+}
+
 function routeArtifact(res, { mainRoot, query }) {
   const [skill, feature, runId, requested] = ['skill', 'feature', 'run', 'path'].map((key) => query.get(key))
   if (!skill || !feature || !runId || !requested) {
@@ -589,17 +597,9 @@ function routeArtifact(res, { mainRoot, query }) {
   if (!source) return sendError(res, 404, 'NO_SUCH_RUN', `${skill}/${feature}/${runId} is not on disk`)
   const runDir = source.runDir
 
-  const target = confine(runDir, requested)
-  if (!target) return sendError(res, 403, 'OUTSIDE_RUN_DIR', `${requested} resolves outside ${runDir}`)
-  if (!existsSync(target) || !statSync(target).isFile()) return sendError(res, 404, 'NO_SUCH_ARTIFACT', `${requested} is not a file in the run directory`)
-
-  const { size } = statSync(target)
-  if (size > MAX_ARTIFACT_BYTES) {
-    return sendError(res, 413, 'ARTIFACT_TOO_LARGE',
-      `${requested} is ${size} bytes, over the ${MAX_ARTIFACT_BYTES}-byte viewer cap — open it directly at ${target}`)
-  }
-
-  const bytes = readFileSync(target)
+  const result = readConfinedArtifact({ runDir, requested, maxBytes: MAX_ARTIFACT_BYTES })
+  if (!result.ok) return sendArtifactRefusal(res, result, requested, runDir)
+  const { bytes, servedPath: target } = result
   if (query.get('view') === 'rendered' && /\.md$/i.test(withoutArchiveSuffix(target))) {
     const raw = bytes.toString('utf8')
     return sendJson(res, 200, { kind: 'markdown', raw, html: renderMarkdown(raw) }, {

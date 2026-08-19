@@ -99,6 +99,38 @@ describe('migrateLegacyReviewBackedge', () => {
     }
   })
 
+  it('rejects exact legacy shape when Phase 5a accept is only under a non-disposition heading', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'legacy-review-stray-accept-'))
+    const contextDir = join(runDir, 'context')
+    const draftsDir = join(runDir, 'drafts')
+    mkdirSync(contextDir)
+    mkdirSync(draftsDir)
+    const taskPath = join(runDir, 'task.json')
+    const runPath = join(runDir, 'run.json')
+    const task = {
+      feature_id: 'TEST-1', current_phase: 'phase_5b_checkpoint_refactor', return_to_phase: 'phase5a',
+      phase5a_round: 5, phase5b_round: 1, latest_draft_phase: 'phase5b', latest_draft_path: 'drafts/qa_plan_phase5b_r1.md',
+    }
+    writeFileSync(taskPath, JSON.stringify(task))
+    writeFileSync(runPath, JSON.stringify({
+      run_key: 'legacy-stray-accept', blocking_issues: [], advisories: [], bypass_audit_log: [],
+      validation_history: [validationPass('phase5a', 5), validationPass('phase5b', 1)],
+    }))
+    writeFileSync(join(draftsDir, 'qa_plan_phase5a_r5.md'), '# accepted draft\n')
+    writeFileSync(join(contextDir, 'review_delta_TEST-1_phase5a_r5.md'), '## Notes\n- accept\n\n## Verdict After Refactor\nlooks fine\n')
+    writeFileSync(join(draftsDir, 'qa_plan_phase5b_r1.md'), '# checkpoint draft\n')
+    writeFileSync(join(contextDir, 'checkpoint_audit_TEST-1_phase5b_r1.md'), '## Checkpoint Summary\nready\n')
+    writeFileSync(join(contextDir, 'checkpoint_delta_TEST-1_phase5b_r1.md'), '## Final Disposition\n- return phase5a\n')
+    try {
+      await expect(migrateLegacyReviewBackedgeFromRunDir({
+        featureId: 'TEST-1', runDir,
+        state: { taskPath, runPath, task, run: JSON.parse(readFileSync(runPath, 'utf8')) },
+      })).rejects.toMatchObject({ name: 'LegacyBackedgeMigrationError', reasonCode: 'round_lineage_invalid' })
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('normalizes the durable post-backedge canary without requiring a nonexistent Phase 5b draft', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'legacy-review-post-backedge-'))
     const contextDir = join(runDir, 'context')
