@@ -1,8 +1,8 @@
 ---
 name: customer-defect-analysis
 disable-model-invocation: true
-description: Hands-on investigation of one customer Jira defect — ticket-env repro, in-house check, RCA, screenshot comment.
-version: 0.1.0
+description: Gated investigation of one customer Jira defect — repro, inspect, draft, approve-to-post.
+version: 0.2.0
 command: bash skills/customer-defect-analysis/scripts/run.sh
 ---
 
@@ -20,14 +20,14 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # Customer Defect Analysis
 
-Hands-on investigation of **one** customer Jira defect: read the ticket, reproduce on the provided env, try the same steps in-house, write RCA, then attach screenshots and a wiki comment.
+Gated investigation of **one** customer Jira defect: reproduce, inspect, draft a Jira comment, then post only after the human approves.
 
 ```bash
 bash skills/customer-defect-analysis/scripts/run.sh --help
 bash skills/customer-defect-analysis/scripts/run.sh init <ISSUE_KEY>
 ```
 
-Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{customer-env,inhouse,analysis,jira-upload}`.
+Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{customer-env,inhouse,analysis,analysis/network,jira-upload}`.
 Do not write under `output/customer-defect-triage`. This skill does not drive a browser itself.
 
 ## When to use / When not to use
@@ -35,65 +35,72 @@ Do not write under `output/customer-defect-triage`. This skill does not drive a 
 | Use | Do not use |
 |---|---|
 | Human asks to read a customer ticket, reproduce on the provided env, try in-house, and analyze root cause. | `customer-defect-triage` — board ingest / human Assign on `:4319`. |
-| One ticket, ticket-env + in-house loop, screenshot comment. | `defects-analysis` — risk report for a ticket, feature, or release. |
+| One ticket, ticket-env + in-house loop, gated draft then approve-to-post. | `defects-analysis` — risk report for a ticket, feature, or release. |
 | | `rca` / `explain-defect` — doc-only fetch + write; no browser loop. |
 
 ## Workflow
 
-### 1. Read the ticket
+### Prelude — init, ticket, env
 
-Use `bash skills/jira-cli/scripts/jira-run.sh` for `issue view`, comments, and `--raw` attachment JSON. Search siblings / `text ~` with `jira-run.sh issue list -p <PROJ> -q '...'`. Do **not** put `ORDER BY` inside `search-jira.sh` — it wraps JQL in `AND (...)` and Jira 400s.
+Not a human gate.
 
-**Done when:** you have summary, description, comments, attachment names, and any sibling hits on disk or in notes. Details: [references/read-jira.md](references/read-jira.md).
+1. `bash skills/customer-defect-analysis/scripts/run.sh init <KEY>` — creates the workspace including `analysis/network`.
+2. Read the ticket. Details: [references/read-jira.md](references/read-jira.md).
+3. Parse env + credentials from the ticket. Stop if a required secret is missing.
 
-### 2. Parse env + steps
+**Done when:** the workspace exists, ticket notes are on disk, and every credential came from the ticket or the user.
 
-Extract host, project, login, and repro steps from the ticket only. Do not invent credentials. Stop if a required secret is missing.
+### 1. Reproduce
 
-**Done when:** env URL, project, and steps are written down, and every credential came from the ticket or the user.
+Use strategy-test + playwright-cli on the ticket env. Session name ≤ 17 chars. Screenshots go to `.../<KEY>/customer-env/`. When a healthy in-house env exists, run the same steps there (`.../<KEY>/inhouse/`). In-house does not block the confirm stop.
 
-### 3. Reproduce on the provided env
+Write `analysis/repro.md`: reproduced / not / blocked, steps, screenshot paths.
 
-Use strategy-test + playwright-cli. Session name ≤ 17 chars on macOS. Screenshots go to `output/customer-defect-analysis/<KEY>/customer-env/`.
+Details: [references/reproduce.md](references/reproduce.md).
 
-**Done when:** you have a pass/fail plus screenshots for the customer env. Details: [references/reproduce.md](references/reproduce.md).
+**Done when:** `analysis/repro.md` exists and the screenshots it names are on disk.
 
-### 4. Reproduce in-house
+**Stop:** ask the human to confirm the repro with `reproduced` / `yes`. Do not treat `approve` as publish until stage 4 after the draft was shown.
 
-Use a healthy project. Resolve URLs from `QA_BI_*` or `skills/strategy-test/env.json` — never hardcode a lab host. Record did-not-repro as a valid result. Screenshots go to `.../<KEY>/inhouse/`.
+### 2. Inspect
 
-**Done when:** in-house result is recorded (repro or did-not-repro) with evidence.
+Only after a confirmed repro. Follow [references/inspect.md](references/inspect.md): hook network before the failing click, dump JSON under `analysis/network`, then search local product clones. Classify ([references/classify.md](references/classify.md)) and write `analysis/root-cause.md`.
 
-### 5. Classify
+Skip this stage when the human confirmed did-not-repro.
 
-Read sibling tickets, feature tickets named in comments, MD/upgrade logs, and reports-work / dossier-fails splits. Classify **upgrade-regression** vs **product regression** vs **env-only**. Name the best owner from ticket history, not the current triage assignee. Example of an upgrade/MD miss: a Prompts-folder `UseInheritedLongName` flag that metadata update did not carry forward.
+**Done when:** `analysis/root-cause.md` states class, owner from history, request delta, and code pointers (or an explicit gap).
 
-**Done when:** class + owner + evidence pointers are chosen. Details: [references/classify.md](references/classify.md).
+### 3. Draft
 
-### 6. Write RCA
+Write `analysis/jira-comment.md` as **markdown** (headings, bold, code): what we saw, where it dropped. Do not put `!file|thumbnail!` lines in the draft — live and dry-run `publish --file` appends thumbnails. Did-not-repro still drafts (“could not reproduce” + evidence).
 
-Write `output/customer-defect-analysis/<KEY>/analysis/root-cause.md`.
-
-**Done when:** that file exists and states repro results, class, owner, and why.
-
-### 7. Publish (unless the user forbids posting)
+Dry-run:
 
 ```bash
 bash skills/customer-defect-analysis/scripts/run.sh publish \
-  --issue <KEY> --findings output/customer-defect-analysis/<KEY>/analysis/root-cause.md \
-  --file <shot.png> [--file <shot2.png>]
+  --issue <KEY> --findings output/customer-defect-analysis/<KEY>/analysis/jira-comment.md \
+  --file <shot> [--file ...] --dry-run
 ```
 
-Attach first, then API v2 wiki comment so `!file|thumbnail!` renders. `--dry-run` first if unsure. Never print `JIRA_API_TOKEN`.
+**Done when:** `analysis/jira-comment.md` exists and dry-run printed the wiki body.
 
-**Done when:** the ticket has the attachments and wiki comment, or the user forbade posting. Details: [references/publish.md](references/publish.md).
+**Stop:** show the human the draft path; wait for `post it` / `approve` — do not publish until they approve.
+
+### 4. Post
+
+Only after explicit approve (`post it` / `approve`). Live `publish` without `--dry-run`. Same attach-then-v2 comment. Never print `JIRA_API_TOKEN`.
+
+**Done when:** the ticket has attachments + comment, or the human declined (leave the draft on disk).
+
+Details: [references/publish.md](references/publish.md).
 
 ## Topic map (read lazily)
 
 - [references/read-jira.md](references/read-jira.md) — jira-run wrappers, `--raw` parse, sibling search, `search-jira.sh` ORDER BY trap
 - [references/reproduce.md](references/reproduce.md) — session name, BI Web login, license Continue, lab limits
+- [references/inspect.md](references/inspect.md) — playwright-cli network hook, payload compare, local clones
 - [references/classify.md](references/classify.md) — upgrade vs product vs env-only; owner routing
-- [references/publish.md](references/publish.md) — attach then API v2 wiki; dry-run; no tokens in stdout
+- [references/publish.md](references/publish.md) — attach then API v2 wiki; dry-run; approve-to-post; no tokens in stdout
 
 ## Telemetry (run last)
 

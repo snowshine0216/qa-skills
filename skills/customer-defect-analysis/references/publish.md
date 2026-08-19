@@ -1,28 +1,38 @@
 **Purpose:** Attach screenshots, then post an API v2 wiki comment so thumbnails render. Never print tokens.
 **Related:** [../SKILL.md](../SKILL.md), [../scripts/lib/publish/attach-and-comment.sh](../scripts/lib/publish/attach-and-comment.sh)
 
-## Order: attach, then comment
+Draft lives at `analysis/jira-comment.md` as **markdown** (headings, bold, code). Do not put `!file|thumbnail!` thumbnail lines in the findings file — live and dry-run `publish --file` appends them. Stage 3 dry-runs it. Stage 4 is live `publish` only after explicit chat approve (`post it` / `approve`).
 
-Jira wiki `!file|thumbnail!` only renders **after** the file is an attachment on the issue. Upload first (API v3 multipart), then POST the comment (API **v2** JSON `{ "body": "<wiki>" }`). API v3 ADF comments will not expand `!file|thumbnail!`.
+## Stage 3 — dry-run the draft
 
 ```bash
-# Preview — no curl, no token on stdout
 bash skills/customer-defect-analysis/scripts/run.sh publish \
   --issue BCFR-5960 \
-  --findings output/customer-defect-analysis/BCFR-5960/analysis/root-cause.md \
+  --findings output/customer-defect-analysis/BCFR-5960/analysis/jira-comment.md \
   --file output/customer-defect-analysis/BCFR-5960/customer-env/shot.png \
   --file output/customer-defect-analysis/BCFR-5960/inhouse/shot.png \
   --dry-run
+```
 
-# Post
+`--dry-run` prints the attachments URL, the comment URL, and the wiki body. No curl. No token on stdout. Show the human the draft path and wait.
+
+## Stage 4 — live publish after approve
+
+Only after explicit `post it` / `approve`. Same command without `--dry-run`:
+
+```bash
 bash skills/customer-defect-analysis/scripts/run.sh publish \
   --issue BCFR-5960 \
-  --findings output/customer-defect-analysis/BCFR-5960/analysis/root-cause.md \
+  --findings output/customer-defect-analysis/BCFR-5960/analysis/jira-comment.md \
   --file output/customer-defect-analysis/BCFR-5960/customer-env/shot.png \
   --file output/customer-defect-analysis/BCFR-5960/inhouse/shot.png
 ```
 
-`--dry-run` prints the attachments URL, the comment URL, and the wiki body. Use it first if you are unsure.
+If the human declined, leave `analysis/jira-comment.md` on disk.
+
+## Order: attach, then comment
+
+Jira wiki `!file|thumbnail!` only renders **after** the file is an attachment on the issue. Upload first (API v3 multipart), then POST the comment (API **v2** JSON `{ "body": "<wiki>" }`). API v3 ADF comments will not expand `!file|thumbnail!`.
 
 ## Paths
 
@@ -38,7 +48,3 @@ bash skills/customer-defect-analysis/scripts/run.sh publish \
 Sourced from `skills/jira-cli` (`load_jira_env` + `jira_user_email`). Requires `JIRA_API_TOKEN`, `JIRA_BASE_URL`, and a login email. Exit `2` if any is missing. Exit `1` on usage errors.
 
 Never pass the token as a CLI arg. Never `echo` it. `--dry-run` must not print it.
-
-## Skip
-
-If the user forbids posting, stop after `analysis/root-cause.md`. Do not call `publish`.

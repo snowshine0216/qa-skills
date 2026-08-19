@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +7,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../../run.sh', import.meta.url))
+const SKILL_MD = fileURLToPath(new URL('../../../SKILL.md', import.meta.url))
+const INSPECT_MD = fileURLToPath(new URL('../../../references/inspect.md', import.meta.url))
+const PUBLISH_MD = fileURLToPath(new URL('../../../references/publish.md', import.meta.url))
+const REPRODUCE_MD = fileURLToPath(new URL('../../../references/reproduce.md', import.meta.url))
 const temps = []
 
 function tempDir() {
@@ -36,6 +40,8 @@ describe('run.sh', () => {
     expect(result.stdout).toContain('customer-defect-analysis')
     expect(result.stdout).toMatch(/init <ISSUE_KEY>/)
     expect(result.stdout).toMatch(/publish/)
+    expect(result.stdout).toContain('analysis/repro.md')
+    expect(result.stdout).toContain('analysis/jira-comment.md')
   })
 
   it('prints usage and exits 1 when given no args', { timeout: 65000 }, () => {
@@ -44,7 +50,7 @@ describe('run.sh', () => {
     expect(`${result.stdout}${result.stderr}`).toContain('customer-defect-analysis')
   })
 
-  it('init creates the four workspace directories and prints the path', { timeout: 65000 }, () => {
+  it('init creates the workspace directories including analysis/network and prints the path', { timeout: 65000 }, () => {
     const outputRoot = tempDir()
     const result = run(['init', 'BCFR-5960'], { CDA_OUTPUT_ROOT: outputRoot })
     const workspace = join(outputRoot, 'BCFR-5960')
@@ -53,6 +59,7 @@ describe('run.sh', () => {
     expect(existsSync(join(workspace, 'customer-env'))).toBe(true)
     expect(existsSync(join(workspace, 'inhouse'))).toBe(true)
     expect(existsSync(join(workspace, 'analysis'))).toBe(true)
+    expect(existsSync(join(workspace, 'analysis/network'))).toBe(true)
     expect(existsSync(join(workspace, 'jira-upload'))).toBe(true)
   })
 
@@ -87,5 +94,67 @@ describe('run.sh', () => {
     expect(result.stdout).toContain('h2. BCFR-5960')
     expect(result.stdout).toContain('!shot1.png|thumbnail!')
     expect(combined).not.toContain('cda-run-secret-token-do-not-print')
+  })
+
+  it('SKILL.md names the four gated stages and draft artifacts', () => {
+    const skill = readFileSync(SKILL_MD, 'utf8')
+    const stage1 = skill.slice(skill.indexOf('### 1. Reproduce'), skill.indexOf('### 2. Inspect'))
+    const stage3 = skill.slice(skill.indexOf('### 3. Draft'), skill.indexOf('### 4. Post'))
+    expect(skill).toContain('### 1. Reproduce')
+    expect(skill).toContain('### 2. Inspect')
+    expect(skill).toContain('### 3. Draft')
+    expect(skill).toContain('### 4. Post')
+    expect(skill).toContain('do not publish until')
+    expect(skill).toContain('analysis/repro.md')
+    expect(skill).toContain('analysis/jira-comment.md')
+    expect(skill).toContain('analysis/network')
+    expect(skill).not.toContain(['unless', 'the', 'user', 'forbids'].join(' '))
+    expect(stage3).toMatch(/markdown/)
+    expect(skill).toMatch(/--file/)
+    expect(skill).toMatch(/append/i)
+    expect(skill).toContain('!file|thumbnail!')
+    expect(skill).toMatch(/do not put/i)
+    expect(stage1).toMatch(/reproduced|\byes\b/)
+    expect(stage1).toMatch(/approve/)
+    expect(stage1).toMatch(/not to treat|do not treat/i)
+    expect(stage1).toMatch(/stage 4/i)
+  })
+
+  it('inspect.md documents the playwright-cli capture recipe', () => {
+    const inspect = readFileSync(INSPECT_MD, 'utf8')
+    expect(inspect).toContain('taskProc')
+    expect(inspect).toContain('page.on')
+    expect(inspect).toContain('__cdaCaptures')
+    expect(inspect).toContain('/api/dossiers/')
+    expect(inspect).toContain('/api/documents/')
+    expect(inspect).toContain('manipulations')
+    expect(inspect).toContain('analysis/network')
+    expect(inspect).toContain('defn.layouts')
+    expect(inspect).toContain('--raw')
+    expect(inspect).toContain('analysis/code-notes.md')
+    expect(inspect).toMatch(/PLAYWRIGHT_CLI_SESSION|-s=/)
+    expect(inspect).toContain('[REDACTED]')
+    expect(inspect).toMatch(/[Aa]uthorization/)
+    expect(inspect).toContain('captures.raw.json')
+    expect(inspect).toMatch(/os\.remove|unlink|\brm /)
+    expect(inspect).toContain('bodyError')
+    expect(inspect).toMatch(/empty/i)
+    expect(inspect).toMatch(/\bstop\b/i)
+  })
+
+  it('reproduce.md points at inspect.md after a confirmed repro', () => {
+    const reproduce = readFileSync(REPRODUCE_MD, 'utf8')
+    expect(reproduce).toContain('inspect.md')
+  })
+
+  it('publish.md dry-runs the draft and waits for approve before live publish', () => {
+    const publish = readFileSync(PUBLISH_MD, 'utf8')
+    expect(publish).toContain('analysis/jira-comment.md')
+    expect(publish).toContain('--dry-run')
+    expect(publish).toMatch(/approve/)
+    expect(publish).not.toContain(['If the user', 'forbids posting'].join(' '))
+    expect(publish).not.toContain(['unless', 'the', 'user', 'forbids'].join(' '))
+    expect(publish).toMatch(/markdown/)
+    expect(publish).toMatch(/do not put|no thumbnail lines/i)
   })
 })
