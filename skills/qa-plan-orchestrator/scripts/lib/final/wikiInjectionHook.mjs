@@ -11,7 +11,6 @@ import {
   assignWikiGeneration,
   confineRunRelativePath,
   isPendingWikiResume,
-  isTerminalWikiStatus,
   migrateLegacyWikiGeneration,
   pendingWikiCompileCoords,
   resolveWikiLlmOutputFile,
@@ -22,6 +21,14 @@ export const WIKI_INJECTION_STEP = 'wiki_knowledge_injection'
 
 export function isForcedCompile(env = process.env) {
   return String(env.FQPO_FORCE_WIKI_COMPILE || '').trim().toLowerCase() === 'true'
+}
+
+function shouldSkipCompiledWiki(gen, env = process.env) {
+  return gen?.status === 'compiled' && !isForcedCompile(env)
+}
+
+function wikiForcePatch(env = process.env) {
+  return { force: isForcedCompile(env) }
 }
 
 async function printIngestAdvisory(featureId) {
@@ -38,7 +45,11 @@ async function persistWikiState(state) {
 
 async function markWikiOutcome(state, patch) {
   if (!state) return
-  assignWikiGeneration(state.run, { ...patch, now: new Date().toISOString() })
+  assignWikiGeneration(state.run, {
+    ...patch,
+    ...wikiForcePatch(),
+    now: new Date().toISOString(),
+  })
   await persistWikiState(state)
 }
 
@@ -79,6 +90,7 @@ async function markWikiPending(state, result, runDir) {
     error: null,
     manifest_path: confineRunRelativePath(runDir, result.manifestPath),
     llm_output_path: confineRunRelativePath(runDir, result.llmOutputFile),
+    ...wikiForcePatch(),
     now: new Date().toISOString(),
   })
   if (result.llmOutputFile) {
@@ -158,7 +170,7 @@ export async function runWikiInjectionHook({ featureId, runDir, state, phaseId =
   }
   if (state?.run) {
     state.run.wiki_generation = migrateLegacyWikiGeneration(state.run, runDir)
-    if (isTerminalWikiStatus(state.run.wiki_generation.status)) return
+    if (shouldSkipCompiledWiki(state.run.wiki_generation)) return
   }
   try {
     await relayPendingWikiIfReady(state, runDir, phaseId)

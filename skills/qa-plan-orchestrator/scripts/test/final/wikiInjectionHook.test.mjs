@@ -386,4 +386,91 @@ describe('runWikiInjectionHook', () => {
       rmSync(runDir, { recursive: true, force: true })
     }
   })
+
+  it.each([
+    ['invalid JSON', (manifestPath) => { writeFileSync(manifestPath, '{not-json') }],
+    ['a missing file', () => {}],
+    ['a manifest that is not one named qa-wiki-compiler request', (manifestPath) => {
+      writeFileSync(manifestPath, JSON.stringify({ requests: [] }))
+    }],
+  ])('does not rewrite %s as OrchestratorSpawnSignal', async (_label, writeManifest) => {
+    const runDir = newRunDir()
+    const rawDir = join(runDir, '.staging', 'wiki', 'qa-plan-orchestrator', 'BCIN-1')
+    mkdirSync(rawDir, { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), '{}')
+    writeFileSync(join(runDir, 'run.json'), '{}')
+    const manifestPath = join(rawDir, 'spawn_manifest_compile.json')
+    writeManifest(manifestPath)
+    const state = {
+      ...buildState(),
+      taskPath: join(runDir, 'task.json'),
+      runPath: join(runDir, 'run.json'),
+    }
+    state.run.wiki_generation = {
+      status: 'pending',
+      manifest_path: '.staging/wiki/qa-plan-orchestrator/BCIN-1/spawn_manifest_compile.json',
+      llm_output_path: '.staging/wiki/qa-plan-orchestrator/BCIN-1/llm_compile_output.md',
+    }
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      await expect(runWikiInjectionHook({
+        featureId: 'BCIN-1', runDir, state, phaseId: 'phase7',
+      })).resolves.toBeUndefined()
+      expect(state.run.wiki_generation.status).toBe('failed')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('retries injectKnowledge on resume after a failed compile', async () => {
+    const runDir = newRunDir()
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const articlePath = join(runDir, 'canonical-article.md')
+    writeFileSync(articlePath, '# Compiled article\n')
+    const state = buildState()
+    state.feature_id = 'BCIN-1'
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      injectKnowledge.mockResolvedValue({ compiled: false, error: 'compile refused' })
+      await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
+      expect(state.run.wiki_generation.status).toBe('failed')
+
+      injectKnowledge.mockResolvedValue({ compiled: true, articlePath })
+      await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
+      expect(injectKnowledge).toHaveBeenCalledTimes(2)
+      expect(state.run.wiki_generation.status).toBe('compiled')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('retries a skipped compile when FQPO_FORCE_WIKI_COMPILE is true', async () => {
+    const runDir = newRunDir()
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const articlePath = join(runDir, 'canonical-article.md')
+    writeFileSync(articlePath, '# Compiled article\n')
+    const state = buildState()
+    state.feature_id = 'BCIN-1'
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      injectKnowledge.mockResolvedValue({
+        compiled: false,
+        skipped: true,
+        reason: 'article_already_current: lessons-BCIN-1',
+        articlePath: 'operational/lessons-BCIN-1.md',
+      })
+      await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
+      expect(state.run.wiki_generation.status).toBe('skipped')
+
+      injectKnowledge.mockClear()
+      injectKnowledge.mockResolvedValue({ compiled: true, articlePath })
+      vi.stubEnv('FQPO_FORCE_WIKI_COMPILE', 'true')
+      await runWikiInjectionHook({ featureId: 'BCIN-1', runDir, state, phaseId: 'phase7' })
+      expect(injectKnowledge).toHaveBeenCalledTimes(1)
+      expect(injectKnowledge.mock.calls[0][3].force).toBe(true)
+      expect(state.run.wiki_generation.status).toBe('compiled')
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
 })

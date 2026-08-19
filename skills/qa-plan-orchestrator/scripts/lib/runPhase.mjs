@@ -2,6 +2,7 @@
 import { resolveDefaultRunDir } from './workflowState/runStateIO.mjs'
 import { OrchestratorSpawnSignal } from './spawnAgents.mjs'
 import { dispatchPhase } from './cli/phaseDispatch.mjs'
+import { closeOpenPhaseCost } from './cost/closeOpenPhaseCost.mjs'
 import { isMainModule } from '../../../../lib/isMainModule.mjs'
 
 // runPhase.mjs is the operator-facing CLI entrypoint (run.sh:170 and the
@@ -12,8 +13,9 @@ import { isMainModule } from '../../../../lib/isMainModule.mjs'
 // that facade block — every former consumer now imports each name from its
 // own physical home directly (see the batch-9 report for the full sweep).
 // What remains below is genuinely all runPhaseCli needs: resolve the run
-// dir, dispatch the phase, and translate a couple of well-known throws into
-// exit codes.
+// dir, dispatch the phase, close an open cost attempt after success (direct
+// recovery skips run.sh's close), and translate a couple of well-known throws
+// into exit codes.
 //
 // runPhaseCli's dispatch table (the phase-id -> handler if/else chain, the
 // phase7 wiki-injection follow-up, handleWikiInjectionResult, and runPhase2)
@@ -40,6 +42,7 @@ export async function runPhaseCli(argv = process.argv.slice(2)) {
 
   try {
     await dispatchPhase(phaseId, featureId, runDir, dryRun)
+    await closeOpenPhaseCost({ runDir, phaseId })
   } catch (error) {
     if (error instanceof OrchestratorSpawnSignal) {
       process.stdout.write(`SPAWN_MANIFEST: ${error.manifestPath}\n`)
