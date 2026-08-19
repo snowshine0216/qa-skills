@@ -1,3 +1,9 @@
+## [0.17.1.16] - 2026-08-19
+
+### Changed
+
+- **Customer Defect Analysis is gated.** Reproduce, then inspect (network capture + local clones), then draft `analysis/jira-comment.md` as markdown, then live-post only after explicit `post it` / `approve`. It no longer publishes unless the human forbids it. `init` creates `analysis/network`. Capture recipe redacts secrets, pins the playwright-cli session, and refuses an empty dump.
+
 ## [0.17.1.15] - 2026-08-19
 
 ### Fixed
