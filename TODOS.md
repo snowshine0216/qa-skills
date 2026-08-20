@@ -76,6 +76,11 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [x] **Parse legacy migration verdicts only from explicit disposition sections.** Replace document-wide `- accept` / `- return phase5a` matching with the shared disposition parser.
 - [x] **Preserve migration integrity errors during trace-attempt resolution.** Do not let `resolveTraceAttempt()` convert a typed legacy migration failure into attempt `1`.
 
+## Followups — findings identity and BCED-5250 knowledge (v0.17.1.19)
+
+- [ ] **Stage 8 still mismatches when unit mint and store backfill assign different `finding_id`s.** Fingerprint ignore of `synced_at`/`promoted_at` does not apply when both sides already have unequal explicit ids.
+- [ ] **Split `consumption-view.md`.** Topic files are supposed to stay ~200 lines; this landing adds 658 lines to one file.
+
 ## Followups — run dashboard I/O and halt (v0.17.1.17)
 
 - [ ] **Copy “prior” is not strictly earlier.** Dashboard copy exclusion treats any non-staging `out` as prior, so a later same-basename same-sha file can hide an earlier phase’s original from Outputs.

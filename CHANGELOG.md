@@ -1,3 +1,13 @@
+## [0.17.1.19] - 2026-08-20
+
+### Fixed
+
+- **Stage 8 findings identity ignores store stamps.** After `write-meta`, the consolidated store carries `synced_at`/`promoted_at` that unit copies do not. Reconciliation no longer treats those stamps as payload, so a matching unit copy is `reconciled` instead of `identity_mismatch`.
+
+### Changed
+
+- **strategy-test Library item-info and rename recipes.** After the BCED-5250 description/rename run: Home vs Folder Browsing name/description divergence, 250-char vs 251-char rename, session-expiry as login redirect, method-filtered `page.route` 500s on PUT `/api/objects` and GET `/api/folders`, and CubeReport item-info overflow at default 340px.
+
 ## [0.17.1.18] - 2026-08-20
 
 ### Changed
