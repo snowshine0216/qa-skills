@@ -94,6 +94,18 @@ Only after explicit approve (`post it` / `approve`). Live `publish` without `--d
 
 Details: [references/publish.md](references/publish.md).
 
+### Close session
+
+When the skill ends — publish succeeded, the human declined, or the operator stops without inspect — close the named session. Do NOT close at the stage-1 confirm gate (`reproduced` / `yes`): inspect needs the same session.
+
+```bash
+SESSION="${SESSION:-cda-${KEY}}"
+playwright-cli -s="$SESSION" close
+playwright-cli list   # confirm the name is not status: open
+```
+
+Do not `close-all` while other sessions may be live.
+
 ## Topic map (read lazily)
 
 - [references/read-jira.md](references/read-jira.md) — jira-run wrappers, `--raw` parse, sibling search, `search-jira.sh` ORDER BY trap

@@ -1,0 +1,59 @@
+### Browsers
+- cda-BCVE-10019:
+  - status: open
+  - browser-type: chrome
+  - user-data-dir: <in-memory>
+  - headed: true
+- knowledge-inventory:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: output/verification/knowledge-dashboard-enhancement/manual-browser-profile
+  - headed: false
+- qa-bcda9155-b1:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: /tmp/qa-bcda9155-b1-profile
+  - headed: true
+- qa-bcda9155-b2:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: /tmp/qa-bcda9155-b2-profile
+  - headed: true
+- qa-bcda9155-b3:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: /tmp/qa-bcda9155-b3-profile
+  - headed: true
+- qa-bcda9155-b4:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: /tmp/qa-bcda9155-b4-profile
+  - headed: true
+- qa-bcda9155:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: /tmp/qa-bcda9155-profile-v2
+  - headed: true
+- qa-ux-verify:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/tmp.eTqjEEEhUF/ux-profile
+  - headed: true
+- qa-ux:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: /Users/xuyin/.qa-skills/ux-browser-profile
+  - headed: true
+- qa-ux2:
+  - status: closed
+  - browser-type: chrome
+  - user-data-dir: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/tmp.5u3RPMoNqu/ux-profile
+  - headed: true
+
+### Browser servers available for attach
+- browser "cda-BCVE-10019":
+  - browser: chromium
+  - version: v1.60.0-alpha-2026-04-14
+  - status: open
+  - data-dir: <in-memory>
+  - run `playwright-cli attach "cda-BCVE-10019"` to attach

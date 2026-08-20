@@ -9,19 +9,22 @@ allowed-tools: Bash(playwright-cli:*) Bash(npx:*) Bash(npm:*)
 ## Quick start
 
 ```bash
-# open new browser
-playwright-cli open
+# open new browser (prefer a named session)
+playwright-cli -s=mysession open
 # navigate to a page
-playwright-cli goto https://playwright.dev
+playwright-cli -s=mysession goto https://playwright.dev
 # interact with the page using refs from the snapshot
-playwright-cli click e15
-playwright-cli type "page.click"
-playwright-cli press Enter
+playwright-cli -s=mysession click e15
+playwright-cli -s=mysession type "page.click"
+playwright-cli -s=mysession press Enter
 # take a screenshot (rarely used, as snapshot is more common)
-playwright-cli screenshot
-# close the browser
-playwright-cli close
+playwright-cli -s=mysession screenshot
+# after the work is done, close by name
+playwright-cli -s=mysession close
+# playwright-cli close  — only for the default unnamed session
 ```
+
+Omitting `close` leaves a headed Chrome running. Prefer `playwright-cli -s=<session> close`.
 
 ## Commands
 
@@ -270,7 +273,7 @@ playwright-cli -s=mysession open example.com --persistent
 # same with manually specified profile directory (use when requested explicitly)
 playwright-cli -s=mysession open example.com --profile=/path/to/profile
 playwright-cli -s=mysession click e6
-playwright-cli -s=mysession close  # stop a named browser
+playwright-cli -s=mysession close  # stop a named browser (prefer this over close-all)
 playwright-cli -s=mysession delete-data  # delete user data for persistent session
 
 playwright-cli list

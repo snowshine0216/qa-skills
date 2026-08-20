@@ -15,6 +15,7 @@
 
 export const TRACE_REASON_CODES = Object.freeze([
   'session_close_failed',
+  'session_list_failed',
   'state_save_failed',
   'inventory_sync_failed',
   'unit_dir_listing_failed',

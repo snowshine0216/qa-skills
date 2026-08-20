@@ -1,3 +1,9 @@
+## [0.17.1.20] - 2026-08-20
+
+### Fixed
+
+- **Leftover playwright-cli browsers after a run.** `closeSharedSession` closes the base `qa-<feature>` session and any open `qa-<feature>-w1..wN` lanes by name. `classifyVerifyGone` parses real `playwright-cli list` rows (`- name:` + `status:`), so an open `cda-BCVE-10019:` is no longer classified gone. If `list` fails or is unparseable, cleanup falls back to named close of every owned session and records `session_list_failed` — never `close-all` / `kill-all`. CDA, playwright-cli, and named-session close by name after the workflow ends, not at CDA's confirm gate.
+
 ## [0.17.1.19] - 2026-08-20
 
 ### Fixed
