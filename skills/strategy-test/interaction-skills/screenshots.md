@@ -39,6 +39,13 @@ cp "$SHOT_STAGE/007-subscribe-editor.png" "$SHOT_DEST/"
 ```
 
 Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable; shared session qa-an earlier run had been opened from worktree pensive-chatelet-c40c0c while this unit ran from worktree qa-browser-test-trace-analysis-ffc35b
+## playwright-cli run-code --filename is sandboxed to the session owner's cwd, not the unit scratch dir — stage scripts the same way as screenshots.
+
+```text
+STAGE=<session-owner>/.playwright-cli/<unit>; cp scratch/c3-install.js "$STAGE/"; playwright-cli run-code --filename="$STAGE/c3-install.js"
+```
+
+Evidence: playwright-cli run-code --filename pointing at the run-dir scratch copy of c3-install.js printed Error: File access denied ... outside allowed roots. Allowed roots: /Users/xuyin/.cursor/worktrees/qa-skills/tdqv/.playwright-cli, /Users/xuyin/.cursor/worktrees/qa-skills/tdqv (same jail as screenshot --filename). Copying the script into the session-owner .playwright-cli/scenario-11/ then passing that path succeeded.
 ## `snapshot` (default for most steps)
 
 ```bash

@@ -85,6 +85,18 @@ playwright-cli --raw eval '() => { const e=document.querySelector(".object-item-
 ```
 
 Evidence: an earlier run run 20260728T100433Z-e4466533, unit RPT_Subscribable, Library 26.08 (tec-l-1183620) report editor at 1680x1050, playwright-cli v1.60 on Node v25.8.1
+## Create New > Report flyout stays left-adjacent to the parent menu (flyout.right 1471 vs menu.x 1470) on Home and Browse Folders after the folder-refresh change; it is not clipped or detached.
+
+```text
+const wrap=[...document.querySelectorAll('.mstrd-CreateDossierDropdownMenuContainer-text-wrapper')].find(e=>e.textContent.trim()==='Report');
+const r=wrap.getBoundingClientRect();
+// real-pointer click at {x: r.x+r.width*0.3, y: r.y+r.height/2} — JS click no-ops
+const fly=document.querySelector('.mstrd-CreateDossierDropdownMenuContainer-report-submenu').getBoundingClientRect();
+const menu=document.querySelector('.mstrd-DropdownMenu-main').getBoundingClientRect();
+// aligned when Math.abs(fly.right-menu.x)<=2 && fly.y===reportRow.y && fly.width>20
+```
+
+Evidence: On Home and Browse Folders, a real-pointer click at left+30% of .mstrd-CreateDossierDropdownMenuContainer-text-wrapper own-text Report (1530,168 at 1680x1050) opened .mstrd-CreateDossierDropdownMenuContainer-report-submenu at x=1211-1471 y=153 w=260 h=266 beside parent .mstrd-DropdownMenu-main at x=1470-1670 y=47. Gap horiz=0 overlapY=true; menuClipped/flyoutClipped/detached all false. Leaves Report / Freeform SQL Report / Python Query Report each had offsetHeight>0 and elementFromPoint hitOk. Create control stayed in the navbar (Home x=1534, Browse Folders x=1571). Authoring stayed closed (href /app, no .ant-modal.mstrd-dossier-creator-wrapper). Closed the menu by clicking navbar-create-new again, not Escape.
 ## Topics
 
 - [filter-summary.md](./report-authoring/filter-summary.md) — the pinned filter-summary panel in the consumption view: pin button a11y, keyboard/mouse resize, viewport re-clamp, localStorage persistence, frontend-only behavior, and the export-render gap.

@@ -77,13 +77,38 @@ describe('structured findings summary', () => {
     expect(summary.reconciliation_errors).toEqual([])
   })
 
+  it('matches a unit copy to its otherwise identical store-stamped consolidated record', () => {
+    const canonical = { unit_id: 'scenario-01', type: 'selector', finding: 'stable row selector' }
+    const summary = buildFindingsSummary({
+      units: [{
+        unit_id: 'scenario-01', unit_type: 'scenario',
+        findings: [{ ...canonical, finding_id: 'scenario-01:1:0' }],
+      }],
+      consolidatedFindings: [{
+        ...canonical,
+        synced_at: '2026-08-18T13:36:55.000Z',
+        promoted_at: '2026-08-18T13:37:01.000Z',
+      }],
+    })
+
+    expect(summary.reconciliation_status).toBe('reconciled')
+    expect(summary.reconciliation_errors).toEqual([])
+  })
+
   it('does not reconcile the same explicit id when the canonical payload differs', () => {
     const summary = buildFindingsSummary({
       units: [{
         unit_id: 'scenario-01', unit_type: 'scenario',
         findings: [{ finding_id: 'finding-1', unit_id: 'scenario-01', type: 'selector', finding: 'unit claim' }],
       }],
-      consolidatedFindings: [{ finding_id: 'finding-1', unit_id: 'scenario-01', type: 'network', finding: 'authoritative claim' }],
+      consolidatedFindings: [{
+        finding_id: 'finding-1',
+        unit_id: 'scenario-01',
+        type: 'network',
+        finding: 'authoritative claim',
+        synced_at: '2026-08-18T13:36:55.000Z',
+        promoted_at: '2026-08-18T13:37:01.000Z',
+      }],
     })
 
     expect(summary.reconciliation_status).toBe('identity_mismatch')

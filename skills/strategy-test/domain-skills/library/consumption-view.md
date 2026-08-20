@@ -502,6 +502,664 @@ playwright-cli --raw eval '() => { const right = document.querySelector(".report
 
 Evidence: On RPT_LIB_NORMAL consumption at viewport 1680x1050, footer.report-footer sat at y=1019 h=31 (flush with window bottom 1050). Left .mstrd-FolderBreadcrumbFooter text 'MicroStrategy Tutorial > Shared Reports > BCDA-8653'. Right leaf .report-footer__right x=1275 w=385 h=18 children=0, overflow visible, opacity 1, innerText '4 Rows, 1 Columns (Last Updated: 08/19/2026 7:41:54 PM)'. clippedEmpty false. Full-window screenshot 002 and footer crop 003 show the stamp not clipped into an empty control. Last Updated already present on first open so navbar-reexecute was not clicked.
 ## Reopen a saved object from Library home type-ahead — do not press Enter
+## Library item-info Recommendations panel Add description is [data-feature-id=library-item-info-edit-description] with class icon-add_description and aria-label Add description; do not click sibling aria-label=Edit (icon-info_edit) which opens Authoring.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-toggle]'; playwright-cli click '[data-feature-id=library-item-info-edit-description]'; // NOT [aria-label=Edit]
+```
+
+Evidence: Opened [data-feature-id=library-item-info-toggle] on CubeReport from Global Search My Library tab. Panel class mstrd-RecommendationsMainInfo showed path Shared Reports > 02_Users > xuyin > report and an Add description control. Edit is a separate icon-info_edit control.
+## Library Home description editor is a native textarea plus save/cancel feature-ids; it does not open Authoring.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-edit-description]'; playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'text'; playwright-cli click '[data-feature-id=library-item-info-save-description]'
+```
+
+Evidence: On Library Home Recommendations panel, clicked Add description. A textarea.mstrd-RecommendationsMainInfo-descriptionInput (aria-label Edit description) appeared with Save [data-feature-id=library-item-info-save-description] and Cancel [data-feature-id=library-item-info-cancel-description]. Native fill worked. URL stayed on /MicroStrategyLibrary/app.
+## Library Home description textarea is React-controlled; assigning .value does not clear it. Use playwright fill or select-all + Backspace before Save.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-edit-description]'; playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' ''; playwright-cli press Meta+a; playwright-cli press Backspace; playwright-cli click '[data-feature-id=library-item-info-save-description]'
+```
+
+Evidence: Clearing textarea.mstrd-RecommendationsMainInfo-descriptionInput via ta.value='' + input/change events left React state unchanged; Save persisted the previous description. playwright-cli fill '' then Meta+a and Backspace, then Save, restored the empty Add description state.
+## Scrolling Library Home's ReactVirtualized grid unmounts the item-info description editor and silently drops an unsaved draft — no save/discard dialog.
+
+```text
+playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'draft'; /* do not click save */ document.querySelector('.ReactVirtualized__Grid').scrollTop=500; /* textarea gone, no dialog */; playwright-cli click '[aria-label="Open info window for AllVizTest Dashboard."]'
+```
+
+Evidence: CubeReport item-info description editor had an unsaved textarea value 'an earlier run abandoned CubeReport draft' with Save still visible. Setting .ReactVirtualized__Grid.scrollTop from ~24400 to 500 to reach AllVizTest unmounted the CubeReport tile; the textarea disappeared, .mstrd-RecommendationsContainer-dossierShell innerText became empty, and no [role=dialog]/ant-modal/mojoAlert appeared. Reopening AllVizTest then CubeReport item-info showed Add description with no draft leak.
+## Target the exact CubeReport home tile via aria-label 'Open info window for CubeReport Report.' — a substring match on CubeReport also hits 'Cube Report' / 'Cube Report HH' family tiles.
+
+```text
+playwright-cli click '[aria-label="Open info window for CubeReport Report."]'
+```
+
+Evidence: At Sort By Name scrollTop ~24750 the grid mounted both 'Cube Report' (with space) and exact 'CubeReport'. The unique info-toggle aria-label for the exact tile is 'Open info window for CubeReport Report.' Clicking that opened .mstrd-RecommendationsContainer-dossierShell titled CubeReport (id 0368EE7E4A40D6122366C5B0B6A5025A) without navigating to /edit.
+## A failed item-info description persist exits edit mode and shows an Application Error, but does not roll the panel text back to the prior description.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-save-description]'; playwright-cli --raw eval '() => ({desc: document.querySelector(".mstrd-RecommendationsMainInfo-description").innerText, dialog: !!document.querySelector(".mstrd-MessageBox")})'
+```
+
+Evidence: After PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 was fulfilled as HTTP 500, .mstrd-MessageBox showed Application Error / Internal Server Error. Dismissing OK left .mstrd-RecommendationsMainInfo-description text an earlier run CubeReport persist-fail, edit mode closed (no textarea/save), and edit-description aria-label=Edit description instead of Add description.
+## Global Search item-info toggles omit the type suffix that Library Home tiles include in aria-label.
+
+```text
+playwright-cli click '[data-feature-id=library-search-mylibrary-tab]'; playwright-cli click '[aria-label="Open info window for CubeReport."]'
+```
+
+Evidence: Global Search My Library tab for CubeReport exposed [aria-label="Open info window for CubeReport."] (no type suffix). Home-grid docs use Open info window for CubeReport Report. Clicking the Global Search toggle opened .mstrd-RecommendationsContainer-main without navigating to /edit.
+## A Library Global Search Server Error overlay can swallow OK and block all clicks until a fresh goto /MicroStrategyLibrary/app; do not treat the empty My Library (0) as a missing shortcut.
+
+```text
+playwright-cli goto 'https://<host>/MicroStrategyLibrary/app'; sleep 10; playwright-cli --raw eval '() => ({dialog: !!document.querySelector(".mstrd-MessageBox"), infos: document.querySelectorAll("[data-feature-id=library-item-info-toggle]").length})'
+```
+
+Evidence: After the injected PUT 500 and a later goto /app, the first CubeReport Global Search showed .mstrd-MessageBox Server Error Sorry, an error has occurred with .mstrd-MessageBox-overlay intercepting every click (search input, My Library tab, Home). GET /api/sessions/userInfo had returned 503. JS click on OK reported clicked:true but the dialog stayed; force-click on .mstrd-ActionLinkContainer-text also left remaining=1. A second goto /app cleared it; a later search returned All (10) / My Library (1) with no dialog.
+## navbar-go-to-home is duplicated on Global Search (logo link + back icon); scope to a[data-feature-id=navbar-go-to-home] or dismiss .mstrd-MessageBox first.
+
+```text
+playwright-cli click 'a[data-feature-id="navbar-go-to-home"]'
+```
+
+Evidence: playwright-cli click '[data-feature-id=navbar-go-to-home]' failed with strict mode violation: 2 elements (a.mstrd-LibraryNavItem-link and div.icon-back-lib), both aria-label Go to your Library home. Clicking the unique a[data-feature-id=navbar-go-to-home] still timed out when .mstrd-MessageBox-overlay was present.
+## Browse Folders description add/edit is opened from More options via [data-feature-id=library-item-info-edit-description]; do not wait for a stable panel .icon-edit_description.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'
+playwright-cli click '[data-feature-id=library-item-info-edit-description]'
+playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'text'
+playwright-cli click '[data-feature-id=library-item-info-save-description]'
+# restore empty: fill '' ; press Meta+a ; press Backspace ; save
+# oracle: .ag-cell[col-id=description] on the selected .ag-row
+```
+
+Evidence: On Browse Folders item-info for BCDA-7755-AutoStyle and ABAInsight, description add/edit was never a stable panel icon. Empty objects: More options listed Add description. After save, .icon-edit_description flashed on the panel then vanished on reopen; More options listed Edit description. Both share [data-feature-id=library-item-info-edit-description]. Grid .ag-cell[col-id=description] updated without folder reload. Clearing used fill '' + Meta+a + Backspace then save.
+## Browse Folders item-info silently drops an unsaved description draft when another folder-grid item is selected — no save/discard dialog, no leak to the next object, and the original description is unchanged.
+
+```text
+playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'draft'; /* do not save */
+playwright-cli --raw eval '() => document.querySelector("[aria-label=\"Open info window for BCDA-7755-AutoStyle.\"]").click()'
+# => no dialog; AutoStyle has no textarea and no draft text; CubeReport reopened still Add description
+```
+
+Evidence: On Browse Folders item-info for CubeReport, filled textarea.mstrd-RecommendationsMainInfo-descriptionInput with 'an earlier run CubeReport folder abandoned' and left Save visible. Clicked BCDA-7755-AutoStyle name cell then [aria-label='Open info window for BCDA-7755-AutoStyle.']. No [role=dialog]/ant-modal/mstrd-MessageBox/mojoAlert. AutoStyle panel title BCDA-7755-AutoStyle, desc null, no textarea, edit-description aria-label Add description, gridDesc empty, draftLeak false. Reselecting CubeReport: desc null, no textarea, Add description, gridDesc empty, bodyHasDraft false.
+## Browse Folders item-info toggles omit the type suffix; target the exact aria-label so BCDA-7755-AutoStyle is not confused with AutoStyle2/AutoStyle3.
+
+```text
+playwright-cli --raw eval '() => document.querySelector("[aria-label=\"Open info window for BCDA-7755-AutoStyle.\"]").click()'
+# NOT [aria-label*=AutoStyle] — that also hits AutoStyle2 and AutoStyle3---
+```
+
+Evidence: Browse Folders report grid mounted CubeReport, BCDA-7755-AutoStyle, BCDA-7755-AutoStyle2, and BCDA-7755-AutoStyle3---. Info toggles use aria-label 'Open info window for <exactName>.' with no type suffix. A substring selector for AutoStyle also matches AutoStyle2/3. JS click on the exact aria-label opened the named object's item-info (id 89C5EAC64C458DDA0CEA8CBFCE56094C) even when getBoundingClientRect was 0x0.
+## A failed Browse Folders description persist exits edit mode and shows Application Error; the item-info panel keeps the optimistic text while the folder-grid Description column stays at the prior value.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-save-description]'; playwright-cli --raw eval '() => ({desc: (document.querySelector(".mstrd-RecommendationsMainInfo-description")||{}).innerText, grid: (([...document.querySelectorAll(".ag-row")].find(r=>((r.querySelector(".ag-cell[col-id=name],.ag-cell[col-id=n]")||{}).innerText||"").trim()==="CubeReport")||{}).querySelector(".ag-cell[col-id=description]")||{}).innerText, dialog: !!document.querySelector(".mstrd-MessageBox")})'
+```
+
+Evidence: After PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 returned 500, .mstrd-MessageBox showed Application Error / Internal Server Error. Edit mode exited (no textarea/save). After OK, .mstrd-RecommendationsMainInfo-description stayed 'an earlier run CubeReport folder persist-fail' and edit-description aria-label became Edit description, but selected .ag-row CubeReport .ag-cell[col-id=description] stayed empty.
+## Reselecting another folder-grid item then CubeReport refetches item-info from the server and drops the optimistic persist-fail description.
+
+```text
+document.querySelector('[aria-label="Open info window for BCDA-7755-AutoStyle."]').click(); document.querySelector('[aria-label="Open info window for CubeReport."]').click();
+```
+
+Evidence: After the injected 500 left CubeReport item-info showing 'an earlier run CubeReport folder persist-fail', clicking Open info window for BCDA-7755-AutoStyle then Open info window for CubeReport. cleared the optimistic text: desc null, aria-label Add description, failText false, gridDesc empty. No restore save was needed.
+## Library Home item-info has no More options kebab; Add/Edit description is the panel descEditBtn, and the info icon is a toggle.
+
+```text
+playwright-cli click '[aria-label="Open info window for BCDA-7755-AutoStyle Report."]'; /* if panel already open this CLOSES it — click again */; playwright-cli click '[data-feature-id=library-item-info-edit-description]'; /* NOT [aria-label=Edit] */
+```
+
+Evidence: On Library Home item-info for BCDA-7755-AutoStyle, library-item-info-context-menu-trigger was absent. Add description was [data-feature-id=library-item-info-edit-description] with class mstrd-RecommendationsMainInfo-descEditBtn icon-add_description. Sibling aria-label=Edit class icon-info_edit is Authoring. After save the same fid flipped aria-label to Edit description. A second click on the tile info toggle closed the panel (toggle).
+## Escape in the Library Home description editor cancels the draft and can retarget the selected Home tile via the virtualized grid.
+
+```text
+# dismiss tooltip without Escape: playwright-cli hover '.mstrd-RecommendationsMainInfo-name'
+```
+
+Evidence: With AutoStyle item-info description textarea open, playwright-cli press Escape dismissed the editor (textarea gone) and the virtualized Home grid jumped from scrollTop ~16748 (BCDA-7755-AutoStyle) to ~10910, selecting ABAInsight item-info instead. Do not use Escape to dismiss ant-tooltip while the description editor is open.
+## Library Home description tests must be in Grid View; List View has no ReactVirtualized tile grid. Switch via [data-feature-id=navbar-tile-view].
+
+```text
+playwright-cli click '[data-feature-id=navbar-tile-view]'
+```
+
+Evidence: After leftover Browse Folders, Home was in List View: .ReactVirtualized__Grid was absent and .mstrd-DossiersListAGGridList was mounted. playwright-cli click '[data-feature-id=navbar-tile-view]' (aria-label Grid View) remounted .ReactVirtualized__Grid (scrollHeight ~122112) with tiles including BCDA-7755-AutoStyle. data-feature-id is navbar-tile-view, not navbar-grid-view.
+## Library Home item-info toggle requires a Playwright click on the exact aria-label; a DOM element.click() is a silent no-op.
+
+```text
+playwright-cli click '[aria-label="Open info window for BCDA-7755-AutoStyle Report."]'
+```
+
+Evidence: On Library Home Grid View, element.click() on [aria-label='Open info window for BCDA-7755-AutoStyle Report.'] returned clicked:true with a 32x32 rect, but .mstrd-RecommendationsMainInfo did not mount. playwright-cli click on the same exact aria-label opened the panel (title BCDA-7755-AutoStyle, data-feature-id=library-item-info-edit-description aria-label Add description). JS click is a silent no-op on Home tiles.
+## Browse Folders AllVizTest info toggle must use the exact aria-label Open info window for AllVizTest. so sibling AllVizTest - weilin / AllVizTest_Tyin_* are not selected.
+
+```text
+document.querySelector('[aria-label="Open info window for AllVizTest."]').click()
+```
+
+Evidence: xuyin folder grid mounted AllVizTest_Tyin_ApplyImpact_AutoNarrative, AllVizTest - weilin, and exact AllVizTest. Info toggles are Open info window for <exactName>. with no type suffix. JS click on [aria-label="Open info window for AllVizTest."] opened the Dashboard id 26A1DCAB854EF6EB1DF573BC5667AD82 without Authoring.
+## Browse Folders description add/edit: playwright-cli click on [data-feature-id=library-item-info-edit-description] fails actionability (not visible); JS click the same node immediately after opening More options works.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'
+sleep 1
+playwright-cli --raw eval '() => document.querySelector("[data-feature-id=library-item-info-edit-description]").click()'
+playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'text'
+playwright-cli click '[data-feature-id=library-item-info-save-description]'
+```
+
+Evidence: Browse Folders item-info More options listed Add description with data-feature-id=library-item-info-edit-description. playwright-cli click timed out: locator resolved but 'element is not visible'. Immediate JS el.click() after opening the kebab opened textarea.mstrd-RecommendationsMainInfo-descriptionInput. Clicking sibling aria-label=Edit (icon-info_edit) was not used; Authoring stayed closed (/edit absent).
+## After a Browse Folders description exists, library-item-info-edit-description matches the hidden panel descEditBtn; click the visible More options menuitem 'Edit description' immediately.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'
+# then immediately, no extra sleep:
+playwright-cli --raw eval '() => { const t=[...document.querySelectorAll("[role=menuitem]")].find(e=>{const r=e.getBoundingClientRect(); const x=(e.innerText||"").trim(); return r.width>10 && (x==="Edit description"||x==="Add description");}); if(!t) return {err:"no item"}; t.click(); return {clicked:true,text:t.innerText.trim()}; }'
+# NOT playwright-cli click '[data-feature-id=library-item-info-edit-description]' after save (hidden panel btn)
+# NOT menuitem text 'Edit' (Authoring)
+```
+
+Evidence: After saving BCDA-7755-AutoStyle description, More options listed Edit description. playwright-cli click '[data-feature-id=library-item-info-edit-description]' timed out: locator resolved to the panel .mstrd-RecommendationsMainInfo-descEditBtn.icon-edit_description which is not visible (0x0). The open ant dropdown's [role=menuitem] text 'Edit description' is a separate li (fid null on the li; nested button may carry the fid). JS-clicking that visible menuitem immediately opened textarea.mstrd-RecommendationsMainInfo-descriptionInput without navigating to /edit. A 1s delay before playwright click let the dropdown close and the tagged li became not visible. Do not click the sibling menuitem labelled exactly 'Edit' (Authoring).
+## Browse Folders row info toggle is 0x0 until you hover the visible favorite icon; name-cell hover is intercepted by the Open overlay.
+
+```text
+playwright-cli hover '[data-feature-id=library-item-info-favorite]'  # on the target row
+playwright-cli click '[aria-label="Open info window for BCDA-7755-AutoStyle."]'
+# NOT hover/click the name cell: a[data-feature-id=library-item-open] intercepts
+# NOT [aria-label=Edit] / library-item-info-authoring-enter (opens Authoring)
+```
+
+Evidence: Browse Folders report grid row BCDA-7755-AutoStyle: [data-feature-id=library-item-info-toggle] aria-label Open info window for BCDA-7755-AutoStyle. had getBoundingClientRect 0x0. playwright-cli hover on the name cell timed out because a[data-feature-id=library-item-open] overlay intercepts pointer events. Hovering the visible [data-feature-id=library-item-info-favorite] (38x45) revealed the info toggle at 42x50; playwright-cli click on the exact aria-label then opened item-info. Same hover-then-click worked for ABAInsight. Authoring [data-feature-id=library-item-info-authoring-enter] aria-label Edit stayed unclicked; URL remained /app.
+## Library Home item-info description textarea has no maxlength; Save stays enabled at exactly 250 characters for both Report and Dashboard, and the 250-char value persists across item-info close/reopen.
+
+```text
+playwright-cli click '[aria-label="Open info window for CubeReport Report."]'; playwright-cli click '[data-feature-id=library-item-info-edit-description]'; playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' "$(python3 -c 'print("d"*250)')"; playwright-cli --raw eval '() => ({len: document.querySelector("textarea.mstrd-RecommendationsMainInfo-descriptionInput").value.length, saveDisabled: document.querySelector("[data-feature-id=library-item-info-save-description]").disabled})'; playwright-cli click '[data-feature-id=library-item-info-save-description]'
+```
+
+Evidence: Library Home item-info on CubeReport Report and AllVizTest Dashboard. textarea.mstrd-RecommendationsMainInfo-descriptionInput getAttribute('maxlength') was null. After playwright-cli fill of exactly 250 letter-d characters, Save [data-feature-id=library-item-info-save-description] had disabled=false, aria-disabled=null, pointer-events=auto, opacity=1. After save, close/reopen of the exact info toggle showed .mstrd-RecommendationsMainInfo-description innerText length 250 all-d. URL stayed on /MicroStrategyLibrary/app (Authoring closed). Restore used fill '' + Meta+a + Backspace then Save, returning aria-label Add description.
+## Library Home description editor does not reject 251 characters: no maxlength, string 7476 is not shown, and Save stays enabled for Report and Dashboard.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-edit-description]'; playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' "$(python3 -c 'print("d"*251)')"; playwright-cli --raw eval '() => ({len: document.querySelector("textarea.mstrd-RecommendationsMainInfo-descriptionInput").value.length, savePe: getComputedStyle(document.querySelector("[data-feature-id=library-item-info-save-description]")).pointerEvents, has7476: /7476/.test(document.querySelector(".mstrd-RecommendationsMainInfo").innerText)})'; playwright-cli click '[data-feature-id=library-item-info-cancel-description]'
+```
+
+Evidence: Library Home item-info on CubeReport Report and AllVizTest Dashboard. After playwright-cli fill of 251 letter-d characters into textarea.mstrd-RecommendationsMainInfo-descriptionInput, getAttribute('maxlength') was null, ta.value.length was 251, [data-feature-id=library-item-info-save-description] remained a DIV role=button with aria-disabled=null, pointer-events=auto, opacity=1 and no disabled class, and neither .mstrd-RecommendationsMainInfo innerText nor visible leaves contained 7476. Cancel via library-item-info-cancel-description restored Add description with no persist. Authoring stayed closed (/MicroStrategyLibrary/app).
+## Browse Folders item-info Add/Edit description: Playwright getByRole('menuitem') after More options is reliable; a delayed JS click on [role=menuitem] can report success without opening the textarea.
+
+```text
+await page.locator('[data-feature-id=library-item-info-context-menu-trigger]').click();
+const item = page.getByRole('menuitem', { name: /^Add description$|^Edit description$/ });
+await item.first().waitFor({ state: 'visible', timeout: 3000 });
+await item.first().click();
+# then fill textarea.mstrd-RecommendationsMainInfo-descriptionInput and click [data-feature-id=library-item-info-save-description]
+# NOT a 200ms-delayed JS click on [role=menuitem] after kebab click — that returned clicked:true without mounting the textarea
+# NOT sibling menuitem text 'Edit' (Authoring)
+```
+
+Evidence: On Browse Folders item-info for DOC_BaseReport, Playwright locator click of library-item-info-context-menu-trigger plus a 200ms wait then document.querySelectorAll('[role=menuitem]') JS click reported clicked:true text Add description but textarea.mstrd-RecommendationsMainInfo-descriptionInput never mounted (ta:false after 2s). Immediate Playwright getByRole('menuitem', { name: /^Add description$|^Edit description$/ }).waitFor({state:'visible'}) then click opened the textarea (ta:1) without navigating to /edit.
+## Intelligent Cube info is mstrd-DatasetInfoWindow (model preview), not Recommendations item-info; its kebab has no Add/Edit description.
+
+```text
+# Cube/Data info: .mstrd-DatasetInfoWindow with [data-feature-id=library-item-context-menu-trigger]
+# Visible menuitems: Open, Open in New Tab, Add to Library, Favorite, New Group, Move to Group, Get Info, Share, Manage Access, Certify
+# NOT library-item-info-edit-description / textarea.mstrd-RecommendationsMainInfo-descriptionInput
+# NOT sibling aria-label=Edit (Authoring) — do not click it if it appears on other object types
+```
+
+Evidence: Global Search Data tab Open info window for New Cube. expanded an in-flow mstrd-DatasetInfoWindow (Overview / Dependent Objects) with id A5CB38802141F6973192AE985AB1D11C and path Shared Reports > 02_Users > xuyin. .mstrd-RecommendationsMainInfo and textarea.mstrd-RecommendationsMainInfo-descriptionInput were absent; [data-feature-id=library-item-info-edit-description] was absent. More options used library-item-context-menu-trigger (not library-item-info-context-menu-trigger) and listed Open, Open in New Tab, Add to Library, Favorite, New Group, Move to Group, Get Info, Share, Manage Access, Certify — no Add description / Edit description. Get Info left the same DatasetInfoWindow. URL stayed /MicroStrategyLibrary/app (no /edit).
+## Cube DatasetInfoWindow Overview hosts a Mosaic model-preview panel that 400s dataModels/*/dataSources because the object is not a Mosaic model.
+
+```text
+# After Open info / Get Info on an Intelligent Cube, expect:
+# GET /api/model/dataModels/<cubeId>/dataSources -> 400 code 8004e457 'Given object is not a Mosaic model.'
+# Console: Failed to get model data sources ... from shared-model-preview-panel.js
+# Do not treat this 400 as a failed description save or a missing object; the DatasetInfoWindow Overview still paints.
+```
+
+Evidence: Opening DatasetInfoWindow on Intelligent Cube New Cube (A5CB38802141F6973192AE985AB1D11C) produced network 400 on GET /api/model/dataModels/A5CB38802141F6973192AE985AB1D11C/dataSources and console error Failed to get model data sources {statusCode: 400, code: 8004e457, message: Given object 'A5CB38802141F6973192AE985AB1D11C' is not a Mosaic model.}. A sibling 400 for DBC25BC12442BE1FEDFD3F950510B724 appeared in the same window. The Overview panel still rendered (path, id, Category attribute). This is console/network noise from the Mosaic preview host, not a missing cube.
+## Browse Folders Filter rows have no favorite icon, so the hover-favorite recipe cannot reveal the 0x0 info toggle; JS click on the exact Open info window aria-label still opens item-info.
+
+```text
+document.querySelector('[aria-label="Open info window for FLT_BCIN8324_CatBooks."]').click();
+# Filter rows: [data-feature-id=library-item-info-favorite] is absent
+# NOT hover name cell (library-item-open intercepts)
+# NOT [aria-label=Edit] / library-item-info-authoring-enter (opens Authoring)
+```
+
+Evidence: Browse Folders grid row FLT_BCIN8324_CatBooks (Type Filter, object id 393B455FDB49AF5A449B32920A8AAA08): [data-feature-id=library-item-info-favorite] was absent (fav=null). Info toggle [aria-label='Open info window for FLT_BCIN8324_CatBooks.'] existed at 0x0. JS element.click() on that exact aria-label mounted .mstrd-RecommendationsMainInfo titled FLT_BCIN8324_CatBooks without navigating to /edit. Sibling aria-label=Edit (library-item-info-authoring-enter) was present and was not clicked.
+## Library Filter item-info Add/Edit description is the visible panel descEditBtn; More options does not list those items (unlike Report/Document).
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-edit-description]'
+playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'text'
+playwright-cli click '[data-feature-id=library-item-info-save-description]'
+# Filter More options after a description exists: Delete, Create Shortcut — no Add/Edit description menuitem
+# NOT getByRole('menuitem') Add/Edit description on Filters
+# NOT sibling aria-label=Edit (Authoring)
+```
+
+Evidence: On Browse Folders item-info for Filter FLT_BCIN8324_CatBooks, [data-feature-id=library-item-info-edit-description] was a visible 28x28 panel btn (icon-add_description then icon-edit_description). playwright-cli click on that fid opened textarea.mstrd-RecommendationsMainInfo-descriptionInput both for Add and Edit. After a description existed, clicking library-item-info-context-menu-trigger listed only Delete and Create Shortcut; getByRole('menuitem', { name: /^Add description$|^Edit description$/ }) matched nothing. Escape closed the kebab; the panel Edit description click then opened the textarea. Authoring stayed closed (/edit absent). Sibling aria-label=Edit was never clicked.
+## Folder Browsing Rename is More options menuitem library-item-info-rename, which edits the grid-row inline input.mstr-rc-input in .mstrd-DossierItemRow-folderObjectRename and commits on Enter — not the Home title pencil.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'; playwright-cli click "getByRole('menuitem', { name: /^Rename$/ })"; playwright-cli fill '.mstrd-DossierItemRow-folderObjectRename input.mstr-rc-input' 'CubeReport-BCED5250-folder'; playwright-cli press Enter
+```
+
+Evidence: Browse Folders item-info on CubeReport (oid 0368EE7E4A40D6122366C5B0B6A5025A) at Shared Reports/02_Users/xuyin/report. Panel title is .mstrd-RecommendationsMainInfo-name (no library-item-info-rename pencil). More options [data-feature-id=library-item-info-context-menu-trigger] listed Rename as [role=menuitem] data-feature-id=library-item-info-rename. Clicking that menuitem (not sibling Edit/library-item-info-authoring-enter) opened inline grid rename input.mstr-rc-input inside .mstrd-DossierItemRow-folderObjectRename. playwright-cli fill then Enter committed CubeReport-BCED5250-folder; grid name updated; URL stayed /app.
+## Library Home inline Rename is the visible title pencil [data-feature-id=library-item-info-rename] on Home item-info; commit with .mstrd-RecommendationsMainInfo-nameInput + [data-feature-id=library-item-info-save-name], not the Folder Browsing kebab.
+
+```text
+playwright-cli click '[aria-label="Open info window for CubeReport Report."]'; playwright-cli click '[data-feature-id=library-item-info-rename]'; playwright-cli fill '.mstrd-RecommendationsMainInfo-nameInput' 'CubeReport-BCED5250-shortcut'; playwright-cli click '[data-feature-id=library-item-info-save-name]'
+```
+
+Evidence: On Library Home item-info for CubeReport (oid 0368EE7E4A40D6122366C5B0B6A5025A), a visible 14x14 title pencil [data-feature-id=library-item-info-rename] aria-label=Rename (class mstrd-RecommendationsMainInfo-nameEditBtn) opened input.mstrd-RecommendationsMainInfo-nameInput. Fill CubeReport-BCED5250-shortcut then click [data-feature-id=library-item-info-save-name] (aria-label Save, class mstrd-RecommendationsMainInfo-nameSaveBtn) committed the Home shortcut name. URL stayed /MicroStrategyLibrary/app with no /edit. Sibling aria-label=Edit / library-item-info-authoring-enter was not clicked. Folder Browsing item-info for the same oid has no title pencil (rename:null); its Rename is the More options menuitem.
+## A single Library report exposes exactly one Rename entry point per surface: Home uses the title pencil, Folder Browsing uses the More options menuitem; the other control is absent on that surface.
+
+```text
+/* Home */ document.querySelector('[data-feature-id=library-item-info-rename].mstrd-RecommendationsMainInfo-nameEditBtn'); document.querySelectorAll('[data-feature-id=library-item-info-context-menu-trigger]').length === 0;
+/* Folder */ playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'; [...document.querySelectorAll('[role=menuitem]')].find(e=>e.querySelector('[data-feature-id=library-item-info-rename]')); /* do not click — inspect only */ document.querySelectorAll('.mstrd-RecommendationsMainInfo-nameEditBtn').length === 0;
+```
+
+Evidence: Library Home item-info for CubeReport oid 0368EE7E4A40D6122366C5B0B6A5025A showed a visible 14x14 title pencil [data-feature-id=library-item-info-rename].class=mstrd-RecommendationsMainInfo-nameEditBtn and zero [data-feature-id=library-item-info-context-menu-trigger] nodes. Folder Browsing item-info for the same oid at Shared Reports/02_Users/xuyin/report had no nameEditBtn and a visible More options trigger; opening it listed menuitem Rename whose child is [data-feature-id=library-item-info-rename]. Rename was not committed. Screenshots 002 and 006.
+## Browse Folders CubeReport info toggle stays 0x0 until the name cell is scrolled into view and that row's favorite is hovered; unscoped favorite hover is a strict-mode miss and off-screen coordinates do not reveal the toggle.
+
+```text
+const cell=[...document.querySelectorAll('.ag-cell[col-id=name]')].find(e=>e.textContent.trim()==='CubeReport');
+cell.scrollIntoView({block:'center'});
+const fav=cell.closest('[role=row]').querySelector('[data-feature-id=library-item-info-favorite]');
+const r=fav.getBoundingClientRect();
+playwright-cli mousemove Math.round(r.x+r.width/2) Math.round(r.y+r.height/2);
+playwright-cli click '[aria-label="Open info window for CubeReport."]'
+```
+
+Evidence: Browse Folders grid at Shared Reports > 02_Users > xuyin > report listed CubeReport but the row was below the 1400x900 viewport (favorite centre y=1026, vh=900). Unscoped playwright-cli hover '[data-feature-id=library-item-info-favorite]' failed strict mode (18 matches). mousemove to the off-screen favorite left the info toggle at 0x0 and Playwright click of Open info window for CubeReport. timed out as not visible. cell.scrollIntoView({block:'center'}) moved the row to y=519 / favorite y=542 / 38x45 visible; mousemove then revealed the info toggle at 42x50 and Playwright click opened item-info titled CubeReport.
+## Library Home item-info Save of an unchanged empty description closes edit mode without issuing PUT /api/objects/{oid}?type=3.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-edit-description]'
+playwright-cli --raw eval '() => document.querySelector("textarea.mstrd-RecommendationsMainInfo-descriptionInput").value'
+# => ""  (leave unchanged)
+playwright-cli click '[data-feature-id=library-item-info-save-description]'
+# page.on requestfinished PUT/PATCH/POST to /api/objects/0368EE7E4A40D6122366C5B0B6A5025A => 0 events
+# textarea gone; [data-feature-id=library-item-info-edit-description] aria-label=Add description
+# NOT sibling aria-label=Edit / library-item-info-authoring-enter
+```
+
+Evidence: Library Home CubeReport item-info (oid 0368EE7E4A40D6122366C5B0B6A5025A) opened Add description, textarea.mstrd-RecommendationsMainInfo-descriptionInput value was empty (len 0), then library-item-info-save-description. After save: textarea gone, edit-description aria-label Add description, descText null, URL still /MicroStrategyLibrary/app with no /edit. page.on requestfinished tracker for PUT/PATCH/POST containing that oid recorded 0 events after the pre-save watermark; delayed re-read 6s later still 0. Description left empty; no restore needed.
+## playwright-cli network is a shared-session lifetime buffer; historical CubeReport type=3 PUTs from earlier units remain visible and must not be used as this step's persist oracle.
+
+```text
+# WRONG for a per-step no-op assert (session-wide, no watermark):
+# playwright-cli --raw network | grep 'PUT.*0368EE7E4A40D6122366C5B0B6A5025A?type=3'
+# RIGHT: page.on('requestfinished') installed this unit, watermark event count, then act, then read events after watermark.
+# Expected no-op: 0 PUT/PATCH/POST containing that oid.
+```
+
+Evidence: After an unchanged CubeReport description save, page.on requestfinished (installed this unit, watermark 0) recorded 0 PUT/PATCH/POST to oid 0368EE7E4A40D6122366C5B0B6A5025A. The same shell's playwright-cli network dump still listed five historical [PUT] /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 => [200] at buffer indexes 136,354,401,491,527 of 576. The last 25 buffer lines were library GETs, historyList, searches, dossierPersonalView PUTs, and sessions/lifetime — no type=3 PUT. Treating the CLI dump as this step's persist log would false-fail a true no-op.
+## Library Home item-info Save of an unchanged shortcut name closes edit mode without issuing PUT/PATCH/POST /api/objects/{oid}.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-rename].mstrd-RecommendationsMainInfo-nameEditBtn'
+playwright-cli --raw eval '() => document.querySelector(".mstrd-RecommendationsMainInfo-nameInput").value'
+# => "CubeReport"  (leave unchanged)
+playwright-cli click '[data-feature-id=library-item-info-save-name]'
+# page.on requestfinished PUT/PATCH/POST to /api/objects/0368EE7E4A40D6122366C5B0B6A5025A => 0 events
+# nameInput gone; title CubeReport; pencil visible; Authoring closed
+# NOT sibling aria-label=Edit / library-item-info-authoring-enter
+# NOT playwright-cli network (session-lifetime buffer)
+```
+
+Evidence: Library Home CubeReport item-info (oid 0368EE7E4A40D6122366C5B0B6A5025A) opened title pencil [data-feature-id=library-item-info-rename].mstrd-RecommendationsMainInfo-nameEditBtn; .mstrd-RecommendationsMainInfo-nameInput value was CubeReport (len 10). Clicked [data-feature-id=library-item-info-save-name] without changing the value. After save: nameInput gone, title CubeReport, pencil visible again, URL still /MicroStrategyLibrary/app with no /edit. page.on requestfinished tracker for PUT/PATCH/POST containing that oid recorded 0 events after the pre-save watermark; delayed re-read 6s later still 0. Shortcut name left CubeReport; no restore needed for the unchanged path.
+## Library Home item-info empty-description persist is PUT /api/objects/{oid}?type=3 with body {"description":""}; watch that via page.on, not the CLI network buffer.
+
+```text
+page.on('requestfinished') filter method PUT/PATCH/POST and url includes oid; after save empty, expect status 200 and postData '{"description":""}'. Then probe: document.querySelector('.mstrd-RecommendationsMainInfo-description') is null and [data-feature-id=library-item-info-edit-description] aria-label is Add description. Reopen: click the exact Home info aria-label twice (toggle close then open).
+```
+
+Evidence: After fill '' + Meta+a + Backspace then library-item-info-save-description on BCDA-7755-AutoStyle Home item-info, page.on requestfinished recorded PUT /MicroStrategyLibrary/api/objects/89C5EAC64C458DDA0CEA8CBFCE56094C?type=3 status 200 postData {"description":""}. Panel then had desc node absent, aria-label Add description, icon-add_description. Close+reopen of Open info window for BCDA-7755-AutoStyle Report. (no full reload) still showed Add description and no description text. Authoring stayed closed.
+## Library Home item-info Cancel of a filled description draft restores the prior empty Add description and issues no PUT/PATCH/POST /api/objects/{oid}.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-edit-description]'; playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'an earlier run CubeReport cancel-me'; playwright-cli click '[data-feature-id=library-item-info-cancel-description]'
+# page.on requestfinished PUT/PATCH/POST to /api/objects/0368EE7E4A40D6122366C5B0B6A5025A => 0 events
+# textarea gone; title CubeReport; [data-feature-id=library-item-info-edit-description] aria-label=Add description; cancel-me absent
+# Prefer Cancel feature-id, not Escape (Escape retargets the virtualized Home grid)
+# NOT sibling aria-label=Edit / library-item-info-authoring-enter
+# NOT playwright-cli network (session-lifetime buffer)
+```
+
+Evidence: Library Home CubeReport item-info (oid 0368EE7E4A40D6122366C5B0B6A5025A) opened Add description, filled textarea.mstrd-RecommendationsMainInfo-descriptionInput with 'an earlier run CubeReport cancel-me', then clicked [data-feature-id=library-item-info-cancel-description]. After Cancel: textarea/save/cancel gone, title CubeReport, desc node absent, aria-label Add description, bodyHasCancelMe false. page.on requestfinished PUT/PATCH/POST to that oid: 0 events at Cancel and still 0 after a 6s delay and after close+reopen of the Home info toggle. URL stayed /MicroStrategyLibrary/app with no /edit. Escape was not used.
+## Library Home item-info description persist is PUT /api/objects/{oid}?type=3; intercept that method+path, not a method-blind CLI route on **/api/objects/**.
+
+```text
+await page.route('**/*', async route => { const r=route.request(); if ((r.method()==='PUT'||r.method()==='PATCH') && /\/api\//.test(r.url()) && !/\/api\/auth\//.test(r.url())) { await route.fulfill({status:500, contentType:'application/json', body: JSON.stringify({code:'ERR001', message:'Internal Server Error'})}); return; } await route.continue(); });
+```
+
+Evidence: Library Home CubeReport save with a method-filtered page.route fulfilled PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 as HTTP 500. page.__qaIntercepted length 1. C3 requestfinished status=500 on the same URL. playwright-cli route-list does not list run-code routes.
+## A failed Library Home item-info description persist exits edit mode and shows Application Error, but does not roll the panel text back to the prior description.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-save-description]'; playwright-cli --raw eval '() => ({desc: document.querySelector(".mstrd-RecommendationsMainInfo-description").innerText, dialog: !!document.querySelector(".mstrd-MessageBox"), editAria: document.querySelector("[data-feature-id=library-item-info-edit-description]").getAttribute("aria-label")})'
+```
+
+Evidence: After PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 was fulfilled as HTTP 500, .mstrd-MessageBox showed Application Error / Sorry, an error has occurred. Dismissing OK left .mstrd-RecommendationsMainInfo-description text 'an earlier run CubeReport desc-fail', edit mode closed (no textarea/save), and edit-description aria-label=Edit description instead of Add description. Prior empty description did not return in the open panel.
+## Closing and reopening Library Home CubeReport item-info refetches description from the server and drops the optimistic persist-fail text.
+
+```text
+playwright-cli click '[aria-label="Open info window for CubeReport Report."]'; /* closes */; playwright-cli click '[aria-label="Open info window for CubeReport Report."]'; /* reopens from server */
+```
+
+Evidence: After the injected 500 left CubeReport item-info showing 'an earlier run CubeReport desc-fail', Playwright-clicking [aria-label="Open info window for CubeReport Report."] closed the panel (bodyHasDescFail false). Clicking the same toggle again reopened item-info: desc null, aria-label Add description, oid 0368EE7E4A40D6122366C5B0B6A5025A. No restore save was needed; Authoring stayed closed.
+## Library Home inline shortcut rename persist is PUT /api/dossierPersonalView with {sourceObjID, targetName}, not PUT /api/objects/{catalogOid}?type=3.
+
+```text
+await page.route('**/*', async route => { const r=route.request(); if ((r.method()==='PUT'||r.method()==='PATCH') && /\/api\//.test(r.url()) && !/\/api\/auth\//.test(r.url())) { await route.fulfill({status:500, contentType:'application/json', body: JSON.stringify({code:'ERR001', message:'Internal Server Error'})}); return; } await route.continue(); }); // observed PUT /api/dossierPersonalView
+```
+
+Evidence: Library Home CubeReport shortcut rename save with a method-filtered page.route fulfilled PUT /MicroStrategyLibrary/api/dossierPersonalView as HTTP 500. postData was {"sourceObjID":"E5A5A777894432BA09085B94C38D9BEB","targetName":"an earlier run CubeReport rename-fail"}. page.__qaIntercepted length 1. C3 requestfinished status=500 on the same URL. Catalog oid 0368EE7E4A40D6122366C5B0B6A5025A was not in the persist URL. playwright-cli route-list does not list run-code routes.
+## A failed Library Home shortcut rename persist exits edit mode and shows Application Error, but does not roll the item-info title back to the prior shortcut name.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-save-name]'; playwright-cli --raw eval '() => ({itemTitle: document.querySelector(".mstrd-RecommendationsMainInfo-name,.mstrd-RecommendationsMainInfo-title").innerText.trim(), nameInput: !!document.querySelector(".mstrd-RecommendationsMainInfo-nameInput"), pencil: !!document.querySelector("[data-feature-id=library-item-info-rename].mstrd-RecommendationsMainInfo-nameEditBtn"), dialog: !!document.querySelector(".mstrd-MessageBox")})'
+```
+
+Evidence: After PUT /api/dossierPersonalView was fulfilled as HTTP 500, .mstrd-MessageBox showed Application Error / Internal Server Error. Dismissing OK left item-info title .mstrd-RecommendationsMainInfo-name as 'an earlier run CubeReport rename-fail', edit mode closed (no nameInput/save, pencil visible). Home tile .mstrd-DossierItem-name-text stayed CubeReport (exact count 1). Prior CubeReport name did not return in the open panel.
+## Closing and reopening Library Home CubeReport item-info refetches the shortcut name from the server and drops the optimistic rename-fail title.
+
+```text
+playwright-cli click '[aria-label="Open info window for CubeReport Report."]'; /* closes */; playwright-cli click '[aria-label="Open info window for CubeReport Report."]'; /* reopens from server */
+```
+
+Evidence: After the injected 500 left CubeReport item-info titled 'an earlier run CubeReport rename-fail', Playwright-clicking [aria-label="Open info window for CubeReport Report."] closed the panel (bodyHasRenameFail false, tile still CubeReport). Clicking the same toggle again reopened item-info: itemTitle CubeReport, oid 0368EE7E4A40D6122366C5B0B6A5025A, rename-fail absent. No restore save was needed; Authoring stayed closed.
+## Library Home shortcut-name Enter commits one PUT /api/dossierPersonalView; the following editor unmount/blur does not fire a second persist.
+
+```text
+playwright-cli fill '.mstrd-RecommendationsMainInfo-nameInput' 'an earlier run CubeReport enter-once'; /* install page.on requestfinished for PUT /api/dossierPersonalView BEFORE Enter */ playwright-cli press Enter; /* expect 1 PUT status 200; wait 6s; still 1 */
+```
+
+Evidence: Library Home CubeReport item-info title pencil; filled .mstrd-RecommendationsMainInfo-nameInput with an earlier run CubeReport enter-once; page.on requestfinished tracker installed before Enter. playwright-cli press Enter issued one PUT /MicroStrategyLibrary/api/dossierPersonalView status 200 postData {sourceObjID:E5A5A777894432BA09085B94C38D9BEB, targetName:an earlier run CubeReport enter-once}. Editor unmounted (nameInput gone, panel gone). Delayed re-read 6s later still count 1; no second PUT from blur. Description type=3 PUT count 0. CLI network buffer was not used.
+## A Playwright click on a Library Home item-info toggle can no-op while the ant-tooltip Info is showing; hover then click, or a second click, opens the panel.
+
+```text
+playwright-cli hover '[aria-label="Open info window for CubeReport Report."]'; sleep 3; playwright-cli click '[aria-label="Open info window for CubeReport Report."]'; /* if .mstrd-RecommendationsMainInfo still absent, click the same aria-label once more */
+```
+
+Evidence: After mounting an earlier run CubeReport enter-once at scrollTop 16894, info toggle rect 32x32 y=352, elementFromPoint hitOk true on SPAN.mstr-icons-lib-icon. First playwright-cli click of the exact aria-label Open info window for an earlier run CubeReport enter-once Report. left recCount 0. Hover then a second Playwright click opened .mstrd-RecommendationsMainInfo titled an earlier run CubeReport enter-once oid 0368EE7E4A40D6122366C5B0B6A5025A. After restore, screenshot 008 showed an ant-tooltip Info over the CubeReport info icon; that hover+click also left panel closed until a subsequent click opened it.
+## Browse Folders description save reloads the folder grid via GET /api/folders/{parentOid}?extraInclusion=BULK_EXPORT after a successful PUT /api/objects/{oid}?type=3.
+
+```text
+page.on('requestfinished') after library-item-info-save-description: PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 then GET /api/folders/2AF674FCA44DBE7684763BAC98F69C2B?type=3,8,55,18,14084,10,1024,257,256&extraInclusion=BULK_EXPORT
+```
+
+Evidence: After Browse Folders CubeReport description Save, page.on requestfinished recorded PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 200 postData {"description":"an earlier run CubeReport info-vs-grid"}, then GET /MicroStrategyLibrary/api/folders/2AF674FCA44DBE7684763BAC98F69C2B?type=3,8,55,18,14084,10,1024,257,256&extraInclusion=BULK_EXPORT&hidden=false&includeUnsupportedReportsInLibrary=false. The folder-contents access-check documented elsewhere uses extraInclusion=CARDS; this reload used BULK_EXPORT.
+## A failed Browse Folders folder-list reload after a successful description persist leaves item-info showing the new text while the folder-grid Description column stays at the prior value, and surfaces Application Error.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-save-description]'; playwright-cli --raw eval '() => ({desc: (document.querySelector(".mstrd-RecommendationsMainInfo-description")||{}).innerText, grid: (([...document.querySelectorAll(".ag-row")].find(r=>((r.querySelector(".ag-cell[col-id=name]")||{}).innerText||"").trim()==="CubeReport")||{}).querySelector(".ag-cell[col-id=description]")||{}).innerText, dialog: !!document.querySelector(".mstrd-MessageBox")})'
+```
+
+Evidence: After PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 returned 200 and GET /api/folders/2AF674FCA44DBE7684763BAC98F69C2B?...extraInclusion=BULK_EXPORT returned 500, .mstrd-MessageBox showed Application Error / Sorry, an error has occurred. Edit mode exited (no textarea/save). .mstrd-RecommendationsMainInfo-description was 'an earlier run CubeReport info-vs-grid' and edit-description aria-label became Edit description, but selected .ag-row CubeReport .ag-cell[col-id=description] stayed empty. After OK, the same disagreement remained (itemDesc new, gridDesc empty). Restore PUT {"description":""} status 200 cleared the panel.
+## Folder Browsing catalog Rename persist is PUT /api/objects/{oid}?type=3 with JSON body {name}, not PUT /api/dossierPersonalView.
+
+```text
+page.on('requestfinished'); /* Enter on .mstrd-DossierItemRow-folderObjectRename input.mstr-rc-input */
+// PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3  body {"name":"CubeReport-session-draft"}
+```
+
+Evidence: Browse Folders item-info More options Rename on CubeReport oid 0368EE7E4A40D6122366C5B0B6A5025A. Filled .mstrd-DossierItemRow-folderObjectRename input.mstr-rc-input with CubeReport-session-draft (unsaved). After cookie-delete JSESSIONID+iSession, Enter issued PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 with postData {"name":"CubeReport-session-draft"} status 401. page.on requestfinished tracker recorded that one object-update; dossierPersonalView count 0.
+## An already-open Browse Folders item-info panel does not live-update description after another tab persists PUT /api/objects/{oid}?type=3.
+
+```text
+/* tab 0: leave item-info open, record desc */ playwright-cli tab-select 0; /* after tab 1 save */ playwright-cli --raw eval '() => ({desc:(document.querySelector(".mstrd-RecommendationsMainInfo-description")||{}).innerText||null, bodyHasExternal:/an earlier run CubeReport external/.test(document.body.innerText||"")})' # => desc null, bodyHasExternal false
+```
+
+Evidence: Tab 0 Browse Folders CubeReport item-info showed empty description (no .mstrd-RecommendationsMainInfo-description, Modified 3 hours ago). Tab 1 saved PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 200 postData {"description":"an earlier run CubeReport external"}; tab 1 panel and .ag-cell[col-id=description] showed that text. Returning to tab 0 without leaving the item: still no description node, bodyHasExternal false, Modified still 3 hours ago.
+## Browse Folders item-info close+reopen does not refetch /api/objects/{oid}?type=3, so an externally saved description stays at the tab's first-render cache.
+
+```text
+page.on('requestfinished') filter url includes '0368EE7E4A40D6122366C5B0B6A5025A'; after Close + click [aria-label="Open info window for CubeReport."] expect GET /api/v2/historyList only — not GET /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3. Oracle: .mstrd-RecommendationsMainInfo-description stays at the pre-external value.
+```
+
+Evidence: After tab 1 PUT type=3 200 with description an earlier run CubeReport external (tab 1 panel still showed that text, Modified Just Now), tab 0 closed item-info via icon-pnl_close then reopened CubeReport. page.on requestfinished for URLs containing oid 0368EE7E4A40D6122366C5B0B6A5025A recorded only GET /api/v2/historyList?targetInfo.objectId=... status 200; no GET/PUT /api/objects/{oid}. Reopened panel: desc null, bodyHasExternal false, Modified 6 minutes ago. Sibling JS-click leave to BCIN-7829 then Playwright/JS reopen CubeReport behaved the same.
+## Browse Folders item-info is a sidebar closed by icon-pnl_close, not by a second click on the row info toggle.
+
+```text
+playwright-cli click '[aria-label="Close"].mstrd-InfoPanelSidebarContainer-topBar-icon'; /* panel gone */ playwright-cli hover the row favorite; playwright-cli click '[aria-label="Open info window for CubeReport."]'
+```
+
+Evidence: Browse Folders CubeReport item-info. Playwright click on [aria-label="Open info window for CubeReport."] while the sidebar was already open left .mstrd-RecommendationsMainInfo titled CubeReport (did not toggle closed). A visible div[aria-label=Close].mstrd-InfoPanelSidebarContainer-topBar-icon.icon-pnl_close closed the panel (itemTitle null). Reopen then required hover-favorite plus Playwright click on the same info aria-label.
+## Browse Folders CubeReport empty description: Add description lives in More options; the tagged descEditBtn uses icon-add_description, not a stable panel glyph.
+
+```text
+playwright-cli click '[aria-label="Open info window for CubeReport."]'; playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'; /* menuitem text Add description; nested [data-feature-id=library-item-info-edit-description].icon-add_description */
+```
+
+Evidence: Browse Folders CubeReport item-info (oid 0368EE7E4A40D6122366C5B0B6A5025A) had empty description (no .mstrd-RecommendationsMainInfo-description; grid Description cell empty). Panel had no visible standalone add-icon. After clicking library-item-info-context-menu-trigger, More options listed Add description (not Edit description). Nested [data-feature-id=library-item-info-edit-description] was DIV.mstrd-RecommendationsMainInfo-descEditBtn.text.mstr-menu-icon.icon-add_description aria-label Add description, 148x28 visible inside the dropdown. Sibling aria-label=Edit (icon-info_edit) was not clicked; href stayed /MicroStrategyLibrary/app.
+## Browse Folders description Enter commits one PUT /api/objects/{oid}?type=3; editor unmount/blur does not fire a second persist.
+
+```text
+page.on('requestfinished'); playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'text'; playwright-cli press Enter; /* expect 1 PUT /api/objects/{oid}?type=3 status 200; wait 6s; still 1 */
+```
+
+Evidence: Browse Folders CubeReport item-info. Filled textarea.mstrd-RecommendationsMainInfo-descriptionInput with s39-folder-enter CubeReport. page.on requestfinished watermark then playwright-cli press Enter. One PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 200 postData {"description":"s39-folder-enter CubeReport"}, then GET /api/folders/2AF674FCA44DBE7684763BAC98F69C2B?...extraInclusion=BULK_EXPORT status 200. Delayed re-read 6s later still that one PUT. No second persist from blur. Panel desc and .ag-cell[col-id=description] both showed the new text. Authoring closed.
+## Browse Folders Add/Edit description must be opened with Playwright getByRole menuitem click; a JS click on the leftover or current menuitem li can be a silent no-op.
+
+```text
+await page.locator('[data-feature-id=library-item-info-context-menu-trigger]').click(); const item=page.getByRole('menuitem', { name: /^Add description$|^Edit description$/ }); await item.first().click();
+```
+
+Evidence: After leftover closed kebab left 0x0 [role=menuitem] nodes in the DOM, JS click of the visible Add description li reported clicked:true but textarea.mstrd-RecommendationsMainInfo-descriptionInput never mounted and the dropdown stayed open. Playwright getByRole('menuitem', { name: /^Add description$|^Edit description$/ }).first().click() immediately after opening library-item-info-context-menu-trigger mounted the textarea (count 1). playwright-cli fill then worked.
+## When a Browse Folders report description exists, the action reads Edit description and uses icon-edit_description; the visible control is the More options menuitem, not a stable panel icon.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'; page.getByRole('menuitem', { name: /^Edit description$/ }).click(); /* class icon-edit_description; NOT menuitem Edit / icon-info_edit */
+```
+
+Evidence: Browse Folders item-info for BCDA-7755-AutoStyle (oid 89C5EAC64C458DDA0CEA8CBFCE56094C). After PUT type=3 200 with a non-empty description, [data-feature-id=library-item-info-edit-description] had aria-label Edit description and class mstrd-RecommendationsMainInfo-descEditBtn text mstr-menu-icon icon-edit_description. With kebab closed that node was 0x0. Opening library-item-info-context-menu-trigger showed a visible 170x28 menuitem text Edit description whose nested control used the same fid and icon-edit_description (147x28). Sibling menuitem Edit / icon-info_edit / library-item-info-authoring-enter was not clicked; href stayed /MicroStrategyLibrary/app.
+## Folder CubeReport info after Authoring close: mousemove the CubeReport-row favorite center, then Playwright-click aria-label Open info window for CubeReport. (no type suffix); do not hover the generic favorite fid.
+
+```text
+C=$(playwright-cli --raw eval '() => { const row=[...document.querySelectorAll(".ag-row")].find(r=>((r.querySelector(".ag-cell[col-id=name]")||{}).innerText||"").trim()==="CubeReport"); const r=row.querySelector("[data-feature-id=library-item-info-favorite]").getBoundingClientRect(); return Math.round(r.x+r.width/2)+" "+Math.round(r.y+r.height/2); }'); playwright-cli mousemove $C; sleep 3; playwright-cli click '[aria-label="Open info window for CubeReport."]'
+```
+
+Evidence: After File>Close from CubeReport Authoring, Browse Folders was already on Tutorial > Shared Reports > 02_Users > xuyin > report. playwright-cli hover '[data-feature-id=library-item-info-favorite]' failed strict mode (21 nodes). CubeReport row favorite rect center 1578,1026; mousemove there revealed info 42x50 and authoring-enter 38x45. Playwright click aria-label Open info window for CubeReport. opened .mstrd-RecommendationsMainInfo titled CubeReport oid 0368EE7E4A40D6122366C5B0B6A5025A with no textarea. URL stayed /app.
+## Parallel lanes 39-43 can overwrite CubeReport description between Authoring saveAs 201 and the later object-info read; item-info still renders whatever description is current, without entering the inline editor.
+
+```text
+playwright-cli --raw eval '() => ({desc:(document.querySelector(".mstrd-RecommendationsMainInfo-description")||{}).innerText, ta:!!document.querySelector("textarea.mstrd-RecommendationsMainInfo-descriptionInput"), href:location.href})'
+# expect ta:false and /edit absent; do not require the calling lane's save-time string while siblings also mutate the same oid
+```
+
+Evidence: This lane POST saveAs overwrite:true description an earlier run authoring save-time => 201 at CubeReport oid 0368EE7E4A40D6122366C5B0B6A5025A. Seconds later, folder item-info read view (no textarea, URL /app, sibling aria-label=Edit unclicked) showed descText s39-folder-enter CubeReport and grid .ag-cell[col-id=description] matched. bodyHasSaveTime false. Parallel scenario-39 also writes CubeReport description.
+## A failed item-info description persist on Library Home and Browse Folders exits edit mode and shows Application Error, but does not roll the open panel text back to the prior description.
+
+```text
+await page.route('**/*', async route => { const r=route.request(); if ((r.method()==='PUT'||r.method()==='PATCH') && /\/api\//.test(r.url()) && !/\/api\/auth\//.test(r.url())) { await route.fulfill({status:500, contentType:'application/json', body: JSON.stringify({code:'ERR001', message:'Internal Server Error'})}); return; } await route.continue(); }); playwright-cli click '[data-feature-id=library-item-info-save-description]'
+```
+
+Evidence: Folder Browsing CubeReport: method-filtered page.route fulfilled PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 as HTTP 500. .mstrd-MessageBox Application Error / Sorry, an error has occurred. After OK, panel .mstrd-RecommendationsMainInfo-description stayed s39-folder-fail CubeReport (prior s39-folder-enter CubeReport did not return) while selected .ag-row CubeReport .ag-cell[col-id=description] stayed at the prior text. Home CubeReport: same intercept, same Application Error, panel kept s39-home-fail CubeReport instead of prior s39-home-enter CubeReport. Edit mode exited on both surfaces. Close+reopen dropped optimistic text from the server. Authoring stayed closed. Restored with page.unroute('**/*').
+## Browse Folders CubeReport description persist is the existing object-update PUT /api/objects/{oid}?type=3, not a new IServer endpoint and not Home-shortcut PUT /api/dossierPersonalView.
+
+```text
+page.on('requestfinished') filter method PUT and url includes oid 0368EE7E4A40D6122366C5B0B6A5025A; after library-item-info-save-description expect PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 200 postData {"description":"..."}. Do not treat playwright-cli network as this step's oracle.
+```
+
+Evidence: Browse Folders CubeReport item-info Save issued PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 200 postData {"description":"an earlier run CubeReport object-update"}. page.on('requestfinished') recorded that one object-update; no PUT /api/dossierPersonalView and no other IServer persist URL. After save, .mstrd-RecommendationsMainInfo-description and selected .ag-row CubeReport .ag-cell[col-id=description] both showed the text. Close via icon-pnl_close left the Description column populated; reopen of Open info window for CubeReport. still showed the same panel text. Restore Save issued the same PUT type=3 with {"description":""} status 200.
+## Browse Folders item-info description renders saved HTML markup as a single escaped text node (no bold, img, or script; no alert).
+
+```text
+playwright-cli --raw eval '() => { const d=document.querySelector(".mstrd-RecommendationsMainInfo-description"); return {text:d.innerText, html:d.innerHTML, children:d.children.length, b:d.querySelectorAll("b,strong").length, img:d.querySelectorAll("img").length, script:d.querySelectorAll("script").length}; }'
+# expect text === '<b>an earlier run</b> & <img src=x onerror=alert(1)>', html entity-escaped, children 0, b/img/script 0; page.on('dialog') stays empty
+```
+
+Evidence: Browse Folders CubeReport item-info oid 0368EE7E4A40D6122366C5B0B6A5025A. After PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 200 postData {"description":"<b>an earlier run</b> & <img src=x onerror=alert(1)>"}, close via icon-pnl_close then hover-favorite + Playwright click Open info window for CubeReport. reopened the panel. .mstrd-RecommendationsMainInfo-description innerText was the literal markup, innerHTML was &lt;b&gt;an earlier run&lt;/b&gt; &amp; &lt;img src=x onerror=alert(1)&gt;, children.length 0, querySelectorAll('b,strong,img,script') all 0. Grid .ag-cell[col-id=description] .ag-cell-value used the same escaped entities. page.on('dialog') recorded 0 alerts. Authoring stayed closed (/app, no /edit).
+## Library 2.61.93 description glyphs are dossier-font ::before content U+EA42 (icon-add_description) and U+EA41 (icon-edit_description); the package version string is not in stylesheet text.
+
+```text
+const add=getComputedStyle(document.querySelector('.icon-add_description'),'::before'); const edit=getComputedStyle(document.querySelector('.icon-edit_description'),'::before');
+// add.content / edit.content are "\uea42" / "\uea41"; fontFamily dossier; emptyContent and tofu must be false
+// CSS: .icon-add_description::before { content: "\uea42" }; .icon-edit_description::before { content: "\uea41" }
+// [class*=" icon-"]::before, [class^="icon-"]::before { font-family: dossier }
+```
+
+Evidence: Library DossierReact dossier-common CSS ships .icon-add_description::before { content: U+EA42 } and .icon-edit_description::before { content: U+EA41 }. [class*=" icon-"]::before,[class^="icon-"]::before uses font-family dossier (embedded @font-face woff2), not mstr-library-icons. Live More options on CubeReport (empty desc) showed nested library-item-info-edit-description class icon-add_description 148x28 vis=visible emptyContent=false tofu=false codes=[U+EA42]. AutoStyle with leftover an earlier run scenario-43 edit-icon showed icon-edit_description 147x28 emptyContent=false tofu=false codes=[U+EA41]. Bundled CSS contains neither the literal string 2.61.93 nor 2.61.92; empty ::before / tofu is the 2.61.92 missing-glyph fail.
+## In a Japanese Library locale, Browse Folders info-toggle aria-labels become '{name} の情報ウィンドウを開きます。' and the item-info close button is aria-label 閉じる, not the English Close / Open info window for {name}. strings.
+
+```text
+playwright-cli hover the row favorite; playwright-cli click '[aria-label="CubeReport の情報ウィンドウを開きます。"]'; playwright-cli click '[aria-label="閉じる"].mstrd-InfoPanelSidebarContainer-topBar-icon'
+```
+
+Evidence: Japanese Library UI (html lang=ja, messages/ja.js) Browse Folders item-info toggles used aria-label 'CubeReport の情報ウィンドウを開きます。' and 'BCDA-7755-AutoStyle の情報ウィンドウを開きます。'. English selector Open info window for CubeReport. matched zero elements. Hover favorite then Playwright click of the localized aria opened item-info. Close control was aria-label 閉じる on .mstrd-InfoPanelSidebarContainer-topBar-icon.icon-pnl_close; JS click of the inner span.icon-pnl_close left the panel open.
+## Library strings 7473/7474 resolve in Japanese as 説明を追加 (empty, icon-add_description) and 説明を編集 (populated, icon-edit_description) on the More options menuitem sharing data-feature-id=library-item-info-edit-description; they are not English placeholders and not raw keys.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'; then match [role=menuitem] with .icon-add_description or .icon-edit_description (text 説明を追加 / 説明を編集). Do not getByRole name /^Add description$|^Edit description$/ in a JA session. Never click sibling 編集 / library-item-info-authoring-enter.
+```
+
+Evidence: On empty CubeReport item-info More options, library-item-info-edit-description menuitem text/aria was 説明を追加 with class icon-add_description (not Add description, not 7473). On populated BCDA-7755-AutoStyle (leftover 'an earlier run scenario-43 edit-icon') the same fid was 説明を編集 with icon-edit_description (not Edit description, not 7474). Sibling Authoring menuitem stayed 編集 / icon-info_edit and was not clicked. html lang=ja and DossierReact/dist/messages/ja.js were loaded.
+## Library Home description Shift+Enter inserts a newline; Enter commits one PUT /api/objects/{oid}?type=3 that includes the newline
+
+```text
+playwright-cli click 'textarea.mstrd-RecommendationsMainInfo-descriptionInput'; playwright-cli type 'line1'; playwright-cli keydown Shift; playwright-cli press Enter; playwright-cli keyup Shift; playwright-cli type 'line2'; /* ta.value has \n */; playwright-cli press Enter; /* PUT /api/objects/{oid}?type=3 status 200 postData {"description":"line1\nline2"} */
+```
+
+Evidence: Library Home CubeReport item-info textarea.mstrd-RecommendationsMainInfo-descriptionInput. After typing s51-nl-a, playwright-cli keydown Shift + press Enter + keyup Shift, then typing s51-nl-b, ta.value was "s51-nl-a\ns51-nl-b" (hasNl true). playwright-cli press Enter issued PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 200 postData {"description":"s51-nl-a\ns51-nl-b"}. Editor unmounted (textarea/save gone). .mstrd-RecommendationsMainInfo-description innerHTML retained the newline; innerText collapsed it to a space. Authoring stayed closed (/app).
+## Escape with Home description textarea focused cancels the draft and dismisses item-info without a persist PUT; the virtualized Home grid does not jump
+
+```text
+playwright-cli click 'textarea.mstrd-RecommendationsMainInfo-descriptionInput'; playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' 'draft'; /* activeElement is the textarea */ playwright-cli press Escape; /* ta gone, item-info unmounted, 0 PUT /api/objects/{oid}?type=3 */
+```
+
+Evidence: Library Home CubeReport item-info textarea.mstrd-RecommendationsMainInfo-descriptionInput was focused with draft 'an earlier run CubeReport escape'. playwright-cli press Escape: textarea/save gone, .mstrd-RecommendationsMainInfo unmounted, ReactVirtualized__Grid scrollTop stayed 590, CubeReport tile remained visible. page.on requestfinished PUT/PATCH/POST to oid 0368EE7E4A40D6122366C5B0B6A5025A: 0 events. Reopen via Playwright click aria-label Open info window for CubeReport Report. showed .mstrd-RecommendationsMainInfo-description innerHTML s51-nl-a\ns51-nl-b and body lacked the escape draft. URL stayed /MicroStrategyLibrary/app.
+## Library Home item-info name and description editors expose aria-labels on the name field (Rename), add/edit description (Add description / Edit description), and icon-only Save and Cancel (Save / Cancel).
+
+```text
+playwright-cli click '[aria-label="Open info window for CubeReport Report."]'; playwright-cli click '[data-feature-id=library-item-info-rename].mstrd-RecommendationsMainInfo-nameEditBtn'; /* nameInput aria-label=Rename; save-name aria-label=Save; cancel-name aria-label=Cancel */; playwright-cli click '[data-feature-id=library-item-info-cancel-name]'; playwright-cli click '[data-feature-id=library-item-info-edit-description]'; /* textarea aria-label=Edit description; save-description aria-label=Save; cancel-description aria-label=Cancel */; playwright-cli click '[data-feature-id=library-item-info-cancel-description]'
+```
+
+Evidence: Library Home item-info for CubeReport oid 0368EE7E4A40D6122366C5B0B6A5025A as ai-admin-2. Title pencil [data-feature-id=library-item-info-rename].mstrd-RecommendationsMainInfo-nameEditBtn aria-label=Rename; after click, input.mstrd-RecommendationsMainInfo-nameInput aria-label=Rename value=CubeReport, Save [data-feature-id=library-item-info-save-name] aria-label=Save class mstrd-RecommendationsMainInfo-nameSaveBtn, Cancel [data-feature-id=library-item-info-cancel-name] aria-label=Cancel class mstrd-RecommendationsMainInfo-nameCancelBtn. Add description [data-feature-id=library-item-info-edit-description] aria-label=Add description; after click, textarea.mstrd-RecommendationsMainInfo-descriptionInput aria-label=Edit description, Save [data-feature-id=library-item-info-save-description] aria-label=Save (hover tooltip Save), Cancel [data-feature-id=library-item-info-cancel-description] aria-label=Cancel (hover tooltip Cancel). Cancelled both editors; name left CubeReport; description left empty; Authoring closed.
+## Browse Folders description editor does not reject 251 characters: no maxlength, string 7476 is not shown, and Save stays enabled.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'; playwright-cli click "getByRole('menuitem', { name: /^Add description$|^Edit description$/ })"; playwright-cli fill 'textarea.mstrd-RecommendationsMainInfo-descriptionInput' "$(python3 -c 'print("d"*251)')"; playwright-cli --raw eval '() => ({len: document.querySelector("textarea.mstrd-RecommendationsMainInfo-descriptionInput").value.length, savePe: getComputedStyle(document.querySelector("[data-feature-id=library-item-info-save-description]")).pointerEvents, has7476: /7476/.test(document.querySelector(".mstrd-RecommendationsMainInfo").innerText)})'; playwright-cli click '[data-feature-id=library-item-info-cancel-description]'
+```
+
+Evidence: Browse Folders item-info on CubeReport oid 0368EE7E4A40D6122366C5B0B6A5025A at MicroStrategy Tutorial > Shared Reports > 02_Users > xuyin > report. After Playwright getByRole menuitem Add description and fill of 251 letter-d characters, textarea.mstrd-RecommendationsMainInfo-descriptionInput getAttribute('maxlength') was null, ta.value.length was 251, [data-feature-id=library-item-info-save-description] remained a DIV role=button with aria-disabled=null, pointer-events=auto, opacity=1 and class mstrd-RecommendationsMainInfo-descSaveBtn icon-pnl_check-thin. Neither .mstrd-RecommendationsMainInfo innerText nor visible body leaves contained 7476; no popover/alert. Blur and Tab recovery left the same state. Cancel via library-item-info-cancel-description restored Add description with empty grid description and no PUT /api/objects. Authoring stayed closed (/MicroStrategyLibrary/app). Lane qa-an earlier run-w1 as ai-admin-1.
+## Library Home Add/Edit description focuses textarea.mstrd-RecommendationsMainInfo-descriptionInput (document.activeElement === the textarea) without opening Authoring.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-edit-description]'; // NOT [aria-label=Edit]
+playwright-cli --raw eval '() => { const t=document.querySelector("textarea.mstrd-RecommendationsMainInfo-descriptionInput"); return {focused: document.activeElement===t, aria:t.getAttribute("aria-label")}; }'
+playwright-cli click '[data-feature-id=library-item-info-cancel-description]'
+```
+
+Evidence: On Library Home CubeReport item-info with an existing description leftover (s51-nl-a / s51-nl-b), Playwright click [data-feature-id=library-item-info-edit-description] (aria-label=Edit description, class mstrd-RecommendationsMainInfo-descEditBtn icon-edit_description) mounted textarea.mstrd-RecommendationsMainInfo-descriptionInput. document.activeElement was that textarea (focus-visible, aria-label=Edit description). Cancel library-item-info-cancel-description and Save library-item-info-save-description were present. Cancel restored the panel without persisting. Authoring stayed closed. Sibling aria-label=Edit (icon-info_edit / library-item-info-authoring-enter) was not clicked.
+## Library Home Rename pencil focuses input.mstrd-RecommendationsMainInfo-nameInput (document.activeElement === the input) without opening Authoring.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-rename]';
+playwright-cli --raw eval '() => { const i=document.querySelector(".mstrd-RecommendationsMainInfo-nameInput"); return {focused: document.activeElement===i, value:i.value, aria:i.getAttribute("aria-label")}; }'
+# {focused:true, value:"CubeReport", aria:"Rename"}
+playwright-cli click '[data-feature-id=library-item-info-cancel-name]'
+```
+
+Evidence: On Library Home CubeReport item-info, Playwright click [data-feature-id=library-item-info-rename] (class mstrd-RecommendationsMainInfo-nameEditBtn icon-mstrd_rename, aria-label=Rename, 14x14) mounted input.mstrd-RecommendationsMainInfo-nameInput with value CubeReport. document.activeElement was that input (class included focus-visible, aria-label=Rename). Cancel [data-feature-id=library-item-info-cancel-name] and Save [data-feature-id=library-item-info-save-name] were present. Clicking cancel restored title CubeReport, pencil visible, nameInput gone. URL stayed /MicroStrategyLibrary/app with no /edit. Sibling aria-label=Edit / library-item-info-authoring-enter was not clicked.
+## RISK-018: Authoring in-editor object properties, Workstation, BI Web, History List, other Library chrome, and new IServer endpoints have no implementation PRs and are explicit design exclusions — do not add browser steps for them.
+
+```text
+Confirm Environment Pool has only library.default. Grep frozen test_progress.md / qa_plan_final.md ### scenario-NN steps for Workstation, BI Web, History List, IServer, and Authoring in-editor properties. Allowed exception: scenario-40 File > Save As textarea.mstrmojo-SaveAsEditor-descInput then Close; do not reopen /edit here. At Library URL, skip #loginForm when absent (lane user ai-admin-1). Never click sibling aria-label=Edit / [data-feature-id=library-item-info-authoring-enter]. Leave Authoring closed; do not close the lane session.
+```
+
+Evidence: Frozen qa_plan_final.md Out of Scope / RISK-018 and test_progress.md Environment Pool (library only; webstation and bi_web not configured). Audited ### scenario-01 through scenario-53: all Library Home / Browse Folders item-info except scenario-40 File > Save As description (allowed save-time regression). Committed results 01-53 do not drive Workstation, BI Web, History List, or new IServer endpoints. Lane 1 session qa-an earlier run-w1 was already on https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app as ai-admin-1; #loginForm absent; pathname had no /edit; sibling aria-label=Edit / library-item-info-authoring-enter was not clicked; CubeReport was listed but not mutated. Screenshot 001-library-signed-in-ai-admin-1.png.
+## Workstation, iOS, and Android have no shipped description-edit or rename-shortcut behavior for an earlier run; this plan stays on Library Home and Folder Browsing and must not invent native-client scenarios.
+
+```text
+Confirm Environment Pool has only library.default (webstation/bi_web not configured; no iOS/Android slots). Do not goto /apps/workstation, do not emulate iOS/Android, and do not click [data-feature-id=library-sidebar-admin-link]. Stay on /MicroStrategyLibrary/app: click [data-feature-id=library-sidebar-all] (Home) and [data-feature-id=library-sidebar-content-discovery] (Browse Folders). Skip #loginForm when absent (lane user ai-admin-2). Never click sibling aria-label=Edit / [data-feature-id=library-item-info-authoring-enter]. Do not mutate CubeReport. Leave Authoring closed; do not close the lane session.
+```
+
+Evidence: Environment Pool is library.default only (webstation and bi_web not configured; no iOS/Android slots). Frozen qa_plan_final.md Platform / Workstation and mobile records Workstation, iOS, and Android as unimplemented and says do not invent native-client scenarios. Confluence Feature surfaces table in-scopes only Library Home and Folder Browsing item-info; Authoring / Workstation / backend IServer is out of scope with no new endpoint. github_diff_an earlier run.md: Platform branches Library web only (web-dossier + Library strings + Library icon font); exact-key search found no Workstation, WebStation, Android, or iOS implementation PRs. Lane 2 session qa-an earlier run-w2 stayed on https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app as ai-admin-2; #loginForm absent; single tab; Home and Browse Folders both reachable; library-sidebar-admin-link Workstation present and not clicked; no iOS/Android chrome; CubeReport listed on Home and not mutated; Authoring closed. Screenshots 001-library-signed-in-ai-admin-2.png, 002-library-home.png, 003-browse-folders.png.
+## Library 26.09 (Version 11.6.0900.01170, September 2026) ships description glyphs as dossier-font ::before U+EA42 (icon-add_description) and U+EA41 (icon-edit_description). The @mstr/mstr-icons 2.61.93 version string is not in stylesheet text and package.json is not a public static URL; empty ::before or tofu is the 2.61.92 missing-glyph fail.
+
+```text
+playwright-cli click '[data-feature-id=navbar-account]'
+# menu: Version 11.6.0900.01170 (September 2026)
+const add=getComputedStyle(document.querySelector('.icon-add_description'),'::before');
+const edit=getComputedStyle(document.querySelector('.icon-edit_description'),'::before');
+# add.content / edit.content codes U+EA42 / U+EA41; fontFamily dossier; empty and tofu must be false
+```
+
+Evidence: Lane 3 session qa-an earlier run-w3 as ai-admin-3. Account menu text Version 11.6.0900.01170 (September 2026). dossier-common CSS contains .icon-add_description:before{content:"\ea42"} and .icon-edit_description:before{content:"\ea41"}. Dummy span computed style font-family dossier, content U+EA42 / U+EA41, empty false, tofu false. Live Home CubeReport Add description 38x38 U+EA42; Browse Folders More options CubeReport Add description 148x28 U+EA42; AutoStyle Edit description 147x28 U+EA41. CSS text does not contain the strings 2.61.93 or 2.61.92. Same-origin fetches of @mstr/mstr-icons/package.json at javascript/, DossierReact/node_modules/, dist/assets/, and staticWeb/ all returned HTTP 404.
+## Library Home item-info close is [data-feature-id=library-item-info-close] (aria-label Close Recommendations). The folder-info closer [aria-label=Close].mstrd-InfoPanelSidebarContainer-topBar-icon is absent on Home.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-close]'
+# Home only. Folder item-info:
+playwright-cli click '[aria-label=Close].mstrd-InfoPanelSidebarContainer-topBar-icon'
+# do NOT click .mstrd-folderPanel-closeButton
+```
+
+Evidence: On Library Home CubeReport item-info, [aria-label=Close].mstrd-InfoPanelSidebarContainer-topBar-icon matched zero elements (probe missing:true). Visible close was SPAN[data-feature-id=library-item-info-close] aria-label=Close Recommendations class icon-clearsearch 31x29. Playwright click of that fid unmounted .mstrd-RecommendationsMainInfo. Later on Browse Folders item-info the documented close [aria-label=Close].mstrd-InfoPanelSidebarContainer-topBar-icon (class mstrd-IconButton mstrd-InfoPanelSidebarContainer-topBar-icon icon-pnl_close 14x20) did close the folder panel. A second Close 16x15 mstrd-folderPanel-closeButton is the Browse Folders pane closer and must not be used to dismiss item-info.
+## On 26.09 Browse Folders, empty CubeReport description is More options Add description + icon-add_description U+EA42; populated AutoStyle is More options Edit description + icon-edit_description U+EA41. Home empty CubeReport exposes the add glyph on the panel, not the kebab.
+
+```text
+playwright-cli hover '[data-feature-id=library-item-info-favorite]'
+playwright-cli click '[aria-label="Open info window for CubeReport."]'
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'
+# menuitem Add description nested .icon-add_description ::before U+EA42
+playwright-cli click '[aria-label="Open info window for BCDA-7755-AutoStyle."]'
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'
+# menuitem Edit description nested .icon-edit_description ::before U+EA41
+# Home: click '[aria-label="Open info window for CubeReport Report."]' then panel [data-feature-id=library-item-info-edit-description].icon-add_description
+```
+
+Evidence: Browse Folders at MicroStrategy Tutorial > Shared Reports > 02_Users > xuyin > report. CubeReport oid 0368EE7E4A40D6122366C5B0B6A5025A had empty description; More options listed Add description with nested [data-feature-id=library-item-info-edit-description].icon-add_description 148x28 codes [U+EA42] font dossier empty=false tofu=false. BCDA-7755-AutoStyle oid 89C5EAC64C458DDA0CEA8CBFCE56094C showed leftover description an earlier run scenario-43 edit-icon; More options listed Edit description with nested icon-edit_description 147x28 codes [U+EA41] empty=false tofu=false. Sibling menuitem Edit / library-item-info-authoring-enter was present (0x0 until hovered) and was not clicked. href stayed /MicroStrategyLibrary/app. Home CubeReport used a visible panel Add description icon-add_description 38x38 instead of More options. AutoStyle had no Home shortcut for ai-admin-3.
+## Browse Folders item-info has no panel splitter; default .mstrd-InfoPanelSidebarContainer width is already 340px (below the 400px description-editor stack breakpoint).
+
+```text
+const p=document.querySelector('.mstrd-InfoPanelSidebarContainer'); const r=p.getBoundingClientRect(); /* r.width===340; handlers at 235 and 575 only */ [...document.querySelectorAll('.mstrd-resizable-handler')].map(e=>Math.round(e.getBoundingClientRect().x))
+```
+
+Evidence: Browse Folders CubeReport item-info on session qa-an earlier run-w5 as ai-admin-5. .mstrd-InfoPanelSidebarContainer measured 340x1002 at x=1340 in a 1680x1050 viewport (computed width 340px, no inline width). Two .mstrd-resizable-handler col-resize bars existed at x=235 (sidebar) and x=575 (folder tree); none sat on the info-panel left edge (x=1340). Panel already below the 400px stacking threshold without dragging.
+## The description editor stacks via a 400px container query on .mstrd-RecommendationsMainInfo-description: textarea above Save/Cancel, which stay inside the 340px Browse Folders item-info panel.
+
+```text
+playwright-cli click '.mstrd-InfoPanelSidebarContainer [data-feature-id=library-item-info-context-menu-trigger]'; playwright-cli click "getByRole('menuitem', { name: /^Add description$|^Edit description$/ })"; /* editor flex-direction:column; Save/Cancel below textarea, fullyInside the 340px panel */; playwright-cli click '[data-feature-id=library-item-info-cancel-description]'
+```
+
+Evidence: CubeReport Browse Folders item-info at natural 340px. .mstrd-RecommendationsMainInfo-description had container-type:inline-size and width 292px. CSS @container (width < 400px) { .mstrd-RecommendationsMainInfo-descriptionEditor { flex-direction: column; } }. After Playwright getByRole menuitem /^Add description$|^Edit description$/, editor computed flex-direction:column (display:block under --useSideBarStyle). textarea y=480 h=64; Save library-item-info-save-description at y=557 x=1611 fully inside panel; Cancel library-item-info-cancel-description at y=557 x=1642 fully inside; elementFromPoint hit both. Cancel discarded draft 'an earlier run scenario-63 stack-draft' with 0 persist.
+## Inline-forcing InfoPanelSidebarContainer width does not reflow the description container-query box; Save/Cancel then overflow. Use the natural 340px Browse Folders width.
+
+```text
+/* DO NOT: panel.style.width='280px' — description stays 292px and Save/Cancel clip */ const p=document.querySelector('.mstrd-InfoPanelSidebarContainer'); /* natural getBoundingClientRect().width is 340 */
+```
+
+Evidence: Setting .mstrd-InfoPanelSidebarContainer style.width/maxWidth/minWidth/flex to 280px changed the panel rect to 280px but left .mstrd-RecommendationsMainInfo-description at 292px. Save moved to x=1671 and Cancel to x=1702 (viewport 1680), both clipped on the panel right edge; elementFromPoint returned null. Clearing the inline styles restored 340px with Save/Cancel fullyInside and hit-testable.
+## Library Home item-info rename pencil is gated by showRenameDossierIcon, not by canRenameOrEditDescription; CubeReport Home can hide the pencil while Add description remains.
+
+```text
+/* pencil renders only when !showRenameOption && showRenameDossierIcon */
+playwright-cli click '[data-feature-id=library-item-info-rename].mstrd-RecommendationsMainInfo-nameEditBtn'; /* may be absent */
+/* recovery when nameContainer has no nameEditBtn: */
+const rec=document.querySelector('.mstrd-RecommendationsMainInfo');
+const fiber=rec[Object.keys(rec).find(k=>k.startsWith('__reactFiber'))];
+let f=fiber; while(f){ const n=f.stateNode; if(n&&typeof n.handleEditNameClick==='function'){ n.handleEditNameClick(); break;} f=f.return; }
+/* then */ playwright-cli click '[data-feature-id=library-item-info-cancel-name]'
+```
+
+Evidence: Library Home CubeReport item-info (oid 0368EE7E4A40D6122366C5B0B6A5025A, shortcut 5CBDE650FD427983BB3E8E9F81CF10D7) as ai-admin-2. React props canRenameOrEditDescription=true, showRenameOption=false, showRenameDossierIcon=false. .mstrd-RecommendationsMainInfo-nameContainer innerHTML was only #dossierName CubeReport — no [data-feature-id=library-item-info-rename].nameEditBtn after hover and name click. renderNameWithEdit shows the pencil only when !showRenameOption && showRenameDossierIcon. Instance handleEditNameClick() set isNameEditing and mounted nameInput plus library-item-info-save-name / library-item-info-cancel-name. Add description library-item-info-edit-description stayed visible. URL /MicroStrategyLibrary/app, no /edit.
+## Browse Folders CubeReport item-info at the default 340px already overflows Add/Edit description into More options; confirm with Playwright getByRole menuitem /^Add description$|^Edit description$/, never the sibling Edit authoring item, and do not inline-force panel width.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]'; page.getByRole('menuitem', { name: /^Add description$|^Edit description$/ }).first(); /* visible Add description fid library-item-info-edit-description */ /* NOT menuitem Edit / library-item-info-authoring-enter */ /* do not set .mstrd-InfoPanelSidebarContainer.style.width */
+```
+
+Evidence: Browse Folders CubeReport item-info oid 0368EE7E4A40D6122366C5B0B6A5025A at Tutorial > Shared Reports > 02_Users > xuyin > report. Natural .mstrd-InfoPanelSidebarContainer width 340px; no resize handles on the info panel. Visible primary feature-ids: library-item-info-favorite, library-item-info-share-dashboard, library-item-info-manage-subscription, library-item-info-export-excel, library-item-info-export-google-sheets, library-item-info-export-csv, library-item-info-context-menu-trigger (More options). library-item-info-edit-description was not visible in the primary row. Playwright page.getByRole('menuitem', { name: /^Add description$|^Edit description$/ }) after clicking More options returned count=1 visible text Add description fid library-item-info-edit-description. Sibling menuitem Edit fid library-item-info-authoring-enter was present and not clicked. Description body empty; textarea not opened; URL stayed /app.
+## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving
 does not count as viewing). From Library home only, fill Search and click the type-ahead row

@@ -64,3 +64,31 @@ playwright-cli --raw eval '() => window.__hdr'    # must be non-empty BEFORE any
 ```
 
 Evidence: BCIN-8194 Stage-5 object creation (SUB_SnapshotLegacySendContent), Library 26.08 on tec-l-1183620.
+## Clearing HttpOnly JSESSIONID then saving a Library Home shortcut rename 401s PUT /api/dossierPersonalView and hard-redirects to /auth/ui/loginPage; div.mstr-session-expired-dialog is not shown.
+
+```text
+playwright-cli cookie-delete JSESSIONID; playwright-cli click '[data-feature-id=library-item-info-save-name]'; /* PUT /api/dossierPersonalView => 401; location.href ends /auth/ui/loginPage; document.querySelector('div.mstr-session-expired-dialog') === null */
+```
+
+Evidence: Lane qa-an earlier run-w3 as ai-admin-3. Library Home CubeReport item-info rename filled an earlier run CubeReport session-rename then playwright-cli cookie-delete JSESSIONID (HttpOnly cookie store). Click library-item-info-save-name issued PUT /MicroStrategyLibrary/api/dossierPersonalView status 401 postData {sourceObjID:066ED985E845FFD618813AA26C55B66A, targetName:an earlier run CubeReport session-rename}. App navigated to /MicroStrategyLibrary/auth/ui/loginPage (title Log in - Library, #loginForm present). document.querySelector('div.mstr-session-expired-dialog') was null; no class matching session/expired. After re-login as ai-admin-3, Home tile and item-info title remained CubeReport (draft count 0).
+## Folder Browsing Rename session expiry does not show div.mstr-session-expired-dialog; a 401 persist hard-navigates to /auth/ui/loginPage and discards the unsaved name.
+
+```text
+playwright-cli cookie-delete JSESSIONID; playwright-cli cookie-delete iSession;
+playwright-cli press Enter  # on .mstrd-DossierItemRow-folderObjectRename input.mstr-rc-input
+# => PUT /api/objects/{oid}?type=3 status 401; location /MicroStrategyLibrary/auth/ui/loginPage
+# document.querySelector('div.mstr-session-expired-dialog') === null
+```
+
+Evidence: After clearing HttpOnly JSESSIONID and iSession from the cookie store (document.cookie would not see them), Enter on the Folder Browsing rename input sent PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 401. The SPA then hard-navigated to /MicroStrategyLibrary/auth/ui/loginPage (title Log in - Library, #loginForm visible). document.querySelector('div.mstr-session-expired-dialog') was false before and after navigation. Hidden leftover .mstrd-MessageBox text was 'title desc OK' (not visible). Draft name was not persisted: after re-login as ai-admin-4, folder grid exact CubeReport count 1 and CubeReport-session-draft count 0, item-info title CubeReport same oid.
+## Clearing HttpOnly JSESSIONID and saving a Library item-info description does not show div.mstr-session-expired-dialog; the PUT returns 401 and Library redirects to /auth/ui/loginPage. The draft is not persisted.
+
+```text
+playwright-cli cookie-delete JSESSIONID
+playwright-cli click '[data-feature-id=library-item-info-save-description]'
+# page.on('requestfinished'): PUT /api/objects/<oid>?type=3 => 401
+# location => /MicroStrategyLibrary/auth/ui/loginPage ; #loginForm present
+# document.querySelector('div.mstr-session-expired-dialog') === null
+```
+
+Evidence: Browse Folders CubeReport item-info had an unsaved description textarea. After clearing HttpOnly JSESSIONID (iSession cookie remained) and clicking [data-feature-id=library-item-info-save-description], page.on('requestfinished') recorded PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 401 with body {"description":"an earlier run CubeReport session-draft"}, then POST /api/auth/logout 401. The page navigated to /MicroStrategyLibrary/auth/ui/loginPage with #loginForm. document.querySelector('div.mstr-session-expired-dialog') was null; body text had no 'session expired'. After re-login as ai-admin-2, folder grid description cell for CubeReport was empty and item-info descText was null.
