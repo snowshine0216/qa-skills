@@ -278,6 +278,102 @@ playwright-cli --raw eval '() => { const hit=[...document.querySelectorAll("[rol
 ```
 
 Evidence: scenario-24 lane qa-an earlier run-w5. Browse Folders first opened with Select project placeholder ab (value empty) and Application Error MessageBox; GET /api/folders/preDefined 500. After switching to MicroStrategy Tutorial, four roots Shared Reports / My Reports / Public Objects / My Objects appeared. Later switching back to leftover project ab (real playwright-cli click on .mstrd-searchComboBoxSelect-toggleDropdownIcon then [role=option] text ab) raised Application Error again; OK dismiss + 10s left .mstrd-folderPanel text Folders with 0 .mstrd-FolderTreeRow. JS click on the combobox toggle did not open options (optCount 1); a real playwright-cli click did.
+## Browse Folders project combobox restores last-used project; Tutorial fixtures require selecting MicroStrategy Tutorial before walking Shared Reports > 02_Users.
+
+```text
+playwright-cli click '.mstrd-searchComboBoxSelect-toggleDropdownIcon'
+playwright-cli click '.mstrd-Option[aria-label="MicroStrategy Tutorial"]'
+# then expand Shared Reports > 02_Users > xuyin > report
+```
+
+Evidence: Opening Browse Folders as mstr1 on tec-l-1183620 landed the project combobox on last-used project 'ab'. Shared Reports under 'ab' had a user folder xuyin but no 02_Users. Switching input[aria-label=Select project] / .mstrd-Option[aria-label='MicroStrategy Tutorial'] then expanding Shared Reports revealed 02_Users > xuyin > report.
+## Browse Folders has no folder-grid search; aria-label Search box is the global navbar and does not filter the current folder ag-grid.
+
+```text
+playwright-cli fill 'input[aria-label="Search box"]' 'AllVizTest'  # does NOT filter .ag-row
+# scroll .ag-body-viewport then click [aria-label="Open info window for AllVizTest."]
+```
+
+Evidence: On Browse Folders at Shared Reports > 02_Users > xuyin, input[aria-label=Search box] is data-feature-id=navbar-search-input. Filling AllVizTest left the ag-grid unfiltered (still wrapNew/ThemeTest/... 18 rows, AllVizTest absent). No folder-local search input was visible. Scrolling .ag-body-viewport (scrollHeight 3120) mounted AllVizTest among 65 names.
+## Browse Folders ag-grid virtualization does not mount rows during a synchronous scrollTop loop; yield ~250ms between increments before querying info toggles.
+
+```text
+await page.evaluate(() => { const vp=document.querySelector('.ag-body-viewport'); if (vp) vp.scrollTop=0; });
+for (let i=0;i<30;i++) {
+  const found=await page.evaluate(() => !!document.querySelector('[aria-label="Open info window for BCDA-7755-AutoStyle."]'));
+  if (found) break;
+  await page.evaluate(() => { const vp=document.querySelector('.ag-body-viewport'); if (vp) vp.scrollTop += Math.max(180, vp.clientHeight-40); });
+  await page.waitForTimeout(250);
+}
+```
+
+Evidence: In Shared Reports/02_Users/xuyin/report, a single page.evaluate that looped ag-body-viewport.scrollTop += 180 until scrollHeight returned not-found for [aria-label="Open info window for BCDA-7755-AutoStyle."] at scrollTop 919 / scrollHeight 1632. The same grid found BCDA-7755-AutoStyle after yielding page.waitForTimeout(250) between increments (29 names mounted, exact info toggle present).
+## Browse Folders folder-grid omits Intelligent Cube / Data objects even when they live in the current folder; Library Filter Type has no Cube/Data option.
+
+```text
+# After walking Shared Reports > 02_Users > xuyin, yield-scroll .ag-body-viewport += 180 with 250ms waits and collect .ag-cell[col-id=name]. Intelligent Cubes (capability cube) will be absent; sibling reports like New Cube Report remain. Confirm existence via committed Global Search (Enter) -> Data tab, then Get Info / DatasetInfoWindow path. Do NOT treat the folder-grid miss as a deleted fixture.
+```
+
+Evidence: In Browse Folders at MicroStrategy Tutorial > Shared Reports > 02_Users > xuyin, a yield-scroll of .ag-body-viewport (180px / 250ms, scrollHeight 3120) mounted 65 unique names including New Cube Report, New Dashboard, and NewKPI, but neither New Cube nor Cube converted from 0 -- Monthly Revenue Dataset-1. Library Filter Type options are Dashboard/Report/Freeform SQL Report/Python Query Report/Document/Bot/Mosaic Model/Card/Prompt/Metric/Custom Group/Filter — no Cube or Data. Global Search Data tab for New Cube then Get Info showed DatasetInfoWindow path MicroStrategy Tutorial Shared Reports 02_Users xuyin and object id A5CB38802141F6973192AE985AB1D11C (inventory match). Authoring stayed closed.
+## Browse Folders with last-used project placeholder 'ab' and empty Select-project value 500s /api/folders/preDefined as Invalid object ID; pick MicroStrategy Tutorial before walking Shared Reports.
+
+```text
+playwright-cli click '.mstrd-searchComboBoxSelect-toggleDropdownIcon'; playwright-cli click '.mstrd-Option[aria-label="MicroStrategy Tutorial"]'; /* tree rows Shared Reports, My Reports, Public Objects, My Objects */
+```
+
+Evidence: ai-admin-3 Browse Folders first click of library-sidebar-content-discovery showed Application Error / Sorry, an error has occurred / Invalid object ID. C3 recorded GET /api/folders/preDefined?folderType=... status 500. After OK + 9s, folderPanel was present but tree rows were empty and input[aria-label=Select project] value was empty with placeholder 'ab'. Selecting .mstrd-Option[aria-label=MicroStrategy Tutorial] loaded Shared Reports / My Reports / Public Objects / My Objects.
+## The Browse Folders project option list is not Playwright-visible (dropdown height 0) even when .mstrd-Option[aria-label="MicroStrategy Tutorial"] has visibility=visible; gate with elementFromPoint then mouse-click the option centre.
+
+```text
+const el=document.querySelector('.mstrd-Option[aria-label="MicroStrategy Tutorial"]');
+const r=el.getBoundingClientRect(); const cx=Math.round(r.x+r.width/2), cy=Math.round(r.y+r.height/2);
+const top=document.elementFromPoint(cx,cy);
+if (getComputedStyle(el).visibility==='visible' && (el===top||el.contains(top))) await page.mouse.click(cx,cy);
+```
+
+Evidence: Browse Folders last-used project was 'ab'; first content-discovery click returned Application Error / Invalid object ID (GET /api/folders/preDefined 500) and an empty tree. After dismiss, the project combobox listed MicroStrategy Tutorial at a non-zero rect with getComputedStyle visibility=visible, but parent .mstrd-searchComboBoxSelectDropdown height was 0 so playwright-cli click '.mstrd-Option[aria-label="MicroStrategy Tutorial"]' timed out as not visible. page.mouse.click at the option centre after elementFromPoint hit-test selected Tutorial (input value MicroStrategy Tutorial) and mounted Shared Reports/My Reports/Public Objects/My Objects.
+## Closed Browse Folders project-combo options remain in the DOM with a non-zero rect and offsetParent, but getComputedStyle visibility is hidden so Playwright click fails until the toggle is opened.
+
+```text
+playwright-cli click '.mstrd-searchComboBoxSelect-toggleDropdownIcon'
+playwright-cli click '.mstrd-Option[aria-label="MicroStrategy Tutorial"]'
+# do NOT click the option while getComputedStyle(opt).visibility === 'hidden'
+```
+
+Evidence: On Browse Folders, .mstrd-Option[aria-label=MicroStrategy Tutorial] existed while the project combo was closed: offsetParent set, getBoundingClientRect 258,368,305x26, display flex, getComputedStyle visibility hidden. playwright-cli click timed out (element is not visible). After clicking .mstrd-searchComboBoxSelect-toggleDropdownIcon the same option became visibility visible and the click selected MicroStrategy Tutorial (comboVal MicroStrategy Tutorial, treeCount 4).
+## Browse Folders tree toggles expand without selecting; the grid and breadcrumb stay empty until .mstrd-FolderTreeRow-wrappedName is clicked.
+
+```text
+row.querySelector('.mstrd-FolderTreeRow-toggleIcon').click(); // expands only
+row.querySelector('.mstrd-FolderTreeRow-wrappedName').click(); // selects + loads grid
+```
+
+Evidence: Clicking only .mstrd-FolderTreeRow-toggleIcon on Shared Reports > 02_Users > xuyin > report set aria-expanded=true on report but aria-selected=false, ol.mstrd-folderPath empty, ag-grid names []. Clicking .mstrd-FolderTreeRow-wrappedName on the same report row set aria-selected=true, breadcrumb 'MicroStrategy Tutorial > Shared Reports > 02_Users > xuyin > report', and mounted CubeReport in the grid (21 rows).
+## The report subfolder under xuyin is reached from the virtualized Browse Folders tree (.mstrd-folderPanel-treeScrollable), not from the xuyin folder grid.
+
+```text
+const vp=document.querySelector('.mstrd-folderPanel-treeScrollable'); /* yield-scroll until */ [...document.querySelectorAll('.mstrd-FolderTreeRow')].find(r=>(r.innerText||'').trim().split('\n')[0]==='report'); nameEl.click();
+```
+
+Evidence: After expanding Shared Reports > 02_Users > xuyin, only dashboard and prompt children were mounted. The xuyin folder grid listed files (AllVizTest, cubeReport2, ...) but not the report subfolder. Yield-scrolling .mstrd-folderPanel-treeScrollable mounted report at scrollTop 548 / scrollHeight 4624. Clicking that tree name opened breadcrumb MicroStrategy Tutorial > Shared Reports > 02_Users > xuyin > report with CubeReport in the ag-grid.
+## After the last-used project ab Application Error is dismissed, Browse Folders can stay selected with a zero-width folder panel; a second click of library-sidebar-content-discovery expands it before the Tutorial option is clickable.
+
+```text
+playwright-cli click '[data-feature-id=library-sidebar-content-discovery]'; /* if folderPanel width is 0 after OK, click again */ playwright-cli click '.mstrd-searchComboBoxSelect-toggleDropdownIcon'; /* then mouse-click */ .mstrd-Option[aria-label="MicroStrategy Tutorial"]
+```
+
+Evidence: After goto /MicroStrategyLibrary with last-used project ab, .mstrd-MessageBox Application Error appeared. Dismissing OK left library-sidebar-content-discovery aria-selected=true but .mstrd-folderPanel width 0, .mstrd-searchComboBoxSelect-toggleDropdownIcon visibility=hidden, and .mstrd-EmptyLibrary No Files. A second Playwright click of [data-feature-id=library-sidebar-content-discovery] expanded folderPanel to width 339 and made the Select-project toggle visible so mouse-click of .mstrd-Option[aria-label=MicroStrategy Tutorial] could proceed.
+## AllVizTest lives in Tutorial > Shared Reports > 02_Users > xuyin; ABAInsight lives in the dashboard child folder; CubeReport and BCDA-7755-AutoStyle live in the report child folder. Folder-grid info aria-label is Open info window for <Name>. with no type suffix.
+
+```text
+playwright-cli click 'ol.mstrd-folderPath li:has-text("xuyin") span.mstrd-folderPath-clickable'
+# AllVizTest in this grid: [aria-label="Open info window for AllVizTest."]
+# tree .mstrd-FolderTreeRow-wrappedName click on dashboard -> ABAInsight
+# tree wrappedName click on report -> CubeReport / BCDA-7755-AutoStyle
+# hover [data-feature-id=library-item-info-favorite] then click the exact Open info window aria (no type suffix)
+```
+
+Evidence: Browse Folders as ai-admin-2 on MicroStrategy Tutorial. Yield-scrolled .ag-body-viewport. CubeReport and BCDA-7755-AutoStyle mounted in Shared Reports > 02_Users > xuyin > report (folder oid 2AF674FCA44DBE7684763BAC98F69C2B) with aria-label Open info window for CubeReport. / Open info window for BCDA-7755-AutoStyle. AllVizTest mounted in the xuyin parent folder (not dashboard) with Open info window for AllVizTest. ABAInsight mounted in xuyin > dashboard with Open info window for ABAInsight. Hover favorite then Playwright click of that exact aria opened item-info. None of the four folder-grid labels had a Report/Dashboard type suffix.
 ## Library-FolderBrowsing read-access-bypass (IS2) — RESOLVED (earlier dependency-blocked): run as USR_NoFolderPerm (password 1). The suspected bypass does NOT reproduce — a read-denied folder is EXCLUDED from the Browse Folders tree, its deep-link raises a 'Need Permission' gate, and Copy Link / Copy URL is correctly WITHHELD (no context menu on a folder the user cannot read). A readable folder as the same user still shows the full menu incl. Copy Link, proving the affordance is specifically gated, not globally broken.
 
 Evidence: BCDA-10101 scenario-22 re-run 2026-07-25 as USR_NoFolderPerm (guid A5F571954F476C0C138196833E53CBB7).

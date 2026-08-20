@@ -247,3 +247,10 @@ playwright-cli mousemove <save-btn-cx> <save-btn-cy>; mousedown; mouseup; sleep 
 ```
 
 Evidence: On report R01 (DB49F905974DC4FC08323E924D245206) with the application-level 'User Comments' setting at its default OFF, made a genuine object edit (removed the Revenue metric chip, chips Year/Metric Names/Revenue -> Year) then clicked the toolbar Save (span.save-btn via real-pointer mousedown/mouseup). NO User Comments dialog appeared: textarea.mstrmojo-UserCommentDialog-input=0, [class*=UserCommentDialog]=0, .mstrmojo-Button.okBtn=0, .mstrmojo-SaveAsEditor=0, [id^=mojoAlert]=0. The save committed DIRECTLY: network request 355 POST /api/model/reports/<id>/instances/save => 201, followed by PUT .../refresh => 204 and GET /dossiers/<id>/instances/<inst>?resultFlag=1 => 200. Same object, same run had shown the dialog when the setting was effectively ON (scenario-09).
+## Library report Authoring save-time object description is Save As descInput plus Confirm Overwrite Yes; persist is POST /instances/saveAs with description in the body.
+
+```text
+playwright-cli fill 'textarea.mstrmojo-SaveAsEditor-descInput' 'an earlier run authoring save-time'; playwright-cli click '.mstrmojo-Button.okButton'; /* Confirm Overwrite */ const yes=[...document.querySelectorAll('div.mstrmojo-Button.mstrmojo-WebButton')].find(e=>e.textContent.trim()==='Yes' && e.getBoundingClientRect().height>0); yes.setAttribute('data-qa','confirmYesBtn'); playwright-cli click '[data-qa=confirmYesBtn]'; // oracle: page.on requestfinished POST .../instances/saveAs overwrite:true description => 201
+```
+
+Evidence: CubeReport /K53--K46/edit File>Save As opened .mstrmojo-SaveAsEditor with name CubeReport, saveIn report, empty textarea.mstrmojo-SaveAsEditor-descInput. Fill an earlier run authoring save-time then .okButton posted overwrite:false saveAs 400; Confirm Overwrite Yes posted overwrite:true description an earlier run authoring save-time => 201; oid stayed 0368EE7E4A40D6122366C5B0B6A5025A.

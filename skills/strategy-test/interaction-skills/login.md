@@ -63,6 +63,43 @@ playwright-cli --raw eval '() => ({ href: location.href, title: document.title, 
 ```
 
 Evidence: Tokyo fresh session: fill #loginForm username mstr1, then fill password --submit --raw. CLI printed TimeoutError 5000ms waiting for locator('#loginForm input[name=password]') then elementHandle.press(Enter). Immediate eval after that showed href /MicroStrategyLibrary/app, title Library, loginForm false, incorrect false. Home search/account hydrated on the next poll. One login attempt; did not retry.
+## Privilege hide-Edit-Description/Rename scenarios cannot authenticate as editor-ineligible when Stage 5 left that account created:false; there is no Environment Pool slot or password, and mstr1's QA_LIBRARY_DEFAULT_PASS must not be reused.
+
+```text
+python3 -c 'import json; from pathlib import Path; d=json.loads(Path("objects_to_create/metadata.json").read_text()); print([p for p in d["environment_prerequisites"] if p["name"]=="editor-ineligible"][0]["created"])'
+# => False. Then block with failure_kind=fixture / DEPENDENCY_BLOCKED; do not fill #loginForm as mstr1 and do not guess a password. Leave leftover session as mstr1.
+```
+
+Evidence: objects_to_create/metadata.json environment_prerequisites editor-ineligible has created:false and feasibility.status=unverified. context/environment.json and .env expose only library.default mstr1 / QA_LIBRARY_DEFAULT_PASS. No Stage-5 account artifact or QA_LIBRARY_* ineligible slot exists. Leftover session qa-an earlier run remained on /MicroStrategyLibrary/app as the eligible user with CubeReport item-info showing visible library-item-info-rename pencil and library-item-info-edit-description Add description.
+## A Library login after a mid-task 401 on item-info save restores the pre-expiry Browse Folders location via /app?continue.
+
+```text
+# after #loginForm submit:
+# location.href includes /MicroStrategyLibrary/app?continue
+# ol.mstrd-folderPath === 'MicroStrategy Tutorial > Shared Reports > 02_Users > xuyin > report'
+# do not assume Home; check breadcrumb before re-walking the tree
+```
+
+Evidence: After JSESSIONID-clear + description Save redirected to /auth/ui/loginPage, filling #loginForm as ai-admin-2 landed on /MicroStrategyLibrary/app?continue. Browse Folders was already aria-selected=true, sidebar width 240, breadcrumb 'MicroStrategy Tutorial > Shared Reports > 02_Users > xuyin > report', and the grid still listed CubeReport (description cell empty). No extra folder walk was required.
+## Persist loggers that record request postData must skip /auth/login (and any password form POST); otherwise the logger leaks the credential into the unit scratch dump.
+
+```text
+page.on('requestfinished', async req => {
+  const url = req.url();
+  if (/\/auth\/login(?:\?|$)/i.test(url) || /password=/i.test(req.postData() || '')) return;
+  /* then record method/url/status/postData for object persist only */
+});
+```
+
+Evidence: A page.on('requestfinished') persist logger that stored req.postData() for every PUT/PATCH/POST captured the #loginForm submit as POST /MicroStrategyLibrary/auth/login with the password in postData. That value must never be copied into result.json, findings, screenshots, or transcripts.
+## Privilege hide-Edit-Description/Rename on a lane already authed as ai-admin-N must block fixture when editor-ineligible is uncreated; do not consume the one login attempt or attest as the eligible lane user.
+
+```text
+python3 -c 'import json; from pathlib import Path; d=json.loads(Path("objects_to_create/metadata.json").read_text()); print([p for p in d["environment_prerequisites"] if p["name"]=="editor-ineligible"][0]["created"])'
+# => False. Block failure_kind=fixture / DEPENDENCY_BLOCKED. Leave qa-an earlier run-wN open as ai-admin-N.
+```
+
+Evidence: objects_to_create/metadata.json environment_prerequisites editor-ineligible has created:false and feasibility.status=unverified. context/environment.json users.default is only mstr1. .env LIBRARY keys are QA_LIBRARY_DEFAULT_URL/USER/PASS plus QA_LANE_1..5_USER/PASS; no editor-ineligible slot. Lane session qa-an earlier run-w3 leftover is signed in as ai-admin-3 on /MicroStrategyLibrary/app (#loginForm absent). Parent addendum forbids substituting ai-admin-3 or consuming the one login attempt.
 ## Slot-based credentials
 
 Read from env (see SKILL.md § Credential contract). The pattern is the same across all three surfaces — substitute the appropriate prefix:

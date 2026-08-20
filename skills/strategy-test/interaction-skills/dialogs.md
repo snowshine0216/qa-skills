@@ -27,6 +27,13 @@ txt.closest('.mstrmojo-OBListItem').setAttribute('data-qa-folder','1');
 ```
 
 Evidence: an earlier run Stage-5 object unit 'Derived-metric grid' (Save-As of transformation_metric -> RPT_BCIN8337_DerivedMetricGrid, Library 26.07)
+## Library Home Application Error after a 500 persist is mstrd-MessageBox, not the mstrmojo dashboard-editor alert.
+
+```text
+playwright-cli click '.mstrd-MessageBox .mstrd-ActionLinkContainer:has-text("OK")'
+```
+
+Evidence: The persist-fail dialog was .mstrd-MessageBox[role=alertdialog] with Show details (.mstrd-MessageBox-detailsBtn) and OK (.mstrd-ActionLinkContainer.highlight), not [id^=mojoAlert]/.mstrmojo-Button. Details expanded to Internal Server Error.
 ## User Comments save modal — renders in PARENT document
 
 Clicking Save in any workstation editor (application editor, user editor, attribute editor, etc.) opens a `User Comments` modal rendered in the **PARENT document** (outside the editor iframe). Query its OK button via `document.querySelectorAll` — NOT via the iframe's `contentDocument`.

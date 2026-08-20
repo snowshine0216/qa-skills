@@ -16,6 +16,29 @@ playwright-cli network-state-set offline; /* click row .mstrd-FolderTreeRow-togg
 ```
 
 Evidence: Library 26.07 tec-l-1265449 as aexpm, scenario-50 attempt 1. Used playwright-cli 'network-state-set offline|online' (native context toggle) to simulate a true network drop for a Browse-Folders lazy child-node expand, contrasted with the 'route --status 500' body-level mock.
+## Folder Browsing description persist is PUT /api/objects/{oid}?type=3; intercept that method+path, not a method-blind CLI route on **/api/objects/**.
+
+```text
+await page.route('**/*', async route => { const r=route.request(); if ((r.method()==='PUT'||r.method()==='PATCH') && /\/api\//.test(r.url()) && !/\/api\/auth\//.test(r.url())) { await route.fulfill({status:500, contentType:'application/json', body: JSON.stringify({code:'ERR001', message:'Internal Server Error'})}); return; } await route.continue(); });
+```
+
+Evidence: Browse Folders CubeReport save with a method-filtered page.route fulfilled PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 as HTTP 500. page.__qaIntercepted length 1. C3 requestfinished status=500 on the same URL. playwright-cli route-list does not list run-code routes.
+## To fail Browse Folders grid reload after a successful description persist, use a method-filtered page.route that 500s GET /api/folders/* and continues PUT /api/objects.
+
+```text
+await page.route('**/*', async route => { const r=route.request(); if (r.method()==='GET' && /\/api\/folders\//.test(r.url()) && !/\/api\/auth\//.test(r.url())) { await route.fulfill({status:500, contentType:'application/json', body: JSON.stringify({code:'ERR001', message:'Internal Server Error'})}); return; } await route.continue(); });
+```
+
+Evidence: run-code page.route('**/*') fulfilled GET /MicroStrategyLibrary/api/folders/2AF674FCA44DBE7684763BAC98F69C2B?...extraInclusion=BULK_EXPORT as HTTP 500 while continuing PUT /api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 (status 200). page.__qaIntercepted length 1. C3 requestfinished status=500 on the folders URL. playwright-cli route-list does not list run-code routes. Restored with page.unroute('**/*').
+## A description/rename persist exclusion unit proves retry, process-restart, and queue-pressure were not injected by asserting CLI route-list empty, navigator.onLine true, and no window.__qaIntercepted — without installing page.route or network-state-set offline.
+
+```text
+playwright-cli route-list; playwright-cli --raw eval '() => ({online:navigator.onLine, intercept:typeof window.__qaIntercepted})'
+# expect: No active routes; online true; intercept undefined
+# do not call: playwright-cli route, network-state-set offline, page.route, or session close/reopen
+```
+
+Evidence: scenario-57 on session qa-an earlier run-w4 against tec-l-1183620 Library. playwright-cli route-list printed 'No active routes' before Browse Folders and after CubeReport Home and Folder item-info. navigator.onLine was true. window.__qaIntercepted was undefined. No page.route, CLI route, or network-state-set offline was installed. CubeReport oid 0368EE7E4A40D6122366C5B0B6A5025A stayed named CubeReport with empty description (Home Add description; folder grid Description cell empty). Authoring stayed closed (/app, no /edit).
 ## Why `window.fetch` / XHR wrapping does NOT work in this app
 
 MicroStrategy's frontend captures a **closed-over reference** to the original `fetch` at module init. Overriding `window.fetch` (or wrapping `XMLHttpRequest.prototype.send`) AFTER the page has loaded has no effect — the framework's request layer already holds its own reference.

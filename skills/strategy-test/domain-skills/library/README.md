@@ -1,5 +1,5 @@
 **Purpose:** Map of the MicroStrategy Library surface (`/MicroStrategyLibrary/app/...`) — URL shapes, entry page, credential slot, and links to the Library-specific topic files.
-**Related:** [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [../webstation/README.md](../webstation/README.md), [./advanced-sort.md](./advanced-sort.md), [./api-patterns.md](./api-patterns.md), [./create-snapshot.md](./create-snapshot.md), [./filter-panel.md](./filter-panel.md), [./folders.md](./folders.md), [./hierarchy-browse.md](./hierarchy-browse.md), [./home-list-context-menu.md](./home-list-context-menu.md), [./known-product-gaps.md](./known-product-gaps.md), [./list-view-multiselect.md](./list-view-multiselect.md), [./metric-editor.md](./metric-editor.md), [./notification-aria.md](./notification-aria.md), [./personal-views.md](./personal-views.md), [./pin-filter-summary.md](./pin-filter-summary.md), [./preferences.md](./preferences.md), [./report-editor.md](./report-editor.md), [./subscriptions/README.md](./subscriptions/README.md), [./system-status-banner.md](./system-status-banner.md)
+**Related:** [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [../webstation/README.md](../webstation/README.md), [./advanced-sort.md](./advanced-sort.md), [./api-patterns.md](./api-patterns.md), [./create-snapshot.md](./create-snapshot.md), [./filter-panel.md](./filter-panel.md), [./folders.md](./folders.md), [./hierarchy-browse.md](./hierarchy-browse.md), [./home-list-context-menu.md](./home-list-context-menu.md), [./known-product-gaps.md](./known-product-gaps.md), [./list-view-multiselect.md](./list-view-multiselect.md), [./metric-editor.md](./metric-editor.md), [./notification-aria.md](./notification-aria.md), [./personal-views.md](./personal-views.md), [./pin-filter-summary.md](./pin-filter-summary.md), [./preferences.md](./preferences.md), [./report-editor.md](./report-editor.md), [./subscriptions/README.md](./subscriptions/README.md), [./system-status-banner.md](./system-status-banner.md), [./release-governance.md](./release-governance.md)
 ## Library home chrome always exposes Workstation (`[data-feature-id=library-sidebar-admin-link]`) and Snapshots (`[data-feature-id=library-sidebar-snapshots]`). Follow a sidebar item only when that surface is in the Environment Pool; leave it alone when webstation or History List is unconfigured.
 
 ```text
@@ -17,6 +17,13 @@ playwright-cli click 'a[data-feature-id=navbar-go-to-home]'
 ```
 
 Evidence: On leftover RPT_LIB_NORMAL consumption, playwright-cli click of 'a.mstrd-LibraryNavItem-link[data-feature-id=navbar-go-to-home], [data-feature-id=navbar-go-to-home]' failed with strict mode violation: resolved to 2 elements (the <a data-feature-id=navbar-go-to-home> and a nested div.mstr-nav-icon.app-theme-webLogo with the same data-feature-id). Recovery: click 'a[data-feature-id=navbar-go-to-home]' landed on /MicroStrategyLibrary/app title Library.
+## Library Home from Browse Folders is the sidebar All/Home control [data-feature-id=library-sidebar-all], not a[data-feature-id=navbar-go-to-home] which may be missing on this shell.
+
+```text
+playwright-cli click '[data-feature-id=library-sidebar-all]'; /* text Home; aria-selected becomes true; .ReactVirtualized__Grid mounts */
+```
+
+Evidence: On /MicroStrategyLibrary/app after a prior Browse Folders unit, a[data-feature-id=navbar-go-to-home] was absent. [data-feature-id=library-sidebar-all] was a visible DIV.mstrd-AllMenuSection-title with innerText Home and aria-selected=false while library-sidebar-content-discovery was aria-selected=true. Clicking library-sidebar-all set homeSel=true, browseSel=false, mounted .ReactVirtualized__Grid (tiles=21) and unmounted .ag-root.
 ## URL shapes
 
 ```
