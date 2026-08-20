@@ -72,6 +72,24 @@ playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrd-DropdownM
 ```
 
 Evidence: run 20260728T100433Z-e4466533, unit campaign_303cec68:master. QA_BROWSER_PW_SESSION was injected as 'qa-an earlier run' but `playwright-cli -s=qa-an earlier run --raw eval` answered "The browser 'qa-an earlier run' is not open, please run open first", while `playwright-cli list` showed qa-an earlier run-w1..w5 all status:open. The run's lane_auth.json confirmed the five lanes authenticate as ai-admin-1..ai-admin-5, NOT the mstr1 named in the unit's credential slot.
+## Never attach `page.on` listeners via `playwright-cli --raw run-code`. The next `goto` or click closes the named session. Read C3 via CLI-owned `playwright-cli console` / `network`.
+
+```text
+playwright-cli -s="$SESSION" --config=<run>/context/playwright.config.json open https://<host>/MicroStrategyLibrary
+playwright-cli console
+playwright-cli network
+```
+
+Evidence: `run-code` attaching `page.on(console|pageerror|requestfinished|requestfailed)` then either `goto` Library or `click [data-feature-id=navbar-search-input]` closed the session (`SocketConnectionClient Session closed`; `list` no longer showed the name). Open with the URL as the `open` argument and no `run-code` listeners survived. Clicks after listeners are not safer than `goto`.
+## Exporting TMPDIR to the long qa-browser-test scratch path makes playwright-cli open fail with macOS sun_path EINVAL; helper files can still use absolute scratch paths.
+
+```text
+unset TMPDIR
+playwright-cli -s="$SESSION" --config=<run>/context/playwright.config.json open
+# write helpers to the scratch dir via absolute paths, not TMPDIR
+```
+
+Evidence: After qa-an earlier run closed, export TMPDIR=<run>/scenarios/scenario-01/attempts/1/scratch then playwright-cli -s=qa-an earlier run open failed with listen EINVAL on .../scratch/pw-1036b886/browser/browser@a953cc.sock. Unsetting TMPDIR and reopening with the run playwright.config.json succeeded.
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:

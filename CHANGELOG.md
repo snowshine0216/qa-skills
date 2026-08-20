@@ -1,3 +1,9 @@
+## [0.17.1.18] - 2026-08-20
+
+### Changed
+
+- **strategy-test Library consumption recipes.** After the BCIN-9016 Last Updated run: open a report from committed Global Search via the name link and the new tab (go home first; leftover tabs are not index 1), read Last Updated from the leaf `.report-footer__right`, click `[data-feature-id=navbar-reexecute]`, treat Pause as editor-only (`UI_CONTROL_ABSENT` in consumption), probe subset prompts instead of waiting, and never attach `page.on` via `run-code` or export a long `TMPDIR`.
+
 ## [0.17.1.17] - 2026-08-19
 
 ### Fixed

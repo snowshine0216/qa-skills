@@ -114,7 +114,20 @@ d.setAttribute('data-qa-notifok','1'); // then: playwright-cli click '[data-qa-n
 ```
 
 Evidence: scenario-34, Library 26.08. The prompt-validation 'Notification' modal ('Please review your answers...') is a mstrd-* React dialog, NOT a mstrmojo Alert. The documented transient-alert recipe (.mstrmojo-Button with text OK, [id^=mojoAlert]) matches ZERO nodes here: a probe of '.mstrmojo-Button,button,input[type=button]' filtered to text 'OK' returned none. Its real OK is div.mstrd-ActionLinkContainer-text. While this modal is up it OVERLAYS the prompt editor and silently swallows clicks - a click on the 'Form' anchor beneath it returned success but did nothing, and only a screenshot revealed the modal was still open.
+## Inventory lists subset report as cube+prompt+report-filter. Probe `.mstrPromptEditor` on every open: when it is visible, Apply defaults via `div.mstrPromptEditorButtonRun`; when it is absent and VIEW FILTERS already paint, there is nothing to Apply.
 
+```text
+playwright-cli --raw eval '() => ({
+  promptEditor: !!document.querySelector(".mstrPromptEditor"),
+  pec: (document.querySelector(".mstrd-PromptEditorContainer")||{}).children && document.querySelector(".mstrd-PromptEditorContainer").children.length,
+  pecH: document.querySelector(".mstrd-PromptEditorContainer") && document.querySelector(".mstrd-PromptEditorContainer").getBoundingClientRect().height,
+  bar: (document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText
+})'
+# promptEditor true  -> click div.mstrPromptEditorButtonRun (Apply defaults)
+# promptEditor false + pec 0 / height 0 + VIEW FILTERS already on the bar -> continue; do not wait forever
+```
+
+Evidence: Isolated-tab opens of inventory `subset report` `CDECB1F1A74CC0DBF66DE1960E0D096C` sometimes skipped the dialog (VIEW FILTERS already applied, 2×24 grid). Later search-opens of the same object showed `.mstrPromptEditor` (Subcategory Selected: Art & Architecture) and required Apply, then 1×2. Skipping Apply on a visible prompt leaves an empty grid; waiting for a prompt that never mounts hangs the unit.
 ## Overview — prompt types at runtime
 
 | User-facing type | What the user does | Underlying prompt type |

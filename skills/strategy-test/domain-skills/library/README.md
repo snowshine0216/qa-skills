@@ -1,6 +1,22 @@
 **Purpose:** Map of the MicroStrategy Library surface (`/MicroStrategyLibrary/app/...`) — URL shapes, entry page, credential slot, and links to the Library-specific topic files.
 **Related:** [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md), [../webstation/README.md](../webstation/README.md), [./advanced-sort.md](./advanced-sort.md), [./api-patterns.md](./api-patterns.md), [./create-snapshot.md](./create-snapshot.md), [./filter-panel.md](./filter-panel.md), [./folders.md](./folders.md), [./hierarchy-browse.md](./hierarchy-browse.md), [./home-list-context-menu.md](./home-list-context-menu.md), [./known-product-gaps.md](./known-product-gaps.md), [./list-view-multiselect.md](./list-view-multiselect.md), [./metric-editor.md](./metric-editor.md), [./notification-aria.md](./notification-aria.md), [./personal-views.md](./personal-views.md), [./pin-filter-summary.md](./pin-filter-summary.md), [./preferences.md](./preferences.md), [./report-editor.md](./report-editor.md), [./subscriptions/README.md](./subscriptions/README.md), [./system-status-banner.md](./system-status-banner.md)
+## Library home chrome always exposes Workstation (`[data-feature-id=library-sidebar-admin-link]`) and Snapshots (`[data-feature-id=library-sidebar-snapshots]`). Follow a sidebar item only when that surface is in the Environment Pool; leave it alone when webstation or History List is unconfigured.
 
+```text
+playwright-cli --raw eval '() => ({href:location.href, wsNav: !!document.querySelector("[data-feature-id=library-sidebar-admin-link]"), snaps: !!document.querySelector("[data-feature-id=library-sidebar-snapshots]")})'
+```
+
+Evidence: Library home on tec-l-1183620 always mounts those two sidebar ids (visible or collapsed). Environment Pool with only `envs.library` means they are chrome, not a configured slot. Go-to-home is the `<a>`, not a comma selector that also matches the nested logo div.
+## Library Go-to-home is a[data-feature-id=navbar-go-to-home]; a comma selector that also matches [data-feature-id=navbar-go-to-home] hits the nested logo div and is a strict-mode violation.
+
+```text
+# WRONG — 2 matches (anchor + nested logo div)
+playwright-cli click 'a.mstrd-LibraryNavItem-link[data-feature-id=navbar-go-to-home], [data-feature-id=navbar-go-to-home]'
+# RIGHT
+playwright-cli click 'a[data-feature-id=navbar-go-to-home]'
+```
+
+Evidence: On leftover RPT_LIB_NORMAL consumption, playwright-cli click of 'a.mstrd-LibraryNavItem-link[data-feature-id=navbar-go-to-home], [data-feature-id=navbar-go-to-home]' failed with strict mode violation: resolved to 2 elements (the <a data-feature-id=navbar-go-to-home> and a nested div.mstr-nav-icon.app-theme-webLogo with the same data-feature-id). Recovery: click 'a[data-feature-id=navbar-go-to-home]' landed on /MicroStrategyLibrary/app title Library.
 ## URL shapes
 
 ```

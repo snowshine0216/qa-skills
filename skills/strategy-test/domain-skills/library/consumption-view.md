@@ -159,10 +159,354 @@ playwright-cli --raw eval '() => {
 ```
 
 Evidence: an earlier run run 20260728T100433Z-e4466533, unit DSH_SnapshotCapable; typed 'DSH_SnapshotCapable' into [data-feature-id=navbar-search-input] BEFORE the object existed
-## Reopen a saved object — quick-search, not the home grid
+## After pressing Enter, Library Global Search result rows are `.mstrd-GlobalSearchResultListItem`. Open via the name `.mstrd-GlobalSearchResultListItem-link` (row/thumbnail click does not navigate). `.mstrd-QuickSearchShortcutItem` is only the uncommitted type-ahead panel. Consumption has no search box — go home first.
+
+```text
+# consumption navbar has no navbar-search-input; go home then search
+playwright-cli click 'a[data-feature-id=navbar-go-to-home]'
+playwright-cli click '[data-feature-id="navbar-search-input"]'
+playwright-cli fill '[data-feature-id="navbar-search-input"]' 'QA-BCDA8653-Category-Revenue'
+playwright-cli press Enter
+playwright-cli --raw eval '() => {
+  const row = [...document.querySelectorAll(".mstrd-GlobalSearchResultListItem")]
+    .filter(e => e.className.trim() === "mstrd-GlobalSearchResultListItem" && e.offsetHeight > 0)
+    .find(e => /QA-BCDA8653-Category-Revenue/.test((e.querySelector(".mstrd-GlobalSearchResultListItem-link")||{}).textContent||""));
+  row && row.setAttribute("data-qa-gs","1");
+}'
+playwright-cli click '[data-qa-gs="1"] .mstrd-GlobalSearchResultListItem-link'
+playwright-cli tab-list
+# tab-select the NEW consumption tab from tab-list (leftover unit tabs shift the index)
+```
+
+Evidence: After Enter, `.mstrd-QuickSearchShortcutItem` count is 0. Clicking the enclosing row hits `.mstrd-GlobalSearchResultListItem-imageContainer` and stays on Global Search. The name link opens a new tab. Shared lanes almost always have leftover tabs, so `tab-list` then the new index is the recipe — not a hardcoded `1`.
+## Library report consumption mounts footer.report-footer inside .report-wrapper.consumption-mode. The left half (.report-footer__left) is nav.mstrd-FolderBreadcrumbFooter[aria-label=Path][data-feature-id=library-folder-breadcrumb-footer]. The right half (.report-footer__right) is a LEAF text node — no child elements, no role/aria-label/aria-live/tabindex — holding both size and Last Updated as one string, e.g. '4 Rows, 1 Columns (Last Updated: 08/19/2026 2:24:59 PM)'. This is not the editor status-bar oracle in report-authoring.md, and there is no separate Last Updated widget.
+
+```text
+playwright-cli --raw eval '() => {
+  const right = document.querySelector(".report-footer__right");
+  const left = document.querySelector(".mstrd-FolderBreadcrumbFooter");
+  return {
+    wrapper: document.querySelector(".report-wrapper") && document.querySelector(".report-wrapper").className,
+    breadcrumb: left && (left.innerText||"").replace(/\s+/g," ").trim(),
+    status: right && (right.innerText||"").replace(/\s+/g," ").trim(),
+    rightIsLeaf: !!(right && right.children.length === 0),
+    aria: right && { role: right.getAttribute("role"), ariaLabel: right.getAttribute("aria-label"), ariaLive: right.getAttribute("aria-live") }
+  };
+}'
+# => { wrapper:"report-wrapper consumption-mode", breadcrumb:"MicroStrategy Tutorial > Shared Reports > BCDA-8653", status:"4 Rows, 1 Columns (Last Updated: …)", rightIsLeaf:true, aria:{role:null,ariaLabel:null,ariaLive:null} }
+```
+
+Evidence: an earlier run Stage 5 object RPT_LIB_NORMAL, run 20260819T054010Z-011416a8; live open of QA-BCDA8653-Category-Revenue (3EBE90B019489952A5DF3F82023037A8) in Library consumption
+## Library consumption page-by popup options expose the element label on div.item[role=menuitem] textContent. Each Year option (Total/2020/2021/2022) has nChildren===1 but span.sp-highlight textContent is empty, so a span.sp-highlight or children.length===0 probe reports an empty list. After selecting 2021 the widgets rebuild (Year text becomes 'Year 2021') and Last Updated stays on the same leaf .report-footer__right, advancing 2:33:33 PM -> 2:35:41 PM while Profit Total $5,293,624 -> $1,740,085.
+
+```text
+playwright-cli --raw eval '() => { const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).display!=="none";}; const norm=s=>(s||"").replace(/\s+/g," ").trim(); const pop=[...document.querySelectorAll(".mstrmojo-PopupList")].filter(vis)[0]; return [...pop.querySelectorAll(".item")].map(i=>({text:norm(i.textContent), nChildren:i.children.length, highlight:norm((i.querySelector("span.sp-highlight")||{}).textContent)})); }'
+# => [{text:'Total',nChildren:1,highlight:''},{text:'2020',...},{text:'2021',...},{text:'2022',...}]
+# match norm(i.textContent) on .item — never span.sp-highlight. Re-find boxes after click; they rebuild.
+```
+
+Evidence: an earlier run Stage 5 object RPT_LIB_PAGED, run 20260819T054010Z-011416a8; live consumption of subtotals_pageby_biweb (8C67190FBE426867D8298FA5E8CA47B5)
+## Library report consumption Filter Data flyout ([aria-label=Filter] / [class*=icon-tb_filter]) is a VIEW FILTER editor, not an editor of authored report filters. On QA-BCIN7624-PromptCreation-Hierarchy-Report the flyout opened empty ('Click + to create a new filter') even though .mstrd-FilterSummaryBar already showed REPORT FILTERS | Customer (in list Aagesen:Bink) AND Country (in list USA). Adding via .icon-pnl_add-new (NOT the hidden .new-qualification-button) committed a VIEW FILTERS | Region (in list Central) section on the same summary bar. The flyout panel carries .mstrd-FilterPanel--isInReportEditor plus .view-filter-tab even in consumption-mode. After Apply, Last Updated stayed on the same leaf .report-footer__right (stamp 08/19/2026 2:46:28 PM did not drop).
+
+```text
+playwright-cli click '[aria-label="Filter"]'
+# same Filter icon as [class*=icon-tb_filter]; prefer aria-label so the click is unique
+playwright-cli --raw eval '() => ({
+  bar: (document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText,
+  flyout: (document.querySelector(".mstrd-DropdownMenu")||{}).innerText,
+  add: !!document.querySelector(".icon-pnl_add-new"),
+  hiddenAdd: getComputedStyle(document.querySelector(".new-qualification-button")||document.body).display
+})'
+# => bar: 'REPORT FILTERS | Customer … AND Country …'
+# => flyout: 'Filter Data Click + to create a new filter. Apply'
+# add via .icon-pnl_add-new -> Based On Region -> tick element -> Done -> .filter-apply-button button Apply
+# after Apply, bar gains 'VIEW FILTERS | Region (in list Central)'; footer .report-footer__right still has Last Updated
+```
+
+Evidence: an earlier run Stage 5 object RPT_LIB_FILTER, run 20260819T054010Z-011416a8; live consumption of QA-BCIN7624-PromptCreation-Hierarchy-Report (73DE93C2714A8509474395A083CBB141) after Country prompt USA
+## Library consumption Last Updated on inventory subset report (capabilities cube+prompt+report-filter) is NOT a stable cube-publish stamp. First isolated-tab open wrote .report-footer__right '2 Rows, 24 Columns (Last Updated: 08/19/2026 3:02:45 PM)' matching browser-local Asia/Shanghai open time (07:02:45Z). Close-tab + reopen ~15s later without Re-execute advanced the same leaf to 'Last Updated: 08/19/2026 3:05:44 PM' (07:05:44Z). Both stamps equal that open's clock, not a stored cube update time that survives reopen.
+
+```text
+playwright-cli tab-new '<library>/app/<projectId>/CDECB1F1A74CC0DBF66DE1960E0D096C/'
+# wait for .report-wrapper.consumption-mode
+playwright-cli --raw eval '() => (document.querySelector(".report-footer__right")||{}).innerText'
+# => '2 Rows, 24 Columns (Last Updated: 08/19/2026 3:02:45 PM)'  // == this open
+playwright-cli tab-close
+sleep 15
+playwright-cli tab-new '<same url>'  # do NOT click Re-execute
+playwright-cli --raw eval '() => (document.querySelector(".report-footer__right")||{}).innerText'
+# => '2 Rows, 24 Columns (Last Updated: 08/19/2026 3:05:44 PM)'  // jumped; still == this open
+```
+
+Evidence: an earlier run Stage 5 object RPT_LIB_SUBSET, run 20260819T054010Z-011416a8; inventory 'subset report' CDECB1F1A74CC0DBF66DE1960E0D096C opened twice in isolated tabs without Re-execute
+## Library report consumption has no Pause / Data Retrieval Pause control. .report-toolbar, .btn-wrapper, and span.single-icon-library-resume are editor-only; the consumption navbar next to Re-Execute is Page-by / Bookmarks / Reset / Re-Execute / Undo / Redo, with no pause counterpart.
+
+```text
+playwright-cli --raw eval '() => ({
+  href: location.href,
+  consumption: !!(document.querySelector(".report-wrapper") && /consumption/.test(document.querySelector(".report-wrapper").className)),
+  reportToolbar: !!document.querySelector(".report-toolbar"),
+  resume: !!document.querySelector("span.single-icon-library-resume"),
+  reexecEditor: !!document.querySelector(".single-icon-library-re-execute"),
+  reexecNav: !!document.querySelector("[data-feature-id=navbar-reexecute]"),
+  nav: [...document.querySelectorAll(".mstr-nav-icon[role=button]")].map(e => e.getAttribute("aria-label"))
+})'
+# => reportToolbar:false, resume:false, reexecEditor:false, reexecNav:true
+# nav includes Re-Execute, not Pause. A scenario that requires pause/resume in consumption is UI_CONTROL_ABSENT — record fail/blocked. Stay on the consumption URL; do not open /edit to manufacture pause.
+```
+
+Evidence: On QA-BCDA8653-Category-Revenue consumption URL .../3EBE90B019489952A5DF3F82023037A8/K53--K46 (no /edit), .report-wrapper.consumption-mode, 8 .ag-cell, footer .report-footer__right '4 Rows, 1 Columns (Last Updated: 08/19/2026 4:37:20 PM)' then after Re-execute '4:40:05 PM'. DOM: .report-toolbar count 0, .btn-wrapper 0, span.single-icon-library-resume 0, span.single-icon-library-re-execute 0, [class*=pause]/[class*=resume]/[data-feature-id*=pause] 0 even when hidden. Accessibility snapshot left toolbar buttons: Page-by, Bookmarks, Reset, Re-Execute, Undo (disabled), Redo (disabled), Add to Favorites. Hover Re-Execute showed only tooltip 'Re-Execute'. Click [data-feature-id=navbar-reexecute] refreshed Last Updated but never mounted a Pause/Resume control across 12 one-second polls. URL never contained /edit. A resume-then-reappear check has no paused state to leave; Last Updated stays on the leaf the whole time.
+## Library consumption 'Go to home' is two nested [data-feature-id=navbar-go-to-home] nodes; the bare attribute is a strict-mode violation. Click the outer a.mstrd-LibraryNavItem-link, not the inner logo div.
+
+```text
+playwright-cli click 'a.mstrd-LibraryNavItem-link[data-feature-id="navbar-go-to-home"]'
+# WRONG: playwright-cli click '[data-feature-id="navbar-go-to-home"]'  # strict mode: 2 elements
+```
+
+Evidence: On QA-BCDA8653-Category-Revenue consumption, playwright-cli click '[data-feature-id=navbar-go-to-home]' failed strict mode with 2 elements at the same 32x32 box (x=18,y=8): (1) a.mstrd-LibraryNavItem-link[data-feature-id=navbar-go-to-home][aria-label='Go to your Library home'] href=/MicroStrategyLibrary/app; (2) nested div.mstr-nav-icon.app-theme-webLogo[data-feature-id=navbar-go-to-home]. Clicking a.mstrd-LibraryNavItem-link[data-feature-id=navbar-go-to-home] navigated this tab to Library home (title Library, search input present).
+## Library report consumption Re-execute is [data-feature-id=navbar-reexecute], not editor .single-icon-library-re-execute. playwright-cli click on a missing selector prints Error but exits 0.
+
+```text
+playwright-cli click '[data-feature-id="navbar-reexecute"]'
+# WRONG in consumption: .single-icon-library-re-execute (count 0)
+# Do not gate on click exit code: missing-selector still exits 0
+```
+
+Evidence: On QA-BCDA8653-Category-Revenue consumption-mode, document.querySelector('.single-icon-library-re-execute') was null (count 0, including hidden). [data-feature-id=navbar-reexecute] was visible (aria-label Re-Execute, aria-disabled false, class mstr-nav-icon icon-reexecute). playwright-cli click '.single-icon-library-re-execute' printed 'Error: does not match any elements' and still exited 0, so a shell if/then treated it as success. Click [data-feature-id=navbar-reexecute] refreshed the same leaf .report-footer__right from 'Last Updated: 08/19/2026 5:09:50 PM' to '5:11:57 PM' with 8 .ag-cell still present and no extra Last Updated widget.
+## Library consumption reopen of RPT_LIB_NORMAL via home then committed search (no Re-execute) creates a NEW instance (POST 201) and still renders Last Updated with this-open clock. The BCIN-9488 cache-hit omit (rows/columns only) did not reproduce on this 26.09 build.
+
+```text
+playwright-cli click 'a.mstrd-LibraryNavItem-link[data-feature-id="navbar-go-to-home"]'
+# search QA-BCDA8653-Category-Revenue, Enter, click .mstrd-GlobalSearchResultListItem-link, tab-select new tab
+# wait until .ag-cell count>0 — do NOT assert on the transient '0 Rows, 0 Columns' loading footer
+playwright-cli --raw eval '() => (document.querySelector(".report-footer__right")||{}).innerText'
+# observed: '4 Rows, 1 Columns (Last Updated: MM/DD/YYYY h:mm:ss PM)' not rows-and-columns-only
+# network: POST .../api/model/reports/<id>/instances?... => 201
+```
+
+Evidence: RPT_LIB_NORMAL QA-BCDA8653-Category-Revenue first open (new tab after committed search) footer '.report-footer__right' = '4 Rows, 1 Columns (Last Updated: 08/19/2026 5:03:38 PM)', 8 .ag-cell. Then a.mstrd-LibraryNavItem-link navbar-go-to-home, same search, click .mstrd-GlobalSearchResultListItem-link, tab-select new tab, NO Re-execute. Network: POST /api/dossiers/instances => 201; POST /api/model/reports/3EBE90.../instances?newDocumentInstance=false&isNewReport=false&useDocumentInstance=true => 201. Footer after cells: '4 Rows, 1 Columns (Last Updated: 08/19/2026 5:06:22 PM)'. Recovery: second search-open while first report tab still live -> Last Updated 5:07:51 PM. Recovery: go-back from home onto the report URL showed '0 Rows, 0 Columns' until cells hydrated, then Last Updated 5:09:50 PM. Navbar Re-execute then advanced the same leaf to 5:11:57 PM. .single-icon-library-re-execute count 0 throughout.
+## A fresh consumption Re-execute of a normal report writes Last Updated as the browser-local clock of that execution (Asia/Shanghai MM/DD/YYYY h:mm:ss AM/PM), within seconds of the click; the footer does not remap to Figma or Webstation clocks.
+
+```text
+playwright-cli click '[data-feature-id="navbar-reexecute"]'
+# wait until .ag-cell count>0 and footer is not '0 Rows, 0 Columns'
+playwright-cli --raw eval '() => ({ footer: (document.querySelector(".report-footer__right")||{}).innerText, nowLocal: new Date().toLocaleString(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone })'
+# => footer '4 Rows, 1 Columns (Last Updated: MM/DD/YYYY h:mm:ss PM)' ~= nowLocal
+```
+
+Evidence: Fresh Re-execute of RPT_LIB_NORMAL (QA-BCDA8653-Category-Revenue) on Library consumption. Click [data-feature-id=navbar-reexecute] at browser-local Asia/Shanghai 8/19/2026, 5:28:55 PM (2026-08-19T09:28:55.703Z). First post-click poll with 8 .ag-cell: .report-footer__right '4 Rows, 1 Columns (Last Updated: 08/19/2026 5:29:02 PM)' at 5:29:18 PM. Delta click-to-stamp = 7s. Stamp is MM/DD/YYYY h:mm:ss AM/PM, not a raw key, not Figma 3/18/2026 5:39:54 PM, not Webstation 09/07/26 04:27:12. Same leaf as row/column counts; rightIsLeaf true. Cache-hit omit (BCIN-9488, rows/columns only) did not reproduce on reopen without Re-execute: POST instances still 201 and Last Updated is this-open clock. That arm is not numeric-zero (scenario-13).
+## Library consumption Last Updated on inventory subset report (cube+prompt+report-filter) is this-open execution clock, not a stable cube-publish stamp. Reopen without Re-execute POSTs a new instance and the footer jumps to now.
+
+```text
+playwright-cli --raw eval '() => (document.querySelector(".report-footer__right")||{}).innerText'
+# first open => '2 Rows, 24 Columns (Last Updated: 08/19/2026 5:56:06 PM)'  // == this open
+# home + committed search reopen, do NOT click Re-execute
+playwright-cli --raw eval '() => (document.querySelector(".report-footer__right")||{}).innerText'
+# => '2 Rows, 24 Columns (Last Updated: 08/19/2026 5:59:49 PM)'  // jumped; still == this open
+# network: POST .../api/model/reports/<id>/instances => 201
+```
+
+Evidence: scenario-07 RPT_LIB_SUBSET inventory 'subset report' CDECB1F1A74CC0DBF66DE1960E0D096C. First committed-search open (no Re-execute): 28 .ag-cell, leaf .report-footer__right '2 Rows, 24 Columns (Last Updated: 08/19/2026 5:56:06 PM)' at browser-local Asia/Shanghai 5:56:30 PM (delta ~24s). Home then same search reopen without Re-execute: POST /api/dossiers/instances 201 and POST /api/model/reports/CDECB1F1A74CC0DBF66DE1960E0D096C/instances?... 201; footer jumped to 'Last Updated: 08/19/2026 5:59:49 PM' at local 6:00:17 PM. Both stamps equal that open's clock, not a stored cube update time. No .mstrPromptEditor. Screenshots 002/003 first-open, 004/005 reopen footer.
+## Committed Global Search for inventory name 'subset report' returns multiple same-name reports; pick the row whose link href contains the inventory object id. Owner text can be yaqzhu even when the inventory owner field says mstr1. After Enter, .mstrd-QuickSearchShortcutItem is absent.
+
+```text
+playwright-cli --raw eval '() => {
+  const want = "CDECB1F1A74CC0DBF66DE1960E0D096C";
+  const row = [...document.querySelectorAll(".mstrd-GlobalSearchResultListItem")].filter(e => e.className.trim() === "mstrd-GlobalSearchResultListItem" && e.offsetHeight > 0).find(e => ((e.querySelector(".mstrd-GlobalSearchResultListItem-link")||{}).getAttribute("href")||"").toUpperCase().includes(want));
+  row && row.setAttribute("data-qa-gs","1");
+}'
+playwright-cli click '[data-qa-gs="1"] .mstrd-GlobalSearchResultListItem-link'
+playwright-cli tab-select <new tab>
+```
+
+Evidence: Committed navbar search 'subset report' then Enter: 0 .mstrd-QuickSearchShortcutItem, 14 top-level .mstrd-GlobalSearchResultListItem. Exact name 'subset report' matched four rows (By bxu / yaqzhu / mstr1 / mstr1-template). Inventory object id CDECB1F1A74CC0DBF66DE1960E0D096C is the yaqzhu row href /app/B7CA92F04B9FAE8D941C3E9B7E0CD754/CDECB1F1A74CC0DBF66DE1960E0D096C, not the mstr1 10/24/2025 row. Clicking .mstrd-GlobalSearchResultListItem-link opened a new tab; tab-select was required.
+## After a Library consumption instance is already open, changing page-by still shows Last Updated as a formatted date/time on the leaf .report-footer__right together with row and column counts; the stamp advances rather than dropping.
+
+```text
+playwright-cli --raw eval '() => (document.querySelector(".report-footer__right")||{}).innerText'
+# first open: '204 Rows, 2 Columns (Last Updated: 08/19/2026 6:28:44 PM)'
+# tag Year pulldown, click, then tag pop item by textContent==='Total' (NOT span.sp-highlight)
+# after settle: '564 Rows, 2 Columns (Last Updated: 08/19/2026 6:29:47 PM)' ; cells $1,740,085 -> $5,293,624
+```
+
+Evidence: scenario-09 Stage 6 on RPT_LIB_PAGED inventory subtotals_pageby_biweb (8C67190FBE426867D8298FA5E8CA47B5). First consumption open (no Re-execute) footer leaf .report-footer__right '204 Rows, 2 Columns (Last Updated: 08/19/2026 6:28:44 PM)' with Year 2021 and Profit cell $1,740,085. After opening .mstrmojo-ui-SearchablePulldown on the Year box and clicking portaled div.item[role=menuitem] text Total, widgets rebuilt to 'Year Total', cells became $5,293,624, rows 204->564, and the SAME leaf footer read '564 Rows, 2 Columns (Last Updated: 08/19/2026 6:29:47 PM)'. Stamp is MM/DD/YYYY h:mm:ss AM/PM Asia/Shanghai this-execution clock, not omitted.
+## First consumption open of inventory subtotals_pageby_biweb may already be Year=2021 or Year=Total (page-by is per-user; sibling lanes share the account). Read the current Year text and pick a different portaled .item so .ag-cell values change. After Enter, wait past Loading... before asserting search rows.
+
+```text
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrmojo-ReportPageBySelector-Box")].map(b => (b.innerText||"").replace(/\s+/g," ").trim())'
+# match div.item[role=menuitem] by textContent (Total/2020/2021/2022); span.sp-highlight is empty
+# pick a value DIFFERENT from the current Year text
+# After Enter, poll until title==='Global Search - Library'; first 10s may still be 'Library' / 'Loading...'
+```
+
+Evidence: scenario-09 first committed-search open of subtotals_pageby_biweb: three .mstrmojo-ReportPageBySelector-Box labels Category/Subcategory/Year with texts 'Category Total', 'Subcategory Total', 'Year 2021'. Popup items Total/2020/2021/2022. Driving Total (not 2021) was required to change .ag-cell values. Last Updated was already present on first open so navbar-reexecute was not clicked. Search Enter needed ~18s for Global Search title (early poll still showed Library + Loading...).
+## First search-open of RPT_LIB_NORMAL already carries a truthy Last Updated; Re-execute only if the footer is rows-and-columns only, and then click [data-feature-id=navbar-reexecute] not the editor icon.
+
+```text
+playwright-cli click '[data-feature-id=navbar-reexecute]'
+```
+
+Evidence: First consumption open of RPT_LIB_NORMAL QA-BCDA8653-Category-Revenue (no Re-execute) already showed Last Updated on .report-footer__right: '4 Rows, 1 Columns (Last Updated: 08/19/2026 6:40:27 PM)'. Stamp is MM/DD/YYYY h:mm:ss AM/PM, not rows-and-columns-only, not numeric zero. [data-feature-id=navbar-reexecute] was visible; .single-icon-library-re-execute count 0. Did not click Re-execute because the stamp was already truthy. Network POST /api/dossiers/instances 201 and POST /api/model/reports/3EBE90B019489952A5DF3F82023037A8/instances?... 201.
+## After a Library consumption instance is already open, applying a Filter Data view-filter still shows Last Updated as a formatted date/time on the leaf .report-footer__right together with row and column counts; the stamp does not drop.
+
+```text
+playwright-cli click '[aria-label="Filter"]'
+# flyout is VIEW FILTERS; authored predicates stay on .mstrd-FilterSummaryBar
+playwright-cli click '.icon-pnl_add-new'
+# Based On Region -> tick element -> Done -> .filter-apply-button button Apply
+playwright-cli --raw eval '() => (document.querySelector(".report-footer__right")||{}).innerText'
+# after Apply: '1 Rows, 1 Columns (Last Updated: MM/DD/YYYY h:mm:ss PM)' still present; rightIsLeaf true
+```
+
+Evidence: scenario-10 Stage 6 on RPT_LIB_FILTER QA-BCIN7624-PromptCreation-Hierarchy-Report (73DE93C2714A8509474395A083CBB141). After Country=USA prompt Apply, first-open leaf .report-footer__right was '1 Rows, 1 Columns (Last Updated: 08/19/2026 6:42:13 PM)' with 3 .ag-cell Central/USA/$2,580. Clicked [class*=icon-tb_filter], added VIEW FILTER Region in list Central via .icon-pnl_add-new (not Data Explorer), Done, .filter-apply-button Apply. After settle, same leaf still '1 Rows, 1 Columns (Last Updated: 08/19/2026 6:42:13 PM)'; rightIsLeaf true; stamp did not drop. Bar gained VIEW FILTERS | Region (in list Central). Network PUT model/reports + POST .../manipulations 200.
+## Library report consumption Filter Data flyout is a VIEW FILTER editor, not an editor of authored report filters. On a Country=USA open of this hierarchy report the Region picker offers only Central, so a view-filter apply may leave .ag-cell values unchanged; prove the change via the VIEW FILTERS chip / manipulations POST, not a cell delta.
+
+```text
+playwright-cli click '[aria-label="Filter"]'
+playwright-cli --raw eval '() => ({ bar: (document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText, flyout: (document.querySelector(".mstrd-DropdownMenu")||{}).innerText, add: !!document.querySelector(".icon-pnl_add-new") })'
+# => bar: 'REPORT FILTERS | Customer … AND Country …'
+# => flyout: 'Filter Data Click + to create a new filter. Apply'
+# add via .icon-pnl_add-new -> Based On Region -> tick Central -> Done -> .filter-apply-button button Apply
+# after Apply, bar gains 'VIEW FILTERS | Region (in list Central)'; cells may stay Central/USA/$2,580
+```
+
+Evidence: On QA-BCIN7624-PromptCreation-Hierarchy-Report consumption after Country prompt USA, [class*=icon-tb_filter] opened 'Filter Data Click + to create a new filter. Apply' even though .mstrd-FilterSummaryBar already showed REPORT FILTERS | Customer (in list Aagesen:Bink) AND Country (in list USA). Panel class included mstrd-FilterPanel--isInReportEditor. Added via .icon-pnl_add-new. Based On options Country/Customer/Region/Revenue. Region element picker listed only Central (Country=USA already restricts the dataset). Ticking Central then Apply did not change .ag-cell values (still Central/USA/$2,580) but DID add VIEW FILTERS | Region (in list Central) and POST .../manipulations 200. Did not use report editor Data Explorer.
+## Library has no SE-labeled numeric-zero last-update (zero-stamp) fixture. Exact committed searches 'zero-stamp' and 'zero stamp' return All (0). Fuzzy SE/zero/update/an earlier run hits are unrelated name matches and are not a zero-stamp payload. Without operator-confirmed injection, stop blocked DEPENDENCY_BLOCKED — do not substitute a cache-hit missing-field open of RPT_LIB_NORMAL (that is scenario-12).
+
+```text
+playwright-cli click '[data-feature-id=navbar-search-input]'
+playwright-cli fill '[data-feature-id=navbar-search-input]' 'zero-stamp'
+playwright-cli press Enter
+# poll title==='Global Search - Library'; .mstrd-QuickSearchShortcutItem count is 0
+playwright-cli --raw eval '() => {
+  const b=(document.body.innerText||"").replace(/\s+/g," ");
+  const rows=[...document.querySelectorAll(".mstrd-GlobalSearchResultListItem")].filter(e=>e.className.trim()==="mstrd-GlobalSearchResultListItem"&&e.offsetHeight>0);
+  return { counts: (b.match(/All \\(\\d+\\).*?Data \\(\\d+\\)/)||[""])[0], rowCount: rows.length };
+}'
+# => counts All (0)... Data (0), rowCount 0
+# Do NOT open RPT_LIB_NORMAL / QA-BCDA8653-Category-Revenue here — that is the missing-field arm (scenario-12), not numeric zero.
+```
+
+Evidence: scenario-13 lane qa-an earlier run-w4, run 20260819T054010Z-011416a8. Committed navbar Global Search (Enter, 0 .mstrd-QuickSearchShortcutItem) for SE-labeled numeric-zero last-update fixtures: 'zero-stamp' All (0) rows 0; 'zero stamp' All (0) rows 0. Fuzzy queries returned unrelated names only: 'SE zero' SeasontestReport/SearchMe/selector; 'lastUpdate 0' 0.3.0 Retail / MDXBaseFilter_0; 'last update time' and 'zero last updated' Update Survey / test-updated / Last Year reports; 'an earlier run' other BCIN-* tickets, seish:[]. Inventory query keywords zero/stamp/SE empty. Operator had not confirmed network-injection; did not call REST or patch Response.prototype.json; did not open RPT_LIB_NORMAL as a missing-field substitute.
+## Library consumption Last Updated on first-open and after incremental page-by is a resolved localized template on the leaf .report-footer__right beside row/column counts, not a raw key and without &amp;/&#x2F; HTML-escape artifacts.
+
+```text
+playwright-cli --raw eval '() => { const r=document.querySelector(".report-footer__right"); const t=(r&&r.innerText||"").replace(/\s+/g," ").trim(); const h=r&&r.innerHTML||""; return { t, htmlEscapes:/&amp;|&#x2F;/.test(t)||/&amp;|&#x2F;/.test(h), looksLikeRawKey:/mstr\.|nls\.|\{0\}/.test(t) }; }'
+# first-open: '4 Rows, 1 Columns (Last Updated: MM/DD/YYYY h:mm:ss PM)'
+# after page-by: same shape, stamp advances, looksLikeRawKey false, htmlEscapes false
+```
+
+Evidence: scenario-15 first-open of RPT_LIB_NORMAL QA-BCDA8653-Category-Revenue: leaf .report-footer__right '4 Rows, 1 Columns (Last Updated: 08/19/2026 6:55:38 PM)', looksLikeRawKey false, htmlEscapes false (innerText and innerHTML both lack &amp;/&#x2F;), breadcrumb Shared Reports. After page-by Year Total->2021 on RPT_LIB_PAGED subtotals_pageby_biweb the SAME leaf shape remained: '204 Rows, 2 Columns (Last Updated: 08/19/2026 6:58:55 PM)', parsed label 'Last Updated', stamp MM/DD/YYYY h:mm:ss AM/PM, looksLikeRawKey false, htmlEscapes false, rightIsLeaf true. Stamp advanced from first paged open 6:57:52 PM.
+## A second Library tab of the same subset report can surface the React Server Error dialog (title Library | Login, no login form). Dismiss OK, wait, retry from a healthy tab; do not treat it as logout.
+
+```text
+const ok=[...document.querySelectorAll('.mstrd-ActionLinkContainer')].find(e=>(e.innerText||'').trim()==='OK');
+ok && ok.setAttribute('data-qa-ok','1');
+playwright-cli click '[data-qa-ok="1"]'
+# wait 8-10s; if still empty, tab-select a Global Search tab that still has navbar-search-input and retry the search-open once. Do NOT reload. Title 'Library | Login' plus loginForm:false is this error, not a real login wall.
+```
+
+Evidence: While tab 3 still held a live subset-report consumption instance (CDECB1F1A74CC0DBF66DE1960E0D096C), a committed-search reopen opened tab 4 titled 'Library | Login' with no #loginForm. Body: 'Server Error Sorry, an error has occurred. OK Send Email'. OK is .mstrd-ActionLinkContainer with text OK (not .mstrmojo-Button). Dismiss + 10s left 'Page 1 of 0' empty. Retry from a still-authed Global Search tab succeeded and showed the prompt. Did not reload. Did not close leftover tabs.
+## Library consumption Last Updated on leaf .report-footer__right follows Playwright contextOptions.timezoneId set at session open, not a stored Figma or Webstation clock.
+
+```text
+cat > "$SCRATCH/pw-ny.json" <<'EOF'
+{
+  "browser": {
+    "contextOptions": { "ignoreHTTPSErrors": true, "viewport": { "width": 1680, "height": 1050 }, "timezoneId": "America/New_York" },
+    "launchOptions": { "channel": "chrome", "args": ["--ignore-certificate-errors"] }
+  }
+}
+EOF
+unset TMPDIR
+playwright-cli -s=qa-s19-ny --config="$SCRATCH/pw-ny.json" open
+playwright-cli --raw eval '() => ({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone, footer: (document.querySelector(".report-footer__right")||{}).innerText })'
+# tz America/New_York; footer Last Updated MM/DD/YYYY h:mm:ss AM. Repeat with timezoneId Asia/Tokyo for PM JST.
+```
+
+Evidence: Fresh playwright-cli sessions opened with private configs (ignoreHTTPSErrors true, viewport 1680x1050, timezoneId America/New_York then Asia/Tokyo). Intl timezone matched the config. RPT_LIB_NORMAL QA-BCDA8653-Category-Revenue consumption footer .report-footer__right was '4 Rows, 1 Columns (Last Updated: 08/19/2026 6:58:28 AM)' in NY (nowLocal 8/19/2026, 7:00:05 AM, tz America/New_York) then '4 Rows, 1 Columns (Last Updated: 08/19/2026 8:02:52 PM)' in Tokyo (nowLocal 8/19/2026, 8:03:28 PM, tz Asia/Tokyo). Shared Reports breadcrumb visible both times. Stamps are not Figma 3/18/2026 5:39:54 PM or Webstation 09/07/26 04:27:12. Tokyo wall clock is ~13h ahead of NY (EDT vs JST).
+## Subset-report Last Updated is this-open execution clock and jumps on reopen without Re-execute. Probe `.mstrPromptEditor` on every open (see prompt-answering-ui.md); Apply defaults only when that editor is visible.
+
+```text
+playwright-cli --raw eval '() => (document.querySelector(".report-footer__right")||{}).innerText'
+# first open after Apply defaults => '1 Rows, 2 Columns (Last Updated: 08/19/2026 7:00:11 PM)'
+# home + committed search reopen, Apply defaults, do NOT click Re-execute
+# => '1 Rows, 2 Columns (Last Updated: 08/19/2026 7:05:02 PM)'  // jumped
+# network: POST .../api/model/reports/CDECB1F1A74CC0DBF66DE1960E0D096C/instances => 201
+```
+
+Evidence: RPT_LIB_SUBSET inventory subset report CDECB1F1A74CC0DBF66DE1960E0D096C (By yaqzhu). First open showed visible .mstrPromptEditor (Subcategory element list, Selected: Art & Architecture). Apply defaults via div.mstrPromptEditorButtonRun. Leaf .report-footer__right '1 Rows, 2 Columns (Last Updated: 08/19/2026 7:00:11 PM)' at local 7:00:26 PM. Reopen without Re-execute: first new tab hit Server Error (dismissed OK, waited 10s); retry open showed the same prompt. Apply defaults again. Footer jumped to 'Last Updated: 08/19/2026 7:05:02 PM' at local 7:05:16 PM. POST dossiers/instances 201 and model/reports/CDECB.../instances 201. Stamp is this-open clock, not a stable cube-publish time.
+## RPT_LIB_SNAPSHOT still does not exist in Library search; snapshot Last Updated vs saved-result-time waits on that Stage 5 object.
+
+```text
+playwright-cli fill '[data-feature-id=navbar-search-input]' 'RPT_LIB_SNAPSHOT'
+playwright-cli press Enter
+# poll title==='Global Search - Library'
+playwright-cli --raw eval '() => {
+  const rows=[...document.querySelectorAll(".mstrd-GlobalSearchResultListItem")].filter(e=>e.className.trim()==="mstrd-GlobalSearchResultListItem"&&e.offsetHeight>0);
+  const exact=rows.filter(e=>((e.querySelector(".mstrd-GlobalSearchResultListItem-link")||{}).textContent||"").trim()==="RPT_LIB_SNAPSHOT");
+  return { exactCount: exact.length, shortcut: document.querySelectorAll(".mstrd-QuickSearchShortcutItem").length };
+}'
+# => exactCount 0. Do NOT substitute a live RPT_LIB_NORMAL re-run.
+```
+
+Evidence: Committed navbar search exact name RPT_LIB_SNAPSHOT then Enter: title Global Search - Library, 0 .mstrd-QuickSearchShortcutItem, exact-name rows 0, exists:false. Counts All (137) Reports (100). Visible rows were fuzzy Library/Snapshot hits (Contextual Libk, mdxReport_library, DSH_SnapshotCapable, ...). Did not open RPT_LIB_NORMAL as a substitute. Stage 5 already recorded OPERATION_ABSENT for this object.
+## Library consumption a11y tree exposes Last Updated as a nameless generic beside Path navigation; Pause/Resume/Data Retrieval Paused never appear because those controls do not mount.
+
+```text
+playwright-cli --raw snapshot
+# toolbar: button 'Re-Execute' — no button 'Pause' / 'Resume'
+# footer: navigation 'Path' + generic: '4 Rows, 1 Columns (Last Updated: MM/DD/YYYY h:mm:ss PM)'
+# DOM oracle: .report-footer__right is a leaf text node (children.length===0, role/aria-label/aria-live null)
+```
+
+Evidence: playwright-cli --raw snapshot on QA-BCDA8653-Category-Revenue consumption: toolbar buttons Page-by/Bookmarks/Reset/Re-Execute/Undo/Redo/Add to Favorites (no Pause/Resume). Footer: navigation 'Path' with Shared Reports breadcrumb plus generic [ref=e140] '4 Rows, 1 Columns (Last Updated: 08/19/2026 7:16:56 PM)'. Count Pause=0 Resume=0 Data Retrieval=0. DOM leaf .report-footer__right has no role/aria-label/aria-live/tabindex. Last Updated stayed visible; there is no paused-footer a11y state to snapshot.
+## Library consumption Last Updated is real text on leaf .report-footer__right and appears in the accessibility snapshot as a generic node with the date-time string; no hover and no image-only graphic. Accessible name is empty; readable text is the oracle.
+
+```text
+playwright-cli snapshot --filename=a11y.yml
+playwright-cli snapshot ".report-footer__right" --filename=a11y-right.yml
+# snapshot line: generic [ref=e140]: "4 Rows, 1 Columns (Last Updated: MM/DD/YYYY h:mm:ss PM)"
+playwright-cli --raw eval '() => { const r=document.querySelector(".report-footer__right"); return { text:(r.innerText||"").replace(/\s+/g," ").trim(), leaf:r.children.length===0, ariaLabel:r.getAttribute("aria-label"), imgs:r.querySelectorAll("img,canvas,svg").length }; }'
+```
+
+Evidence: scenario-21 accessibility snapshot of RPT_LIB_NORMAL with no pointer hover. playwright-cli snapshot of page, .report-footer, and .report-footer__right all contain generic [ref=e140]: "4 Rows, 1 Columns (Last Updated: 08/19/2026 7:17:16 PM)". DOM: rightIsLeaf true, firstChild nodeType 3, innerHTML is that same string, 0 img/canvas/svg inside .report-footer__right, role/aria-label/aria-live/title all null. The only footer svg is the breadcrumb folder icon. Shared Reports breadcrumb visible.
+## Report footer does not trap keyboard focus: breadcrumb spans wrap to Skip to main content. Last Updated on .report-footer__right is not focusable. Natural Tab from navbar can stall in .ag-root, so reach the footer by focusing a crumb.
+
+```text
+playwright-cli --raw eval '() => { const c=[...document.querySelectorAll(".mstrd-FolderBreadcrumbFooter__clickable")]; c[0]&&c[0].focus(); }'; playwright-cli press Tab; playwright-cli press Tab; playwright-cli press Tab; playwright-cli --raw eval '() => ({ label:(document.activeElement.getAttribute("aria-label")||""), inFooter:!!document.activeElement.closest(".report-footer") })'
+```
+
+Evidence: Tab from Skip to Main through navbar entered Visualization 1 panel then .ag-root and stayed on .ag-root for 16 further Tabs (grid swallows Tab). Footer left crumbs .mstrd-FolderBreadcrumbFooter__clickable (tabindex=0) are in tab order: MicroStrategy Tutorial -> Shared Reports -> BCDA-8653 -> .mstrd-SkipToMainButton. Focusing the first crumb then Tab left the footer after 3 keys (trappedInFooter false). .report-footer__right never received focus (no tabindex). Consumption navbar has no navbar-search-input, so focusing that selector times out.
+## Library Last Updated analytics/Pendo tracking is not verifiable without approved event names or an explicit no-tracking decision; do not invent names and do not attach fixture values to window.telemetry.
+
+```text
+playwright-cli --raw eval '() => ({ pendoType: typeof window.pendo, telemetryType: typeof window.telemetry, analyticsScripts: [...document.querySelectorAll("script[src]")].map(s => s.src).filter(s => /pendo|analytics|segment|mixpanel|amplitude/i.test(s)) })'
+# => { pendoType:"undefined", telemetryType:"object", analyticsScripts:[] }
+# Do not invent Last Updated event names. Do not dump telemetry.recordsBuffer. Do not attach report/filter/recipient/cell values. Record that analytics tracking is not verified.
+```
+
+Evidence: scenario-29 on qa-an earlier run-w5 at Library /app Home. window.pendo was undefined, document script[src] matching pendo|analytics|segment|mixpanel|amplitude was []. window.telemetry existed as an object with keys winId, recordsBuffer, enabledProjects, isTelemetrySettingFetched, isStarted, isDBInited, isPageFetched. No approved Last Updated Pendo/analytics event names and no explicit no-tracking decision were in the scenario or strategy-test topics. Did not invent event names. Did not dump telemetry.recordsBuffer. Did not open RPT_LIB_NORMAL or any other fixture. Did not attach report, filter, recipient, or cell values to a tracker.
+## Library report consumption footer oracle is the leaf .report-footer__right holding live row/column counts plus Last Updated. Ignore Figma example '43 Rows, 4 Columns' and any green NEW overlay — those are annotations, not timestamp oracles.
+
+```text
+playwright-cli --raw eval '() => { const right = document.querySelector(".report-footer__right"); const t = (right && right.innerText || "").replace(/\s+/g, " ").trim(); return { status: t, rightIsLeaf: !!(right && right.children.length === 0), figma43x4: /43\s+Rows?,\s*4\s+Columns?/i.test(t), hasLastUpdated: /Last Updated/i.test(t) }; }'
+```
+
+Evidence: RPT_LIB_NORMAL QA-BCDA8653-Category-Revenue consumption on qa-an earlier run-w4: .report-wrapper.consumption-mode, 8 .ag-cell, leaf .report-footer__right innerText '4 Rows, 1 Columns (Last Updated: 08/19/2026 7:40:53 PM)' at nowLocal 8/19/2026, 7:42:21 PM Asia/Shanghai. rightIsLeaf true, no role/aria. Breadcrumb 'MicroStrategy Tutorial > Shared Reports > BCDA-8653'. DOM/body had no Figma '43 Rows, 4 Columns' and no visible green NEW overlay. Live counts differ from the Figma example; the product Last Updated text is the oracle.
+## Library report consumption Last Updated lives on the leaf .report-footer__right together with row/column counts; at the standard 1680x1050 desktop size the stamp is fully visible and is not clipped into an empty control.
+
+```text
+playwright-cli --raw eval '() => { const right = document.querySelector(".report-footer__right"); const r = right && right.getBoundingClientRect(); return { status: right && (right.innerText||"").replace(/\s+/g," ").trim(), rightIsLeaf: !!(right && right.children.length === 0), box: r && {y:Math.round(r.y), h:Math.round(r.height), bottom:Math.round(r.bottom)}, vw: innerWidth, vh: innerHeight }; }'
+```
+
+Evidence: On RPT_LIB_NORMAL consumption at viewport 1680x1050, footer.report-footer sat at y=1019 h=31 (flush with window bottom 1050). Left .mstrd-FolderBreadcrumbFooter text 'MicroStrategy Tutorial > Shared Reports > BCDA-8653'. Right leaf .report-footer__right x=1275 w=385 h=18 children=0, overflow visible, opacity 1, innerText '4 Rows, 1 Columns (Last Updated: 08/19/2026 7:41:54 PM)'. clippedEmpty false. Full-window screenshot 002 and footer crop 003 show the stamp not clipped into an empty control. Last Updated already present on first open so navbar-reexecute was not clicked.
+## Reopen a saved object from Library home type-ahead — do not press Enter
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving
-does not count as viewing). Reopen via quick-search instead:
+does not count as viewing). From Library home only, fill Search and click the type-ahead row
+`.mstrd-QuickSearchShortcutItem` (no Enter). After Enter, that class is gone — use the committed
+Global Search recipe above (`.mstrd-GlobalSearchResultListItem-link` + new tab).
 
 ```js
 // fill input[placeholder="Search"] with the object name, then click the matching result ROW —

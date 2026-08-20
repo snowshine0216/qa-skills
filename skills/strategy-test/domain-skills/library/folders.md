@@ -209,7 +209,75 @@ const r=[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(x=>x.id.incl
 ```
 
 Evidence: Library 26.07 tec-l-1265449 Browse Folders sidebar as aexpm; walked Shared Reports>0_Lizhu>2608_an earlier run_ShareFolder>Level1>Level2>Level3>Level4>FLD_Deep (8 levels).
+## Library Browse Folders 'Select project' combobox (.mstrd-InputWithButtons-input[aria-label='Select project']) persists a leftover project across units on the shared session. A unit that assumes MicroStrategy Tutorial can land on breadcrumb 'ab > Shared Reports' (project 'ab' is a real option, and the empty-value placeholder also reads 'ab'). The identity oracle is ol.mstrd-folderPath's first crumb plus the combobox placeholder; input.value is often '' even when a project is selected. Switch with a click on [role=option] whose text is the target project (class mstrd-Option mstrd-searchComboBoxSelect-option), then wait for the tree to rebuild to the four roots Shared Reports / My Reports / Public Objects / My Objects.
 
+```text
+playwright-cli --raw eval '() => ({
+  value: (document.querySelector(".mstrd-InputWithButtons-input")||{}).value,
+  ph: (document.querySelector(".mstrd-InputWithButtons-input")||{}).placeholder,
+  bc: ((document.querySelector("ol.mstrd-folderPath")||{}).innerText||"").replace(/\s+/g," ").trim()
+})'
+# leftover: { value:"", ph:"ab", bc:"ab > Shared Reports" }
+playwright-cli click '.mstrd-searchComboBoxSelect-toggleDropdownIcon'
+playwright-cli --raw eval '() => {
+  const hit = [...document.querySelectorAll("[role=option]")].find(e => (e.innerText||"").trim() === "MicroStrategy Tutorial");
+  hit && hit.click();
+  return { clicked: !!hit };
+}'
+# then: { ph:"MicroStrategy Tutorial", bc:"MicroStrategy Tutorial > Shared Reports > ..." }
+```
+
+Evidence: an earlier run Stage 5 object RPT_LIB_ANDROID_MM, run 20260819T054010Z-011416a8; tec-l-1183620 Library Browse Folders on a multi-project I-Server
+## Tutorial OOB folder Shared Reports > MicroStrategy Platform Capabilities > MicroStrategy Mobile expands to exactly three children — BlackBerry, iPad, iPhone — and has no Android or Android MobileManage node. Global Search has no Folders tab, so a committed search for 'MobileManage' returns All (0) and a search for 'Android MobileManage' returns only dashboards/documents (Reports (0)). A full scroll of Shared Reports level-2 names (~100 folders) also has no Android MobileManage. Do not treat MicroStrategy Mobile as that folder.
+
+```text
+playwright-cli --raw eval '() => {
+  const r = [...document.querySelectorAll(".mstrd-FolderTreeRow")].find(x => (x.innerText||"").trim() === "MicroStrategy Mobile");
+  return {
+    bc: ((document.querySelector("ol.mstrd-folderPath")||{}).innerText||"").replace(/\s+/g," ").trim(),
+    kids: [...document.querySelectorAll(".mstrd-FolderTreeRow")].filter(e => Number(e.getAttribute("aria-level")) >= 4).map(e => (e.innerText||"").trim())
+  };
+}'
+# => bc: 'MicroStrategy Tutorial > Shared Reports > MicroStrategy Platform Capabilities > MicroStrategy Mobile'
+#    kids: ['BlackBerry','iPad','iPhone']
+```
+
+Evidence: an earlier run Stage 5 object RPT_LIB_ANDROID_MM, run 20260819T054010Z-011416a8; MicroStrategy Tutorial Browse Folders on tec-l-1183620
+## On this shared lane, Browse Folders still opens on leftover project 'ab'. Shared Reports is visible only after switching the Select project combobox to MicroStrategy Tutorial. The first Shared Reports click after that switch can raise Application Error (folders/preDefined 500); dismiss OK and wait — do not treat the tree as missing Shared Reports.
+
+```text
+playwright-cli --raw eval '() => ({ value: (document.querySelector(".mstrd-InputWithButtons-input")||{}).value, ph: (document.querySelector(".mstrd-InputWithButtons-input")||{}).placeholder })'
+# leftover: { value:"", ph:"ab" }
+# click .mstrd-searchComboBoxSelect-option whose text is MicroStrategy Tutorial, then wait for .mstrd-FolderTreeRow 'Shared Reports'
+# if .mstrd-MessageBox title Application Error: click .mstrd-ActionLinkContainer OK, sleep 10, re-probe hasShared
+```
+
+Evidence: scenario-13 lane qa-an earlier run-w4 Browse Folders: .mstrd-InputWithButtons-input[aria-label=Select project] placeholder leftover 'ab', value ''. Tree empty until click [role=option]/option text MicroStrategy Tutorial. Then four roots Shared Reports / My Reports / Public Objects / My Objects. First playwright-cli click on tagged Shared Reports row was intercepted by .mstrd-MessageBox-overlay Application Error; GET /api/folders/preDefined?... => 500. JS click OK on .mstrd-ActionLinkContainer, wait 10s: mb gone, hasShared true. Retry GET preDefined later 200.
+## Library folder Android MobileManage is absent on this env. Committed search has no Folders tab (Reports 0 / MobileManage All 0); Tutorial MicroStrategy Mobile is BlackBerry/iPad/iPhone only; other visible projects have no matching folder. Missing folder is fixture DEPENDENCY_BLOCKED, not a product Last Updated fail — do not substitute a Tutorial Shared Reports grid.
+
+```text
+playwright-cli fill '[data-feature-id=navbar-search-input]' 'Android MobileManage'
+playwright-cli press Enter
+# => All (8) Dashboards (3) Reports (0) Documents (5); no Folders tab; no exact Android MobileManage folder row
+playwright-cli fill '[data-feature-id=navbar-search-input]' 'MobileManage'
+playwright-cli press Enter
+# => All (0)
+# Browse Folders: leftover Select project placeholder ab; switch to MicroStrategy Tutorial; expand Shared Reports > MicroStrategy Platform Capabilities > MicroStrategy Mobile
+# kids: BlackBerry, iPad, iPhone — no Android MobileManage
+# Do NOT open QA-BCDA8653-Category-Revenue or any Shared Reports grid as RPT_LIB_ANDROID_MM.
+```
+
+Evidence: scenario-24 lane qa-an earlier run-w5, run 20260819T054010Z-011416a8. Committed navbar search Android MobileManage: All (8) Dashboards (3) Reports (0) Documents (5), no Folders tab, zero exact-name folder rows (hits were Auto_Android2 / Android Dossier Transaction / Enhanced ESRI Maps for Android). MobileManage: All (0). Tutorial Shared Reports ~103 level-2 names had no Android MobileManage. MicroStrategy Platform Capabilities > MicroStrategy Mobile children were BlackBerry, iPad, iPhone only (breadcrumb MicroStrategy Tutorial > Shared Reports > MicroStrategy Platform Capabilities > MicroStrategy Mobile). My Reports / Public Objects / My Objects: no android/mobilemanage names. Browse Folders Select project listed 14 projects; leftover ab Application Error then empty tree; remaining projects Shared Reports children had no Android MobileManage. Local inventory query keywords Android MobileManage and MobileManage returned []. Did not open a Tutorial Shared Reports grid as RPT_LIB_ANDROID_MM. Viewport stayed 1680x1050.
+## On this shared lane, Browse Folders leftover project ab is a real Select-project option but its tree stays empty after the first-switch Application Error (preDefined 500). Open the combobox with playwright-cli click on .mstrd-searchComboBoxSelect-toggleDropdownIcon, not a JS click on the toggle icon.
+
+```text
+playwright-cli click '.mstrd-searchComboBoxSelect-toggleDropdownIcon'
+playwright-cli --raw eval '() => { const hit=[...document.querySelectorAll("[role=option]")].find(e=>(e.innerText||"").trim()==="ab"); hit && hit.click(); return {clicked:!!hit}; }'
+# Application Error .mstrd-MessageBox; click .mstrd-ActionLinkContainer OK; sleep 10
+# => placeholder ab, .mstrd-FolderTreeRow count 0, panel text Folders
+```
+
+Evidence: scenario-24 lane qa-an earlier run-w5. Browse Folders first opened with Select project placeholder ab (value empty) and Application Error MessageBox; GET /api/folders/preDefined 500. After switching to MicroStrategy Tutorial, four roots Shared Reports / My Reports / Public Objects / My Objects appeared. Later switching back to leftover project ab (real playwright-cli click on .mstrd-searchComboBoxSelect-toggleDropdownIcon then [role=option] text ab) raised Application Error again; OK dismiss + 10s left .mstrd-folderPanel text Folders with 0 .mstrd-FolderTreeRow. JS click on the combobox toggle did not open options (optCount 1); a real playwright-cli click did.
 ## Library-FolderBrowsing read-access-bypass (IS2) — RESOLVED (earlier dependency-blocked): run as USR_NoFolderPerm (password 1). The suspected bypass does NOT reproduce — a read-denied folder is EXCLUDED from the Browse Folders tree, its deep-link raises a 'Need Permission' gate, and Copy Link / Copy URL is correctly WITHHELD (no context menu on a folder the user cannot read). A readable folder as the same user still shows the full menu incl. Copy Link, proving the affordance is specifically gated, not globally broken.
 
 Evidence: BCDA-10101 scenario-22 re-run 2026-07-25 as USR_NoFolderPerm (guid A5F571954F476C0C138196833E53CBB7).

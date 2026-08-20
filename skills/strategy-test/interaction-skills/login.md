@@ -52,6 +52,17 @@ playwright-cli --raw eval '() => ({byName: document.querySelectorAll("input[name
 ```
 
 Evidence: an earlier run unit USR_NoMidLevelPerm. DOM probe of https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/auth/ui/loginPage returned loginButtonCount 0, and the element dump showed {tag:'INPUT', id:'loginButton', name:'', type:'submit'}; usernameMatches 3, passwordMatches 3. Screenshot 006-login-usr-nomidlevelperm.png.
+## Library login fill --submit can TimeoutError on the password Enter press because navigation already tore down #loginForm, while the session is already on Library home.
+
+```text
+playwright-cli fill '#loginForm input[name=username]' "$USER"
+playwright-cli fill '#loginForm input[name=password]' "$PASS" --submit --raw
+# if TimeoutError, probe — do NOT retry login:
+playwright-cli --raw eval '() => ({ href: location.href, title: document.title, loginForm: !!document.querySelector("#loginForm"), incorrect: /incorrect username and\/or password/i.test(document.body.innerText||""), search: !!document.querySelector("[data-feature-id=navbar-search-input]"), account: !!document.querySelector("[data-feature-id=navbar-account]") })'
+# success only when href includes /MicroStrategyLibrary/app, loginForm is gone, incorrect is false, AND search (or account) is present. Title "Library | Login" with a Server Error dialog is not login success — dismiss OK and recover from a healthy tab.
+```
+
+Evidence: Tokyo fresh session: fill #loginForm username mstr1, then fill password --submit --raw. CLI printed TimeoutError 5000ms waiting for locator('#loginForm input[name=password]') then elementHandle.press(Enter). Immediate eval after that showed href /MicroStrategyLibrary/app, title Library, loginForm false, incorrect false. Home search/account hydrated on the next poll. One login attempt; did not retry.
 ## Slot-based credentials
 
 Read from env (see SKILL.md § Credential contract). The pattern is the same across all three surfaces — substitute the appropriate prefix:
