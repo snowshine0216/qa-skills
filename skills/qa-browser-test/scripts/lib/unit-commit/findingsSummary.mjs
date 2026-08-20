@@ -15,7 +15,7 @@ const findingRecord = (finding, owner) => ({
   owner,
   explicit: String(finding?.finding_id ?? '').trim() || null,
   fingerprint: JSON.stringify(Object.fromEntries(Object.entries(finding ?? {})
-    .filter(([key]) => !['finding_id', 'unit_id'].includes(key))
+    .filter(([key]) => !['finding_id', 'unit_id', 'synced_at', 'promoted_at'].includes(key))
     .sort(([left], [right]) => left.localeCompare(right)))),
 })
 const recordLabel = (record) => `${record.owner ?? 'unattributed'}:${record.explicit ?? `fingerprint:${record.fingerprint}`}`
