@@ -163,7 +163,9 @@ The browser is alive but the session token expired (30-min idle — see [session
 
 ## Cleanup
 
-The orchestrator calls `playwright-cli -s="$QA_BROWSER_PW_SESSION" close` after Stage 9. If a run is interrupted, the next run reuses the leftover session (idempotent). Manual recovery: `playwright-cli close-all` or `playwright-cli kill-all` for zombies.
+The orchestrator closes the base session `qa-<feature>` and any open lane sessions `qa-<feature>-w1..wN` by name after Stage 9 (`playwright-cli -s=<name> close` for each). Do not `close-all` while sibling features are live. `kill-all` is last-resort for zombies only, never while other features are live. If a run is interrupted, close those owned names first; the next run may reuse a leftover session (idempotent).
+
+Standalone (non-qa-browser-test) runs have no orchestrator: the agent that opened `-s=<name>` must close that name when the workflow ends.
 
 ## Do not
 

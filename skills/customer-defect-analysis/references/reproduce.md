@@ -61,3 +61,5 @@ Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (log
 ## After a confirmed repro
 
 Stay on the same playwright-cli session and capture requests: [inspect.md](./inspect.md).
+
+When the skill ends without inspect, or after inspect/publish/stop, close the named session (`playwright-cli -s="$SESSION" close`). Do not close-all.

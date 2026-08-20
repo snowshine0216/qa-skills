@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { classifyVerifyGone, closeAndVerifyGone } from '../../lib/browser-session/laneRecovery.mjs'
+
+const capturedList = readFileSync(
+  fileURLToPath(new URL('../../../../../lib/playwright-session/tests/fixtures/list-open-cda.txt', import.meta.url)),
+  'utf8',
+)
+
+function openBrowsersList(name) {
+  return `### Browsers\n- ${name}:\n  - status: open\n`
+}
 
 describe('classifyVerifyGone (pure)', () => {
   it('reports gone when the session name is absent from list output', () => {
@@ -8,7 +19,7 @@ describe('classifyVerifyGone (pure)', () => {
   })
 
   it('reports NOT gone when the session name still appears in list output', () => {
-    expect(classifyVerifyGone({ session: 'qa-r-w1', listStdout: 'qa-r-w1\nqa-r-w2\n' }))
+    expect(classifyVerifyGone({ session: 'qa-r-w1', listStdout: openBrowsersList('qa-r-w1') }))
       .toEqual({ gone: false, reason: 'session_still_listed' })
   })
 
@@ -16,6 +27,11 @@ describe('classifyVerifyGone (pure)', () => {
     // 'qa-r-w1' must not match 'qa-r-w10'
     expect(classifyVerifyGone({ session: 'qa-r-w1', listStdout: 'qa-r-w10\n' }))
       .toEqual({ gone: true })
+  })
+
+  it('open+colon captured list is NOT gone', () => {
+    expect(classifyVerifyGone({ session: 'cda-BCVE-10019', listStdout: capturedList }))
+      .toEqual({ gone: false, reason: 'session_still_listed' })
   })
 })
 
@@ -37,7 +53,7 @@ describe('closeAndVerifyGone (shell, injected exec)', () => {
     const calls = []
     const exec = (cmd, args) => {
       calls.push([cmd, args])
-      if (args.includes('list')) return { status: 0, stdout: 'qa-r-w1\n', stderr: '' } // still present
+      if (args.includes('list')) return { status: 0, stdout: openBrowsersList('qa-r-w1'), stderr: '' } // still present
       return { status: 1, stdout: '', stderr: 'close failed' }
     }
     const res = await closeAndVerifyGone({ session: 'qa-r-w1', exec })
@@ -48,7 +64,9 @@ describe('closeAndVerifyGone (shell, injected exec)', () => {
 
   it('reports (does not swallow) a session that will not close', async () => {
     const exec = (cmd, args) =>
-      args.includes('list') ? { status: 0, stdout: 'qa-r-w1\n', stderr: '' } : { status: 0, stdout: '', stderr: '' }
+      args.includes('list')
+        ? { status: 0, stdout: openBrowsersList('qa-r-w1'), stderr: '' }
+        : { status: 0, stdout: '', stderr: '' }
     const res = await closeAndVerifyGone({ session: 'qa-r-w1', exec })
     expect(res).toEqual({ ok: false, gone: false, reason: 'session_still_listed' })
   })

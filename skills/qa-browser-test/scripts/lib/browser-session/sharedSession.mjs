@@ -6,7 +6,8 @@
 import { spawnSync } from 'node:child_process'
 import { saveState } from '../run-context/workflowState.mjs'
 import { nowIso } from '../../../../../lib/json-io.mjs'
-import { deriveSessionName } from './sessionName.mjs'
+import { closeOwnedSessions, listIsUsable } from '../../../../../lib/playwright-session/closeOwnedSessions.mjs'
+import { deriveSessionName, MAX_LANES } from './sessionName.mjs'
 import { traceSilentFailure, traceSilentFailureSync, describeCause } from '../trace/silentFailure.mjs'
 
 // Close the shared playwright-cli session. Best-effort; never throws.
@@ -19,8 +20,7 @@ import { traceSilentFailure, traceSilentFailureSync, describeCause } from '../tr
 // do not await, and a floating promise here would never settle.
 export function closeSharedSession(runDir, spawn = spawnSync) {
   try {
-    const sessionName = deriveSessionName(runDir)
-    spawn('playwright-cli', [`-s=${sessionName}`, 'close'], { stdio: 'ignore' })
+    closeRunOwnedSessions(runDir, spawn)
   } catch (error) {
     traceSilentFailureSync(runDir, {
       step: 'close_shared_session',
@@ -28,6 +28,27 @@ export function closeSharedSession(runDir, spawn = spawnSync) {
       detail: describeCause(error),
     })
   }
+}
+
+function closeRunOwnedSessions(runDir, spawn) {
+  const exec = (cmd, args) => spawn(cmd, args, { encoding: 'utf8' })
+  const listed = exec('playwright-cli', ['list'])
+  const listStatus = listed?.status
+  const listStdout = listed?.stdout
+  if (!listIsUsable(listStatus, listStdout)) {
+    traceSilentFailureSync(runDir, {
+      step: 'close_shared_session',
+      code: 'session_list_failed',
+      detail: `status ${listStatus ?? 'missing'}`,
+    })
+  }
+  closeOwnedSessions({
+    baseName: deriveSessionName(runDir),
+    listStdout,
+    listStatus,
+    exec,
+    laneCount: MAX_LANES,
+  })
 }
 
 // Close the shared session exactly once per run. Subsequent calls are no-ops

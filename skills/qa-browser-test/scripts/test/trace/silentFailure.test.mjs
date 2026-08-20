@@ -94,8 +94,15 @@ describe('sharedSession — session close', () => {
   })
 
   it('writes nothing when the close succeeds', () => {
-    closeSharedSession(runDir, () => ({ status: 0 }))
+    closeSharedSession(runDir, () => ({ status: 0, stdout: '### Browsers\n' }))
     expect(failures(runDir)).toEqual([])
+  })
+
+  it('records session_list_failed when list is unusable and still does not throw', () => {
+    expect(() => closeSharedSession(runDir, () => ({ status: 1, stdout: 'error' }))).not.toThrow()
+    const [record] = failures(runDir)
+    expect(record.name).toBe('close_shared_session')
+    expect(record.reason).toMatch(/^session_list_failed/)
   })
 })
 

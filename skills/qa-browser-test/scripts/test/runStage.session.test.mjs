@@ -29,18 +29,84 @@ describe('workflowState.loadState — pw_session_name persistence', () => {
   })
 })
 
+const OWNED_QA_BCIN_2681_CLOSES = [
+  ['-s=qa-BCIN-2681', 'close'],
+  ['-s=qa-BCIN-2681-w1', 'close'],
+  ['-s=qa-BCIN-2681-w2', 'close'],
+  ['-s=qa-BCIN-2681-w3', 'close'],
+  ['-s=qa-BCIN-2681-w4', 'close'],
+  ['-s=qa-BCIN-2681-w5', 'close'],
+]
+
+const OPEN_OWNED_QA_BCIN_2681_LIST = [
+  '### Browsers',
+  '- qa-BCIN-2681:',
+  '  - status: open',
+  '- qa-BCIN-2681-w1:',
+  '  - status: open',
+  '- qa-BCIN-2681-w2:',
+  '  - status: open',
+  '- qa-BCIN-2681-w3:',
+  '  - status: open',
+  '- qa-BCIN-2681-w4:',
+  '  - status: open',
+  '- qa-BCIN-2681-w5:',
+  '  - status: open',
+].join('\n')
+
+function closeArgLists(calls) {
+  return calls
+    .filter((call) => Array.isArray(call[1]) && call[1].includes('close'))
+    .map((call) => call[1])
+}
+
+function spawnRecorder(listResult) {
+  const calls = []
+  const fakeSpawn = (...args) => {
+    calls.push(args)
+    if (Array.isArray(args[1]) && args[1].includes('list')) return listResult
+    return { status: 0 }
+  }
+  return { calls, fakeSpawn }
+}
+
 describe('closeSharedSession', () => {
   it('invokes the injected spawn with playwright-cli and the derived session name', () => {
     const calls = []
     const fakeSpawn = (...args) => {
       calls.push(args)
+      if (Array.isArray(args[1]) && args[1].includes('list')) {
+        return { status: 0, stdout: '### Browsers\n- qa-BCIN-2681:\n  - status: open' }
+      }
       return { status: 0 }
     }
     closeSharedSession('/runs/BCIN-2681', fakeSpawn)
-    expect(calls).toHaveLength(1)
     expect(calls[0][0]).toBe('playwright-cli')
-    expect(calls[0][1]).toEqual(['-s=qa-BCIN-2681', 'close'])
-    expect(calls[0][2]).toMatchObject({ stdio: 'ignore' })
+    expect(calls[0][1]).toEqual(['list'])
+    const closeCall = calls.find((call) => Array.isArray(call[1]) && call[1].includes('close'))
+    expect(closeCall[1]).toEqual(['-s=qa-BCIN-2681', 'close'])
+    expect(calls.flatMap((call) => call[1])).not.toContain('close-all')
+    expect(calls.flatMap((call) => call[1])).not.toContain('kill-all')
+    expect(calls.filter((call) => String(call[1]).includes('-w'))).toHaveLength(0)
+  })
+
+  it('closes the base and every open owned lane, never close-all', () => {
+    const { calls, fakeSpawn } = spawnRecorder({
+      status: 0,
+      stdout: OPEN_OWNED_QA_BCIN_2681_LIST,
+    })
+    closeSharedSession('/runs/BCIN-2681', fakeSpawn)
+    expect(closeArgLists(calls)).toEqual(OWNED_QA_BCIN_2681_CLOSES)
+    expect(calls.flatMap((call) => call[1])).not.toContain('close-all')
+    expect(calls.flatMap((call) => call[1])).not.toContain('kill-all')
+  })
+
+  it('falls back to named close of every owned session when list fails', () => {
+    const { calls, fakeSpawn } = spawnRecorder({ status: 1, stdout: 'error' })
+    closeSharedSession('/runs/BCIN-2681', fakeSpawn)
+    expect(closeArgLists(calls)).toEqual(OWNED_QA_BCIN_2681_CLOSES)
+    expect(calls.flatMap((call) => call[1])).not.toContain('close-all')
+    expect(calls.flatMap((call) => call[1])).not.toContain('kill-all')
   })
 
   it('never throws even if spawn rejects', () => {
