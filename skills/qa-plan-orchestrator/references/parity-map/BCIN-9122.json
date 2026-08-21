@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-9122",
+  "entry": {
+    "feature_type": "parity-port",
+    "legacy_reference": "Strategy Developer",
+    "capability_applicability": "required",
+    "capability_matrix": "capability-matrix-strategy-developer-3c7d32b2",
+    "capability_reference_hash": "3c7d32b26937d841025bf7f3bea036a4610f7746baa53939a6bf9b08fdbd0f23"
+  }
+}

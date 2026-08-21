@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-9122",
+  "entry": {
+    "design_ingestion": "ingest",
+    "seed_confluence_url": "https://microstrategy.atlassian.net/wiki/spaces/TPAC/pages/6564085774/BCIN-9122+Ability+to+save+report+as+SQL+view+in+Library",
+    "decided_by": "xuyin",
+    "decided_at": "2026-08-20T10:16:27.942Z"
+  }
+}
