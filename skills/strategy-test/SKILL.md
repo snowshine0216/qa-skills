@@ -108,6 +108,7 @@ QA_<ROLE>_<SLOT>_PASS    # e.g. QA_LIBRARY_DEFAULT_PASS
 - [domain-skills/library/subscriptions/](domain-skills/library/subscriptions/README.md) — the Subscriptions surface, indexed by sub-topic: entry points, the Create/Edit dialog and its Type control, Email Notification, Schedule/recipients, the virtualized grid and its row actions, Snapshot type, Bursting (a PRODUCT_GAP), the REST surface, delivery oracles, alerts, localization
 - [domain-skills/library/personal-views.md](domain-skills/library/personal-views.md) — Library PV rows: pre-26.06 read-only (Unsubscribe only, cells non-clickable, browse via BI Web); 26.06+ name cell becomes navigable to the source object with PV state applied
 - [domain-skills/library/known-product-gaps.md](domain-skills/library/known-product-gaps.md) — **MUST consult before recording any fail as a product defect** in Library 26.07: on a gap match, run only the listed `confirm_hint`, record `status: blocked` / `PRODUCT_GAP`, and stop
+- [domain-skills/library/item-info-description-a11y.md](domain-skills/library/item-info-description-a11y.md) — Home / Browse Folders Add/Edit description keyboard, focus, and ARIA
 - [domain-skills/library/pin-filter-summary.md](domain-skills/library/pin-filter-summary.md) — consumption-mode filter-summary pin control: plain `<button aria-label="Pin">`, no privilege gate, no backend call
 - [domain-skills/webstation/README.md](domain-skills/webstation/README.md)  — `/MicroStrategyLibrary/apps/workstation` (app slug renamed from `admin-modeling`)
 - [domain-skills/webstation/metric-editor.md](domain-skills/webstation/metric-editor.md) — create/edit metrics: `metricEditorNew` iframe, Formula→Validate→OK gate that unlocks Breakdown/Formatting/Options, "Allow smart metric" toggle (not formula-validated — BCSM-6924), insert-fact-to-disambiguate, Save As folder picker
@@ -175,6 +176,7 @@ strategy-test owns its own evolution loop. Findings are captured here — not in
 - `domain-skills/library/list-view-multiselect.md` — list view multiselect
 - `domain-skills/library/notification-aria.md` — notification aria
 - `domain-skills/library/home-list-context-menu.md` — home list context menu
+- `domain-skills/library/item-info-description-a11y.md` — item-info description a11y
 - `domain-skills/library/advanced-sort.md` — advanced sort
 - `domain-skills/bi-web/folder-enumeration.md` — folder enumeration
 - `domain-skills/library/dashboard-authoring/advanced-sort.md` — advanced sort
