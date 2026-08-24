@@ -49,6 +49,26 @@ describe('buildFeatureContextPrompt', () => {
     });
     expect(prompt).toContain('/tmp/myrun/context/feature_prs.json');
   });
+
+  it('instructs the collector to use strict Jira and GitHub PR discovery', () => {
+    const prompt = buildFeatureContextPrompt({
+      featureKey: 'FEAT-300',
+      runDir: '/tmp/myrun',
+      subTaskKeys: ['FEAT-301'],
+      seDesignUrl: null,
+      featureContextRef: '/path/to/feature-context.md',
+    });
+
+    expect(prompt).toContain('jira issue view <CHILD> --raw');
+    expect(prompt).toContain('gh search prs "<ISSUE-KEY>"');
+    expect(prompt).toContain('^ISSUE-KEY[;:]');
+    expect(prompt).toContain("Resolve every candidate URL's state before writing the artifact");
+    expect(prompt).toContain('Exclude every candidate whose resolved state is `CLOSED`');
+    expect(prompt).toContain('Retain only `OPEN` and `MERGED` candidates');
+    expect(prompt).toContain('Use state only for filtering; do not write it to `feature_prs.json`');
+    expect(prompt).not.toContain('"state":');
+    expect(prompt).toContain('Deduplicate canonical PRs by `owner/repository#number`');
+  });
 });
 
 describe('buildFeatureContextManifest', () => {

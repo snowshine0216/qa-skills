@@ -36,7 +36,7 @@ async function makePlannerArtifacts(root, featureKey) {
   await writeFile(join(plannerDir, 'qa_plan_final.md'), '# QA Plan\n- Test case 1\n', 'utf8');
 }
 
-async function makeJiraStub(binDir, { returnSubtasks = false } = {}) {
+async function makeJiraStub(binDir, { returnSubtasks = false, hierarchyChildren = [] } = {}) {
   const jiraPath = join(binDir, 'jira');
   const jsonOutput = JSON.stringify({
     fields: {
@@ -49,6 +49,10 @@ async function makeJiraStub(binDir, { returnSubtasks = false } = {}) {
   const jiraScript = [
     '#!/usr/bin/env bash',
     'set -euo pipefail',
+    'if [[ "${1:-}" == "issue" && "${2:-}" == "list" ]]; then',
+    ...hierarchyChildren.map(({ key, type }) => `  printf '%s\\t%s\\n' '${key}' '${type}'`),
+    '  exit 0',
+    'fi',
     'if [[ "${1:-}" == "issue" && "${2:-}" == "view" && "$*" == *--raw* ]]; then',
     `  echo '${jsonOutput}'`,
     '  exit 0',
@@ -151,6 +155,43 @@ describe('phase1 — feature context spawn (pre-spawn)', () => {
       expect(meta.summary).toBe('Minimal summary');
       expect(meta.release).toBeNull();
       expect(Array.isArray(meta.subtasks)).toBe(true);
+    } finally {
+      process.env.PATH = originalPath;
+      cap.restore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('adds hierarchy children to the feature-context manifest when native subtasks are empty', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'phase1-hierarchy-'));
+    const featureKey = 'BCVE-9001';
+    const runDir = await makeRunDir(root, featureKey);
+    const binDir = join(root, 'bin');
+    await mkdir(binDir, { recursive: true });
+    await makePlannerArtifacts(root, featureKey);
+    await makeJiraStub(binDir, {
+      hierarchyChildren: [
+        { key: 'BCVE-9637', type: 'Story' },
+        { key: 'BCVE-9145', type: 'Task' },
+      ],
+    });
+    const originalPath = process.env.PATH || '';
+    process.env.PATH = `${binDir}:${originalPath}`;
+    const cap = captureConsole();
+    try {
+      await writeFile(
+        join(runDir, 'task.json'),
+        JSON.stringify({ planner_run_root: 'output/qa-plan-orchestrator' }),
+        'utf8'
+      );
+      await writeFile(join(runDir, 'run.json'), JSON.stringify({}), 'utf8');
+
+      expect(await runPhase1(featureKey, runDir)).toBe(0);
+
+      const manifest = JSON.parse(await readFile(join(runDir, 'phase1_feature_context_manifest.json'), 'utf8'));
+      expect(manifest.requests[0].dispatch.args.task).toContain('BCVE-9637');
+      const meta = JSON.parse(await readFile(join(runDir, 'context', 'jira_feature_meta.json'), 'utf8'));
+      expect(meta.subtasks).toEqual(['BCVE-9637', 'BCVE-9145']);
     } finally {
       process.env.PATH = originalPath;
       cap.restore();

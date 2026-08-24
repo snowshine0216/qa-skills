@@ -88,3 +88,10 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Unreadable `trace.jsonl` still attributes wiki clones as `out`.** Capture WARNs on non-ENOENT reads but copy exclusion is off for that close.
 - [ ] **`includes('/sources/')` matches any checkout named `sources`.** Staging detection should be path-prefix from the run root, not a substring.
 - [ ] **`HALT_COLLAPSE_UNCONFIRMED` can append `asked` after an `answered` stamp.** Phase 2.5 stamps routing then may halt on collapse; the chain should stay asked-then-answered.
+
+## Followups — QA Summary PR discovery (v0.17.1.22)
+
+- [ ] **Fail feature-context collection when Jira/GitHub dependency access or PR-state resolution is incomplete.** A collector must not turn authentication, rate-limit, or network failures into an authoritative empty `feature_prs.json`.
+- [ ] **Warn when hierarchy output is non-empty but unparsable.** An exit-zero Jira response with an unexpected format currently becomes an empty hierarchy result.
+- [ ] **Persist hierarchy-discovery degradation for approval review.** A Jira hierarchy failure warns and falls back to native subtasks, but the run can still reach approval without a durable incomplete-evidence marker.
+- [ ] **Define a fair 50-child cap across native and hierarchy sources.** Fifty native subtasks can consume the cap before any hierarchy-discovered Story or Task is retained.
