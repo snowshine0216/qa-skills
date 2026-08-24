@@ -56,7 +56,7 @@ describe('fetchFeatureChildKeys', () => {
 
     expect(result).toEqual(['BCVE-1', 'BCVE-2']);
     expect(calls).toEqual([[
-      'issue', 'list', '-q', 'parent = BCVE-9000 AND type IN (Story, Task)',
+      'issue', 'list', '-q', 'project IS NOT EMPTY AND parent = BCVE-9000 AND type IN (Story, Task)',
       '--plain', '--columns', 'key,type', '--no-headers',
     ]]);
   });

@@ -25,7 +25,7 @@ export function fetchFeatureChildKeys(featureKey, deps = {}) {
   const jira = deps.runJiraCli || runJiraCli;
   const warn = deps.warn || console.error;
   const outcome = jira([
-    'issue', 'list', '-q', `parent = ${featureKey} AND type IN (Story, Task)`,
+    'issue', 'list', '-q', `project IS NOT EMPTY AND parent = ${featureKey} AND type IN (Story, Task)`,
     '--plain', '--columns', 'key,type', '--no-headers',
   ]);
   if (outcome?.ok) return parseFeatureChildRows(outcome.stdout);
