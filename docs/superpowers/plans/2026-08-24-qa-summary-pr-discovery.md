@@ -59,9 +59,9 @@
 
 **Interfaces:**
 - Produces: `parseFeatureChildRows(stdout, maxChildren = 50): string[]`, `mergeFeatureChildKeys(nativeKeys, hierarchyKeys, maxChildren = 50): string[]`, and `fetchFeatureChildKeys(featureKey, deps = {}): string[]`.
-- Consumes: `runJiraCli(args)` with JQL `parent = <feature> AND type IN (Story, Task)` and tabular columns `key,type`.
+- Consumes: `runJiraCli(args)` with cross-project JQL `project IS NOT EMPTY AND parent = <feature> AND type IN (Story, Task)` and tabular columns `key,type`.
 
-- [ ] Add pure tests proving Story/Task rows are accepted, Defect rows are rejected, duplicates preserve first-seen order, malformed rows are ignored, and the combined result caps at 50.
+- [x] Add pure tests proving Story/Task rows are accepted, Defect rows are rejected, duplicates preserve first-seen order, malformed rows are ignored, and the combined result caps at 50.
 
 ```js
 expect(parseFeatureChildRows('BCVE-1\tStory\nBCVE-2\tDefect\nBCVE-3\tTask\n')).toEqual([
@@ -74,8 +74,8 @@ expect(mergeFeatureChildKeys(['BCVE-1'], ['BCVE-1', 'BCVE-3'])).toEqual([
 ]);
 ```
 
-- [ ] Run `npm run test:vitest -- skills/qa-summary/scripts/test/planner-artifacts/featureChildren.test.mjs` and verify RED because the new module does not exist.
-- [ ] Implement the pure parser/merge functions and the injected Jira I/O boundary using immutable transforms.
+- [x] Run `npm run test:vitest -- skills/qa-summary/scripts/test/planner-artifacts/featureChildren.test.mjs` and verify RED because the new module does not exist.
+- [x] Implement the pure parser/merge functions and the injected Jira I/O boundary using immutable transforms.
 
 ```js
 export function parseFeatureChildRows(stdout, maxChildren = 50) {
@@ -92,8 +92,8 @@ export function mergeFeatureChildKeys(nativeKeys, hierarchyKeys, maxChildren = 5
 }
 ```
 
-- [ ] Run the focused test and verify GREEN.
-- [ ] Add a Phase 1 integration test whose Jira stub reports `fields.subtasks: []` but returns hierarchy children; assert the generated manifest lists those child keys and `jira_feature_meta.json` persists them.
+- [x] Run the focused test and verify GREEN.
+- [x] Add a Phase 1 integration test whose Jira stub reports `fields.subtasks: []` but returns hierarchy children; assert the generated manifest lists those child keys and `jira_feature_meta.json` persists them.
 
 ```js
 const manifest = JSON.parse(await readFile(join(runDir, 'phase1_feature_context_manifest.json')));
@@ -102,9 +102,9 @@ const meta = JSON.parse(await readFile(join(runDir, 'context', 'jira_feature_met
 expect(meta.subtasks).toEqual(['BCVE-9637', 'BCVE-9145']);
 ```
 
-- [ ] Run the Phase 1 test and verify RED because Phase 1 still uses only native subtasks.
-- [ ] Wire hierarchy discovery into Phase 1, merge it with native subtasks, and verify GREEN.
-- [ ] Commit the independently passing slice.
+- [x] Run the Phase 1 test and verify RED because Phase 1 still uses only native subtasks.
+- [x] Wire hierarchy discovery into Phase 1, merge it with native subtasks, and verify GREEN.
+- [x] Commit the independently passing slice.
 
 ### Task 2: Supported Jira and strict GitHub fallback contract
 
@@ -115,9 +115,9 @@ expect(meta.subtasks).toEqual(['BCVE-9637', 'BCVE-9145']);
 
 **Interfaces:**
 - Consumes: deduplicated feature child keys from Task 1.
-- Produces: a manifest prompt that retrieves Jira JSON with `--raw`, searches child comments/remotelinks, falls back to `gh search prs <key>`, accepts only strict title-prefix matches, records state, excludes closed PRs, and deduplicates canonical URLs.
+- Produces: a manifest prompt that retrieves Jira JSON with `--raw`, searches child comments/remotelinks, falls back to `gh search prs <key>`, accepts only strict title-prefix matches, uses resolved state for filtering, excludes closed PRs, and deduplicates canonical URLs.
 
-- [ ] Add prompt-behavior tests that require `--raw`, strict `^ISSUE-KEY[;:]` filtering, state-aware closed-PR exclusion, and canonical deduplication instructions.
+- [x] Add prompt-behavior tests that require `--raw`, strict `^ISSUE-KEY[;:]` filtering, state-aware closed-PR exclusion, and canonical deduplication instructions.
 
 ```js
 expect(prompt).toContain('jira issue view <CHILD> --raw');
@@ -126,8 +126,8 @@ expect(prompt).toContain('^ISSUE-KEY[;:]');
 expect(prompt).toContain('Exclude PRs whose state is closed');
 ```
 
-- [ ] Run `npm run test:vitest -- skills/qa-summary/scripts/test/context-seeds/buildFeatureContextSpawnManifest.test.mjs` and verify RED against the current prompt.
-- [ ] Update the manifest builder and active feature-context reference with the approved discovery contract.
+- [x] Run `npm run test:vitest -- skills/qa-summary/scripts/test/context-seeds/buildFeatureContextSpawnManifest.test.mjs` and verify RED against the current prompt.
+- [x] Update the manifest builder and active feature-context reference with the approved discovery contract.
 
 ```text
 For every child key, inspect Jira comments/remotelinks first. Then run
@@ -136,9 +136,9 @@ with `^ISSUE-KEY[;:]`. Resolve PR state and exclude closed/unmerged candidates.
 Deduplicate by `owner/repository#number` before writing `feature_prs.json`.
 ```
 
-- [ ] Run the focused test and verify GREEN.
-- [ ] Run both Task 1 and Task 2 suites together and verify no regression.
-- [ ] Commit the independently passing slice.
+- [x] Run the focused test and verify GREEN.
+- [x] Run both Task 1 and Task 2 suites together and verify no regression.
+- [x] Commit the independently passing slice.
 
 ### Task 3: Ship and regenerate BCVE-8232
 
