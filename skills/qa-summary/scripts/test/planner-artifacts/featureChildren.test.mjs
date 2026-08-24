@@ -60,4 +60,22 @@ describe('fetchFeatureChildKeys', () => {
       '--plain', '--columns', 'key,type', '--no-headers',
     ]]);
   });
+
+  it('warns and preserves the native-child fallback when hierarchy lookup fails', () => {
+    const warnings = [];
+    const hierarchyKeys = fetchFeatureChildKeys('BCVE-9000', {
+      runJiraCli() {
+        return { ok: false, reason: 'jira CLI exited 1: permission denied' };
+      },
+      warn(message) {
+        warnings.push(message);
+      },
+    });
+
+    expect(hierarchyKeys).toEqual([]);
+    expect(mergeFeatureChildKeys(['BCVE-1'], hierarchyKeys)).toEqual(['BCVE-1']);
+    expect(warnings).toEqual([
+      'WARNING: could not discover hierarchy children for BCVE-9000 — jira CLI exited 1: permission denied',
+    ]);
+  });
 });

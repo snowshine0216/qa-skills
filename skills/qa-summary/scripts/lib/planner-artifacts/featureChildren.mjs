@@ -23,9 +23,15 @@ export function mergeFeatureChildKeys(nativeKeys, hierarchyKeys, maxChildren = 5
 
 export function fetchFeatureChildKeys(featureKey, deps = {}) {
   const jira = deps.runJiraCli || runJiraCli;
+  const warn = deps.warn || console.error;
   const outcome = jira([
     'issue', 'list', '-q', `parent = ${featureKey} AND type IN (Story, Task)`,
     '--plain', '--columns', 'key,type', '--no-headers',
   ]);
-  return outcome?.ok ? parseFeatureChildRows(outcome.stdout) : [];
+  if (outcome?.ok) return parseFeatureChildRows(outcome.stdout);
+  warn(
+    `WARNING: could not discover hierarchy children for ${featureKey} — ` +
+    `${outcome?.reason || 'jira CLI produced no result'}`
+  );
+  return [];
 }
