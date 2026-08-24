@@ -1,0 +1,31 @@
+import { runJiraCli } from './jiraCli.mjs';
+
+const CHILD_ISSUE_TYPES = new Set(['Story', 'Task']);
+
+function parseChildRow(line) {
+  const [key, issueType, ...extra] = String(line).split('\t').map((value) => value.trim());
+  if (!key || !issueType || extra.length > 0) return null;
+  return { key, issueType };
+}
+
+export function parseFeatureChildRows(stdout, maxChildren = 50) {
+  return String(stdout)
+    .split('\n')
+    .map(parseChildRow)
+    .filter((row) => row && CHILD_ISSUE_TYPES.has(row.issueType))
+    .map(({ key }) => key)
+    .slice(0, maxChildren);
+}
+
+export function mergeFeatureChildKeys(nativeKeys, hierarchyKeys, maxChildren = 50) {
+  return [...new Set([...(nativeKeys || []), ...(hierarchyKeys || [])])].slice(0, maxChildren);
+}
+
+export function fetchFeatureChildKeys(featureKey, deps = {}) {
+  const jira = deps.runJiraCli || runJiraCli;
+  const outcome = jira([
+    'issue', 'list', '-q', `parent = ${featureKey} AND type IN (Story, Task)`,
+    '--plain', '--columns', 'key,type', '--no-headers',
+  ]);
+  return outcome?.ok ? parseFeatureChildRows(outcome.stdout) : [];
+}

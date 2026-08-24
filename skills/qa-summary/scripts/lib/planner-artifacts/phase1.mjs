@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runJiraCli } from './jiraCli.mjs';
+import { fetchFeatureChildKeys, mergeFeatureChildKeys } from './featureChildren.mjs';
 import { resolvePlannerArtifact } from './resolvePlannerArtifact.mjs';
 import { buildFeatureOverviewTable } from './buildFeatureOverviewTable.mjs';
 import { persistPlannerResolution } from './persistPlannerResolution.mjs';
@@ -303,6 +304,10 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
   );
 
   const jiraMeta = await fetchJiraFeatureMeta(featureKey);
+  const subtaskKeys = mergeFeatureChildKeys(
+    jiraMeta?.subtasks,
+    fetchFeatureChildKeys(featureKey),
+  );
 
   const planMarkdownForFallback = resolved.planPath
     ? await readFile(resolved.planPath, 'utf8').catch(() => '')
@@ -317,7 +322,7 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
     qa_owner: jiraMeta?.qa_owner ?? null,
     se_design: jiraMeta?.se_design ?? null,
     ux_design: jiraMeta?.ux_design ?? null,
-    subtasks: jiraMeta?.subtasks ?? [],
+    subtasks: subtaskKeys,
   };
 
   const featureOverview = await buildFeatureOverviewTable({
@@ -428,13 +433,12 @@ export async function runPhase1(featureKey, runDir, mode = 'main') {
 
   // Emit SPAWN_MANIFEST for Feature Context subagent
   const featureContextRef = join(SKILL_ROOT, 'references', 'feature-context.md');
-  const subTaskKeys = jiraMeta?.subtasks ?? [];
   const seDesignUrl = process.env.SE_DESIGN_URL || null;
 
   const prompt = buildFeatureContextPrompt({
     featureKey,
     runDir,
-    subTaskKeys,
+    subTaskKeys: subtaskKeys,
     seDesignUrl,
     featureContextRef,
     // Planner runs are run-scoped since S0, so the cached design copy lives
