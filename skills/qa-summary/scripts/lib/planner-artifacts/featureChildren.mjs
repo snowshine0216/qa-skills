@@ -9,12 +9,12 @@ function parseChildRow(line) {
 }
 
 export function parseFeatureChildRows(stdout, maxChildren = 50) {
-  return String(stdout)
+  const keys = String(stdout)
     .split('\n')
     .map(parseChildRow)
     .filter((row) => row && CHILD_ISSUE_TYPES.has(row.issueType))
-    .map(({ key }) => key)
-    .slice(0, maxChildren);
+    .map(({ key }) => key);
+  return [...new Set(keys)].slice(0, maxChildren);
 }
 
 export function mergeFeatureChildKeys(nativeKeys, hierarchyKeys, maxChildren = 50) {

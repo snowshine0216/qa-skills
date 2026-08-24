@@ -16,6 +16,15 @@ describe('parseFeatureChildRows', () => {
       'BCVE-3\tTask',
     ].join('\n'))).toEqual(['BCVE-1', 'BCVE-3']);
   });
+
+  it('de-duplicates rows before applying the 50-child cap', () => {
+    const duplicateRows = Array.from({ length: 50 }, () => 'BCVE-1\tStory');
+
+    expect(parseFeatureChildRows([
+      ...duplicateRows,
+      'BCVE-2\tTask',
+    ].join('\n'))).toEqual(['BCVE-1', 'BCVE-2']);
+  });
 });
 
 describe('mergeFeatureChildKeys', () => {
