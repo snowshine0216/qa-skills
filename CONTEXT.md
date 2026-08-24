@@ -297,6 +297,10 @@ _Avoid_: Chapter as the universal track, lane (lane is a worker assignment, not 
 A qa-browser-test worker slot with its own Playwright browser session. Tracks may be pinned to lanes to reuse state, but lanes are not themselves dependency groups.
 _Avoid_: Shared run browser session, track.
 
+**Silent-child stall**:
+A qa-browser-test bound wait on a dispatched unit whose current-generation result file has not gained bytes. Expiry frees the [[Execution lane]] slot; silence is not a product failure.
+_Avoid_: Envelope timeout, [[Dispatch envelope]] (the spawn wrapper), wave-journal lease, unused `--scenario-timeout`.
+
 **Wave journal**:
 The qa-browser-test ledger for parallel execution leases and in-flight scenario assignment. It owns assigned/dispatched/lease state; `task.json` owns only committed terminal scenario state after serial commit.
 _Avoid_: Parallel writes to task.json, scenario meta as lease source.

@@ -8,7 +8,7 @@ Skill code in `qa-browser-test` and `strategy-test` implements the recurring har
 
 ## Notes
 
-- Domain: `qa-browser-test`, `strategy-test`, [[Run-level usage]], [[Grok inherit]], [[Product defect]], [[Lifetime allowlist]], [[Execution lane]], [[Dispatch envelope]]. Use `CONTEXT.md`. Nested strategy-test `cost_report.json` stage rows stay v1 timing-only. Do not call “serial prefix” a feature.
+- Domain: `qa-browser-test`, `strategy-test`, [[Run-level usage]], [[Grok inherit]], [[Product defect]], [[Lifetime allowlist]], [[Execution lane]], [[Dispatch envelope]], [[Silent-child stall]]. Use `CONTEXT.md`. Nested strategy-test `cost_report.json` stage rows stay v1 timing-only. Do not call “serial prefix” a feature.
 - Consult every session: `CONTEXT.md`, `skills/qa-browser-test/SKILL.md`, `skills/strategy-test/SKILL.md`, `docs/adr/0029-dispatch-envelope-and-grok-inherit.md`, `docs/superpowers/specs/2026-04-23-strategy-test-cost-recording-design.md`, this map, and the four source files:
   - `output/qa-browser-test/BCED-5250/runs/20260818T133655Z-48b05b8f/improvement_suggestions.md`
   - `output/qa-browser-test/BCIN-9016/runs/20260819T054010Z-011416a8/improvement_suggestions.md`
@@ -28,6 +28,7 @@ Skill code in `qa-browser-test` and `strategy-test` implements the recurring har
 - [Which C3 titles are lifetime noise across the four harvest runs?](issues/03-which-c3-titles-are-lifetime-noise.md) — 802/1173 surviving rows; twelve `applyAllowlist` rules; keep googlesheets/Share/socket.io/save/Mosaic/tryFocus. Findings: `research/qbt-c3-lifetime-titles`.
 - [What Run-level usage contract replaces opus estimates?](issues/04-what-run-level-usage-contract-replaces-opus-estimates.md) — `estimated_chars_div_4`; model from parent-attested receipt; attempt-prompt fallback; USD unmeasurable without a rate row; one estimator (drop `estimated_backfill`); suggester reads `run_usage.json` + Cost Summary; no nested stage tokens.
 - [Which lifetime signatures ship in the C3 allowlist?](issues/06-which-lifetime-signatures-ship-in-the-c3-allowlist.md) — twelve-rule qa-browser-test [[Lifetime allowlist]]; leftover-`ab` `preDefined` allowlisted; googlesheets/Share/save stay visible; Stage 8 plus writer contract; T1 stays separate.
+- [When is scenario_end committed, and what envelope timeout unblocks a silent child?](issues/07-when-is-scenario-end-committed.md) — commit on valid `output_path` (not child return); [[Silent-child stall]] 45 min on that file only then redispatch / `RETRY_EXHAUSTED`; slot-fill; Stage 5 overlap on `o1`..`oN` as default user; I-Server stays fog.
 
 ## Not yet specified
 
