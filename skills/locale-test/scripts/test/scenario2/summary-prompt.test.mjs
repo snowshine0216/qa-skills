@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildScenario2SummaryPrompt } from '../lib/build-scenario2-summary-prompt.mjs'
+import { buildScenario2SummaryPrompt } from '../../lib/scenario2/summary-prompt.mjs'
 
 describe('buildScenario2SummaryPrompt', () => {
   it('lists reports and both Scenario 2 objects', () => {

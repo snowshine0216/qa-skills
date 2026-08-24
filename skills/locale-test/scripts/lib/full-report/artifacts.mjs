@@ -1,10 +1,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-
-const scenarioContracts = Object.freeze({
-  scenario1: { label: 'Scenario 1', checks: 14 },
-  scenario2: { label: 'Scenario 2', checks: 34 },
-})
+import {
+  LOCALE_VALIDATION_SCENARIOS,
+  normalizeLocaleValidationArtifact,
+} from '../contracts/locale-validation.mjs'
 
 function assertRunDirectory(path, label) {
   if (!existsSync(path) || !statSync(path).isDirectory()) {
@@ -22,17 +21,17 @@ function assertArtifact(path, description) {
   if (!existsSync(path) || !statSync(path).isFile()) throw new Error(`Missing ${description}: ${path}`)
 }
 
-function readValidation(path, locale, contract) {
+function readValidation(path, locale, scenario, contract) {
   const validation = JSON.parse(readFileSync(path, 'utf8'))
-  const count = Array.isArray(validation.checks) ? validation.checks.length : 0
-  if (count !== contract.checks) {
-    throw new Error(`${contract.label} validation for ${locale} must contain exactly ${contract.checks} checks; found ${count}`)
-  }
-  return validation
+  return normalizeLocaleValidationArtifact({
+    validation,
+    scenario,
+    description: `${contract.label} validation for ${locale}`,
+  })
 }
 
 function scenarioArtifacts(runDir, locale, scenario) {
-  const contract = scenarioContracts[scenario]
+  const contract = LOCALE_VALIDATION_SCENARIOS[scenario]
   const reportPath = join(runDir, locale, 'report.md')
   const validationPath = join(runDir, locale, 'validation.json')
   assertArtifact(reportPath, `${contract.label} report for ${locale}`)
@@ -40,7 +39,7 @@ function scenarioArtifacts(runDir, locale, scenario) {
   return {
     reportPath,
     validationPath,
-    validation: readValidation(validationPath, locale, contract),
+    validation: readValidation(validationPath, locale, scenario, contract),
   }
 }
 

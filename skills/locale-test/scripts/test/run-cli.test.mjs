@@ -69,11 +69,13 @@ describe('run Scenario 1 CLI', () => {
     expect(manifest.sequential).toBe(true)
     expect(manifest.requests).toHaveLength(2)
     expect(manifest.requests[0].dispatch.args.label).toBe('locale-test-en-US')
-    expect(manifest.requests[0].dispatch.args.agentName).toBe('locale-playwright-runner')
+    expect(manifest.requests[0].dispatch.agentName).toBe('locale-playwright-runner')
+    expect(manifest.requests[0].dispatch.args).not.toHaveProperty('agentName')
     expect(manifest.requests[0].dispatch.args.task).toContain('Session name: locale-s1-en-us')
     expect(manifest.requests[0].dispatch.args.task).toContain(`Playwright config: ${playwrightConfig}`)
     expect(manifest.requests[0].dispatch.args.task).not.toContain('zh-CN')
-    expect(manifest.requests[1].dispatch.args.agentName).toBe('locale-summary-generator')
+    expect(manifest.requests[1].dispatch.agentName).toBe('locale-summary-generator')
+    expect(manifest.requests[1].dispatch.args).not.toHaveProperty('agentName')
   })
 
   it('builds all configured locale requests plus one summary by default', () => {

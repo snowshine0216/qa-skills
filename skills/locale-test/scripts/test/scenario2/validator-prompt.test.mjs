@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildScenario2ValidatorPrompt,
   extractDatePattern,
-} from '../lib/build-scenario2-validator-prompt.mjs'
+} from '../../lib/scenario2/validator-prompt.mjs'
+import { SCENARIO2_VALIDATION_CHECK_NAMES } from '../../lib/contracts/locale-validation.mjs'
 
 const locale = {
   locale: 'zh-CN',
@@ -168,7 +169,7 @@ describe('buildScenario2ValidatorPrompt', () => {
       .split('## Required checks\n')[1]
       .split('\n\nJudge')[0]
       .split('\n')
-    expect(requiredChecks).toHaveLength(34)
+    expect(requiredChecks).toEqual(SCENARIO2_VALIDATION_CHECK_NAMES.map(name => `- ${name}`))
     expect(requiredChecks).toContain('- Dashboard bookmark datetime format')
     expect(prompt).not.toContain('- Dashboard grid 2 number format')
     expect(requiredChecks).not.toContain('- Report Filter panel datetime format')
@@ -180,5 +181,8 @@ describe('buildScenario2ValidatorPrompt', () => {
     expect(prompt).toContain('"passed"')
     expect(prompt).toContain('"checks"')
     expect(prompt).toContain('"findings"')
+    expect(prompt).toContain('Each detail must be a non-empty string')
+    expect(prompt).toContain('findings must be an array containing only strings')
+    expect(prompt).toContain('overall passed must be true if and only if every check passed')
   })
 })

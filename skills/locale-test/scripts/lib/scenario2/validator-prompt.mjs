@@ -1,39 +1,4 @@
-const checkNames = [
-  'Library home UI language',
-  'Dashboard authoring UI language',
-  'Dashboard Day filter date format',
-  'Dashboard date picker UI language',
-  'Dashboard date picker value format',
-  'Dashboard Cost number format',
-  'Dashboard grid 1 datetime format',
-  'Dashboard grid 1 number format',
-  'Dashboard grid 2 datetime format',
-  'Report view UI language',
-  'Report grid datetime format',
-  'Report grid number format',
-  'Report editor UI language',
-  'Report Filter panel UI language',
-  'Report Filter panel metric number format',
-  'Report Format panel UI language',
-  'Report Theme panel UI language',
-  'Report prompt UI language',
-  'Report prompt date format',
-  'Report prompt default number value',
-  'Report result grid datetime format',
-  'Report result grid number format',
-  'Library Favorite blade UI language',
-  'Library Recent blade UI language',
-  'Library Snapshots blade UI language',
-  'Library Bookmarks blade UI language',
-  'Library Insights blade UI language',
-  'Library Subscriptions blade UI language',
-  'Library Cards blade UI language',
-  'Library Browse Folders blade UI language',
-  'Dashboard bookmark toolbar UI language',
-  'Dashboard bookmark datetime format',
-  'Dashboard Share toolbar UI language',
-  'Returned to Library home',
-]
+import { SCENARIO2_VALIDATION_CHECK_NAMES } from '../contracts/locale-validation.mjs'
 
 /** Pure: remove the time portion at the first standalone hour token. */
 export function extractDatePattern(datetimePattern) {
@@ -49,7 +14,7 @@ export function extractDatePattern(datetimePattern) {
  * @returns {string}
  */
 export function buildScenario2ValidatorPrompt({ locale, expected, extracted, snapshotPaths }) {
-  const checks = checkNames.map(name => `- ${name}`).join('\n')
+  const checks = SCENARIO2_VALIDATION_CHECK_NAMES.map(name => `- ${name}`).join('\n')
   const datePattern = extractDatePattern(locale.datetimeFormat1)
   const gridDateRules = [
     'Dashboard grid 1 datetime format',
@@ -106,5 +71,5 @@ Return ONLY JSON:
   ],
   "findings": []
 }
-Include exactly one checks entry for every required check name, in the listed order.`
+Include exactly one checks entry for every required check name, in the listed order. Each detail must be a non-empty string. findings must be an array containing only strings, and overall passed must be true if and only if every check passed.`
 }

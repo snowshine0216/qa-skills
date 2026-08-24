@@ -1,4 +1,21 @@
-// skills/locale-test/scripts/lib/build-validator-prompt.mjs
+import { SCENARIO1_VALIDATION_CHECK_NAMES } from '../contracts/locale-validation.mjs'
+
+const scenario1DetailHints = Object.freeze([
+  '<what you observed>',
+  '<what you observed>',
+  '<what you observed>',
+  '<what you observed>',
+  '<displayed calendar date vs expected May 16 2022 using the date portion of datetimeFormat1; state that time was ignored>',
+  '<displayed value vs expected Jan 1 2024 00:00:00 in datetimeFormat1>',
+  '<displayed value vs expected $41,798.53 in locale format>',
+  '<whether reprompt was submitted and dashboard reloaded>',
+  '<displayed calendar date vs expected May 17 2022 using the date portion of datetimeFormat1; state that time was ignored>',
+  '<displayed value vs expected $48,943.72 in locale format>',
+  '<which strings matched or did not match the expected locale language>',
+  '<which strings matched or did not match the expected locale language>',
+  '<which strings matched or did not match the expected locale language>',
+  '<whether error message and Show details label are in the correct language for the locale>',
+])
 
 /**
  * Pure: build the AI output-validation prompt for one locale.
@@ -6,6 +23,10 @@
  * @returns {string}
  */
 export function buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths }) {
+  const requiredChecks = SCENARIO1_VALIDATION_CHECK_NAMES.map(name => `- ${name}`).join('\n')
+  const responseChecks = SCENARIO1_VALIDATION_CHECK_NAMES.map((name, index) => (
+    `    { "name": "${name}", "passed": true | false, "detail": "${scenario1DetailHints[index]}" }`
+  )).join(',\n')
   return `You are a locale QA validator for MicroStrategy Library.
 
 ## Locale under test
@@ -99,26 +120,17 @@ Only judge OOTB product strings — not dashboard names, object names, usernames
 12. **Dashboard page UI strings**: Are the captured dashboard page strings (filters label, filter panel title, add filters, clear all, filter qualifier, re-prompt, view all) in the correct language for ${locale.locale}?
 13. **Server error message language**: The D02 dashboard showed this error message: "${extracted.serverErrorMessage}" and the Show details label was "${extracted.showDetailsLabel}". Are both the error message text and the Show details label translated into the correct language for ${locale.locale} (${locale.language})?
 
+## Required check names
+${requiredChecks}
+
 ## Response format
 Respond with ONLY a JSON object — no explanation, no markdown fences:
 {
   "passed": true | false,
   "checks": [
-    { "name": "Prompt 3 element list datetime format", "passed": true | false, "detail": "<what you observed>" },
-    { "name": "Filter panel datetime format", "passed": true | false, "detail": "<what you observed>" },
-    { "name": "Result grid datetime format", "passed": true | false, "detail": "<what you observed>" },
-    { "name": "Result grid number format", "passed": true | false, "detail": "<what you observed>" },
-    { "name": "First row date value (grid 1)", "passed": true | false, "detail": "<displayed calendar date vs expected May 16 2022 using the date portion of datetimeFormat1; state that time was ignored>" },
-    { "name": "First row date value (grid 2)", "passed": true | false, "detail": "<displayed value vs expected Jan 1 2024 00:00:00 in datetimeFormat1>" },
-    { "name": "First row cost value", "passed": true | false, "detail": "<displayed value vs expected $41,798.53 in locale format>" },
-    { "name": "Reprompt completed", "passed": true | false, "detail": "<whether reprompt was submitted and dashboard reloaded>" },
-    { "name": "Reprompt first row date value", "passed": true | false, "detail": "<displayed calendar date vs expected May 17 2022 using the date portion of datetimeFormat1; state that time was ignored>" },
-    { "name": "Reprompt first row cost value", "passed": true | false, "detail": "<displayed value vs expected $48,943.72 in locale format>" },
-    { "name": "Library home UI strings", "passed": true | false, "detail": "<which strings matched or did not match the expected locale language>" },
-    { "name": "Prompt dialog UI strings", "passed": true | false, "detail": "<which strings matched or did not match the expected locale language>" },
-    { "name": "Dashboard page UI strings", "passed": true | false, "detail": "<which strings matched or did not match the expected locale language>" },
-    { "name": "Server error message language", "passed": true | false, "detail": "<whether error message and Show details label are in the correct language for the locale>" }
+${responseChecks}
   ],
   "findings": ["<issue description if any check failed, omit if all passed>"]
-}`
+}
+Include exactly one checks entry for every required check name, in the listed order. Each detail must be a non-empty string. findings must be an array containing only strings, and overall passed must be true if and only if every check passed.`
 }

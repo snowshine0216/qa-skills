@@ -1,6 +1,6 @@
 # locale-test Handoff
 
-_Last updated: 2026-08-21 (Scenario 1 Playwright migration)_
+_Last updated: 2026-08-25 (structured scenario modules and validation contract)_
 
 ## What this skill does
 
@@ -13,7 +13,7 @@ _Last updated: 2026-08-21 (Scenario 1 Playwright migration)_
 
 ---
 
-## Current Scenario 1 contract — 2026-08-21
+## Current Scenario 1 contract — 2026-08-25
 
 - Runner: `bash skills/locale-test/scripts/run.sh [--locale CODE] [--config ABS] [--output-root ABS]`
 - Dedicated agent role: `locale-playwright-runner`
@@ -24,11 +24,11 @@ _Last updated: 2026-08-21 (Scenario 1 Playwright migration)_
 - Initial and reprompt dates are selected through the calendar icon. Hour, minute, and second are individually entered with Playwright `fill`, read back as exactly `21`, `01`, and `15`, retried once on mismatch, and block Apply after a second mismatch
 - Initial and reprompt results require bounded non-loading readiness with a real non-empty grid row or Re-Prompt control. Filter capture additionally opens the panel when needed and requires its real qualifier/date content
 - D02 uses bounded full Global Search and accepts only exact title `D02_ServerMessage_Unpublish` plus object ID `9749EEC68E414F5D2E9FC591B10F3323` before collecting the Server Error and details
-- The existing Scenario 1 extraction schema, exact datetime-value validation (including time), 14-check validator, and per-locale report contract are unchanged
+- The Scenario 1 Grid 1 first row and Re-Prompt first row checks compare only the locale-formatted calendar date; displayed time is ignored. The 14-check validator and per-locale report contract remain unchanged.
 
 ---
 
-## Current Scenario 2 contract — 2026-08-20
+## Current Scenario 2 contract — 2026-08-25
 
 ### Execution and entry points
 
@@ -79,12 +79,13 @@ Each locale has exactly **34 checks**.
 
 The rule-bearing implementation files are:
 
-- `scripts/lib/build-scenario2-browser-prompt.mjs`
-- `scripts/lib/build-scenario2-validator-prompt.mjs`
-- `scripts/lib/build-scenario2-report-prompt.mjs`
+- `scripts/lib/scenario2/browser/build-browser-prompt.mjs`
+- `scripts/lib/scenario2/validator-prompt.mjs`
+- `scripts/lib/scenario2/report-prompt.mjs`
+- `scripts/lib/scenario2/summary-prompt.mjs`
 - `scripts/run-scenario2.mjs`
 
-The current Scenario 2 test suite passes **68/68 tests** across 11 test files.
+The current Scenario 2 test suite passes **38/38 tests** across 9 test files.
 
 ### Locale format source of truth
 

@@ -4,17 +4,21 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import {
+  SCENARIO1_VALIDATION_CHECK_NAMES,
+  SCENARIO2_VALIDATION_CHECK_NAMES,
+} from '../../lib/contracts/locale-validation.mjs'
 
 const runner = new URL('../../run-full-summary.mjs', import.meta.url).pathname
 
-function writeLocale(runDir, locale, count) {
+function writeLocale(runDir, locale, checkNames) {
   const localeDir = join(runDir, locale)
   mkdirSync(localeDir, { recursive: true })
   writeFileSync(join(localeDir, 'report.md'), `# ${locale}\n`)
   writeFileSync(join(localeDir, 'validation.json'), JSON.stringify({
     passed: true,
-    checks: Array.from({ length: count }, (_, index) => ({
-      name: `check ${index + 1}`,
+    checks: checkNames.map((name, index) => ({
+      name,
       passed: true,
       detail: `reason ${index + 1}`,
     })),
@@ -28,8 +32,8 @@ describe('run-full-summary CLI', () => {
     const scenario1Run = join(root, 'scenario1')
     const scenario2Run = join(root, 'scenario2')
     const outputDir = join(root, 'full')
-    writeLocale(scenario1Run, 'en-US', 14)
-    writeLocale(scenario2Run, 'en-US', 34)
+    writeLocale(scenario1Run, 'en-US', SCENARIO1_VALIDATION_CHECK_NAMES)
+    writeLocale(scenario2Run, 'en-US', SCENARIO2_VALIDATION_CHECK_NAMES)
 
     const result = spawnSync(process.execPath, [
       runner,
