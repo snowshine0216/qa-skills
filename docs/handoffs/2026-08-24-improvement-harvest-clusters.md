@@ -22,6 +22,7 @@ Source harvests (primary checkout `output/`, not a managed clone):
 ## Branch + PR
 
 - Tracker-artifact branch: `wayfinder/improvement-harvest-clusters` from `main` @ `e301271be`. Maps, `CONTEXT.md`, and this handoff. Do not implement product code on it.
+- Tracker worktree (use this, not the primary checkout): `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-24-improvement-harvest-clusters`. Primary checkout is on `main`.
 - Intended implementation branches (not created yet): `wayfinder/qbt-improvement-clusters` and `wayfinder/qpo-improvement-clusters`, both from `main` (or from this tracker branch once merged).
 - PR: none yet.
 - Do not implement on `main`, `wayfinder/qpo-v5-product-replace`, or `wayfinder/qpo-v5-frozen-replay`.
@@ -37,10 +38,11 @@ Source harvests (primary checkout `output/`, not a managed clone):
 ## Done (with evidence)
 
 - [x] Destination locked (operator form, 2026-08-24) — two maps; decisions then ship; recurring significant clusters only; skill code only; keep v1 nested `cost_report` stage rows; dispatch gate; C3 allowlist in qa-browser-test; commit + Stage 5 overlap (not a 5-wide-from-01 rewrite); trim prompts without `cache_read`; run-scoped skip plus real `knowledge_save`; QPO ask-once at Phase 0 with no inference; lint v5 draft and keep bans; honor `needsFuse`; honest simplified cost rows; implement from `main` on the two `wayfinder/*-improvement-clusters` branches.
-- [x] Maps + tickets written under `.scratch/qbt-improvement-clusters/` and `.scratch/qpo-improvement-clusters/` (files on disk in the primary checkout).
-- [x] Glossary: **Run-level usage** and **Dispatch gate** in `CONTEXT.md`. **Run-level usage** sharpened after ticket 04: Grok inherit counts are estimated; USD omitted when the dispatched model has no rate.
+- [x] Maps + tickets written under `.scratch/qbt-improvement-clusters/` and `.scratch/qpo-improvement-clusters/` (on the tracker branch / worktree, not `main`).
+- [x] Glossary: **Run-level usage**, **Dispatch gate**, and **Lifetime allowlist** in `CONTEXT.md`. **Run-level usage** sharpened after ticket 04: Grok inherit counts are estimated; USD omitted when the dispatched model has no rate.
 - [x] [What matrix status does the dispatch gate assign?](../../.scratch/qbt-improvement-clusters/issues/05-what-matrix-status-does-the-dispatch-gate-assign.md) — `Status: resolved`. Charter / forbade-create → `out_of_scope` (`CHARTER_EXCLUDED` / `FIXTURE_CREATE_FORBIDDEN`). Missing slot → `unsupported` (`MISSING_ENV_SLOT`, v3 `unavailable`). Orchestrator writes `result.json` + `meta.json`. Fail closed only on a closed-list operator/CLI token. Stage 5 never stamps `created` with a null id. Not an [[Unsupported execution unit]].
 - [x] [What Run-level usage contract replaces opus estimates?](../../.scratch/qbt-improvement-clusters/issues/04-what-run-level-usage-contract-replaces-opus-estimates.md) — `Status: resolved`. `estimated_chars_div_4`; model from parent-attested receipt; attempt-prompt fallback; never clobber a good sidecar; USD `unmeasurable` without a rate row; one estimator (drop `estimated_backfill`); lookup miss leaves sidecar absent (`missing_keys`); dispatch-gate units excluded from expected keys and backfill; suggester reads `run_usage.json` + Cost Summary; drop mandatory nested `not_reported` flag and suggester `## Usage`. No product code.
+- [x] [Which lifetime signatures ship in the C3 allowlist?](../../.scratch/qbt-improvement-clusters/issues/06-which-lifetime-signatures-ship-in-the-c3-allowlist.md) — `Status: resolved`. Twelve-rule qa-browser-test [[Lifetime allowlist]]; leftover-`ab` `preDefined` allowlisted; googlesheets / Share / `instances/save` stay visible; identityToken 401 collateral accepted; Stage 8 plus writer contract (named `result.json` fields; no `defect_candidates[]`; triage counts only); T1 stays separate; no `/api/objects/`; no status/method matcher; no product code. Operator confirmed rounds 1–2.
 - [x] Four research tickets resolved; findings copied into `.scratch/*/research/` from isolated worktrees (do not depend on those worktrees surviving):
   - [Why did harvest runs go 1-wide then 5-wide?](../../.scratch/qbt-improvement-clusters/issues/01-why-harvest-runs-went-1-wide-then-5-wide.md) — no warmup prefix; BCED/BCIN-9016 flipped `QA_BROWSER_LANES` mid-run; BCVE/BCIN-9122 were 5-wide from unit 01. Branch `research/qbt-lane-width-harvest` (`0bc1dadc`) in worktree `subagent-01a031a0-a194-7562-a63b-d3c1d5d14d11`.
   - [What token fields can Grok inherit report into Run-level usage?](../../.scratch/qbt-improvement-clusters/issues/02-what-token-fields-can-grok-inherit-report.md) — no child meter; stamp model from the receipt; `prompt_not_found` is a late re-commit after batch-file overwrite. Branch `research/qbt-grok-usage-fields` (`4e522105`).
@@ -50,12 +52,12 @@ Source harvests (primary checkout `output/`, not a managed clone):
 
 ## Remaining (ordered)
 
-Wayfinder: one grilling/task ticket per session; research already done. Claim (`Status: claimed`) before any work. Parent stays orchestrator; implementers write code only after that map’s spec tickets close.
+Wayfinder: one grilling/task ticket per session; research already done. Claim (`Status: claimed`) before any work. Parent stays orchestrator; implementers write code only after that map’s spec tickets close. Work in the tracker worktree, not the primary checkout.
 
-1. **Next session (QBT first frontier):** claim and grill [Which lifetime signatures ship in the C3 allowlist?](../../.scratch/qbt-improvement-clusters/issues/06-which-lifetime-signatures-ship-in-the-c3-allowlist.md) (`Status: open`, unblocked by research 03). Proposed twelve rules are in the findings file; leftover-`ab` C3 title is lifetime (allowlist); recovery-as-topic stays fog.
-2. QBT still open, unblocked: [When is scenario_end committed, and what envelope timeout unblocks a silent child?](../../.scratch/qbt-improvement-clusters/issues/07-when-is-scenario-end-committed.md), [What stays in the executor preamble vs the per-unit stub?](../../.scratch/qbt-improvement-clusters/issues/08-what-stays-in-the-executor-preamble.md), [What is the run-scoped skip stamp, and what makes knowledge_save a real stage?](../../.scratch/qbt-improvement-clusters/issues/09-what-is-the-run-scoped-skip-and-knowledge-save-contract.md). Parallel sessions may claim these while 06 runs.
+1. **Next session (QBT first frontier):** claim and grill [When is scenario_end committed, and what envelope timeout unblocks a silent child?](../../.scratch/qbt-improvement-clusters/issues/07-when-is-scenario-end-committed.md) (`Status: open`, unblocked).
+2. QBT still open, unblocked: [What stays in the executor preamble vs the per-unit stub?](../../.scratch/qbt-improvement-clusters/issues/08-what-stays-in-the-executor-preamble.md), [What is the run-scoped skip stamp, and what makes knowledge_save a real stage?](../../.scratch/qbt-improvement-clusters/issues/09-what-is-the-run-scoped-skip-and-knowledge-save-contract.md). Parallel sessions may claim these while 07 runs.
 3. **QPO first frontier:** [What does an honest simplified cost_report contain?](../../.scratch/qpo-improvement-clusters/issues/02-what-does-an-honest-simplified-cost-report-contain.md) — unblocked by research 01. Then open: [Does undeclared feature-type halt before run-dir mint?](../../.scratch/qpo-improvement-clusters/issues/03-does-undeclared-feature-type-halt-before-run-dir-mint.md), [Does missing jszip refuse to mint?](../../.scratch/qpo-improvement-clusters/issues/04-does-missing-jszip-refuse-to-mint.md), [Does executable-steps failure at v5 draft halt or repair?](../../.scratch/qpo-improvement-clusters/issues/05-does-v5-draft-lint-halt-or-repair.md), [On needsFuse, fuse-dispatch or skip with the existing path?](../../.scratch/qpo-improvement-clusters/issues/06-on-needs-fuse-fuse-dispatch-or-skip.md).
-4. After each map’s spec tickets close: implementation on `wayfinder/qbt-improvement-clusters` / `wayfinder/qpo-improvement-clusters` via `implementer` children. TDD. Do not start that from dirty `main`.
+4. After each map’s spec tickets close: implementation on `wayfinder/qbt-improvement-clusters` / `wayfinder/qpo-improvement-clusters` via `implementer` children. TDD. Do not start that from dirty `main`. [[Lifetime allowlist]] ships then: Stage 8 passes the twelve-rule baseline; writer contract names `result.json` fields; T1 stays separate.
 
 ## Deviations
 
@@ -63,6 +65,7 @@ Wayfinder: one grilling/task ticket per session; research already done. Claim (`
 - Harvest “serial prefix then 5-wide” is not a scheduler feature. Research 01: process-env `QA_BROWSER_LANES` flips (two runs) or 5-wide from unit 01 plus inter-wave idle (two runs). Map already left “force 5-wide from 01” out of scope.
 - Harvest `prompt_not_found` on first-of-wave is a **late re-commit** after `spawn_manifest_exec_batch.json` overwrite, not a first-commit miss (research 02, BCIN-9016 scenario-10/15/20).
 - Nested strategy-test `cost_report.json` zeros are the 2026-04-23 v1 contract, not a failed merge. Do not reopen per-stage tokens on those rows.
+- Harvest 5250 asked to drop [[Lifetime allowlist]] matches before `defect_candidates[]` serialization. Ticket 06 locked Stage 8 plus writer contract instead; pre-serialization stays fog.
 
 ## Awaiting human confirmation
 
@@ -71,6 +74,7 @@ Wayfinder: one grilling/task ticket per session; research already done. Claim (`
 ## Gotchas & landmines
 
 - Refer to maps and tickets **by title**, not `#05`. Wayfinder index is the map; the answer lives only on the ticket.
+- Work in `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-24-improvement-harvest-clusters`. The primary checkout is on `main` and does not have these tracker files.
 - **Run-level usage** = run-root `run_usage.json`. Nested `strategy-test/<KEY>/cost_report.json` stage rows stay timing-only in v1. `_Avoid_` copying `run_usage` onto every stage row. Contract: [What Run-level usage contract replaces opus estimates?](../../.scratch/qbt-improvement-clusters/issues/04-what-run-level-usage-contract-replaces-opus-estimates.md).
 - **Dispatch gate** writes a synthetic result. Missing `result.json` still becomes `blocked` (SKILL.md). Kind 3 `unsupported` is not an **Unsupported execution unit** (those are non-browser Surface-coordinate rows).
 - v3 `failure_kind` is a propagation directive. Missing-slot uses `unavailable` (propagates nothing). Do not use `fixture` (fans out) or `environment` (pauses the run).
@@ -79,8 +83,8 @@ Wayfinder: one grilling/task ticket per session; research already done. Claim (`
 - `phase_v5_analyze` and `evidence_analysis` (and draft / `plan_generation`) double-open the same wall interval. One LLM call, two cost rows today.
 - ADR 0025: ask-once, **no inference** of `feature_type` from Jira. Complete parity-map shard still auto-applies. BCED-5250 / BCIN-9016 / BCVE-8232 have no committed shards. Moving the halt to Phase 0 is in-scope; inferring type is out of scope.
 - Executable-steps bans stay (no `SaveToFullJSON` allowlist in action steps).
-- C3: `applyAllowlist` cannot match HTTP status. Do not use `{ urlPattern: '/api/objects/' }` (swallows persist-fail `type=3`). Fingerprints keep full URLs — ship host/path/message rules, not a fingerprint catalog. Stage 8 still passes `allowlist = []`.
-- Leftover project `ab` as a C3 title is lifetime noise (research 03). Recovery as a strategy-test topic vs allowlist-only is still fog on the QBT map. Do not provision `tec-l-1183620`.
+- [[Lifetime allowlist]]: `applyAllowlist` cannot match HTTP status. Do not use `{ urlPattern: '/api/objects/' }` (swallows persist-fail `type=3`). Fingerprints keep full URLs — ship host/path/message rules, not a fingerprint catalog. Stage 8 still passes `allowlist = []` until implementation. T1 `{ urlPattern: '/telemetry/' }` stays separate. Do not write suppressed signal bodies into `defect_candidates_triage.json`. Writer Inputs must name `result.json` fields so `defect_candidates[]` is not authoritative. Contract: [Which lifetime signatures ship in the C3 allowlist?](../../.scratch/qbt-improvement-clusters/issues/06-which-lifetime-signatures-ship-in-the-c3-allowlist.md).
+- Leftover project `ab` as a C3 title is on the [[Lifetime allowlist]]. Recovery as a strategy-test topic stays fog. Do not provision `tec-l-1183620`.
 - Isolation research worktrees under `~/.grok/worktrees/repository-qa-skills/subagent-*` are disposable. Findings were copied into `.scratch/*/research/`.
 - Do not add `.codex/config.toml` or `output.tar.gz` (unrelated untracked on `main`).
 - Parallel sessions may claim different unblocked tickets. Claim first.
@@ -88,10 +92,11 @@ Wayfinder: one grilling/task ticket per session; research already done. Claim (`
 ## Next command to run
 
 ```
-# Cold start: read the QBT map, then claim ticket 06 before any work.
+# Cold start: use the tracker worktree, not the primary checkout (that is on main).
+# Read the QBT map, then claim ticket 07 before any work.
 # Do not implement. Do not work on main.
-git -C /Users/xuyin/Documents/Repository/qa-skills status -sb
+cd /Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-24-improvement-harvest-clusters
+git status -sb
 # Then: /wayfinder  (map = .scratch/qbt-improvement-clusters/map.md)
-# Claim .scratch/qbt-improvement-clusters/issues/06-which-lifetime-signatures-ship-in-the-c3-allowlist.md
-# Read first: .scratch/qbt-improvement-clusters/research/03-which-c3-titles-are-lifetime-noise.md
+# Claim .scratch/qbt-improvement-clusters/issues/07-when-is-scenario-end-committed.md
 ```

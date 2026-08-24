@@ -329,6 +329,10 @@ _Avoid_: Probe everything, known gap means stop.
 A non-allowlisted console or network failure observed inside the significant-operation window of a qa-browser-test scenario and tied to the operation under test. Severe correlated signals fail the scenario and also produce a product-defect record; weak or unattributed signals remain report-only candidates.
 _Avoid_: Console noise, report-only error signal (when operation-correlated and severe).
 
+**Lifetime allowlist**:
+The qa-browser-test baseline rule list that drops Library-lifetime [[Correlated error-channel defect]] rows from the [[Product defect]] feed. It is not env-keyed, not a fingerprint catalog, and not a strategy-test topic.
+_Avoid_: env-keyed C3 catalog, fingerprint allowlist, strategy-test allowlist.
+
 **Product defect**:
 A suspected product bug discovered during qa-browser-test execution and preserved as report evidence in the current design. It is distinct from a GitHub issue for qa-skills automation work or improvement suggestions; ticket creation is a separate future workflow.
 _Avoid_: GitHub issue (when referring to product bugs), automation suggestion.
