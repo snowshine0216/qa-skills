@@ -281,6 +281,10 @@ _Avoid_: Pass (unqualified), partial pass, sampled pass.
 The scheduler-facing description of what a qa-browser-test scenario touches and whether it can mutate durable state. It is derived from structured run inputs when available; planner text can propose it only when structure is missing, and unresolved scope runs exclusively.
 _Avoid_: Planner-owned scope, best-effort lane metadata.
 
+**Dispatch gate**:
+The qa-browser-test orchestrator rule that refuses to spawn a scenario executor (and, for do-not-create objects, an object creator) when the unit is charter-excluded, create-forbidden, or missing an Environment Pool slot. It writes a synthetic result with `out_of_scope` or result-status `unsupported`. It is not an [[Unsupported execution unit]], not frozen `--scenario` exclusion, and not `blocked`.
+_Avoid_: Blocked with no result.json, title-regex skip, provisioning the missing slot.
+
 **Parallel-safety canary**:
 A pre-execution proof that the target MicroStrategy build tolerates the specific same-dashboard concurrency shape the scheduler wants to use. Without a passing canary, qa-browser-test degrades same-dashboard mutating scenarios to serial execution while preserving read-only parallelism.
 _Avoid_: Assume page-disjoint edits are safe, dashboard-level conflict forever.
@@ -296,6 +300,10 @@ _Avoid_: Shared run browser session, track.
 **Wave journal**:
 The qa-browser-test ledger for parallel execution leases and in-flight scenario assignment. It owns assigned/dispatched/lease state; `task.json` owns only committed terminal scenario state after serial commit.
 _Avoid_: Parallel writes to task.json, scenario meta as lease source.
+
+**Run-level usage**:
+The qa-browser-test token total at the run-root `run_usage.json`, aggregated from per-unit sidecars after each unit commit and at Stage 8. Nested strategy-test `cost_report.json` stage rows are timing-only in v1 and are not this total.
+_Avoid_: cost_report.json (when meaning QBT token totals), nested strategy-test tokens, copying run_usage onto every stage row.
 
 **Wave request**:
 A scheduler dispatch request selected as part of a parallel wave and pinned to a recorded execution lane. Version 1 carries one scenario. Version 2 normally carries one master execution unit, but may batch compatible secondary parity units that share Surface coordinate/mode, reusable fixture, dependency readiness, and scratch-safety scope; the subagent still reports each manifest-owned check/unit independently. A wave batches lane decisions, while a request defines one safely executable context.
