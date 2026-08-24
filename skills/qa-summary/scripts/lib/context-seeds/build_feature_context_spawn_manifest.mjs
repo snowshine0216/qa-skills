@@ -63,7 +63,7 @@ ${seDesignBlock}
 
 Resolution order:
 1. Use SE_DESIGN_URL override if provided above.
-2. Read the \`SE Design\` custom field from \`jira issue view ${featureKey} --output json\`.
+2. Read the \`SE Design\` custom field from \`jira issue view ${featureKey} --raw\`.
 3. Scan the Jira description/ADF body for Confluence page URLs.
 4. ${cachedDesignInstruction(featureKey, plannerCachedDesignPath)}
 
@@ -101,10 +101,15 @@ Sub-tasks of ${featureKey}:
 ${subTaskList}
 
 Collection steps (cap at 50 sub-tasks):
-1. For each sub-task key, call \`jira issue view <SUB> --output json\` and extract any PR URLs
-   from remote links (\`/rest/api/3/issue/<SUB>/remotelink\`) and comment bodies.
-2. Re-check the parent ${featureKey} remote links and comments.
-3. Deduplicate by URL.
+1. For every child key, inspect Jira comments and remote links first: call
+   \`jira issue view <CHILD> --raw\`, then extract GitHub PR URLs from its comment bodies
+   and remote links (\`/rest/api/3/issue/<CHILD>/remotelink\`).
+2. For every child key, then run \`gh search prs "<ISSUE-KEY>"\`. Keep only canonical PRs
+   whose titles start with \`^ISSUE-KEY[;:]\`; do not accept a body-only, number-only, or
+   non-prefix match. Resolve each accepted PR's state and record it. Exclude PRs whose state is closed and unmerged; retain only open or merged PRs.
+3. Re-check the parent ${featureKey} comments and remote links with
+   \`jira issue view ${featureKey} --raw\` and \`/rest/api/3/issue/${featureKey}/remotelink\`.
+4. Deduplicate canonical PRs by \`owner/repository#number\` before writing the artifact.
 
 Write to: \`${runDir}/context/feature_prs.json\`
 
@@ -115,9 +120,10 @@ Schema — array of objects:
     "url": "<GitHub PR URL>",
     "repository": "<owner/repo>",
     "number": <integer>,
+    "state": "open | merged",
     "linkedIssueKey": "<sub-task or parent key>",
     "sourceKind": "feature_change",
-    "extractionSource": "subtask_remotelinks | subtask_comments | parent_remotelinks | parent_comments",
+    "extractionSource": "subtask_remotelinks | subtask_comments | subtask_github_search | parent_remotelinks | parent_comments",
     "notes": "<optional string>"
   }
 ]
