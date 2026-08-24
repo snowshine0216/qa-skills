@@ -1,3 +1,9 @@
+## [0.17.1.21] - 2026-08-22
+
+### Docs
+
+- **strategy-test Library item-info description a11y.** Home vs Browse Folders Add/Edit description keyboard, focus, and ARIA: Home autofocuses the textarea; folder More options ArrowDown is a no-op and Tab is not a one-key path to Edit description; Save/Cancel have names but no visible focus ring.
+
 ## [0.17.1.20] - 2026-08-20
 
 ### Fixed
