@@ -1,18 +1,14 @@
-// skills/locale-test/scripts/test/build-validator-prompt.test.mjs
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
-import { buildValidatorPrompt } from '../lib/build-validator-prompt.mjs'
-
+import { buildValidatorPrompt } from '../../lib/scenario1/validator-prompt.mjs'
+import { SCENARIO1_VALIDATION_CHECK_NAMES } from '../../lib/contracts/locale-validation.mjs'
 const locale = {
-  locale: 'nl-BE',
-  language: 'Dutch (Belgium)',
-  numberFormat: '1.234.567,89',
-  datetimeFormat1: 'd/MM/yyyy H:mm:ss',
-  datetimeFormat2: 'yyyy-MM-dd H:mm:ss',
+  locale: 'nl-BE', language: 'Dutch (Belgium)', numberFormat: '1.234.567,89',
+  datetimeFormat1: 'd/MM/yyyy H:mm:ss', datetimeFormat2: 'yyyy-MM-dd H:mm:ss',
   filterPanelExpected: '16/05/2021 00:00:00',
 }
 const inputs = {
-  numberValue: '1.234,44',
-  datetimeValue: '15/03/2022 21:01:15',
+  numberValue: '1.234,44', datetimeValue: '15/03/2022 21:01:15',
   datetimeValue2: '2022-05-16 21:01:15',
 }
 const extracted = {
@@ -70,7 +66,18 @@ const snapshotPaths = {
   repromptResult: '/tmp/07-reprompt-result.png',
 }
 
+const checkpointText = (prompt, startHeading, nextHeading) => {
+  const start = prompt.indexOf(startHeading)
+  const end = prompt.indexOf(nextHeading, start)
+  return prompt.slice(start, end)
+}
+
 describe('buildValidatorPrompt', () => {
+  it('keeps the public builder within the 50-line function limit', () => {
+    const source = readFileSync(new URL('../../lib/scenario1/validator-prompt.mjs', import.meta.url), 'utf8')
+    const builder = source.slice(source.indexOf('export function buildValidatorPrompt'))
+    expect(builder.split('\n').length).toBeLessThanOrEqual(50)
+  })
   it('includes locale code and language', () => {
     const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
     expect(p).toContain('nl-BE')
@@ -102,15 +109,12 @@ describe('buildValidatorPrompt', () => {
 
   it('includes captured UI strings from all 3 locations', () => {
     const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
-    // library home
     expect(p).toContain('Bibliotheek')
     expect(p).toContain('Nieuw maken')
     expect(p).toContain('Bekeken')
-    // prompt dialog
     expect(p).toContain('Vraag')
     expect(p).toContain('Toepassen')
     expect(p).toContain('Beschikbaar:')
-    // dashboard page
     expect(p).toContain('Filtergegevens')
     expect(p).toContain('Alle filters wissen')
     expect(p).toContain('Opnieuw vragen')
@@ -123,20 +127,22 @@ describe('buildValidatorPrompt', () => {
     expect(p).toContain('"findings"')
   })
 
-  it('includes all 12 check names', () => {
+  it('lists all 14 canonical check names exactly once and in order', () => {
     const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
-    expect(p).toContain('Prompt 3 element list datetime format')
-    expect(p).toContain('Filter panel datetime format')
-    expect(p).toContain('Result grid datetime format')
-    expect(p).toContain('Result grid number format')
-    expect(p).toContain('First row date value')
-    expect(p).toContain('First row cost value')
-    expect(p).toContain('Reprompt completed')
-    expect(p).toContain('Reprompt first row date value')
-    expect(p).toContain('Reprompt first row cost value')
-    expect(p).toContain('Library home UI strings')
-    expect(p).toContain('Prompt dialog UI strings')
-    expect(p).toContain('Dashboard page UI strings')
+    const requiredChecks = p
+      .split('## Required check names\n')[1]
+      .split('\n\n## Response format')[0]
+      .split('\n')
+
+    expect(requiredChecks).toEqual(SCENARIO1_VALIDATION_CHECK_NAMES.map(name => `- ${name}`))
+  })
+
+  it('states the strict validation artifact contract', () => {
+    const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
+
+    expect(p).toContain('Each detail must be a non-empty string')
+    expect(p).toContain('findings must be an array containing only strings')
+    expect(p).toContain('overall passed must be true if and only if every check passed')
   })
 
   it('includes first row captured values and expected reference values', () => {
@@ -146,6 +152,39 @@ describe('buildValidatorPrompt', () => {
     expect(p).toContain('16/05/2022 21:01:15')   // repromptFirstRowDate
     expect(p).toContain('May 16, 2022')           // expected date reference
     expect(p).toContain('$41,798.53')             // expected cost reference
+  })
+
+  it('compares the grid 1 first row by locale-formatted calendar date only', () => {
+    const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
+    const check = checkpointText(
+      p,
+      '5. **First row date value (grid 1)**',
+      '5b. **First row date value (grid 2)**',
+    )
+
+    expect(check).toContain('Compare only the calendar date')
+    expect(check).toContain('May 16, 2022')
+    expect(check).toContain('Ignore any displayed time component')
+    expect(check).not.toContain('equal May 16 2022 9:01:15 PM')
+    expect(p).toContain(
+      '<displayed calendar date vs expected May 16 2022 using the date portion of datetimeFormat1; state that time was ignored>',
+    )
+  })
+
+  it('compares the reprompt first row by locale-formatted calendar date only', () => {
+    const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
+    const check = checkpointText(
+      p,
+      '8. **Reprompt first row date value**',
+      '9. **Reprompt first row cost value**',
+    )
+
+    expect(check).toContain('Compare only the calendar date')
+    expect(check).toContain('May 17, 2022')
+    expect(check).toContain('Ignore any displayed time component')
+    expect(p).toContain(
+      '<displayed calendar date vs expected May 17 2022 using the date portion of datetimeFormat1; state that time was ignored>',
+    )
   })
 
   it('includes datetime input and reprompt values', () => {

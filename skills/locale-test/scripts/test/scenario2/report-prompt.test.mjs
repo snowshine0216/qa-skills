@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildScenario2ReportPrompt } from '../lib/build-scenario2-report-prompt.mjs'
+import { buildScenario2ReportPrompt } from '../../lib/scenario2/report-prompt.mjs'
 
 describe('buildScenario2ReportPrompt', () => {
   it('defines the same per-locale presentation contract as Scenario 1', () => {
@@ -35,6 +35,9 @@ describe('buildScenario2ReportPrompt', () => {
     expect(prompt).toContain('bookmark/share toolbar')
     expect(prompt).toContain('grid 1 datetime and metric')
     expect(prompt).toContain('grid 2 datetime only')
+    expect(prompt).toContain('Report Authoring panels and Filter metric value')
+    expect(prompt).not.toContain('Report Authoring panels and Filter values')
+    expect(prompt).toContain('exactly 34 checks')
     expect(prompt).toContain('/tmp/en-US/report.md')
   })
 })

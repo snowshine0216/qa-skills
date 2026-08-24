@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildScenario2SummaryPrompt } from '../lib/build-scenario2-summary-prompt.mjs'
+import { buildScenario2SummaryPrompt } from '../../lib/scenario2/summary-prompt.mjs'
 
 describe('buildScenario2SummaryPrompt', () => {
   it('lists reports and both Scenario 2 objects', () => {
@@ -25,6 +25,7 @@ describe('buildScenario2SummaryPrompt', () => {
     expect(prompt).toContain('Report Prompt')
     expect(prompt).toContain('Library Home blades')
     expect(prompt).toContain('Bookmark/Share toolbar')
+    expect(prompt).toContain('exactly 34 checks')
     expect(prompt).toContain('derive')
   })
 })
