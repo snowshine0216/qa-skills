@@ -26,6 +26,7 @@ Skill code in `qa-browser-test` and `strategy-test` implements the recurring har
 - [Why did harvest runs go 1-wide then 5-wide?](issues/01-why-harvest-runs-went-1-wide-then-5-wide.md) — no warmup prefix; BCED/BCIN-9016 flipped `QA_BROWSER_LANES` mid-run; BCVE/BCIN-9122 were 5-wide from unit 01 (inter-wave idle). Findings: `research/qbt-lane-width-harvest`.
 - [What token fields can Grok inherit report into Run-level usage?](issues/02-what-token-fields-can-grok-inherit-report.md) — no child meter; stamp model from the receipt; `prompt_not_found` is a late re-commit after batch-file overwrite. Findings: `research/qbt-grok-usage-fields`.
 - [Which C3 titles are lifetime noise across the four harvest runs?](issues/03-which-c3-titles-are-lifetime-noise.md) — 802/1173 surviving rows; twelve `applyAllowlist` rules; keep googlesheets/Share/socket.io/save/Mosaic/tryFocus. Findings: `research/qbt-c3-lifetime-titles`.
+- [What Run-level usage contract replaces opus estimates?](issues/04-what-run-level-usage-contract-replaces-opus-estimates.md) — `estimated_chars_div_4`; model from parent-attested receipt; attempt-prompt fallback; USD unmeasurable without a rate row; one estimator (drop `estimated_backfill`); suggester reads `run_usage.json` + Cost Summary; no nested stage tokens.
 
 ## Not yet specified
 

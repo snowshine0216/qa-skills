@@ -302,8 +302,8 @@ The qa-browser-test ledger for parallel execution leases and in-flight scenario 
 _Avoid_: Parallel writes to task.json, scenario meta as lease source.
 
 **Run-level usage**:
-The qa-browser-test token total at the run-root `run_usage.json`, aggregated from per-unit sidecars after each unit commit and at Stage 8. Nested strategy-test `cost_report.json` stage rows are timing-only in v1 and are not this total.
-_Avoid_: cost_report.json (when meaning QBT token totals), nested strategy-test tokens, copying run_usage onto every stage row.
+The qa-browser-test token total at the run-root `run_usage.json`, aggregated from per-unit sidecars after each unit commit and at Stage 8. Nested strategy-test `cost_report.json` stage rows are timing-only in v1 and are not this total. Under [[Grok inherit]] the counts are estimated from prompt and response length, not a child session meter; USD is omitted when the dispatched model has no rate.
+_Avoid_: cost_report.json (when meaning QBT token totals), nested strategy-test tokens, copying run_usage onto every stage row, treating Grok estimates as an Opus bill.
 
 **Wave request**:
 A scheduler dispatch request selected as part of a parallel wave and pinned to a recorded execution lane. Version 1 carries one scenario. Version 2 normally carries one master execution unit, but may batch compatible secondary parity units that share Surface coordinate/mode, reusable fixture, dependency readiness, and scratch-safety scope; the subagent still reports each manifest-owned check/unit independently. A wave batches lane decisions, while a request defines one safely executable context.
