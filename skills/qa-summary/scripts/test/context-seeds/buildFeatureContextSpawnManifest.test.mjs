@@ -62,7 +62,11 @@ describe('buildFeatureContextPrompt', () => {
     expect(prompt).toContain('jira issue view <CHILD> --raw');
     expect(prompt).toContain('gh search prs "<ISSUE-KEY>"');
     expect(prompt).toContain('^ISSUE-KEY[;:]');
-    expect(prompt).toContain('Exclude PRs whose state is closed');
+    expect(prompt).toContain("Resolve every candidate URL's state before writing the artifact");
+    expect(prompt).toContain('Exclude every candidate whose resolved state is `CLOSED`');
+    expect(prompt).toContain('Retain only `OPEN` and `MERGED` candidates');
+    expect(prompt).toContain('Use state only for filtering; do not write it to `feature_prs.json`');
+    expect(prompt).not.toContain('"state":');
     expect(prompt).toContain('Deduplicate canonical PRs by `owner/repository#number`');
   });
 });

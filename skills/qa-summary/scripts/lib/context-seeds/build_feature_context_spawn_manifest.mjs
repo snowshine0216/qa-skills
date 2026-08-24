@@ -106,10 +106,12 @@ Collection steps (cap at 50 sub-tasks):
    and remote links (\`/rest/api/3/issue/<CHILD>/remotelink\`).
 2. For every child key, then run \`gh search prs "<ISSUE-KEY>"\`. Keep only canonical PRs
    whose titles start with \`^ISSUE-KEY[;:]\`; do not accept a body-only, number-only, or
-   non-prefix match. Resolve each accepted PR's state and record it. Exclude PRs whose state is closed and unmerged; retain only open or merged PRs.
+   non-prefix match.
 3. Re-check the parent ${featureKey} comments and remote links with
    \`jira issue view ${featureKey} --raw\` and \`/rest/api/3/issue/${featureKey}/remotelink\`.
-4. Deduplicate canonical PRs by \`owner/repository#number\` before writing the artifact.
+4. Resolve every candidate URL's state before writing the artifact, regardless of whether it came from Jira comments, Jira remote links, or \`gh search prs\`.
+   Exclude every candidate whose resolved state is \`CLOSED\`. Retain only \`OPEN\` and \`MERGED\` candidates. Use state only for filtering; do not write it to \`feature_prs.json\`.
+5. Deduplicate canonical PRs by \`owner/repository#number\` before writing the artifact.
 
 Write to: \`${runDir}/context/feature_prs.json\`
 
@@ -120,7 +122,6 @@ Schema — array of objects:
     "url": "<GitHub PR URL>",
     "repository": "<owner/repo>",
     "number": <integer>,
-    "state": "open | merged",
     "linkedIssueKey": "<sub-task or parent key>",
     "sourceKind": "feature_change",
     "extractionSource": "subtask_remotelinks | subtask_comments | subtask_github_search | parent_remotelinks | parent_comments",
