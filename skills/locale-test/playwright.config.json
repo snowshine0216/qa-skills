@@ -9,8 +9,8 @@
   "contextOptions": {
     "ignoreHTTPSErrors": true,
     "viewport": {
-      "width": 1680,
-      "height": 1050
+      "width": 1920,
+      "height": 1080
     }
   }
 }

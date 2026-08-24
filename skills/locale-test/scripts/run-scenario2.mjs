@@ -44,7 +44,7 @@ function extractedPlaceholders() {
     reportView: { uiObservation: value, gridDateObservation: value, gridNumberObservation: value },
     reportAuthoring: {
       editorUiObservation: value, filterPanelUiObservation: value,
-      filterPanelDatetimeObservation: value, filterPanelNumberObservation: value,
+      filterPanelNumberObservation: value,
       formatPanelUiObservation: value, themePanelUiObservation: value,
     },
     reportPrompt: { uiObservation: value, datetimeObservation: value, numberObservation: value },

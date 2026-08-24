@@ -8,7 +8,7 @@ export function buildScenario2SummaryPrompt({ localeResults, objects, outputDir 
     .map(result => `- ${result.locale} (${result.language}): ${result.reportPath}`)
     .join('\n')
 
-  return `Read every Scenario 2 per-locale report and write a consolidated Markdown summary. You must derive every status from those report files; never assume a locale passed.
+  return `Read every Scenario 2 per-locale report and write a consolidated Markdown summary. You must derive every status from those report files; never assume a locale passed. Each complete per-locale validation has exactly 34 checks.
 
 - Dashboard Authoring object: ${objects.dashboardAuthoring.name}
 - Report Authoring object: ${objects.reportAuthoring.name}

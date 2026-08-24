@@ -3,33 +3,47 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildDispatchRequest } from '../../../lib/dispatchEnvelope.mjs'
+import { resolveAuthoritativeOutputPath } from '../../../lib/output.mjs'
 import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { buildInputPrompt } from './lib/build-input-prompt.mjs'
 import { buildBrowserPrompt } from './lib/build-browser-prompt.mjs'
 import { buildValidatorPrompt } from './lib/build-validator-prompt.mjs'
 import { buildSummaryPrompt } from './lib/build-summary-prompt.mjs'
+import { parseScenario1Options, selectScenario1Locales } from './lib/scenario1/options.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const REPO_ROOT = resolveMainRepoRoot({ env: process.env })
-const CONFIG_PATH = resolve(SCRIPT_DIR, '../locales.config.json')
+const DEFAULT_CONFIG_PATH = resolve(SCRIPT_DIR, '../locales.config.json')
+const PLAYWRIGHT_CONFIG_PATH = resolve(SCRIPT_DIR, '../playwright.config.json')
+
+function scenario1SessionName(locale) {
+  return `locale-s1-${locale.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+}
 
 function makeRunTimestamp() {
   const now = new Date()
   const pad = (n, w = 2) => String(n).padStart(w, '0')
-  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}-scenario1`
 }
 
-const RUN_TIMESTAMP = makeRunTimestamp()
-const OUTPUT_BASE = resolve(REPO_ROOT, 'output', 'locale-test', RUN_TIMESTAMP)
-
-function loadConfig() {
-  return JSON.parse(readFileSync(CONFIG_PATH, 'utf8'))
+function loadConfig(configPath) {
+  return JSON.parse(readFileSync(configPath, 'utf8'))
 }
 
-function createLocaleDir(locale) {
-  const dir = resolve(OUTPUT_BASE, locale)
+function createLocaleDir(outputBase, locale) {
+  const dir = resolve(outputBase, locale)
   mkdirSync(resolve(dir, 'screenshots'), { recursive: true })
   return dir
+}
+
+function resolveOutputBase(options, env) {
+  const runTimestamp = makeRunTimestamp()
+  if (options.outputRoot) return resolve(options.outputRoot, runTimestamp)
+  const mainRoot = resolveMainRepoRoot({ env })
+  return resolveAuthoritativeOutputPath(mainRoot, 'locale-test', runTimestamp)
+}
+
+function usage() {
+  return 'Usage: run.sh [--locale CODE] [--config ABS] [--output-root ABS] [--help]'
 }
 
 function buildSpawnManifest({ localeRequests, summaryRequest }) {
@@ -42,15 +56,19 @@ function buildSpawnManifest({ localeRequests, summaryRequest }) {
   }
 }
 
-async function main() {
-  const config = loadConfig()
-  mkdirSync(OUTPUT_BASE, { recursive: true })
+export function main(args = process.argv.slice(2), env = process.env) {
+  const options = parseScenario1Options(args, env)
+  if (options.help) return console.log(usage())
+  const config = loadConfig(options.configPath ?? DEFAULT_CONFIG_PATH)
+  const locales = selectScenario1Locales(config.locales, options.locale)
+  const outputBase = resolveOutputBase(options, env)
+  mkdirSync(outputBase, { recursive: true })
 
   const localeResults = []
   const localeRequests = []
 
-  for (const localeEntry of config.locales) {
-    const outputDir = createLocaleDir(localeEntry.locale)
+  for (const localeEntry of locales) {
+    const outputDir = createLocaleDir(outputBase, localeEntry.locale)
     const runDate = new Date().toISOString()
 
     const inputOutputFile = resolve(outputDir, 'inputs.json')
@@ -67,6 +85,10 @@ async function main() {
       dashboard: config.dashboard,
       inputs: { numberValue: '{{numberValue}}', datetimeValue: '{{datetimeValue}}', datetimeValue2: '{{datetimeValue2}}' },
       outputDir,
+      browser: {
+        sessionName: scenario1SessionName(localeEntry.locale),
+        configPath: PLAYWRIGHT_CONFIG_PATH,
+      },
     })
 
     const validatorPromptTemplate = buildValidatorPrompt({
@@ -172,7 +194,7 @@ The report must include:
         mode: 'run',
         runtime: 'subagent',
         output_file: `locale-${localeEntry.locale}.txt`,
-        agentName: 'locale-browser-runner',
+        agentName: 'locale-playwright-runner',
       },
     }))
 
@@ -187,7 +209,7 @@ The report must include:
   const summaryPrompt = buildSummaryPrompt({
     localeResults,
     dashboard: config.dashboard,
-    outputDir: OUTPUT_BASE,
+    outputDir: outputBase,
   })
 
   const summaryRequest = buildDispatchRequest({
@@ -202,15 +224,17 @@ The report must include:
   })
 
   const manifest = buildSpawnManifest({ localeRequests, summaryRequest })
-  const manifestPath = resolve(OUTPUT_BASE, 'spawn_manifest.json')
+  const manifestPath = resolve(outputBase, 'spawn_manifest.json')
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2))
 
-  console.log(`[locale-test] Config loaded: ${config.locales.length} locales`)
-  console.log(`[locale-test] Output dir: ${OUTPUT_BASE}`)
+  console.log(`[locale-test] Config loaded: ${locales.length} locales`)
+  console.log(`[locale-test] Output dir: ${outputBase}`)
   console.log(`SPAWN_MANIFEST: ${manifestPath}`)
 }
 
-main().catch(err => {
-  console.error(`[locale-test] Error: ${err.message}`)
-  process.exit(1)
-})
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { main() } catch (error) {
+    console.error(`[locale-test] Error: ${error.message}`)
+    process.exitCode = 1
+  }
+}

@@ -70,6 +70,12 @@ const snapshotPaths = {
   repromptResult: '/tmp/07-reprompt-result.png',
 }
 
+const checkpointText = (prompt, startHeading, nextHeading) => {
+  const start = prompt.indexOf(startHeading)
+  const end = prompt.indexOf(nextHeading, start)
+  return prompt.slice(start, end)
+}
+
 describe('buildValidatorPrompt', () => {
   it('includes locale code and language', () => {
     const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
@@ -146,6 +152,39 @@ describe('buildValidatorPrompt', () => {
     expect(p).toContain('16/05/2022 21:01:15')   // repromptFirstRowDate
     expect(p).toContain('May 16, 2022')           // expected date reference
     expect(p).toContain('$41,798.53')             // expected cost reference
+  })
+
+  it('compares the grid 1 first row by locale-formatted calendar date only', () => {
+    const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
+    const check = checkpointText(
+      p,
+      '5. **First row date value (grid 1)**',
+      '5b. **First row date value (grid 2)**',
+    )
+
+    expect(check).toContain('Compare only the calendar date')
+    expect(check).toContain('May 16, 2022')
+    expect(check).toContain('Ignore any displayed time component')
+    expect(check).not.toContain('equal May 16 2022 9:01:15 PM')
+    expect(p).toContain(
+      '<displayed calendar date vs expected May 16 2022 using the date portion of datetimeFormat1; state that time was ignored>',
+    )
+  })
+
+  it('compares the reprompt first row by locale-formatted calendar date only', () => {
+    const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
+    const check = checkpointText(
+      p,
+      '8. **Reprompt first row date value**',
+      '9. **Reprompt first row cost value**',
+    )
+
+    expect(check).toContain('Compare only the calendar date')
+    expect(check).toContain('May 17, 2022')
+    expect(check).toContain('Ignore any displayed time component')
+    expect(p).toContain(
+      '<displayed calendar date vs expected May 17 2022 using the date portion of datetimeFormat1; state that time was ignored>',
+    )
   })
 
   it('includes datetime input and reprompt values', () => {

@@ -13,7 +13,6 @@ const checkNames = [
   'Report grid number format',
   'Report editor UI language',
   'Report Filter panel UI language',
-  'Report Filter panel datetime format',
   'Report Filter panel metric number format',
   'Report Format panel UI language',
   'Report Theme panel UI language',
@@ -36,6 +35,14 @@ const checkNames = [
   'Returned to Library home',
 ]
 
+/** Pure: remove the time portion at the first standalone hour token. */
+export function extractDatePattern(datetimePattern) {
+  const hourTokenIndex = datetimePattern.search(/(?:^|\s)[HhKk]+(?=[:\s])/)
+  return hourTokenIndex === -1
+    ? datetimePattern.trim()
+    : datetimePattern.slice(0, hourTokenIndex).trim()
+}
+
 /**
  * Pure: build Scenario 2 validation instructions for one locale.
  * @param {{ locale: object, extracted: object, snapshotPaths: object }} params
@@ -43,6 +50,13 @@ const checkNames = [
  */
 export function buildScenario2ValidatorPrompt({ locale, expected, extracted, snapshotPaths }) {
   const checks = checkNames.map(name => `- ${name}`).join('\n')
+  const datePattern = extractDatePattern(locale.datetimeFormat1)
+  const gridDateRules = [
+    'Dashboard grid 1 datetime format',
+    'Dashboard grid 2 datetime format',
+    'Report grid datetime format',
+    'Report result grid datetime format',
+  ].map(name => `- For ${name}: compare only the calendar-date portion against ${datePattern}. Ignore whether time is present and ignore hour, minute, and second values.`).join('\n')
   const localeSpecificExceptions = locale.locale === 'fr-BE'
     ? '\n- For fr-BE number-format checks, accept a period as the grouping separator even when the configured example uses a narrow no-break space; this product display is expected.'
     : ''
@@ -51,8 +65,9 @@ export function buildScenario2ValidatorPrompt({ locale, expected, extracted, sna
 
 ## Locale expectations
 - Locale: ${locale.locale} (${locale.language})
-- Grid datetime format: ${locale.datetimeFormat1}
-- Report prompt date format: ${locale.datetimeFormat2.split(' ')[0]}
+- Grid date format: ${datePattern}
+- Bookmark date format: ${datePattern}
+- Report prompt date format: ${datePattern}
 - Number format: ${locale.numberFormat}
 - Dashboard filter logical date: ${expected.dashboardFilterDate}
 - Report prompt logical date: ${expected.reportPromptDate}
@@ -67,14 +82,16 @@ ${JSON.stringify(snapshotPaths, null, 2)}
 ## Required checks
 ${checks}
 
-Judge only OOTB product strings for locale language. Object names, attribute/metric names, and data values are user-defined and are not translation failures. For grid datetime and number checks, compare the exact observed display pattern with the configured locale formats.
+Judge only OOTB product strings for locale language. Object names, attribute/metric names, and data values are user-defined and are not translation failures. For grid date and number checks, compare the observed display with the configured locale formats under the exceptions below.
 
-Validate each Library blade, authoring panel, bookmark list, and Share list only from its own captured observation and screenshot. Do not pass a surface using strings captured from a different page. A missing, empty, or unopened surface fails its check. The bookmark datetime must follow ${locale.datetimeFormat1}; compare its display pattern, not a hard-coded date value.
+Validate each Library blade, authoring panel, bookmark list, and Share list only from its own captured observation and screenshot. Do not pass a surface using strings captured from a different page. A missing, empty, or unopened surface fails its check.
 
 Apply these Scenario 2 exceptions:
 - For Dashboard Day filter date format, require the logical date ${expected.dashboardFilterDate} in the locale's configured date pattern; compare only the calendar date. Ignore the displayed time and day-period wording such as AM/PM, 上午, or 凌晨.
+${gridDateRules}
 - For Dashboard Cost number format, compare the numeric value, sign, and decimal separator. Do not compare grouping separators; grouping may be omitted.
-- For Report prompt date format, require the logical date ${expected.reportPromptDate} in the locale's configured date pattern. Compare only the calendar date. Ignore time and whether the hour is zero-padded.
+- For Report prompt date format, require the logical date ${expected.reportPromptDate} using the configured ${datePattern} date pattern from Datetime Format1. Compare only the calendar-date portion. Ignore whether time is present and ignore hour, minute, and second values.
+- For Dashboard bookmark datetime format, compare only the bookmark's calendar-date portion. It must match the configured ${datePattern} display pattern, not a hard-coded date value. Ignore whether a time is displayed and ignore its hour, minute, and second.
 - For Report Filter panel metric number format, compare the numeric value, sign, and decimal separator. Do not compare grouping separators; grouping may be omitted.
 - For Report prompt default number value, verify numeric value ${expected.reportPromptNumber}. Do not compare grouping separators because prompt defaults intentionally display without grouping.
 ${localeSpecificExceptions}

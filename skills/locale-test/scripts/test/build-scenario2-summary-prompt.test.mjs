@@ -25,6 +25,7 @@ describe('buildScenario2SummaryPrompt', () => {
     expect(prompt).toContain('Report Prompt')
     expect(prompt).toContain('Library Home blades')
     expect(prompt).toContain('Bookmark/Share toolbar')
+    expect(prompt).toContain('exactly 34 checks')
     expect(prompt).toContain('derive')
   })
 })

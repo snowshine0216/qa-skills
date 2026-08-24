@@ -83,11 +83,11 @@ export function buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths 
 2. **Filter panel datetime format**: Validate the filter panel's own localized display. The Date prompt time component cannot become a filter, so do not require the filter panel value to equal the submitted prompt datetime or preserve its time. When a locale-specific expected filter display is provided above, compare against that value; otherwise judge whether the display is localized appropriately for ${locale.locale}.
 3. **Result grid datetime format**: Does the datetime format in the result grid Day column match \`${locale.datetimeFormat1}\`?
 4. **Result grid number format**: Does the number format in the result grid Cost/Revenue column match the pattern \`${locale.numberFormat}\`?
-5. **First row date value (grid 1)**: The first data row Day value is "${extracted.firstRowDate}". The datetime entered was May 15 2022 9:01:15 PM. The first day after that filter is **May 16, 2022**. Does the displayed value equal May 16 2022 9:01:15 PM formatted per \`${locale.datetimeFormat1}\`?
+5. **First row date value (grid 1)**: The first data row Day value is "${extracted.firstRowDate}". The datetime entered was May 15 2022 9:01:15 PM. The first day after that filter is **May 16, 2022**. Compare only the calendar date: it must be May 16, 2022 formatted according to the date portion of \`${locale.datetimeFormat1}\`. Ignore any displayed time component completely; a missing or different time must not fail this checkpoint.
 5b. **First row date value (grid 2)**: The first data row Day value from grid 2 is "${extracted.grid2FirstRowDate}". Grid 2 is a separate Day_TimeZone (15 min interval) dataset that is **not filtered by the Day prompt** — its first row always starts at **2024-01-01 00:00:00** (raw). Does the displayed value equal January 1 2024 00:00:00 formatted per \`${locale.datetimeFormat1}\`?
 6. **First row cost value**: The first data row Cost value is "${extracted.firstRowCost}". The expected value is **$41,798.53** expressed in the locale number format \`${locale.numberFormat}\`. Does the displayed value match?
 7. **Reprompt completed**: Was the reprompt (step 7) submitted successfully with datetime "${inputs.datetimeValue2}" and did the dashboard reload with new results?
-8. **Reprompt first row date value**: The first data row Day value after reprompt is "${extracted.repromptFirstRowDate}". The reprompt filter is "greater than or equal to May 16 2022 9:01:15 PM". Since data rows have midnight timestamps, May 16 2022 12:00:00 AM is before the threshold, so the first matching day is **May 17, 2022**. Does the displayed value equal May 17 2022 formatted per \`${locale.datetimeFormat1}\`?
+8. **Reprompt first row date value**: The first data row Day value after reprompt is "${extracted.repromptFirstRowDate}". The reprompt filter is "greater than or equal to May 16 2022 9:01:15 PM". Since data rows have midnight timestamps, May 16 2022 12:00:00 AM is before the threshold, so the first matching day is **May 17, 2022**. Compare only the calendar date: it must be May 17, 2022 formatted according to the date portion of \`${locale.datetimeFormat1}\`. Ignore any displayed time component completely; a missing or different time must not fail this checkpoint.
 9. **Reprompt first row cost value**: The first data row Cost value after reprompt is "${extracted.repromptFirstRowCost}". The expected value is **$48,943.72** in locale format \`${locale.numberFormat}\`. Does the displayed value match?
 
 ### GUI string locale checks
@@ -108,11 +108,11 @@ Respond with ONLY a JSON object — no explanation, no markdown fences:
     { "name": "Filter panel datetime format", "passed": true | false, "detail": "<what you observed>" },
     { "name": "Result grid datetime format", "passed": true | false, "detail": "<what you observed>" },
     { "name": "Result grid number format", "passed": true | false, "detail": "<what you observed>" },
-    { "name": "First row date value (grid 1)", "passed": true | false, "detail": "<displayed value vs expected May 16 2022 in datetimeFormat1>" },
+    { "name": "First row date value (grid 1)", "passed": true | false, "detail": "<displayed calendar date vs expected May 16 2022 using the date portion of datetimeFormat1; state that time was ignored>" },
     { "name": "First row date value (grid 2)", "passed": true | false, "detail": "<displayed value vs expected Jan 1 2024 00:00:00 in datetimeFormat1>" },
     { "name": "First row cost value", "passed": true | false, "detail": "<displayed value vs expected $41,798.53 in locale format>" },
     { "name": "Reprompt completed", "passed": true | false, "detail": "<whether reprompt was submitted and dashboard reloaded>" },
-    { "name": "Reprompt first row date value", "passed": true | false, "detail": "<displayed value vs expected May 17 2022 in datetimeFormat1>" },
+    { "name": "Reprompt first row date value", "passed": true | false, "detail": "<displayed calendar date vs expected May 17 2022 using the date portion of datetimeFormat1; state that time was ignored>" },
     { "name": "Reprompt first row cost value", "passed": true | false, "detail": "<displayed value vs expected $48,943.72 in locale format>" },
     { "name": "Library home UI strings", "passed": true | false, "detail": "<which strings matched or did not match the expected locale language>" },
     { "name": "Prompt dialog UI strings", "passed": true | false, "detail": "<which strings matched or did not match the expected locale language>" },

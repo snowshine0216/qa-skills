@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { buildScenario2ValidatorPrompt } from '../lib/build-scenario2-validator-prompt.mjs'
+import {
+  buildScenario2ValidatorPrompt,
+  extractDatePattern,
+} from '../lib/build-scenario2-validator-prompt.mjs'
 
 const locale = {
   locale: 'zh-CN',
@@ -18,7 +21,7 @@ const extracted = {
     second: { datetimeObservation: '2024-1-1 0:00:00', numberObservation: '1,234.56' },
   },
   reportView: { uiObservation: 'Chinese report UI', gridDateObservation: '2022-5-16 0:00:00', gridNumberObservation: '$41,798.53' },
-  reportAuthoring: { editorUiObservation: 'Chinese editor UI', filterPanelUiObservation: 'Chinese filter UI', filterPanelDatetimeObservation: '2020-05-12 00:00:00', filterPanelNumberObservation: '$12,345.67', formatPanelUiObservation: 'Chinese format UI', themePanelUiObservation: 'Chinese theme UI' },
+  reportAuthoring: { editorUiObservation: 'Chinese editor UI', filterPanelUiObservation: 'Chinese filter UI', filterPanelNumberObservation: '$12,345.67', formatPanelUiObservation: 'Chinese format UI', themePanelUiObservation: 'Chinese theme UI' },
   reportPrompt: { uiObservation: 'Chinese prompt UI', datetimeObservation: '2022-05-15 00:00:00', numberObservation: '12345.67' },
   reportResult: { gridDateObservation: '2020-05-13 00:00:00', gridNumberObservation: '$23,060.39' },
   libraryBlades: {
@@ -37,13 +40,20 @@ const expected = {
 }
 
 describe('buildScenario2ValidatorPrompt', () => {
+  it('extracts the complete date portion at the hour-token boundary', () => {
+    expect(extractDatePattern('yyyy. mm. dd. H:mm:ss')).toBe('yyyy. mm. dd.')
+    expect(extractDatePattern('d. m. yyyy H:mm:ss')).toBe('d. m. yyyy')
+    expect(extractDatePattern('d MMMM yyyy H:mm:ss')).toBe('d MMMM yyyy')
+    expect(extractDatePattern('M/d/yyyy h:mm:ss AM/PM')).toBe('M/d/yyyy')
+  })
+
   it('includes locale formats and extracted evidence', () => {
     const prompt = buildScenario2ValidatorPrompt({ locale, expected, extracted, snapshotPaths })
 
     expect(prompt).toContain('zh-CN')
     expect(prompt).toContain('1,234,567.89')
-    expect(prompt).toContain('yyyy-M-d H:mm:ss')
-    expect(prompt).toContain('Report prompt date format: yyyy-MM-dd')
+    expect(prompt).toContain('Grid date format: yyyy-M-d')
+    expect(prompt).toContain('Report prompt date format: yyyy-M-d')
     expect(prompt).toContain('2020-05-12')
     expect(prompt).toContain('$41,798.53')
     expect(prompt).toContain('2021-05-15 上午 12:00:00')
@@ -56,6 +66,35 @@ describe('buildScenario2ValidatorPrompt', () => {
     expect(prompt).toContain('Report prompt date format')
     expect(prompt).toContain('compare only the calendar date')
     expect(prompt).toContain('Ignore the displayed time and day-period wording')
+  })
+
+  it('compares only the bookmark date using the configured display pattern', () => {
+    const prompt = buildScenario2ValidatorPrompt({ locale, expected, extracted, snapshotPaths })
+    const twelveHourPrompt = buildScenario2ValidatorPrompt({
+      locale: { ...locale, datetimeFormat1: 'M/d/yyyy h:mm:ss AM/PM' },
+      expected,
+      extracted,
+      snapshotPaths,
+    })
+
+    expect(prompt).toContain('Bookmark date format: yyyy-M-d')
+    expect(prompt).toContain('match the configured yyyy-M-d display pattern')
+    expect(prompt).toContain('Ignore whether a time is displayed and ignore its hour, minute, and second')
+    expect(prompt).not.toContain('bookmark datetime must follow yyyy-M-d H:mm:ss')
+    expect(twelveHourPrompt).toContain('Bookmark date format: M/d/yyyy')
+    expect(twelveHourPrompt).toContain('match the configured M/d/yyyy display pattern')
+  })
+
+  it('compares every grid datetime check as date-only Format1', () => {
+    const prompt = buildScenario2ValidatorPrompt({ locale, expected, extracted, snapshotPaths })
+
+    ;[
+      'Dashboard grid 1 datetime format',
+      'Dashboard grid 2 datetime format',
+      'Report grid datetime format',
+      'Report result grid datetime format',
+    ].forEach(name => expect(prompt).toContain(`${name}: compare only the calendar-date portion`))
+    expect(prompt).toContain('Ignore whether time is present and ignore hour, minute, and second values')
   })
 
   it('does not require grouping separators for the three exempt number checks', () => {
@@ -102,7 +141,6 @@ describe('buildScenario2ValidatorPrompt', () => {
       'Report grid number format',
       'Report editor UI language',
       'Report Filter panel UI language',
-      'Report Filter panel datetime format',
       'Report Filter panel metric number format',
       'Report Format panel UI language',
       'Report Theme panel UI language',
@@ -126,7 +164,14 @@ describe('buildScenario2ValidatorPrompt', () => {
     ]
 
     checks.forEach(name => expect(prompt).toContain(name))
+    const requiredChecks = prompt
+      .split('## Required checks\n')[1]
+      .split('\n\nJudge')[0]
+      .split('\n')
+    expect(requiredChecks).toHaveLength(34)
+    expect(requiredChecks).toContain('- Dashboard bookmark datetime format')
     expect(prompt).not.toContain('- Dashboard grid 2 number format')
+    expect(requiredChecks).not.toContain('- Report Filter panel datetime format')
   })
 
   it('requests structured validation JSON', () => {
