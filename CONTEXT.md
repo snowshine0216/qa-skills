@@ -285,6 +285,14 @@ _Avoid_: Planner-owned scope, best-effort lane metadata.
 The qa-browser-test orchestrator rule that refuses to spawn a scenario executor (and, for do-not-create objects, an object creator) when the unit is charter-excluded, create-forbidden, or missing an Environment Pool slot. It writes a synthetic result with `out_of_scope` or result-status `unsupported`. It is not an [[Unsupported execution unit]], not frozen `--scenario` exclusion, and not `blocked`.
 _Avoid_: Blocked with no result.json, title-regex skip, provisioning the missing slot.
 
+**Proven-absence stamp**:
+The qa-browser-test run-scoped record that a control was proven absent. Later matching pause-only units do not spawn; mixed units still spawn with that edge dropped. It is not the [[Dispatch gate]], not `knowledge_save`, and not a run-wide pause.
+_Avoid_: Skip stamp, known_failure, circuit-break, [[Dispatch gate]].
+
+**Capture failure**:
+A qa-browser-test finding capture that did not store. It is instrumentation, not a scenario fail.
+_Avoid_: Treating FINDING NOT STORED as a product fail, dropping the failed payload.
+
 **Parallel-safety canary**:
 A pre-execution proof that the target MicroStrategy build tolerates the specific same-dashboard concurrency shape the scheduler wants to use. Without a passing canary, qa-browser-test degrades same-dashboard mutating scenarios to serial execution while preserving read-only parallelism.
 _Avoid_: Assume page-disjoint edits are safe, dashboard-level conflict forever.
@@ -322,7 +330,7 @@ The run-invariant slice of a qa-browser-test Stage 6 executor `task`. It is conc
 _Avoid_: Preamble (that is [[Common Setup block]]), cache_read prefix, system prompt.
 
 **Per-unit stub**:
-The unit-varying slice of that same concatenated `task` (scenario body, lane session name, paths, gated GAP-2607 / C2 / C1). Leftovers are not a field of this stub.
+The unit-varying slice of that same concatenated `task` (scenario body, lane session name, paths, gated GAP-2607 / C2 / C1, and a [[Proven-absence stamp]] citation when matching Pause-family checks were dropped). Leftovers are not a field of this stub.
 _Avoid_: Second dispatch, cached suffix.
 
 **Reclaimable scenario**:

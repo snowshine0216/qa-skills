@@ -51,14 +51,15 @@ Source harvests (primary checkout `output/`, not a managed clone):
 - [x] No product code, no tests run this session (planning only).
 - [x] [When is scenario_end committed, and what envelope timeout unblocks a silent child?](../../.scratch/qbt-improvement-clusters/issues/07-when-is-scenario-end-committed.md) — `Status: resolved`. Commit on valid `output_path` (not child return). [[Silent-child stall]] 45 min on that file only, then redispatch / `RETRY_EXHAUSTED`. Slot-fill. Stage 5 overlap on `o1`..`oN` as default user. I-Server stays fog. Glossary headword in `CONTEXT.md`. No product code.
 - [x] [What stays in the executor preamble vs the per-unit stub?](../../.scratch/qbt-improvement-clusters/issues/08-what-stays-in-the-executor-preamble.md) — `Status: resolved`. One concatenated `task` (no `cache_read`). [[Executor preamble]] vs [[Per-unit stub]]. GAP-2607 token-gated as a whole block. Screenshot hop is orchestrator glue. Output skeleton. Leftovers not a stub field. Run-dir as an allowed root stays fog. Glossary headwords in `CONTEXT.md`. No product code.
+- [x] [What is the run-scoped skip stamp, and what makes knowledge_save a real stage?](../../.scratch/qbt-improvement-clusters/issues/09-what-is-the-run-scoped-skip-and-knowledge-save-contract.md) — `Status: resolved`. [[Proven-absence stamp]] registry (`known_absences.json`); Pause rule only; pause-only skip-spawn (`PROVEN_ABSENCE`); mixed drop+inject; `knowledge_save` stays finalize; force-promote three classes vs git HEAD; [[Capture failure]] is instrumentation. Glossary headwords in `CONTEXT.md`. No product code. QBT spec tickets on this map are all closed.
 
 ## Remaining (ordered)
 
-Wayfinder: one grilling/task ticket per session; research already done. Claim (`Status: claimed`) before any work. Parent stays orchestrator; implementers write code only after that map’s spec tickets close. Work in the tracker worktree, not the primary checkout.
+Wayfinder: one grilling/task ticket per session; research already done. Claim (`Status: claimed`) before any work. Parent stays orchestrator; implementers write code only after that map’s spec tickets close. Work in the tracker worktree for HITL tickets, not the primary checkout.
 
-1. **Next session (QBT frontier):** claim and grill [What is the run-scoped skip stamp, and what makes knowledge_save a real stage?](../../.scratch/qbt-improvement-clusters/issues/09-what-is-the-run-scoped-skip-and-knowledge-save-contract.md) (`Status: open`, unblocked).
-2. **QPO first frontier:** [What does an honest simplified cost_report contain?](../../.scratch/qpo-improvement-clusters/issues/02-what-does-an-honest-simplified-cost-report-contain.md) — unblocked by research 01. Then open: [Does undeclared feature-type halt before run-dir mint?](../../.scratch/qpo-improvement-clusters/issues/03-does-undeclared-feature-type-halt-before-run-dir-mint.md), [Does missing jszip refuse to mint?](../../.scratch/qpo-improvement-clusters/issues/04-does-missing-jszip-refuse-to-mint.md), [Does executable-steps failure at v5 draft halt or repair?](../../.scratch/qpo-improvement-clusters/issues/05-does-v5-draft-lint-halt-or-repair.md), [On needsFuse, fuse-dispatch or skip with the existing path?](../../.scratch/qpo-improvement-clusters/issues/06-on-needs-fuse-fuse-dispatch-or-skip.md).
-3. After each map’s spec tickets close: implementation on `wayfinder/qbt-improvement-clusters` / `wayfinder/qpo-improvement-clusters` via `implementer` children. TDD. Do not start that from dirty `main`. Then: [[Lifetime allowlist]] (Stage 8 + writer contract); [[Silent-child stall]] + Stage 5 overlap + slot-fill; [[Executor preamble]] trim + GAP-2607 gate + screenshot hop glue.
+1. **Next session (QPO frontier):** claim and grill [What does an honest simplified cost_report contain?](../../.scratch/qpo-improvement-clusters/issues/02-what-does-an-honest-simplified-cost-report-contain.md) (`Status: open`, unblocked by research 01). Then open: [Does undeclared feature-type halt before run-dir mint?](../../.scratch/qpo-improvement-clusters/issues/03-does-undeclared-feature-type-halt-before-run-dir-mint.md), [Does missing jszip refuse to mint?](../../.scratch/qpo-improvement-clusters/issues/04-does-missing-jszip-refuse-to-mint.md), [Does executable-steps failure at v5 draft halt or repair?](../../.scratch/qpo-improvement-clusters/issues/05-does-v5-draft-lint-halt-or-repair.md), [On needsFuse, fuse-dispatch or skip with the existing path?](../../.scratch/qpo-improvement-clusters/issues/06-on-needs-fuse-fuse-dispatch-or-skip.md).
+2. **QBT implementation (unblocked, separate branch):** `wayfinder/qbt-improvement-clusters` from `main` via `implementer` children. TDD. Do not start from dirty `main`. Do not implement on this tracker branch. Slices: [[Lifetime allowlist]] (Stage 8 + writer contract); [[Silent-child stall]] + Stage 5 overlap + slot-fill; [[Executor preamble]] trim + GAP-2607 gate + screenshot hop glue; [[Proven-absence stamp]] + `knowledge_save` force-promote + [[Capture failure]].
+3. **QPO implementation** after that map’s spec tickets close: `wayfinder/qpo-improvement-clusters` from `main`.
 
 ## Deviations
 
@@ -67,6 +68,7 @@ Wayfinder: one grilling/task ticket per session; research already done. Claim (`
 - Harvest `prompt_not_found` on first-of-wave is a **late re-commit** after `spawn_manifest_exec_batch.json` overwrite, not a first-commit miss (research 02, BCIN-9016 scenario-10/15/20).
 - Nested strategy-test `cost_report.json` zeros are the 2026-04-23 v1 contract, not a failed merge. Do not reopen per-stage tokens on those rows.
 - Harvest 5250 asked to drop [[Lifetime allowlist]] matches before `defect_candidates[]` serialization. Ticket 06 locked Stage 8 plus writer contract instead; pre-serialization stays fog.
+- Harvest BCVE-8232 asked to make `knowledge_save` a real stage by applying the sync report or spawning. Ticket 09 kept script finalize (mid-run `sync-findings` is already the writer) and defined “real” as force-promote of three classes against git HEAD plus `promotion_summary`. No author spawn.
 
 ## Awaiting human confirmation
 
@@ -91,14 +93,16 @@ Wayfinder: one grilling/task ticket per session; research already done. Claim (`
 - Parallel sessions may claim different unblocked tickets. Claim first.
 - **Silent-child stall** ≠ [[Dispatch envelope]]. Stall watches `output_path` only (not screenshots/`scratch/`). Slot-fill: `QA_BROWSER_LANES` is a concurrency cap; `BATCH_IN_FLIGHT` must not pin the next unit. Stage 5 overlap uses `qa-<run>-o1`..`oN` as `QA_LIBRARY_DEFAULT_USER`, never `wN`. I-Server login wall stays fog. Contract: [When is scenario_end committed, and what envelope timeout unblocks a silent child?](../../.scratch/qbt-improvement-clusters/issues/07-when-is-scenario-end-committed.md).
 - **Executor preamble** ≠ a bare “preamble” ([[Common Setup block]]). One concatenated `task`; no `cache_read`. GAP-2607 is token-gated (`\bselectors?\b` / FilterBox / Panel Selector / AM Selector / Parameter Selector), all three dossiers together, miss → omit. Screenshot hop is orchestrator glue: write `<sessionOwner>/.playwright-cli/<unitId>/NNN-slug.png`, cite canonical, copy preserving names; do not try the run-dir. Run-dir as an allowed root stays fog. Leftovers are not a stub field. Contract: [What stays in the executor preamble vs the per-unit stub?](../../.scratch/qbt-improvement-clusters/issues/08-what-stays-in-the-executor-preamble.md).
+- **Proven-absence stamp** ≠ [[Dispatch gate]]. File is run-root `known_absences.json`. Pause rule only (GS / I-Server stay fog). Match the dispatched body, not titles. Skip-spawn is `fail` / `UI_CONTROL_ABSENT` / `PROVEN_ABSENCE`, not `out_of_scope`. Mixed units drop Pause-family checks; inject-only is not enough. In-flight same-wave peers are not cancelled. `knowledge_save` is still script finalize (no spawn); force-promote three classes against git HEAD, not the working tree. [[Capture failure]] does not fail the unit. Contract: [What is the run-scoped skip stamp, and what makes knowledge_save a real stage?](../../.scratch/qbt-improvement-clusters/issues/09-what-is-the-run-scoped-skip-and-knowledge-save-contract.md).
 
 ## Next command to run
 
 ```
 # Cold start: tracker worktree, not the primary checkout (that is on main).
-# Ticket 08 is resolved. Claim ticket 09 before any work. Do not implement. Do not work on main.
+# QBT ticket 09 is resolved. QBT spec tickets are closed. Next HITL is QPO ticket 02.
+# Do not implement on this tracker branch. Do not work on main.
 cd /Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-24-improvement-harvest-clusters
 git status -sb
-# Then: /wayfinder  (map = .scratch/qbt-improvement-clusters/map.md)
-# Claim .scratch/qbt-improvement-clusters/issues/09-what-is-the-run-scoped-skip-and-knowledge-save-contract.md
+# Then: /wayfinder  (map = .scratch/qpo-improvement-clusters/map.md)
+# Claim .scratch/qpo-improvement-clusters/issues/02-what-does-an-honest-simplified-cost-report-contain.md
 ```
