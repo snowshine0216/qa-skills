@@ -317,6 +317,14 @@ _Avoid_: Merged unit identity, mixed scratch scopes, one request means one wave.
 The per-lane browser initialization that establishes authenticated state independently for that execution lane. Lanes do not share a writable browser profile; any future storage-state reuse must be copied into lanes rather than shared.
 _Avoid_: Shared persistent profile, run-level browser session.
 
+**Executor preamble**:
+The run-invariant slice of a qa-browser-test Stage 6 executor `task`. It is concatenated into every unit; it is not a cached prefix, a system message, or a file pointer.
+_Avoid_: Preamble (that is [[Common Setup block]]), cache_read prefix, system prompt.
+
+**Per-unit stub**:
+The unit-varying slice of that same concatenated `task` (scenario body, lane session name, paths, gated GAP-2607 / C2 / C1). Leftovers are not a field of this stub.
+_Avoid_: Second dispatch, cached suffix.
+
 **Reclaimable scenario**:
 A dispatched qa-browser-test scenario whose expired lease can be retried after a proven lane reset because it has not persisted durable product state. Persisting scenarios are not reclaimable after an unknown outcome; they fail visibly and require manual review or a fresh fixture.
 _Avoid_: Blind retry, all leases are reclaimable.

@@ -8,7 +8,7 @@ Skill code in `qa-browser-test` and `strategy-test` implements the recurring har
 
 ## Notes
 
-- Domain: `qa-browser-test`, `strategy-test`, [[Run-level usage]], [[Grok inherit]], [[Product defect]], [[Lifetime allowlist]], [[Execution lane]], [[Dispatch envelope]], [[Silent-child stall]]. Use `CONTEXT.md`. Nested strategy-test `cost_report.json` stage rows stay v1 timing-only. Do not call “serial prefix” a feature.
+- Domain: `qa-browser-test`, `strategy-test`, [[Run-level usage]], [[Grok inherit]], [[Product defect]], [[Lifetime allowlist]], [[Execution lane]], [[Dispatch envelope]], [[Silent-child stall]], [[Executor preamble]], [[Per-unit stub]]. Use `CONTEXT.md`. Nested strategy-test `cost_report.json` stage rows stay v1 timing-only. Do not call “serial prefix” a feature.
 - Consult every session: `CONTEXT.md`, `skills/qa-browser-test/SKILL.md`, `skills/strategy-test/SKILL.md`, `docs/adr/0029-dispatch-envelope-and-grok-inherit.md`, `docs/superpowers/specs/2026-04-23-strategy-test-cost-recording-design.md`, this map, and the four source files:
   - `output/qa-browser-test/BCED-5250/runs/20260818T133655Z-48b05b8f/improvement_suggestions.md`
   - `output/qa-browser-test/BCIN-9016/runs/20260819T054010Z-011416a8/improvement_suggestions.md`
@@ -29,10 +29,12 @@ Skill code in `qa-browser-test` and `strategy-test` implements the recurring har
 - [What Run-level usage contract replaces opus estimates?](issues/04-what-run-level-usage-contract-replaces-opus-estimates.md) — `estimated_chars_div_4`; model from parent-attested receipt; attempt-prompt fallback; USD unmeasurable without a rate row; one estimator (drop `estimated_backfill`); suggester reads `run_usage.json` + Cost Summary; no nested stage tokens.
 - [Which lifetime signatures ship in the C3 allowlist?](issues/06-which-lifetime-signatures-ship-in-the-c3-allowlist.md) — twelve-rule qa-browser-test [[Lifetime allowlist]]; leftover-`ab` `preDefined` allowlisted; googlesheets/Share/save stay visible; Stage 8 plus writer contract; T1 stays separate.
 - [When is scenario_end committed, and what envelope timeout unblocks a silent child?](issues/07-when-is-scenario-end-committed.md) — commit on valid `output_path` (not child return); [[Silent-child stall]] 45 min on that file only then redispatch / `RETRY_EXHAUSTED`; slot-fill; Stage 5 overlap on `o1`..`oN` as default user; I-Server stays fog.
+- [What stays in the executor preamble vs the per-unit stub?](issues/08-what-stays-in-the-executor-preamble.md) — one concatenated `task` (no `cache_read`); [[Executor preamble]] vs [[Per-unit stub]]; GAP-2607 token-gated as a whole block; screenshot hop is orchestrator glue; output skeleton; leftovers not a stub field.
 
 ## Not yet specified
 
 - Google Sheets circuit-break; I-Server run-wide pause; playwright-cli screenshot run-dir root; auto-advance `user_plan_approval`.
+- Per-dossier GAP-2607 matching (Format-UI vs AM Move-to vs group Move-to independently). Gate transient-errors / C3 off non-editor units.
 - SQL-view hydrate wait cap; lane-owned Save-As copies for mutating CS-3 units.
 - Whether `qa-plan-orchestrator` should stop authoring exclusion units as browser scenarios (belongs with the sibling map if it graduates).
 - Leftover-project `ab` recovery as a strategy-test topic (C3 title is allowlisted).
