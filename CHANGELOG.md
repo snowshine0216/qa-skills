@@ -1,3 +1,9 @@
+## [0.17.1.22] - 2026-08-24
+
+### Fixed
+
+- **QA Summary discovers cross-project feature PRs.** Feature-context collection now resolves Story and Task children across Jira projects, searches their strict issue-key PR matches, excludes closed candidates, and warns when hierarchy discovery fails.
+
 ## [0.17.1.21] - 2026-08-22
 
 ### Docs
