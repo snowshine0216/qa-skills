@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { buildValidatorPrompt } from '../../lib/scenario1/validator-prompt.mjs'
 import { SCENARIO1_VALIDATION_CHECK_NAMES } from '../../lib/contracts/locale-validation.mjs'
@@ -72,6 +73,11 @@ const checkpointText = (prompt, startHeading, nextHeading) => {
 }
 
 describe('buildValidatorPrompt', () => {
+  it('keeps the public builder within the 50-line function limit', () => {
+    const source = readFileSync(new URL('../../lib/scenario1/validator-prompt.mjs', import.meta.url), 'utf8')
+    const builder = source.slice(source.indexOf('export function buildValidatorPrompt'))
+    expect(builder.split('\n').length).toBeLessThanOrEqual(50)
+  })
   it('includes locale code and language', () => {
     const p = buildValidatorPrompt({ locale, inputs, extracted, snapshotPaths })
     expect(p).toContain('nl-BE')

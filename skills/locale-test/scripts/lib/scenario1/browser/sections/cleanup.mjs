@@ -8,11 +8,12 @@ const outputSchema = `{
   "firstRowDate": "<exact Day value from the first data row in grid 1>",
   "firstRowCost": "<exact Cost value from the first data row in grid 1>",
   "grid2FirstRowDate": "<exact Day value from the first data row in grid 2>",
-  "repromptCompleted": true,
+  "repromptCompleted": false,
   "repromptFirstRowDate": "<exact Day value from the first data row after reprompt>",
   "repromptFirstRowCost": "<exact Cost value from the first data row after reprompt>",
   "serverErrorMessage": "<full error message text shown in the D02 error dialog, including title and body>",
   "showDetailsLabel": "<exact text of the Show details button/link>",
+  "blockers": ["<BLOCKED: stage: reason; use [] when no blocker occurred>"],
   "uiStrings": {
     "libraryHome": {
       "pageHeading": "<exact text of page heading>",
@@ -53,6 +54,7 @@ This section is mandatory on success, failure, and blocked paths. If a prior sta
 \`\`\`json
 ${outputSchema}
 \`\`\`
+Set \`repromptCompleted\` to true only after observing the reprompt result. Always set it to false for BLOCKED or unfinished runs. Preserve every blocker reason in \`blockers\` and in each affected observation field; use an empty blockers array only on a run with no blocker.
 
 Close only the named browser session, even when an earlier browser command failed:
 \`\`\`bash

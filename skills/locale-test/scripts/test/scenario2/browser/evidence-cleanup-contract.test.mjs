@@ -60,4 +60,14 @@ describe('Scenario 2 evidence and cleanup contract', () => {
     expect(close).toBeGreaterThan(cleanup)
     expect(report).toBeGreaterThan(close)
   })
+
+  it('does not claim a Library-home return on a blocked or unfinished path', () => {
+    const prompt = buildPrompt()
+    const cleanup = prompt.slice(prompt.lastIndexOf('## MANDATORY CLEANUP'))
+    expect(cleanup.split('\n')).not.toContain('  "returnedToLibraryHome": true')
+    expect(cleanup).toContain('"returnedToLibraryHome": false')
+    expect(cleanup).toContain('Set `returnedToLibraryHome` to true only after observing real Library Home content')
+    expect(cleanup).toContain('set it to false for BLOCKED or unfinished runs')
+    expect(cleanup).toContain('"blockers"')
+  })
 })

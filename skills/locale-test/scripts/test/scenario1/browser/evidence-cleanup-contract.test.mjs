@@ -81,4 +81,14 @@ describe('Scenario 1 browser evidence and cleanup contract', () => {
     expect(prompt).toContain('extracted-output.json')
     expect(prompt).not.toContain('agent-browser')
   })
+
+  it('does not claim reprompt completion on a blocked or unfinished path', () => {
+    const prompt = buildPrompt()
+    const cleanup = prompt.slice(prompt.lastIndexOf('### MANDATORY CLEANUP'))
+    expect(cleanup).not.toContain('"repromptCompleted": true,')
+    expect(cleanup).toContain('"repromptCompleted": false')
+    expect(cleanup).toContain('Set `repromptCompleted` to true only after observing the reprompt result')
+    expect(cleanup).toContain('set it to false for BLOCKED or unfinished runs')
+    expect(cleanup).toContain('"blockers"')
+  })
 })

@@ -12,7 +12,8 @@ function outputSchema() {
   "reportResult": { "gridDateObservation": "<values>", "gridNumberObservation": "<values>" },
   "libraryBlades": { "favoriteUiObservation": "<strings>", "recentUiObservation": "<strings>", "snapshotsUiObservation": "<strings>", "bookmarksUiObservation": "<strings>", "insightsUiObservation": "<strings>", "subscriptionsUiObservation": "<strings>", "cardsUiObservation": "<strings>", "browseFoldersUiObservation": "<strings>" },
   "libraryToolbar": { "dashboardUiObservation": "<strings>", "bookmarkListUiObservation": "<strings>", "bookmarkDatetimeObservation": "<value>", "shareListUiObservation": "<strings>" },
-  "returnedToLibraryHome": true
+  "returnedToLibraryHome": false,
+  "blockers": ["<BLOCKED: stage: reason; use [] when no blocker occurred>"]
 }`
 }
 
@@ -23,6 +24,7 @@ This section is mandatory on success, failure, and blocked paths. If a prior sta
 \`\`\`json
 ${outputSchema()}
 \`\`\`
+Set \`returnedToLibraryHome\` to true only after observing real Library Home content at the final return. Always set it to false for BLOCKED or unfinished runs. Preserve every blocker reason in \`blockers\` and in each affected observation field; use an empty blockers array only on a run with no blocker.
 File count alone is not artifact verification. For every checkpoint, verify real target-surface evidence or an explicit blocker in the related observation; verify every present PNG has the expected identity and dimensions. Do not report \`BROWSER_RUN_COMPLETE\` merely because 25 files exist. Close only this named session, even when an earlier browser command failed:
 \`\`\`bash
 ${browserCommand(browser, 'close')}

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   buildScenario2ValidatorPrompt,
@@ -41,6 +42,11 @@ const expected = {
 }
 
 describe('buildScenario2ValidatorPrompt', () => {
+  it('keeps the public builder within the 50-line function limit', () => {
+    const source = readFileSync(new URL('../../lib/scenario2/validator-prompt.mjs', import.meta.url), 'utf8')
+    const builder = source.slice(source.indexOf('export function buildScenario2ValidatorPrompt'))
+    expect(builder.split('\n').length).toBeLessThanOrEqual(50)
+  })
   it('extracts the complete date portion at the hour-token boundary', () => {
     expect(extractDatePattern('yyyy. mm. dd. H:mm:ss')).toBe('yyyy. mm. dd.')
     expect(extractDatePattern('d. m. yyyy H:mm:ss')).toBe('d. m. yyyy')
