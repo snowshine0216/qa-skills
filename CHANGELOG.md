@@ -1,3 +1,10 @@
+## [0.17.1.23] - 2026-08-25
+
+### Fixed
+
+- **Jenkins web agents filling disk.** Documented the 1 GiB Disk Space Monitor outage on `web_node10.23.34.106` / `web_node10.23.36.175` and added `workspace-gc.sh` (daily cron) so leftover job workspaces can be reclaimed even when Jenkins has marked the node offline.
+- **Vitest collecting git worktrees.** Root `vitest.config.js` now excludes `.worktrees/**`, matching the existing `.claude/worktrees/**` ignore.
+
 ## [0.17.1.22] - 2026-08-24
 
 ### Fixed

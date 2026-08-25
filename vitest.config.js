@@ -7,6 +7,7 @@ export default defineConfig({
       '.agents/skills/**',
       '.claude/skills/**',
       '.claude/worktrees/**',
+      '.worktrees/**',
       '.github/**',
       'output/**',
       // The signed legacy adapter binds the retired ~/.qa-skills gate root and

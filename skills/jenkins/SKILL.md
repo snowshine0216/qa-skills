@@ -54,6 +54,8 @@ Quick reference (Linux agents):
 | web_node/envnode/apinode 10.23.32.139 | 10.23.32.139 | `~/jenkins,~/env,~/api/connect.sh` |
 | grid_node, migration_node | 10.23.38.110 | `~/jenkins,~/migration/connect-jdk21.sh` |
 
+Linux web nodes also run `~/jenkins/bin/workspace-gc.sh` at 04:15 (cron) so leftover workspaces cannot fill the disk again. Recovery procedure: `docs/jenkins4-upgrade/agent-reconnect-runbook.md` Blocker 4.
+
 macOS agents (`CI_BXU*`, `multijob_ci_bxu`) on `10.197.34.151`: ssh as `JENKINS_MAC_AGENT_SSH_*` (see `.env`).
 
 **Agents require Java ≥ controller's Java (JDK21).** On a `class file version 65.0`
