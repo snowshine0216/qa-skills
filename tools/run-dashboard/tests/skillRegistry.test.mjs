@@ -23,6 +23,7 @@ import { COST_EVENTS_FILENAME } from '../../../lib/run-trace/reportIo.mjs'
 const REGISTERED = [
   'qa-plan-orchestrator',
   'qa-browser-test',
+  'qa-wdio-author',
   'qa-plan-orchestrator-ablation-v4',
   'qa-plan-orchestrator-dynamic-template-v5',
   'qa-plan-orchestrator-static-streamlined-v6',
@@ -41,6 +42,7 @@ describe('skillProfile', () => {
   it('keeps the two skills on their own cost channels', () => {
     expect(skillProfile('qa-plan-orchestrator').costEvents).toBe(COST_EVENTS_FILENAME)
     expect(skillProfile('qa-browser-test').costEvents).toBe('events.jsonl')
+    expect(skillProfile('qa-wdio-author').costEvents).toBe(COST_EVENTS_FILENAME)
     expect(skillProfile('qa-plan-orchestrator-ablation-v4').costEvents).toBe(COST_EVENTS_FILENAME)
     expect(skillProfile('qa-plan-orchestrator-dynamic-template-v5').costEvents).toBe(COST_EVENTS_FILENAME)
     expect(skillProfile('qa-plan-orchestrator-static-streamlined-v6').costEvents).toBe(COST_EVENTS_FILENAME)
@@ -71,6 +73,22 @@ describe('skillProfile', () => {
     for (const entry of pipeline) {
       expect(phaseNotes[entry.gate].label).not.toBe(entry.stage)
     }
+  })
+
+  it('gives qa-wdio-author labels that are not just its stage ids', () => {
+    const { pipeline, phaseNotes } = skillProfile('qa-wdio-author')
+    for (const entry of pipeline) {
+      expect(phaseNotes[entry.gate].label).not.toBe(entry.stage)
+    }
+  })
+
+  it('registers qa-wdio-author pipeline, plain-text notes, and cost_events.jsonl as one fact', () => {
+    const profile = skillProfile('qa-wdio-author')
+    expect(profile.pipeline).toHaveLength(10)
+    expect(profile.costEvents).toBe(COST_EVENTS_FILENAME)
+    expect(profile.resolveArtifactOwnership).toBeUndefined()
+    expect(profile.phaseNotes.inputs.note).toMatch(/Halts/)
+    expect(profile.phaseNotes.inputs.note).not.toMatch(/<[^>]+>/)
   })
 
   it('answers an unregistered skill with empty defaults rather than throwing', () => {

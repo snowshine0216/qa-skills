@@ -7,6 +7,7 @@ export default defineConfig({
       '.agents/skills/**',
       '.claude/skills/**',
       '.claude/worktrees/**',
+      '.worktrees/**',
       '.github/**',
       'output/**',
       // The signed legacy adapter binds the retired ~/.qa-skills gate root and
@@ -16,6 +17,8 @@ export default defineConfig({
       // Executed only by Playwright's runner. Vitest importing this file makes
       // Playwright reject test.use() before either runner can collect a test.
       '**/*.browser.test.mjs',
+      // WDIO spec/PO fixtures for TEST_SPAWN_OUTPUT_MODE=materialize; not vitest tests.
+      'skills/qa-wdio-author/scripts/test/author/fixtures/materialize/**',
     ],
     // Points every suite's parity map at a temp shard dir unless it sets one
     // itself — the committed shards are never a test's write target. Also

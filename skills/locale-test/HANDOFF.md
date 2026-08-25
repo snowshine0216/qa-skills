@@ -1,10 +1,10 @@
 # locale-test Handoff
 
-_Last updated: 2026-08-18 (Scenario 2 nine-locale run and validation refinements)_
+_Last updated: 2026-08-25 (structured scenario modules and validation contract)_
 
 ## What this skill does
 
-`locale-test` validates MicroStrategy Library across multiple locales. Scenario 1 uses `agent-browser`; Scenario 2 keeps browser execution in `playwright-cli`. Both scenarios use the same four-phase artifact contract. For each locale the skill:
+`locale-test` validates MicroStrategy Library across multiple locales. Both scenarios execute browser work through `playwright-cli` and use the same four-phase artifact contract. For each locale the skill:
 
 1. Generates locale-correct prompt input values (number + datetime)
 2. Drives the scenario-specific browser runner to exercise the configured Library objects and capture screenshots
@@ -13,7 +13,22 @@ _Last updated: 2026-08-18 (Scenario 2 nine-locale run and validation refinements
 
 ---
 
-## Current Scenario 2 contract — 2026-08-18
+## Current Scenario 1 contract — 2026-08-25
+
+- Runner: `bash skills/locale-test/scripts/run.sh [--locale CODE] [--config ABS] [--output-root ABS]`
+- Dedicated agent role: `locale-playwright-runner`
+- Browser implementation: headed `playwright-cli` with the absolute `skills/locale-test/playwright.config.json` path
+- Every locale uses its own `locale-s1-<locale>` named session, resizes to **1920 × 1080** before login, and closes only that session
+- All ten canonical checkpoints use Playwright `screenshot --filename=<absolute path>`; a blank or loading capture is never accepted as evidence
+- D01 discovery checks an exact Home title/object-ID link first, then uses bounded full Global Search with the same exact-title and configured-object-ID gate
+- Initial and reprompt dates are selected through the calendar icon. Hour, minute, and second are individually entered with Playwright `fill`, read back as exactly `21`, `01`, and `15`, retried once on mismatch, and block Apply after a second mismatch
+- Initial and reprompt results require bounded non-loading readiness with a real non-empty grid row or Re-Prompt control. Filter capture additionally opens the panel when needed and requires its real qualifier/date content
+- D02 uses bounded full Global Search and accepts only exact title `D02_ServerMessage_Unpublish` plus object ID `9749EEC68E414F5D2E9FC591B10F3323` before collecting the Server Error and details
+- The Scenario 1 Grid 1 first row and Re-Prompt first row checks compare only the locale-formatted calendar date; displayed time is ignored. The 14-check validator and per-locale report contract remain unchanged.
+
+---
+
+## Current Scenario 2 contract — 2026-08-25
 
 ### Execution and entry points
 
@@ -22,6 +37,7 @@ _Last updated: 2026-08-18 (Scenario 2 nine-locale run and validation refinements
 - Default browser mode: **Headless On**
 - Interactive debugging only: add `--headed`
 - Browser implementation: `playwright-cli` with `skills/locale-test/playwright.config.json`
+- Browser viewport and explicit resize: **1920 × 1080**
 - Dedicated agent role: `locale-playwright-runner`
 - Every locale uses its own named session, captures up to 25 canonical checkpoints, and closes only that session
 - A single locale can be selected with `--locale <locale>`; credentials and URL can be overridden only with a single selected locale
@@ -45,27 +61,31 @@ The flow covers Dashboard Authoring and its Filter/date-picker surfaces, Report 
 
 ### Scenario 2 validation contract
 
-Each locale has exactly **35 checks**.
+Each locale has exactly **34 checks**.
 
 - `Dashboard grid 2 number format` was removed because Grid 2 has no metric. Grid 2 validates datetime only.
 - `Dashboard Day filter date format` compares the logical calendar date only; ignore the displayed time and day-period wording.
-- `Report prompt date format` compares the logical calendar date only; ignore time and hour zero-padding.
+- `Dashboard grid 1 datetime format`, `Dashboard grid 2 datetime format`, `Report grid datetime format`, and `Report result grid datetime format` keep their check names but compare only the calendar-date portion against the date pattern derived from `Datetime Format1`; whether time is present and all hour/minute/second values are ignored.
+- `Report Filter panel datetime format` and `filterPanelDatetimeObservation` were removed from the check, browser extraction, placeholder, and report contracts.
+- `Report prompt date format` requires logical date `2020-05-12`, uses the date pattern derived from `Datetime Format1` (not `Datetime Format2`), and ignores time presence and hour/minute/second values.
+- `Dashboard bookmark datetime format` keeps its existing check name but compares only the displayed bookmark calendar-date portion against the date pattern derived from `datetimeFormat1` by removing its time portion. Whether the UI displays a time, and the displayed hour/minute/second values, are ignored. The date display pattern is still required; no hard-coded date value is used.
 - `Dashboard Cost number format` compares numeric value, sign, and decimal separator; grouping separators are not judged.
 - `Report Filter panel metric number format` uses the same grouping-insensitive rule.
 - `Report prompt default number value` verifies numeric value `12345.67`; prompt defaults intentionally omit grouping.
 - For `fr-BE`, a period grouping separator is expected and accepted for all number-format checks even when the configured example uses a narrow no-break space.
 - OOTB product strings are judged for locale language. Object names, attribute/metric names, data values, product names, and file-format names are not translation failures.
 - A panel or blade passes only from its own visibly opened screenshot/observation; evidence from another surface cannot substitute for missing evidence.
-- Overall locale status is PASSED only when all 35 checks pass.
+- Overall locale status is PASSED only when all 34 checks pass.
 
 The rule-bearing implementation files are:
 
-- `scripts/lib/build-scenario2-browser-prompt.mjs`
-- `scripts/lib/build-scenario2-validator-prompt.mjs`
-- `scripts/lib/build-scenario2-report-prompt.mjs`
+- `scripts/lib/scenario2/browser/build-browser-prompt.mjs`
+- `scripts/lib/scenario2/validator-prompt.mjs`
+- `scripts/lib/scenario2/report-prompt.mjs`
+- `scripts/lib/scenario2/summary-prompt.mjs`
 - `scripts/run-scenario2.mjs`
 
-The current Scenario 2 test suite passes **60/60 tests** across 11 test files.
+The current Scenario 2 test suite passes **38/38 tests** across 9 test files.
 
 ### Locale format source of truth
 
@@ -101,7 +121,7 @@ Consolidated summary:
 | `sk-SK` | 21 | 14 | FAILED |
 | **Total** | **214** | **101** | **0/9 locales passed** |
 
-There are 315 checks and 224 screenshot artifacts. `lt-LT` has 24/25 screenshots because checkpoint `05-dashboard-date-picker.png` is missing; all other locales have 25/25.
+This historical run predates the current 34-check contract. It contains 315 checks and 224 screenshot artifacts. `lt-LT` has 24/25 screenshots because checkpoint `05-dashboard-date-picker.png` is missing; all other locales have 25/25.
 
 The `ca-ES` report is under the earlier single-locale run:
 
@@ -119,7 +139,7 @@ When a comparison rule changes but the captured UI evidence remains valid:
 2. Recalculate `validation.json` from the existing `extracted-output.json` and screenshots.
 3. Regenerate each affected `report.md`, then regenerate `summary.md` from all final reports.
 4. Do not rewrite `extracted-output.json` or screenshots merely to change a verdict.
-5. Verify 35 ordered checks per locale, report/JSON status alignment, failure-row totals, screenshot links, and summary arithmetic.
+5. Verify 34 ordered checks per locale, report/JSON status alignment, failure-row totals, screenshot links, and summary arithmetic.
 
 The 2026-08-18 refinements were report-only corrections: no browser rerun was required.
 

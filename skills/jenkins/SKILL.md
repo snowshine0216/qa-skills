@@ -105,6 +105,36 @@ jenkins.mjs --ci <label> build --job "my-job"
 jenkins.mjs --ci <label> build --job "my-job" --params '{"BRANCH":"main","ENV":"dev"}'
 ```
 
+A successful `build` JSON includes `queueUrl` from this POST's `Location` header
+(this queue item). `queueItem` may still be the global `queue.items[0]` leftover
+and is not identity. Missing `Location` yields `"queueUrl": null` — do not treat
+`queueItem` as a fallback.
+
+### Job config
+
+```bash
+jenkins.mjs --ci <label> job --job "my-job"
+```
+
+GETs `/job/{name}/api/json` and prints `name`, `url`, `_class`, `leaf`,
+`scriptPath`, and a `parameters` map of name → default value (missing default is
+`""`). When JSON omits `definition.scriptPath`, `job --job` fills it from the
+first `<scriptPath>` in `config.xml`. `leaf` is true only for a Pipeline
+`WorkflowJob`, not a MultiJob or folder. Requires `--job`. Job 404 uses the same
+`request()` failure as other verbs (exit 10, `{ok:false,...}` on stderr).
+
+### Queue item
+
+```bash
+jenkins.mjs --ci <label> queue-item --url <queueUrl>
+```
+
+GETs the queue item (appends `/api/json` when missing) and polls until
+`executable.number` is present or the item is gone (HTTP 404). Poll interval is
+`JENKINS_POLL_MS` (default 2000). There is no production cap on a still-queued
+item. Requires `--url`. A 404 prints `{ok:false, gone:true, executable:null}`
+and exits 0.
+
 ### Check build status
 
 ```bash

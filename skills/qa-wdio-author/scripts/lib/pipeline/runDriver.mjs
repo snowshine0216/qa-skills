@@ -1,0 +1,171 @@
+import { basename } from 'node:path'
+import { resolveRunDir, RunResolutionError } from '../../../../../lib/run-trace/resolveRunDir.mjs'
+import { UsageError, parseArgs } from '../cli/parseArgs.mjs'
+import { assertApprovePlanAllowed } from '../cli/approvePlanGuard.mjs'
+import { captureOperatorRequest } from './operatorRequestCapture.mjs'
+import { WorktreeError } from '../author/ensureWorktree.mjs'
+import { CiError } from '../ci/ciError.mjs'
+import { LocalRunError } from '../local-run/localRunError.mjs'
+import { driveLocalRun } from '../local-run/driveLocalRun.mjs'
+import { drivePr } from '../pr/drivePr.mjs'
+import { PrError } from '../pr/prError.mjs'
+import { driveAfterPr } from './driveAfterPr.mjs'
+import { driveAuthor, driveBind, driveInputs, drivePlan } from './driveStages.mjs'
+import { beginStage, finishStage } from './stageLifecycle.mjs'
+import { defaultRun, defaultTask, loadState, saveState, stampRunStart } from './runState.mjs'
+
+const SKILL = 'qa-wdio-author'
+const HALT_EXIT = 5
+const RESOLUTION_EXIT = 3
+
+const fail = (exitCode, stderr) => ({
+  exitCode, stdout: '', stderr, haltText: '', runDir: '', runId: '',
+})
+
+const haltResult = ({ runDir, runId, haltText }) => ({
+  exitCode: HALT_EXIT, stdout: '', stderr: haltText, haltText, runDir, runId,
+})
+
+const usageOrThrow = (error) => {
+  if (error instanceof UsageError) return fail(error.code, error.message)
+  throw error
+}
+
+function parseCli(argv) {
+  try { return { parsed: parseArgs(argv) } }
+  catch (error) { return { fail: usageOrThrow(error) } }
+}
+
+function resolveDir(parsed, env) {
+  try {
+    return {
+      resolved: resolveRunDir({
+        skill: SKILL,
+        feature: parsed.feature,
+        resume: parsed.resume,
+        runId: parsed.runId,
+        overrideEnvVar: 'QA_WDIO_RUN_DIR',
+        env,
+      }),
+    }
+  } catch (error) {
+    if (error instanceof RunResolutionError) return { fail: fail(RESOLUTION_EXIT, error.message) }
+    throw error
+  }
+}
+
+function guardApprove(parsed, task) {
+  try {
+    assertApprovePlanAllowed(parsed, task)
+    return null
+  } catch (error) {
+    return usageOrThrow(error)
+  }
+}
+
+async function mintState(resolved, parsed, argv) {
+  const task = defaultTask(parsed.feature, parsed)
+  const run = stampRunStart(defaultRun(parsed.feature), {
+    mainRoot: resolved.mainRoot,
+    argv,
+  })
+  const captured = await captureOperatorRequest(run, parsed.requestFile)
+  await saveState(resolved.runDir, { task, run: captured })
+  return { task, run: captured }
+}
+
+async function runInit(runDir, runId, task) {
+  if (task.stages?.init?.status === 'completed') return task
+  const begun = await beginStage({ runDir, runId, stage: 'init', task })
+  const finished = await finishStage({
+    runDir, runId, stage: 'init', task: begun.task, attempt: begun.attempt,
+  })
+  return finished.task
+}
+
+async function loadOrMint(resolved, parsed, argv) {
+  if (resolved.action === 'mint') return mintState(resolved, parsed, argv)
+  const loaded = await loadState(resolved.runDir)
+  return {
+    task: loaded.task || defaultTask(parsed.feature, parsed),
+    run: loaded.run || stampRunStart(defaultRun(parsed.feature), { mainRoot: resolved.mainRoot, argv }),
+  }
+}
+
+async function driveResolved(resolved, parsed, argv, env) {
+  const runId = resolved.runId || basename(resolved.runDir)
+  const { runDir, mainRoot } = resolved
+  const loaded = await loadOrMint(resolved, parsed, argv)
+  const blocked = resolved.action === 'mint' ? null : guardApprove(parsed, loaded.task)
+  if (blocked) return blocked
+  const started = await runInit(runDir, runId, loaded.task)
+  await saveState(runDir, { task: started, run: loaded.run })
+  const save = (task) => saveState(runDir, { task, run: loaded.run })
+  try {
+    const inputs = await driveInputs({ runDir, runId, mainRoot, parsed, task: started, save })
+    if (inputs.halt) return haltResult({ runDir, runId, haltText: inputs.halt })
+    const bind = await driveBind({ runDir, runId, parsed, task: inputs.task, save })
+    if (bind.halt) return haltResult({ runDir, runId, haltText: bind.halt })
+    const plan = await drivePlan({ runDir, runId, parsed, task: bind.task, save })
+    if (plan.halt) return haltResult({ runDir, runId, haltText: plan.halt })
+    const author = await driveAuthor({
+      runDir, runId, parsed, task: plan.task, save, env,
+    })
+    return afterAuthor({
+      author, runDir, runId, parsed, save, env, run: loaded.run, mainRoot,
+    })
+  } catch (error) {
+    if (
+      error instanceof WorktreeError
+      || error instanceof LocalRunError
+      || error instanceof PrError
+      || error instanceof CiError
+    ) {
+      return fail(RESOLUTION_EXIT, error.message)
+    }
+    return usageOrThrow(error)
+  }
+}
+
+async function afterAuthor({ author, runDir, runId, parsed, save, env, run, mainRoot }) {
+  if (author.spawn) {
+    return {
+      exitCode: 0,
+      stdout: `SPAWN_MANIFEST: ${author.spawn.manifestPath}`,
+      stderr: '',
+      haltText: '',
+      runDir,
+      runId,
+    }
+  }
+  const localRun = await driveLocalRun({
+    runDir, runId, task: author.task, save, env,
+  })
+  if (localRun.fail) return fail(RESOLUTION_EXIT, localRun.fail.stderr)
+  const pr = await drivePr({
+    runDir, runId, task: localRun.task, save, env,
+  })
+  if (pr.fail) return fail(RESOLUTION_EXIT, pr.fail.stderr)
+  const tail = await driveAfterPr({
+    runDir, runId, parsed, task: pr.task, save, env, run, mainRoot,
+  })
+  if (tail.halt) return haltResult({ runDir, runId, haltText: tail.halt })
+  if (tail.fail) return fail(RESOLUTION_EXIT, tail.fail.stderr)
+  const stderr = tail.durableSkipped
+    ? `DURABLE_RECORD_SKIPPED: ${tail.durableSkipped}`
+    : ''
+  return { exitCode: 0, stdout: '', stderr, haltText: '', runDir, runId }
+}
+
+export async function runSkill({ argv = [], env = process.env } = {}) {
+  const parsedResult = parseCli(argv)
+  if (parsedResult.fail) return parsedResult.fail
+  const { parsed } = parsedResult
+  if (parsed.approvePlan && !parsed.resume) {
+    const blocked = guardApprove(parsed, { stages: { plan: { status: 'pending' } } })
+    if (blocked) return blocked
+  }
+  const resolvedResult = resolveDir(parsed, env)
+  if (resolvedResult.fail) return resolvedResult.fail
+  return driveResolved(resolvedResult.resolved, parsed, argv, env)
+}

@@ -1,0 +1,37 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { WDIO_BRANCH } from '../../lib/plan/authoringTargets.mjs'
+
+const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+const DOC = resolve(skillRoot, 'references', 'ci-green.md')
+
+describe('references/ci-green.md', () => {
+  it('records this POST Location, SUCCESS + identity, one trigger, and CI-red', () => {
+    const doc = readFileSync(DOC, 'utf8')
+    expect(doc).toContain('Location')
+    expect(doc).toContain('SUCCESS')
+    expect(doc).toContain('ParametersAction')
+    expect(doc).toContain(WDIO_BRANCH)
+    expect(doc).toContain('ItemInfo_Description.config.xml')
+    expect(doc).toMatch(/one trigger/i)
+    expect(doc).toContain('web_dossier_ci')
+    expect(doc).toContain('lastSuccessfulBuild')
+    expect(doc).toContain('queue.items[0]')
+    expect(doc).toMatch(/\bAllure\b/)
+    expect(doc).not.toContain('👉✅')
+    expect(doc).toContain('Tester')
+    expect(doc).toContain('TestURL')
+    expect(doc).toContain('Password')
+    expect(doc).toContain('ExtraArgs')
+    expect(doc).toMatch(/finalize/i)
+  })
+
+  it('records stored ConfigFile snapshot at POST and Jenkinsfile properties reset', () => {
+    const doc = readFileSync(DOC, 'utf8')
+    expect(doc).toContain('properties')
+    expect(doc).toMatch(/stored ConfigFile/i)
+    expect(doc).toContain('proving-run-blockers.md')
+  })
+})

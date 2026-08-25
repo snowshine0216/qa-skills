@@ -5,21 +5,21 @@ Dashboard Authoring:
 4. In the filter panel, please check the "Day" datetime format;
 5. Click the date icon in the "Day" filter, check the GUI language and datetime format for the value;
 6. Check the data format for the metric Cost number format. Compare the numeric value and decimal separator, but do not compare the configured grouping separator;
-7. There are 2 grids in the dashboard page. For Grid 1, check the datetime and metric value format against the locale. For Grid 2, check only the datetime format because it has no metric.
+7. There are 2 grids in the dashboard page. For Grid 1, check the displayed date and metric value format against the locale. For Grid 2, check only the displayed date because it has no metric. For both grid date checks, compare only the calendar-date portion against the date pattern from `Datetime Format1`; ignore whether time is present and ignore its hour, minute, and second values.
 Back to Library home.
 
 
 Report Scenario:
 1. In the Library home, find the Report "R01_Year/Dat/Cost/Rev";
-2. Click and open the Report -> Check the GUI language here and value format on grid;
+2. Click and open the Report -> Check the GUI language and grid values. For the grid date, compare only the calendar-date portion against the date pattern from `Datetime Format1`; ignore whether time is present and ignore its hour, minute, and second values;
 3. In the toolbar, choose "Edit" report to enter the Report Authoring mode;
 4. In the Report Editor mode, check the GUI translation is right;
-5. Switch to Filter Panel, check the GUI translation; check the datetime format and the metric value format. For the metric number, compare the numeric value and decimal separator, but do not compare the configured grouping separator;
+5. Switch to Filter Panel, check the GUI translation and the metric value format. For the metric number, compare the numeric value and decimal separator, but do not compare the configured grouping separator. Do not capture or validate a Filter panel datetime;
 6. Switch to Format Panel, check the GUI translation;
 7. Switch to Theme panel, check the GUI translation;
 8. Click the "Resume Data Retrieval" button to trigger the prompt panel;
-9. Check the GUI translation in the prompt answer dialog; check the datetime/number format.
-10. Click apply button to run out the result, check the grid data format: datetime, number.
+9. Check the GUI translation in the prompt answer dialog; for `Report prompt date format`, require logical date `2020-05-12` using the date pattern from `Datetime Format1`, compare only the calendar-date portion, and ignore time presence and hour/minute/second values; also check the number format.
+10. Click apply button to run out the result and check the result-grid date and number. For the date, compare only the calendar-date portion against the date pattern from `Datetime Format1`; ignore whether time is present and ignore its hour, minute, and second values.
 11. Back to Library Home.
 
 Library Home and toolbar
@@ -33,7 +33,7 @@ Library Home and toolbar
 8. Switch to Cards Blade, check the GUI Translation;
 9. Switch to "Browse Folders" Blade, check the GUI Translation;
 10. Search and find the dashboard "D20_Bookmark+Share", open it;
-11. In the toolbar, click to open bookmark list, check the translation in it, check the datetime of that bookmark format;
+11. In the toolbar, click to open bookmark list and check its translation. For `Dashboard bookmark datetime format`, record the displayed bookmark date and compare only that calendar-date portion with the locale's `Datetime Format1` date pattern (the pattern with its time portion removed). If the UI also displays a time, it may be recorded as evidence, but ignore whether time is present and ignore its hour, minute, and second. Compare the displayed date pattern rather than a hard-coded date value;
 12. In the toolbar, click to open "Share" list, check the translation of the items in the list.
 
 Locale-specific comparison note:

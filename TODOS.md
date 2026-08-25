@@ -95,3 +95,8 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Warn when hierarchy output is non-empty but unparsable.** An exit-zero Jira response with an unexpected format currently becomes an empty hierarchy result.
 - [ ] **Persist hierarchy-discovery degradation for approval review.** A Jira hierarchy failure warns and falls back to native subtasks, but the run can still reach approval without a durable incomplete-evidence marker.
 - [ ] **Define a fair 50-child cap across native and hierarchy sources.** Fifty native subtasks can consume the cap before any hierarchy-discovered Story or Task is retained.
+
+## Followups — qa-wdio-author proving run (v0.17.1.24)
+
+- [ ] **Jenkinsfile `properties {}` resets stored ConfigFile** after the pipeline starts. Skill still does not pass ConfigFile; operator must restore `ItemInfo_Description.config.xml` before `--ci-job` and before any retrigger. Documented in `references/proving-run-blockers.md`.
+- [ ] **One default `QA_WDIO_WORKTREE` per WDIO branch.** Two proving runs on the same tracer will stomp the worktree and Library objects.

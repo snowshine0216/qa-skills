@@ -1,3 +1,26 @@
+## [0.17.1.24] - 2026-08-25
+
+### Added
+
+- **qa-wdio-author.** Authors Library WDIO from a QPO plan into a skill-managed web-dossier worktree, halt/resume through A1–A10, and gates on Tracer local-green plus this POST’s Jenkins SUCCESS and ParametersAction identity. BCED-5250 proving run closed on `WDIO_ItemInfo_Description` #3.
+
+### Fixed
+
+- **Jenkins ExtraArgs Binding.** Proving-run trigger POSTs empty `ExtraArgs` so `Jenkinsfile_web.groovy` Binding has the property; `buildWithParameters` otherwise omits empty defaults.
+- **Jenkins `job --job` scriptPath.** Live JSON omits `definition.scriptPath`; fill from the first `<scriptPath>` in `config.xml`.
+- **Local WDIO spawn buffer.** `runWdio` uses 64MiB `maxBuffer` so Allure/console logs do not truncate at Node’s 1MB default.
+
+### Docs
+
+- **Proving-run blockers.** `skills/qa-wdio-author/references/proving-run-blockers.md`: ExtraArgs Binding, Jenkinsfile `properties {}` ConfigFile reset, folder More overflow, folder-tree scroll, `QA_SKILLS_MAIN_ROOT`.
+
+## [0.17.1.23] - 2026-08-25
+
+### Fixed
+
+- **Jenkins web agents filling disk.** Documented the 1 GiB Disk Space Monitor outage on `web_node10.23.34.106` / `web_node10.23.36.175` and added `workspace-gc.sh` (daily cron) so leftover job workspaces can be reclaimed even when Jenkins has marked the node offline.
+- **Vitest collecting git worktrees.** Root `vitest.config.js` now excludes `.worktrees/**`, matching the existing `.claude/worktrees/**` ignore.
+
 ## [0.17.1.22] - 2026-08-24
 
 ### Fixed

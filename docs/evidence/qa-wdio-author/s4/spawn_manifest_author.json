@@ -1,0 +1,17 @@
+{
+  "requests": [
+    {
+      "dispatch": {
+        "agentName": "implementer",
+        "args": {
+          "task": "# Author WDIO implementer task\n\nWork in /tmp/qa-wdio-s4-fixture/wt only. Do not write to Documents `m2021` or any other checkout.\n\nScript-written files are already on disk — do not rewrite them, and do not type GUIDs or the ineligible username:\n\n- `/tmp/qa-wdio-s4-fixture/wt/tests/wdio/specs/regression/itemInfoDescription/objects.js` — eligible spec imports `./objects.js` and does not type GUIDs\n- `/tmp/qa-wdio-s4-fixture/wt/tests/wdio/specs/regression/itemInfoDescription/users.js` — privilege spec imports `./users.js` (privilege spec only) and does not type the username\n\n## Write these files\n\n- `/tmp/qa-wdio-s4-fixture/wt/tests/wdio/specs/regression/itemInfoDescription/ItemInfo_Description.spec.js` — `[BCED-5250_01]`–`_04`; imports `./objects.js`; does not import `./users.js`\n- `/tmp/qa-wdio-s4-fixture/wt/tests/wdio/specs/regression/itemInfoDescription/ItemInfo_Description_Privilege.spec.js` — `[BCED-5250_05]`; imports `./objects.js` and `./users.js`\n- `/tmp/qa-wdio-s4-fixture/wt/tests/wdio/api/objectDescription.js` (`objectDescription.js`) — `getObjectDescription` + `updateObjectDescription`. Do not extend `renameObject.js` / `getObjectAcl.js`.\n- Getters on existing `/tmp/qa-wdio-s4-fixture/wt/tests/wdio/pageObjects/library/InfoWindow.js` (`InfoWindow`) and `/tmp/qa-wdio-s4-fixture/wt/tests/wdio/pageObjects/library/ListView.js` (`ListView`) — InfoWindow / ListView getters only\n\n## Locators (ticket 03)\n\n- Overlay Home/Recommendations grid IW: `.mstrd-RecommendationsContainer-main`\n- Folder / list IW: `.mstrd-InfoPanelSidebarContainer-content`\n- Description display: `#dossierDescription` or `.mstrd-RecommendationsMainInfo-description`\n- Add/Edit description: `[data-feature-id=\"library-item-info-edit-description\"]`\n- Description input: `.mstrd-RecommendationsMainInfo-descriptionInput`\n- Rename: `[data-feature-id=\"library-item-info-rename\"]`\n- Name input: `.mstrd-RecommendationsMainInfo-nameInput`\n\n## Spec contracts\n\n- Nested `describe` restore on `_01`–`_04` (`beforeEach` GET, `afterEach` PUT). **No restore** on `_05`.\n- Privilege spec only, before `_05`: `libraryPage.switchUser({ username: ineligibleUser.username, password: '' })` importing `./users.js`. Empty password at the call site; never store a password key.\n- Specs use `since().expect()`. No `$` / `browser.pause` / `waitUntil` in specs (poll loops belong in POs).\n- No new POM class, no `pageBuilder` key, no `featureMapping.json`, no `constants/library.js`.\n\n## Receipt\n\nWrite a receipt at `output_file` listing the WDIO paths actually written (specs, PO getters, api).\n",
+          "label": "author-wdio",
+          "mode": "run",
+          "runtime": "subagent",
+          "output_file": "/tmp/qa-wdio-s4-fixture/run/author_spawn_receipt.json",
+          "dispatch_receipt_path": "/tmp/qa-wdio-s4-fixture/run/author_spawn_receipt.json.dispatch-receipt.json"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+{"kind":"start","stage":"init","attempt":1,"timestamp":"2026-08-24T07:54:13.313Z","lifecycle":"open"}
+{"kind":"end","stage":"init","attempt":1,"timestamp":"2026-08-24T07:54:13.314Z","lifecycle":"close"}
+{"kind":"start","stage":"inputs","attempt":1,"timestamp":"2026-08-24T07:54:13.357Z","lifecycle":"open"}

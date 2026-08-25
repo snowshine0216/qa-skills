@@ -40,6 +40,8 @@ import { readGeneratorStamp } from '../../skills/qa-plan-orchestrator/scripts/li
 import { PHASE_LEGEND_NOTES } from '../../skills/qa-plan-orchestrator/scripts/lib/docs/phaseLegendNotes.mjs'
 import { TRACE_PIPELINE as BROWSER_TEST_PIPELINE } from '../../skills/qa-browser-test/scripts/lib/run-context/stagePipeline.mjs'
 import { STAGE_LEGEND_NOTES } from '../../skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs'
+import { TRACE_PIPELINE as WDIO_AUTHOR_PIPELINE } from '../../skills/qa-wdio-author/scripts/lib/pipeline/stagePipeline.mjs'
+import { STAGE_LEGEND_NOTES as WDIO_AUTHOR_NOTES } from '../../skills/qa-wdio-author/scripts/lib/docs/stageLegendNotes.mjs'
 import { COST_EVENTS_FILENAME } from '../../lib/run-trace/reportIo.mjs'
 import { resolveQpoArtifactOwnership, shouldProjectQpoArtifactOwnership } from './artifactOwnership.mjs'
 import {
@@ -97,6 +99,15 @@ const REGISTRY = Object.freeze({
     pipeline: BROWSER_TEST_PIPELINE,
     phaseNotes: STAGE_LEGEND_NOTES,
     costEvents: 'events.jsonl',
+  }),
+  // These notes are NOT flattened. Same reason as qa-browser-test: they are
+  // authored as the plain text a reader sees. Pipeline + phaseNotes +
+  // costEvents are one fact; do not register the reserved rows without the
+  // cost channel. Drift guard: skills/qa-wdio-author/references/stage-legend.md.
+  'qa-wdio-author': Object.freeze({
+    pipeline: WDIO_AUTHOR_PIPELINE,
+    phaseNotes: WDIO_AUTHOR_NOTES,
+    costEvents: COST_EVENTS_FILENAME,
   }),
   'qa-plan-orchestrator-ablation-v4': Object.freeze({
     pipeline: ABLATION_PIPELINE,

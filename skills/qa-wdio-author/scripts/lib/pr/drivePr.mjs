@@ -1,0 +1,31 @@
+// I/O: pr stage. Green closes; git/gh fail is failStage (exit 3, not a halt).
+import { resolveWdioWorktree } from '../author/paths.mjs'
+import { ensureStageOpen, failStage, finishStage } from '../pipeline/stageLifecycle.mjs'
+import { confirmPr } from './confirmPr.mjs'
+import { PrError } from './prError.mjs'
+
+export async function drivePr({ runDir, runId, task, save, env }) {
+  if (task.stages?.pr?.status === 'completed' && task.pr_url) return { task }
+  const opened = await ensureStageOpen({ runDir, runId, stage: 'pr', task })
+  try {
+    const result = await confirmPr({
+      worktreePath: resolveWdioWorktree(env),
+      runDir,
+      env,
+    })
+    const stamped = { ...opened.task, pr_url: result.url }
+    const finished = await finishStage({
+      runDir, runId, stage: 'pr', task: stamped, attempt: opened.attempt,
+    })
+    await save(finished.task)
+    return { task: finished.task }
+  } catch (error) {
+    if (!(error instanceof PrError)) throw error
+    const failed = await failStage({
+      runDir, runId, stage: 'pr', task: opened.task, attempt: opened.attempt,
+      error: error.message,
+    })
+    await save(failed.task)
+    return { task: failed.task, fail: { stderr: error.message } }
+  }
+}

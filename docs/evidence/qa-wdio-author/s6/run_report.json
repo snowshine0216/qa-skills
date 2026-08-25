@@ -1,0 +1,685 @@
+{
+  "report_schema_version": 1,
+  "generated_at": "2026-08-25T04:02:56.701Z",
+  "run": {
+    "skill": "qa-wdio-author",
+    "feature": "BCED-5250",
+    "run_id": "20260825T040253Z-d5bd899a",
+    "run_key": "6a83907d-e0af-4d38-97f5-ec11bf7053e6",
+    "started_at": "2026-08-25T04:02:53.216Z",
+    "updated_at": null,
+    "finalized_at": "2026-08-25T04:02:56.683Z",
+    "status": "finalized",
+    "state_read_failure": null,
+    "task_state_read_failure": null,
+    "provisional": {
+      "fired": false,
+      "markers": []
+    },
+    "flag_values": [
+      {
+        "flag": "--automation-user",
+        "value": true
+      },
+      {
+        "flag": "--bind-map",
+        "value": true
+      },
+      {
+        "flag": "--ineligible-user",
+        "value": true
+      },
+      {
+        "flag": "--qa-plan",
+        "value": true
+      }
+    ],
+    "priority_budget_diagnostic": null,
+    "advisories": [],
+    "blocking_issues": [],
+    "decision_chain": [],
+    "phase_state": {
+      "task_current_phase": null,
+      "effective_phase": "finalize",
+      "source": "terminal_trace",
+      "terminal_trace": {
+        "stage": "finalize",
+        "attempt": 1,
+        "lifecycle": "close",
+        "ts": "2026-08-25T04:02:56.683Z"
+      }
+    },
+    "wiki_retrieval": null,
+    "wiki_generation": null,
+    "last_activity_at": "2026-08-25T04:02:56.683Z",
+    "provenance": {
+      "operator_request": null,
+      "operator_request_capture": {
+        "captured": false,
+        "reason": "no --request-file was passed; the operator prompt was not captured for this run",
+        "checked_at": "2026-08-25T04:02:53.237Z",
+        "source": null
+      },
+      "version_at_start": null,
+      "version_at_finalize": null,
+      "version_drifted": false,
+      "git_sha": null,
+      "flags": [
+        "--automation-user",
+        "--bind-map",
+        "--ineligible-user",
+        "--qa-plan"
+      ],
+      "feature_type": null,
+      "legacy_reference": null,
+      "capability_applicability": null,
+      "routing_source": null,
+      "evidence_reused_from": null,
+      "evidence_reuse": null,
+      "experiment": null
+    },
+    "fingerprint": "unknown"
+  },
+  "stages": [
+    {
+      "gate": "init",
+      "stage": "init",
+      "index": 0,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "init::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:53.255Z",
+          "ended_at": "2026-08-25T04:02:53.257Z",
+          "duration_ms": 2,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "inputs",
+      "stage": "inputs",
+      "index": 1,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "inputs::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:53.283Z",
+          "ended_at": "2026-08-25T04:02:53.284Z",
+          "duration_ms": 1,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "bind",
+      "stage": "bind",
+      "index": 2,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "bind::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:53.311Z",
+          "ended_at": "2026-08-25T04:02:53.311Z",
+          "duration_ms": 0,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "plan",
+      "stage": "plan",
+      "index": 3,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "plan::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:53.328Z",
+          "ended_at": "2026-08-25T04:02:53.402Z",
+          "duration_ms": 74,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 1
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "author",
+      "stage": "author",
+      "index": 4,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "author::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:53.749Z",
+          "ended_at": "2026-08-25T04:02:54.034Z",
+          "duration_ms": 285,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 1,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "local_run",
+      "stage": "local_run",
+      "index": 5,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "local_run::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:54.046Z",
+          "ended_at": "2026-08-25T04:02:54.698Z",
+          "duration_ms": 652,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "pr",
+      "stage": "pr",
+      "index": 6,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "pr::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:54.716Z",
+          "ended_at": "2026-08-25T04:02:56.351Z",
+          "duration_ms": 1635,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "ci_job",
+      "stage": "ci_job",
+      "index": 7,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "ci_job::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:56.437Z",
+          "ended_at": "2026-08-25T04:02:56.437Z",
+          "duration_ms": 0,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "ci_run",
+      "stage": "ci_run",
+      "index": 8,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "ci_run::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:56.454Z",
+          "ended_at": "2026-08-25T04:02:56.664Z",
+          "duration_ms": 210,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    },
+    {
+      "gate": "finalize",
+      "stage": "finalize",
+      "index": 9,
+      "reservation": "reserved",
+      "post_completion": false,
+      "ran": true,
+      "outcome": "closed",
+      "attempts": [
+        {
+          "attempt": 1,
+          "key": "finalize::1",
+          "outcome": "closed",
+          "traced": true,
+          "opened_at": "2026-08-25T04:02:56.682Z",
+          "ended_at": "2026-08-25T04:02:56.683Z",
+          "duration_ms": 1,
+          "timing_source": "cost",
+          "lifecycle_source": "cost+trace",
+          "steps": {
+            "ok": 0,
+            "failed": 0,
+            "skipped": 0,
+            "halted": 0
+          },
+          "gates": {
+            "pass": 0,
+            "fail": 0,
+            "not_yet_evaluated": 0
+          },
+          "artifacts": {
+            "declared_in": 0,
+            "declared_out": 0,
+            "missing_out": 0
+          },
+          "llm_calls": {
+            "total": 0,
+            "without_output": 0
+          }
+        }
+      ]
+    }
+  ],
+  "units": [],
+  "artifacts": [],
+  "invocations": [],
+  "llm_calls": [],
+  "errors": {
+    "failed_stages": [],
+    "gate_failures": [],
+    "steps_by_path": [
+      {
+        "step": "phase_halt",
+        "status": "halted",
+        "outcome_code": null,
+        "count": 1,
+        "stages": [
+          "plan::1"
+        ],
+        "sample_reason": "HALT_REASON: plan-unconfirmed\nPHASE: plan\nEXPECTED_INPUT: automation_plan.md\nEXPECTED_OUTPUT: --approve-plan whose digest matches PLAN_DIGEST\nPLAN_DIGEST: sha256:edc52b92676b0b33e80ed39cc2876964a400fcb95a3347832e922aa2c5a6c45e\nNEXT_ACTION: bash skills/qa-wdio-author/scripts/run.sh BCED-5250 --approve-plan --resume --run-id 20260825T040253Z-d5bd899a",
+        "occurrences": [
+          {
+            "stage": "plan",
+            "attempt": 1,
+            "key": "plan::1",
+            "reason": "HALT_REASON: plan-unconfirmed\nPHASE: plan\nEXPECTED_INPUT: automation_plan.md\nEXPECTED_OUTPUT: --approve-plan whose digest matches PLAN_DIGEST\nPLAN_DIGEST: sha256:edc52b92676b0b33e80ed39cc2876964a400fcb95a3347832e922aa2c5a6c45e\nNEXT_ACTION: bash skills/qa-wdio-author/scripts/run.sh BCED-5250 --approve-plan --resume --run-id 20260825T040253Z-d5bd899a"
+          }
+        ]
+      }
+    ]
+  },
+  "findings_summary": null,
+  "metrics": {
+    "stages_reserved": {
+      "value": 10,
+      "measurable": true,
+      "reason": null
+    },
+    "stages_ran": {
+      "value": 10,
+      "measurable": true,
+      "reason": null
+    },
+    "stages_not_run": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "stages_failed": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "stages_paused": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "stages_untraced": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "stage_attempts_total": {
+      "value": 10,
+      "measurable": true,
+      "reason": null
+    },
+    "wall_clock_ms": {
+      "value": 3467,
+      "measurable": true,
+      "reason": null
+    },
+    "stage_time_ms_total": {
+      "value": 2860,
+      "measurable": true,
+      "reason": null
+    },
+    "longest_stage": {
+      "value": {
+        "key": "pr::1",
+        "stage": "pr",
+        "duration_ms": 1635
+      },
+      "measurable": true,
+      "reason": null
+    },
+    "llm_calls_total": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "llm_calls_without_output": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "llm_tokens_total": {
+      "value": {
+        "input": 0,
+        "output": 0,
+        "total": 0
+      },
+      "measurable": true,
+      "reason": null
+    },
+    "llm_tokens_source": {
+      "value": "none",
+      "measurable": true,
+      "reason": null
+    },
+    "llm_tokens_unmeasured_calls": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "llm_calls_with_declared_model": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "artifacts_total": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "artifacts_missing": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "artifact_bytes_total": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "artifacts_unmeasured_bytes": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "steps_failed": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "steps_skipped": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "steps_without_outcome_code": {
+      "value": 1,
+      "measurable": true,
+      "reason": null
+    },
+    "failure_paths_distinct": {
+      "value": 1,
+      "measurable": true,
+      "reason": null
+    },
+    "gate_failures": {
+      "value": 0,
+      "measurable": true,
+      "reason": null
+    },
+    "validation_rounds": {
+      "value": null,
+      "measurable": false,
+      "reason": "run.json carries no validation_history array"
+    }
+  },
+  "completeness": {
+    "verdict": "pass",
+    "evaluated": true,
+    "reason": null,
+    "violations": []
+  },
+  "trace_health": {
+    "lines_total": 23,
+    "unparsable_lines": 0,
+    "write_failures": []
+  }
+}
