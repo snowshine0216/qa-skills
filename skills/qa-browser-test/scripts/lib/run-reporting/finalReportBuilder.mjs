@@ -141,7 +141,7 @@ export function buildFinalReportPrompt({
 ## Inputs (already on disk)
 
 - \`task.json\` and \`run.json\` under ${runDir} — workflow state and run metadata
-- \`scenarios/<scenario-id>/result.json\` (one per scenario) under ${runDir} — authoritative per-scenario data
+- \`scenarios/<scenario-id>/result.json\` (one per scenario) under ${runDir} — authoritative per-scenario fields: status, step counts/details, errors[], observations[], and lessons; must never read or treat defect_candidates[] as authoritative
 - \`scenarios/<scenario-id>/screenshots/\` — referenceable screenshots
 - \`objects/<name>/result.json\` — Stage 5 object outcomes (status, location, errors[])
 - ${objectsInputLine}; entries carry status + errors[] mirrored from the result files

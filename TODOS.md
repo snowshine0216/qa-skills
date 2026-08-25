@@ -88,3 +88,8 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Unreadable `trace.jsonl` still attributes wiki clones as `out`.** Capture WARNs on non-ENOENT reads but copy exclusion is off for that close.
 - [ ] **`includes('/sources/')` matches any checkout named `sources`.** Staging detection should be path-prefix from the run root, not a substring.
 - [ ] **`HALT_COLLAPSE_UNCONFIRMED` can append `asked` after an `answered` stamp.** Phase 2.5 stamps routing then may halt on collapse; the chain should stay asked-then-answered.
+
+## Followups — QBT Lifetime filtering (v0.17.1.22)
+
+- [ ] **Make Product Defects store replacement atomic.** `writeDefects` writes `product_defects.jsonl` directly; a crash, ENOSPC, or partial write can leave malformed survivor state that the reader skips. Write a sibling temporary file, fsync as appropriate, then rename.
+- [ ] **Evaluate status/channel constraints for future Lifetime allowlist revisions.** The resolved C3 contract deliberately uses substring rules, so a matching real 4xx/5xx can be suppressed. Preserve the shipped twelve-rule contract until replacement signatures have reviewed evidence and regression coverage.

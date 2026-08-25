@@ -42,6 +42,19 @@ describe('resolvePlannedScenarios', () => {
 })
 
 describe('buildFinalReportPrompt', () => {
+  it('limits scenario authority to named result fields and Product Defects detail to survivors', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+      scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+    })
+
+    expect(prompt).toContain('status, step counts/details, errors[], observations[], and lessons')
+    expect(prompt).toContain('product_defects.jsonl')
+    expect(prompt).toContain('defect_candidates_triage.json')
+    expect(prompt).toContain('counts and triage failures only')
+    expect(prompt).toContain('must never read or treat defect_candidates[] as authoritative')
+  })
+
   it('renders the frozen execution scope and keeps excluded cases distinct from blocked', () => {
     const prompt = buildFinalReportPrompt({
       runId: 'BCIN-8194', runDir: '/abs/run',

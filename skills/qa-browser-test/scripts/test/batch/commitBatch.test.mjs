@@ -137,17 +137,21 @@ function writeResult(path, unitId, status, extra = {}) {
   writeFileSync(path, JSON.stringify({ scenario_id: unitId, status, steps_total: 1, steps_pass: status === 'pass' ? 1 : 0, ...extra }))
 }
 
-// Env isolation — commitBatch's own transitive deps (dispatchBatch/prepBatch) read
-// QA_BROWSER_LANES/QA_LANE_<k>_USER/PASS straight from process.env.
+// Env isolation — commitBatch's transitive batch dependencies merge process.env with
+// loadDotenv(), so lane cleanup alone is not enough. Each test owns an empty dotenv root.
 const ENV_KEYS = [
-  'QA_BROWSER_LANES', 'QA_BROWSER_PARALLEL',
+  'QA_SKILLS_MAIN_ROOT', 'QA_SKILLS_HOME', 'QA_BROWSER_LANES', 'QA_BROWSER_PARALLEL',
   ...[1, 2, 3, 4, 5].flatMap((k) => [`QA_LANE_${k}_USER`, `QA_LANE_${k}_PASS`]),
 ]
 let savedEnv
+let dotenvRoot
 
 beforeEach(() => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]))
   for (const k of ENV_KEYS) delete process.env[k]
+  dotenvRoot = mkdtempSync(join(tmpdir(), 'dotenv-'))
+  process.env.QA_SKILLS_MAIN_ROOT = dotenvRoot
+  process.env.QA_SKILLS_HOME = dotenvRoot
 })
 
 afterEach(() => {
@@ -155,6 +159,7 @@ afterEach(() => {
     if (savedEnv[k] === undefined) delete process.env[k]
     else process.env[k] = savedEnv[k]
   }
+  rmSync(dotenvRoot, { recursive: true, force: true })
 })
 
 // Seeds a 5-scenario batch (scenario-01..05), dispatched in one parallel round, and

@@ -1,26 +1,11 @@
-import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
 import { selectPromotionSource } from '../../lib/final/phase7PlanPromotion.mjs'
 import { buildFinalPlanHeader } from '../../lib/final/finalPlanHeader.mjs'
 import { applyCapabilityPendingReviewNotice } from '../../lib/capability/capabilityPendingReviewNotice.mjs'
 import { collect } from '../../../../strategy-knowledge/scripts/lib/ingest/rawCollector.mjs'
-import {
-  COMPILE_STAMP_BASENAME,
-  digestRawContent,
-  isCollectedEvidence,
-} from '../../../../strategy-knowledge/scripts/lib/compile/compileSkipContract.mjs'
-
-async function rawDigestRows(rawRunDir) {
-  const rows = []
-  for (const name of await readdir(rawRunDir)) {
-    const info = await stat(join(rawRunDir, name))
-    if (info.isFile() && isCollectedEvidence(name)) {
-      rows.push({ name, content: await readFile(join(rawRunDir, name), 'utf8') })
-    }
-  }
-  return rows
-}
+import { recordCompileStamp } from '../../../../strategy-knowledge/scripts/lib/compile/compileStamp.mjs'
 
 async function seedCurrentWikiCompile({ knowledgeDir, runDir, featureId }) {
   const rawDir = join(runDir, '.staging', 'wiki')
@@ -34,11 +19,13 @@ async function seedCurrentWikiCompile({ knowledgeDir, runDir, featureId }) {
     slug, type: 'operational', source: `qa-plan-orchestrator/${featureId}`,
     body_path: articlePath, updated_at: '2026-08-08T00:00:00.000Z',
   }] }, null, 2)}\n`)
-  await writeFile(join(rawRunDir, COMPILE_STAMP_BASENAME), `${JSON.stringify({
-    source: 'qa-plan-orchestrator', run_key: featureId, article_slug: slug,
-    raw_digest: digestRawContent(await rawDigestRows(rawRunDir)),
-    compiled_at: '2026-08-08T00:00:00.000Z',
-  }, null, 2)}\n`)
+  recordCompileStamp({
+    knowledgeDir,
+    source: 'qa-plan-orchestrator',
+    runKey: featureId,
+    articlePath,
+    rawRunDir,
+  })
 }
 
 async function previewFinalPlan({ runDir, featureId }) {

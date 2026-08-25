@@ -140,6 +140,18 @@ describe('runCandidateTriage', () => {
     expect(summary.suppressedCount).toBe(1)
   })
 
+  it('serializes suppression counts without suppressed candidate URLs or message bodies', async () => {
+    writeResult('scenarios/scenario-01', {
+      defect_candidates: [netCandidate('https://env/suppressed-secret.js', 404)],
+    })
+
+    await runCandidateTriage({ runDir, allowlist: [{ urlPattern: 'suppressed-secret.js' }] })
+
+    const serialized = readFileSync(join(runDir, 'defect_candidates_triage.json'), 'utf8')
+    expect(serialized).not.toContain('suppressed-secret.js')
+    expect(serialized).not.toContain('Not Found')
+  })
+
   it('persists raw, allowlisted, deduplicated, surviving and malformed counts without rewriting raw results', async () => {
     const result = {
       scenario_id: 'scenario-01',

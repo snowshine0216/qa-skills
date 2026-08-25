@@ -16,6 +16,7 @@ export default defineConfig({
       // Executed only by Playwright's runner. Vitest importing this file makes
       // Playwright reject test.use() before either runner can collect a test.
       '**/*.browser.test.mjs',
+      'skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs',
     ],
     // Points every suite's parity map at a temp shard dir unless it sets one
     // itself — the committed shards are never a test's write target. Also

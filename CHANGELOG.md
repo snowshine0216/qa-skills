@@ -1,3 +1,13 @@
+## [0.17.1.22] - 2026-08-24
+
+### Added
+
+- **QBT Lifetime candidate filtering and final-report writer firewall.** Stage 8 applies the exact twelve-rule C3 allowlist, persists only surviving Product Defects, retains count-only suppression evidence, preserves raw scenario results, and prevents final-report generation from treating raw `defect_candidates[]` as authoritative.
+
+### Fixed
+
+- **Repository baseline verification is clone-stable.** QBT batch tests isolate dotenv credentials; customer-defect trust checks tolerate only the exact macOS ambient temporary-root metadata churn and omit only named Stage 5 operational outputs; frozen-QPO compile stamps use durable knowledge state; presentation statistics verify tracked immutable evidence.
+
 ## [0.17.1.21] - 2026-08-22
 
 ### Docs

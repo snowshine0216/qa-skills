@@ -41,6 +41,12 @@ it('retires only the signed historical adapter and points to StageTrust', () => 
   expect(rootConfig).toMatch(/StageTrust/)
 })
 
+it('leaves the customer-defect-triage browser suite to Playwright alone', () => {
+  const excluded = excludeEntries(readConfig(CONFIG_PATHS[0]))
+  expect(excluded).toContain('skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs')
+  expect(excluded).not.toContain('**/*.spec.mjs')
+})
+
 it('serializes the aggregate suite while retaining standalone skill caps', () => {
   expect(CONFIG_PATHS.map((path) => maxWorkers(readConfig(path)))).toEqual([1, 6, 6])
 })

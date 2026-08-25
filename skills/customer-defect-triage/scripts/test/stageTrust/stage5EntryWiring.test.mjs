@@ -99,6 +99,20 @@ describe("Stage 5 first-commit entry wiring", () => {
     });
   });
 
+  it("drops only the named top-level Stage 5 operational outputs", async () => {
+    const wrapped = omitStage5Outputs({
+      listBoundFiles: async () => ({ files: [
+        "run-lease.json",
+        "assignment/current.json",
+        "run-lock/holder.json",
+        "unlisted-extra.json",
+      ], snapshot: [] }),
+    });
+    await expect(wrapped.listBoundFiles(root)).resolves.toEqual({
+      files: ["unlisted-extra.json"], snapshot: [],
+    });
+  });
+
   it("accepts the Stage 2 amendment seal as a sibling authority root and still rejects a true orphan", async () => {
     const digest = "c".repeat(64);
     const record = (id, kind, path, references = []) => ({ id, kind, path, sha256: digest, references });
@@ -160,7 +174,6 @@ describe("Stage 5 first-commit entry wiring", () => {
     expect(source).toContain("exactContract(currentHead, predecessor.stage5Contract, fs)");
   });
 });
-
 
 
 

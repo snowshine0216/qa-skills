@@ -26,6 +26,7 @@ import { buildFinalReportPromptInput } from './finalReportPromptInput.mjs'
 import { countFinalReportSpawns, assertSpawnBudgetAvailable, dispatchFinalReportSpawn } from './finalReportDispatch.mjs'
 import { recordObservedOutputs } from '../trace/observedIo.mjs'
 import { runCandidateTriage } from '../defect-detection/candidateTriageRun.mjs'
+import { C3_LIFETIME_ALLOWLIST } from '../defect-detection/lifetimeAllowlist.mjs'
 import { resolveStageAttempt } from '../trace/stageAttempt.mjs'
 import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegrity.mjs'
 
@@ -53,7 +54,7 @@ async function maybeWriteDerivedRunUsage(runDir) {
 // The summary is always written so malformed candidates and unreadable results remain
 // visible. The defect store is observed only when it exists.
 async function triageC3Candidates(runDir) {
-  const summary = await runCandidateTriage({ runDir })
+  const summary = await runCandidateTriage({ runDir, allowlist: C3_LIFETIME_ALLOWLIST })
   await recordObservedOutputs(runDir, {
     stage: 'final_report',
     attempt: await resolveStageAttempt(runDir, 'final_report'),

@@ -1,0 +1,7 @@
+{
+  "semantic_comparison_receipt_schema_version": 1,
+  "evaluator_1_output_sha256": "4574360cf3f331f1ad99109573df5b9d12f6929498354acf16b7357e4b8d391f",
+  "evaluator_2_output_sha256": "c76a83c7b9db2f1eb47d59f3cc4b2181c0f0de0de711b5509d6c0fcf60b342d0",
+  "reference_sha256": "82c757119b50e799c72cefdcf427ee7ffd6d675ebd55808558acecc082352714",
+  "comparison_sha256": "0cb7d94f16467abd03a4f8c379d483c1e47d5933bf842c69602d21d1c59e6da3"
+}

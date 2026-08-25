@@ -268,17 +268,21 @@ function authedLanes(pairs) {
   }
 }
 
-// Env isolation — dispatchBatch reads QA_BROWSER_LANES/QA_BROWSER_PARALLEL/QA_LANE_<k>_USER/
-// PASS straight from process.env (mirrors prepBatch.test.mjs's own isolation).
+// Env isolation — dispatchBatch merges process.env with loadDotenv(), so lane cleanup alone is
+// not enough. Each test owns an empty dotenv root as well as its lane variables.
 const ENV_KEYS = [
-  'QA_BROWSER_LANES', 'QA_BROWSER_PARALLEL',
+  'QA_SKILLS_MAIN_ROOT', 'QA_SKILLS_HOME', 'QA_BROWSER_LANES', 'QA_BROWSER_PARALLEL',
   ...[1, 2, 3, 4, 5].flatMap((k) => [`QA_LANE_${k}_USER`, `QA_LANE_${k}_PASS`]),
 ]
 let savedEnv
+let dotenvRoot
 
 beforeEach(() => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]))
   for (const k of ENV_KEYS) delete process.env[k]
+  dotenvRoot = mkdtempSync(join(tmpdir(), 'dotenv-'))
+  process.env.QA_SKILLS_MAIN_ROOT = dotenvRoot
+  process.env.QA_SKILLS_HOME = dotenvRoot
 })
 
 afterEach(() => {
@@ -286,6 +290,7 @@ afterEach(() => {
     if (savedEnv[k] === undefined) delete process.env[k]
     else process.env[k] = savedEnv[k]
   }
+  rmSync(dotenvRoot, { recursive: true, force: true })
 })
 
 describe('dispatchBatch — happy path', () => {
@@ -336,6 +341,7 @@ describe('dispatchBatch — v2 C2 prompt revalidation parity', () => {
 
   it('rebuilds a manifest-hydrated prepared prompt without false staleness', async () => {
     await setupV2WithCheck(runDir)
+    process.env.QA_BROWSER_LANES = '1'
     const { record } = await prepBatch({ runDir })
     expect(record.requests[0].prompt).toMatch(/Undo \/ redo/)
     expect(record.requests[0].prompt).toMatch(/Residual sweep/)
@@ -754,8 +760,10 @@ describe('dispatchBatch — CRITICAL 1: a serial-fallback batch can never fan ou
     expect(record.lane_mode).toBe('serial-fallback')
     warnSpy.mockClear()
 
-    const result = await dispatchBatch({ runDir })
+    const ensureAuth = vi.fn(async () => { throw new Error('must not be called in serial-fallback mode') })
+    const result = await dispatchBatch({ runDir, ensureAuth })
     expect(result.dispatched).toEqual(['scenario-01'])
+    expect(ensureAuth).not.toHaveBeenCalled()
     expect(warnings()).toMatch(/\[LANE-ACCOUNTS\]/)
   })
 })
@@ -908,6 +916,8 @@ describe('dispatch-batch — IMPORTANT 4: the same merged env as prep-batch and 
     const childEnv = { ...process.env, RUN_ID: 'DB-DOTENV' }
     delete childEnv.QA_BROWSER_LANES
     delete childEnv.QA_BROWSER_PARALLEL
+    childEnv.QA_SKILLS_MAIN_ROOT = envHome
+    childEnv.QA_SKILLS_HOME = envHome
     const opts = { cwd: envHome, env: childEnv, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }
 
     const prep = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], opts)
