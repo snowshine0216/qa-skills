@@ -1,0 +1,5 @@
+HEADLESS=1 npm run regression -- \
+  --xml=specs/regression/config/ItemInfo_Description.config.xml \
+  --baseUrl=https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ \
+  --params.credentials.username=eligible \
+  --params.credentials.password=

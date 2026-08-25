@@ -108,6 +108,26 @@ describe('parseArgs', () => {
   it('tree defaults to null when omitted', () => {
     expect(parseArgs(['status', '--job', 'my-job'])).toMatchObject({ tree: null })
   })
+
+  it('parses --url for queue-item', () => {
+    expect(parseArgs(['queue-item', '--url', 'http://ci/queue/item/99/'])).toMatchObject({
+      command: 'queue-item',
+      url: 'http://ci/queue/item/99/',
+    })
+  })
+
+  it('url defaults to null when omitted', () => {
+    expect(parseArgs(['jobs'])).toMatchObject({ command: 'jobs', url: null })
+    expect(parseArgs(['status', '--job', 'X'])).toMatchObject({ command: 'status', job: 'X', url: null })
+    expect(parseArgs(['build', '--job', 'X'])).toMatchObject({ command: 'build', job: 'X', url: null })
+  })
+
+  it('parses job command with --job', () => {
+    expect(parseArgs(['job', '--job', 'LibraryWeb_ItemInfo_Description'])).toMatchObject({
+      command: 'job',
+      job: 'LibraryWeb_ItemInfo_Description',
+    })
+  })
 })
 
 describe('buildJobsPath', () => {

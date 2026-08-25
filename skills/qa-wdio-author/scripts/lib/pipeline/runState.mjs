@@ -1,0 +1,82 @@
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import { nowIso, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { stampStartProvenance } from '../../../../../lib/run-trace/stampProvenance.mjs'
+import { STAGE_ORDER } from './stagePipeline.mjs'
+
+const defaultStage = (status = 'pending') => ({
+  status,
+  started_at: null,
+  completed_at: null,
+})
+
+export function defaultTask(feature, parsed = {}) {
+  const timestamp = nowIso()
+  return {
+    run_id: feature,
+    feature,
+    status: 'pending',
+    overall_status: 'pending',
+    env: parsed.env,
+    env_url: parsed.envUrl,
+    qa_plan: null,
+    automation_user: null,
+    ineligible_user: null,
+    bind_map: null,
+    plan_digest: null,
+    plan_approval: null,
+    ci_job: null,
+    pr_url: null,
+    request_file: parsed.requestFile || null,
+    stages: Object.fromEntries(STAGE_ORDER.map((stage) => [stage, defaultStage()])),
+    created_at: timestamp,
+    updated_at: timestamp,
+  }
+}
+
+export function defaultRun(feature) {
+  return {
+    run_id: feature,
+    run_key: randomUUID(),
+    started_at: nowIso(),
+    finalized_at: null,
+  }
+}
+
+export function stampRunStart(run, { mainRoot, argv = [] } = {}) {
+  const flags = argv.filter((arg) => /^--[a-z0-9-]+$/.test(String(arg)))
+  return stampStartProvenance({ ...run }, { mainRoot, flags })
+}
+
+export function withStageStatus(task, stage, status, timestamp = nowIso()) {
+  const current = task.stages?.[stage] || defaultStage()
+  const updatedStage = {
+    ...current,
+    status,
+    started_at: status === 'pending' ? current.started_at : (current.started_at || timestamp),
+    ...(status === 'completed' || status === 'failed' ? { completed_at: timestamp } : {}),
+  }
+  const stages = { ...task.stages, [stage]: updatedStage }
+  const blocked = Object.values(stages).some((entry) => entry.status === 'halted')
+  const failed = Object.values(stages).some((entry) => entry.status === 'failed')
+  const overall = blocked ? 'blocked' : (failed ? 'failed' : 'in_progress')
+  return {
+    ...task,
+    status: overall,
+    overall_status: overall,
+    stages,
+    updated_at: timestamp,
+  }
+}
+
+export async function loadState(runDir) {
+  return {
+    task: await readJson(join(runDir, 'task.json'), null),
+    run: await readJson(join(runDir, 'run.json'), null),
+  }
+}
+
+export async function saveState(runDir, { task, run }) {
+  await writeJsonAtomic(join(runDir, 'task.json'), task)
+  await writeJsonAtomic(join(runDir, 'run.json'), run)
+}

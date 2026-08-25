@@ -1,0 +1,36 @@
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileExists } from '../../../../../lib/json-io.mjs'
+import { applyFirstWins } from '../cli/firstWins.mjs'
+import { validateBindMap } from './validateBindMap.mjs'
+
+export const BIND_MAP_REQUIRED = '--bind-map is required (no default)'
+export const BIND_MAP_UNREADABLE = '--bind-map must exist and be readable'
+export const BIND_MAP_FILENAME = 'bind_map.json'
+
+const present = (value) => String(value ?? '').trim()
+
+export function bindMapDest(runDir) {
+  return join(runDir, BIND_MAP_FILENAME)
+}
+
+/** Missing vs validate vs already-persisted. Clash before path-check; does not write. */
+export async function confirmBind({ task, bindMap, runDir } = {}) {
+  const cli = present(bindMap)
+  const persisted = present(task?.bind_map)
+  if (persisted && cli && cli !== persisted) applyFirstWins(task, { bind_map: cli })
+  const destExists = await fileExists(bindMapDest(runDir))
+  if (persisted && destExists && (!cli || cli === persisted)) {
+    return { status: 'complete' }
+  }
+  if (!cli) return { status: 'missing', errors: [BIND_MAP_REQUIRED] }
+  let text
+  try {
+    text = await readFile(cli, 'utf8')
+  } catch {
+    return { status: 'invalid', errors: [BIND_MAP_UNREADABLE], sourcePath: cli }
+  }
+  const result = validateBindMap(text)
+  if (!result.ok) return { status: 'invalid', errors: result.errors, sourcePath: cli }
+  return { status: 'valid', sourcePath: cli, sourceText: text, value: result.value }
+}

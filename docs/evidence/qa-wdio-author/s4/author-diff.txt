@@ -1,0 +1,8 @@
+tests/wdio/api/objectDescription.js
+tests/wdio/pageObjects/library/InfoWindow.js
+tests/wdio/pageObjects/library/ListView.js
+tests/wdio/specs/regression/config/ItemInfo_Description.config.xml
+tests/wdio/specs/regression/itemInfoDescription/ItemInfo_Description.spec.js
+tests/wdio/specs/regression/itemInfoDescription/ItemInfo_Description_Privilege.spec.js
+tests/wdio/specs/regression/itemInfoDescription/objects.js
+tests/wdio/specs/regression/itemInfoDescription/users.js
