@@ -1,3 +1,19 @@
+## [0.17.1.23] - 2026-08-25
+
+### Added
+
+- **QBT pool lanes reserve and verify distinct accounts.** Serial, parallel, object-creation, and v3 dispatches carry the booked username through inventory, authentication, and session reuse without persisting passwords.
+- **Managed retries use generation-scoped result paths.** Every pool-managed attempt writes beneath its own `attempts/<generation>/` container while serial execution retains the base session and account.
+
+### Changed
+
+- **QBT lifecycle consumers enforce exact generation ownership.** Dispatch, resume, reconciliation, reporting, progress, and v3 ingestion admit only the booked unit kind, retry identity, output path, and committed provenance.
+
+### Fixed
+
+- **Late retry writers can no longer corrupt newer results.** Generation-matched terminal events, atomic promotion, terminal provenance, and stale-attempt guards prevent abandoned children from overwriting canonical results, metadata, findings, reports, or check journals.
+- **Lane authentication fails closed on stale or duplicated sessions.** Reused sessions are closed and verified before credential login, sparse lanes remain deterministic, and reservation mismatches stop dispatch before work launches.
+
 ## [0.17.1.22] - 2026-08-24
 
 ### Added

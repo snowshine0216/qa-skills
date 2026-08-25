@@ -30,6 +30,22 @@ function seedRun(runDir, { strategyTestRunDir = null } = {}) {
   }))
 }
 
+function writeManifest(path, requests) {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, JSON.stringify({ requests }))
+}
+
+function request({ unitId, generation, outputPath, agentName = 'qa-scenario-executor' }) {
+  return {
+    generation,
+    dispatch: {
+      agentName,
+      args: { output_file: outputPath },
+      env: { QA_BROWSER_UNIT_ID: unitId },
+    },
+  }
+}
+
 describe('runStage mark-object-dispatched', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'mod-')) })
@@ -42,6 +58,37 @@ describe('runStage mark-object-dispatched', () => {
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     expect(events.find(e => e.kind === 'object_start' && e.id === 'QA-Foo')).toBeDefined()
     expect(events.find(e => e.kind === 'spawn' && e.subagent === 'qa-object-creator')).toBeDefined()
+  })
+
+  it('persists the exact object request output selected by unit and generation', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_objects.json')
+    const outputPath = join(runDir, 'objects', 'QA-Foo', 'attempts', '2', 'result.json')
+    writeManifest(manifestPath, [
+      request({ unitId: 'QA-Foo', generation: 1, outputPath: '/wrong-generation.json', agentName: 'qa-object-creator' }),
+      request({ unitId: 'QA-Foo', generation: 2, outputPath, agentName: 'qa-object-creator' }),
+    ])
+
+    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--attempt', '2'])
+
+    expect(r.status).toBe(0)
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.find(e => e.kind === 'object_start')).toMatchObject({ attempt: 2, output_path: outputPath })
+  })
+
+  it('rejects a spoofed standalone subagent that disagrees with the matched object request', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_objects.json')
+    writeManifest(manifestPath, [request({
+      unitId: 'QA-Foo', generation: 1, outputPath: join(runDir, 'test-data', 'unowned.json'),
+      agentName: 'qa-object-creator',
+    })])
+
+    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-standalone-file-creator', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/subagent.*qa-standalone-file-creator.*qa-object-creator/i)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
   })
 
   it('creates the object screenshots directory before dispatch', () => {
@@ -152,6 +199,166 @@ describe('runStage mark-scenario-dispatched', () => {
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     expect(events.find(e => e.kind === 'scenario_start' && e.id === 'scenario-01')).toBeDefined()
     expect(events.find(e => e.kind === 'spawn')).toBeDefined()
+  })
+
+  it('persists the exact parallel scenario request output selected by unit and generation', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_batch.json')
+    const outputPath = join(runDir, 'scenarios', 'scenario-01', 'attempts', '2', 'result.json')
+    writeManifest(manifestPath, [
+      request({ unitId: 'scenario-01', generation: 1, outputPath: '/wrong-generation.json' }),
+      request({ unitId: 'scenario-01', generation: 2, outputPath }),
+      request({ unitId: 'scenario-02', generation: 2, outputPath: '/wrong-unit.json' }),
+    ])
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '2'])
+
+    expect(r.status).toBe(0)
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.find(e => e.kind === 'scenario_start')).toMatchObject({ attempt: 2, output_path: outputPath })
+  })
+
+  it('persists a serial request canonical output path', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
+    const outputPath = join(runDir, 'scenarios', 'scenario-01', 'result.json')
+    writeManifest(manifestPath, [request({ unitId: 'scenario-01', generation: 1, outputPath })])
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).toBe(0)
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.find(e => e.kind === 'scenario_start')).toMatchObject({ output_path: outputPath })
+  })
+
+  it('fails before start or spawn when a readable manifest has no exact unit-generation request', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_batch.json')
+    writeManifest(manifestPath, [
+      request({ unitId: 'scenario-01', generation: 1, outputPath: '/wrong-generation.json' }),
+      request({ unitId: 'scenario-02', generation: 2, outputPath: '/wrong-unit.json' }),
+    ])
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '2'])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/manifest.*scenario-01.*generation 2/i)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+
+  it('uses dispatch-envelope unit identity when a top-level alias conflicts', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_batch.json')
+    const conflicting = {
+      ...request({ unitId: 'scenario-02', generation: 1, outputPath: '/wrong-unit.json' }),
+      scenario_id: 'scenario-01',
+    }
+    writeManifest(manifestPath, [conflicting])
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+
+  it('does not use a top-level unit alias when the dispatch envelope identity is absent', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
+    writeManifest(manifestPath, [{
+      scenario_id: 'scenario-01', generation: 1,
+      dispatch: { args: { output_file: join(runDir, 'scenarios', 'scenario-01', 'result.json') }, env: {} },
+    }])
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+
+  it('rejects an unrelated semantic output path before start or spawn', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
+    writeManifest(manifestPath, [request({
+      unitId: 'scenario-01', generation: 1, outputPath: join(runDir, 'scenarios', 'scenario-02', 'result.json'),
+    })])
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/output path/i)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+
+  it('fails an ambiguous duplicate unit-generation match before start or spawn', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_batch.json')
+    writeManifest(manifestPath, [
+      request({ unitId: 'scenario-01', generation: 1, outputPath: '/first.json' }),
+      request({ unitId: 'scenario-01', generation: 1, outputPath: '/second.json' }),
+    ])
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/ambiguous/i)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+
+  it('fails before start or spawn when an exact request lacks output_file', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
+    writeManifest(manifestPath, [request({ unitId: 'scenario-01', generation: 1, outputPath: undefined })])
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/output_file/i)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+
+  it('propagates a readable malformed manifest before start or spawn', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
+    writeFileSync(manifestPath, '{"requests":')
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toContain(manifestPath)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+
+  it('treats a readable null manifest as invalid rather than missing', () => {
+    seedRun(runDir)
+    const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
+    writeFileSync(manifestPath, 'null')
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/manifest.*scenario-01.*generation 1/i)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
+
+  it('keeps missing-manifest compatibility and books a start without output_path', () => {
+    seedRun(runDir)
+    const missingPath = join(runDir, 'legacy-missing-manifest.json')
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', missingPath, '--attempt', '1'])
+
+    expect(r.status).toBe(0)
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.find(e => e.kind === 'scenario_start')).not.toHaveProperty('output_path')
+  })
+
+  it('requires a manifest path when no explicit internal output path is supplied', () => {
+    seedRun(runDir)
+
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--attempt', '1'])
+
+    expect(r.status).not.toBe(0)
+    expect(r.stderr).toMatch(/manifest path/i)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
   })
 
   it('creates the scenario screenshots directory before dispatch', () => {

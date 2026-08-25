@@ -5,7 +5,7 @@ import {
   unitResultPath, unitMetaPath, unitUsagePath, unitScreenshotsDir,
   assertSafeUnitName,
   attemptDir, attemptResultPath, attemptScratchDir, assertGeneration,
-  selectPromotableAttempt, unitRelativePaths,
+  isAttemptResultPath, selectPromotableAttempt, unitRelativePaths,
 } from '../../lib/unit-commit/unitContainer.mjs'
 
 // The RUN-relative artifact locations recorded inside meta.json and on an objects-manifest
@@ -67,6 +67,14 @@ describe('attempts/<gen>/ helpers', () => {
   it('builds the attempt result path', () => {
     expect(attemptResultPath('/r', 'scenario', 'scenario-01', 3))
       .toBe('/r/scenarios/scenario-01/attempts/3/result.json')
+  })
+
+  it('recognizes only the exact attempt result owned by one generation', () => {
+    const identity = { runDir: '/r', kind: 'scenario', unitId: 'scenario-01', generation: 3 }
+    expect(isAttemptResultPath('/r/scenarios/scenario-01/attempts/3/result.json', identity)).toBe(true)
+    expect(isAttemptResultPath('/r/scenarios/scenario-01/attempts/2/result.json', identity)).toBe(false)
+    expect(isAttemptResultPath('/r/scenarios/scenario-01/attempts/3/result.json.bak', identity)).toBe(false)
+    expect(isAttemptResultPath('/tmp/attempts/3/result.json', identity)).toBe(false)
   })
 
   // Eighth pass: screenshots are NOT fenced per attempt, in either dispatch shape. The

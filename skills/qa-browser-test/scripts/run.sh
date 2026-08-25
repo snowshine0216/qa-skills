@@ -108,6 +108,8 @@ Lane auth:
                                    attempted lane is authed.
 
 Batch orchestration:
+  advance-dispatch-pool <runDir>  Poll output paths, commit valid results, close stalled
+                                   sessions, and fill newly free slots (no child wait).
   prep-batch <runDir>              Deterministically prepare the next dispatch batch's
                                    prompts/scratch dirs/lane plan and write
                                    <runDir>/batches/prepared_batch.json (no options; never
@@ -303,6 +305,27 @@ fi
 # before the parsed env exports are sourced further down, so both that override and the lane
 # count are read from lib/env.mjs's merged env (process env + .env) inside the node CLI —
 # never from the exports this branch never reaches.
+if [[ "${1:-}" == "advance-dispatch-pool" ]]; then
+  ADVANCE_POOL_RUN_DIR="${2:-}"
+  if [[ -z "${ADVANCE_POOL_RUN_DIR}" ]]; then
+    printf 'Error: advance-dispatch-pool requires a runDir\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ $# -gt 2 ]]; then
+    printf 'Error: advance-dispatch-pool takes no options (unrecognized: %s)\n\n' "${3}" >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ ! -d "${ADVANCE_POOL_RUN_DIR}" ]]; then
+    log_error "No run found at ${ADVANCE_POOL_RUN_DIR}"
+    exit 1
+  fi
+  load_node_runtime
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" advance-dispatch-pool "${ADVANCE_POOL_RUN_DIR}"
+  exit $?
+fi
+
 if [[ "${1:-}" == "prep-batch" ]]; then
   PREP_BATCH_RUN_DIR="${2:-}"
   if [[ -z "${PREP_BATCH_RUN_DIR}" ]]; then

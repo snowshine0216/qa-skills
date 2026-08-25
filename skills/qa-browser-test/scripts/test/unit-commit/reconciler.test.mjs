@@ -1,12 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, readFileSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeJson, readJson } from '../../../../../lib/json-io.mjs'
-import { readEvents, appendObjectStartEvent } from '../../lib/unit-commit/eventsLogger.mjs'
+import { readEvents, appendEvent, appendObjectStartEvent, appendScenarioStartEvent } from '../../lib/unit-commit/eventsLogger.mjs'
 import { reconcileFromDisk } from '../../lib/unit-commit/reconciler.mjs'
+import { reconcileFromDiskWithAdmission } from '../../lib/unit-commit/reconcileOnEntry.mjs'
+import { admitCurrentGenerationOutputs } from '../../lib/dispatch-control/resumeOutputAdmission.mjs'
+import { recordStageDispatches } from '../../lib/dispatch-control/stageDispatchLedger.mjs'
 import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
 import { quarantinedScenariosPath } from '../../lib/unit-commit/quarantineStore.mjs'
+import { buildPreparedBatch, computeBatchHash } from '../../lib/batch/preparedBatch.mjs'
 
 function readJsonRaw(path) {
   return readFileSync(path, 'utf8')
@@ -51,11 +55,433 @@ describe('reconcileFromDisk', () => {
 
   it('cold run with no objects/ or scenarios/ is a no-op', async () => {
     await seedRun(runDir)
-    await reconcileFromDisk(runDir)
+    await reconcileFromDiskWithAdmission(runDir)
     const after = await readJson(join(runDir, 'task.json'))
     expect(after.stages.object_creation.items_completed).toBe(0)
     expect(after.stages.object_creation.items_pending).toEqual(['A', 'B'])
     expect(after.scenarios.map(s => s.status)).toEqual(['pending', 'pending'])
+  })
+
+  it('resume commits a classic managed current-generation attempt before canonical result consumption', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    const attemptPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '2'), { recursive: true })
+    writeFileSync(attemptPath, JSON.stringify({ scenario_id: id, status: 'pass', steps_total: 1, steps_pass: 1 }))
+    utimesSync(attemptPath, new Date('2026-08-25T09:05:00Z'), new Date('2026-08-25T09:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 2, scenario_id: id, timestamp: '2026-08-25T09:00:00.000Z',
+    })
+    await recordStageDispatches(runDir, [{
+      stage: 'execution', unit_kind: 'scenario', unit_id: id, generation: 2,
+      output_path: attemptPath, session: 'qa-R', parallel: false,
+    }])
+
+    await reconcileFromDiskWithAdmission(runDir)
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(true)
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(true)
+    expect((await readEvents(runDir)).filter((event) => event.kind === 'scenario_end' && event.id === id)).toHaveLength(1)
+  })
+
+  it('does not reconcile a late canonical write after a newer attempt-scoped generation committed', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    const canonicalPath = join(runDir, 'scenarios', id, 'result.json')
+    const attemptPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '2'), { recursive: true })
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 1, scenario_id: id, outputPath: canonicalPath,
+      timestamp: '2026-08-25T09:00:00.000Z',
+    })
+    await appendEvent(runDir, {
+      kind: 'scenario_attempt_stalled', stage: 'execution', attempt: 1,
+      id, scenario_id: id, timestamp: '2026-08-25T09:45:00.000Z',
+    })
+    writeFileSync(attemptPath, JSON.stringify({
+      scenario_id: id, status: 'pass', steps_total: 1, steps_pass: 1,
+    }))
+    utimesSync(attemptPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 2, scenario_id: id, outputPath: attemptPath,
+      timestamp: '2026-08-25T10:00:00.000Z',
+    })
+
+    await reconcileFromDiskWithAdmission(runDir)
+    expect((await readJson(join(runDir, 'task.json'))).scenarios[0].status).toBe('pass')
+
+    writeFileSync(canonicalPath, JSON.stringify({
+      scenario_id: id, status: 'fail', steps_total: 1, steps_pass: 0,
+      observations: ['late generation-1 writer'],
+    }))
+    utimesSync(canonicalPath, new Date('2026-08-25T10:10:00Z'), new Date('2026-08-25T10:10:00Z'))
+
+    await reconcileFromDiskWithAdmission(runDir)
+
+    expect((await readJson(join(runDir, 'task.json'))).scenarios[0]).toMatchObject({
+      status: 'pass', steps_pass: 1,
+    })
+  })
+
+  it('resume commits a classic managed parallel attempt from its declared output path', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-02'
+    const attemptPath = join(runDir, 'scenarios', id, 'attempts', '3', 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '3'), { recursive: true })
+    writeFileSync(attemptPath, JSON.stringify({ scenario_id: id, status: 'pass', steps_total: 1, steps_pass: 1 }))
+    utimesSync(attemptPath, new Date('2026-08-25T09:05:00Z'), new Date('2026-08-25T09:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 3, scenario_id: id, timestamp: '2026-08-25T09:00:00.000Z',
+    })
+    await recordStageDispatches(runDir, [{
+      stage: 'execution', unit_kind: 'scenario', unit_id: id, generation: 3,
+      output_path: attemptPath, session: 'qa-R-w2', parallel: true,
+    }])
+
+    await reconcileFromDiskWithAdmission(runDir)
+
+    expect(await readJson(join(runDir, 'scenarios', id, 'meta.json'))).toMatchObject({ attempt: 3 })
+  })
+
+  it('leaves an emitted but never-started classic declaration inactive', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    const attemptPath = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '1'), { recursive: true })
+    writeFileSync(attemptPath, JSON.stringify({ scenario_id: id, status: 'pass' }))
+    await recordStageDispatches(runDir, [{
+      stage: 'execution', unit_kind: 'scenario', unit_id: id, generation: 1,
+      output_path: attemptPath, session: 'qa-R', parallel: false,
+    }])
+
+    expect(await admitCurrentGenerationOutputs(runDir)).toEqual([])
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+  })
+
+  it('resume does not commit a stale managed generation', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '1'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', id, 'attempts', '1', 'result.json'), JSON.stringify({ scenario_id: id, status: 'pass' }))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 2, scenario_id: id, timestamp: '2026-08-25T09:00:00.000Z',
+    })
+    await recordStageDispatches(runDir, [{
+      stage: 'execution', unit_kind: 'scenario', unit_id: id, generation: 2,
+      output_path: join(runDir, 'scenarios', id, 'attempts', '2', 'result.json'),
+      session: 'qa-R', parallel: false,
+    }])
+
+    await reconcileFromDiskWithAdmission(runDir)
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(false)
+    expect((await readEvents(runDir)).some((event) => event.kind === 'scenario_end' && event.id === id)).toBe(false)
+  })
+
+  it('uses fresh canonical output for an unmatched direct start despite a stale attempts tree', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '1'), { recursive: true })
+    writeFileSync(join(runDir, 'scenarios', id, 'attempts', '1', 'result.json'), JSON.stringify({ scenario_id: id, status: 'pass' }))
+    const canonicalPath = join(runDir, 'scenarios', id, 'result.json')
+    writeFileSync(canonicalPath, JSON.stringify({ scenario_id: id, status: 'pass', steps_total: 1, steps_pass: 1 }))
+    utimesSync(canonicalPath, new Date('2026-08-25T09:05:00Z'), new Date('2026-08-25T09:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 2, scenario_id: id, timestamp: '2026-08-25T09:00:00.000Z',
+    })
+
+    await reconcileFromDiskWithAdmission(runDir)
+
+    expect(await readJson(join(runDir, 'scenarios', id, 'meta.json'))).toMatchObject({ attempt: 2 })
+    expect((await readEvents(runDir)).some((event) => (
+      event.kind === 'scenario_end' && event.id === id && event.attempt === 2
+    ))).toBe(true)
+  })
+
+  it('admits a canonical object retry through resume only after its mtime crosses the active dispatch fence', async () => {
+    await seedRun(runDir)
+    const outputPath = join(runDir, 'objects', 'A', 'result.json')
+    mkdirSync(join(runDir, 'objects', 'A'), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({ object_name: 'A', status: 'created', generation: 1 }))
+    utimesSync(outputPath, new Date('2026-08-25T09:00:00Z'), new Date('2026-08-25T09:00:00Z'))
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 2, object_name: 'A',
+      timestamp: '2026-08-25T10:00:00.000Z', session: 'qa-R-o1',
+    })
+
+    await reconcileFromDiskWithAdmission(runDir)
+
+    expect(existsSync(join(runDir, 'objects', 'A', 'meta.json'))).toBe(false)
+    expect((await readEvents(runDir)).some((event) => (
+      event.kind === 'object_end' && event.id === 'A' && event.attempt === 2
+    ))).toBe(false)
+
+    writeFileSync(outputPath, JSON.stringify({ object_name: 'A', status: 'created', generation: 2 }))
+    utimesSync(outputPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+
+    const currentAdmission = await admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })
+
+    expect(currentAdmission).toEqual([{ kind: 'object', unitId: 'A', attempt: 2 }])
+    expect(await readJson(join(runDir, 'objects', 'A', 'meta.json'))).toMatchObject({ attempt: 2 })
+    expect((await readEvents(runDir)).some((event) => (
+      event.kind === 'object_end' && event.id === 'A' && event.attempt === 2
+    ))).toBe(true)
+  })
+
+  it('preserves canonical admission for an active direct scenario with no managed request', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    const outputPath = join(runDir, 'scenarios', id, 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({ scenario_id: id, status: 'pass' }))
+    utimesSync(outputPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 1, scenario_id: id,
+      timestamp: '2026-08-25T10:00:00.000Z',
+    })
+
+    const admitted = await admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })
+
+    expect(admitted).toEqual([{ kind: 'scenario', unitId: id, attempt: 1 }])
+    expect(await readJson(join(runDir, 'scenarios', id, 'meta.json'))).toMatchObject({ attempt: 1 })
+  })
+
+  it('rejects an explicit canonical booking that contradicts a managed declaration', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    const declaredPath = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    const canonicalPath = join(runDir, 'scenarios', id, 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '1'), { recursive: true })
+    writeFileSync(canonicalPath, JSON.stringify({ scenario_id: id, status: 'pass', observations: ['booked-canonical'] }))
+    writeFileSync(declaredPath, JSON.stringify({ scenario_id: id, status: 'fail', observations: ['abandoned-attempt'] }))
+    utimesSync(canonicalPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await recordStageDispatches(runDir, [{
+      stage: 'execution', unit_kind: 'scenario', unit_id: id, generation: 1,
+      output_path: declaredPath, session: 'qa-R', parallel: false,
+    }])
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 1, scenario_id: id, outputPath: canonicalPath,
+      timestamp: '2026-08-25T10:00:00.000Z',
+    })
+
+    await expect(admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })).rejects.toMatchObject({ code: 'MANAGED_OUTPUT_PATH_MISMATCH' })
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+    expect((await readEvents(runDir)).some((event) => event.kind === 'scenario_end' && event.id === id)).toBe(false)
+  })
+
+  it('rejects a managed generation-2 start whose event spoofs canonical output', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    const declaredPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    const spoofedPath = join(runDir, 'scenarios', id, 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '2'), { recursive: true })
+    writeFileSync(spoofedPath, JSON.stringify({
+      scenario_id: id, status: 'pass', observations: ['spoofed-canonical'],
+    }))
+    utimesSync(spoofedPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await recordStageDispatches(runDir, [{
+      stage: 'execution', unit_kind: 'scenario', unit_id: id, generation: 2,
+      output_path: declaredPath, session: 'qa-R', parallel: false,
+    }])
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 2, scenario_id: id, outputPath: spoofedPath,
+      timestamp: '2026-08-25T10:00:00.000Z',
+    })
+
+    await expect(admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })).rejects.toMatchObject({ code: 'MANAGED_OUTPUT_PATH_MISMATCH' })
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+    expect((await readEvents(runDir)).some((event) => event.kind === 'scenario_end' && event.id === id)).toBe(false)
+  })
+
+  it('admits object attempt 2 after a delayed attempt-1 end event', async () => {
+    await seedRun(runDir)
+    const outputPath = join(runDir, 'objects', 'A', 'result.json')
+    mkdirSync(join(runDir, 'objects', 'A'), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({ object_name: 'A', status: 'created' }))
+    utimesSync(outputPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    const common = { stage: 'object_creation', id: 'A', object_name: 'A' }
+    await appendEvent(runDir, { ...common, kind: 'object_start', attempt: 1, timestamp: '2026-08-25T09:00:00.000Z' })
+    await appendEvent(runDir, { ...common, kind: 'object_attempt_stalled', attempt: 1, timestamp: '2026-08-25T09:45:00.000Z' })
+    await appendEvent(runDir, { ...common, kind: 'object_start', attempt: 2, timestamp: '2026-08-25T10:00:00.000Z' })
+    await appendEvent(runDir, { ...common, kind: 'object_end', attempt: 1, timestamp: '2026-08-25T10:01:00.000Z' })
+
+    const admitted = await admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })
+
+    expect(admitted).toEqual([{ kind: 'object', unitId: 'A', attempt: 2 }])
+  })
+
+  it('fails closed on an active v1 prepared request during resume admission', async () => {
+    await seedRun(runDir)
+    const outputPath = join(runDir, 'scenarios', 'scenario-01', 'attempts', '1', 'result.json')
+    mkdirSync(join(runDir, 'batches'), { recursive: true })
+    mkdirSync(join(runDir, 'scenarios', 'scenario-01', 'attempts', '1'), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({ scenario_id: 'scenario-01', status: 'pass' }))
+    utimesSync(outputPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 1, scenario_id: 'scenario-01',
+      timestamp: '2026-08-25T10:00:00.000Z',
+    })
+    const record = buildPreparedBatch({
+      laneMode: 'serial',
+      requests: [{
+        unit_id: 'scenario-01', generation: 1, lane: null, output_path: outputPath,
+        prompt: 'fixture prompt', scratch_dir: join(runDir, 'scratch'),
+      }],
+    })
+    const legacy = { ...record, layout_version: 1 }
+    legacy.batch_hash = computeBatchHash(legacy)
+    writeFileSync(join(runDir, 'batches', 'prepared_batch.json'), JSON.stringify(legacy))
+
+    await expect(admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })).rejects.toMatchObject({ code: 'INVALID_PREPARED_BATCH' })
+    expect(existsSync(join(runDir, 'scenarios', 'scenario-01', 'meta.json'))).toBe(false)
+  })
+
+  it('fails closed on a hash-valid managed request whose output path is canonical', async () => {
+    await seedRun(runDir)
+    const outputPath = join(runDir, 'scenarios', 'scenario-01', 'result.json')
+    mkdirSync(join(runDir, 'batches'), { recursive: true })
+    mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({ scenario_id: 'scenario-01', status: 'pass' }))
+    utimesSync(outputPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 1, scenario_id: 'scenario-01',
+      timestamp: '2026-08-25T10:00:00.000Z',
+    })
+    const record = buildPreparedBatch({
+      laneMode: 'serial',
+      requests: [{
+        unit_id: 'scenario-01', generation: 1, lane: null, output_path: outputPath,
+        prompt: 'fixture prompt', scratch_dir: join(runDir, 'scratch'),
+      }],
+    })
+    writeFileSync(join(runDir, 'batches', 'prepared_batch.json'), JSON.stringify(record))
+
+    await expect(admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })).rejects.toMatchObject({ code: 'MANAGED_OUTPUT_PATH_MISMATCH' })
+    expect(existsSync(join(runDir, 'scenarios', 'scenario-01', 'meta.json'))).toBe(false)
+  })
+
+  it('fails closed before admission when an active strategy-object ledger record is canonical', async () => {
+    await seedRun(runDir)
+    const outputPath = join(runDir, 'objects', 'A', 'result.json')
+    mkdirSync(join(runDir, 'objects', 'A'), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({ object_name: 'A', status: 'created' }))
+    utimesSync(outputPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'A',
+      timestamp: '2026-08-25T10:00:00.000Z', session: 'qa-R-o1',
+    })
+    await recordStageDispatches(runDir, [{
+      stage: 'object_creation', unit_kind: 'object', unit_id: 'A', generation: 1,
+      output_path: outputPath, session: 'qa-R-o1', parallel: false,
+    }])
+
+    await expect(admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })).rejects.toMatchObject({ code: 'MANAGED_OUTPUT_PATH_MISMATCH' })
+    expect(existsSync(join(runDir, 'objects', 'A', 'meta.json'))).toBe(false)
+    expect((await readEvents(runDir)).some((event) => event.kind === 'object_end')).toBe(false)
+  })
+
+  it('fails closed before admission when an active v3 scenario ledger record is canonical', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    const outputPath = join(runDir, 'scenarios', id, 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({ scenario_id: id, status: 'pass' }))
+    utimesSync(outputPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 1, scenario_id: id,
+      timestamp: '2026-08-25T10:00:00.000Z',
+    })
+    await recordStageDispatches(runDir, [{
+      stage: 'execution_v3', unit_kind: 'scenario', unit_id: id, generation: 1,
+      output_path: outputPath, session: 'qa-R-w1', parallel: true,
+    }])
+
+    await expect(admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })).rejects.toMatchObject({ code: 'MANAGED_OUTPUT_PATH_MISMATCH' })
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+    expect((await readEvents(runDir)).some((event) => event.kind === 'scenario_end')).toBe(false)
+  })
+
+  it('uses the start event output path ahead of ambiguous classic and v3 declarations', async () => {
+    await seedRun(runDir)
+    const id = 'scenario-01'
+    const classicPath = join(runDir, 'scenarios', id, 'result.json')
+    const v3Path = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    mkdirSync(join(runDir, 'scenarios', id, 'attempts', '1'), { recursive: true })
+    writeFileSync(v3Path, JSON.stringify({ scenario_id: id, status: 'pass' }))
+    utimesSync(v3Path, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 1, scenario_id: id, outputPath: v3Path,
+      timestamp: '2026-08-25T10:00:00.000Z',
+    })
+    await recordStageDispatches(runDir, [
+      {
+        stage: 'execution', unit_kind: 'scenario', unit_id: id, generation: 1,
+        output_path: classicPath, session: 'qa-R', parallel: false,
+      },
+      {
+        stage: 'execution_v3', unit_kind: 'scenario', unit_id: id, generation: 1,
+        output_path: v3Path, session: 'qa-R-w1', parallel: true,
+      },
+    ])
+
+    const admitted = await admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })
+
+    expect(admitted).toEqual([{ kind: 'scenario', unitId: id, attempt: 1 }])
+  })
+
+  it('does not apply a same-id v3 scenario ledger record to a direct object start', async () => {
+    await seedRun(runDir)
+    const outputPath = join(runDir, 'objects', 'A', 'result.json')
+    mkdirSync(join(runDir, 'objects', 'A'), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({ object_name: 'A', status: 'created' }))
+    utimesSync(outputPath, new Date('2026-08-25T10:05:00Z'), new Date('2026-08-25T10:05:00Z'))
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 1, object_name: 'A',
+      timestamp: '2026-08-25T10:00:00.000Z', session: 'qa-R-o1',
+    })
+    await recordStageDispatches(runDir, [{
+      stage: 'execution_v3', unit_kind: 'scenario', unit_id: 'A', generation: 1,
+      output_path: join(runDir, 'scenarios', 'A', 'result.json'),
+      session: 'qa-R-w1', parallel: true,
+    }])
+
+    const admitted = await admitCurrentGenerationOutputs(runDir, {
+      observedAt: '2026-08-25T10:06:00.000Z',
+    })
+
+    expect(admitted).toEqual([{ kind: 'object', unitId: 'A', attempt: 1 }])
+  })
+
+  it('propagates a managed stage ledger read failure during admission', async () => {
+    await seedRun(runDir)
+    mkdirSync(join(runDir, 'dispatch'), { recursive: true })
+    writeFileSync(join(runDir, 'dispatch', 'stage_pool_requests.json'), '{"truncated":')
+
+    await expect(admitCurrentGenerationOutputs(runDir)).rejects.toMatchObject({
+      code: 'JSON_PARSE_FAILED',
+    })
   })
 
   it('synthesizes object_end events for objects/<name>/result.json without prior end event', async () => {

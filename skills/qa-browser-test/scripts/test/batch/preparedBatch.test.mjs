@@ -189,8 +189,8 @@ describe('validatePreparedBatch — rejects structurally invalid records', () =>
 
   it('rejects a wrong layout_version', () => {
     const record = buildPreparedBatch({ laneMode: 'serial', requests: [baseRequest()] })
-    record.layout_version = 2
-    // Recompute would still mismatch too, but the layout_version message must appear.
+    record.layout_version = 1
+    record.batch_hash = computeBatchHash(record)
     expect(() => validatePreparedBatch(record)).toThrow(/layout_version/)
   })
 

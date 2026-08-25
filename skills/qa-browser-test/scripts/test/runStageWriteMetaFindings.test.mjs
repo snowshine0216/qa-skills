@@ -85,4 +85,97 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'scenarios/scenario-01/meta.json'))).toBe(true)
   })
+
+  it('commits the explicitly booked canonical result instead of a stale attempt file', () => {
+    seed(runDir)
+    const canonicalPath = join(runDir, 'scenarios/scenario-01/result.json')
+    const attemptPath = join(runDir, 'scenarios/scenario-01/attempts/1/result.json')
+    mkdirSync(dirname(attemptPath), { recursive: true })
+    writeFileSync(attemptPath, JSON.stringify({ scenario_id: 'scenario-01', status: 'fail' }))
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'scenario_start', stage: 'execution', id: 'scenario-01', scenario_id: 'scenario-01',
+      attempt: 1, output_path: canonicalPath, timestamp: '2026-05-04T00:00:00Z',
+    }) + '\n')
+    const cli = makeFakeSyncFindings(runDir)
+
+    const result = run([
+      runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor',
+      '--attempt', '1', '--generation', '1',
+    ], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+
+    expect(result.status).toBe(0)
+    expect(JSON.parse(readFileSync(canonicalPath, 'utf8')).status).toBe('pass')
+  })
+
+  it('fails closed when the active booked attempt disappears after a delayed older terminal', () => {
+    seed(runDir)
+    const attemptPath = join(runDir, 'scenarios/scenario-01/attempts/2/result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      {
+        kind: 'scenario_start', stage: 'execution', id: 'scenario-01', scenario_id: 'scenario-01',
+        attempt: 1, output_path: join(runDir, 'scenarios/scenario-01/result.json'), timestamp: '2026-05-04T00:00:00Z',
+      },
+      {
+        kind: 'scenario_start', stage: 'execution', id: 'scenario-01', scenario_id: 'scenario-01',
+        attempt: 2, output_path: attemptPath, timestamp: '2026-05-04T00:02:00Z',
+      },
+      {
+        kind: 'scenario_end', stage: 'execution', id: 'scenario-01', scenario_id: 'scenario-01',
+        attempt: 1, timestamp: '2026-05-04T00:03:00Z',
+      },
+    ].map(JSON.stringify).join('\n') + '\n')
+    const cli = makeFakeSyncFindings(runDir)
+
+    const result = run([
+      runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor',
+      '--attempt', '2', '--generation', '2',
+    ], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('BOOKED_OUTPUT_MISSING')
+    expect(existsSync(join(runDir, 'scenarios/scenario-01/meta.json'))).toBe(false)
+  })
+
+  it('uses Stage 6 --generation as the retry for source lookup, promotion, and lifecycle', () => {
+    seed(runDir)
+    const canonicalPath = join(runDir, 'scenarios/scenario-01/result.json')
+    const attemptPath = join(runDir, 'scenarios/scenario-01/attempts/2/result.json')
+    mkdirSync(dirname(attemptPath), { recursive: true })
+    writeFileSync(attemptPath, JSON.stringify({
+      scenario_id: 'scenario-01', status: 'fail', completed_at: '2026-05-04T00:02:00Z',
+    }))
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'scenario_start', stage: 'execution', id: 'scenario-01', scenario_id: 'scenario-01',
+      attempt: 2, output_path: attemptPath, timestamp: '2026-05-04T00:01:00Z',
+    }) + '\n')
+    const cli = makeFakeSyncFindings(runDir)
+
+    const result = run([
+      runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor', '--generation', '2',
+    ], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+
+    expect(result.status).toBe(0)
+    expect(JSON.parse(readFileSync(canonicalPath, 'utf8')).status).toBe('fail')
+    expect(JSON.parse(readFileSync(join(runDir, 'scenarios/scenario-01/meta.json'), 'utf8')).attempt).toBe(2)
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')?.attempt).toBe(2)
+  })
+
+  it('rejects conflicting --attempt and --generation values before committing', () => {
+    seed(runDir)
+    const canonicalPath = join(runDir, 'scenarios/scenario-01/result.json')
+    const before = readFileSync(canonicalPath, 'utf8')
+    const cli = makeFakeSyncFindings(runDir)
+
+    const result = run([
+      runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor',
+      '--attempt', '2', '--generation', '3',
+    ], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('--attempt 2 conflicts with --generation 3')
+    expect(readFileSync(canonicalPath, 'utf8')).toBe(before)
+    expect(existsSync(join(runDir, 'scenarios/scenario-01/meta.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
 })

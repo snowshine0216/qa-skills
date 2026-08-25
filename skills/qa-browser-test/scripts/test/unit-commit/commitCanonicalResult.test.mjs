@@ -2,8 +2,30 @@
 // candidate generation numbers. Inside commitUnitLocked this was a `.map(Number).filter(...)`
 // chain fused with an existsSync probe, so the "which names even look like a generation"
 // question could not be asked without a run directory on disk.
-import { describe, it, expect } from 'vitest'
-import { parseAttemptGenerations } from '../../lib/unit-commit/commitCanonicalResult.mjs'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { parseAttemptGenerations, resolveCanonicalResult } from '../../lib/unit-commit/commitCanonicalResult.mjs'
+import { attemptResultPath } from '../../lib/unit-commit/unitContainer.mjs'
+import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
+
+const copyBoundary = vi.hoisted(() => ({ afterCopy: null }))
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const original = await importOriginal()
+  return {
+    ...original,
+    copyFile: async (...args) => {
+      await original.copyFile(...args)
+      copyBoundary.afterCopy?.(...args)
+    },
+  }
+})
+
+afterEach(() => {
+  copyBoundary.afterCopy = null
+})
 
 describe('parseAttemptGenerations', () => {
   it('keeps positive integer directory names, in listing order', () => {
@@ -38,5 +60,48 @@ describe('parseAttemptGenerations', () => {
 
   it('returns an empty list for an empty listing', () => {
     expect(parseAttemptGenerations([])).toEqual([])
+  })
+})
+
+describe('resolveCanonicalResult — explicit source ownership', () => {
+  it('rejects a missing explicitly booked attempt instead of falling back to canonical', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'explicit-source-'))
+    const containerDir = join(runDir, 'scenarios', 'scenario-01')
+    mkdirSync(containerDir, { recursive: true })
+    writeFileSync(join(containerDir, 'result.json'), JSON.stringify({
+      scenario_id: 'scenario-01', status: 'pass', observations: ['stale-canonical'],
+    }))
+    const outputPath = attemptResultPath(runDir, 'scenario', 'scenario-01', 2)
+
+    await expect(resolveCanonicalResult({
+      runDir, kind: 'scenario', unitId: 'scenario-01', generation: 2, containerDir, outputPath,
+    })).rejects.toMatchObject({ code: 'BOOKED_OUTPUT_MISSING' })
+    rmSync(runDir, { recursive: true, force: true })
+  })
+
+  it('keeps the validated current-attempt bytes authoritative across a stale canonical overwrite', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'promotion-race-'))
+    const unitId = 'scenario-race'
+    const containerDir = join(runDir, 'scenarios', unitId)
+    const outputPath = attemptResultPath(runDir, 'scenario', unitId, 2)
+    const current = {
+      scenario_id: unitId, status: 'pass', observations: ['generation-2'],
+    }
+    const stale = {
+      scenario_id: unitId, status: 'fail', observations: ['abandoned-generation-1'],
+    }
+    mkdirSync(join(containerDir, 'attempts', '2'), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify(current))
+    copyBoundary.afterCopy = (_source, destination) => {
+      writeFileSync(destination, JSON.stringify(stale))
+    }
+
+    const resolved = await resolveCanonicalResult({
+      runDir, kind: 'scenario', unitId, generation: 2, containerDir, outputPath,
+    })
+
+    expect(resolved.result).toEqual(current)
+    expect(canonicalResultSha256(resolved.result)).toBe(canonicalResultSha256(current))
+    rmSync(runDir, { recursive: true, force: true })
   })
 })

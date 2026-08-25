@@ -107,6 +107,18 @@ export function laneSessionNames(runDir, n = DEFAULT_LANES) {
   return Array.from({ length: count }, (_, i) => deriveLaneSessionName(runDir, i + 1))
 }
 
+export function objectSessionName(runDir, laneNumber) {
+  if (!Number.isInteger(laneNumber) || laneNumber < 1) {
+    throw new Error(`objectSessionName: lane index must be a positive integer, got ${laneNumber}`)
+  }
+  return `${deriveSessionName(runDir)}-o${laneNumber}`
+}
+
+export function objectSessionNames(runDir, n = DEFAULT_LANES) {
+  const count = Math.max(1, Math.min(MAX_LANES, Number.isFinite(n) ? Math.floor(n) : DEFAULT_LANES))
+  return Array.from({ length: count }, (_, index) => objectSessionName(runDir, index + 1))
+}
+
 // Pure: the ONE session-identity decision a dispatched unit has — its lane session if this
 // dispatch is lane-parallel, otherwise the run's shared base session. Both
 // buildScenarioManifest (for `requests[].dispatch.env`) and every prompt-building path (for the

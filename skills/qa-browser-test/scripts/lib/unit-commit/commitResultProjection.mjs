@@ -89,4 +89,5 @@ export async function projectAndPersistResult({ runDir, containerDir, kind, unit
   if (JSON.stringify(projected) !== JSON.stringify(result)) {
     await writeJsonAtomic(unitResultPath(containerDir), projected)
   }
+  return projected
 }

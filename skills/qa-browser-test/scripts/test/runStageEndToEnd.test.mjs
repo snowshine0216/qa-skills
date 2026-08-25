@@ -83,34 +83,29 @@ describe('runStage end-to-end (per-unit rework)', () => {
   })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  function commitObject(name) {
+  function dispatchAndCommitObject(name, result = {}) {
     runCli(['mark-object-dispatched', runDir, name, '--subagent', 'qa-object-creator', '--manifest-path', '/m', '--attempt', '1'], { QA_STRATEGY_TEST_REPO_ROOT: repoRoot })
+    simulateObjectSubagent(runDir, name, result)
     runCli(['write-object-meta', runDir, name, '--agent-name', 'qa-object-creator', '--agent-runtime', 'claude'], { QA_STRATEGY_TEST_REPO_ROOT: repoRoot })
   }
 
   it('Stage 5 with fake subagents leaves no PNGs at run-dir root', { timeout: FOUR_SPAWN_BUDGET_MS }, () => {
-    simulateObjectSubagent(runDir, 'QA-Foo', { makeStrayPng: true })
-    simulateObjectSubagent(runDir, 'QA-Bar', { makeStrayPng: true })
-    commitObject('QA-Foo')
-    commitObject('QA-Bar')
+    dispatchAndCommitObject('QA-Foo', { makeStrayPng: true })
+    dispatchAndCommitObject('QA-Bar', { makeStrayPng: true })
     const rootPngs = readdirSync(runDir).filter(f => f.endsWith('.png'))
     expect(rootPngs).toHaveLength(0)
   })
 
   it('all units report status: created after the commit', { timeout: FOUR_SPAWN_BUDGET_MS }, async () => {
-    simulateObjectSubagent(runDir, 'QA-Foo')
-    simulateObjectSubagent(runDir, 'QA-Bar')
-    commitObject('QA-Foo')
-    commitObject('QA-Bar')
+    dispatchAndCommitObject('QA-Foo')
+    dispatchAndCommitObject('QA-Bar')
     const manifest = await repoReadObjectsManifest(runDir)
     expect(manifest.strategy_objects.map(o => o.status)).toEqual(['created', 'created'])
   })
 
   it('events.jsonl has matched object_start/object_end pairs for every unit', { timeout: FOUR_SPAWN_BUDGET_MS }, () => {
-    simulateObjectSubagent(runDir, 'QA-Foo')
-    simulateObjectSubagent(runDir, 'QA-Bar')
-    commitObject('QA-Foo')
-    commitObject('QA-Bar')
+    dispatchAndCommitObject('QA-Foo')
+    dispatchAndCommitObject('QA-Bar')
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     for (const name of ['QA-Foo', 'QA-Bar']) {
       expect(events.find(e => e.kind === 'object_start' && e.id === name)).toBeDefined()
@@ -119,10 +114,8 @@ describe('runStage end-to-end (per-unit rework)', () => {
   })
 
   it('run_usage.json.totals are non-zero', { timeout: FOUR_SPAWN_BUDGET_MS }, () => {
-    simulateObjectSubagent(runDir, 'QA-Foo')
-    simulateObjectSubagent(runDir, 'QA-Bar')
-    commitObject('QA-Foo')
-    commitObject('QA-Bar')
+    dispatchAndCommitObject('QA-Foo')
+    dispatchAndCommitObject('QA-Bar')
     const usage = JSON.parse(readFileSync(join(runDir, 'run_usage.json'), 'utf8'))
     expect(usage.totals.total_tokens).toBeGreaterThan(0)
     expect(usage.coverage_status).toBe('complete')
@@ -130,13 +123,11 @@ describe('runStage end-to-end (per-unit rework)', () => {
   })
 
   it('objects_to_create.json mirrors errors[] for the partial subagent', { timeout: FOUR_SPAWN_BUDGET_MS }, async () => {
-    simulateObjectSubagent(runDir, 'QA-Foo', {
+    dispatchAndCommitObject('QA-Foo', {
       status: 'partial',
       errors: [{ component: 'cg_filter', code: '-2147217147', message: 'boom', screenshot: 'objects/QA-Foo/screenshots/047.png', captured_at: '2026-05-04T00:00:30Z' }],
     })
-    simulateObjectSubagent(runDir, 'QA-Bar')
-    commitObject('QA-Foo')
-    commitObject('QA-Bar')
+    dispatchAndCommitObject('QA-Bar')
     const manifest = await repoReadObjectsManifest(runDir)
     const foo = manifest.strategy_objects.find(o => o.name === 'QA-Foo')
     expect(foo.status).toBe('partial')

@@ -15,6 +15,8 @@ import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { buildScenarioManifest, buildScenarioBatchManifest, loadExecBriefing } from './scenarioRunner.mjs'
 import { buildExecutionRequests } from './executionRequests.mjs'
+import { recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 
 /**
  * Pure: Stage 1 must have bound a strategy-test run before any unit can dispatch —
@@ -75,8 +77,8 @@ async function buildParallelDispatch(ctx) {
 }
 
 /**
- * I/O: serial round — single-request, canonical container + shared session
- * (byte-identical legacy path).
+ * I/O: serial round — single request and shared base session, with managed output
+ * fenced into the request generation's attempt container.
  */
 async function buildSerialDispatch(ctx) {
   const { runDir, selected, testable } = ctx
@@ -86,7 +88,10 @@ async function buildSerialDispatch(ctx) {
     coverageManifest: ctx.coverageManifest,
   })
   const { scenario, prompt, promptOpts, generation } = entries[0]
-  const manifest = buildScenarioManifest(runDir, scenario, prompt, { generation })
+  const manifest = buildScenarioManifest(runDir, scenario, prompt, {
+    generation,
+    attemptScoped: true,
+  })
   await debugAppend(runDir, formatDebugEntry(nowIso(), 'execution:select', {
     scenarioId: scenario.id,
     position: testable.indexOf(scenario) + 1,
@@ -94,6 +99,20 @@ async function buildSerialDispatch(ctx) {
     boundInvariants: promptOpts.boundInvariants.length,
   }))
   return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
+}
+
+async function declareClassicDispatches(runDir, selected, manifest) {
+  await recordStageDispatches(runDir, manifest.requests.map((request, index) => ({
+    stage: 'execution',
+    unit_kind: 'scenario',
+    unit_id: selected[index].id,
+    generation: request.generation,
+    output_path: dispatchOf(request).args.output_file,
+    session: dispatchOf(request).env.QA_BROWSER_PW_SESSION,
+    parallel: request.parallel ?? manifest.parallel ?? false,
+    lane_count: manifest.lane_count ?? 1,
+    lane_session: request.lane_session ?? null,
+  })))
 }
 
 /**
@@ -142,6 +161,7 @@ export async function prepareDispatchManifest({
     : await buildSerialDispatch(ctx)
 
   assertRequiredEnv(manifest, env)
+  await declareClassicDispatches(runDir, selected, manifest)
   await writeJson(manifestPath, manifest)
   return manifestPath
 }

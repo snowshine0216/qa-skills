@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync, readdirSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync, readdirSync, symlinkSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
+import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
 
 const VALID_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
 
@@ -198,6 +199,26 @@ describe('commitUnit — object', () => {
     writeFileSync(join(runDir, 'objects/QA-CrossStatus/result.json'), JSON.stringify({ object_name: 'QA-CrossStatus', status: 'pass' }))
     const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-CrossStatus', attempt: 1 }).catch(e => e)
     expect(err.code).toBe('RESULT_INVALID')
+  })
+
+  it('commits the orchestrator-owned blocked RETRY_EXHAUSTED object shape', async () => {
+    await seedObject(runDir, 'QA-Exhausted')
+    writeFileSync(join(runDir, 'objects/QA-Exhausted/result.json'), JSON.stringify({
+      object_name: 'QA-Exhausted', status: 'blocked',
+      status_reason: {
+        code: 'RETRY_EXHAUSTED',
+        detail: 'No valid output_path update for 45 minutes across 3 attempts',
+      },
+      observations: ['Executor exhausted after a Silent-child stall.'], errors: [],
+    }))
+
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Exhausted', attempt: 3, generation: 3 })
+
+    const events = await readEvents(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    expect(events.find((event) => event.kind === 'object_end' && event.id === 'QA-Exhausted'))
+      .toMatchObject({ status: 'blocked', attempt: 3 })
+    expect(manifest.strategy_objects[0]).toMatchObject({ status: 'blocked', attempts: 3 })
   })
 
   it('is idempotent — two commitUnit calls produce exactly one object_end event', async () => {
@@ -917,6 +938,155 @@ describe('commitUnit — fenced promote (C1)', () => {
     await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', generation: 2, attempt: 2 })
     const canonical = JSON.parse(readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8'))
     expect(canonical.status).toBe('pass')
+  })
+
+  it('rejects split retry identity before promoting an older generation', async () => {
+    const id = 'scenario-split-retry-identity'
+    seedScenarioAttempt(runDir, id, 1, 'pass')
+    const generationOnePath = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 2,
+    }) + '\n')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id,
+      attempt: 2, generation: 1, outputPath: generationOnePath,
+    })).rejects.toMatchObject({ code: 'RETRY_IDENTITY_MISMATCH' })
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+    expect((await readEvents(runDir)).filter((event) => (
+      event.kind === 'scenario_end' && event.id === id
+    ))).toHaveLength(0)
+  })
+
+  it('records provenance for the final canonical result after screenshot auditing', async () => {
+    const id = 'scenario-audited-attempt'
+    seedScenarioAttempt(runDir, id, 2, 'pass')
+    const attemptPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    const attempt = JSON.parse(readFileSync(attemptPath, 'utf8'))
+    writeFileSync(attemptPath, JSON.stringify({
+      ...attempt,
+      errors: [{ code: 'PRODUCT_GAP', message: 'visible issue', screenshot: 'screenshot-root.png' }],
+    }))
+    writeFileSync(join(runDir, 'screenshot-root.png'), VALID_PNG)
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, generation: 2, attempt: 2 })
+
+    const canonical = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'result.json'), 'utf8'))
+    const terminal = (await readEvents(runDir)).find((event) => (
+      event.kind === 'scenario_end' && event.id === id && event.attempt === 2
+    ))
+    expect(terminal.canonical_result_sha256).toBe(canonicalResultSha256(canonical))
+  })
+
+  it('rejects a stale attempt commit while a newer generation owns the active start', async () => {
+    const id = 'scenario-stale-commit'
+    seedScenarioAttempt(runDir, id, 1, 'pass')
+    const outputPath = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 1 },
+      { kind: 'scenario_attempt_stalled', stage: 'execution', id, scenario_id: id, attempt: 1 },
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 2 },
+    ].map(JSON.stringify).join('\n') + '\n')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 1, generation: 1, outputPath,
+    })).rejects.toMatchObject({ code: 'ATTEMPT_NOT_ACTIVE' })
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+    const events = await readEvents(runDir)
+    expect(events.filter((event) => event.kind === 'scenario_end' && event.id === id)).toHaveLength(0)
+  })
+
+  it('rejects a stale attempt commit after the newer generation has terminally completed', async () => {
+    const id = 'scenario-stale-after-terminal'
+    seedScenarioAttempt(runDir, id, 1, 'pass')
+    const outputPath = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 1 },
+      { kind: 'scenario_attempt_stalled', stage: 'execution', id, scenario_id: id, attempt: 1 },
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 2 },
+      { kind: 'scenario_end', stage: 'execution', id, scenario_id: id, attempt: 2, status: 'pass' },
+    ].map(JSON.stringify).join('\n') + '\n')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 1, generation: 1, outputPath,
+    })).rejects.toMatchObject({ code: 'ATTEMPT_NOT_ACTIVE' })
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+  })
+
+  it('allows same-generation recovery after that generation terminally completed', async () => {
+    const id = 'scenario-same-generation-recovery'
+    seedScenarioAttempt(runDir, id, 2, 'pass')
+    const outputPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 2 },
+      { kind: 'scenario_end', stage: 'execution', id, scenario_id: id, attempt: 2, status: 'pass' },
+    ].map(JSON.stringify).join('\n') + '\n')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 2, generation: 2, outputPath,
+    })).resolves.toBeDefined()
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(true)
+    expect((await readEvents(runDir)).filter((event) => (
+      event.kind === 'scenario_end' && event.id === id && event.attempt === 2
+    ))).toHaveLength(1)
+  })
+
+  it('timestamps fallback end/meta/usage from the admitted attempt mtime, not late commit time', async () => {
+    const id = 'scenario-output-time'
+    const admittedAt = new Date('2026-08-25T09:17:30.000Z')
+    seedScenarioAttempt(runDir, id, 2, 'pass')
+    const attemptPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    const result = JSON.parse(readFileSync(attemptPath, 'utf8'))
+    writeFileSync(attemptPath, JSON.stringify({ ...result, started_at: undefined, completed_at: undefined }))
+    utimesSync(attemptPath, admittedAt, admittedAt)
+    await readEvents(runDir)
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'scenario_start', stage: 'execution', attempt: 2, id, scenario_id: id,
+      timestamp: '2026-08-25T09:00:00.000Z',
+    }) + '\n')
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, generation: 2, attempt: 2, parallel: true })
+
+    const events = await readEvents(runDir)
+    expect(events.find((event) => event.kind === 'scenario_end' && event.id === id)?.timestamp).toBe(admittedAt.toISOString())
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'meta.json'), 'utf8'))
+    expect(meta.completed_at).toBe(admittedAt.toISOString())
+    expect(meta.orchestrator_completed_at).toBe(admittedAt.toISOString())
+    const usage = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'usage.json'), 'utf8'))
+    expect(usage.duration_ms).toBe(17.5 * 60_000)
+  })
+
+  it('uses one executor completion timestamp for terminal event, meta, and usage', async () => {
+    const id = 'scenario-executor-time'
+    const executorCompletedAt = '2026-08-25T09:10:00.000Z'
+    const lateMtime = new Date('2026-08-25T09:17:30.000Z')
+    await seedScenario(runDir, id)
+    const resultPath = join(runDir, 'scenarios', id, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    writeFileSync(resultPath, JSON.stringify({
+      ...result,
+      started_at: '2026-08-25T09:00:00.000Z',
+      completed_at: executorCompletedAt,
+    }))
+    utimesSync(resultPath, lateMtime, lateMtime)
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1, generation: 1 })
+
+    const events = await readEvents(runDir)
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'meta.json'), 'utf8'))
+    const usage = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'usage.json'), 'utf8'))
+    expect(events.find((event) => event.kind === 'scenario_end' && event.id === id)?.timestamp)
+      .toBe(executorCompletedAt)
+    expect(meta.completed_at).toBe(executorCompletedAt)
+    expect(meta.orchestrator_completed_at).toBe(executorCompletedAt)
+    expect(usage.duration_ms).toBe(10 * 60_000)
   })
 
   it('does NOT promote a stale-generation attempt (zombie from gen 1) when current is gen 2', async () => {

@@ -129,10 +129,10 @@ export function buildFinalReportPrompt({
   // Immutable, content-addressed snapshots (materialized by the caller immediately
   // before this prompt is built) — never the mutable root artifact name. Absent when
   // the underlying artifact could not be snapshotted (e.g. a v1 run with no objects to
-  // create); the note tells the summarizer to fall back to the per-unit result files.
+  // create); the note keeps the summarizer from inferring outcomes from mutable files.
   const objectsInputLine = objectsSnapshotPath
     ? `\`${objectsSnapshotPath}\` — immutable objects-manifest snapshot`
-    : '(objects-manifest snapshot unavailable)'
+    : '(objects-manifest snapshot unavailable — do not infer object outcomes from mutable per-unit files)'
   const progressUsageRef = progressSnapshotPath ? `\`${progressSnapshotPath}\`` : '(progress snapshot unavailable)'
   const reviewUsageRef = reviewSnapshotPath ? `\`${reviewSnapshotPath}\`` : '(review snapshot unavailable)'
 
@@ -141,10 +141,9 @@ export function buildFinalReportPrompt({
 ## Inputs (already on disk)
 
 - \`task.json\` and \`run.json\` under ${runDir} — workflow state and run metadata
-- \`scenarios/<scenario-id>/result.json\` (one per scenario) under ${runDir} — authoritative per-scenario fields: status, step counts/details, errors[], observations[], and lessons; must never read or treat defect_candidates[] as authoritative
+- The admission-filtered \`Per-scenario raw input\` embedded below — authoritative per-scenario fields: status, step counts/details, errors[], observations[], and lessons; do not re-read mutable \`scenarios/<scenario-id>/result.json\` files; must never read or treat defect_candidates[] as authoritative
 - \`scenarios/<scenario-id>/screenshots/\` — referenceable screenshots
-- \`objects/<name>/result.json\` — Stage 5 object outcomes (status, location, errors[])
-- ${objectsInputLine}; entries carry status + errors[] mirrored from the result files
+- ${objectsInputLine}; snapshot entries carry commit-synchronized status + errors[]
 ${candidateTriageInputLine(runDir)}
 ${costReportEntry}
 
@@ -174,7 +173,7 @@ ${formatKnowledgeSaveSection(knowledgeSaveSkipped)}${formatExecutionScopeSection
 ## Failures
 (one subsection per fail/blocked scenario; cite screenshot paths if present)
 
-Group failures by the canonical \`errors[].code\` value from each scenario's result.json.
+Group failures by the canonical \`errors[].code\` value from the admission-filtered per-scenario input.
 The canonical error-code enum is: ${ERROR_CODES.join(', ')}.
 Emit one sub-group per code that appears; within each sub-group list the affected scenarios.
 If a scenario has no errors[] use code OTHER. Do NOT invent groupings outside this enum.
@@ -189,9 +188,9 @@ When describing product gaps, reference the canonical error code bucket (${ERROR
 ${VERIFICATION_SECTION_SPEC}
 ## Per-Object Outcomes
 
-(For every Stage 5 object with status partial or failed, list:
+(Using only the immutable objects-manifest snapshot, for every Stage 5 object with status partial or failed, list:
  the object name, status, the count of errors[], and a one-line summary of the most
- severe error. When the object's result carries a \`components[]\` array, ALSO render a
+ severe error. When the snapshot entry carries a \`components[]\` array, ALSO render a
  component table — component | status | verified field | observed value | verified_at |
  evidence ref — one row per component; a cached field (location, object_id, row/column
  count) with no matching live-verification record is \`advisory — no live evidence\`, never
@@ -209,7 +208,7 @@ ${VERIFICATION_SECTION_SPEC}
 
 (total tokens used, total cost in USD broken down by phase. Render the per-phase table with columns: Stage | Attempt | Duration | Input tok | Output tok | Cache read | Cache creation | Total | **USD est.** | Source. Sources from run_usage.json + events.jsonl + strategy-test cost_report.json.)
 
-## Per-scenario raw input (use as ground truth)
+## Admission-filtered per-scenario raw input (use as ground truth)
 
 ${perScenarioRows}
 ${formatVerificationEvidence(scenarioResults, checkResults)}${formatCoverageEvidenceSection(checkResults)}${findingsSection ? `\n## Findings captured\n\n${findingsSection}\n` : ''}

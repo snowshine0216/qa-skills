@@ -41,9 +41,9 @@ describe('buildObjectCreatorRequest — credential contract', () => {
 })
 
 describe('buildObjectCreatorRequest (per-unit rework)', () => {
-  it('writes result.json into the unit container, not at run-dir root', () => {
+  it('writes generation 1 into its managed attempt container', () => {
     const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
-    expect(req.dispatch.args.output_file).toBe('/runs/R/objects/QA-Foo-Dashboard/result.json')
+    expect(req.dispatch.args.output_file).toBe('/runs/R/objects/QA-Foo-Dashboard/attempts/1/result.json')
   })
 
   it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID', () => {
@@ -224,6 +224,7 @@ describe('buildObjectCreatorPrompt / buildObjectCreatorRequest — component-sco
   it('buildObjectCreatorRequest threads a caller-supplied generation through', () => {
     const req = buildObjectCreatorRequest(retryObj, '/runs/R', 0, { strategyTestRunDir: '/st', generation: 2 })
     expect(req.generation).toBe(2)
+    expect(req.dispatch.args.output_file).toBe('/runs/R/objects/QA-Foo-Dashboard/attempts/2/result.json')
   })
 })
 

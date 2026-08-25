@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { prepareDispatchManifest } from '../../lib/scenario-execution/executionDispatchManifest.mjs'
+import { readStageDispatches } from '../../lib/dispatch-control/stageDispatchLedger.mjs'
 
 const requiredEnv = {
   QA_LIBRARY_DEFAULT_USER: 'test-user',
@@ -56,5 +57,37 @@ describe('prepareDispatchManifest — v2 C2 semantics reach emitted prompts', ()
       expect(request.dispatch.args.task).toMatch(/Undo \/ redo/)
       expect(request.dispatch.args.task).toMatch(/Residual sweep/)
     }
+  })
+
+  it.each([
+    ['serial', 1, false],
+    ['parallel', 2, true],
+  ])('declares every classic managed %s request without booking a start', async (_, laneCount, parallel) => {
+    const runDir = mkdtempSync(join(tmpdir(), 'el-'))
+    runDirs.push(runDir)
+    const selected = Array.from({ length: laneCount }, (__, index) => scenario(`unit-${index + 1}`))
+    await prepareDispatchManifest({
+      runDir,
+      run: { strategy_test_run_dir: '/tmp/strategy-run' },
+      envInfo: { url: 'https://library.test', user: 'test-user', headless: true },
+      invariantsDoc: null,
+      selected,
+      generationFor: (unitId) => Number(unitId.at(-1)) + 1,
+      laneCount,
+      testable: selected,
+      env: requiredEnv,
+      coverageManifest: { checks: selected.map(manifestCheck) },
+    })
+
+    expect(await readStageDispatches(runDir, 'execution')).toEqual(
+      expect.arrayContaining(selected.map((unit, index) => expect.objectContaining({
+        stage: 'execution',
+        unit_kind: 'scenario',
+        unit_id: unit.id,
+        generation: index + 2,
+        parallel,
+      }))),
+    )
+    expect(() => readFileSync(join(runDir, 'events.jsonl'), 'utf8')).toThrow()
   })
 })

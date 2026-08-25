@@ -201,4 +201,53 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/--findings-count/)
   })
+
+  it('uses the object booking when a scenario with the same id has another output path', async () => {
+    await seed(runDir)
+    const bookedObjectPath = join(runDir, 'objects/QA-Foo/attempts/1/result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      {
+        kind: 'scenario_start', stage: 'execution', id: 'QA-Foo', scenario_id: 'QA-Foo',
+        attempt: 1, output_path: join(runDir, 'scenarios/QA-Foo/result.json'), timestamp: '2026-05-04T00:00:00Z',
+      },
+      {
+        kind: 'object_start', stage: 'object_creation', id: 'QA-Foo', object_name: 'QA-Foo',
+        attempt: 1, output_path: bookedObjectPath, timestamp: '2026-05-04T00:00:01Z',
+      },
+    ].map(JSON.stringify).join('\n') + '\n')
+    const cli = makeFakeSyncFindings(runDir)
+
+    const result = run([
+      runDir, 'QA-Foo', '--agent-name', 'qa-object-creator', '--attempt', '1', '--generation', '1',
+    ], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain('BOOKED_OUTPUT_MISSING')
+    expect(existsSync(join(runDir, 'objects/QA-Foo/meta.json'))).toBe(false)
+  })
+
+  it('uses Stage 5 --attempt as the retry for source lookup, promotion, and lifecycle', async () => {
+    await seed(runDir)
+    const canonicalPath = join(runDir, 'objects/QA-Foo/result.json')
+    const attemptPath = join(runDir, 'objects/QA-Foo/attempts/2/result.json')
+    mkdirSync(dirname(attemptPath), { recursive: true })
+    writeFileSync(attemptPath, JSON.stringify({
+      object_name: 'QA-Foo', status: 'failed', completed_at: '2026-05-04T00:02:00Z',
+    }))
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'object_start', stage: 'object_creation', id: 'QA-Foo', object_name: 'QA-Foo',
+      attempt: 2, output_path: attemptPath, timestamp: '2026-05-04T00:01:00Z',
+    }) + '\n')
+    const cli = makeFakeSyncFindings(runDir)
+
+    const result = run([
+      runDir, 'QA-Foo', '--agent-name', 'qa-object-creator', '--attempt', '2',
+    ], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+
+    expect(result.status).toBe(0)
+    expect(JSON.parse(readFileSync(canonicalPath, 'utf8')).status).toBe('failed')
+    expect(JSON.parse(readFileSync(join(runDir, 'objects/QA-Foo/meta.json'), 'utf8')).attempt).toBe(2)
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events.find(e => e.kind === 'object_end' && e.id === 'QA-Foo')?.attempt).toBe(2)
+  })
 })

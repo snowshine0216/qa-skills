@@ -55,6 +55,21 @@ describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
+  it('records one --generation flag as an aligned attempt and generation', () => {
+    const runDir = makeRunDir()
+    try {
+      const result = runMarkCheck([
+        runDir, UNIT_ID, 'check-date', '--status', 'pending', '--generation', '2',
+      ])
+      expect(result.status).toBe(0)
+      const journal = JSON.parse(readFileSync(
+        join(runDir, 'scenarios', UNIT_ID, 'check_journal.json'), 'utf8',
+      ))
+      expect(journal).toHaveLength(1)
+      expect(journal[0]).toMatchObject({ attempt: 2, generation: 2 })
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
   it('exits 0 for a terminal status with evidence, and redacts it on disk', () => {
     const runDir = makeRunDir()
     try {

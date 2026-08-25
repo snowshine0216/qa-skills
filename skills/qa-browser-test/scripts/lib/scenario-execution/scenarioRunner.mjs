@@ -304,9 +304,9 @@ ${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir, c3Enabled })}`
 }
 
 // Pure: build spawn manifest for one scenario.
-// Plan C: when opts.laneSession is set, route this (re)dispatch to a per-lane session and
-// write only to scenarios/<id>/attempts/<gen>/ (Plan-B fenced container). Default (no opts)
-// keeps the canonical container + shared session — byte-identical to the serial path.
+// A lane session controls browser concurrency; `attemptScoped` controls output ownership.
+// Either option fences result/usage under attempts/<gen>, while only laneSession changes the
+// base playwright session. Callers with neither option retain the legacy canonical layout.
 //
 // SCREENSHOTS ARE NOT FENCED, and that is the fix rather than an oversight. The parallel
 // branch used to pin QA_BROWSER_SCREENSHOT_DIR to attempts/<gen>/screenshots while the
@@ -325,15 +325,16 @@ ${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir, c3Enabled })}`
 // and scratch; a screenshot is evidence, and redispatch runs closeAndVerifyGone first, so
 // the zombie has no browser left to capture with.
 export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
-  const { laneSession, generation } = opts
+  const { laneSession, generation, attemptScoped = false } = opts
   const parallel = typeof laneSession === 'string' && laneSession.length > 0
+  const fenced = parallel || attemptScoped === true
   const containerDir = scenarioContainerDir(runDir, scenario.id)
   const gen = generation ?? 1
-  const outputFile = parallel
+  const outputFile = fenced
     ? attemptResultPath(runDir, 'scenario', scenario.id, gen)
     : unitResultPath(containerDir)
   const screenshotDir = unitScreenshotsDir(containerDir)
-  const usagePath = parallel
+  const usagePath = fenced
     ? join(attemptDir(runDir, 'scenario', scenario.id, gen), 'usage.json')
     : unitUsagePath(containerDir)
   // Task 3 (checklist 3, A8): the attempt scratch dir is unit-generic (attemptScratchDir
@@ -377,6 +378,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
         // destructuring default in the prompt fired only on `undefined`, so at `null` the
         // prompt taught `<id>:local:null:1` while this said 1.
         generation: gen,
+        ...(attemptScoped ? { parallel: false } : {}),
       },
     ],
   }

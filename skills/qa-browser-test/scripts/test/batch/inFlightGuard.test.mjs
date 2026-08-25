@@ -11,7 +11,9 @@ import {
 } from '../../lib/batch/inFlightGuard.mjs'
 
 const started = (unitId, attempt) => ({ kind: 'scenario_start', stage: 'execution', scenario_id: unitId, attempt })
-const ended = (unitId) => ({ kind: 'scenario_end', stage: 'execution', scenario_id: unitId })
+const ended = (unitId, attempt = 1) => ({ kind: 'scenario_end', stage: 'execution', scenario_id: unitId, attempt })
+const stalled = (unitId, attempt) => ({ kind: 'scenario_attempt_stalled', stage: 'execution', scenario_id: unitId, attempt })
+const objectEnded = (unitId, attempt = 1) => ({ kind: 'object_end', stage: 'object_creation', object_name: unitId, attempt })
 const request = (unitId, generation) => ({ unit_id: unitId, generation })
 
 describe('isPrepBatchForceEnabled (pure)', () => {
@@ -51,6 +53,24 @@ describe('inFlightUnitIds (pure)', () => {
     expect(inFlightUnitIds(record, [started('scenario-01', 2)])).toEqual([])
   })
 
+  it('keeps a retried generation in flight when an older end arrives late', () => {
+    const retried = { requests: [request('scenario-01', 2)] }
+    const events = [
+      started('scenario-01', 1), stalled('scenario-01', 1),
+      started('scenario-01', 2), ended('scenario-01', 1),
+    ]
+
+    expect(inFlightUnitIds(retried, events)).toEqual(['scenario-01'])
+  })
+
+  it('keeps a scenario in flight when an object with the same id ends at the same attempt', () => {
+    const retried = { requests: [request('shared', 2)] }
+
+    expect(inFlightUnitIds(retried, [
+      started('shared', 2), objectEnded('shared', 2),
+    ])).toEqual(['shared'])
+  })
+
   it('tolerates a missing/malformed record', () => {
     expect(inFlightUnitIds(null, [started('scenario-01', 1)])).toEqual([])
     expect(inFlightUnitIds({}, [started('scenario-01', 1)])).toEqual([])
@@ -79,19 +99,16 @@ describe('assertNoInFlightBatch (I/O)', () => {
     expect(await assertNoInFlightBatch({ runDir, envConfig: {} })).toEqual([])
   })
 
-  it('throws BATCH_IN_FLIGHT naming the stranded units, and prints nothing', async () => {
+  it('returns event-derived active units without raising the old whole-wave barrier', async () => {
     seed([request('scenario-01', 1), request('scenario-02', 1)], [started('scenario-01', 1), started('scenario-02', 1)])
-    await expect(assertNoInFlightBatch({ runDir, envConfig: {} })).rejects.toMatchObject({
-      code: 'BATCH_IN_FLIGHT',
-      units: ['scenario-01', 'scenario-02'],
-    })
+    await expect(assertNoInFlightBatch({ runDir, envConfig: {} })).resolves.toEqual(['scenario-01', 'scenario-02'])
     expect(warnSpy).not.toHaveBeenCalled()
   })
 
-  it('under the override, returns the in-flight units and warns loudly instead of throwing', async () => {
+  it('keeps the legacy override byte-compatible but it is no longer required for slot-fill', async () => {
     seed([request('scenario-01', 1)], [started('scenario-01', 1)])
     const units = await assertNoInFlightBatch({ runDir, envConfig: { [PREP_BATCH_FORCE_VAR]: '1' } })
     expect(units).toEqual(['scenario-01'])
-    expect(warnSpy.mock.calls.map((a) => a.join(' ')).join('\n')).toMatch(/BATCH_IN_FLIGHT/)
+    expect(warnSpy).not.toHaveBeenCalled()
   })
 })

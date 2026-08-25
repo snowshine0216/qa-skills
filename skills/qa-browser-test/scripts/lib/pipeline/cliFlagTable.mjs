@@ -39,6 +39,7 @@ const VALUE_FLAGS = {
   '--profile': { key: 'profileCliDefault', coerce: raw },
   '--subagent': { key: 'subagent', coerce: raw },
   '--manifest-path': { key: 'manifestPath', coerce: raw },
+  '--session': { key: 'session', coerce: raw },
   // #374: kept RAW. `Number(x) || 1` mapped '0', '-1', 'abc' and absent alike onto 1,
   // silently mis-booking the retry budget. The sub-command handlers validate via
   // parseAttemptArg and fail loudly instead.

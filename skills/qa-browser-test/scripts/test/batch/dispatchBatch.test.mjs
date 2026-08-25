@@ -324,13 +324,17 @@ describe('dispatchBatch — happy path', () => {
   it('serial (QA_BROWSER_LANES=1): books one request, no lane auth call', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '1'
-    await prepBatch({ runDir })
+    const { record } = await prepBatch({ runDir })
     const ensureAuth = vi.fn(async () => { throw new Error('must not be called in serial mode') })
 
     const result = await dispatchBatch({ runDir, ensureAuth })
     expect(result.dispatched).toEqual(['scenario-01'])
     expect(ensureAuth).not.toHaveBeenCalled()
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
+    const manifest = JSON.parse(readFileSync(result.manifest_path, 'utf8'))
+    expect(manifest.parallel).toBeUndefined()
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(record.requests[0].output_path)
+    expect(manifest.requests[0].dispatch.env.QA_BROWSER_PW_SESSION).not.toMatch(/-w\d+$/)
   })
 })
 
@@ -657,6 +661,9 @@ describe('dispatchBatch — CRITICAL 2: manifest is written BEFORE booking (reve
     const result = await dispatchBatch({ runDir, markDispatched })
 
     expect(markDispatched).toHaveBeenCalled()
+    expect(markDispatched.mock.calls[0][0].outputPath).toBe(
+      JSON.parse(readFileSync(join(runDir, 'batches', 'prepared_batch.json'), 'utf8')).requests[0].output_path,
+    )
     expect(manifestExistedAtFirstBooking).toBe(true)
     expect(result.dispatched).toEqual(['scenario-01'])
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
@@ -835,19 +842,15 @@ describe('dispatchBatch — IMPORTANT 3: a crash BETWEEN bookings never orphans 
   })
 })
 
-// CRITICAL 2 follow-through: prep-batch's BATCH_IN_FLIGHT guard reads the prepared batch on
-// disk, so it cannot see an in-flight attempt whose record has been deleted (or that predates
-// the guard). The systemic root cause the reviewer named — evaluateUnitEligibility has no
-// in-flight/uncommitted-dispatch guard, legacy path included — still stands upstream, so
-// dispatch adds its own last-line check: a unit with a finished-but-never-committed attempt at
-// a LOWER generation must not have a fresh, irreversible attempt booked on top of it. Scoped to
-// units with NO scenario_end at all, so a legitimate retry-after-commit is untouched.
-describe('dispatchBatch — CRITICAL 2 follow-through: never books over an uncommitted finished attempt', () => {
+// Resume/prep admission owns finished current-generation outputs. If a prepared record was
+// removed after workers finished, the next prep commits those outputs before selection, so
+// dispatch sees an empty batch and cannot spend another attempt.
+describe('dispatchBatch — resume admission harvests finished current-generation attempts', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'unco-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('refuses UNCOMMITTED_PRIOR_ATTEMPT and books zero new events', async () => {
+  it('admits finished outputs before booking and returns an empty dispatch', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '2'
     process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-password-sentinel'
@@ -863,17 +866,16 @@ describe('dispatchBatch — CRITICAL 2 follow-through: never books over an uncom
         scenario_id: r.unit_id, status: 'pass', steps_total: 2, steps_pass: 2,
       }))
     }
-    const eventsAfterFirstRound = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
-
-    // Bypass prep-batch's own BATCH_IN_FLIGHT guard the only way an operator can: the record
-    // it consults is gone.
+    // Simulate an interrupted operator flow in which the prepared record is absent on resume.
     rmSync(join(runDir, 'batches', 'prepared_batch.json'), { force: true })
     const { record: reprepped } = await prepBatch({ runDir })
-    expect(reprepped.requests.every((r) => r.generation === 2)).toBe(true)
+    expect(reprepped.requests).toEqual([])
 
-    await expect(dispatchBatch({ runDir, ensureAuth })).rejects.toMatchObject({ code: 'UNCOMMITTED_PRIOR_ATTEMPT' })
-    expect(readFileSync(join(runDir, 'events.jsonl'), 'utf8')).toBe(eventsAfterFirstRound)
+    await expect(dispatchBatch({ runDir, ensureAuth })).resolves.toMatchObject({
+      manifest_path: null, dispatched: [], already_dispatched: [],
+    })
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 2, spawns: 2 }) // still only round 1
+    expect(readEvents(runDir).filter((event) => event.kind === 'scenario_end')).toHaveLength(2)
   })
 })
 

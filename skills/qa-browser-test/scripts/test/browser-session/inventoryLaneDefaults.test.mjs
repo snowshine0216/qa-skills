@@ -49,8 +49,8 @@ describe('inventory lane defaults', () => {
       lanes: 5,
       envInfo: {
         QA_APP_URL: 'https://tec-l-9.example/MicroStrategyLibrary',
-        QA_LANE_1_PASS: 'runtime-only-1',
-        QA_LANE_2_PASS: 'runtime-only-2',
+        QA_LANE_1_USER: 'lane-user-1', QA_LANE_1_PASS: 'runtime-only-1',
+        QA_LANE_2_USER: 'lane-user-2', QA_LANE_2_PASS: 'runtime-only-2',
       },
     })
 
@@ -110,5 +110,115 @@ describe('inventory lane defaults', () => {
     expect(persisted).not.toContain('inventory-only-1')
     expect(persisted).not.toContain('inventory-only-2')
     expect(persisted).toContain('inventory-store-runtime')
+  })
+
+  it('preserves an active sparse-lane account reservation while selecting a replacement', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'qbt-lane-reservation-'))
+    roots.push(repoRoot)
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    await recordVerb({
+      repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-25T00:00:00Z',
+      object: user('active-user', ['login', 'active-only', 'replacement-only']),
+    })
+    await recordVerb({
+      repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-25T00:00:00Z',
+      object: user('replacement-user', ['login', 'replacement-only']),
+    })
+
+    const result = await applyInventoryLaneDefaults({
+      runDir, repoRoot, lanes: 2,
+      envInfo: {
+        QA_APP_URL: 'https://tec-l-9.example/MicroStrategyLibrary',
+        QA_LANE_1_PASS: 'p1', QA_LANE_2_PASS: 'p2',
+      },
+      runnableUnits: [
+        { id: 'replacement', required_user_capabilities: ['replacement-only'] },
+        { id: 'active', required_user_capabilities: ['active-only'] },
+      ],
+      reservations: [{ lane: 2, unit_id: 'active', username: 'active-user' }],
+    })
+
+    expect(result.envInfo).toMatchObject({
+      QA_LANE_1_USER: 'replacement-user', QA_LANE_2_USER: 'active-user',
+    })
+    expect(result.selection.assignments).toEqual([
+      expect.objectContaining({ lane: 1, unit_id: 'replacement', username: 'replacement-user' }),
+      expect.objectContaining({ lane: 2, unit_id: 'active', username: 'active-user' }),
+    ])
+  })
+
+  it('pairs a newly selected username with its matching runtime password instead of the old lane password', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'qbt-lane-credential-pair-'))
+    roots.push(repoRoot)
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    await recordVerb({
+      repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-25T00:00:00Z',
+      object: user('u2', ['login', 'active-only']),
+    })
+    await recordVerb({
+      repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-25T00:00:00Z',
+      object: user('u3', ['login', 'replacement-only']),
+    })
+
+    const result = await applyInventoryLaneDefaults({
+      runDir, repoRoot, lanes: 2,
+      envInfo: {
+        QA_APP_URL: 'https://tec-l-9.example/MicroStrategyLibrary',
+        QA_LANE_1_USER: 'u1', QA_LANE_1_PASS: 'old-u1-password',
+        QA_LANE_2_USER: 'u2', QA_LANE_2_PASS: 'u2-password',
+        QA_LIBRARY_USER3_PASS: 'selected-u3-password',
+        envs: { library: { users: { user3: { user: 'u3', pass_env: 'QA_LIBRARY_USER3_PASS' } } } },
+      },
+      runnableUnits: [
+        { id: 'replacement', required_user_capabilities: ['replacement-only'] },
+        { id: 'active', required_user_capabilities: ['active-only'] },
+      ],
+      reservations: [{ lane: 2, unit_id: 'active', username: 'u2' }],
+    })
+
+    expect(result.envInfo).toMatchObject({
+      QA_LANE_1_USER: 'u3', QA_LANE_1_PASS: 'selected-u3-password',
+      QA_LANE_2_USER: 'u2', QA_LANE_2_PASS: 'u2-password',
+    })
+    expect(JSON.stringify(result.selection)).not.toContain('selected-u3-password')
+  })
+
+  it('removes the old lane password when the selected username has no matching credential', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'qbt-lane-missing-credential-'))
+    roots.push(repoRoot)
+    const runDir = join(repoRoot, 'run')
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    await recordVerb({
+      repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-25T00:00:00Z',
+      object: user('u2', ['login', 'active-only']),
+    })
+    await recordVerb({
+      repoRoot, envId: 'tec-l-9', scannedAt: '2026-08-25T00:00:00Z',
+      object: user('u3', ['login', 'replacement-only']),
+    })
+
+    const result = await applyInventoryLaneDefaults({
+      runDir, repoRoot, lanes: 2,
+      envInfo: {
+        QA_APP_URL: 'https://tec-l-9.example/MicroStrategyLibrary',
+        QA_LANE_1_USER: 'u1', QA_LANE_1_PASS: 'old-u1-password',
+        QA_LANE_2_USER: 'u2', QA_LANE_2_PASS: 'u2-password',
+      },
+      runnableUnits: [
+        { id: 'replacement', required_user_capabilities: ['replacement-only'] },
+        { id: 'active', required_user_capabilities: ['active-only'] },
+      ],
+      reservations: [{ lane: 2, unit_id: 'active', username: 'u2' }],
+    })
+
+    expect(result.envInfo.QA_LANE_1_USER).toBe('u3')
+    expect(result.envInfo).not.toHaveProperty('QA_LANE_1_PASS')
+    expect(result.selection).toMatchObject({
+      mode: 'serial-fallback',
+      fallback_reason: 'inventory users selected but credential source is missing for lanes 1',
+    })
+    expect(JSON.stringify(result.selection)).not.toContain('old-u1-password')
   })
 })

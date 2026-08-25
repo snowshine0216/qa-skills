@@ -1,10 +1,6 @@
 {
   "oversizedModules": [
     {
-      "path": "skills/qa-browser-test/scripts/lib/batch/commitBatch.mjs",
-      "lines": 202
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/batch/dispatchBatch.mjs",
       "lines": 603
     },
@@ -159,10 +155,6 @@
     {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
       "lines": 411
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/unit-commit/runStageSubCommands.mjs",
-      "lines": 202
     },
     {
       "path": "skills/qa-browser-test/scripts/refreshCoverageContractFixtures.mjs",

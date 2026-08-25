@@ -4,7 +4,7 @@
 
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
+import { readFile, writeFile, readdir } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { redactEvidenceObject } from '../defect-detection/defectFingerprint.mjs'
@@ -12,7 +12,7 @@ import { readProgress } from '../progress-tracking/progressRepository.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsManifest.mjs'
 import { adaptLegacyEntry } from '../object-provisioning/legacyObjectAdapter.mjs'
 import { buildV3ExecutionView } from '../coverage-contract/executionContractV3.mjs'
-import { assertScenarioResultShape } from './scenarioResultShape.mjs' // #473: same guard the final report uses
+import { admitReproScenarioResults, writeNoFailuresReproReport } from './reproResultAdmission.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url))
 export const isBlockCode = (code) => code === 'DEPENDENCY_BLOCKED'
@@ -271,14 +271,16 @@ function envSummary(envJson) {
 
 export async function runReproReport({ runId, runDir }) {
   const task = await readRequiredJson(join(runDir, 'task.json'))
-  const selected = selectFailedBlocked(task.scenarios || [])
+  const initiallySelected = selectFailedBlocked(task.scenarios || [])
   const reportPath = join(runDir, 'reverification_report.md')
 
-  if (selected.length === 0) {
-    await mkdir(runDir, { recursive: true })
-    await writeFile(reportPath, `# QA Re-verification Report — ${runId}\n\nNo failed or blocked scenarios in this run.\n`, 'utf8')
-    return { manifestPath: null, reportPath }
-  }
+  if (initiallySelected.length === 0) return writeNoFailuresReproReport({ runId, runDir, reportPath })
+
+  const coverageManifest = await readJsonSafe(join(runDir, 'coverage_execution_manifest.json'), null)
+  const { resultsById, reportScenarios } = await admitReproScenarioResults({
+    runDir, taskScenarios: task.scenarios || [], selectedScenarios: initiallySelected,
+  })
+  const selected = selectFailedBlocked(reportScenarios)
 
   // Coverage-contract v3 "enforce" runs never create test_progress.md by design
   // (execution is journaled per-unit, not tracked in a markdown checklist) — a v3
@@ -287,7 +289,6 @@ export async function runReproReport({ runId, runDir }) {
   // `coverage_contract_version === 3` on the frozen coverage_execution_manifest.json,
   // read the same soft-optional way they all read it (missing/corrupt ->
   // null -> not v3 -> unchanged v1/v2 path below).
-  const coverageManifest = await readJsonSafe(join(runDir, 'coverage_execution_manifest.json'), null)
   const isV3Run = coverageManifest?.coverage_contract_version === 3
 
   let parsedById
@@ -319,13 +320,12 @@ export async function runReproReport({ runId, runDir }) {
   const objects = (await readObjectsManifest(runDir)) ?? { strategy_objects: [], standalone_files: [] }
   const env = envSummary(await readJsonSafe(join(runDir, 'context', 'environment.json'), {}))
 
-  const resultsById = new Map(), attemptsDirsById = new Map()
+  const attemptsDirsById = new Map()
   for (const s of selected) {
-    resultsById.set(s.id, assertScenarioResultShape(await readJsonSafe(join(runDir, 'scenarios', s.id, 'result.json'), null), s.id))
     attemptsDirsById.set(s.id, await listAttemptsDirs(runDir, s.id))
   }
 
-  const sidecar = buildSidecar({ runId, env, taskScenarios: task.scenarios || [], parsedById, resultsById, objects, attemptsDirsById })
+  const sidecar = buildSidecar({ runId, env, taskScenarios: reportScenarios, parsedById, resultsById, objects, attemptsDirsById })
   const sidecarPath = join(runDir, 'reverification_data.json')
   await writeFile(sidecarPath, JSON.stringify(sidecar, null, 2) + '\n', 'utf8')
 

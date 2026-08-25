@@ -604,6 +604,22 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
     expect(m.requests[0].generation).toBe(4)
   })
 
+  it('attemptScoped writes to the generation path while retaining the base serial session', () => {
+    const manifest = buildScenarioManifest('/runs/r', scenario, 'prompt', {
+      generation: 2,
+      attemptScoped: true,
+    })
+    const request = manifest.requests[0]
+    expect(request.dispatch.args.output_file).toBe(
+      attemptResultPath('/runs/r', 'scenario', 'scenario-01', 2),
+    )
+    expect(request.dispatch.env.QA_BROWSER_USAGE_PATH).toBe(
+      '/runs/r/scenarios/scenario-01/attempts/2/usage.json',
+    )
+    expect(request.dispatch.env.QA_BROWSER_PW_SESSION).toBe('qa-r')
+    expect(request.parallel).toBe(false)
+  })
+
   it('with { laneSession, generation }: writes to attempts/<gen>/ and pins the lane session', () => {
     const m = buildScenarioManifest('/runs/r', scenario, undefined, {
       laneSession: deriveLaneSessionName('/runs/r', 2),

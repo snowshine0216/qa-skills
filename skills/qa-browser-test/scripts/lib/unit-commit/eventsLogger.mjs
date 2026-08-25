@@ -34,6 +34,27 @@ export async function readEvents(runDir, { strict = false } = {}) {
   })
 }
 
+const lifecycleKinds = (kind) => kind === 'object'
+  ? { start: 'object_start', end: 'object_end', stalled: 'object_attempt_stalled' }
+  : { start: 'scenario_start', end: 'scenario_end', stalled: 'scenario_attempt_stalled' }
+export function resolveLatestActiveUnitStart(events, { kind, unitId }) {
+  const kinds = lifecycleKinds(kind)
+  let active
+  for (const event of Array.isArray(events) ? events : []) {
+    const eventId = event?.id ?? event?.scenario_id ?? event?.object_name
+    if (eventId !== unitId) continue
+    if (event.kind === kinds.start) active = event
+    if ((event.kind === kinds.end || event.kind === kinds.stalled) && active?.attempt === event.attempt) {
+      active = undefined
+    }
+  }
+  return active
+}
+export function resolveActiveUnitStart(events, { kind, unitId, attempt }) {
+  const active = resolveLatestActiveUnitStart(events, { kind, unitId })
+  return active?.attempt === attempt ? active : undefined
+}
+
 // Lockless body — read-modify-write. Only safe to call while the commit lock is held.
 async function appendEventLocked(runDir, event) {
   const existing = await readEvents(runDir)
@@ -56,15 +77,17 @@ export async function appendEndEvent(runDir, { stage, attempt = 1, timestamp }) 
   await appendEvent(runDir, buildEndEvent({ stage, attempt, timestamp }))
 }
 
-export async function appendScenarioStartEvent(runDir, { stage, attempt = 1, scenario_id, timestamp }) {
+export async function appendScenarioStartEvent(runDir, { stage, attempt = 1, scenario_id, timestamp, outputPath }) {
   await appendEvent(runDir, {
     kind: 'scenario_start', stage, attempt, id: scenario_id, scenario_id, timestamp,
+    ...(outputPath !== undefined ? { output_path: outputPath } : {}),
   })
 }
 
-export async function appendScenarioEndEvent(runDir, { stage, attempt = 1, scenario_id, status, timestamp }, opts = {}) {
+export async function appendScenarioEndEvent(runDir, { stage, attempt = 1, scenario_id, status, timestamp, canonicalResultSha256 }, opts = {}) {
   await appendEvent(runDir, {
     kind: 'scenario_end', stage, attempt, id: scenario_id, scenario_id, status, timestamp,
+    ...(canonicalResultSha256 !== undefined ? { canonical_result_sha256: canonicalResultSha256 } : {}),
   }, opts)
 }
 
@@ -74,15 +97,18 @@ export async function appendProgressEvent(runDir, { stage, attempt = 1, resume_c
   })
 }
 
-export async function appendObjectStartEvent(runDir, { stage, attempt = 1, object_name, timestamp }) {
+export async function appendObjectStartEvent(runDir, { stage, attempt = 1, object_name, timestamp, session, outputPath }) {
   await appendEvent(runDir, {
     kind: 'object_start', stage, attempt, id: object_name, object_name, timestamp,
+    ...(session ? { session } : {}),
+    ...(outputPath !== undefined ? { output_path: outputPath } : {}),
   })
 }
 
-export async function appendObjectEndEvent(runDir, { stage, attempt = 1, object_name, status, timestamp }, opts = {}) {
+export async function appendObjectEndEvent(runDir, { stage, attempt = 1, object_name, status, timestamp, canonicalResultSha256 }, opts = {}) {
   await appendEvent(runDir, {
     kind: 'object_end', stage, attempt, id: object_name, object_name, status, timestamp,
+    ...(canonicalResultSha256 !== undefined ? { canonical_result_sha256: canonicalResultSha256 } : {}),
   }, opts)
 }
 

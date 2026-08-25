@@ -66,7 +66,7 @@ describe('objectsManifest', () => {
     }
     expect(summarizeStatus(manifest)).toEqual({
       total: 5,
-      pending: 1, in_progress: 1, created: 1, partial: 1, failed: 1, out_of_scope: 0,
+      pending: 1, in_progress: 1, created: 1, partial: 1, failed: 1, blocked: 0, out_of_scope: 0,
     })
   })
 
@@ -97,7 +97,7 @@ describe('objectsManifest', () => {
   })
 
   it('STATUSES is the exhaustive enum list', () => {
-    expect(STATUSES).toEqual(['pending', 'in_progress', 'created', 'partial', 'failed', 'out_of_scope'])
+    expect(STATUSES).toEqual(['pending', 'in_progress', 'created', 'partial', 'failed', 'blocked', 'out_of_scope'])
   })
 
   // Dead facade export removed (release review): objectsManifest.mjs no

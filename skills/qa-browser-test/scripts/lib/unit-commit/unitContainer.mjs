@@ -121,6 +121,28 @@ export function attemptResultPath(runDir, kind, unitId, generation) {
   return join(attemptDir(runDir, kind, unitId, generation), 'result.json')
 }
 
+export function isAttemptResultPath(outputPath, { runDir, kind, unitId, generation }) {
+  return outputPath === attemptResultPath(runDir, kind, unitId, generation)
+}
+
+export function assertManagedAttemptResultPath(outputPath, { runDir, kind, unitId, generation }) {
+  const expected = attemptResultPath(runDir, kind, unitId, generation)
+  if (outputPath === expected) return expected
+  const error = new Error(
+    `MANAGED_OUTPUT_PATH_MISMATCH: ${kind} ${unitId} generation ${generation} must write ${expected}, got ${outputPath}`,
+  )
+  error.code = 'MANAGED_OUTPUT_PATH_MISMATCH'
+  error.expected = expected
+  error.actual = outputPath
+  throw error
+}
+
+export function assertManagedRequestOutputPath(runDir, kind, request) {
+  return assertManagedAttemptResultPath(request.output_path, {
+    runDir, kind, unitId: request.unit_id, generation: request.generation,
+  })
+}
+
 // There is deliberately NO attemptScreenshotsDir. One existed and had exactly one caller —
 // buildScenarioManifest's parallel branch, pinning QA_BROWSER_SCREENSHOT_DIR at it while the
 // prompt rendered the CANONICAL unitScreenshotsDir as a literal. Nothing else in the repo

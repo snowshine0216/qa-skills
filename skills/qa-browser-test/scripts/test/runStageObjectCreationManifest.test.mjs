@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { runObjectCreation } from '../lib/object-provisioning/objectCreationStage.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
+import { deriveSessionName } from '../lib/browser-session/sessionName.mjs'
+import { authenticateObjectSessions as authenticateObjectSessionsReal } from '../lib/browser-session/objectSessionAuth.mjs'
 
 function buildState(runDir, overrides = {}) {
   const task = defaultTask('R1', '/p.md', null, {})
@@ -23,9 +25,16 @@ function buildState(runDir, overrides = {}) {
   }
 }
 
-async function captureManifest(state, runDir) {
+const sessionIoStubs = (overrides = {}) => ({
+  authenticateObjectSessions: async () => [],
+  closeObjectSessionBeforeRetry: async () => ({ ok: true, gone: true }),
+  closeObjectSessions: async () => [],
+  ...overrides,
+})
+
+async function captureManifest(state, runDir, overrides = {}) {
   try {
-    await runObjectCreation(state, { runDir })
+    await runObjectCreation(state, { runDir, ...sessionIoStubs(overrides) })
   } catch (e) {
     if (e?.message === 'spawn' && e.manifestPath) return e.manifestPath
     throw e
@@ -42,9 +51,13 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     writeFileSync(join(runDir, 'task.json'), '{}')
     writeFileSync(join(runDir, 'run.json'), '{}')
   })
-  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    rmSync(runDir, { recursive: true, force: true })
+  })
 
-  it('emits one openclaw entry per uncreated strategy_object (sequential dispatch)', async () => {
+  it('emits independent strategy objects on distinct oN sessions', async () => {
+    const authenticateObjectSessions = vi.fn(async () => [])
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       standalone_files: [],
       strategy_objects: [
@@ -53,7 +66,7 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
         { name: 'Obj-C', object_type: 'dashboard', creation_steps: 'C', scenarios: ['s3'], status: 'created', env_info: { role: 'library' } },
       ],
     }))
-    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifestPath = await captureManifest(buildState(runDir), runDir, { authenticateObjectSessions })
     expect(manifestPath).toContain('spawn_manifest_objects.json')
 
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -62,11 +75,121 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
       'create-object-1-Obj-A',
       'create-object-2-Obj-B',
     ])
+    expect(objectEntries.map((entry) => entry.dispatch.env.QA_BROWSER_PW_SESSION)).toEqual([
+      expect.stringMatching(/-o1$/), expect.stringMatching(/-o2$/),
+    ])
+    expect(authenticateObjectSessions).toHaveBeenCalledOnce()
+    expect(authenticateObjectSessions.mock.calls[0][0]).toMatchObject({ laneCount: 2 })
+    expect(objectEntries.map((entry) => entry.dispatch.args.output_file)).toEqual([
+      join(runDir, 'objects', 'Obj-A', 'attempts', '1', 'result.json'),
+      join(runDir, 'objects', 'Obj-B', 'attempts', '1', 'result.json'),
+    ])
+    expect(objectEntries.every((entry) => existsSync(dirname(entry.dispatch.args.output_file)))).toBe(true)
+    expect(objectEntries.every((entry) => entry.dispatch.args.task.includes(entry.dispatch.args.output_file))).toBe(true)
+    const dispatchLedger = JSON.parse(readFileSync(join(runDir, 'dispatch', 'stage_pool_requests.json'), 'utf8'))
+    expect(dispatchLedger.filter((entry) => entry.unit_kind === 'object')).toEqual([
+      expect.objectContaining({
+        unit_id: 'Obj-A', generation: 1,
+        output_path: join(runDir, 'objects', 'Obj-A', 'attempts', '1', 'result.json'),
+        parallel: false,
+      }),
+      expect.objectContaining({
+        unit_id: 'Obj-B', generation: 1,
+        output_path: join(runDir, 'objects', 'Obj-B', 'attempts', '1', 'result.json'),
+        parallel: false,
+      }),
+    ])
     const requestLabels = (manifest.requests || []).map(r => r.dispatch.args.label).join('|')
     expect(requestLabels).not.toContain('Obj-C')
 
     expect(manifest.pending_strategy_objects).toHaveLength(2)
     expect(manifest.pending_standalone_files).toHaveLength(0)
+  })
+
+  it('authenticates the explicit o1 session emitted beside an active standalone file', async () => {
+    vi.stubEnv('QA_BROWSER_LANES', '2')
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [
+        { name: 'fixture.csv', target_path: 'test-data/fixture.csv', status: 'in_progress' },
+      ],
+      strategy_objects: [
+        { name: 'Report-A', object_type: 'report', creation_steps: 'A', scenarios: ['s1'], status: 'pending', env_info: {} },
+        { name: 'Report-B', object_type: 'report', creation_steps: 'B', scenarios: ['s2'], status: 'pending', env_info: {} },
+      ],
+    }))
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'object_start', stage: 'object_creation', id: 'fixture.csv', object_name: 'fixture.csv',
+      attempt: 1, timestamp: '2026-08-25T09:00:00.000Z',
+    }) + '\n')
+    const authenticated = []
+    const authenticateObjectSessions = (input) => authenticateObjectSessionsReal({
+      ...input,
+      envInfo: { QA_LIBRARY_DEFAULT_USER: 'default-user' },
+      authenticateSession: async (target) => {
+        authenticated.push(target.session)
+        return { ...target, status: 'authed' }
+      },
+    })
+
+    const manifestPath = await captureManifest(buildState(runDir), runDir, { authenticateObjectSessions })
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const objectRequest = manifest.requests.find((request) => request.dispatch?.agentName === 'qa-object-creator')
+
+    expect(objectRequest.dispatch.args.label).toBe('create-object-1-Report-A')
+    expect(objectRequest.dispatch.env.QA_BROWSER_PW_SESSION).toMatch(/-o1$/)
+    expect(authenticated).toEqual([objectRequest.dispatch.env.QA_BROWSER_PW_SESSION])
+  })
+
+  it('keeps attempt 2 on o2 active after delayed attempt-1 terminal events', async () => {
+    vi.stubEnv('QA_BROWSER_LANES', '2')
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Obj-A', object_type: 'report', creation_steps: 'A', scenarios: ['s1'], status: 'in_progress', env_info: {} },
+        { name: 'Obj-B', object_type: 'report', creation_steps: 'B', scenarios: ['s2'], status: 'pending', env_info: {} },
+      ],
+    }))
+    const common = { stage: 'object_creation', id: 'Obj-A', object_name: 'Obj-A' }
+    const events = [
+      { ...common, kind: 'object_start', attempt: 1, session: 'qa-R-o1' },
+      { ...common, kind: 'object_attempt_stalled', attempt: 1 },
+      { ...common, kind: 'object_start', attempt: 2, session: 'qa-R-o2' },
+      { ...common, kind: 'object_end', attempt: 1 },
+      { ...common, kind: 'object_attempt_stalled', attempt: 1 },
+    ]
+    writeFileSync(join(runDir, 'events.jsonl'), events.map(JSON.stringify).join('\n') + '\n')
+
+    const manifestPath = await captureManifest(buildState(runDir), runDir)
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const requests = manifest.requests.filter((request) => request.dispatch?.agentName === 'qa-object-creator')
+
+    expect(requests.map((request) => request.dispatch.args.label)).toEqual(['create-object-1-Obj-B'])
+    expect(requests[0].dispatch.env.QA_BROWSER_PW_SESSION).toMatch(/-o1$/)
+  })
+
+  it('authenticates the shared base session emitted for one truly serial object', async () => {
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Serial-Report', object_type: 'report', creation_steps: 'A', scenarios: ['s1'], status: 'pending', env_info: {} },
+      ],
+    }))
+    const authenticated = []
+    const authenticateObjectSessions = (input) => authenticateObjectSessionsReal({
+      ...input,
+      envInfo: { QA_LIBRARY_DEFAULT_USER: 'default-user' },
+      authenticateSession: async (target) => {
+        authenticated.push(target.session)
+        return { ...target, status: 'authed' }
+      },
+    })
+
+    const manifestPath = await captureManifest(buildState(runDir), runDir, { authenticateObjectSessions })
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const objectRequest = manifest.requests.find((request) => request.dispatch?.agentName === 'qa-object-creator')
+
+    expect(objectRequest.dispatch.env.QA_BROWSER_PW_SESSION).toBe(deriveSessionName(runDir))
+    expect(authenticated).toEqual([objectRequest.dispatch.env.QA_BROWSER_PW_SESSION])
   })
 
   it('each strategy_object entry includes USAGE_REPORTING_INSTRUCTION in the task prompt', async () => {
@@ -80,6 +203,7 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     const obj = (manifest.requests || []).find(r => r.dispatch?.agentName === 'qa-object-creator')
     expect(obj).toBeDefined()
+    expect(obj.dispatch.env.QA_BROWSER_PW_SESSION).toBe(deriveSessionName(runDir))
     expect(obj.dispatch.args.task).not.toContain('## Usage Sidecar')
   })
 
@@ -139,6 +263,7 @@ describe('Stage 5 — D2 re-entry status', () => {
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   it('finishes as completed when all items have created:true on re-entry', async () => {
+    const closeObjectSessions = vi.fn(async () => [])
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       standalone_files: [
         { name: 'fixture.csv', target_path: 't', format: 'csv', creation_spec: {}, scenarios: [], status: 'created' },
@@ -147,10 +272,36 @@ describe('Stage 5 — D2 re-entry status', () => {
         { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: [], status: 'created', env_info: {} },
       ],
     }))
-    const result = await runObjectCreation(buildState(runDir), { runDir })
+    const result = await runObjectCreation(buildState(runDir), { runDir, closeObjectSessions })
     expect(result.task.stages.object_creation.status).toBe('completed')
     expect(result.task.stages.object_creation.skipped_reason).toBeUndefined()
     expect(result.task.stages.object_creation.completed_at).toBeTruthy()
+    expect(closeObjectSessions).toHaveBeenCalledOnce()
+    expect(closeObjectSessions.mock.calls[0][0]).toMatchObject({ laneCount: 1 })
+  })
+
+  it('does not complete when a used object session fails verified closure', async () => {
+    const closeObjectSessions = vi.fn(async () => {
+      const error = new Error('SESSION_NOT_GONE: qa-test-o1')
+      error.code = 'SESSION_NOT_GONE'
+      throw error
+    })
+    writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
+      standalone_files: [],
+      strategy_objects: [
+        { name: 'Obj-A', object_type: 'dashboard', status: 'created', created: true, env_info: {} },
+      ],
+    }))
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'object_start', stage: 'object_creation', id: 'Obj-A', object_name: 'Obj-A',
+      attempt: 1, session: 'qa-test-o1', timestamp: '2026-08-25T09:00:00.000Z',
+    }) + '\n')
+
+    await expect(runObjectCreation(buildState(runDir), { runDir, closeObjectSessions }))
+      .rejects.toMatchObject({ code: 'SESSION_NOT_GONE' })
+    expect(closeObjectSessions).toHaveBeenCalledWith({
+      runDir, sessions: ['qa-test-o1'], laneCount: 1,
+    })
   })
 
   it('keeps skipped status when objects_to_create.json is empty (first entry)', async () => {
@@ -398,6 +549,11 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
     const entry = (manifest.requests || []).find(r => r.dispatch?.args?.label === 'create-object-1-Obj-Retry')
     expect(entry).toBeDefined()
+    expect(entry.generation).toBe(2)
+    expect(entry.dispatch.args.output_file).toBe(join(
+      runDir, 'objects', 'Obj-Retry', 'attempts', '2', 'result.json',
+    ))
+    expect(existsSync(join(runDir, 'objects', 'Obj-Retry', 'attempts', '2'))).toBe(true)
     const task = entry.dispatch.args.task
     expect(task).toMatch(/Retry Scope/)
     expect(task).toMatch(/DO NOT recreate:.*panel/)
@@ -731,7 +887,7 @@ describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194
 
       let threwSpawn = false
       try {
-        await runObjectCreation(buildState(runDir), { runDir })
+        await runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs() })
       } catch (e) {
         if (e?.message === 'spawn' && e.manifestPath) {
           threwSpawn = true
@@ -765,7 +921,7 @@ describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194
 
       let threwSpawn = false
       try {
-        await runObjectCreation(buildState(runDir), { runDir })
+        await runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs() })
       } catch (e) {
         if (e?.message === 'spawn' && e.manifestPath) {
           threwSpawn = true

@@ -10,7 +10,7 @@ import { resolveScenarioStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { manifestBrowserUnits, isV3Manifest } from '../coverage-contract/manifestReconcile.mjs'
 import { assertRunV2Manifest } from './runV2Guard.mjs'
 import { persistQuarantinedScenarios, materializeAndQuarantine } from './quarantineStore.mjs'
-
+import { filterCurrentGenerationResults } from './currentGenerationFence.mjs'
 const LEGACY_LAYOUT = /^(object_result_|object_meta_|scenario_result_|scenario_meta_).+\.json$/
 
 async function listLegacyArtefacts(runDir) {
@@ -219,8 +219,8 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
   }
 
   const events = await readEvents(runDir)
-  const objectResults = await listObjectResults(runDir)
-  const scenarioResults = await listScenarioResults(runDir)
+  const objectResults = await filterCurrentGenerationResults({ runDir, kind: 'object', results: await listObjectResults(runDir), events })
+  const scenarioResults = await filterCurrentGenerationResults({ runDir, kind: 'scenario', results: await listScenarioResults(runDir), events })
 
   // Fix A2 (part 2, controller-directed): fail closed before any mutation
   // below (object-status writes, event appends, the task.json scenario
@@ -315,7 +315,7 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
 
   const task = await readJson(join(runDir, 'task.json'), null)
   if (task) {
-    const summary = manifest ? summarizeStatus(manifest) : { total: 0, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0, out_of_scope: 0 }
+    const summary = manifest ? summarizeStatus(manifest) : { total: 0, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0, blocked: 0, out_of_scope: 0 }
     // BCIN-8194 Phase 3a / Task 4, Part C: an out_of_scope object (Task 3's v3 reconcile
     // demotion for a stale fixture binding) is real, terminal, resolved work — same
     // "real work happened" treatment Task 3's anyCreated fix already gives it — so it
@@ -323,7 +323,7 @@ export async function reconcileFromDisk(runDir, { locked = false } = {}) {
     // with descoped objects under-reports progress. `?? 0` guards a summary object that
     // predates this task's summarizeStatus fix (defense in depth; summarizeStatus itself
     // always returns a number here after Part B).
-    const completedCount = summary.created + summary.partial + summary.failed + (summary.out_of_scope ?? 0)
+    const completedCount = summary.created + summary.partial + summary.failed + (summary.blocked ?? 0) + (summary.out_of_scope ?? 0)
     const pendingNames = manifest && isSubObjectV1(manifest)
       ? manifest.objects.filter(o => o.created !== true).map(o => o.id)
       : manifest

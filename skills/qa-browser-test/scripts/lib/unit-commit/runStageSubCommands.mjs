@@ -10,15 +10,12 @@ import {
   OBJECT_RESULT_STATUS_CONFLICT,
   OBJECT_COMPONENT_EVIDENCE_INVALID,
 } from '../object-provisioning/objectsErrors.mjs'
+import { readEvents, resolveActiveUnitStart } from './eventsLogger.mjs'
+import { parseAttemptArg, resolveCommitRetry } from './retryIdentity.mjs'
+export { parseAttemptArg } from './retryIdentity.mjs'
 
-// Review follow-up (fix A4 review): commitUnit rejects a bad result.json BEFORE any write in
-// all five of these cases — the legacy RESULT_INVALID (missing/invalid top-level status) and
-// the four component-aware evidence codes commitResultValidation.mjs's checkComponentAwareResult
-// can raise. Every one is an actionable, pre-write commit rejection and must map to the
-// same exit 3 — a Set (not four near-identical `else if` branches) so a fifth future code is
-// one line to add, not a forgotten conditional that silently falls through to the generic
-// `throw err` below (exit 1, indistinguishable from an unhandled crash — exactly the gap this
-// fixes; see runStageWriteObjectMeta.test.mjs).
+// All structural result rejections happen before writes and map to actionable exit 3.
+// Keep their codes together so new validation cannot silently become an unhandled crash.
 const COMMIT_REJECTION_EXIT_3_CODES = new Set([
   'RESULT_INVALID',
   OBJECT_COMPONENT_EVIDENCE_INVALID,
@@ -26,24 +23,6 @@ const COMMIT_REJECTION_EXIT_3_CODES = new Set([
   OBJECT_RESULT_STATUS_CONFLICT,
   OBJECT_COMPONENT_STATUS_CONFLICT,
 ])
-
-// Pure: a dispatch generation is a positive integer. Returns { ok:true, value } or
-// { ok:false, reason }. Deliberately does NOT coerce (#374): the old `Number(x) || 1`
-// mapped '0', '-1', 'abc' and absent alike onto attempt 1, which collapses every redispatch
-// onto one idempotency key — so an exhausted retry budget looked untouched, and a scenario
-// that never ran could look like it had run three times.
-export function parseAttemptArg(raw, { flag = '--attempt' } = {}) {
-  if (raw === undefined || raw === null || String(raw).trim() === '') {
-    return { ok: false, reason: `${flag} is required and must be a positive integer` }
-  }
-  const text = String(raw).trim()
-  if (!/^\d+$/.test(text)) {
-    return { ok: false, reason: `${flag} must be a positive integer, got "${text}"` }
-  }
-  const value = Number.parseInt(text, 10)
-  if (value < 1) return { ok: false, reason: `${flag} must be >= 1, got "${text}"` }
-  return { ok: true, value }
-}
 
 // Effect boundary: resolve an attempt/generation flag or exit(2) with an actionable message.
 // Absent + optional → 1. Present-but-malformed ALWAYS fails, required or not.
@@ -54,6 +33,16 @@ function resolveAttemptOrExit(raw, { flag, required, command }) {
   console.error(`${command}: ${parsed.reason}.`)
   console.error(`  Pass the generation of the manifest you dispatched: ${flag} <request.generation>`)
   console.error(`  (read it from the manifest's requests[] entry — it is what charges the retry budget)`)
+  return process.exit(2)
+}
+
+function resolveCommitRetryOrExit({ attempt: rawAttempt, generation: rawGeneration }, command) {
+  const retry = resolveCommitRetry({ attempt: rawAttempt, generation: rawGeneration })
+  if (retry.ok) return retry.value
+  console.error(`${command}: ${retry.reason}.`)
+  console.error(retry.conflict
+    ? '  Pass one retry number, or pass the same positive integer to both flags.'
+    : `  Pass the generation of the manifest you dispatched: ${retry.flag} <request.generation>`)
   return process.exit(2)
 }
 
@@ -90,9 +79,9 @@ export async function handleReconcile(opts) {
     console.error('Usage: runStage.mjs reconcile <runDir>')
     process.exit(1)
   }
-  const { reconcileFromDisk } = await import('./reconciler.mjs')
+  const { reconcileFromDiskWithAdmission } = await import('./reconcileOnEntry.mjs')
   try {
-    await reconcileFromDisk(opts.runDir)
+    await reconcileFromDiskWithAdmission(opts.runDir)
   } catch (err) {
     if (/^LEGACY_LAYOUT/.test(err.message)) {
       console.error(err.message)
@@ -139,9 +128,9 @@ export async function handleMarkDispatched(opts) {
     subagent: opts.subagent ?? '',
     manifestPath: opts.manifestPath ?? '',
     attempt,
+    session: opts.session,
   })
 }
-
 export async function handleCommitUnit(opts) {
   const idArg = opts.stage === 'write-object-meta' ? opts.objectName : opts.scenarioId
   const usageMsg = opts.stage === 'write-object-meta'
@@ -151,25 +140,29 @@ export async function handleCommitUnit(opts) {
   try {
     assertSafeUnitName(idArg, opts.stage === 'write-object-meta' ? 'objectName' : 'scenarioId')
   } catch (err) { console.error(err.message); process.exit(2) }
-  // Both flags stay optional here (absent → 1, the serial default), but a present-but-malformed
-  // value now fails loudly rather than silently collapsing onto generation 1 (#374) — which
-  // would promote the WRONG attempts/<gen>/result.json into the canonical container.
-  const attempt = resolveAttemptOrExit(opts.attempt, { flag: '--attempt', required: false, command: opts.stage })
-  const generation = resolveAttemptOrExit(opts.generation, { flag: '--generation', required: false, command: opts.stage })
+  // Both names address the same retry identity. Stage 5 documents --attempt while Stage 6
+  // documents --generation, so either one must drive source lookup, promotion, and lifecycle.
+  // Both absent preserves serial generation 1; both present must agree.
+  const retry = resolveCommitRetryOrExit(opts, opts.stage)
+  const kind = opts.stage === 'write-object-meta' ? 'object' : 'scenario'
+  const activeStart = resolveActiveUnitStart(await readEvents(opts.runDir), {
+    kind, unitId: idArg, attempt: retry,
+  })
   const { commitUnit } = await import('./atomicUnitCommit.mjs')
   try {
     await commitUnit({
       runDir: opts.runDir,
-      kind: opts.stage === 'write-object-meta' ? 'object' : 'scenario',
+      kind,
       unitId: idArg,
       agentName: opts.agentName,
       agentRuntime: opts.agentRuntime,
       fallbackUsed: opts.fallbackUsed ?? false,
-      attempt,
+      attempt: retry,
       // Plan-D parallel wiring: the orchestrator passes --generation/--parallel once lanes
       // activate (parallel iff lanes>1). Default 1/false → serial promote (unchanged).
-      generation,
+      generation: retry,
       parallel: opts.parallel ?? false,
+      outputPath: activeStart?.output_path,
     })
   } catch (err) {
     if (COMMIT_REJECTION_EXIT_3_CODES.has(err.code)) { console.error(err.message); process.exit(3) }

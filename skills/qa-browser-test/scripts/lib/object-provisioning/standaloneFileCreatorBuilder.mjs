@@ -50,7 +50,8 @@ export function buildStandaloneFileCreatorRequest(fileEntry, runDir, index, opts
   const prompt = buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts)
   const filePath = join(runDir, fileEntry.target_path)
   const usagePath = `${filePath}.usage.json`
-  return buildDispatchRequest({
+  return {
+    ...buildDispatchRequest({
     agentName: 'qa-standalone-file-creator',
     args: {
       label: `create-file-${index + 1}-${fileEntry.name}`,
@@ -62,5 +63,7 @@ export function buildStandaloneFileCreatorRequest(fileEntry, runDir, index, opts
       QA_BROWSER_USAGE_PATH: usagePath,
       QA_BROWSER_UNIT_ID: fileEntry.name,
     },
-  })
+    }),
+    generation: opts.generation ?? 1,
+  }
 }

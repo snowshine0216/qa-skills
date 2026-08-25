@@ -2,7 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { appendStartEvent, appendEndEvent, appendEvent, readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
+import {
+  appendStartEvent, appendEndEvent, appendEvent, readEvents, resolveActiveUnitStart,
+} from '../../lib/unit-commit/eventsLogger.mjs'
 
 describe('eventsLogger', () => {
   let runDir
@@ -101,8 +103,41 @@ describe('eventsLogger — D3-pre id-keyed idempotency', () => {
   })
 })
 
+describe('resolveActiveUnitStart', () => {
+  it('keeps a newer attempt active when an older terminal event arrives late', () => {
+    const events = [
+      { kind: 'scenario_start', stage: 'execution', id: 'shared', attempt: 1, output_path: '/canonical' },
+      { kind: 'scenario_attempt_stalled', stage: 'execution', id: 'shared', attempt: 1 },
+      { kind: 'scenario_start', stage: 'execution', id: 'shared', attempt: 2, output_path: '/attempt-2' },
+      { kind: 'scenario_end', stage: 'execution', id: 'shared', attempt: 1 },
+    ]
+
+    expect(resolveActiveUnitStart(events, { kind: 'scenario', unitId: 'shared', attempt: 2 }))
+      .toMatchObject({ attempt: 2, output_path: '/attempt-2' })
+  })
+
+  it('does not correlate a same-id scenario start to an object commit', () => {
+    const events = [
+      { kind: 'scenario_start', stage: 'execution', id: 'shared', attempt: 1, output_path: '/scenario' },
+      { kind: 'object_start', stage: 'object_creation', id: 'shared', attempt: 1, output_path: '/object' },
+    ]
+
+    expect(resolveActiveUnitStart(events, { kind: 'object', unitId: 'shared', attempt: 1 })?.output_path)
+      .toBe('/object')
+  })
+
+  it('returns undefined when the matching active legacy start has no output path', () => {
+    const events = [
+      { kind: 'scenario_start', stage: 'execution', id: 'legacy', attempt: 1 },
+    ]
+
+    expect(resolveActiveUnitStart(events, { kind: 'scenario', unitId: 'legacy', attempt: 1 })?.output_path)
+      .toBeUndefined()
+  })
+})
+
 import {
-  appendObjectStartEvent, appendObjectEndEvent, appendSpawnEvent,
+  appendObjectStartEvent, appendObjectEndEvent, appendScenarioStartEvent, appendSpawnEvent,
 } from '../../lib/unit-commit/eventsLogger.mjs'
 
 describe('appendEvent locking', () => {
@@ -150,6 +185,26 @@ describe('eventsLogger — object_start / object_end / spawn (per-unit rework)',
       kind: 'object_start', stage: 'object_creation', attempt: 1, id: 'QA-Foo',
       object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z',
     })
+  })
+
+  it('start events persist their correlated output path without changing idempotency', async () => {
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 2, scenario_id: 'scenario-01',
+      outputPath: '/run/scenarios/scenario-01/attempts/2/result.json', timestamp: 't1',
+    })
+    await appendScenarioStartEvent(runDir, {
+      stage: 'execution', attempt: 2, scenario_id: 'scenario-01',
+      outputPath: '/different/path.json', timestamp: 't2',
+    })
+    await appendObjectStartEvent(runDir, {
+      stage: 'object_creation', attempt: 3, object_name: 'QA-Foo',
+      outputPath: '/run/objects/QA-Foo/attempts/3/result.json', timestamp: 't3',
+    })
+
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events[0].output_path).toBe('/run/scenarios/scenario-01/attempts/2/result.json')
+    expect(events[1].output_path).toBe('/run/objects/QA-Foo/attempts/3/result.json')
   })
 
   it('appendObjectEndEvent records status', async () => {

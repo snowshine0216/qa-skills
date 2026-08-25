@@ -34,17 +34,16 @@ import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { mergeConfig, loadDotenv } from '../../../../../lib/env.mjs'
 import { loadState } from '../run-context/workflowState.mjs'
 import { ensureRunCapture } from '../defect-detection/captureProbe.mjs'
-import { reconcileFromDisk } from '../unit-commit/reconciler.mjs'
+import { reconcileFromDiskWithAdmission as reconcileFromDisk } from '../unit-commit/reconcileOnEntry.mjs'
 import { reconcileProgress } from '../progress-tracking/progressReconciler.mjs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { partitionExecutableScenarios } from '../scenario-execution/executableScenarios.mjs'
 import { buildExecutionPlan, loadExecBriefing } from '../scenario-execution/scenarioRunner.mjs'
-import { selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { resolveLaneAccounts, effectiveLaneCount, formatLaneFallbackWarning } from '../browser-session/laneAuth.mjs'
-import { laneSessionNames } from '../browser-session/sessionName.mjs'
+import { planBatchSlotFill } from './slotFillPlan.mjs'
 import { assertNoInFlightBatch } from './inFlightGuard.mjs'
-import { unitResultPath, attemptResultPath, scenarioContainerDir } from '../unit-commit/unitContainer.mjs'
+import { attemptResultPath } from '../unit-commit/unitContainer.mjs'
 import { hasV2Signal, assertV2ManifestPresence } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildEligibilityInputs } from '../coverage-contract/eligibilityInputs.mjs'
 import { buildExecutionRequests } from '../scenario-execution/executionRequests.mjs'
@@ -66,12 +65,9 @@ function deriveScenarios({ task, testProgressText }) {
   return executable.map((s) => ({ ...s, testable: true }))
 }
 
-// Pure: the output_path a request's result will eventually land at — same fork
-// buildScenarioManifest/buildScenarioBatchManifest already apply (scenarioRunner.mjs).
-function requestOutputPath(runDir, unitId, generation, parallel) {
-  return parallel
-    ? attemptResultPath(runDir, 'scenario', unitId, generation)
-    : unitResultPath(scenarioContainerDir(runDir, unitId))
+// Pure: every pool-managed generation owns one result path, independent of lane width.
+function requestOutputPath(runDir, unitId, generation) {
+  return attemptResultPath(runDir, 'scenario', unitId, generation)
 }
 
 /**
@@ -122,7 +118,9 @@ export async function prepBatch({ runDir }) {
   // CRITICAL 2: refuse to overwrite a prepared batch that is still in flight. Runs directly
   // after the reconcile (so a just-committed unit is already seen as committed) and before
   // ANY of prep's own writes, so a refused re-prep leaves the run byte-identical.
-  await assertNoInFlightBatch({ runDir, envConfig })
+  const activeUnitIds = await assertNoInFlightBatch({ runDir, envConfig })
+  const priorRecord = await readJson(join(runDir, 'batches', 'prepared_batch.json'), null)
+  if (activeUnitIds.length > 0) validatePreparedBatch(priorRecord)
 
   const state = await loadState(runDir, { runId: process.env.RUN_ID || 'unknown', qaPlanPath: '', envs: null })
   const { task } = state
@@ -154,12 +152,9 @@ export async function prepBatch({ runDir }) {
   // The lane plan gates SELECTION, not just the record's label: a non-parallel plan takes
   // exactly one unit, on no lane, with serial-shaped paths.
   const lanePlan = resolveLanePlan(envConfig)
-  const { selected, blocked } = selectEligibleUnits({
-    candidates: testable, evaluate, limit: lanePlan.lanes,
+  const { activeRequests, selected, blocked, parallel, laneSessions } = planBatchSlotFill({
+    runDir, testable, evaluate, lanePlan, activeUnitIds, priorRecord,
   })
-
-  const parallel = lanePlan.lanes > 1 && selected.length > 0
-  const laneSessions = parallel ? laneSessionNames(runDir, Math.min(lanePlan.lanes, selected.length)) : []
   const briefingText = loadExecBriefing()
   const { entries } = selected.length > 0
     ? await buildExecutionRequests({ run: await ensureRunCapture(state) }, {
@@ -168,14 +163,15 @@ export async function prepBatch({ runDir }) {
       })
     : { entries: [] }
 
-  const requests = entries.map((entry) => ({
+  const newRequests = entries.map((entry) => ({
     unit_id: entry.scenario.id,
     generation: entry.generation,
     lane: entry.laneSession ?? null,
     prompt: entry.prompt,
-    output_path: requestOutputPath(runDir, entry.scenario.id, entry.generation, parallel),
+    output_path: requestOutputPath(runDir, entry.scenario.id, entry.generation),
     scratch_dir: entry.scratchDir,
   }))
+  const requests = [...activeRequests, ...newRequests]
 
   const record = buildPreparedBatch({
     manifestContentHash: coverageManifest?.content_hash ?? null,

@@ -9,17 +9,9 @@
 // see the dedicated "serial (laneCount 1) end-to-end" describe block below for genuine
 // serial-mode coverage.
 //
-// FIXED (checklist-3 Task 3 / A8 scratch isolation regression, commit 02745767):
-// buildExecutionRequests eagerly `mkdir`s `attempts/<gen>/scratch/` for EVERY dispatch,
-// serial included — even though a serial commit's real result lands at the CANONICAL
-// path, not `attempts/<gen>/result.json`. That left a bare `attempts/<gen>/` directory
-// (scratch-only, no result.json) behind every serial dispatch, which made
-// the commit boundary's own promote-decision treat the generation as "present" from
-// directory existence alone and try — and fail — to promote a `result.json` that was
-// never written there, throwing RESULT_INVALID for what should be a clean commit.
-// Fixed by filtering `presentGenerations` in commitCanonicalResult.mjs's promotion gate to
-// only count a generation with an actual `attempts/<gen>/result.json` on disk — the exact
-// guard this file's own `classifyUnpromoted` (below) already applied.
+// Managed requests, serial included, write to `attempts/<gen>/result.json`. Promotion
+// counts only generations with a real result file; eagerly-created scratch directories
+// do not make an unfinished attempt promotable.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync,
@@ -244,20 +236,18 @@ describe('commitBatch — serial (laneCount 1) end-to-end', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'seri-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  // Regression pin (checklist-3 Task 3 / A8 scratch isolation, commit 02745767): a genuine
-  // serial run (QA_BROWSER_LANES=1, no lane creds — resolveLaneAccounts returns mode
-  // 'serial') through the REAL prep-batch -> dispatch-batch -> commit-batch production
-  // path. buildExecutionRequests still eagerly mkdirs attempts/1/scratch/ for this
-  // dispatch even though the request's output_path is the canonical result.json (serial
-  // never uses the attempt-path layout). Before the fix this yielded 'invalid_result'
-  // (RESULT_INVALID) instead of 'committed' for a perfectly valid canonical result.
-  it('prep -> dispatch -> commit-batch yields committed (not invalid_result) for a serial run with a valid canonical result', async () => {
+  // A genuine single-lane run keeps serial account/session semantics while using the
+  // same managed attempt-output ownership and promotion boundary as wider pools.
+  it('prep -> dispatch -> commit-batch promotes the serial attempt result to canonical', async () => {
     setupN(runDir, 1, 'CB-SERIAL')
     process.env.QA_BROWSER_LANES = '1'
     await prepBatch({ runDir })
 
     const record = readPreparedBatch(runDir)
     expect(record.lane_mode).toBe('serial')
+    expect(record.requests[0].output_path).toBe(
+      attemptResultPath(runDir, 'scenario', 'scenario-01', 1),
+    )
 
     await dispatchBatch({ runDir })
 
@@ -266,8 +256,85 @@ describe('commitBatch — serial (laneCount 1) end-to-end', () => {
     const result = await commitBatch({ runDir })
     expect(result.outcomes).toEqual([{ unit_id: 'scenario-01', outcome: 'committed' }])
 
+    expect(existsSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'))).toBe(true)
+
     const meta = JSON.parse(readFileSync(unitMetaPath(scenarioContainerDir(runDir, 'scenario-01')), 'utf8'))
     expect(meta.scenario_id).toBe('scenario-01')
+  })
+
+  it('passes the prepared request output path to the injected commit boundary', async () => {
+    setupN(runDir, 1, 'CB-SOURCE')
+    process.env.QA_BROWSER_LANES = '1'
+    await prepBatch({ runDir })
+    await dispatchBatch({ runDir })
+    const [request] = readPreparedBatch(runDir).requests
+    writeResult(request.output_path, request.unit_id, 'pass')
+    const commit = vi.fn(async () => {})
+
+    const result = await commitBatch({ runDir, commit })
+
+    expect(result.outcomes).toEqual([{ unit_id: request.unit_id, outcome: 'committed' }])
+    expect(commit).toHaveBeenCalledWith(expect.objectContaining({
+      unitId: request.unit_id, generation: request.generation, outputPath: request.output_path,
+    }))
+  })
+
+  it('commits a retried generation when an older end arrives after its start', async () => {
+    setupN(runDir, 1, 'CB-LATE-END')
+    process.env.QA_BROWSER_LANES = '1'
+    await prepBatch({ runDir })
+    await dispatchBatch({ runDir })
+
+    const record = readPreparedBatch(runDir)
+    const unitId = record.requests[0].unit_id
+    const outputPath = attemptResultPath(runDir, 'scenario', unitId, 2)
+    record.requests[0] = {
+      ...record.requests[0], generation: 2, output_path: outputPath,
+      scratch_dir: attemptScratchDir(runDir, 'scenario', unitId, 2),
+    }
+    record.batch_hash = computeBatchHash(record)
+    writePreparedBatch(runDir, record)
+    mkdirSync(dirname(outputPath), { recursive: true })
+    writeResult(outputPath, unitId, 'pass')
+    const events = [
+      ...readEvents(runDir),
+      { kind: 'scenario_attempt_stalled', stage: 'execution', id: unitId, scenario_id: unitId, attempt: 1 },
+      { kind: 'scenario_start', stage: 'execution', id: unitId, scenario_id: unitId, attempt: 2, output_path: outputPath },
+      { kind: 'scenario_end', stage: 'execution', id: unitId, scenario_id: unitId, attempt: 1 },
+    ]
+    writeFileSync(join(runDir, 'events.jsonl'), events.map(JSON.stringify).join('\n') + '\n')
+
+    const result = await commitBatch({ runDir })
+
+    expect(result.outcomes).toEqual([{ unit_id: unitId, outcome: 'committed' }])
+    expect(readEvents(runDir)).toContainEqual(expect.objectContaining({
+      kind: 'scenario_end', scenario_id: unitId, attempt: 2,
+    }))
+  })
+
+  it('commits a scenario when an object with the same id ends at the same attempt', async () => {
+    setupN(runDir, 1, 'CB-KIND-SCOPE')
+    process.env.QA_BROWSER_LANES = '1'
+    await prepBatch({ runDir })
+    await dispatchBatch({ runDir })
+    const [request] = readPreparedBatch(runDir).requests
+    writeResult(request.output_path, request.unit_id, 'pass')
+    const events = [
+      ...readEvents(runDir),
+      {
+        kind: 'object_end', stage: 'object_creation', id: request.unit_id,
+        object_name: request.unit_id, attempt: request.generation,
+      },
+    ]
+    writeFileSync(join(runDir, 'events.jsonl'), events.map(JSON.stringify).join('\n') + '\n')
+    const commit = vi.fn(async () => {})
+
+    const result = await commitBatch({ runDir, commit })
+
+    expect(result.outcomes).toEqual([{ unit_id: request.unit_id, outcome: 'committed' }])
+    expect(commit).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'scenario', unitId: request.unit_id, generation: request.generation,
+    }))
   })
 })
 
@@ -348,6 +415,22 @@ describe('commitBatch — not-yet-dispatched batch', () => {
   it('throws NO_PREPARED_BATCH when prep-batch never ran either', async () => {
     setupN(runDir, 1, 'CB-NOPREP')
     await expect(commitBatch({ runDir })).rejects.toMatchObject({ code: 'NO_PREPARED_BATCH' })
+  })
+
+  it('rejects a hash-valid managed canonical output before commit', async () => {
+    setupN(runDir, 1, 'CB-BAD-PATH')
+    setLanes(1)
+    await prepBatch({ runDir })
+    await dispatchBatch({ runDir })
+    const record = readPreparedBatch(runDir)
+    record.requests[0].output_path = join(runDir, 'scenarios', 'scenario-01', 'result.json')
+    record.batch_hash = computeBatchHash(record)
+    writePreparedBatch(runDir, record)
+    mkdirSync(dirname(record.requests[0].output_path), { recursive: true })
+    writeResult(record.requests[0].output_path, 'scenario-01', 'pass')
+
+    await expect(commitBatch({ runDir })).rejects.toMatchObject({ code: 'MANAGED_OUTPUT_PATH_MISMATCH' })
+    expect(existsSync(unitMetaPath(scenarioContainerDir(runDir, 'scenario-01')))).toBe(false)
   })
 })
 

@@ -93,3 +93,12 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 
 - [ ] **Make Product Defects store replacement atomic.** `writeDefects` writes `product_defects.jsonl` directly; a crash, ENOSPC, or partial write can leave malformed survivor state that the reader skips. Write a sibling temporary file, fsync as appropriate, then rename.
 - [ ] **Evaluate status/channel constraints for future Lifetime allowlist revisions.** The resolved C3 contract deliberately uses substring rules, so a matching real 4xx/5xx can be suppressed. Preserve the shipped twelve-rule contract until replacement signatures have reviewed evidence and regression coverage.
+
+## Followups — QBT pool ownership and account reservations (v0.17.1.23)
+
+- [ ] **Bind object usage accounting to the booked generation path.** Canonical object usage fallbacks can attribute tokens to the wrong attempt after a delayed writer.
+- [ ] **Give standalone file creators durable generation ownership.** Presence-only target reuse cannot prove that a late standalone child did not author the observed file.
+- [ ] **Make pool exhaustion publication crash-atomic.** A crash between terminal observation and exhaustion persistence can require operator recovery.
+- [ ] **Serialize concurrent stage-dispatch ledger writers.** Multiple controllers can still race while appending or replacing the shared stage dispatch projection.
+- [ ] **Broaden blocked-status compatibility deliberately.** The stricter managed lifecycle currently recognizes only the canonical blocked shapes covered by the generation-fence contract.
+- [ ] **Define Unicode normalization for reserved account aliases.** Current distinct-account validation uses the stored username spelling and does not collapse visually equivalent Unicode forms.

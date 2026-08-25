@@ -14,16 +14,15 @@
 //     MicroStrategy login each, against the ~5-failed-login lockout budget;
 //   - commit-batch on the N+1 record then classifies the real gen-1 results as
 //     `stale_generation` and silently discards them.
-// Serial mode is bounded (a canonical result.json makes the unit terminal via
-// reconcileFromDisk, so re-prep correctly selects nothing); the failure is specific to
-// parallel mode — the default configuration.
+// Classic serial and parallel managed dispatches both use attempts/<gen>/result.json;
+// this guard protects prepared-batch replacement specifically, regardless of lane count.
 //
 // So: refuse. The override exists because "refuse" must never become an unrecoverable wall —
 // an operator who has genuinely abandoned an in-flight batch can set the env var, and gets a
 // loud warning naming the units whose attempts are about to be stranded.
 import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
-import { readEvents } from '../unit-commit/eventsLogger.mjs'
+import { readEvents, resolveActiveUnitStart } from '../unit-commit/eventsLogger.mjs'
 
 export const PREP_BATCH_FORCE_VAR = 'QA_BROWSER_PREP_BATCH_FORCE'
 
@@ -37,17 +36,12 @@ export function isPrepBatchForceEnabled(envLike) {
   return typeof raw === 'string' && TRUTHY_RE.test(raw.trim())
 }
 
-// Pure: has this request been booked at its OWN recorded generation? Identical predicate to
-// dispatchBatch's `isAlreadyDispatched` / commitBatch's `isDispatched`.
+// Pure: is this request's exact recorded generation still active? Ordered reduction is
+// required because a late older terminal must not clear a newer start.
 function isDispatched(events, request) {
-  return events.some((e) => e.kind === 'scenario_start' && e.stage === 'execution' &&
-    e.attempt === request.generation && e.scenario_id === request.unit_id)
-}
-
-// Pure: a commit is once-ever (a committed unit is terminal), so unit_id alone is the robust
-// match — the same reasoning commitBatch's own `isCommitted` documents.
-function isCommitted(events, unitId) {
-  return events.some((e) => e.kind === 'scenario_end' && e.stage === 'execution' && e.scenario_id === unitId)
+  return Boolean(resolveActiveUnitStart(events, {
+    kind: 'scenario', unitId: request.unit_id, attempt: request.generation,
+  }))
 }
 
 /**
@@ -57,7 +51,7 @@ function isCommitted(events, unitId) {
 export function inFlightUnitIds(record, events) {
   const requests = Array.isArray(record?.requests) ? record.requests : []
   return requests
-    .filter((r) => isDispatched(events, r) && !isCommitted(events, r.unit_id))
+    .filter((request) => isDispatched(events, request))
     .map((r) => r.unit_id)
 }
 
@@ -86,12 +80,5 @@ export async function assertNoInFlightBatch({ runDir, envConfig }) {
   const record = await readJson(join(runDir, 'batches', 'prepared_batch.json'), null)
   if (!record) return []
   const units = inFlightUnitIds(record, await readEvents(runDir))
-  if (units.length === 0) return []
-  if (!isPrepBatchForceEnabled(envConfig)) throw inFlightError(units)
-  console.warn(
-    `[PREP-BATCH] BATCH_IN_FLIGHT override (${PREP_BATCH_FORCE_VAR}) — re-preparing over ` +
-    `${units.length} dispatched-but-uncommitted request(s): ${units.join(', ')}. Their spent ` +
-    `attempts will be stranded at their old generation and can no longer be committed by commit-batch.`
-  )
   return units
 }

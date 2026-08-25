@@ -93,7 +93,7 @@ import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { markUnitDispatched } from '../unit-commit/runStageMarkDispatched.mjs'
 import {
-  attemptResultPath, attemptScratchDir, unitResultPath, scenarioContainerDir,
+  attemptResultPath, attemptScratchDir,
 } from '../unit-commit/unitContainer.mjs'
 import { hasV2Signal, assertV2ManifestPresence } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildEligibilityInputs } from '../coverage-contract/eligibilityInputs.mjs'
@@ -116,10 +116,8 @@ function deriveScenarios({ task, testProgressText }) {
   return executable.map((s) => ({ ...s, testable: true }))
 }
 
-function requestOutputPath(runDir, unitId, generation, parallel) {
-  return parallel
-    ? attemptResultPath(runDir, 'scenario', unitId, generation)
-    : unitResultPath(scenarioContainerDir(runDir, unitId))
+function requestOutputPath(runDir, unitId, generation) {
+  return attemptResultPath(runDir, 'scenario', unitId, generation)
 }
 
 function staleError(reason) {
@@ -201,9 +199,9 @@ async function loadPreparedBatchOrThrow(runDir) {
 // dir as part of its normal contract, so checking existence AFTER that call would always
 // vacuously pass — this would silently paper over a scratch dir a GC (or an operator)
 // removed between prep and dispatch instead of treating it as staleness.
-function assertPathsAttemptCorrect(runDir, pending, parallel) {
+function assertPathsAttemptCorrect(runDir, pending) {
   for (const r of pending) {
-    if (requestOutputPath(runDir, r.unit_id, r.generation, parallel) !== r.output_path) {
+    if (requestOutputPath(runDir, r.unit_id, r.generation) !== r.output_path) {
       throw staleError(`output_path is not attempt-correct for ${r.unit_id} at generation ${r.generation}`)
     }
     if (attemptScratchDir(runDir, 'scenario', r.unit_id, r.generation) !== r.scratch_dir) {
@@ -383,7 +381,7 @@ function buildLaunchManifest(runDir, entries, { parallel, laneSessions }) {
     return { manifest, manifestPath: join(runDir, 'spawn_manifest_exec_batch.json') }
   }
   const { scenario, prompt, generation } = entries[0]
-  const manifest = buildScenarioManifest(runDir, scenario, prompt, { generation })
+  const manifest = buildScenarioManifest(runDir, scenario, prompt, { generation, attemptScoped: true })
   return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
 }
 
@@ -420,6 +418,7 @@ async function bookPendingRequests({ runDir, pending, manifest, manifestPath, ba
     await markDispatched({
       runDir, kind: 'scenario', unitId: r.unit_id,
       subagent: 'qa-scenario-executor', manifestPath, attempt: r.generation,
+      outputPath: r.output_path,
     })
   }
 }
@@ -516,7 +515,7 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
 
   // (3) BEFORE (2): path attempt-correctness + existence must be checked before any
   // rebuild, since the rebuild itself would silently recreate a missing scratch dir.
-  assertPathsAttemptCorrect(runDir, pending, parallel)
+  assertPathsAttemptCorrect(runDir, pending)
   // CRITICAL-1 defense-in-depth: the stored lanes must still be internally consistent
   // (valid + distinct-per-concurrent-slot) before any of them is trusted below.
   assertPendingLanesConsistent(runDir, laneCount, pending, parallel)

@@ -6,7 +6,8 @@
 //   2. AskUserQuestion for env_info on each strategy object
 //   3. Spawning qa-standalone-file-creator subagents for files
 //   4. Driving browser directly for strategy objects
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { mkdir } from 'node:fs/promises'
 import { writeJson } from '../../../../../lib/json-io.mjs'
 import { saveState, beginStageWithEvent } from '../run-context/workflowState.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
@@ -16,6 +17,29 @@ import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/ru
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
 import { buildStandaloneFileCreatorRequest } from './standaloneFileCreatorBuilder.mjs'
 import { buildObjectCreatorRequest } from './objectCreatorBuilder.mjs'
+import { deriveSessionName, objectSessionName } from '../browser-session/sessionName.mjs'
+import {
+  authenticateObjectSessions as authenticateObjectSessionsDefault,
+  closeObjectSessionBeforeRetry as closeObjectSessionBeforeRetryDefault,
+} from '../browser-session/objectSessionAuth.mjs'
+import { loadDotenv, mergeConfig } from '../../../../../lib/env.mjs'
+import { recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+
+async function recordObjectDispatches(runDir, standaloneFiles, strategyObjects, standaloneRequests, objectRequests) {
+  await recordStageDispatches(runDir, [
+    ...standaloneRequests.map((request, index) => ({
+      stage: 'object_creation', unit_kind: 'standalone', unit_id: standaloneFiles[index].name,
+      generation: request.generation, output_path: dispatchOf(request).args.output_file,
+      result_path: standaloneFiles[index].target_path, session: null, parallel: true,
+    })),
+    ...objectRequests.map((request, index) => ({
+      stage: 'object_creation', unit_kind: 'object', unit_id: strategyObjects[index].name,
+      generation: request.generation, output_path: dispatchOf(request).args.output_file,
+      session: dispatchOf(request).env.QA_BROWSER_PW_SESSION, parallel: false,
+    })),
+  ])
+}
 
 /**
  * Pure: the Stage-5 spawn manifest. `requests` is the live contract —
@@ -48,6 +72,25 @@ export function buildLegacyObjectManifest({ orchestratorPreamble, standaloneRequ
   }
 }
 
+async function prepareObjectSessions(opts, strategyObjects, generationFor) {
+  if (strategyObjects.length === 0) return
+  const laneNumbers = [...new Set(strategyObjects.map((object) => object.laneNumber).filter(Number.isInteger))]
+  const laneCount = laneNumbers.length > 0 ? Math.max(...laneNumbers) : 1
+  const closeBeforeRetry = opts.closeObjectSessionBeforeRetry ?? closeObjectSessionBeforeRetryDefault
+  for (const object of strategyObjects.filter((entry) => generationFor(entry.name) > 1)) {
+    await closeBeforeRetry({
+      runDir: opts.runDir, laneNumber: object.laneNumber ?? 1, laneCount,
+      session: object.priorSession,
+    })
+  }
+  const authenticateObjectSessions = opts.authenticateObjectSessions ?? authenticateObjectSessionsDefault
+  await authenticateObjectSessions({
+    runDir: opts.runDir, laneCount,
+    ...(laneNumbers.length > 0 ? { laneNumbers } : {}),
+    envInfo: mergeConfig(process.env, loadDotenv()),
+  })
+}
+
 /**
  * Effect: always throws spawnSignal — this is the dispatching exit of Stage 5.
  *
@@ -59,14 +102,24 @@ export async function dispatchObjectCreationRequests(state, opts, { standaloneFi
   const { task, run } = state
   const strategyTestRunDir = await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'object_creation' })
   const standaloneRequests = standaloneFiles.map(
-    (f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, { strategyTestRunDir })
+    (f, i) => buildStandaloneFileCreatorRequest(f, opts.runDir, i, {
+      strategyTestRunDir, generation: generationFor(f.name),
+    })
   )
   const objectHeadless = task.flags?.headless ?? true
+  await prepareObjectSessions(opts, strategyObjects, generationFor)
   const objectRequests = strategyObjects.map(
     (o, i) => buildObjectCreatorRequest(o, opts.runDir, i, {
       strategyTestRunDir, headless: objectHeadless, generation: generationFor(o.name),
+      sessionName: o.laneNumber ? objectSessionName(opts.runDir, o.laneNumber) : deriveSessionName(opts.runDir),
     })
   )
+
+  await Promise.all(objectRequests.map((request) => (
+    mkdir(dirname(dispatchOf(request).args.output_file), { recursive: true })
+  )))
+
+  await recordObjectDispatches(opts.runDir, standaloneFiles, strategyObjects, standaloneRequests, objectRequests)
 
   const manifest = buildLegacyObjectManifest({
     orchestratorPreamble: buildPreamble({ runDir: strategyTestRunDir }),

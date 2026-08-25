@@ -1,13 +1,15 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJsonAtomic, nowIso } from '../../../../../lib/json-io.mjs'
-import { objectContainerDir, scenarioContainerDir, unitMetaPath, unitCheckJournalPath } from './unitContainer.mjs'
+import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import {
+  isAttemptResultPath, objectContainerDir, scenarioContainerDir,
+  unitMetaPath, unitResultPath,
+} from './unitContainer.mjs'
 import { reconcileFromDisk } from './reconciler.mjs'
 import { auditScreenshots } from './screenshotAuditor.mjs'
 import { aggregateRunUsage } from '../run-reporting/runUsageAggregator.mjs'
 import { estimateUnitUsage } from '../run-reporting/usageEstimator.mjs'
 import { withCommitLock } from './commitLock.mjs'
-import { appendCheckEvent, isUnitBlockedBySetup } from '../coverage-contract/checkJournal.mjs'
 import { assertRunV2Manifest } from './runV2Guard.mjs'
 import { resolveCanonicalResult } from './commitCanonicalResult.mjs'
 import { canonicalizeUnitErrors, projectAndPersistResult } from './commitResultProjection.mjs'
@@ -17,9 +19,12 @@ import { appendUnitEndEvent } from './commitUnitEvents.mjs'
 import { buildUnitMeta } from './unitMetaBuilder.mjs'
 import { traceUnitCommit } from '../trace/unitTrace.mjs'
 import { readEvents } from './eventsLogger.mjs'
+import { assertAttemptOwnsLatestStart } from './unitLifecycleOwnership.mjs'
 import { normalizeScenarioResultStatus } from '../scenario-execution/scenarioStatus.mjs'
 import { SUBSCRIPTION_NAVIGATION_CONTRACT_VERSION } from '../scenario-execution/librarySubscriptionNavigation.mjs'
 import { subscriptionNavigationEvidenceVerified } from './subscriptionNavigationEvidence.mjs'
+import { canonicalResultSha256 } from './currentGenerationFence.mjs'
+import { commitCheckLocked } from './atomicCheckCommit.mjs'
 
 const unitContainerDir = (runDir, kind, unitId) => kind === 'object'
   ? objectContainerDir(runDir, unitId)
@@ -35,8 +40,28 @@ export function resolveUnitDispatchStartedAt(events, { kind, unitId, attempt }) 
   return matching[matching.length - 1]?.timestamp ?? null
 }
 
-export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt = 1, generation = 1, parallel = false }) {
-  return withCommitLock(runDir, () => commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel }))
+/** Pure: executor completion wins when parseable; otherwise use the observed output instant. */
+export function resolveAuthoritativeCompletedAt(result, admittedCompletedAt) {
+  return Number.isFinite(Date.parse(String(result?.completed_at ?? '')))
+    ? result.completed_at
+    : admittedCompletedAt
+}
+
+function resolveAtomicRetryIdentity(attempt, generation) {
+  if (attempt !== undefined && generation !== undefined && attempt !== generation) {
+    const error = new Error(`RETRY_IDENTITY_MISMATCH: attempt ${attempt} does not match generation ${generation}`)
+    error.code = 'RETRY_IDENTITY_MISMATCH'
+    throw error
+  }
+  return attempt ?? generation ?? 1
+}
+
+export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt, generation, parallel = false, outputPath }) {
+  const retry = resolveAtomicRetryIdentity(attempt, generation)
+  return withCommitLock(runDir, () => commitUnitLocked({
+    runDir, kind, unitId, agentName, agentRuntime, fallbackUsed,
+    attempt: retry, generation: retry, parallel, outputPath,
+  }))
 }
 
 // coverage-contract v2 (Task 6): the atomic MARK-CHECK commit boundary — reuses commitUnit's
@@ -48,29 +73,12 @@ export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime
 // appendCheckEvent enforces generation-fencing and terminal-evidence sufficiency/redaction
 // BEFORE anything is written — a rejected append (stale generation, unknown status, missing
 // evidence) throws and leaves the on-disk journal completely untouched.
-export async function commitCheck({ runDir, kind = 'scenario', unitId, checkId, status, checkKind = 'value', attempt = 1, generation = 1, evidence = null }) {
-  return withCommitLock(runDir, () => commitCheckLocked({ runDir, kind, unitId, checkId, status, checkKind, attempt, generation, evidence }))
-}
-
-async function commitCheckLocked({ runDir, kind, unitId, checkId, status, checkKind, attempt, generation, evidence }) {
-  // Review follow-up (fix A2, Task 3): fail closed on a v2 run with no readable frozen
-  // manifest BEFORE any of this function's own writes — mkdir, the check journal append,
-  // result.json rewrite. Without this, the manifest guard happens only much later in
-  // commitUnitLocked's reconcileFromDisk, by which point check_journal.json is already
-  // written — a genuine mutation-before-guard bug.
-  await assertRunV2Manifest(runDir, { unitId })
-
-  const containerDir = unitContainerDir(runDir, kind, unitId)
-  await mkdir(containerDir, { recursive: true })
-
-  const journalPath = unitCheckJournalPath(containerDir)
-  const journal = await readJson(journalPath, [])
-  // Throws BEFORE any write on rejection (stale generation / bad status / insufficient
-  // terminal evidence) — atomicity means a rejected append never touches disk.
-  const nextJournal = appendCheckEvent(journal, { check_id: checkId, status, kind: checkKind, attempt, generation, evidence })
-  await writeJsonAtomic(journalPath, nextJournal)
-
-  return { journal: nextJournal, unit_blocked: isUnitBlockedBySetup(nextJournal) }
+export async function commitCheck({ runDir, kind = 'scenario', unitId, checkId, status, checkKind = 'value', attempt, generation, evidence = null }) {
+  const retry = resolveAtomicRetryIdentity(attempt, generation)
+  return withCommitLock(runDir, () => commitCheckLocked({
+    runDir, kind, unitId, checkId, status, checkKind,
+    attempt: retry, generation: retry, evidence,
+  }))
 }
 
 // The per-unit usage sidecar and the run-wide aggregate that follows it. Last writes of the
@@ -97,37 +105,53 @@ async function normalizeCommittedResult({ runDir, kind, unitId, result, containe
   }
   return normalized
 }
+async function buildCommittedMeta({ runDir, containerDir, kind, unitId, attempt, agentName, agentRuntime, fallbackUsed, result, findings, screenshotsCount, completedAt }) {
+  const priorMeta = await readJson(unitMetaPath(containerDir), null)
+  const sameAttempt = priorMeta?.attempt === attempt
+  const observedDispatchStart = resolveUnitDispatchStartedAt(await readEvents(runDir), { kind, unitId, attempt })
+  const dispatchStartedAt = sameAttempt
+    ? (priorMeta.orchestrator_started_at ?? observedDispatchStart)
+    : observedDispatchStart
+  const commitEndedAt = sameAttempt && priorMeta.orchestrator_completed_at
+    ? priorMeta.orchestrator_completed_at
+    : completedAt
+  return buildUnitMeta({
+    kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, result,
+    priorMeta, findings, screenshotsCount, writtenAt: commitEndedAt,
+    dispatchStartedAt, commitEndedAt,
+  })
+}
 
-// Review follow-up (fix A2, Task 3): commitUnitLocked fails closed on a v2 run with no
-// readable frozen manifest BEFORE any of its own writes — mkdir, attempt promotion, the
-// result.json rewrite, object status, events, findings. Without this, reconcileFromDisk's
-// OWN guard (unit-commit/reconciler.mjs) still catches the same condition, but only at the
-// very end of the commit, by which point events.jsonl already has a scenario_end/object_end
-// appended and result.json may already have been rewritten — a genuine mutation-before-guard
-// bug.
-//
-// Final-review finding 2: the signal is RUN-scoped (runV2Guard.mjs), not `isV2UnitId(unitId)`.
-// An OBJECT commit's unitId is an object/page name and is never v2-shaped by construction, so
-// a unit-id-only signal skipped object commits entirely — they mutated the objects manifest
-// (commitObjectManifestSync.mjs) and appended object_end before reconcileFromDisk finally
-// threw, leaving an entry marked terminal with no meta.json, i.e. re-dispatched against an
-// already-created object. C2.6's component-scoped object retries make that reachable.
-//
-// The phases below are ordered, and the order is load-bearing: the manifest guard precedes
-// every write; the result is validated (and an attempt promoted) before the first mutation;
-// the objects-manifest status mirror lands before object_end, so no event ever describes an
-// entry the manifest has not yet been told about; and meta.json is written only once
-// reconcileFromDisk has settled the run's derived state.
-async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false }) {
+async function auditCommittedScreenshots({
+  runDir, kind, unitId, generation, admittedPath, parallel, projectedResult,
+}) {
+  const attemptScoped = isAttemptResultPath(admittedPath, { runDir, kind, unitId, generation })
+  const audit = await auditScreenshots(
+    runDir,
+    { kind, name: unitId },
+    { parallel, admittedResult: attemptScoped ? projectedResult : undefined },
+  )
+  return {
+    screenshotsCount: audit.moved,
+    canonicalResultDigest: attemptScoped ? canonicalResultSha256(audit.result) : undefined,
+  }
+}
+
+// Fail closed on the run-scoped v2 manifest before any scenario or object write. The phases
+// are ordered: validate/promote, mirror object status, append the end, reconcile, then write
+// meta and usage. No terminal event may describe state that its canonical store lacks.
+async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false, outputPath }) {
   await assertRunV2Manifest(runDir, { unitId })
-
+  await assertAttemptOwnsLatestStart({ runDir, kind, unitId, attempt })
   const containerDir = unitContainerDir(runDir, kind, unitId)
   await mkdir(containerDir, { recursive: true })
-
-  const { result, hasComponents, objectStatus } = await resolveCanonicalResult({ runDir, kind, unitId, generation, containerDir })
+  const { result, hasComponents, objectStatus, admittedPath, admittedCompletedAt } = await resolveCanonicalResult({ runDir, kind, unitId, generation, containerDir, outputPath })
   const committedResult = await normalizeCommittedResult({ runDir, kind, unitId, result, containerDir })
+  const authoritativeCompletedAt = resolveAuthoritativeCompletedAt(committedResult, admittedCompletedAt)
   const canonicalErrors = canonicalizeUnitErrors(committedResult, unitId)
-  await projectAndPersistResult({ runDir, containerDir, kind, unitId, result: committedResult, canonicalErrors })
+  const projectedResult = await projectAndPersistResult({
+    runDir, containerDir, kind, unitId, result: committedResult, canonicalErrors,
+  })
   if (kind === 'object') {
     await mirrorObjectStatus({ runDir, unitId, result, objectStatus, canonicalErrors, attempt, hasComponents })
   }
@@ -138,23 +162,19 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
     await mirrorFindingsSyncedFiles({ runDir, unitId, findingsSynced: findings.findingsSynced })
   }
 
-  await appendUnitEndEvent({ runDir, kind, unitId, attempt, objectStatus, result: committedResult })
-  const { moved: screenshotsCount } = await auditScreenshots(runDir, { kind, name: unitId }, { parallel })
+  const { screenshotsCount, canonicalResultDigest } = await auditCommittedScreenshots({
+    runDir, kind, unitId, generation, admittedPath, parallel, projectedResult,
+  })
+  await appendUnitEndEvent({
+    runDir, kind, unitId, attempt, objectStatus, result: committedResult,
+    completedAt: authoritativeCompletedAt,
+    canonicalResultSha256: canonicalResultDigest,
+  })
   await reconcileFromDisk(runDir, { locked: true })
 
-  const priorMeta = await readJson(unitMetaPath(containerDir), null)
-  const sameAttempt = priorMeta?.attempt === attempt
-  const observedDispatchStart = resolveUnitDispatchStartedAt(await readEvents(runDir), { kind, unitId, attempt })
-  const dispatchStartedAt = sameAttempt
-    ? (priorMeta.orchestrator_started_at ?? observedDispatchStart)
-    : observedDispatchStart
-  const commitEndedAt = sameAttempt && priorMeta.orchestrator_completed_at
-    ? priorMeta.orchestrator_completed_at
-    : nowIso()
-  const meta = buildUnitMeta({
-    kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, result: committedResult,
-    priorMeta, findings, screenshotsCount, writtenAt: commitEndedAt,
-    dispatchStartedAt, commitEndedAt,
+  const meta = await buildCommittedMeta({
+    runDir, containerDir, kind, unitId, attempt, agentName, agentRuntime, fallbackUsed,
+    result: committedResult, findings, screenshotsCount, completedAt: authoritativeCompletedAt,
   })
   await writeJsonAtomic(unitMetaPath(containerDir), meta)
   await writeUsageSidecars({ runDir, kind, unitId, usagePath: meta.usage_path })
@@ -164,5 +184,5 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   // Anywhere earlier it would source nothing and record a container-shaped hole.
   await traceUnitCommit(runDir, { kind, unitId })
 
-  return { meta, findingsSynced: findings.findingsSynced }
+  return { meta, findingsSynced: findings.findingsSynced, admittedPath, admittedCompletedAt, authoritativeCompletedAt }
 }

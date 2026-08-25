@@ -11,7 +11,7 @@
 // recomputed from current content, never patched in place.
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 
-export const PREPARED_BATCH_LAYOUT_VERSION = 1
+export const PREPARED_BATCH_LAYOUT_VERSION = 2
 
 // Pure: shape one caller-supplied request into the canonical on-disk shape. `prompt_sha256`
 // is always recomputed here from `prompt` — never trusted from the caller — so the record

@@ -18,6 +18,8 @@ import {
 import { normalizedResult, applyFailurePropagation } from './failureConsequences.mjs'
 import { waivedGateIds } from './gateWaiver.mjs'
 import { eventsForView } from './scopedJournal.mjs'
+import { readEvents } from '../unit-commit/eventsLogger.mjs'
+import { filterCurrentGenerationResults } from '../unit-commit/currentGenerationFence.mjs'
 
 export const V3_JOURNAL_FILENAME = 'coverage_v3_unit_journal.json'
 
@@ -94,10 +96,14 @@ export async function ingestV3Results(runDir, runtime, { reingestUnitIds = [] } 
   const rows = await Promise.all(runtime.view.units.map(async (unit) => {
     const unitDir = scenarioContainerDir(runDir, unit.unit_id)
     const result = await readJson(unitResultPath(unitDir), null)
-    return { unit, result, attempt: result ? await onDiskAttempt(unitDir) : 1 }
+    return { id: unit.unit_id, unit, result, attempt: result ? await onDiskAttempt(unitDir) : 1 }
   }))
+  const events = await readEvents(runDir)
+  const admittedRows = await filterCurrentGenerationResults({
+    kind: 'scenario', results: rows.filter(({ result }) => result), events,
+  })
   const initialStatuses = deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events))
-  const fresh = rows.filter(({ unit, result, attempt }) => result && (
+  const fresh = admittedRows.filter(({ unit, attempt }) => (
     !V3_SCHEDULING_TERMINAL.has(initialStatuses.get(unit.unit_id))
     || forced.has(unit.unit_id)
     || supersedes(runtime.document, unit.unit_id, attempt)
@@ -117,9 +123,16 @@ export async function ingestV3Results(runDir, runtime, { reingestUnitIds = [] } 
 export async function collectV3FeedbackAttempts(runDir, view) {
   const rows = await Promise.all((view?.units ?? []).map(async (unit) => {
     const result = await readJson(unitResultPath(scenarioContainerDir(runDir, unit.unit_id)), null)
-    return Array.isArray(result?.knowledge_feedback_attempts) ? result.knowledge_feedback_attempts : []
+    return { id: unit.unit_id, result }
   }))
-  return rows.flat().reduce((byProbe, attempt) => {
+  const events = await readEvents(runDir)
+  const admittedRows = await filterCurrentGenerationResults({
+    kind: 'scenario', results: rows.filter(({ result }) => result), events,
+  })
+  const attempts = admittedRows.flatMap(({ result }) => (
+    Array.isArray(result.knowledge_feedback_attempts) ? result.knowledge_feedback_attempts : []
+  ))
+  return attempts.reduce((byProbe, attempt) => {
     const probeId = String(attempt?.probe_id ?? '').trim()
     return probeId === ''
       ? byProbe

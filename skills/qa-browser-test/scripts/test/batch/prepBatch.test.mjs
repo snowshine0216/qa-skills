@@ -13,11 +13,11 @@ import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
-import { attemptScratchDir } from '../../lib/unit-commit/unitContainer.mjs'
+import { attemptResultPath, attemptScratchDir } from '../../lib/unit-commit/unitContainer.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
 import { initializeProgressStore } from '../../lib/progress-tracking/progressStore.mjs'
 import { prepBatch } from '../../lib/batch/prepBatch.mjs'
-import { validatePreparedBatch } from '../../lib/batch/preparedBatch.mjs'
+import { computeBatchHash, validatePreparedBatch } from '../../lib/batch/preparedBatch.mjs'
 
 // Every subprocess below goes through spawnResilient rather than raw spawnSync.
 //
@@ -242,7 +242,7 @@ describe('prepBatch — prepared_batch.json shape', () => {
     expect(path).toBe(join(runDir, 'batches', 'prepared_batch.json'))
     expect(existsSync(path)).toBe(true)
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(record)
-    expect(record.layout_version).toBe(1)
+    expect(record.layout_version).toBe(2)
     expect(record.manifest_content_hash).toBeNull() // v1 run, no frozen manifest
     expect(typeof record.lane_mode).toBe('string')
     expect(record.batch_hash).toMatch(/^[0-9a-f]{64}$/)
@@ -271,6 +271,9 @@ describe('prepBatch — prepared_batch.json shape', () => {
     expect(record.lane_mode).toBe('serial')
     expect(record.requests).toHaveLength(1)
     expect(record.requests[0].lane).toBeNull()
+    expect(record.requests[0].output_path).toBe(
+      attemptResultPath(runDir, 'scenario', 'scenario-01', 1),
+    )
   })
 
   it('reports lane_mode "serial-fallback" (never silently "parallel") when lane accounts are missing', async () => {
@@ -294,6 +297,26 @@ describe('prepBatch — prepared_batch.json shape', () => {
     process.env.QA_LANE_2_PASS = 'pw-two'
     const { record } = await prepBatch({ runDir })
     expect(record.lane_mode).toBe('parallel')
+  })
+
+  it('fails closed instead of migrating an active v1 prepared batch', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    const { record, path } = await prepBatch({ runDir })
+    await markUnitDispatched({
+      runDir,
+      kind: 'scenario',
+      unitId: record.requests[0].unit_id,
+      subagent: 'qa-scenario-executor',
+      attempt: record.requests[0].generation,
+      outputPath: record.requests[0].output_path,
+    })
+    const legacy = { ...record, layout_version: 1 }
+    legacy.batch_hash = computeBatchHash(legacy)
+    writeFileSync(path, JSON.stringify(legacy))
+
+    await expect(prepBatch({ runDir })).rejects.toMatchObject({ code: 'INVALID_PREPARED_BATCH' })
+    expect(JSON.parse(readFileSync(path, 'utf8')).layout_version).toBe(1)
   })
 })
 
@@ -584,7 +607,7 @@ describe('prepBatch — CRITICAL 1: a serial-fallback never fans out across lane
 // dispatch-batch re-book a second irreversible attempt (and a second real login) for units
 // that had already produced a passing result. Re-prep must refuse while any request in the
 // existing record is dispatched-but-uncommitted.
-describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared batch', () => {
+describe('prepBatch — event-derived slot fill', () => {
   let runDir
   let warnSpy
   beforeEach(() => {
@@ -612,7 +635,7 @@ describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared b
     }
   }
 
-  it('throws BATCH_IN_FLIGHT and leaves prepared_batch.json byte-identical', async () => {
+  it('prepares the next eligible request while another request remains active', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '2'
     process.env.QA_LANE_1_USER = 'user-one'
@@ -622,14 +645,17 @@ describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared b
 
     const { record, path } = await prepBatch({ runDir })
     expect(record.requests).toHaveLength(2)
-    await dispatchAndFinish(record)
-    const before = readFileSync(path, 'utf8')
+    await markUnitDispatched({
+      runDir, kind: 'scenario', unitId: record.requests[0].unit_id, subagent: 'qa-scenario-executor',
+      manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: record.requests[0].generation,
+    })
 
-    await expect(prepBatch({ runDir })).rejects.toMatchObject({ code: 'BATCH_IN_FLIGHT' })
-    expect(readFileSync(path, 'utf8')).toBe(before)
+    const next = await prepBatch({ runDir })
+    expect(next.path).toBe(path)
+    expect(next.record.requests.map((request) => request.unit_id)).toEqual(['scenario-01', 'scenario-02'])
   })
 
-  it('the explicit QA_BROWSER_PREP_BATCH_FORCE override re-preps anyway, loudly', async () => {
+  it('does not retarget the generation of an active request', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '2'
     process.env.QA_LANE_1_USER = 'user-one'
@@ -638,16 +664,15 @@ describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared b
     process.env.QA_LANE_2_PASS = 'lane-2-password-sentinel'
 
     const { record } = await prepBatch({ runDir })
-    await dispatchAndFinish(record)
+    await markUnitDispatched({
+      runDir, kind: 'scenario', unitId: record.requests[0].unit_id, subagent: 'qa-scenario-executor',
+      manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: record.requests[0].generation,
+    })
 
-    process.env.QA_BROWSER_PREP_BATCH_FORCE = '1'
-    try {
-      const { record: forced } = await prepBatch({ runDir })
-      expect(forced.requests.every((r) => r.generation === 2)).toBe(true)
-    } finally {
-      delete process.env.QA_BROWSER_PREP_BATCH_FORCE
-    }
-    expect(warnSpy.mock.calls.map((a) => a.join(' ')).join('\n')).toMatch(/BATCH_IN_FLIGHT/)
+    const { record: next } = await prepBatch({ runDir })
+    expect(next.requests.find((request) => request.unit_id === record.requests[0].unit_id)?.generation)
+      .toBe(record.requests[0].generation)
+    expect(warnSpy).not.toHaveBeenCalled()
   })
 
   it('re-prep is still a clean no-op once every dispatched request has committed', async () => {

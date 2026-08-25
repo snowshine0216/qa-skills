@@ -1,5 +1,5 @@
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
-import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unit-commit/unitContainer.mjs'
+import { attemptResultPath, objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unit-commit/unitContainer.mjs'
 import { screenshotBlock } from '../scenario-execution/screenshotLocation.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'
 import { BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
@@ -65,14 +65,14 @@ export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
   const containerDir = objectContainerDir(runDir, obj.name)
-  const outputFile = unitResultPath(containerDir)
+  const outputFile = opts.outputFile ?? unitResultPath(containerDir)
   const envJson = JSON.stringify(obj.env_info || {}, null, 2)
 
   return `You are a test object creator. Create the object described below in the target application and write the result to the specified output file.
 
 ${preamble}
 
-${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials })}
+${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials, sessionName: opts.sessionName })}
 ## Object to Create
 
 **Name:** ${obj.name}
@@ -198,8 +198,6 @@ On failure, use \`"status": "failed"\` with the same \`errors[]\` shape.
 }
 
 export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
-  const requestOptions = resolvedCreatorOptions(opts)
-  const prompt = buildObjectCreatorPrompt(obj, runDir, requestOptions)
   const containerDir = objectContainerDir(runDir, obj.name)
   // Checklist 2 / Task 6 (fix A4): the dispatch generation this request represents — mirrors
   // scenarioRunner.mjs's buildScenarioManifest, whose `generation` field the orchestrator reads
@@ -210,20 +208,22 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
   // or the 3-attempt exhaustion budget (objectPendingSelection.mjs's isRetryableComponentFailure) can never
   // actually exhaust. Defaults to 1 (unchanged for a first/only dispatch).
   const generation = opts.generation ?? 1
+  const outputFile = attemptResultPath(runDir, 'object', obj.name, generation)
+  const prompt = buildObjectCreatorPrompt(obj, runDir, resolvedCreatorOptions({ ...opts, outputFile }))
   return {
     ...buildDispatchRequest({
       agentName: 'qa-object-creator',
       args: {
         label: `create-object-${index + 1}-${obj.name}`,
         task: prompt,
-        output_file: unitResultPath(containerDir),
+        output_file: outputFile,
         output_format: 'json',
       },
       env: {
         QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
         QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
         QA_BROWSER_UNIT_ID: obj.name,
-        QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
+        QA_BROWSER_PW_SESSION: opts.sessionName ?? deriveSessionName(runDir),
       },
       requires_env: BROWSER_UNIT_REQUIRED_ENV,
     }),
@@ -259,7 +259,7 @@ export function buildPageBuilderPrompt(pageUnit, model, runDir, opts = {}) {
 
 ${preamble}
 
-${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials })}
+${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials, sessionName: opts.sessionName })}
 ## Dashboard (shared session)
 
 **Name:** ${dash.name} (id ${dash.id})

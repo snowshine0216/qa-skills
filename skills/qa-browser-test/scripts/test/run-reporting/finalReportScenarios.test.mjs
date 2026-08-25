@@ -8,6 +8,7 @@ import {
   readUnitScenarioResults,
   collectScenarioTally,
 } from '../../lib/run-reporting/finalReportScenarios.mjs'
+import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
 
 async function withRunDir(fn) {
   const runDir = mkdtempSync(join(tmpdir(), 'fr-scenarios-'))
@@ -146,8 +147,38 @@ describe('readUnitScenarioResults (I/O)', () => {
     return expect(readUnitScenarioResults(runDir)).resolves.toEqual([{ scenario_id: 'scenario-01', status: 'pass' }])
   }))
 
+  it('can restrict admission to the report consumer\'s selected units', () => withRunDir((runDir) => {
+    writeUnitResult(runDir, 'scenario-01', { scenario_id: 'scenario-01', status: 'fail' })
+    writeUnitResult(runDir, 'scenario-02', { scenario_id: 'scenario-02', status: 'pass', observations: 'malformed' })
+    return expect(readUnitScenarioResults(runDir, { unitIds: ['scenario-01'] })).resolves.toEqual([
+      { scenario_id: 'scenario-01', status: 'fail' },
+    ])
+  }))
+
   it('returns nothing when the run has no scenarios directory at all', () => withRunDir((runDir) =>
     expect(readUnitScenarioResults(runDir)).resolves.toEqual([])))
+
+  it('rejects a late stale canonical result after a newer generation committed', () => withRunDir(async (runDir) => {
+    const id = 'scenario-01'
+    const committed = { scenario_id: id, status: 'pass', observations: ['generation 2'] }
+    writeUnitResult(runDir, id, { scenario_id: id, status: 'fail', observations: ['late generation 1'] })
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, attempt: 2 },
+      {
+        kind: 'scenario_end', stage: 'execution', id, attempt: 2,
+        canonical_result_sha256: canonicalResultSha256(committed),
+      },
+    ].map((event) => JSON.stringify(event)).join('\n') + '\n')
+
+    expect(await readUnitScenarioResults(runDir)).toEqual([])
+    const tally = await collectScenarioTally({
+      runDir, taskScenarios: [{ id, status: 'fail' }], coverageManifest: null,
+    })
+    expect(tally.counts).toMatchObject({ pass: 0, fail: 0, blocked: 1 })
+    expect(tally.allScenarioResults[0]).toMatchObject({
+      scenario_id: id, status: 'blocked', result_absent: true,
+    })
+  }))
 })
 
 describe('collectScenarioTally (I/O composition)', () => {

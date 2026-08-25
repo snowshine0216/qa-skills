@@ -11,7 +11,7 @@ import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 // Per-unit rework: status enum is the source of truth. Treat the legacy
 // boolean `created: true` as equivalent to status='created' for backward compat
 // with fixtures and runs that pre-date the manifest status migration.
-export const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed', 'out_of_scope'])
+export const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed', 'blocked', 'out_of_scope'])
 
 /**
  * Pure: per-object attempt count and next generation, from events.jsonl

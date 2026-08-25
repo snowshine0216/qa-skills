@@ -31,6 +31,10 @@ export const SUB_COMMAND_VERBS = Object.freeze({
 })
 
 const LAZY_VERBS = Object.freeze({
+  'advance-dispatch-pool': async (opts) => {
+    const { runAdvanceDispatchPoolCli } = await import('../dispatch-control/advanceDispatchPoolCli.mjs')
+    await runAdvanceDispatchPoolCli(opts)
+  },
   // Standalone lane-auth diagnostic verb (Checklist 3 Task 5, A6) — bypasses the
   // task.json/run.json state machine entirely (like the sub-command verbs above), since
   // it only needs a runDir to write lane_auth.json into. Task 7's dispatch also

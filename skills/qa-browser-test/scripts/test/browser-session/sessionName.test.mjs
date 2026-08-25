@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { deriveSessionName } from '../../lib/browser-session/sessionName.mjs'
-import { deriveLaneSessionName, laneSessionNames, DEFAULT_LANES, MAX_LANES, MAX_SESSION_NAME_LENGTH, MAX_SESSION_FEATURE_LENGTH, assertSessionNameFits } from '../../lib/browser-session/sessionName.mjs'
+import { deriveLaneSessionName, laneSessionNames, objectSessionName, objectSessionNames, DEFAULT_LANES, MAX_LANES, MAX_SESSION_NAME_LENGTH, MAX_SESSION_FEATURE_LENGTH, assertSessionNameFits } from '../../lib/browser-session/sessionName.mjs'
 
 describe('deriveSessionName', () => {
   it('returns qa-<basename> for a typical absolute runDir', () => {
@@ -90,6 +90,17 @@ describe('laneSessionNames', () => {
 
   it('clamps n below 1 up to 1 lane', () => {
     expect(laneSessionNames('/runs/r', 0)).toEqual(['qa-r-w1'])
+  })
+})
+
+describe('Stage 5 object session names', () => {
+  it('derives o1..oN without reusing Stage 6 wN names', () => {
+    expect(objectSessionName('/runs/R', 1)).toBe('qa-R-o1')
+    expect(objectSessionNames('/runs/R', 3)).toEqual(['qa-R-o1', 'qa-R-o2', 'qa-R-o3'])
+  })
+
+  it('rejects non-positive object lane numbers', () => {
+    expect(() => objectSessionName('/runs/R', 0)).toThrow(/lane/i)
   })
 })
 

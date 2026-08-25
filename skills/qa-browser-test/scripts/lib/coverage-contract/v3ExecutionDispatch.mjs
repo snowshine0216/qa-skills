@@ -1,16 +1,4 @@
 // skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs
-// Slice 7a (Task 12a) of the runStage.mjs decomposition (see
-// docs/2026-07-27-qa-browser-test-runstage-decomposition/) relocated six
-// symbols here verbatim from runStage.mjs. Slice 7b (Task 12b) then split
-// this module at its v2/v3 seam: isUnitEligibleInRun,
-// emitExpansionForTerminalFailures, and applyV2SchedulerSideEffects moved
-// out to coverage-contract/v2SchedulerSideEffects.mjs — zero call edges
-// crossed that split, so the two halves never called each other. What
-// remains here is the v3 execution-dispatch trio runExecution depends on:
-// v3DispatchEntries, emitV3ExecutionManifest, and runV3Execution.
-// runExecution itself (565 AST lines) moved to pipeline/executionStage.mjs
-// in the same slice.
-//
 // runV3Execution has since been decomposed on its own terms under the size
 // ratchet, across v3AttemptCounter (the per-unit attempt count, previously
 // written out twice here), v3RunnableSelection (who may run and who is out of
@@ -40,7 +28,6 @@ import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/ru
 import { buildFeedbackResults, writeFeedbackResults } from './feedbackRecorder.mjs'
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
 import { buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest } from '../scenario-execution/scenarioRunner.mjs'
-import { resolveLaneCount } from '../environment/envParser.mjs'
 import { laneSessionNames, unitSessionName } from '../browser-session/sessionName.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { saveState, beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
@@ -50,6 +37,11 @@ import {
   projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioExpression, scopeV3Runtime,
 } from '../scenario-execution/executionScope.mjs'
 import { prepareV3InventoryLaneDispatch } from './v3InventoryLaneDispatch.mjs'
+import { planV3PoolLaunches, resolveV3LaneLimit } from './v3PoolSelection.mjs'
+import { readStageDispatches, recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
+import { advanceV3DispatchLifecycle } from '../dispatch-control/v3DispatchLifecycle.mjs'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+export { resolveV3LaneLimit, selectV3PoolLaunches } from './v3PoolSelection.mjs'
 
 // `laneSessions` must arrive already resolved (null for a serial round): the prompt names its
 // playwright-cli session as a LITERAL, since a dispatched subagent inherits no env, so the lane
@@ -73,26 +65,58 @@ function v3DispatchEntries(selected, envInfo, run, opts, events, laneSessions) {
   })
 }
 
+function accountForEntry(entry, lanePreparation) {
+  const username = entry.laneSession
+    ? lanePreparation.authentication?.lanes?.find((lane) => lane.session === entry.laneSession)?.user
+    : lanePreparation.envInfo.QA_LIBRARY_DEFAULT_USER
+  if (typeof username !== 'string' || username.trim() === '') {
+    throw new Error(`coverage-contract v3 dispatch ${entry.scenario.id} is missing authenticated account identity`)
+  }
+  return username
+}
+
+async function recordV3Dispatches(runDir, entries, manifest, parallel, lanePreparation) {
+  await recordStageDispatches(runDir, manifest.requests.map((request, index) => ({
+    stage: 'execution_v3', unit_kind: 'scenario', unit_id: entries[index].scenario.id,
+    generation: entries[index].generation, output_path: dispatchOf(request).args.output_file,
+    session: dispatchOf(request).env.QA_BROWSER_PW_SESSION,
+    account_username: accountForEntry(entries[index], lanePreparation), parallel,
+  })))
+}
+
 async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events) {
-  const requestedLanes = resolveLaneCount(process.env)
+  const requestedLanes = resolveV3LaneLimit(process.env)
+  const dispatches = await readStageDispatches(opts.runDir, 'execution_v3')
+  const pool = planV3PoolLaunches({
+    runDir: opts.runDir, selected, scenarios: task.scenarios, events, dispatches, laneLimit: requestedLanes,
+  })
+  if (pool.launches.length === 0) return { ...state, task, run }
   const lanePreparation = await prepareV3InventoryLaneDispatch({
     runDir: opts.runDir,
     envInfo,
     requestedLanes,
-    selectedUnits: selected,
+    selectedUnits: pool.inventoryUnits,
+    reservations: pool.reservations,
+    ...(pool.laneNumbers ? { onlyLanes: pool.laneNumbers } : {}),
   })
   const laneCount = lanePreparation.laneCount
-  const batch = selected.slice(0, laneCount)
-  const parallel = batch.length > 1
-  const laneSessions = parallel ? laneSessionNames(opts.runDir, batch.length) : null
+  const batch = pool.launches.slice(0, laneCount)
+  const parallel = pool.laneSessions !== null || batch.length > 1
+  const laneSessions = parallel
+    ? (pool.laneSessions ?? laneSessionNames(opts.runDir, batch.length)).slice(0, batch.length)
+    : null
   const entries = v3DispatchEntries(batch, lanePreparation.envInfo, run, opts, events, laneSessions)
   const manifest = parallel
     ? buildScenarioBatchManifest(opts.runDir, entries, { laneCount: entries.length, laneSessions })
-    : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, { generation: entries[0].generation })
+    : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, {
+      generation: entries[0].generation,
+      attemptScoped: true,
+    })
   const manifestPath = parallel
     ? join(opts.runDir, 'spawn_manifest_exec_batch.json')
     : join(opts.runDir, `spawn_manifest_exec_${entries[0].scenario.id}.json`)
   assertRequiredEnv(manifest, process.env)
+  await recordV3Dispatches(opts.runDir, entries, manifest, parallel, lanePreparation)
   await writeJson(manifestPath, manifest)
   await saveState({ ...state, task, run })
   throw spawnSignal(manifestPath)
@@ -138,6 +162,7 @@ async function completeV3Execution({ state, opts, frozenManifest, runtime, stage
 
 export async function runV3Execution(state, opts, frozenManifest) {
   const { run } = state
+  await advanceV3DispatchLifecycle({ runDir: opts.runDir })
   let runtime = await loadV3Runtime(opts.runDir, frozenManifest)
   const prepared = await prepareScopedRuntime({ state, opts, frozenManifest, runtime })
   runtime = prepared.runtime
