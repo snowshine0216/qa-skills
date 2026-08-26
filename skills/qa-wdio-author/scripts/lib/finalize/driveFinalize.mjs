@@ -5,6 +5,7 @@ import { pointLatestAtRun, stampFinalizeProvenance } from '../../../../../lib/ru
 import { pipelineForRun } from '../pipeline/stagePipeline.mjs'
 import { saveState } from '../pipeline/runState.mjs'
 import { ensureStageOpen, finishStage } from '../pipeline/stageLifecycle.mjs'
+import { recordFinalizeReport } from '../trace/stageEvidence.mjs'
 
 function isCompleted(task, stage) {
   return task?.stages?.[stage]?.status === 'completed'
@@ -28,6 +29,12 @@ export async function driveFinalize({ runDir, runId, task, run, mainRoot }) {
     runDir,
     pipeline: pipelineForRun(finalizedRun),
     costEventsFilename: COST_EVENTS_FILENAME,
+  })
+  await recordFinalizeReport({
+    runDir,
+    runId,
+    attempt: finished.attempt,
+    report: generated.report,
   })
   pointLatestAtRun(runDir)
   return {

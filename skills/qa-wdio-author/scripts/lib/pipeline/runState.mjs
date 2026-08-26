@@ -61,13 +61,23 @@ export function stampRunStart(run, { mainRoot, argv = [] } = {}) {
   return stampStartProvenance({ ...run }, { mainRoot, flags })
 }
 
-export function withStageStatus(task, stage, status, timestamp = nowIso()) {
+const STAGE_STATUS_EXTRAS = new Set(['error', 'reason'])
+
+function copiedStageExtra(extra) {
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return {}
+  return Object.fromEntries(
+    Object.entries(extra).filter(([key, value]) => STAGE_STATUS_EXTRAS.has(key) && value != null),
+  )
+}
+
+export function withStageStatus(task, stage, status, timestamp = nowIso(), extra = {}) {
   const current = task.stages?.[stage] || defaultStage()
   const updatedStage = {
     ...current,
     status,
     started_at: status === 'pending' ? current.started_at : (current.started_at || timestamp),
     ...(status === 'completed' || status === 'failed' ? { completed_at: timestamp } : {}),
+    ...copiedStageExtra(extra),
   }
   const stages = { ...task.stages, [stage]: updatedStage }
   const blocked = Object.values(stages).some((entry) => entry.status === 'halted')

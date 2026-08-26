@@ -6,7 +6,8 @@ import { writeAnalyzeHalt } from '../halt/writeHalt.mjs'
 import { persistValidationFeedback } from './persistValidation.mjs'
 import { promoteDraft } from './promoteDraft.mjs'
 import { analyzeAttempt, featureOf } from './requestContext.mjs'
-import { spawnPlanner } from './spawnPlanner.mjs'
+import { completePlannerCall, spawnPlanner } from './spawnPlanner.mjs'
+import { recordGate } from '../trace/stageEvidence.mjs'
 
 const STAGE = 'analyze'
 const ATTEMPT_CEILING = 2
@@ -21,6 +22,7 @@ export async function driveAnalyze({
     return spawnPlanner({
       runDir, runId, parsed, task: opened.task, save, checkoutRoot,
       attempt: opened.attempt,
+      incrementRound: analyzeAttempt(opened.task) === 0,
     })
   }
   return settleDraft({
@@ -32,7 +34,17 @@ export async function driveAnalyze({
 async function settleDraft({
   runDir, runId, parsed, task, save, checkoutRoot, attempt,
 }) {
+  await completePlannerCall({ runDir, runId, task, attempt })
   const promoted = await promoteDraft({ runDir, feature: featureOf(parsed, task) })
+  await recordGate({
+    runDir,
+    runId,
+    stage: STAGE,
+    attempt,
+    gate: 'contract_validation',
+    verdict: promoted.ok ? 'pass' : 'fail',
+    violations: promoted.errors,
+  })
   if (promoted.ok) {
     const finished = await finishStage({ runDir, runId, stage: STAGE, task, attempt })
     await save(finished.task)
@@ -45,6 +57,7 @@ async function settleDraft({
   if (current < ATTEMPT_CEILING) {
     return spawnPlanner({
       runDir, runId, parsed, task, save, checkoutRoot, attempt,
+      incrementRound: true,
     })
   }
   return haltAnalyze({

@@ -12,8 +12,9 @@ import { writeBindHalt, writeInputsHalt, writePlanHalt } from '../halt/writeHalt
 import { confirmPlan } from '../plan/confirmPlan.mjs'
 import { contractPath } from '../contract/paths.mjs'
 import {
-  beginStage, completeStageIfNeeded, haltStage,
+  completeStageIfNeeded, ensureStageOpen, finishStage, haltStage,
 } from './stageLifecycle.mjs'
+import { recordGate } from '../trace/stageEvidence.mjs'
 
 export { driveAuthor } from '../author/driveAuthor.mjs'
 
@@ -21,12 +22,12 @@ const BIND = 'bind'
 const PLAN = 'plan'
 
 export async function haltOpen({ runDir, runId, stage, task, haltText, write }) {
-  const begun = await beginStage({ runDir, runId, stage, task })
+  const opened = await ensureStageOpen({ runDir, runId, stage, task })
   const halted = await haltStage({
-    runDir, runId, stage, task: begun.task, reason: haltText, attempt: begun.attempt,
+    runDir, runId, stage, task: opened.task, reason: haltText, attempt: opened.attempt,
   })
   await write()
-  return { task: halted.task, haltText }
+  return { task: halted.task, haltText, attempt: halted.attempt }
 }
 
 export async function driveInputs({ runDir, runId, mainRoot, parsed, task, save }) {
@@ -124,9 +125,22 @@ function isPlanSuccess(status) {
 
 export async function drivePlan({ runDir, runId, parsed, task, save }) {
   const confirmed = await confirmPlan({ runDir, parsed, task })
-  if (isPlanSuccess(confirmed.status)) {
-    const finished = await completeStageIfNeeded({
-      runDir, runId, stage: PLAN, task: confirmed.task,
+  const opened = await ensureStageOpen({
+    runDir, runId, stage: PLAN, task: confirmed.task,
+  })
+  const passed = isPlanSuccess(confirmed.status)
+  await recordGate({
+    runDir,
+    runId,
+    stage: PLAN,
+    attempt: opened.attempt,
+    gate: 'plan_approval',
+    verdict: passed ? 'pass' : 'fail',
+    violations: confirmed.errors,
+  })
+  if (passed) {
+    const finished = await finishStage({
+      runDir, runId, stage: PLAN, task: opened.task, attempt: opened.attempt,
     })
     await save(finished.task)
     return { task: finished.task }
@@ -137,13 +151,13 @@ export async function drivePlan({ runDir, runId, parsed, task, save }) {
     digest: confirmed.digest,
     failures: confirmed.errors,
   })
-  const halted = await haltOpen({
-    runDir, runId, stage: PLAN, task: confirmed.task, haltText,
-    write: () => writePlanHalt(runDir, planHaltMarkdown({
-      structuredHalt: haltText,
-      planMarkdown: confirmed.planMarkdown || '',
-    })),
+  const halted = await haltStage({
+    runDir, runId, stage: PLAN, task: opened.task, reason: haltText, attempt: opened.attempt,
   })
+  await writePlanHalt(runDir, planHaltMarkdown({
+    structuredHalt: haltText,
+    planMarkdown: confirmed.planMarkdown || '',
+  }))
   await save(halted.task)
-  return { task: halted.task, halt: halted.haltText }
+  return { task: halted.task, halt: haltText }
 }

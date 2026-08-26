@@ -90,6 +90,28 @@ describe('withStageStatus', () => {
     expect(failed.stages.pr.status).toBe('pending')
   })
 
+  it('stores error on fail and reason on halt without leaking password keys', () => {
+    const task = defaultTask('FEAT-SYN', {
+      passwordEnv: { author: 'AUTHOR_SECRET' },
+    }, { runId: 'run-1' })
+    const failed = withStageStatus(task, 'local_run', 'failed', 't-fail', {
+      error: 'wdio exited 1',
+      password: 'hunter2',
+    })
+    expect(failed.stages.local_run.error).toBe('wdio exited 1')
+    expect(failed.stages.local_run).not.toHaveProperty('password')
+    expect(JSON.stringify(failed.stages.local_run)).not.toMatch(/hunter2/)
+
+    const halted = withStageStatus(failed, 'plan', 'halted', 't-halt', {
+      reason: 'HALT_REASON: plan-unconfirmed',
+      password: 'hunter2',
+    })
+    expect(halted.stages.plan.reason).toBe('HALT_REASON: plan-unconfirmed')
+    expect(halted.stages.plan).not.toHaveProperty('password')
+    expect(halted.stages.local_run.error).toBe('wdio exited 1')
+    expect(JSON.stringify(halted.stages.plan)).not.toMatch(/hunter2/)
+  })
+
   it('keeps halted as blocked when a later stage also failed', () => {
     const halted = withStageStatus(defaultTask('BCED-5250'), 'plan', 'halted', 't1')
     const failed = withStageStatus(halted, 'local_run', 'failed', 't2')

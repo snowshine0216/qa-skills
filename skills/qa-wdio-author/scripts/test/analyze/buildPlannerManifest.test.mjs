@@ -51,12 +51,19 @@ describe('buildPlannerManifest', () => {
 
     const envelope = dispatchOf(manifest.requests[0])
     expect(envelope.agentName).toBe('qa-wdio-planner')
-    expect(envelope.args.label).toBe('analyze-wdio')
+    expect(envelope.args.label).toBe('analyze-wdio-r1')
     expect(envelope.args.output_file).toBe(outputFile)
     expect(isAbsolute(envelope.args.output_file)).toBe(true)
     expect(envelope.args.dispatch_receipt_path).toBe(dispatchReceiptPath(outputFile))
     expect(envelope.args.task).toBe(taskText)
     expect(manifest.requests[0]).not.toHaveProperty('openclaw')
+  })
+
+  it('discriminates planner rounds in the agent label', () => {
+    const envelope = dispatchOf(buildPlannerManifest({
+      runDir, taskText, outputFile, round: 2,
+    }).requests[0])
+    expect(envelope.args.label).toBe('analyze-wdio-r2')
   })
 
   it('numbers inventory and draft paths so materialize can write them', () => {

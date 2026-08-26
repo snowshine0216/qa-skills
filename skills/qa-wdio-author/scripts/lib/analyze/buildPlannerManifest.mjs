@@ -13,7 +13,13 @@ export function plannerPromptSidecarPath(outputFile) {
   return `${outputFile}.prompt.txt`
 }
 
-export function buildPlannerManifest({ runDir, taskText, outputFile } = {}) {
+export function plannerAgentLabel(round = 1) {
+  const value = Number(round)
+  const n = Number.isFinite(value) && value > 0 ? Math.trunc(value) : 1
+  return `analyze-wdio-r${n}`
+}
+
+export function buildPlannerManifest({ runDir, taskText, outputFile, round = 1 } = {}) {
   const dest = outputFile || contractDraftPath(runDir)
   return {
     requests: [
@@ -21,7 +27,7 @@ export function buildPlannerManifest({ runDir, taskText, outputFile } = {}) {
         agentName: 'qa-wdio-planner',
         args: {
           task: taskText,
-          label: 'analyze-wdio',
+          label: plannerAgentLabel(round),
           mode: 'run',
           runtime: 'subagent',
           output_file: dest,

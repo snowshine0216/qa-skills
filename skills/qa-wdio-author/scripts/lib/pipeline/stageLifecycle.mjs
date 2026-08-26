@@ -4,6 +4,8 @@ import { appendTrace } from '../../../../../lib/run-trace/writer.mjs'
 import { closeStageCost, failStageCost, openStageCost, readCostEvents } from './costChannel.mjs'
 import { findOpenAttempt } from '../../../../../lib/cost-tracker/lifecycle.mjs'
 import { withStageStatus } from './runState.mjs'
+import { closeOpenLlmCalls } from '../trace/llmSweep.mjs'
+import { recordStageOpenEvidence, recordStageOutputIo } from '../trace/stageEvidence.mjs'
 
 export const SPAWN_PAUSE_STEP = 'spawn_pause'
 const PAUSE_REASON = 'stage paused for a subagent; the resumed process closes it. SPAWN_MANIFEST:'
@@ -15,18 +17,21 @@ const attemptOf = async (runDir, stage, fallback) => {
 
 export async function ensureStageOpen({ runDir, runId, stage, task }) {
   const open = findOpenAttempt(await readCostEvents(runDir), stage)
-  if (open && task.stages?.[stage]?.status === 'in_progress') {
-    return { task, attempt: open }
-  }
+  if (open) return { task, attempt: open }
   return beginStage({ runDir, runId, stage, task })
 }
 
 export async function beginStage({ runDir, runId, stage, task }) {
   const timestamp = nowIso()
+  const existing = findOpenAttempt(await readCostEvents(runDir), stage)
+  if (existing) {
+    return { task: withStageStatus(task, stage, 'in_progress', timestamp), attempt: existing }
+  }
   const attempt = await openStageCost(runDir, stage, timestamp)
   await appendTrace(runDir, buildStageRecord({
     runId, stage, attempt, timestamp, lifecycle: 'open',
   }))
+  await recordStageOpenEvidence({ runDir, runId, stage, attempt, task })
   return { task: withStageStatus(task, stage, 'in_progress', timestamp), attempt }
 }
 
@@ -37,6 +42,8 @@ export async function finishStage({ runDir, runId, stage, task, attempt }) {
   await appendTrace(runDir, buildStageRecord({
     runId, stage, attempt: resolvedAttempt, timestamp, lifecycle: 'close',
   }))
+  await recordStageOutputIo({ runDir, runId, stage, attempt: resolvedAttempt, task })
+  await closeOpenLlmCalls(runDir, { runId, stage, attempt: resolvedAttempt })
   return { task: withStageStatus(task, stage, 'completed', timestamp), attempt: resolvedAttempt }
 }
 
@@ -47,14 +54,21 @@ export async function failStage({ runDir, runId, stage, task, attempt, error }) 
   await appendTrace(runDir, buildStageRecord({
     runId, stage, attempt: resolvedAttempt, timestamp, lifecycle: 'fail', error,
   }))
-  return { task: withStageStatus(task, stage, 'failed', timestamp), attempt: resolvedAttempt }
+  await recordStageOutputIo({ runDir, runId, stage, attempt: resolvedAttempt, task })
+  await closeOpenLlmCalls(runDir, {
+    runId, stage, attempt: resolvedAttempt, stageFailed: true,
+  })
+  return {
+    task: withStageStatus(task, stage, 'failed', timestamp, { error }),
+    attempt: resolvedAttempt,
+  }
 }
 
 export async function completeStageIfNeeded({ runDir, runId, stage, task }) {
   if (task.stages?.[stage]?.status === 'completed') return { task }
-  const begun = await beginStage({ runDir, runId, stage, task })
+  const opened = await ensureStageOpen({ runDir, runId, stage, task })
   return finishStage({
-    runDir, runId, stage, task: begun.task, attempt: begun.attempt,
+    runDir, runId, stage, task: opened.task, attempt: opened.attempt,
   })
 }
 
@@ -70,7 +84,11 @@ export async function haltStage({ runDir, runId, stage, task, reason, attempt })
     status: 'halted',
     reason,
   }))
-  return { task: withStageStatus(task, stage, 'halted', timestamp), attempt: resolvedAttempt }
+  await recordStageOutputIo({ runDir, runId, stage, attempt: resolvedAttempt, task })
+  return {
+    task: withStageStatus(task, stage, 'halted', timestamp, { reason }),
+    attempt: resolvedAttempt,
+  }
 }
 
 export async function pauseStage({ runDir, runId, stage, task, attempt, manifestPath }) {

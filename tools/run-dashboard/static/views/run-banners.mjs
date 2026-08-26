@@ -108,6 +108,16 @@ export function provenanceBanner(ctx, provenance) {
   return el(ctx, 'div', { cls: 'callout ' + (disagrees ? 'red' : 'amber') }, lead.concat([tail]))
 }
 
+export function costChip(ctx, headline) {
+  if (headline.llm_cost_status === 'unavailable') return tag(ctx, 'USD unavailable', 'amber')
+  if (typeof headline.llm_cost_usd !== 'number') return null
+  const status = headline.llm_cost_status
+  const amount = '$' + headline.llm_cost_usd.toFixed(2)
+  const label = status ? amount + ' · ' + status : amount
+  const tone = status === 'estimated' || status === 'partial' ? 'amber' : 'green'
+  return tag(ctx, label, tone)
+}
+
 export function headlineCallout(ctx, headline) {
   // The sentence that decides whether a reader panics. It states the three
   // tallies separately and never sums them.
@@ -121,7 +131,7 @@ export function headlineCallout(ctx, headline) {
     el(ctx, 'div', { style: 'margin-bottom:8px' }, [
       typeof headline.wall_clock_ms === 'number' ? tag(ctx, 'wall clock ' + dur(ctx, headline.wall_clock_ms), 'cyan') : null,
       tokenLabel ? tag(ctx, tokenLabel, tokenGap > 0 ? 'amber' : 'cyan') : null,
-      typeof headline.llm_cost_usd === 'number' ? tag(ctx, '$' + headline.llm_cost_usd.toFixed(2), 'green') : null,
+      costChip(ctx, headline),
     ]),
     el(ctx, 'b', { text: 'How to read this run. ' }),
     headline.phases_total + ' phases were reserved by the pipeline: ' + headline.phases_closed + ' closed, '

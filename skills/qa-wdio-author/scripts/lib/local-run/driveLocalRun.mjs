@@ -4,6 +4,7 @@ import { resolveWdioWorktree } from '../author/paths.mjs'
 import { contractPath } from '../contract/paths.mjs'
 import { ensureStageOpen, failStage, finishStage } from '../pipeline/stageLifecycle.mjs'
 import { confirmLocalRun } from './confirmLocalRun.mjs'
+import { recordGate } from '../trace/stageEvidence.mjs'
 
 export async function driveLocalRun({ runDir, runId, task, save, env }) {
   if (task.stages?.local_run?.status === 'completed') return { task }
@@ -17,6 +18,15 @@ export async function driveLocalRun({ runDir, runId, task, save, env }) {
     roleEnv: task.role_env,
     runDir,
     env,
+  })
+  await recordGate({
+    runDir,
+    runId,
+    stage: 'local_run',
+    attempt: opened.attempt,
+    gate: 'local_green',
+    verdict: result.verdict.green ? 'pass' : 'fail',
+    violations: result.verdict.green ? [] : [result.verdict.reason],
   })
   if (result.verdict.green) {
     const finished = await finishStage({

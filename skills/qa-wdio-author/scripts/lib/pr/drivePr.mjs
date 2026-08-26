@@ -5,6 +5,7 @@ import { contractPath } from '../contract/paths.mjs'
 import { ensureStageOpen, failStage, finishStage } from '../pipeline/stageLifecycle.mjs'
 import { confirmPr } from './confirmPr.mjs'
 import { PrError } from './prError.mjs'
+import { recordGate } from '../trace/stageEvidence.mjs'
 
 export async function drivePr({ runDir, runId, task, save, env }) {
   if (task.stages?.pr?.status === 'completed' && task.pr_url) return { task }
@@ -17,6 +18,14 @@ export async function drivePr({ runDir, runId, task, save, env }) {
       env,
       contract,
     })
+    await recordGate({
+      runDir,
+      runId,
+      stage: 'pr',
+      attempt: opened.attempt,
+      gate: 'pr_identity',
+      verdict: 'pass',
+    })
     const stamped = { ...opened.task, pr_url: result.url }
     const finished = await finishStage({
       runDir, runId, stage: 'pr', task: stamped, attempt: opened.attempt,
@@ -25,6 +34,15 @@ export async function drivePr({ runDir, runId, task, save, env }) {
     return { task: finished.task }
   } catch (error) {
     if (!(error instanceof PrError)) throw error
+    await recordGate({
+      runDir,
+      runId,
+      stage: 'pr',
+      attempt: opened.attempt,
+      gate: 'pr_identity',
+      verdict: 'fail',
+      violations: [error.message],
+    })
     const failed = await failStage({
       runDir, runId, stage: 'pr', task: opened.task, attempt: opened.attempt,
       error: error.message,

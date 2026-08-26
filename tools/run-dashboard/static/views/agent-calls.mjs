@@ -116,11 +116,22 @@ const tokenCells = (ctx, call) => [
     : el(ctx, 'span', { cls: 'fainter', title: call.tokens_reason || '', text: 'unmeasured' })]),
 ]
 
+const costCell = (ctx, call) => typeof call.cost_usd === 'number'
+  ? el(ctx, 'td', { cls: 'num' }, [
+    el(ctx, 'span', { text: '$' + call.cost_usd.toFixed(2) }),
+    call.cost_status ? el(ctx, 'span', { cls: 'fainter', text: ' · ' + call.cost_status }) : null,
+  ])
+  : el(ctx, 'td', { cls: 'num' }, [el(ctx, 'span', {
+    cls: 'fainter', title: call.cost_reason || '',
+    text: call.cost_status === 'unavailable' ? 'unavailable' : '—',
+  })])
+
 const callHeaders = (ctx) => [
   el(ctx, 'th', { text: 'Attempt' }), el(ctx, 'th', { text: 'Agent' }), el(ctx, 'th', { text: 'Model' }),
   el(ctx, 'th', { cls: 'num', text: 'Input tokens' }), el(ctx, 'th', { cls: 'num', text: 'Output tokens' }),
   el(ctx, 'th', { cls: 'num', text: 'Input + output tokens' }), el(ctx, 'th', { cls: 'num', text: 'Cache read tokens' }),
   el(ctx, 'th', { cls: 'num', text: 'Cache creation tokens' }), el(ctx, 'th', { text: 'Token source' }),
+  el(ctx, 'th', { cls: 'num', text: 'USD' }),
   el(ctx, 'th', { cls: 'num', text: 'Duration' }), el(ctx, 'th', { text: 'Lifecycle' }),
   el(ctx, 'th', { text: 'Prompt' }), el(ctx, 'th', { text: 'Manifest' }), el(ctx, 'th', { text: 'Output' }),
 ]
@@ -133,6 +144,7 @@ export function llmBlock(ctx, run, calls) {
       el(ctx, 'td', { text: call.agent_name || 'unnamed' }),
       modelCell(ctx, call),
       ...tokenCells(ctx, call),
+      costCell(ctx, call),
       el(ctx, 'td', { cls: 'num nowrap', text: dur(ctx, call.duration_ms) + ' · ' + timingSourceLabel(ctx, call.timing_source) }),
       el(ctx, 'td', {}, [tag(ctx, call.lifecycle, call.lifecycle === 'dispatched' ? 'amber' : null)]),
       el(ctx, 'td', {}, [agentPathCell(ctx, run, call.prompt_path)]),
