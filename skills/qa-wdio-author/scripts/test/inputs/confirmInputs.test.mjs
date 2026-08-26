@@ -4,8 +4,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { UsageError, parseArgs } from '../../lib/cli/parseArgs.mjs'
+import { loadAuthorConfig } from '../../lib/cli/loadConfig.mjs'
 import { defaultTask } from '../../lib/pipeline/runState.mjs'
 import { confirmInputs } from '../../lib/inputs/confirmInputs.mjs'
+
+const CONFIG = loadAuthorConfig()
+const parse = (argv) => parseArgs(argv, CONFIG)
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -38,7 +42,7 @@ describe('confirmInputs', () => {
   })
 
   it('does not stamp a bad qa-plan basename and still lists automation-user', async () => {
-    const parsed = parseArgs([
+    const parsed = parse([
       'BCED-5250',
       '--qa-plan', join(dir, 'foo.md'),
       '--automation-user', 'eligible',
@@ -57,7 +61,7 @@ describe('confirmInputs', () => {
 
   it('stamps a valid plan and requires ineligible-user when the detector is true', async () => {
     const qaPlan = copyPlan(dir, 'qa_plan_with_scenario-26.md')
-    const parsed = parseArgs([
+    const parsed = parse([
       'BCED-5250',
       '--qa-plan', qaPlan,
       '--automation-user', 'eligible',
@@ -75,7 +79,7 @@ describe('confirmInputs', () => {
 
   it('ignores --ineligible-user when the detector is false', async () => {
     const qaPlan = copyPlan(dir, 'qa_plan_without_scenario-26.md')
-    const parsed = parseArgs([
+    const parsed = parse([
       'BCED-5250',
       '--qa-plan', qaPlan,
       '--automation-user', 'eligible',
@@ -93,15 +97,15 @@ describe('confirmInputs', () => {
   })
 
   it('does not pass default env into first-wins when --env is omitted', async () => {
-    const task = { ...defaultTask('BCED-5250', parseArgs(['BCED-5250'])), env: 'pq2sm' }
-    const parsed = parseArgs(['BCED-5250', '--resume'])
+    const task = { ...defaultTask('BCED-5250', parse(['BCED-5250'])), env: 'pq2sm' }
+    const parsed = parse(['BCED-5250', '--resume'])
     const result = await confirmInputs({ task, parsed, mainRoot: dir, feature: 'BCED-5250' })
     expect(result.task.env).toBe('pq2sm')
   })
 
   it('throws UsageError when --env clashes with the persisted value', async () => {
-    const parsed = parseArgs(['BCED-5250', '--env', 'pq2sm'])
-    const task = defaultTask('BCED-5250', parseArgs(['BCED-5250']))
+    const parsed = parse(['BCED-5250', '--env', 'pq2sm'])
+    const task = defaultTask('BCED-5250', parse(['BCED-5250']))
     const error = await throwsUsage(() => confirmInputs({
       task, parsed, mainRoot: dir, feature: 'BCED-5250',
     }))
@@ -110,7 +114,7 @@ describe('confirmInputs', () => {
 
   it('throws UsageError when a different --qa-plan basename clashes after stamp', async () => {
     const qaPlan = copyPlan(dir, 'qa_plan_with_scenario-26.md')
-    const parsed = parseArgs([
+    const parsed = parse([
       'BCED-5250',
       '--qa-plan', join(dir, 'foo.md'),
       '--automation-user', 'eligible',

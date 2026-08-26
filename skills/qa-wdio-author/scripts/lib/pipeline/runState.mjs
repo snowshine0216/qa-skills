@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { nowIso, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { stampStartProvenance } from '../../../../../lib/run-trace/stampProvenance.mjs'
-import { STAGE_ORDER } from './stagePipeline.mjs'
+import { CONTRACT_SCHEMA_VERSION } from '../contract/schema.mjs'
+import { PROFILE_GENERIC_V2, stagesForProfile } from './stagePipeline.mjs'
 
 const defaultStage = (status = 'pending') => ({
   status,
@@ -10,10 +11,15 @@ const defaultStage = (status = 'pending') => ({
   completed_at: null,
 })
 
-export function defaultTask(feature, parsed = {}) {
+function copiedUsers(parsed) {
+  return (parsed.users || []).map((entry) => ({ role: entry.role, username: entry.username }))
+}
+
+export function defaultTask(feature, parsed = {}, { runId, profile } = {}) {
   const timestamp = nowIso()
+  const workflowProfile = profile || PROFILE_GENERIC_V2
   return {
-    run_id: feature,
+    run_id: runId || feature,
     feature,
     status: 'pending',
     overall_status: 'pending',
@@ -22,21 +28,28 @@ export function defaultTask(feature, parsed = {}) {
     qa_plan: null,
     automation_user: null,
     ineligible_user: null,
+    users: copiedUsers(parsed),
+    role_env: { ...(parsed.passwordEnv || {}) },
     bind_map: null,
     plan_digest: null,
     plan_approval: null,
     ci_job: null,
     pr_url: null,
     request_file: parsed.requestFile || null,
-    stages: Object.fromEntries(STAGE_ORDER.map((stage) => [stage, defaultStage()])),
+    stages: Object.fromEntries(
+      stagesForProfile(workflowProfile).map((stage) => [stage, defaultStage()]),
+    ),
     created_at: timestamp,
     updated_at: timestamp,
   }
 }
 
-export function defaultRun(feature) {
+export function defaultRun(feature, { runId, profile } = {}) {
   return {
-    run_id: feature,
+    run_id: runId || feature,
+    feature,
+    contract_schema_version: CONTRACT_SCHEMA_VERSION,
+    workflow: { profile: profile || PROFILE_GENERIC_V2 },
     run_key: randomUUID(),
     started_at: nowIso(),
     finalized_at: null,

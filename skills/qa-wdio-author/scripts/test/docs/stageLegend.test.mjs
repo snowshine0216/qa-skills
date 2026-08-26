@@ -3,11 +3,11 @@
 // TRACE_PIPELINE, not the notes table, decides which stages exist. Drift in
 // either direction is a hard failure rather than a silently missing dashboard row.
 import { describe, it, expect } from 'vitest'
-import { TRACE_PIPELINE } from '../../lib/pipeline/stagePipeline.mjs'
+import { GENERIC_V2_PIPELINE } from '../../lib/pipeline/stagePipeline.mjs'
 import { STAGE_LEGEND_NOTES } from '../../lib/docs/stageLegendNotes.mjs'
 import { buildStageLegendRows, renderStageLegendBlock, LEGEND_START, LEGEND_END } from '../../lib/docs/stageLegend.mjs'
 
-const STAGES = TRACE_PIPELINE.map((entry) => entry.stage)
+const STAGES = GENERIC_V2_PIPELINE.map((entry) => entry.stage)
 
 describe('buildStageLegendRows', () => {
   it('returns one row per TRACE_PIPELINE stage, in pipeline order', () => {

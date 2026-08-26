@@ -1,5 +1,6 @@
 import { basename } from 'node:path'
 import { resolveRunDir, RunResolutionError } from '../../../../../lib/run-trace/resolveRunDir.mjs'
+import { loadAuthorConfig } from '../cli/loadConfig.mjs'
 import { UsageError, parseArgs } from '../cli/parseArgs.mjs'
 import { assertApprovePlanAllowed } from '../cli/approvePlanGuard.mjs'
 import { captureOperatorRequest } from './operatorRequestCapture.mjs'
@@ -12,11 +13,14 @@ import { PrError } from '../pr/prError.mjs'
 import { driveAfterPr } from './driveAfterPr.mjs'
 import { driveAuthor, driveBind, driveInputs, drivePlan } from './driveStages.mjs'
 import { beginStage, finishStage } from './stageLifecycle.mjs'
+import { PROFILE_GENERIC_V2 } from './stagePipeline.mjs'
 import { defaultRun, defaultTask, loadState, saveState, stampRunStart } from './runState.mjs'
+import { linkSuccessorRun, prepareSupersede, successorProvenance } from './supersedeRun.mjs'
 
 const SKILL = 'qa-wdio-author'
 const HALT_EXIT = 5
 const RESOLUTION_EXIT = 3
+const identityFor = (runId) => ({ runId, profile: PROFILE_GENERIC_V2 })
 
 const fail = (exitCode, stderr) => ({
   exitCode, stdout: '', stderr, haltText: '', runDir: '', runId: '',
@@ -31,8 +35,8 @@ const usageOrThrow = (error) => {
   throw error
 }
 
-function parseCli(argv) {
-  try { return { parsed: parseArgs(argv) } }
+function parseCli(argv, config) {
+  try { return { parsed: parseArgs(argv, config) } }
   catch (error) { return { fail: usageOrThrow(error) } }
 }
 
@@ -63,14 +67,24 @@ function guardApprove(parsed, task) {
   }
 }
 
-async function mintState(resolved, parsed, argv) {
-  const task = defaultTask(parsed.feature, parsed)
-  const run = stampRunStart(defaultRun(parsed.feature), {
+async function mintState(resolved, parsed, argv, superseded) {
+  const runId = resolved.runId || basename(resolved.runDir)
+  const identity = identityFor(runId)
+  const task = defaultTask(parsed.feature, parsed, identity)
+  const minted = stampRunStart(defaultRun(parsed.feature, identity), {
     mainRoot: resolved.mainRoot,
     argv,
   })
-  const captured = await captureOperatorRequest(run, parsed.requestFile)
+  const withProv = superseded
+    ? { ...minted, provenance: successorProvenance({
+      supersededRunId: superseded.id,
+      timestamp: superseded.timestamp,
+      reason: superseded.reason,
+    }) }
+    : minted
+  const captured = await captureOperatorRequest(withProv, parsed.requestFile)
   await saveState(resolved.runDir, { task, run: captured })
+  if (superseded) await linkSuccessorRun({ runDir: superseded.runDir, successorRunId: runId })
   return { task, run: captured }
 }
 
@@ -83,19 +97,23 @@ async function runInit(runDir, runId, task) {
   return finished.task
 }
 
-async function loadOrMint(resolved, parsed, argv) {
-  if (resolved.action === 'mint') return mintState(resolved, parsed, argv)
+async function loadOrMint(resolved, parsed, argv, superseded) {
+  if (resolved.action === 'mint') return mintState(resolved, parsed, argv, superseded)
+  const runId = resolved.runId || basename(resolved.runDir)
   const loaded = await loadState(resolved.runDir)
   return {
-    task: loaded.task || defaultTask(parsed.feature, parsed),
-    run: loaded.run || stampRunStart(defaultRun(parsed.feature), { mainRoot: resolved.mainRoot, argv }),
+    task: loaded.task || defaultTask(parsed.feature, parsed, identityFor(runId)),
+    run: loaded.run || stampRunStart(
+      defaultRun(parsed.feature, identityFor(runId)),
+      { mainRoot: resolved.mainRoot, argv },
+    ),
   }
 }
 
-async function driveResolved(resolved, parsed, argv, env) {
+async function driveResolved(resolved, parsed, argv, env, superseded) {
   const runId = resolved.runId || basename(resolved.runDir)
   const { runDir, mainRoot } = resolved
-  const loaded = await loadOrMint(resolved, parsed, argv)
+  const loaded = await loadOrMint(resolved, parsed, argv, superseded)
   const blocked = resolved.action === 'mint' ? null : guardApprove(parsed, loaded.task)
   if (blocked) return blocked
   const started = await runInit(runDir, runId, loaded.task)
@@ -158,14 +176,20 @@ async function afterAuthor({ author, runDir, runId, parsed, save, env, run, main
 }
 
 export async function runSkill({ argv = [], env = process.env } = {}) {
-  const parsedResult = parseCli(argv)
+  let config
+  try { config = loadAuthorConfig() }
+  catch (error) { return fail(1, error.message) }
+  const parsedResult = parseCli(argv, config)
   if (parsedResult.fail) return parsedResult.fail
   const { parsed } = parsedResult
   if (parsed.approvePlan && !parsed.resume) {
     const blocked = guardApprove(parsed, { stages: { plan: { status: 'pending' } } })
     if (blocked) return blocked
   }
+  let superseded = null
+  try { superseded = await prepareSupersede(parsed, env, SKILL) }
+  catch (error) { return usageOrThrow(error) }
   const resolvedResult = resolveDir(parsed, env)
   if (resolvedResult.fail) return resolvedResult.fail
-  return driveResolved(resolvedResult.resolved, parsed, argv, env)
+  return driveResolved(resolvedResult.resolved, parsed, argv, env, superseded)
 }

@@ -8,7 +8,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { TRACE_PIPELINE } from '../../lib/pipeline/stagePipeline.mjs'
+import { GENERIC_V2_PIPELINE } from '../../lib/pipeline/stagePipeline.mjs'
 import { STAGE_LEGEND_NOTES } from '../../lib/docs/stageLegendNotes.mjs'
 import { renderStageLegendBlock } from '../../lib/docs/stageLegend.mjs'
 
@@ -16,7 +16,7 @@ const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '
 const LEGEND_DOC = resolve(skillRoot, 'references', 'stage-legend.md')
 const readLegendDoc = () => readFileSync(LEGEND_DOC, 'utf8')
 
-const HALT_STAGES = new Set(['inputs', 'bind', 'plan', 'ci_job'])
+const HALT_STAGES = new Set(['inputs', 'analyze', 'plan', 'bind', 'ci_job'])
 
 describe('references/stage-legend.md', () => {
   it('contains the generator output verbatim, so the doc cannot drift by hand-edit', () => {
@@ -28,21 +28,21 @@ describe('references/stage-legend.md', () => {
       .split('\n')
       .filter((line) => line.startsWith('| `'))
       .map((line) => line.split('|')[1].trim().replaceAll('`', ''))
-    expect(documented).toEqual(TRACE_PIPELINE.map((entry) => entry.stage))
+    expect(documented).toEqual(GENERIC_V2_PIPELINE.map((entry) => entry.stage))
   })
 })
 
 describe('STAGE_LEGEND_NOTES', () => {
-  it('labels A1–A10 in pipeline order and never repeats a stage id', () => {
-    TRACE_PIPELINE.forEach((entry, index) => {
+  it('labels A1–A11 in pipeline order and never repeats a stage id', () => {
+    GENERIC_V2_PIPELINE.forEach((entry, index) => {
       const { label } = STAGE_LEGEND_NOTES[entry.stage]
       expect(label).toBe(`A${index + 1}`)
       expect(label).not.toBe(entry.stage)
     })
   })
 
-  it('names halt sites only on inputs, bind, plan, and ci_job', () => {
-    for (const entry of TRACE_PIPELINE) {
+  it('names halt sites only on inputs, analyze, plan, bind, and ci_job', () => {
+    for (const entry of GENERIC_V2_PIPELINE) {
       const { note } = STAGE_LEGEND_NOTES[entry.stage]
       const mentionsHalt = /halts?\b/i.test(note)
       expect(mentionsHalt, `${entry.stage} halt mention`).toBe(HALT_STAGES.has(entry.stage))
