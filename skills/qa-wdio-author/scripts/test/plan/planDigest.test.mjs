@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
+import { ENV_URLS } from '../../lib/cli/envMap.mjs'
+import { contractDigest } from '../../lib/contract/paths.mjs'
 import { planDigest } from '../../lib/plan/planDigest.mjs'
+import { renderAutomationPlan } from '../../lib/plan/renderAutomationPlan.mjs'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
 
 describe('planDigest', () => {
   it('hashes NIST FIPS 180-2 "abc" as lowercase sha256', () => {
@@ -21,5 +25,19 @@ describe('planDigest', () => {
     expect(planDigest('hello\n')).toBe(
       'sha256:5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03',
     )
+  })
+
+  it('differs from the canonical contract digest of a rendered plan', () => {
+    const contract = loadContractFixture('tc-shape')
+    const markdown = renderAutomationPlan({
+      contract,
+      parsed: { feature: 'BCIN-9122' },
+      task: {
+        env: 'pq2sm',
+        env_url: ENV_URLS.pq2sm,
+        automation_user: 'tqmsuser',
+      },
+    })
+    expect(contractDigest(contract)).not.toBe(planDigest(markdown))
   })
 })

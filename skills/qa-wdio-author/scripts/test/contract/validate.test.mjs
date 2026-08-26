@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { validateContractEnvelope } from '../../lib/contract/validate.mjs'
+import {
+  validateContractEnvelope,
+  validateContract,
+} from '../../lib/contract/validate.mjs'
+import { cloneJson, loadContractFixture } from './loadFixture.mjs'
 
 describe('validateContractEnvelope', () => {
   it('accepts a minimal envelope with the pinned version', () => {
@@ -16,5 +20,113 @@ describe('validateContractEnvelope', () => {
       version: 'wdio-author-contract/v1',
       extra: true,
     })).toThrow(/unknown/)
+  })
+})
+
+describe('validateContract success', () => {
+  it('accepts the tc-shape fixture without mutating input', () => {
+    const input = loadContractFixture('tc-shape')
+    const result = validateContract(input, { feature: 'BCIN-9122' })
+    expect(result.ok).toBe(true)
+    expect(result.value.selected_cases[0].id).toBe('TC81200_1')
+    expect(result.value.binding_requirements).toEqual([])
+    expect(Object.isFrozen(result.value)).toBe(true)
+    input.mode = 'create'
+    expect(result.value.mode).toBe('refactor')
+  })
+
+  it('accepts the path-shape fixture for the same suite', () => {
+    const result = validateContract(loadContractFixture('path-shape'), { feature: 'BCIN-9122' })
+    expect(result.ok).toBe(true)
+    expect(result.value.spec_paths[0]).toBe(
+      'tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js',
+    )
+    expect(result.value.binding_requirements).toEqual([])
+  })
+
+  it('accepts the prose-shape fixture with declared binding keys', () => {
+    const result = validateContract(loadContractFixture('prose-shape'), { feature: 'FEAT-SYN' })
+    expect(result.ok).toBe(true)
+    expect(result.value.mode).toBe('create')
+    expect(result.value.suite_slug).toBe('folder-filter')
+    expect(result.value.binding_requirements).toEqual([
+      { key: 'targetFolder', kind: 'object_id_name' },
+      { key: 'folderPath', kind: 'string_array' },
+    ])
+  })
+})
+
+describe('validateContract failures', () => {
+  it('does not throw on an invalid contract', () => {
+    expect(() => validateContract(null)).not.toThrow()
+    expect(validateContract(null)).toEqual({ ok: false, errors: ['contract must be an object'] })
+  })
+
+  it('rejects extra top-level keys', () => {
+    expect(validateContract(loadContractFixture('extra-key'))).toEqual({
+      ok: false,
+      errors: ['unknown contract keys: notes'],
+    })
+  })
+
+  it('rejects a missing primary role', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.user_roles = [{ role: 'reviewer', username: 'bob' }]
+    expect(validateContract(input)).toEqual({
+      ok: false,
+      errors: ['user_roles must include a primary role'],
+    })
+  })
+
+  it('rejects empty selected_cases', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.selected_cases = []
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain('selected_cases must be a non-empty array')
+  })
+
+  it('rejects a selected spec_path that is not in spec_paths', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.selected_cases = [{
+      id: 'TC81200_1',
+      spec_path: 'tests/wdio/specs/regression/other/Other.spec.js',
+    }]
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain('selected_cases[0].spec_path is not listed in spec_paths')
+  })
+
+  it('rejects a path outside tests/wdio that is not a declared change', () => {
+    const result = validateContract(loadContractFixture('invalid-path'))
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain('spec_paths[1] must stay under tests/wdio/')
+  })
+
+  it('rejects the wrong head when feature is provided', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.head = 'codex/wrong'
+    input.ci = { ...input.ci, head: 'codex/wrong' }
+    const result = validateContract(input, { feature: 'BCIN-9122' })
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain('head must equal codex/bcin-9122-report-sql-view')
+  })
+
+  it('rejects credential-looking extra keys except user_roles username', () => {
+    const withPassword = cloneJson(loadContractFixture('tc-shape'))
+    withPassword.password = 'secret'
+    expect(validateContract(withPassword).errors).toContain('password is forbidden')
+
+    const withToken = cloneJson(loadContractFixture('tc-shape'))
+    withToken.ci = { ...withToken.ci, token: 'abc' }
+    expect(validateContract(withToken).errors).toContain('ci.token is forbidden')
+
+    const withUsername = cloneJson(loadContractFixture('tc-shape'))
+    withUsername.selected_cases = [
+      { ...withUsername.selected_cases[0], username: 'x' },
+    ]
+    expect(validateContract(withUsername).errors).toContain(
+      'selected_cases[0].username is forbidden',
+    )
   })
 })

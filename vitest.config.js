@@ -19,6 +19,8 @@ export default defineConfig({
       '**/*.browser.test.mjs',
       // WDIO spec/PO fixtures for TEST_SPAWN_OUTPUT_MODE=materialize; not vitest tests.
       'skills/qa-wdio-author/scripts/test/author/fixtures/materialize/**',
+      // SNAPSHOT checkout stubs for analyze (WDIO *.spec.js, not vitest).
+      'skills/qa-wdio-author/scripts/test/analyze/fixtures/**',
     ],
     // Points every suite's parity map at a temp shard dir unless it sets one
     // itself — the committed shards are never a test's write target. Also

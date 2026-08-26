@@ -14,8 +14,14 @@ export function bindMapDest(runDir) {
   return join(runDir, BIND_MAP_FILENAME)
 }
 
-/** Missing vs validate vs already-persisted. Clash before path-check; does not write. */
-export async function confirmBind({ task, bindMap, runDir } = {}) {
+function declaredRequirements(requirements) {
+  return Array.isArray(requirements) ? requirements : []
+}
+
+/** Missing vs validate vs already-persisted vs not-applicable. Clash before path-check; does not write. */
+export async function confirmBind({ task, bindMap, runDir, requirements } = {}) {
+  const declared = declaredRequirements(requirements)
+  if (declared.length === 0) return { status: 'not_applicable' }
   const cli = present(bindMap)
   const persisted = present(task?.bind_map)
   if (persisted && cli && cli !== persisted) applyFirstWins(task, { bind_map: cli })
@@ -30,7 +36,7 @@ export async function confirmBind({ task, bindMap, runDir } = {}) {
   } catch {
     return { status: 'invalid', errors: [BIND_MAP_UNREADABLE], sourcePath: cli }
   }
-  const result = validateBindMap(text)
+  const result = validateBindMap(text, declared)
   if (!result.ok) return { status: 'invalid', errors: result.errors, sourcePath: cli }
   return { status: 'valid', sourcePath: cli, sourceText: text, value: result.value }
 }

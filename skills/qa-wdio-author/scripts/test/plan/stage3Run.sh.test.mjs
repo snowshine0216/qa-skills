@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnResilient, describeSpawn } from '../../../../../test-support/spawnResilient.mjs'
 import {
-  copyFileSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -11,25 +10,26 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { planDigest } from '../../lib/plan/planDigest.mjs'
+import { contractDigest, contractPath, automationPlanPath } from '../../lib/contract/paths.mjs'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
+import { writeDraft } from '../analyze/writeDraft.mjs'
 import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import {
+  pipelineEnv,
+  spawnManifestPath,
+  sqlViewArgv,
+} from '../pipeline/throughAnalyze.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '../../../../..')
 const RUN_SH = join(REPO_ROOT, 'skills/qa-wdio-author/scripts/run.sh')
-const PLAN_WITH = join(SCRIPT_DIR, '..', 'inputs', 'fixtures', 'qa_plan_with_scenario-26.md')
-const BIND_FIXTURE = join(SCRIPT_DIR, '..', 'bind', 'fixtures', 'valid-bind-map.json')
 const SPAWN_TIMEOUT = 90000
-const TEST_TIMEOUT = SPAWN_TIMEOUT * 2 * 2 + 5000
+const TEST_TIMEOUT = SPAWN_TIMEOUT * 2 * 3 + 5000
+const TC_DRAFT = loadContractFixture('tc-shape')
+const TC_DIGEST = contractDigest(TC_DRAFT)
 
 function sandboxEnv(root, origin) {
-  return {
-    ...process.env,
-    QA_SKILLS_MAIN_ROOT: root,
-    WEB_DOSSIER_ROOT: origin.originRoot,
-    QA_WDIO_WORKTREE: origin.worktreePath,
-    TEST_SPAWN_OUTPUT_MODE: '',
-  }
+  return pipelineEnv({ mainRoot: root, origin })
 }
 
 function combined(result) {
@@ -53,12 +53,12 @@ function spawnRun(args, mainRoot, origin) {
   })
 }
 
-describe('run.sh Stage 3 A2', () => {
+describe('run.sh Stage 2 plan A2', () => {
   let mainRoot
   let origin
 
   beforeEach(() => {
-    mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s3-runsh-'))
+    mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s2-runsh-'))
     origin = createGitOrigin()
   })
 
@@ -67,39 +67,39 @@ describe('run.sh Stage 3 A2', () => {
     rmSync(origin.sandbox, { recursive: true, force: true })
   })
 
-  it('through bind then --resume --approve-plan completes plan and spawns author', { timeout: TEST_TIMEOUT }, () => {
-    const qaPlan = join(mainRoot, 'qa_plan_final.md')
-    copyFileSync(PLAN_WITH, qaPlan)
-    const first = spawnRun([
-      'BCED-5250',
-      '--qa-plan', qaPlan,
-      '--automation-user', 'eligible',
-      '--ineligible-user', 'hidden',
-      '--bind-map', BIND_FIXTURE,
-    ], mainRoot, origin)
-    expect(first.status, describeSpawn(first)).toBe(5)
-    expect(combined(first)).toContain('HALT_REASON: plan-unconfirmed')
-    expect(combined(first)).toMatch(/PLAN_DIGEST: sha256:[a-f0-9]{64}/)
+  it('analyze spawn, seeded draft, plan halt, then --approve-plan spawns author', { timeout: TEST_TIMEOUT }, async () => {
+    const first = spawnRun(sqlViewArgv(mainRoot), mainRoot, origin)
+    expect(first.status, describeSpawn(first)).toBe(0)
+    expect(first.stdout).toContain('SPAWN_MANIFEST:')
+    expect(spawnManifestPath(first.stdout)).toMatch(/spawn_manifest_analyze\.json$/)
 
-    const runDir = soleRunDir(mainRoot, 'BCED-5250')
-    const planBytes = readFileSync(join(runDir, 'automation_plan.md'), 'utf8')
-    const digest = planDigest(planBytes)
-    expect(combined(first)).toContain(`PLAN_DIGEST: ${digest}`)
+    const runDir = soleRunDir(mainRoot, 'BCIN-9122')
+    await writeDraft(runDir, TC_DRAFT)
 
-    const second = spawnRun([
-      'BCED-5250',
+    const resumed = spawnRun(['BCIN-9122', '--resume'], mainRoot, origin)
+    expect(resumed.status, describeSpawn(resumed)).toBe(5)
+    expect(combined(resumed)).toContain('HALT_REASON: plan-unconfirmed')
+    expect(combined(resumed)).toContain(`PLAN_DIGEST: ${TC_DIGEST}`)
+    expect(existsSync(automationPlanPath(runDir))).toBe(true)
+    expect(contractDigest(JSON.parse(readFileSync(contractPath(runDir), 'utf8')))).toBe(TC_DIGEST)
+
+    const approved = spawnRun([
+      'BCIN-9122',
       '--resume',
       '--approve-plan',
     ], mainRoot, origin)
-    expect(second.status, describeSpawn(second)).toBe(0)
-    expect(second.stdout).toContain('SPAWN_MANIFEST:')
-    expect(combined(second)).not.toContain('HALT_REASON: plan-unconfirmed')
+    expect(approved.status, describeSpawn(approved)).toBe(0)
+    expect(approved.stdout).toContain('SPAWN_MANIFEST:')
+    expect(spawnManifestPath(approved.stdout)).toMatch(/spawn_manifest_author\.json$/)
+    expect(combined(approved)).not.toContain('HALT_REASON: plan-unconfirmed')
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.plan_approval.approved).toBe(true)
-    expect(task.plan_approval.digest).toBe(digest)
-    expect(task.plan_digest).toBe(digest)
+    expect(task.plan_approval.digest).toBe(TC_DIGEST)
+    expect(task.plan_digest).toBe(TC_DIGEST)
     expect(task.stages.plan.status).toBe('completed')
+    expect(task.stages.bind.status).toBe('completed')
     expect(task.stages.author.status).toBe('in_progress')
-    expect(existsSync(join(runDir, 'automation_plan.md'))).toBe(true)
+    expect(existsSync(join(runDir, 'bind_map.json'))).toBe(false)
+    expect(existsSync(automationPlanPath(runDir))).toBe(true)
   })
 })

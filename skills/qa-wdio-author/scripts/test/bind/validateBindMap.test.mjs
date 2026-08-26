@@ -2,41 +2,32 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  BIND_MAP_KEYS,
-  BIND_MAP_SKELETON,
-  validateBindMap,
-} from '../../lib/bind/validateBindMap.mjs'
+import { bindMapKeys, bindMapSkeleton } from '../../lib/bind/bindSkeleton.mjs'
+import { validateBindMap } from '../../lib/bind/validateBindMap.mjs'
+import { deriveBindRequirements } from '../../lib/bind/bindRequirements.mjs'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
 
-const FIXTURE_PATH = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'valid-bind-map.json')
+const FIXTURE_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'fixtures',
+  'declared-bind-map.json',
+)
 const FIXTURE_TEXT = readFileSync(FIXTURE_PATH, 'utf8')
 
-const HEX = Object.freeze({
-  project: '0123456789ABCDEF0123456789ABCDEF',
-  homeDashboard: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-  homeReport: 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
-  folderDocument: 'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
-  folderReport: 'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
-})
+const TARGET_ID = '0123456789ABCDEF0123456789ABCDEF'
 
-const ROLE_KEYS = [
-  'project',
-  'homeDashboard',
-  'homeReport',
-  'folderDocument',
-  'folderReport',
-]
+function proseRequirements() {
+  return deriveBindRequirements(loadContractFixture('prose-shape')).requirements
+}
 
-const validMap = () => ({
-  project: { id: HEX.project, name: 'Automation Project' },
-  homeDashboard: { id: HEX.homeDashboard, name: 'Home Dashboard' },
-  homeReport: { id: HEX.homeReport, name: 'Home Report' },
-  folderDocument: { id: HEX.folderDocument, name: 'Folder Document' },
-  folderReport: { id: HEX.folderReport, name: 'Folder Report' },
-  folderPath: ['Shared Reports'],
-})
+function validMap() {
+  return {
+    targetFolder: { id: TARGET_ID, name: 'Target Folder' },
+    folderPath: ['Shared Reports'],
+  }
+}
 
-const failText = (result) => {
+function failText(result) {
   expect(result.ok).toBe(false)
   expect(result.errors).toEqual(expect.arrayContaining([expect.any(String)]))
   expect(result.errors.length).toBeGreaterThan(0)
@@ -44,153 +35,138 @@ const failText = (result) => {
   return result.errors.join('\n')
 }
 
-describe('BIND_MAP_KEYS and BIND_MAP_SKELETON', () => {
-  it('lists the six required keys in canonical order', () => {
-    expect([...BIND_MAP_KEYS]).toEqual([
-      'project',
-      'homeDashboard',
-      'homeReport',
-      'folderDocument',
-      'folderReport',
-      'folderPath',
-    ])
-  })
-
-  it('exports an empty-string skeleton for halt_bind.md', () => {
-    expect(Object.keys(BIND_MAP_SKELETON)).toEqual([...BIND_MAP_KEYS])
-    for (const role of ROLE_KEYS) {
-      expect(BIND_MAP_SKELETON[role]).toEqual({ id: '', name: '' })
-    }
-    expect(Array.isArray(BIND_MAP_SKELETON.folderPath)).toBe(true)
+describe('bind skeleton for declared keys', () => {
+  it('lists only prose-shape keys in declaration order', () => {
+    const requirements = proseRequirements()
+    expect(bindMapKeys(requirements)).toEqual(['targetFolder', 'folderPath'])
+    expect(Object.keys(bindMapSkeleton(requirements))).toEqual(['targetFolder', 'folderPath'])
+    expect(bindMapSkeleton(requirements).targetFolder).toEqual({ id: '', name: '' })
+    expect(bindMapSkeleton(requirements).folderPath).toEqual([''])
   })
 })
 
 describe('validateBindMap success', () => {
-  it('accepts the valid-bind-map.json fixture as an object', () => {
-    const result = validateBindMap(JSON.parse(FIXTURE_TEXT))
+  it('accepts the declared-bind-map.json fixture as an object', () => {
+    const result = validateBindMap(JSON.parse(FIXTURE_TEXT), proseRequirements())
     expect(result).toEqual({ ok: true, value: validMap() })
   })
 
-  it('accepts the valid-bind-map.json fixture as a JSON string', () => {
-    const result = validateBindMap(FIXTURE_TEXT)
+  it('accepts the declared-bind-map.json fixture as a JSON string', () => {
+    const result = validateBindMap(FIXTURE_TEXT, proseRequirements())
     expect(result).toEqual({ ok: true, value: validMap() })
   })
 
-  it('stores role ids uppercase and preserves key order', () => {
+  it('stores object_id_name ids uppercase and preserves declared key order', () => {
     const input = validMap()
-    for (const role of ROLE_KEYS) {
-      input[role].id = input[role].id.toLowerCase()
-    }
-    const result = validateBindMap(input)
+    input.targetFolder.id = input.targetFolder.id.toLowerCase()
+    const result = validateBindMap(input, proseRequirements())
     expect(result.ok).toBe(true)
-    expect(Object.keys(result.value)).toEqual([...BIND_MAP_KEYS])
-    for (const role of ROLE_KEYS) {
-      expect(result.value[role].id).toBe(HEX[role])
-    }
+    expect(Object.keys(result.value)).toEqual(['targetFolder', 'folderPath'])
+    expect(result.value.targetFolder.id).toBe(TARGET_ID)
   })
 
-  it('trims role names and folderPath segments', () => {
+  it('trims object names and string_array segments', () => {
     const input = validMap()
-    input.project.name = '  Automation Project  '
+    input.targetFolder.name = '  Target Folder  '
     input.folderPath = ['  Shared Reports  ']
-    const result = validateBindMap(input)
+    const result = validateBindMap(input, proseRequirements())
     expect(result.ok).toBe(true)
-    expect(result.value.project.name).toBe('Automation Project')
+    expect(result.value.targetFolder.name).toBe('Target Folder')
     expect(result.value.folderPath).toEqual(['Shared Reports'])
-  })
-
-  it('allows the same id and name to fill two roles', () => {
-    const input = validMap()
-    input.folderDocument = { ...input.homeDashboard }
-    const result = validateBindMap(input)
-    expect(result.ok).toBe(true)
-    expect(result.value.folderDocument).toEqual(result.value.homeDashboard)
   })
 
   it('does not mutate the input object', () => {
     const input = validMap()
-    input.project.id = input.project.id.toLowerCase()
+    input.targetFolder.id = input.targetFolder.id.toLowerCase()
     const before = JSON.stringify(input)
-    validateBindMap(input)
+    validateBindMap(input, proseRequirements())
     expect(JSON.stringify(input)).toBe(before)
+  })
+
+  it('accepts an empty object when requirements are empty', () => {
+    expect(validateBindMap({}, [])).toEqual({ ok: true, value: {} })
   })
 })
 
 describe('validateBindMap failures', () => {
-  it('rejects a map missing homeReport', () => {
+  it('rejects a map missing a declared object_id_name key', () => {
     const input = validMap()
-    delete input.homeReport
-    expect(failText(validateBindMap(input))).toMatch(/homeReport/)
+    delete input.targetFolder
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/targetFolder/)
   })
 
   it('rejects an extra top-level key extra', () => {
     const input = { ...validMap(), extra: 'nope' }
-    expect(failText(validateBindMap(input))).toMatch(/extra/)
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/extra/)
+  })
+
+  it('rejects extra keys when requirements are empty', () => {
+    expect(failText(validateBindMap({ extra: 'nope' }, []))).toMatch(/extra/)
   })
 
   it('names a forbidden password key and does not echo its value', () => {
     const input = { ...validMap(), password: 'secret' }
-    const text = failText(validateBindMap(input))
-    expect(text).toMatch(/password/)
+    const text = failText(validateBindMap(input, proseRequirements()))
+    expect(text).toMatch(/password is forbidden/)
     expect(text).not.toMatch(/secret/)
   })
 
   it('names a forbidden username key', () => {
     const input = { ...validMap(), username: 'eligible' }
-    expect(failText(validateBindMap(input))).toMatch(/username/)
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/username is forbidden/)
   })
 
   it('names a forbidden token key', () => {
     const input = { ...validMap(), token: 'abc' }
-    expect(failText(validateBindMap(input))).toMatch(/token/)
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/token is forbidden/)
   })
 
-  it('names a nested password key on a role and does not echo its value', () => {
+  it('names a nested password key and does not echo its value', () => {
     const input = validMap()
-    input.homeDashboard = { ...input.homeDashboard, password: 'secret' }
-    const text = failText(validateBindMap(input))
-    expect(text).toMatch(/password/)
+    input.targetFolder = { ...input.targetFolder, password: 'secret' }
+    const text = failText(validateBindMap(input, proseRequirements()))
+    expect(text).toMatch(/password is forbidden/)
     expect(text).not.toMatch(/secret/)
   })
 
   it('rejects an id that is not 32 hex', () => {
     const input = validMap()
-    input.homeReport.id = 'not-a-guid'
-    expect(failText(validateBindMap(input))).toMatch(/32/i)
+    input.targetFolder.id = 'not-a-guid'
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/32/i)
   })
 
-  it('rejects an empty folderPath array', () => {
+  it('rejects an empty string_array', () => {
     const input = validMap()
     input.folderPath = []
-    expect(failText(validateBindMap(input))).toMatch(/folderPath/)
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/folderPath/)
   })
 
-  it('rejects an empty role name', () => {
+  it('rejects an empty object name', () => {
     const input = validMap()
-    input.homeDashboard.name = '   '
-    expect(failText(validateBindMap(input))).toMatch(/name/)
+    input.targetFolder.name = '   '
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/name/)
   })
 
-  it('rejects type on a role', () => {
+  it('rejects type on an object_id_name value', () => {
     const input = validMap()
-    input.homeReport = { ...input.homeReport, type: 3 }
-    expect(failText(validateBindMap(input))).toMatch(/type/)
+    input.targetFolder = { ...input.targetFolder, type: 3 }
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/type/)
   })
 
   it('rejects an array root', () => {
-    expect(failText(validateBindMap([]))).toMatch(/object/i)
+    expect(failText(validateBindMap([], proseRequirements()))).toMatch(/object/i)
   })
 
   it('rejects a null root', () => {
-    expect(failText(validateBindMap(null))).toMatch(/object/i)
+    expect(failText(validateBindMap(null, proseRequirements()))).toMatch(/object/i)
   })
 
   it('rejects a number root', () => {
-    expect(failText(validateBindMap(1))).toMatch(/object/i)
+    expect(failText(validateBindMap(1, proseRequirements()))).toMatch(/object/i)
   })
 
   it('maps invalid JSON text to a bind-map is not valid JSON error', () => {
-    expect(validateBindMap('{')).toEqual({
+    expect(validateBindMap('{', proseRequirements())).toEqual({
       ok: false,
       errors: ['bind-map is not valid JSON'],
     })
@@ -198,24 +174,24 @@ describe('validateBindMap failures', () => {
 
   it('rejects a top-level env key', () => {
     const input = { ...validMap(), env: 'u6btx' }
-    expect(failText(validateBindMap(input))).toMatch(/env/)
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/env/)
   })
 
-  it('rejects an empty folderPath segment', () => {
+  it('rejects an empty string_array segment', () => {
     const input = validMap()
     input.folderPath = ['Shared Reports', '']
-    expect(failText(validateBindMap(input))).toMatch(/folderPath/)
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/folderPath/)
   })
 
-  it('rejects a non-array folderPath', () => {
+  it('rejects a non-array string_array value', () => {
     const input = validMap()
     input.folderPath = 'Shared Reports'
-    expect(failText(validateBindMap(input))).toMatch(/folderPath/)
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/folderPath/)
   })
 
-  it('rejects a non-string folderPath segment', () => {
+  it('rejects a non-string string_array segment', () => {
     const input = validMap()
     input.folderPath = [1]
-    expect(failText(validateBindMap(input))).toMatch(/folderPath/)
+    expect(failText(validateBindMap(input, proseRequirements()))).toMatch(/folderPath/)
   })
 })

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestConfig>
+  <spec>tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js</spec>
+  <case>TC81200_1</case>
+</TestConfig>

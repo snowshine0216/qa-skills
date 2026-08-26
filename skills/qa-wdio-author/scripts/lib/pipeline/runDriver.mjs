@@ -11,6 +11,7 @@ import { driveLocalRun } from '../local-run/driveLocalRun.mjs'
 import { drivePr } from '../pr/drivePr.mjs'
 import { PrError } from '../pr/prError.mjs'
 import { driveAfterPr } from './driveAfterPr.mjs'
+import { driveAnalyze } from '../analyze/driveAnalyze.mjs'
 import { driveAuthor, driveBind, driveInputs, drivePlan } from './driveStages.mjs'
 import { beginStage, finishStage } from './stageLifecycle.mjs'
 import { PROFILE_GENERIC_V2 } from './stagePipeline.mjs'
@@ -29,6 +30,14 @@ const fail = (exitCode, stderr) => ({
 const haltResult = ({ runDir, runId, haltText }) => ({
   exitCode: HALT_EXIT, stdout: '', stderr: haltText, haltText, runDir, runId,
 })
+
+const spawnResult = ({ runDir, runId, manifestPath }) => ({
+  exitCode: 0, stdout: `SPAWN_MANIFEST: ${manifestPath}`, stderr: '', haltText: '', runDir, runId,
+})
+
+function withRequestText(parsed, run) {
+  return { ...parsed, requestText: run?.operator_request?.text || parsed.requestText || '' }
+}
 
 const usageOrThrow = (error) => {
   if (error instanceof UsageError) return fail(error.code, error.message)
@@ -119,18 +128,10 @@ async function driveResolved(resolved, parsed, argv, env, superseded) {
   const started = await runInit(runDir, runId, loaded.task)
   await saveState(runDir, { task: started, run: loaded.run })
   const save = (task) => saveState(runDir, { task, run: loaded.run })
+  const parsedWithText = withRequestText(parsed, loaded.run)
   try {
-    const inputs = await driveInputs({ runDir, runId, mainRoot, parsed, task: started, save })
-    if (inputs.halt) return haltResult({ runDir, runId, haltText: inputs.halt })
-    const bind = await driveBind({ runDir, runId, parsed, task: inputs.task, save })
-    if (bind.halt) return haltResult({ runDir, runId, haltText: bind.halt })
-    const plan = await drivePlan({ runDir, runId, parsed, task: bind.task, save })
-    if (plan.halt) return haltResult({ runDir, runId, haltText: plan.halt })
-    const author = await driveAuthor({
-      runDir, runId, parsed, task: plan.task, save, env,
-    })
-    return afterAuthor({
-      author, runDir, runId, parsed, save, env, run: loaded.run, mainRoot,
+    return await driveFromInputs({
+      runDir, runId, mainRoot, parsed: parsedWithText, task: started, save, env, run: loaded.run,
     })
   } catch (error) {
     if (
@@ -145,33 +146,35 @@ async function driveResolved(resolved, parsed, argv, env, superseded) {
   }
 }
 
+async function driveFromInputs({ runDir, runId, mainRoot, parsed, task, save, env, run }) {
+  const inputs = await driveInputs({ runDir, runId, mainRoot, parsed, task, save })
+  if (inputs.halt) return haltResult({ runDir, runId, haltText: inputs.halt })
+  const analyze = await driveAnalyze({
+    runDir, runId, parsed, task: inputs.task, save,
+    checkoutRoot: env.WEB_DOSSIER_ROOT || env.QA_WDIO_WORKTREE || '',
+  })
+  if (analyze.spawn) return spawnResult({ runDir, runId, manifestPath: analyze.spawn.manifestPath })
+  if (analyze.halt) return haltResult({ runDir, runId, haltText: analyze.halt })
+  const plan = await drivePlan({ runDir, runId, parsed, task: analyze.task, save })
+  if (plan.halt) return haltResult({ runDir, runId, haltText: plan.halt })
+  const bind = await driveBind({ runDir, runId, parsed, task: plan.task, save })
+  if (bind.halt) return haltResult({ runDir, runId, haltText: bind.halt })
+  const author = await driveAuthor({ runDir, runId, parsed, task: bind.task, save, env })
+  return afterAuthor({ author, runDir, runId, parsed, save, env, run, mainRoot })
+}
+
 async function afterAuthor({ author, runDir, runId, parsed, save, env, run, mainRoot }) {
-  if (author.spawn) {
-    return {
-      exitCode: 0,
-      stdout: `SPAWN_MANIFEST: ${author.spawn.manifestPath}`,
-      stderr: '',
-      haltText: '',
-      runDir,
-      runId,
-    }
-  }
-  const localRun = await driveLocalRun({
-    runDir, runId, task: author.task, save, env,
-  })
+  if (author.spawn) return spawnResult({ runDir, runId, manifestPath: author.spawn.manifestPath })
+  const localRun = await driveLocalRun({ runDir, runId, task: author.task, save, env })
   if (localRun.fail) return fail(RESOLUTION_EXIT, localRun.fail.stderr)
-  const pr = await drivePr({
-    runDir, runId, task: localRun.task, save, env,
-  })
+  const pr = await drivePr({ runDir, runId, task: localRun.task, save, env })
   if (pr.fail) return fail(RESOLUTION_EXIT, pr.fail.stderr)
   const tail = await driveAfterPr({
     runDir, runId, parsed, task: pr.task, save, env, run, mainRoot,
   })
   if (tail.halt) return haltResult({ runDir, runId, haltText: tail.halt })
   if (tail.fail) return fail(RESOLUTION_EXIT, tail.fail.stderr)
-  const stderr = tail.durableSkipped
-    ? `DURABLE_RECORD_SKIPPED: ${tail.durableSkipped}`
-    : ''
+  const stderr = tail.durableSkipped ? `DURABLE_RECORD_SKIPPED: ${tail.durableSkipped}` : ''
   return { exitCode: 0, stdout: '', stderr, haltText: '', runDir, runId }
 }
 

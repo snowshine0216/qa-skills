@@ -1,42 +1,63 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
-  copyFileSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { ENV_URLS } from '../../lib/cli/envMap.mjs'
+import {
+  automationPlanPath,
+  contractDigest,
+  contractPath,
+} from '../../lib/contract/paths.mjs'
 import { confirmPlan } from '../../lib/plan/confirmPlan.mjs'
 import { planDigest } from '../../lib/plan/planDigest.mjs'
 import { renderAutomationPlan } from '../../lib/plan/renderAutomationPlan.mjs'
+import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
 
-const HERE = dirname(fileURLToPath(import.meta.url))
-const PLAN_FIXTURE = join(HERE, '..', 'inputs', 'fixtures', 'qa_plan_with_scenario-26.md')
-const BIND_FIXTURE = join(HERE, '..', 'bind', 'fixtures', 'valid-bind-map.json')
-const BIND_VALUE = JSON.parse(readFileSync(BIND_FIXTURE, 'utf8'))
+function reverseKeys(value) {
+  if (Array.isArray(value)) return value.map(reverseKeys)
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value).reverse().map((key) => [key, reverseKeys(value[key])]),
+    )
+  }
+  return value
+}
 
-function taskFor(runDir, overrides = {}) {
-  const qaPlan = join(runDir, 'qa_plan_final.md')
-  copyFileSync(PLAN_FIXTURE, qaPlan)
-  writeFileSync(join(runDir, 'bind_map.json'), readFileSync(BIND_FIXTURE))
+function seedContract(runDir, contract) {
+  mkdirSync(join(runDir, 'ledger'), { recursive: true })
+  writeFileSync(contractPath(runDir), JSON.stringify(contract))
+}
+
+function seedMarkdown(runDir, markdown) {
+  mkdirSync(join(runDir, 'work'), { recursive: true })
+  writeFileSync(automationPlanPath(runDir), markdown)
+}
+
+function taskFor(overrides = {}) {
   return {
-    env: 'u6btx',
-    env_url: ENV_URLS.u6btx,
-    qa_plan: qaPlan,
-    automation_user: 'eligible',
-    ineligible_user: 'hidden',
+    env: 'pq2sm',
+    env_url: ENV_URLS.pq2sm,
+    automation_user: 'tqmsuser',
     plan_digest: null,
     plan_approval: null,
     ...overrides,
   }
 }
 
+function parsedFor(overrides = {}) {
+  return { feature: 'BCIN-9122', approvePlan: false, ...overrides }
+}
+
 describe('confirmPlan', () => {
   let runDir
+  const contract = loadContractFixture('tc-shape')
+  const digest = contractDigest(contract)
 
   beforeEach(() => {
     runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-confirm-plan-'))
@@ -46,121 +67,142 @@ describe('confirmPlan', () => {
     rmSync(runDir, { recursive: true, force: true })
   })
 
-  it('writes automation_plan.md once and halts with that digest', async () => {
-    const task = taskFor(runDir)
-    const result = await confirmPlan({
-      runDir,
-      parsed: { feature: 'BCED-5250', approvePlan: false },
-      task,
-    })
-    const written = readFileSync(join(runDir, 'automation_plan.md'), 'utf8')
-    const expected = renderAutomationPlan({
-      feature: 'BCED-5250',
-      env: 'u6btx',
-      envUrl: ENV_URLS.u6btx,
-      automationUser: 'eligible',
-      ineligibleUser: 'hidden',
-      requireIneligibleUser: true,
-      bindMap: BIND_VALUE,
-    })
+  it('writes work/automation_plan.md from the seeded contract and halts with the contract digest', async () => {
+    seedContract(runDir, contract)
+    const task = taskFor()
+    const parsed = parsedFor()
+    const result = await confirmPlan({ runDir, parsed, task })
+    const written = readFileSync(automationPlanPath(runDir), 'utf8')
+    const expected = renderAutomationPlan({ contract, task, parsed })
     expect(written).toBe(expected)
     expect(result.status).toBe('halt')
-    expect(result.digest).toBe(planDigest(expected))
-    expect(result.task.plan_digest).toBe(result.digest)
+    expect(result.digest).toBe(digest)
+    expect(result.digest).not.toBe(planDigest(written))
+    expect(result.task.plan_digest).toBe(digest)
     expect(result.task.plan_approval).toBeNull()
     expect(task.plan_digest).toBeNull()
+    expect(written).toContain('TC81200_1')
+    expect(written).toContain('reportSqlView.config.xml')
   })
 
-  it('does not overwrite an existing automation_plan.md', async () => {
-    const task = taskFor(runDir)
-    const existing = '# flipped plan\n'
-    writeFileSync(join(runDir, 'automation_plan.md'), existing)
+  it('uses the same contract digest regardless of JSON key order', async () => {
+    seedContract(runDir, reverseKeys(contract))
     const result = await confirmPlan({
       runDir,
-      parsed: { feature: 'BCED-5250', approvePlan: false },
-      task,
+      parsed: parsedFor(),
+      task: taskFor(),
     })
-    expect(readFileSync(join(runDir, 'automation_plan.md'), 'utf8')).toBe(existing)
-    expect(result.digest).toBe(planDigest(existing))
     expect(result.status).toBe('halt')
+    expect(result.digest).toBe(digest)
   })
 
-  it('approves when --approve-plan matches the last offered digest', async () => {
-    const existing = '# frozen plan\n'
-    const digest = planDigest(existing)
-    const task = taskFor(runDir, { plan_digest: digest })
-    writeFileSync(join(runDir, 'automation_plan.md'), existing)
-    const result = await confirmPlan({
+  it('does not change the digest when markdown is flipped, and --approve-plan still attests the contract', async () => {
+    seedContract(runDir, contract)
+    const flipped = '# flipped projection\n'
+    seedMarkdown(runDir, flipped)
+    const halted = await confirmPlan({
       runDir,
-      parsed: { feature: 'BCED-5250', approvePlan: true },
-      task,
+      parsed: parsedFor(),
+      task: taskFor(),
     })
-    expect(result.status).toBe('approved')
-    expect(result.task.plan_approval).toEqual({
+    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe(flipped)
+    expect(halted.status).toBe('halt')
+    expect(halted.digest).toBe(digest)
+    expect(halted.planMarkdown).toBe(flipped)
+
+    const approved = await confirmPlan({
+      runDir,
+      parsed: parsedFor({ approvePlan: true }),
+      task: taskFor({ plan_digest: digest }),
+    })
+    expect(approved.status).toBe('approved')
+    expect(approved.digest).toBe(digest)
+    expect(approved.task.plan_approval).toEqual({
       approved: true,
       digest,
-      approved_at: result.task.plan_approval.approved_at,
+      approved_at: approved.task.plan_approval.approved_at,
     })
-    expect(result.task.plan_digest).toBe(digest)
-    expect(readFileSync(join(runDir, 'automation_plan.md'), 'utf8')).toBe(existing)
+    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe(flipped)
   })
 
-  it('returns frozen when an approval still matches the file bytes', async () => {
-    const existing = '# frozen plan\n'
-    const digest = planDigest(existing)
-    const task = taskFor(runDir, {
-      plan_digest: digest,
-      plan_approval: { approved: true, digest, approved_at: '2026-08-24T00:00:00.000Z' },
-    })
-    writeFileSync(join(runDir, 'automation_plan.md'), existing)
+  it('clears approval and re-halts when a contract field mutates', async () => {
+    const mutated = cloneJson(contract)
+    mutated.suite_slug = 'other-suite'
+    mutated.head = 'codex/bcin-9122-other-suite'
+    mutated.ci = { ...mutated.ci, head: mutated.head }
+    seedContract(runDir, mutated)
+    const originalDigest = digest
     const result = await confirmPlan({
       runDir,
-      parsed: { feature: 'BCED-5250', approvePlan: false },
-      task,
-    })
-    expect(result.status).toBe('frozen')
-    expect(result.task.plan_approval.approved).toBe(true)
-    expect(result.task.plan_approval.digest).toBe(digest)
-  })
-
-  it('clears a previous approval when bytes no longer match', async () => {
-    const original = '# original plan\n'
-    const originalDigest = planDigest(original)
-    const flipped = '$ original plan\n'
-    const task = taskFor(runDir, {
-      plan_digest: originalDigest,
-      plan_approval: {
-        approved: true,
-        digest: originalDigest,
-        approved_at: '2026-08-24T00:00:00.000Z',
-      },
-    })
-    writeFileSync(join(runDir, 'automation_plan.md'), flipped)
-    const result = await confirmPlan({
-      runDir,
-      parsed: { feature: 'BCED-5250', approvePlan: true },
-      task,
+      parsed: parsedFor({ approvePlan: true }),
+      task: taskFor({
+        plan_digest: originalDigest,
+        plan_approval: {
+          approved: true,
+          digest: originalDigest,
+          approved_at: '2026-08-26T00:00:00.000Z',
+        },
+      }),
     })
     expect(result.status).toBe('halt')
-    expect(result.digest).toBe(planDigest(flipped))
+    expect(result.digest).toBe(contractDigest(mutated))
+    expect(result.digest).not.toBe(originalDigest)
     expect(result.task.plan_digest).toBe(result.digest)
     expect(result.task.plan_approval).toBeNull()
   })
 
-  it('falls back to Boolean(ineligible_user) when the QA plan cannot be read', async () => {
-    writeFileSync(join(runDir, 'bind_map.json'), readFileSync(BIND_FIXTURE))
+  it('keeps frozen approval when contract bytes are unchanged even if markdown was flipped', async () => {
+    seedContract(runDir, contract)
+    seedMarkdown(runDir, '# flipped projection\n')
     const result = await confirmPlan({
       runDir,
-      parsed: { feature: 'BCED-5250' },
-      task: {
-        env: 'u6btx',
-        env_url: ENV_URLS.u6btx,
-        qa_plan: join(runDir, 'missing.md'),
-        automation_user: 'eligible',
-        ineligible_user: 'hidden',
-      },
+      parsed: parsedFor(),
+      task: taskFor({
+        plan_digest: digest,
+        plan_approval: {
+          approved: true,
+          digest,
+          approved_at: '2026-08-26T00:00:00.000Z',
+        },
+      }),
+    })
+    expect(result.status).toBe('frozen')
+    expect(result.digest).toBe(digest)
+    expect(result.task.plan_approval.approved).toBe(true)
+    expect(result.task.plan_approval.digest).toBe(digest)
+    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe('# flipped projection\n')
+  })
+
+  it('returns invalid when the contract JSON no longer validates', async () => {
+    const invalid = cloneJson(contract)
+    invalid.notes = 'operator scribble'
+    seedContract(runDir, invalid)
+    const result = await confirmPlan({
+      runDir,
+      parsed: parsedFor({ approvePlan: true }),
+      task: taskFor({ plan_digest: digest }),
+    })
+    expect(result.status).toBe('invalid')
+    expect(result.errors).toEqual(['unknown contract keys: notes'])
+    expect(result.task.plan_digest).toBe(digest)
+  })
+
+  it('throws when ledger/automation_contract.json is missing', async () => {
+    await expect(confirmPlan({
+      runDir,
+      parsed: parsedFor(),
+      task: taskFor(),
+    })).rejects.toThrow(/automation contract is required/)
+  })
+
+  it('does not read bind_map.json', async () => {
+    seedContract(runDir, contract)
+    const result = await confirmPlan({
+      runDir,
+      parsed: parsedFor(),
+      task: taskFor(),
     })
     expect(result.status).toBe('halt')
-    expect(result.planMarkdown).toContain('Automation ineligible user')
+    expect(() => readFileSync(join(runDir, 'bind_map.json'), 'utf8')).toThrow()
   })
 })

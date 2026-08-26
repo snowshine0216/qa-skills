@@ -1,15 +1,83 @@
-import { CONTRACT_SCHEMA_VERSION } from './schema.mjs'
+import { CONTRACT_SCHEMA_VERSION, CONTRACT_MODES } from './schema.mjs'
+import { cloneSorted, freezeDeep, isPlainObject } from './canonicalize.mjs'
+import { headBranch } from './paths.mjs'
+import { wdioPathError } from './validatePaths.mjs'
+import { userRoleErrors, bindingRequirementErrors } from './validateBindings.mjs'
+import {
+  specPathErrors,
+  selectedCaseErrors,
+  declaredChangeErrors,
+  localCommandErrors,
+  prErrors,
+  ciErrors,
+} from './validateIdentity.mjs'
+import { credentialErrors, topLevelKeyErrors } from './validateKeys.mjs'
 
-const ALLOWED_KEYS = Object.freeze(['version'])
+const ALLOWED_ENVELOPE_KEYS = Object.freeze(['version'])
+const SUITE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export function validateContractEnvelope(envelope) {
   if (envelope == null || typeof envelope !== 'object' || Array.isArray(envelope)) {
     throw new Error('contract envelope must be an object')
   }
-  const extra = Object.keys(envelope).filter((key) => !ALLOWED_KEYS.includes(key))
+  const extra = Object.keys(envelope).filter((key) => !ALLOWED_ENVELOPE_KEYS.includes(key))
   if (extra.length > 0) throw new Error(`unknown contract keys: ${extra.join(', ')}`)
   if (envelope.version !== CONTRACT_SCHEMA_VERSION) {
     throw new Error(`contract version must be ${CONTRACT_SCHEMA_VERSION}`)
   }
   return { version: envelope.version }
+}
+
+function nonEmptyStringError(value, field) {
+  if (typeof value === 'string' && value.trim() !== '') return null
+  return `${field} must be a non-empty string`
+}
+
+function scalarErrors(contract) {
+  const errors = []
+  if (contract.version !== CONTRACT_SCHEMA_VERSION) {
+    errors.push(`version must be ${CONTRACT_SCHEMA_VERSION}`)
+  }
+  for (const field of ['repository', 'base', 'head']) {
+    const error = nonEmptyStringError(contract[field], field)
+    if (error) errors.push(error)
+  }
+  if (!CONTRACT_MODES.includes(contract.mode)) errors.push('mode must be refactor or create')
+  if (typeof contract.suite_slug !== 'string' || !SUITE_SLUG.test(contract.suite_slug)) {
+    errors.push('suite_slug must be kebab-case')
+  }
+  const configError = wdioPathError(contract.config_path, 'config_path')
+  if (configError) errors.push(configError)
+  return errors
+}
+
+function headFeatureErrors(contract, feature) {
+  if (feature == null || String(feature).trim() === '') return []
+  const expected = headBranch({ feature, suiteSlug: contract.suite_slug })
+  if (expected == null || contract.head === expected) return []
+  return [`head must equal ${expected}`]
+}
+
+function contractErrors(contract, feature) {
+  return [
+    ...credentialErrors(contract),
+    ...topLevelKeyErrors(contract),
+    ...scalarErrors(contract),
+    ...specPathErrors(contract.spec_paths),
+    ...selectedCaseErrors(contract.selected_cases, contract.spec_paths),
+    ...declaredChangeErrors(contract.declared_changes),
+    ...userRoleErrors(contract.user_roles),
+    ...bindingRequirementErrors(contract.binding_requirements),
+    ...localCommandErrors(contract.local_command, contract.config_path, contract.selected_cases),
+    ...prErrors(contract.pr, contract.repository, contract.base),
+    ...ciErrors(contract.ci, contract.config_path, contract.base, contract.head),
+    ...headFeatureErrors(contract, feature),
+  ]
+}
+
+export function validateContract(contract, { feature } = {}) {
+  if (!isPlainObject(contract)) return { ok: false, errors: ['contract must be an object'] }
+  const errors = contractErrors(contract, feature)
+  if (errors.length > 0) return { ok: false, errors }
+  return { ok: true, value: freezeDeep(cloneSorted(contract)) }
 }

@@ -1,17 +1,25 @@
+import { readJson } from '../../../../../lib/json-io.mjs'
 import { applyFirstWins } from '../cli/firstWins.mjs'
 import { confirmBind } from '../bind/confirmBind.mjs'
 import { persistBindMap } from '../bind/persistBindMap.mjs'
+import { closeNotApplicableBind, NOT_APPLICABLE } from '../bind/closeNotApplicable.mjs'
+import { deriveBindRequirements, writeBindRequirements } from '../bind/bindRequirements.mjs'
 import { confirmInputs } from '../inputs/confirmInputs.mjs'
 import { formatInputsHalt } from '../halt/inputsHalt.mjs'
 import { bindHaltMarkdown, formatBindHalt } from '../halt/bindHalt.mjs'
 import { formatPlanHalt, planHaltMarkdown } from '../halt/planHalt.mjs'
 import { writeBindHalt, writeInputsHalt, writePlanHalt } from '../halt/writeHalt.mjs'
-import { confirmAuthor } from '../author/confirmAuthor.mjs'
+import { requiredWdioFilesPresent } from '../author/confirmAuthor.mjs'
+import { ensureWorktree } from '../author/ensureWorktree.mjs'
 import { writeAuthorManifest } from '../author/writeAuthorManifest.mjs'
 import { confirmPlan } from '../plan/confirmPlan.mjs'
+import { contractPath } from '../contract/paths.mjs'
 import {
   beginStage, completeStageIfNeeded, ensureStageOpen, finishStage, haltStage, pauseStage,
 } from './stageLifecycle.mjs'
+
+const BIND = 'bind'
+const PLAN = 'plan'
 
 export async function haltOpen({ runDir, runId, stage, task, haltText, write }) {
   const begun = await beginStage({ runDir, runId, stage, task })
@@ -52,50 +60,74 @@ export async function driveInputs({ runDir, runId, mainRoot, parsed, task, save 
   return { task: halted.task, halt: halted.haltText }
 }
 
-async function persistValidBind({ runDir, runId, task, confirmed, save }) {
+async function persistValidBind({ runDir, runId, task, confirmed, save, requirements }) {
   const stamped = applyFirstWins(task, { bind_map: confirmed.sourcePath })
   await save(stamped)
   await persistBindMap({
     runDir,
     sourcePath: confirmed.sourcePath,
     sourceText: confirmed.sourceText,
+    requirements,
   })
   const finished = await completeStageIfNeeded({
-    runDir, runId, stage: 'bind', task: stamped,
+    runDir, runId, stage: BIND, task: stamped,
   })
   await save(finished.task)
   return { task: finished.task }
 }
 
-export async function driveBind({ runDir, runId, parsed, task, save }) {
-  const confirmed = await confirmBind({ task, bindMap: parsed.bindMap, runDir })
-  if (confirmed.status === 'complete') {
-    const finished = await completeStageIfNeeded({ runDir, runId, stage: 'bind', task })
-    await save(finished.task)
-    return { task: finished.task }
-  }
-  if (confirmed.status === 'valid') {
-    return persistValidBind({ runDir, runId, task, confirmed, save })
-  }
+async function haltBindUnconfirmed({
+  runDir, runId, parsed, task, save, errors, requirements,
+}) {
   const haltText = formatBindHalt({
     feature: parsed.feature,
     runId,
     bindMap: parsed.bindMap,
-    errors: confirmed.errors,
+    errors,
   })
   const halted = await haltOpen({
-    runDir, runId, stage: 'bind', task, haltText,
-    write: () => writeBindHalt(runDir, bindHaltMarkdown(haltText)),
+    runDir, runId, stage: BIND, task, haltText,
+    write: () => writeBindHalt(runDir, bindHaltMarkdown(haltText, { requirements })),
   })
   await save(halted.task)
   return { task: halted.task, halt: halted.haltText }
 }
 
+export async function driveBind({ runDir, runId, parsed, task, save }) {
+  const contract = await readJson(contractPath(runDir), null)
+  if (contract == null) throw new Error('automation contract is required')
+  const { requirements } = deriveBindRequirements(contract)
+  await writeBindRequirements(runDir, requirements)
+  const confirmed = await confirmBind({
+    task, bindMap: parsed.bindMap, runDir, requirements,
+  })
+  if (confirmed.status === NOT_APPLICABLE) {
+    return closeNotApplicableBind({ runDir, runId, task, save })
+  }
+  if (confirmed.status === 'complete') {
+    const finished = await completeStageIfNeeded({ runDir, runId, stage: BIND, task })
+    await save(finished.task)
+    return { task: finished.task }
+  }
+  if (confirmed.status === 'valid') {
+    return persistValidBind({ runDir, runId, task, confirmed, save, requirements })
+  }
+  return haltBindUnconfirmed({
+    runDir, runId, parsed, task, save,
+    errors: confirmed.errors,
+    requirements,
+  })
+}
+
+function isPlanSuccess(status) {
+  return status === 'approved' || status === 'frozen'
+}
+
 export async function drivePlan({ runDir, runId, parsed, task, save }) {
   const confirmed = await confirmPlan({ runDir, parsed, task })
-  if (confirmed.status !== 'halt') {
+  if (isPlanSuccess(confirmed.status)) {
     const finished = await completeStageIfNeeded({
-      runDir, runId, stage: 'plan', task: confirmed.task,
+      runDir, runId, stage: PLAN, task: confirmed.task,
     })
     await save(finished.task)
     return { task: finished.task }
@@ -104,12 +136,13 @@ export async function drivePlan({ runDir, runId, parsed, task, save }) {
     feature: parsed.feature,
     runId,
     digest: confirmed.digest,
+    failures: confirmed.errors,
   })
   const halted = await haltOpen({
-    runDir, runId, stage: 'plan', task: confirmed.task, haltText,
+    runDir, runId, stage: PLAN, task: confirmed.task, haltText,
     write: () => writePlanHalt(runDir, planHaltMarkdown({
       structuredHalt: haltText,
-      planMarkdown: confirmed.planMarkdown,
+      planMarkdown: confirmed.planMarkdown || '',
     })),
   })
   await save(halted.task)
@@ -138,9 +171,9 @@ async function spawnAuthor({ runDir, runId, task, save, worktreePath }) {
 
 export async function driveAuthor({ runDir, runId, parsed, task, save, env }) {
   if (task.stages?.author?.status === 'completed') return { task }
-  const confirmed = await confirmAuthor({ runDir, task, env })
-  if (confirmed.requiredPresent) return closeAuthor({ runDir, runId, task, save })
-  return spawnAuthor({
-    runDir, runId, task, save, worktreePath: confirmed.worktreePath,
-  })
+  const { worktreePath } = ensureWorktree({ env })
+  if (await requiredWdioFilesPresent(worktreePath)) {
+    return closeAuthor({ runDir, runId, task, save })
+  }
+  return spawnAuthor({ runDir, runId, task, save, worktreePath })
 }

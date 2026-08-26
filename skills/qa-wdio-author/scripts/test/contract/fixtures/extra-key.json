@@ -1,0 +1,42 @@
+{
+  "version": "wdio-author-contract/v1",
+  "repository": "mstr-kiai/web-dossier",
+  "base": "m2021",
+  "head": "codex/bcin-9122-report-sql-view",
+  "mode": "refactor",
+  "suite_slug": "report-sql-view",
+  "config_path": "tests/wdio/specs/regression/config/reportEditor/reportSqlView.config.xml",
+  "selected_cases": [
+    {
+      "id": "TC81200_1",
+      "spec_path": "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js"
+    }
+  ],
+  "spec_paths": [
+    "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js"
+  ],
+  "declared_changes": [],
+  "user_roles": [
+    {
+      "role": "primary",
+      "username": "tqmsuser"
+    }
+  ],
+  "binding_requirements": [],
+  "local_command": {
+    "config_path": "tests/wdio/specs/regression/config/reportEditor/reportSqlView.config.xml",
+    "case_ids": ["TC81200_1"]
+  },
+  "pr": {
+    "repository": "mstr-kiai/web-dossier",
+    "base": "m2021",
+    "title": "BCIN-9122; keep report SQL View coverage"
+  },
+  "ci": {
+    "config_file": "reportSqlView.config.xml",
+    "script_path": "libraryTest/Jenkinsfile_web.groovy",
+    "base": "m2021",
+    "head": "codex/bcin-9122-report-sql-view"
+  },
+  "notes": "not part of the contract"
+}
