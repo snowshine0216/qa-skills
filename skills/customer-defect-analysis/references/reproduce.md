@@ -1,5 +1,5 @@
 **Purpose:** Reproduce on the ticket env, then on a healthy in-house project, without leaking passwords or misreading lab limits as product bugs.
-**Related:** [../SKILL.md](../SKILL.md), [../../strategy-test/SKILL.md](../../strategy-test/SKILL.md), [../../playwright-cli/SKILL.md](../../playwright-cli/SKILL.md)
+**Related:** [../SKILL.md](../SKILL.md), [./jira-comment.md](./jira-comment.md), [../../strategy-test/SKILL.md](../../strategy-test/SKILL.md), [../../playwright-cli/SKILL.md](../../playwright-cli/SKILL.md)
 
 Read strategy-test topics lazily. Do not copy their selectors wholesale.
 
@@ -57,6 +57,10 @@ Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are 
 Resolve in-house hosts from `QA_BI_*` / `QA_LIBRARY_*` or `skills/strategy-test/env.json`. Never hardcode a `tec-l-*` lab host. Did-not-repro is a valid result — screenshot the healthy state.
 
 Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (login, named-session, waits, BI Web / Library READMEs).
+
+## Paste-ready in-house steps
+
+`analysis/repro.md` in-house steps must be paste-ready for [jira-comment.md](./jira-comment.md) section 1: env URL, project, user slot, object name/id/folder, numbered steps.
 
 ## After a confirmed repro
 

@@ -68,11 +68,11 @@ Only after a confirmed repro. Follow [references/inspect.md](references/inspect.
 
 Skip this stage when the human confirmed did-not-repro.
 
-**Done when:** `analysis/root-cause.md` states class, owner from history, request delta, and code pointers (or an explicit gap).
+**Done when:** `analysis/root-cause.md` states class, owner from history, request delta, and code pointers (or an explicit gap). For `upgrade-regression` and `product regression` only, also include the introducing PR or an explicit gap (searches named, no invented URL).
 
 ### 3. Draft
 
-Write `analysis/jira-comment.md` as **markdown** (headings, bold, code): what we saw, where it dropped. Do not put `!file|thumbnail!` lines in the draft — live and dry-run `publish --file` appends thumbnails. Did-not-repro still drafts (“could not reproduce” + evidence).
+Follow [references/jira-comment.md](references/jira-comment.md). Write `analysis/jira-comment.md` as **markdown** (headings, bold, code). Regression drafts (`upgrade-regression`, `product regression`) start with How to reproduce in-house, Workaround, then Which PR introduced it, and why. Env-only omits the PR heading. Did-not-repro leads with **What we tried in-house**. Do not put `!file|thumbnail!` lines in the draft — live and dry-run `publish --file` appends thumbnails.
 
 Dry-run:
 
@@ -82,7 +82,7 @@ bash skills/customer-defect-analysis/scripts/run.sh publish \
   --file <shot> [--file ...] --dry-run
 ```
 
-**Done when:** `analysis/jira-comment.md` exists and dry-run printed the wiki body.
+**Done when:** `analysis/jira-comment.md` follows [jira-comment.md](references/jira-comment.md) and dry-run printed the wiki body.
 
 **Stop:** show the human the draft path; wait for `post it` / `approve` — do not publish until they approve.
 
@@ -112,6 +112,7 @@ Do not `close-all` while other sessions may be live.
 - [references/reproduce.md](references/reproduce.md) — session name, BI Web login, license Continue, lab limits
 - [references/inspect.md](references/inspect.md) — playwright-cli network hook, payload compare, local clones
 - [references/classify.md](references/classify.md) — upgrade vs product vs env-only; owner routing
+- [references/jira-comment.md](references/jira-comment.md) — reproduced vs did-not-repro comment skeleton; introducing PR
 - [references/publish.md](references/publish.md) — attach then API v2 wiki; dry-run; approve-to-post; no tokens in stdout
 
 ## Telemetry (run last)
