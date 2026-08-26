@@ -1,5 +1,5 @@
 **Purpose:** Classify the defect and name the owner from history, not from the current triage assignee.
-**Related:** [../SKILL.md](../SKILL.md), [./read-jira.md](./read-jira.md), [./reproduce.md](./reproduce.md)
+**Related:** [../SKILL.md](../SKILL.md), [./read-jira.md](./read-jira.md), [./reproduce.md](./reproduce.md), [./jira-comment.md](./jira-comment.md)
 
 ## Three classes
 
@@ -36,3 +36,7 @@ Why: <one paragraph + ticket keys / log names>
 ```
 
 If history is empty, write that. Do not invent an owner to close the step.
+
+## Jira comment PR section
+
+Regression classes (`upgrade-regression`, `product regression`) always include Jira comment section **Which PR introduced it, and why** ([jira-comment.md](./jira-comment.md)). When the hunt completes empty, name the searches and write **No introducing PR found**. When hunt tools failed (`gh`/Jira non-zero, auth, unread comments), write that the hunt failed — do not treat that as an empty search. Missing-capability that still fails in-house is product regression and always gets that heading. Env-only omits it.

@@ -1,7 +1,7 @@
 **Purpose:** Attach screenshots, then post an API v2 wiki comment so thumbnails render. Never print tokens.
-**Related:** [../SKILL.md](../SKILL.md), [../scripts/lib/publish/attach-and-comment.sh](../scripts/lib/publish/attach-and-comment.sh)
+**Related:** [../SKILL.md](../SKILL.md), [./jira-comment.md](./jira-comment.md), [../scripts/lib/publish/attach-and-comment.sh](../scripts/lib/publish/attach-and-comment.sh)
 
-Draft lives at `analysis/jira-comment.md` as **markdown** (headings, bold, code). Do not put `!file|thumbnail!` thumbnail lines in the findings file — live and dry-run `publish --file` appends them. Stage 3 dry-runs it. Stage 4 is live `publish` only after explicit chat approve (`post it` / `approve`).
+Draft lives at `analysis/jira-comment.md` as **markdown** (headings, bold, code) and must follow [jira-comment.md](./jira-comment.md). Do not put `!file|thumbnail!` thumbnail lines in the findings file — live and dry-run `publish --file` appends them. Stage 3 dry-runs it. Stage 4 is live `publish` only after explicit chat approve (`post it` / `approve`).
 
 ## Stage 3 — dry-run the draft
 
