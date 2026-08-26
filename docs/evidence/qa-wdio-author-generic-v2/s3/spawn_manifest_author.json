@@ -1,0 +1,17 @@
+{
+  "requests": [
+    {
+      "dispatch": {
+        "agentName": "implementer",
+        "args": {
+          "task": "# Author WDIO implementer task\n\nWork only in `/tmp/qa-wdio-author-s3-evidence/wt`. Do not write to Documents `m2021` or any other checkout.\n\nFeature `BCIN-9122`, mode `refactor`, suite slug `report-sql-view`.\n\n## Read first\n\n- Approved contract `/tmp/qa-wdio-author-s3-evidence/run/ledger/automation_contract.json`\n- QA plan `/tmp/qa_plan_final.md`\n- Source inventory `/tmp/qa-wdio-author-s3-evidence/run/context/source_inventory.json`\n\n## Permitted paths\n\nWork only on this exact permitted path set. Forbid edits outside it.\n\ntests/wdio/specs/regression/config/reportEditor/reportSqlView.config.xml\ntests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js\n\n## Selected cases\n\nTC81200_1 tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js\n\n## User roles\n\nRole and username only. Do not create objects or users. Never write passwords, credentials, or secret values.\n\nprimary tqmsuser\n\n## Requirements\n\n- Require TDD: write a failing test before production.\n- Do not create objects or users.\n- Never write passwords, credentials, or secret values.\n- Forbid edits outside the permitted path set.\n\n## Receipt\n\nWrite a receipt at `/tmp/qa-wdio-author-s3-evidence/run/work/author_spawn_receipt.json` listing the WDIO paths actually written.\n",
+          "label": "author-wdio",
+          "mode": "run",
+          "runtime": "subagent",
+          "output_file": "/tmp/qa-wdio-author-s3-evidence/run/work/author_spawn_receipt.json",
+          "dispatch_receipt_path": "/tmp/qa-wdio-author-s3-evidence/run/work/author_spawn_receipt.json.dispatch-receipt.json"
+        }
+      }
+    }
+  ]
+}

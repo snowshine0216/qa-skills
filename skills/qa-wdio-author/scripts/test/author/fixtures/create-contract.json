@@ -1,0 +1,50 @@
+{
+  "version": "wdio-author-contract/v1",
+  "repository": "mstr-kiai/web-dossier",
+  "base": "m2021",
+  "head": "codex/feat-syn-folder-filter",
+  "mode": "create",
+  "suite_slug": "folder-filter",
+  "config_path": "tests/wdio/specs/regression/config/folderFilter/folderFilter.config.xml",
+  "selected_cases": [
+    {
+      "id": "TC90000_1",
+      "spec_path": "tests/wdio/specs/regression/folderFilter/FolderFilter.spec.js"
+    }
+  ],
+  "spec_paths": [
+    "tests/wdio/specs/regression/folderFilter/FolderFilter.spec.js"
+  ],
+  "declared_changes": [
+    {
+      "path": "tests/wdio/specs/regression/config/folderFilter/folderFilter.config.xml",
+      "action": "create"
+    },
+    {
+      "path": "tests/wdio/specs/regression/folderFilter/FolderFilter.spec.js",
+      "action": "create"
+    }
+  ],
+  "user_roles": [
+    {
+      "role": "primary",
+      "username": "synuser"
+    }
+  ],
+  "binding_requirements": [],
+  "local_command": {
+    "config_path": "tests/wdio/specs/regression/config/folderFilter/folderFilter.config.xml",
+    "case_ids": ["TC90000_1"]
+  },
+  "pr": {
+    "repository": "mstr-kiai/web-dossier",
+    "base": "m2021",
+    "title": "FEAT-SYN; add folder-filter suite"
+  },
+  "ci": {
+    "config_file": "folderFilter.config.xml",
+    "script_path": "libraryTest/Jenkinsfile_web.groovy",
+    "base": "m2021",
+    "head": "codex/feat-syn-folder-filter"
+  }
+}

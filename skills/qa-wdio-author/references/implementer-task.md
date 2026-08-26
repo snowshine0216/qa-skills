@@ -1,42 +1,38 @@
 # Author WDIO implementer task
 
-Work in {{WORKTREE}} only. Do not write to Documents `m2021` or any other checkout.
+Work only in `{{WORKTREE}}`. Do not write to Documents `m2021` or any other checkout.
 
-Script-written files are already on disk — do not rewrite them, and do not type GUIDs or the ineligible username:
+Feature `{{FEATURE}}`, mode `{{MODE}}`, suite slug `{{SUITE_SLUG}}`.
 
-- `{{OBJECTS_JS}}` — eligible spec imports `./objects.js` and does not type GUIDs
-- `{{USERS_JS}}` — privilege spec imports `./users.js` (privilege spec only) and does not type the username
+## Read first
 
-## Write these files
+- Approved contract `{{CONTRACT_PATH}}`
+- QA plan `{{QA_PLAN_PATH}}`
+- Source inventory `{{INVENTORY_PATH}}`
 
-- `{{SPEC_ELIGIBLE}}` — `[BCED-5250_01]`–`_04`; imports `./objects.js`; does not import `./users.js`
-- `{{SPEC_PRIVILEGE}}` — `[BCED-5250_05]`; imports `./objects.js` and `./users.js`
-- `{{API_OBJECT_DESCRIPTION}}` (`objectDescription.js`) — `getObjectDescription` + `updateObjectDescription`. Do not extend `renameObject.js` / `getObjectAcl.js`.
-- Getters on existing `{{INFO_WINDOW}}` (`InfoWindow`) and `{{LIST_VIEW}}` (`ListView`) — InfoWindow / ListView getters only
+## Permitted paths
 
-## Locators (ticket 03)
+Work only on this exact permitted path set. Forbid edits outside it.
 
-- Overlay Home/Recommendations grid IW: `.mstrd-RecommendationsContainer-main`
-- Folder / list IW: `.mstrd-InfoPanelSidebarContainer-content`
-- Description display: `#dossierDescription` or `.mstrd-RecommendationsMainInfo-description`
-- Add/Edit description: `[data-feature-id="library-item-info-edit-description"]`
-- Description input: `.mstrd-RecommendationsMainInfo-descriptionInput`
-- Rename: `[data-feature-id="library-item-info-rename"]`
-- Name input: `.mstrd-RecommendationsMainInfo-nameInput`
+{{PERMITTED_PATHS}}
 
-## Folder Library surfaces
+## Selected cases
 
-- Folder `_03`/`_04`: Add/Edit lives in the More overflow. Open More (`.icon-group_options`) and click `[data-feature-id="library-item-info-edit-description"]` in `.mstrd-ExtraButtonsDropdown-popover` when the inline control is hidden.
-- Home `_01`/`_02`: still use the inline InfoWindow getter.
-- Folder tree only scrolls down. After `_03` opens Dossiers, Shared Reports sits above the viewport. If the leaf folder is already displayed, click only the leaf; else `scrollElement(tree, 0)` then walk the path.
+{{SELECTED_CASES}}
 
-## Spec contracts
+## User roles
 
-- Nested `describe` restore on `_01`–`_04` (`beforeEach` GET, `afterEach` PUT). **No restore** on `_05`.
-- Privilege spec only, before `_05`: `libraryPage.switchUser({ username: ineligibleUser.username, password: '' })` importing `./users.js`. Empty password at the call site; never store a password key.
-- Specs use `since().expect()`. No `$` / `browser.pause` / `waitUntil` in specs (poll loops belong in POs).
-- No new POM class, no `pageBuilder` key, no `featureMapping.json`, no `constants/library.js`.
+Role and username only. Do not create objects or users. Never write passwords, credentials, or secret values.
+
+{{USER_ROLES}}
+
+## Requirements
+
+- Require TDD: write a failing test before production.
+- Do not create objects or users.
+- Never write passwords, credentials, or secret values.
+- Forbid edits outside the permitted path set.
 
 ## Receipt
 
-Write a receipt at `output_file` listing the WDIO paths actually written (specs, PO getters, api).
+Write a receipt at `{{RECEIPT_PATH}}` listing the WDIO paths actually written.

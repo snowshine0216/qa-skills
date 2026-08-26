@@ -27,9 +27,9 @@ export const WDIO_TRACER_PATHS = Object.freeze([
 const override = (env, key) => String(env?.[key] ?? '').trim()
 
 export function resolveWebDossierRoot(env = {}) {
-  return override(env, 'WEB_DOSSIER_ROOT') || DEFAULT_WEB_DOSSIER_ROOT
+  return override(env, 'WEB_DOSSIER_ROOT')
 }
 
 export function resolveWdioWorktree(env = {}) {
-  return override(env, 'QA_WDIO_WORKTREE') || DEFAULT_WDIO_WORKTREE
+  return override(env, 'QA_WDIO_WORKTREE')
 }

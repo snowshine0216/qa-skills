@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "errors": [],
+  "changed_paths": [
+    "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js"
+  ],
+  "allowlist": [
+    "tests/wdio/specs/regression/config/reportEditor/reportSqlView.config.xml",
+    "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js"
+  ]
+}

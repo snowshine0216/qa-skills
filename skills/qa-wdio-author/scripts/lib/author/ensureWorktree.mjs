@@ -1,16 +1,14 @@
-// I/O: create or reuse the WDIO git worktree from origin/m2021.
+// I/O: create or reuse the WDIO git worktree from origin/${base}.
 // Origin HEAD stays put. Tests inject WEB_DOSSIER_ROOT and QA_WDIO_WORKTREE.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, realpathSync, rmSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { WDIO_BRANCH } from '../plan/authoringTargets.mjs'
 import { resolveWebDossierRoot, resolveWdioWorktree } from './paths.mjs'
 
 const GIT_TIMEOUT_MS = 4000
 // MEASURED 2026-08-24: Documents web-dossier 18537 files, git worktree add 2.083s idle,
 // origin HEAD unmoved. 8000 is ~3.8x that idle sample.
 const WORKTREE_ADD_TIMEOUT_MS = 8000
-const ORIGIN_BASE = 'refs/remotes/origin/m2021'
 
 export class WorktreeError extends Error {
   constructor(message) {
@@ -85,9 +83,14 @@ function shortBranch(ref) {
   return ref.startsWith('refs/heads/') ? ref.slice('refs/heads/'.length) : ref
 }
 
-function ensureBaseRef(cwd) {
-  if (refExists(cwd, ORIGIN_BASE)) return
-  git(cwd, ['fetch', '--no-tags', 'origin', `m2021:${ORIGIN_BASE}`], WORKTREE_ADD_TIMEOUT_MS)
+function originBaseRef(base) {
+  return `refs/remotes/origin/${base}`
+}
+
+function ensureBaseRef(cwd, base) {
+  const originBase = originBaseRef(base)
+  if (refExists(cwd, originBase)) return
+  git(cwd, ['fetch', '--no-tags', 'origin', `${base}:${originBase}`], WORKTREE_ADD_TIMEOUT_MS)
 }
 
 function removeFailedAdd(cwd, worktreePath) {
@@ -103,14 +106,14 @@ function removeFailedAdd(cwd, worktreePath) {
   }
 }
 
-function addWorktree(cwd, worktreePath, branch) {
+function addWorktree(cwd, worktreePath, branch, base) {
   mkdirSync(dirname(worktreePath), { recursive: true })
   try {
     if (refExists(cwd, headsRef(branch))) {
       git(cwd, ['worktree', 'add', '-q', worktreePath, branch], WORKTREE_ADD_TIMEOUT_MS)
       return
     }
-    git(cwd, ['worktree', 'add', '-q', '-b', branch, worktreePath, 'origin/m2021'], WORKTREE_ADD_TIMEOUT_MS)
+    git(cwd, ['worktree', 'add', '-q', '-b', branch, worktreePath, `origin/${base}`], WORKTREE_ADD_TIMEOUT_MS)
   } catch (error) {
     removeFailedAdd(cwd, worktreePath)
     throw error
@@ -130,10 +133,20 @@ function assertVitestInjection(env, options) {
 function resolveArgs(options) {
   const env = options.env ?? process.env
   assertVitestInjection(env, options)
+  const originRoot = present(options.originRoot) || present(resolveWebDossierRoot(env))
+  const worktreePath = present(options.worktreePath) || present(resolveWdioWorktree(env))
+  const branch = present(options.branch)
+  const base = present(options.base)
+  if (!originRoot || !worktreePath) {
+    throw new WorktreeError('WEB_DOSSIER_ROOT and QA_WDIO_WORKTREE are required')
+  }
+  if (!branch) throw new WorktreeError('branch is required')
+  if (!base) throw new WorktreeError('base is required')
   return {
-    originRoot: canonical(options.originRoot ?? resolveWebDossierRoot(env)),
-    worktreePath: options.worktreePath ?? resolveWdioWorktree(env),
-    branch: options.branch ?? WDIO_BRANCH,
+    originRoot: canonical(originRoot),
+    worktreePath,
+    branch,
+    base,
   }
 }
 
@@ -146,7 +159,7 @@ function addedResult(worktreePath, originHead) {
 }
 
 export function ensureWorktree(options = {}) {
-  const { originRoot, worktreePath, branch } = resolveArgs(options)
+  const { originRoot, worktreePath, branch, base } = resolveArgs(options)
   if (canonical(worktreePath) === originRoot) {
     throw new WorktreeError(
       `refusing to author on WEB_DOSSIER_ROOT (${originRoot}); worktree path must differ from the origin`,
@@ -166,8 +179,8 @@ export function ensureWorktree(options = {}) {
     assertUnmoved(originRoot, before)
     return reuseResult(worktreePath, before.head)
   }
-  ensureBaseRef(originRoot)
-  addWorktree(originRoot, worktreePath, branch)
+  ensureBaseRef(originRoot, base)
+  addWorktree(originRoot, worktreePath, branch, base)
   assertUnmoved(originRoot, before)
   return addedResult(worktreePath, originSnapshot(originRoot).head)
 }

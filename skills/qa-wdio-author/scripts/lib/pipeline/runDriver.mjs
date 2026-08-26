@@ -16,6 +16,7 @@ import { driveAuthor, driveBind, driveInputs, drivePlan } from './driveStages.mj
 import { beginStage, finishStage } from './stageLifecycle.mjs'
 import { PROFILE_GENERIC_V2 } from './stagePipeline.mjs'
 import { defaultRun, defaultTask, loadState, saveState, stampRunStart } from './runState.mjs'
+import { nextAfterAuthor } from './nextAfterAuthor.mjs'
 import { linkSuccessorRun, prepareSupersede, successorProvenance } from './supersedeRun.mjs'
 
 const SKILL = 'qa-wdio-author'
@@ -134,12 +135,8 @@ async function driveResolved(resolved, parsed, argv, env, superseded) {
       runDir, runId, mainRoot, parsed: parsedWithText, task: started, save, env, run: loaded.run,
     })
   } catch (error) {
-    if (
-      error instanceof WorktreeError
-      || error instanceof LocalRunError
-      || error instanceof PrError
-      || error instanceof CiError
-    ) {
+    if (error instanceof WorktreeError || error instanceof LocalRunError
+      || error instanceof PrError || error instanceof CiError) {
       return fail(RESOLUTION_EXIT, error.message)
     }
     return usageOrThrow(error)
@@ -164,7 +161,9 @@ async function driveFromInputs({ runDir, runId, mainRoot, parsed, task, save, en
 }
 
 async function afterAuthor({ author, runDir, runId, parsed, save, env, run, mainRoot }) {
-  if (author.spawn) return spawnResult({ runDir, runId, manifestPath: author.spawn.manifestPath })
+  const next = nextAfterAuthor(author)
+  if (next.action === 'spawn') return spawnResult({ runDir, runId, manifestPath: next.manifestPath })
+  if (next.action === 'fail') return fail(RESOLUTION_EXIT, next.stderr)
   const localRun = await driveLocalRun({ runDir, runId, task: author.task, save, env })
   if (localRun.fail) return fail(RESOLUTION_EXIT, localRun.fail.stderr)
   const pr = await drivePr({ runDir, runId, task: localRun.task, save, env })

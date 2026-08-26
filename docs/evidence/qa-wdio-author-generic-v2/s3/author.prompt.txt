@@ -1,0 +1,39 @@
+# Author WDIO implementer task
+
+Work only in `/tmp/qa-wdio-author-s3-evidence/wt`. Do not write to Documents `m2021` or any other checkout.
+
+Feature `BCIN-9122`, mode `refactor`, suite slug `report-sql-view`.
+
+## Read first
+
+- Approved contract `/tmp/qa-wdio-author-s3-evidence/run/ledger/automation_contract.json`
+- QA plan `/tmp/qa_plan_final.md`
+- Source inventory `/tmp/qa-wdio-author-s3-evidence/run/context/source_inventory.json`
+
+## Permitted paths
+
+Work only on this exact permitted path set. Forbid edits outside it.
+
+tests/wdio/specs/regression/config/reportEditor/reportSqlView.config.xml
+tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js
+
+## Selected cases
+
+TC81200_1 tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js
+
+## User roles
+
+Role and username only. Do not create objects or users. Never write passwords, credentials, or secret values.
+
+primary tqmsuser
+
+## Requirements
+
+- Require TDD: write a failing test before production.
+- Do not create objects or users.
+- Never write passwords, credentials, or secret values.
+- Forbid edits outside the permitted path set.
+
+## Receipt
+
+Write a receipt at `/tmp/qa-wdio-author-s3-evidence/run/work/author_spawn_receipt.json` listing the WDIO paths actually written.

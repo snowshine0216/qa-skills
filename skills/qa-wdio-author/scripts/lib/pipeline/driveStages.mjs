@@ -9,14 +9,13 @@ import { formatInputsHalt } from '../halt/inputsHalt.mjs'
 import { bindHaltMarkdown, formatBindHalt } from '../halt/bindHalt.mjs'
 import { formatPlanHalt, planHaltMarkdown } from '../halt/planHalt.mjs'
 import { writeBindHalt, writeInputsHalt, writePlanHalt } from '../halt/writeHalt.mjs'
-import { requiredWdioFilesPresent } from '../author/confirmAuthor.mjs'
-import { ensureWorktree } from '../author/ensureWorktree.mjs'
-import { writeAuthorManifest } from '../author/writeAuthorManifest.mjs'
 import { confirmPlan } from '../plan/confirmPlan.mjs'
 import { contractPath } from '../contract/paths.mjs'
 import {
-  beginStage, completeStageIfNeeded, ensureStageOpen, finishStage, haltStage, pauseStage,
+  beginStage, completeStageIfNeeded, haltStage,
 } from './stageLifecycle.mjs'
+
+export { driveAuthor } from '../author/driveAuthor.mjs'
 
 const BIND = 'bind'
 const PLAN = 'plan'
@@ -147,33 +146,4 @@ export async function drivePlan({ runDir, runId, parsed, task, save }) {
   })
   await save(halted.task)
   return { task: halted.task, halt: halted.haltText }
-}
-
-async function closeAuthor({ runDir, runId, task, save }) {
-  const opened = await ensureStageOpen({ runDir, runId, stage: 'author', task })
-  const finished = await finishStage({
-    runDir, runId, stage: 'author', task: opened.task, attempt: opened.attempt,
-  })
-  await save(finished.task)
-  return { task: finished.task }
-}
-
-async function spawnAuthor({ runDir, runId, task, save, worktreePath }) {
-  const opened = await ensureStageOpen({ runDir, runId, stage: 'author', task })
-  const { path } = await writeAuthorManifest({ worktreePath, runDir })
-  const paused = await pauseStage({
-    runDir, runId, stage: 'author', task: opened.task,
-    attempt: opened.attempt, manifestPath: path,
-  })
-  await save(paused.task)
-  return { task: paused.task, spawn: { manifestPath: path } }
-}
-
-export async function driveAuthor({ runDir, runId, parsed, task, save, env }) {
-  if (task.stages?.author?.status === 'completed') return { task }
-  const { worktreePath } = ensureWorktree({ env })
-  if (await requiredWdioFilesPresent(worktreePath)) {
-    return closeAuthor({ runDir, runId, task, save })
-  }
-  return spawnAuthor({ runDir, runId, task, save, worktreePath })
 }
