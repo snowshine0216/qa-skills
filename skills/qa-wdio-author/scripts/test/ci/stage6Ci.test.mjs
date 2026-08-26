@@ -1,225 +1,166 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ENV_URLS } from '../../lib/cli/envMap.mjs'
-import { WDIO_BRANCH } from '../../lib/plan/authoringTargets.mjs'
-import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import { confirmCiRun } from '../../lib/ci/confirmCiRun.mjs'
+import { driveCiJob } from '../../lib/ci/driveCiJob.mjs'
+import { driveAfterPr } from '../../lib/pipeline/driveAfterPr.mjs'
+import { driveFinalize } from '../../lib/finalize/driveFinalize.mjs'
+import { lifecycle, readJson } from '../local-run/fixtures/pipeline.mjs'
 import { readSpy, writeStage5Stubs } from '../local-run/fixtures/stubBinaries.mjs'
-import { STAGE_ORDER } from '../../lib/pipeline/stagePipeline.mjs'
-import { haltThenApprove, lifecycle, materializeResume, readJson } from '../local-run/fixtures/pipeline.mjs'
 import {
   CI_JOB_NAME,
   QUEUE_URL,
+  SQL_VIEW_IDENTITY,
   customAppJob,
   jenkinsCannedEnv,
   matchingJob,
   statusReceipt,
 } from './fixtures/canned.mjs'
+import { FEATURE, jenkinsEnv, plantPrClosed, saveTask, spyCommand } from './fixtures/plant.mjs'
 
-function spyCommand(entries, command) {
-  return entries.filter((entry) => entry.argv.includes(command))
-}
-
-function buildParams(entries) {
-  const build = spyCommand(entries, 'build')[0]
-  expect(build, 'expected a build spy entry').toBeTruthy()
-  const json = build.argv[build.argv.indexOf('--params') + 1]
-  return JSON.parse(json)
-}
-
-describe('Stage 6 ci_job + ci_run + finalize (A2–A6)', () => {
-  let mainRoot
-  let origin
+describe('ci_job + ci_run (contract identity, one trigger)', () => {
+  let root
+  let runDir
 
   beforeEach(() => {
-    mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s6-ci-'))
-    origin = createGitOrigin()
+    root = mkdtempSync(join(tmpdir(), 'qa-wdio-s6-ci-'))
+    runDir = join(root, 'run')
+    mkdirSync(runDir, { recursive: true })
   })
 
   afterEach(() => {
-    rmSync(mainRoot, { recursive: true, force: true })
-    rmSync(origin.sandbox, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
   })
 
-  it('A2: missing --ci-job packed-halts without spawning jenkins', async () => {
-    const stubs = writeStage5Stubs(mainRoot, { wdio: { checks: 5, exitCode: 0 } })
-    const { first, env } = await haltThenApprove({ mainRoot, origin, stubs })
-    const closed = await materializeResume({ runId: first.runId, env })
-    expect(closed.exitCode).toBe(5)
-    expect(closed.stderr).toContain('HALT_REASON: ci-job-unconfirmed')
-    expect(closed.stderr).toContain('PHASE: ci_job')
-    expect(closed.stderr).toContain('--ci-job')
-    expect(existsSync(join(first.runDir, 'halt_ci_job.md'))).toBe(true)
-    const task = readJson(join(first.runDir, 'task.json'))
-    expect(task.ci_job).toBeNull()
-    expect(task.stages.pr.status).toBe('completed')
-    expect(task.stages.ci_job.status).toBe('halted')
-    expect(task.stages.ci_run.status).toBe('pending')
-    expect(readJson(join(first.runDir, 'run.json')).finalized_at).toBeNull()
-    expect(existsSync(join(first.runDir, 'ci_trigger.json'))).toBe(false)
+  const parsed = (ciJob) => ({ feature: FEATURE, ciJob })
+  const save = () => saveTask(runDir)
+
+  it('missing --ci-job packed-halts without spawning jenkins', async () => {
+    const { task } = await plantPrClosed(runDir)
+    const result = await driveCiJob({
+      runDir, runId: FEATURE, parsed: parsed(), task, save: save(),
+      env: { ...process.env, VITEST: 'true', QA_WDIO_JENKINS: '' },
+    })
+    expect(result.halt).toContain('HALT_REASON: ci-job-unconfirmed')
+    expect(result.halt).toContain('PHASE: ci_job')
+    expect(result.halt).toContain('--ci-job')
+    expect(existsSync(join(runDir, 'halt_ci_job.md'))).toBe(true)
+    const saved = readJson(join(runDir, 'task.json'))
+    expect(saved.ci_job).toBeNull()
+    expect(saved.stages.ci_job.status).toBe('halted')
+    expect(saved.stages.ci_run.status).toBe('pending')
+    expect(existsSync(join(runDir, 'ci_trigger.json'))).toBe(false)
   })
 
-  it('A2: must-match fail packed-halts and does not POST build', async () => {
-    const stubs = writeStage5Stubs(mainRoot, {
-      wdio: { checks: 5, exitCode: 0 },
-      jenkins: true,
+  it('must-match fail packed-halts and does not POST build', async () => {
+    const stubs = writeStage5Stubs(root, { jenkins: true })
+    const { task } = await plantPrClosed(runDir)
+    const result = await driveCiJob({
+      runDir, runId: FEATURE, parsed: parsed(CI_JOB_NAME), task, save: save(),
+      env: jenkinsEnv(stubs, jenkinsCannedEnv({ job: customAppJob(SQL_VIEW_IDENTITY) })),
     })
-    const { first, env } = await haltThenApprove({
-      mainRoot, origin, stubs, extraEnv: jenkinsCannedEnv({ job: customAppJob() }),
-    })
-    const closed = await materializeResume({
-      runId: first.runId,
-      env,
-      extraArgv: ['--ci-job', CI_JOB_NAME],
-    })
-    expect(closed.exitCode).toBe(5)
-    expect(closed.stderr).toContain('HALT_REASON: ci-job-unconfirmed')
-    expect(existsSync(join(first.runDir, 'halt_ci_job.md'))).toBe(true)
-    const haltBody = (await import('node:fs')).readFileSync(join(first.runDir, 'halt_ci_job.md'), 'utf8')
+    expect(result.halt).toContain('HALT_REASON: ci-job-unconfirmed')
+    const haltBody = readFileSync(join(runDir, 'halt_ci_job.md'), 'utf8')
     expect(haltBody).toContain('leaf')
-    expect(haltBody).toContain(WDIO_BRANCH)
     expect(haltBody).toMatch(/MultiJob/)
-    const task = readJson(join(first.runDir, 'task.json'))
-    expect(task.ci_job).toBeNull()
-    expect(task.stages.ci_job.status).toBe('halted')
-    expect(task.stages.ci_run.status).toBe('pending')
-    expect(readJson(join(first.runDir, 'run.json')).finalized_at).toBeNull()
+    expect(haltBody).toContain(SQL_VIEW_IDENTITY.configFile)
+    expect(readJson(join(runDir, 'task.json')).ci_job).toBeNull()
     expect(spyCommand(readSpy(stubs.jenkinsSpy), 'build')).toEqual([])
     expect(spyCommand(readSpy(stubs.jenkinsSpy), 'job').length).toBeGreaterThan(0)
   })
 
-  it('A3: CI-green closes ci_run, writes run_report.json, and finalizes', async () => {
-    const stubs = writeStage5Stubs(mainRoot, {
-      wdio: { checks: 5, exitCode: 0 },
-      jenkins: true,
+  it('CI-green completes ci_run, writes trigger receipt, and one POST', async () => {
+    const stubs = writeStage5Stubs(root, { jenkins: true })
+    const { sqlView, task, run } = await plantPrClosed(runDir)
+    const result = await driveAfterPr({
+      runDir, runId: FEATURE, parsed: parsed(CI_JOB_NAME), task, save: save(),
+      env: jenkinsEnv(stubs, jenkinsCannedEnv()), run, mainRoot: root,
     })
-    const { first, env } = await haltThenApprove({
-      mainRoot, origin, stubs, extraEnv: jenkinsCannedEnv(),
-    })
-    const closed = await materializeResume({
-      runId: first.runId,
-      env,
-      extraArgv: ['--ci-job', CI_JOB_NAME],
-    })
-    expect(closed.exitCode).toBe(0)
-    expect(closed.stderr).not.toContain('HALT_REASON:')
-    const task = readJson(join(first.runDir, 'task.json'))
-    expect(task.ci_job).toBe(CI_JOB_NAME)
-    expect(task.stages.ci_job.status).toBe('completed')
-    expect(task.stages.ci_run.status).toBe('completed')
-    expect(task.stages.finalize.status).toBe('completed')
-    expect(readJson(join(first.runDir, 'run.json')).finalized_at).toBeTruthy()
-    expect(existsSync(join(first.runDir, 'run_report.json'))).toBe(true)
-    const report = readJson(join(first.runDir, 'run_report.json'))
-    expect(report.run.finalized_at).toBeTruthy()
-    expect(report.stages.map((row) => row.stage)).toEqual([...STAGE_ORDER])
-    expect(report.stages.find((row) => row.stage === 'local_run')).toMatchObject({
-      gate: 'local_run', outcome: 'closed',
-    })
-    expect(report.stages.find((row) => row.stage === 'ci_run')).toMatchObject({
-      gate: 'ci_run', outcome: 'closed',
-    })
-    expect(report.stages.find((row) => row.stage === 'finalize')).toMatchObject({
-      gate: 'finalize', outcome: 'closed',
-    })
-    const cost = lifecycle(first.runDir)
-    expect(cost).toContain('ci_run:end:close')
-    expect(cost).toContain('finalize:end:close')
-    const params = buildParams(readSpy(stubs.jenkinsSpy))
+    expect(result.fail).toBeUndefined()
+    expect(result.halt).toBeUndefined()
+    expect(result.task.ci_job).toBe(CI_JOB_NAME)
+    expect(result.task.stages.ci_job.status).toBe('completed')
+    expect(result.task.stages.ci_run.status).toBe('completed')
+    const build = spyCommand(readSpy(stubs.jenkinsSpy), 'build')[0]
+    const params = JSON.parse(build.argv[build.argv.indexOf('--params') + 1])
     expect(params).toEqual({
-      Branch: WDIO_BRANCH,
-      Tester: 'eligible',
-      TestURL: ENV_URLS.u6btx,
+      Branch: sqlView.contract.ci.head,
+      Tester: sqlView.username,
+      TestURL: sqlView.baseUrl,
       Password: '',
       ExtraArgs: '',
     })
-    const trigger = readJson(join(first.runDir, 'ci_trigger.json'))
-    expect(trigger.queueUrl).toBe(QUEUE_URL)
-    expect(trigger.job).toBe(CI_JOB_NAME)
-    expect(trigger.buildNumber).toBe(42)
+    const trigger = readJson(join(runDir, 'ci_trigger.json'))
+    expect(trigger).toMatchObject({ queueUrl: QUEUE_URL, job: CI_JOB_NAME, buildNumber: 42 })
     expect(JSON.stringify(trigger)).not.toMatch(/Password/)
     expect(spyCommand(readSpy(stubs.jenkinsSpy), 'build')).toHaveLength(1)
+    expect(lifecycle(runDir)).toContain('ci_run:end:close')
   })
 
-  it('A4: SUCCESS with wrong ConfigFile is CI-red, no halt, no finalize, one POST', async () => {
-    const stubs = writeStage5Stubs(mainRoot, {
-      wdio: { checks: 5, exitCode: 0 },
-      jenkins: true,
+  it('wrong ConfigFile ParametersAction is CI-red, no halt, no finalize', async () => {
+    const stubs = writeStage5Stubs(root, { jenkins: true })
+    const { task, run } = await plantPrClosed(runDir)
+    const result = await driveAfterPr({
+      runDir, runId: FEATURE, parsed: parsed(CI_JOB_NAME), task, save: save(),
+      run, mainRoot: root,
+      env: jenkinsEnv(stubs, jenkinsCannedEnv({
+        job: matchingJob(SQL_VIEW_IDENTITY),
+        status: statusReceipt({ identity: SQL_VIEW_IDENTITY, configFile: 'CustomApp.config.xml' }),
+      })),
     })
-    const { first, env } = await haltThenApprove({
-      mainRoot,
-      origin,
-      stubs,
-      extraEnv: jenkinsCannedEnv({
-        job: matchingJob(),
-        status: statusReceipt({ configFile: 'CustomApp.config.xml' }),
-      }),
-    })
-    const closed = await materializeResume({
-      runId: first.runId,
-      env,
-      extraArgv: ['--ci-job', CI_JOB_NAME],
-    })
-    expect(closed.exitCode).toBe(3)
-    expect(closed.stderr).not.toContain('HALT_REASON:')
-    const task = readJson(join(first.runDir, 'task.json'))
-    expect(task.stages.ci_job.status).toBe('completed')
-    expect(task.stages.ci_run.status).toBe('failed')
-    expect(task.stages.finalize.status).toBe('pending')
-    expect(readJson(join(first.runDir, 'run.json')).finalized_at).toBeNull()
-    expect(existsSync(join(first.runDir, 'run_report.json'))).toBe(false)
-    const cost = lifecycle(first.runDir)
-    expect(cost).toContain('ci_run:end:fail')
-    expect(cost.some((entry) => entry.startsWith('finalize:'))).toBe(false)
+    expect(result.fail.stderr).not.toContain('HALT_REASON:')
+    expect(result.task.stages.ci_job.status).toBe('completed')
+    expect(result.task.stages.ci_run.status).toBe('failed')
+    expect(result.task.stages.finalize.status).toBe('pending')
+    expect(readJson(join(runDir, 'run.json')).finalized_at).toBeNull()
+    expect(lifecycle(runDir)).toContain('ci_run:end:fail')
     expect(spyCommand(readSpy(stubs.jenkinsSpy), 'build')).toHaveLength(1)
   })
 
-  it('A5: gate uses this POST queueUrl executable, not the leftover sibling', async () => {
-    const stubs = writeStage5Stubs(mainRoot, {
-      wdio: { checks: 5, exitCode: 0 },
-      jenkins: true,
-    })
-    const { first, env } = await haltThenApprove({
-      mainRoot, origin, stubs, extraEnv: jenkinsCannedEnv(),
-    })
-    await materializeResume({
-      runId: first.runId,
-      env,
-      extraArgv: ['--ci-job', CI_JOB_NAME],
+  it('uses this POST queueUrl executable, not the leftover sibling', async () => {
+    const stubs = writeStage5Stubs(root, { jenkins: true })
+    const { task, run } = await plantPrClosed(runDir)
+    await driveAfterPr({
+      runDir, runId: FEATURE, parsed: parsed(CI_JOB_NAME), task, save: save(),
+      env: jenkinsEnv(stubs, jenkinsCannedEnv()), run, mainRoot: root,
     })
     const spy = readSpy(stubs.jenkinsSpy)
     const queue = spyCommand(spy, 'queue-item')[0]
-    expect(queue).toBeTruthy()
     expect(queue.argv[queue.argv.indexOf('--url') + 1]).toContain('queue/item/99')
     const status = spyCommand(spy, 'status')[0]
-    expect(status).toBeTruthy()
     expect(status.argv[status.argv.indexOf('--build') + 1]).toBe('42')
     expect(status.argv[status.argv.indexOf('--build') + 1]).not.toBe('7')
   })
 
-  it('A6: unmanaged QA_WDIO_RUN_DIR still reports and stamps, skipping durable twin', async () => {
-    const stubs = writeStage5Stubs(mainRoot, {
-      wdio: { checks: 5, exitCode: 0 },
-      jenkins: true,
+  it('resume uses persisted queueUrl and never POSTs build twice', async () => {
+    const stubs = writeStage5Stubs(root, { jenkins: true })
+    const { sqlView, task } = await plantPrClosed(runDir)
+    const env = jenkinsEnv(stubs, jenkinsCannedEnv())
+    const afterJob = await driveCiJob({
+      runDir, runId: FEATURE, parsed: parsed(CI_JOB_NAME), task, save: save(), env,
     })
-    const unmanaged = join(mainRoot, 'unmanaged-run')
-    mkdirSync(unmanaged, { recursive: true })
-    const { first, env } = await haltThenApprove({
-      mainRoot,
-      origin,
-      stubs,
-      extraEnv: { QA_WDIO_RUN_DIR: unmanaged, ...jenkinsCannedEnv() },
+    await confirmCiRun({ runDir, task: afterJob.task, env, contract: sqlView.contract })
+    expect(spyCommand(readSpy(stubs.jenkinsSpy), 'build')).toHaveLength(1)
+    await confirmCiRun({ runDir, task: afterJob.task, env, contract: sqlView.contract })
+    expect(spyCommand(readSpy(stubs.jenkinsSpy), 'build')).toHaveLength(1)
+  })
+
+  it('unmanaged run dir reports and stamps, skipping durable twin', async () => {
+    const planted = await plantPrClosed(runDir)
+    const task = {
+      ...planted.task,
+      stages: {
+        ...planted.task.stages,
+        ci_run: { ...planted.task.stages.ci_run, status: 'completed' },
+      },
+    }
+    const result = await driveFinalize({
+      runDir, runId: FEATURE, task, run: planted.run, mainRoot: root,
     })
-    const closed = await materializeResume({
-      runId: first.runId,
-      env,
-      extraArgv: ['--ci-job', CI_JOB_NAME],
-    })
-    expect(closed.exitCode).toBe(0)
-    expect(`${closed.stderr}\n${closed.stdout}`).toContain('DURABLE_RECORD_SKIPPED')
-    expect(existsSync(join(unmanaged, 'run_report.json'))).toBe(true)
-    expect(readJson(join(unmanaged, 'run.json')).finalized_at).toBeTruthy()
-    expect(existsSync(join(mainRoot, 'runs', 'qa-wdio-author'))).toBe(false)
+    expect(result.durableSkipped).toBeTruthy()
+    expect(existsSync(join(runDir, 'run_report.json'))).toBe(true)
+    expect(readJson(join(runDir, 'run.json')).finalized_at).toBeTruthy()
+    expect(existsSync(join(root, 'runs', 'qa-wdio-author'))).toBe(false)
   })
 })

@@ -1,20 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import { buildTriggerParams } from '../../lib/ci/triggerParams.mjs'
-import { WDIO_BRANCH } from '../../lib/plan/authoringTargets.mjs'
-
-const U6BTX = 'https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/'
+import { localRunSuites } from '../local-run/fixtures/suites.mjs'
 
 describe('buildTriggerParams', () => {
   it('passes Branch, Tester, TestURL, empty Password, and empty ExtraArgs', () => {
+    const { sqlView } = localRunSuites()
     const params = buildTriggerParams({
-      branch: WDIO_BRANCH,
-      tester: 'eligible',
-      testUrl: U6BTX,
+      branch: sqlView.contract.ci.head,
+      tester: sqlView.username,
+      testUrl: sqlView.baseUrl,
     })
     expect(params).toEqual({
-      Branch: WDIO_BRANCH,
-      Tester: 'eligible',
-      TestURL: U6BTX,
+      Branch: sqlView.contract.ci.head,
+      Tester: sqlView.username,
+      TestURL: sqlView.baseUrl,
       Password: '',
       ExtraArgs: '',
     })

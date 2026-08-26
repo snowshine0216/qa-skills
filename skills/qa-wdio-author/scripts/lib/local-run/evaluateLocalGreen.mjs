@@ -1,11 +1,4 @@
-// PURE: local-green iff WDIO exit 0 and [BCED-5250_01]–_05 all 👉✅.
-export const LOCAL_GREEN_PREFIXES = Object.freeze([
-  '[BCED-5250_01]',
-  '[BCED-5250_02]',
-  '[BCED-5250_03]',
-  '[BCED-5250_04]',
-  '[BCED-5250_05]',
-])
+// PURE: local-green iff WDIO exit 0 and each selected case id is 👉✅.
 
 const SKIP_RE = /\b(pending|excluded|skipped)\b/i
 
@@ -21,10 +14,14 @@ function issuesForPrefix(stdout, prefix) {
   return []
 }
 
-export function evaluateLocalGreen({ exitCode, stdout }) {
+function prefixesFor(caseIds) {
+  return (Array.isArray(caseIds) ? caseIds : []).map((id) => `[${id}]`)
+}
+
+export function evaluateLocalGreen({ exitCode, stdout, caseIds }) {
   const issues = []
   if (exitCode !== 0) issues.push(`WDIO exited ${exitCode}`)
-  for (const prefix of LOCAL_GREEN_PREFIXES) {
+  for (const prefix of prefixesFor(caseIds)) {
     issues.push(...issuesForPrefix(stdout, prefix))
   }
   if (issues.length === 0) return { green: true, reason: 'local-green' }

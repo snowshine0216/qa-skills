@@ -3,23 +3,17 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { COST_EVENTS_FILENAME } from '../../../../../lib/run-trace/reportIo.mjs'
-import { defaultTask, saveState } from '../../lib/pipeline/runState.mjs'
+import { saveState } from '../../lib/pipeline/runState.mjs'
 import { drivePr } from '../../lib/pr/drivePr.mjs'
+import { authorClosed } from '../local-run/fixtures/pipeline.mjs'
+import { localRunSuites } from '../local-run/fixtures/suites.mjs'
 import { STUB_PR_URL, readSpy, writeStage5Stubs } from '../local-run/fixtures/stubBinaries.mjs'
+
+const FEATURE = 'BCIN-9122'
+const { sqlView } = localRunSuites()
 
 function readJsonl(path) {
   return readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
-}
-
-function localGreenTask() {
-  const task = defaultTask('BCED-5250')
-  return {
-    ...task,
-    stages: {
-      ...task.stages,
-      local_run: { ...task.stages.local_run, status: 'completed' },
-    },
-  }
 }
 
 describe('drivePr', () => {
@@ -51,12 +45,30 @@ describe('drivePr', () => {
     ...extra,
   })
 
-  const save = async (task) => saveState(runDir, { task, run: { run_id: 'BCED-5250', finalized_at: null } })
+  const save = async (task) => saveState(runDir, {
+    task,
+    run: { run_id: FEATURE, feature: FEATURE, finalized_at: null },
+  })
+
+  async function plantedTask() {
+    const { task } = await authorClosed({
+      runDir,
+      feature: FEATURE,
+      contract: sqlView.contract,
+      envUrl: sqlView.baseUrl,
+      env: 'pq2sm',
+      automationUser: sqlView.username,
+    })
+    return {
+      ...task,
+      stages: { ...task.stages, local_run: { ...task.stages.local_run, status: 'completed' } },
+    }
+  }
 
   it('finishes pr and stamps pr_url', async () => {
-    const stubs = writeStage5Stubs(root)
+    const stubs = writeStage5Stubs(root, { gh: { head: sqlView.head } })
     const result = await drivePr({
-      runDir, runId: 'pr-green', task: localGreenTask(), save, env: envFor(stubs),
+      runDir, runId: 'pr-green', task: await plantedTask(), save, env: envFor(stubs),
     })
     expect(result.fail).toBeUndefined()
     expect(result.task.stages.pr.status).toBe('completed')
@@ -71,8 +83,8 @@ describe('drivePr', () => {
   })
 
   it('is idempotent when pr is completed and pr_url is set', async () => {
-    const stubs = writeStage5Stubs(root)
-    const base = localGreenTask()
+    const stubs = writeStage5Stubs(root, { gh: { head: sqlView.head } })
+    const base = await plantedTask()
     const task = {
       ...base,
       pr_url: STUB_PR_URL,
@@ -87,11 +99,11 @@ describe('drivePr', () => {
   })
 
   it('failStage on git push error is exit-3 shape, not a halt', async () => {
-    const stubs = writeStage5Stubs(root)
+    const stubs = writeStage5Stubs(root, { gh: { head: sqlView.head } })
     const result = await drivePr({
       runDir,
       runId: 'pr-red',
-      task: localGreenTask(),
+      task: await plantedTask(),
       save,
       env: envFor(stubs, { QA_WDIO_GIT_FAIL: 'push' }),
     })

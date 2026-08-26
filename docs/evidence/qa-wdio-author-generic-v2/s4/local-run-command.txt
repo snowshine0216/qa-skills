@@ -1,0 +1,5 @@
+HEADLESS=1 npm run regression -- \
+  --xml=specs/regression/config/reportEditor/reportSqlView.config.xml \
+  --baseUrl=https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ \
+  --params.credentials.username=tqmsuser \
+  --params.credentials.password=

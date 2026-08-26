@@ -1,21 +1,33 @@
-import { WDIO_BRANCH } from '../../../lib/plan/authoringTargets.mjs'
-import { CONFIG_FILE, SCRIPT_PATH, STORED_BRANCH } from '../../../lib/ci/ciConstants.mjs'
+import { loadContractFixture } from '../../contract/loadFixture.mjs'
 
-export const CI_JOB_NAME = 'LibraryWeb_ItemInfo_Description_Pipeline'
+export const CI_JOB_NAME = 'LibraryWeb_SqlView'
+export const SYNTHETIC_CI_JOB_NAME = 'LibraryWeb_FolderFilter'
 export const QUEUE_URL = 'http://fake/queue/item/99/'
 export const SIBLING_BUILD = 7
 export const THIS_BUILD = 42
 
-export function matchingJob(overrides = {}) {
+export function identityFromContract(contract) {
+  return {
+    configFile: contract.ci.config_file,
+    storedBranch: contract.ci.base,
+    scriptPath: contract.ci.script_path,
+    head: contract.ci.head,
+  }
+}
+
+export const SQL_VIEW_IDENTITY = identityFromContract(loadContractFixture('tc-shape'))
+export const SYNTHETIC_IDENTITY = identityFromContract(loadContractFixture('synthetic-release'))
+
+export function matchingJob(identity = SQL_VIEW_IDENTITY, overrides = {}) {
   const { parameters: parameterOverrides, ...rest } = overrides
   return {
     name: CI_JOB_NAME,
     leaf: true,
     _class: 'org.jenkinsci.plugins.workflow.job.WorkflowJob',
-    scriptPath: SCRIPT_PATH,
+    scriptPath: identity.scriptPath,
     parameters: {
-      Branch: STORED_BRANCH,
-      ConfigFile: CONFIG_FILE,
+      Branch: identity.storedBranch,
+      ConfigFile: identity.configFile,
       tcList: '',
       Tester: 'app',
       ...parameterOverrides,
@@ -24,8 +36,8 @@ export function matchingJob(overrides = {}) {
   }
 }
 
-export function customAppJob() {
-  return matchingJob({ parameters: { ConfigFile: 'CustomApp.config.xml' } })
+export function customAppJob(identity = SQL_VIEW_IDENTITY) {
+  return matchingJob(identity, { parameters: { ConfigFile: 'CustomApp.config.xml' } })
 }
 
 export function buildReceipt({
@@ -56,11 +68,12 @@ export function queueItemReceipt({
 }
 
 export function statusReceipt({
+  identity = SQL_VIEW_IDENTITY,
   number = THIS_BUILD,
   building = false,
   result = 'SUCCESS',
-  configFile = CONFIG_FILE,
-  branch = WDIO_BRANCH,
+  configFile = identity.configFile,
+  branch = identity.head,
   tcList = '',
   omitTcList = false,
 } = {}) {

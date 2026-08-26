@@ -1,5 +1,7 @@
 // I/O: pr stage. Green closes; git/gh fail is failStage (exit 3, not a halt).
+import { readJson } from '../../../../../lib/json-io.mjs'
 import { resolveWdioWorktree } from '../author/paths.mjs'
+import { contractPath } from '../contract/paths.mjs'
 import { ensureStageOpen, failStage, finishStage } from '../pipeline/stageLifecycle.mjs'
 import { confirmPr } from './confirmPr.mjs'
 import { PrError } from './prError.mjs'
@@ -8,10 +10,12 @@ export async function drivePr({ runDir, runId, task, save, env }) {
   if (task.stages?.pr?.status === 'completed' && task.pr_url) return { task }
   const opened = await ensureStageOpen({ runDir, runId, stage: 'pr', task })
   try {
+    const contract = await readJson(contractPath(runDir), null)
     const result = await confirmPr({
       worktreePath: resolveWdioWorktree(env),
       runDir,
       env,
+      contract,
     })
     const stamped = { ...opened.task, pr_url: result.url }
     const finished = await finishStage({

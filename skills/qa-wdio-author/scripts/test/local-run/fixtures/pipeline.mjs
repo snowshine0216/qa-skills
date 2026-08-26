@@ -1,28 +1,11 @@
-import { copyFileSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { COST_EVENTS_FILENAME } from '../../../../../../lib/run-trace/reportIo.mjs'
-import { runSkill } from '../../../lib/pipeline/runDriver.mjs'
-
-const HERE = dirname(fileURLToPath(import.meta.url))
-const PLAN_FIXTURES = join(HERE, '..', '..', 'inputs', 'fixtures')
-export const BIND_FIXTURE = join(HERE, '..', '..', 'bind', 'fixtures', 'valid-bind-map.json')
-
-export function copyPlan(dir) {
-  const dest = join(dir, 'qa_plan_final.md')
-  copyFileSync(join(PLAN_FIXTURES, 'qa_plan_with_scenario-26.md'), dest)
-  return dest
-}
-
-export function throughBindArgv(mainRoot, bindMap = BIND_FIXTURE) {
-  return [
-    'BCED-5250',
-    '--qa-plan', copyPlan(mainRoot),
-    '--automation-user', 'eligible',
-    '--ineligible-user', 'hidden',
-    '--bind-map', bindMap,
-  ]
-}
+import { writeJsonAtomic } from '../../../../../../lib/json-io.mjs'
+import { cloneJson } from '../../contract/loadFixture.mjs'
+import { contractPath } from '../../../lib/contract/paths.mjs'
+import { defaultTask, saveState } from '../../../lib/pipeline/runState.mjs'
+import { GENERIC_V2_STAGE_ORDER } from '../../../lib/pipeline/stagePipeline.mjs'
 
 export function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
@@ -36,6 +19,47 @@ export function lifecycle(runDir) {
   return readJsonl(join(runDir, COST_EVENTS_FILENAME))
     .filter((event) => event.kind === 'start' || event.kind === 'end')
     .map((event) => `${event.stage}:${event.kind}${event.lifecycle ? `:${event.lifecycle}` : ''}`)
+}
+
+function stagesThrough(task, lastStage) {
+  const last = GENERIC_V2_STAGE_ORDER.indexOf(lastStage)
+  return Object.fromEntries(
+    GENERIC_V2_STAGE_ORDER.map((stage, index) => {
+      const current = task.stages[stage]
+      const status = index <= last ? 'completed' : current.status
+      return [stage, { ...current, status }]
+    }),
+  )
+}
+
+export async function authorClosed({
+  runDir,
+  feature = 'BCIN-9122',
+  runId,
+  contract,
+  envUrl,
+  env,
+  automationUser,
+  roleEnv = {},
+} = {}) {
+  await writeJsonAtomic(contractPath(runDir), cloneJson(contract))
+  const base = defaultTask(feature, {
+    env,
+    envUrl,
+    passwordEnv: roleEnv,
+  }, { runId: runId || feature })
+  const task = {
+    ...base,
+    automation_user: automationUser,
+    env_url: envUrl,
+    role_env: { ...roleEnv },
+    stages: stagesThrough(base, 'author'),
+  }
+  await saveState(runDir, {
+    task,
+    run: { run_id: task.run_id, feature, finalized_at: null },
+  })
+  return { task }
 }
 
 export function stage5Env({ mainRoot, origin, stubs, extra = {} }) {
@@ -57,21 +81,4 @@ export function stage5Env({ mainRoot, origin, stubs, extra = {} }) {
       : {}),
     ...extra,
   }
-}
-
-export async function haltThenApprove({ mainRoot, origin, stubs, extraEnv = {} }) {
-  const env = stage5Env({ mainRoot, origin, stubs, extra: extraEnv })
-  const first = await runSkill({ argv: throughBindArgv(mainRoot), env })
-  const second = await runSkill({
-    argv: ['BCED-5250', '--resume', '--run-id', first.runId, '--approve-plan'],
-    env,
-  })
-  return { first, second, env }
-}
-
-export async function materializeResume({ runId, env, extraArgv = [] }) {
-  return runSkill({
-    argv: ['BCED-5250', '--resume', '--run-id', runId, ...extraArgv],
-    env: { ...env, TEST_SPAWN_OUTPUT_MODE: 'materialize' },
-  })
 }

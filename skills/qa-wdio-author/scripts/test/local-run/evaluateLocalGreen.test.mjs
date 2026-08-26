@@ -1,90 +1,78 @@
 import { describe, it, expect } from 'vitest'
 import { evaluateLocalGreen } from '../../lib/local-run/evaluateLocalGreen.mjs'
 
-const FIVE_OK = [
-  '[BCED-5250_01] 👉✅',
-  '[BCED-5250_02] 👉✅',
-  '[BCED-5250_03] 👉✅',
-  '[BCED-5250_04] 👉✅',
-  '[BCED-5250_05] 👉✅',
+const CASE_IDS = ['TC81200_1', 'TC90000_1']
+const TWO_OK = [
+  '👉✅ [TC81200_1] SQL View',
+  '👉✅ [TC90000_1] folder filter',
 ].join('\n')
 
 describe('evaluateLocalGreen', () => {
-  it('is green only when WDIO exits 0 and all five prefixes have 👉✅', () => {
-    expect(evaluateLocalGreen({ exitCode: 0, stdout: FIVE_OK })).toEqual({
+  it('is green only when WDIO exits 0 and provided case ids have 👉✅', () => {
+    expect(evaluateLocalGreen({ exitCode: 0, stdout: TWO_OK, caseIds: CASE_IDS })).toEqual({
       green: true,
       reason: 'local-green',
     })
   })
 
-  it('is red when only four prefixes have 👉✅', () => {
-    const stdout = [
-      '[BCED-5250_01] 👉✅',
-      '[BCED-5250_02] 👉✅',
-      '[BCED-5250_03] 👉✅',
-      '[BCED-5250_04] 👉✅',
-    ].join('\n')
-    const verdict = evaluateLocalGreen({ exitCode: 0, stdout })
+  it('is red when a provided case is missing 👉✅', () => {
+    const stdout = '👉✅ [TC81200_1] SQL View'
+    const verdict = evaluateLocalGreen({ exitCode: 0, stdout, caseIds: CASE_IDS })
     expect(verdict.green).toBe(false)
-    expect(verdict.reason).toContain('[BCED-5250_05]')
+    expect(verdict.reason).toContain('[TC90000_1]')
   })
 
-  it('is red when WDIO exits 1 even with five 👉✅', () => {
-    const verdict = evaluateLocalGreen({ exitCode: 1, stdout: FIVE_OK })
+  it('is red when WDIO exits 1 even with 👉✅ for every case', () => {
+    const verdict = evaluateLocalGreen({ exitCode: 1, stdout: TWO_OK, caseIds: CASE_IDS })
     expect(verdict.green).toBe(false)
     expect(verdict.reason).toMatch(/exited 1/)
   })
 
   it('is red when a listed TC is 👉🚫', () => {
-    const stdout = FIVE_OK.replace('[BCED-5250_03] 👉✅', '[BCED-5250_03] 👉🚫')
-    const verdict = evaluateLocalGreen({ exitCode: 0, stdout })
+    const stdout = TWO_OK.replace('👉✅ [TC90000_1]', '👉🚫 [TC90000_1]')
+    const verdict = evaluateLocalGreen({ exitCode: 0, stdout, caseIds: CASE_IDS })
     expect(verdict.green).toBe(false)
-    expect(verdict.reason).toContain('[BCED-5250_03]')
+    expect(verdict.reason).toContain('[TC90000_1]')
     expect(verdict.reason).toContain('👉🚫')
   })
 
   it('is red when a listed TC is Jasmine-skipped (pending / excluded / skipped)', () => {
     for (const word of ['pending', 'EXCLUDED', 'Skipped']) {
-      const stdout = `${FIVE_OK}\n[BCED-5250_02] ${word}`
-      const verdict = evaluateLocalGreen({ exitCode: 0, stdout })
+      const stdout = `${TWO_OK}\n[TC81200_1] ${word}`
+      const verdict = evaluateLocalGreen({ exitCode: 0, stdout, caseIds: CASE_IDS })
       expect(verdict.green, word).toBe(false)
       expect(verdict.reason, word).toMatch(/Jasmine-skipped/i)
     }
   })
 
-  it('is red when only one it() passed', () => {
+  it('is red when only one it() passed for multiple selected cases', () => {
     const verdict = evaluateLocalGreen({
       exitCode: 0,
-      stdout: '[BCED-5250_01] 👉✅',
+      stdout: '👉✅ [TC81200_1] SQL View',
+      caseIds: CASE_IDS,
     })
     expect(verdict.green).toBe(false)
   })
 
-  it('is green on the harness specDone order 👉✅ [BCED-5250_NN] title', () => {
-    const stdout = [
-      '👉👇 [BCED-5250_01] add description on Home',
-      '👉✅ [BCED-5250_01] add description on Home',
-      '👉✅ [BCED-5250_02] edit description on Home Report',
-      '👉✅ [BCED-5250_03] add description on Folder Document',
-      '👉✅ [BCED-5250_04] edit description on Folder Report',
-      '👉✅ [BCED-5250_05] hide edit description without manage folder',
-    ].join('\n')
-    expect(evaluateLocalGreen({ exitCode: 0, stdout })).toEqual({
+  it('is green on the harness specDone order 👉✅ [ID] title', () => {
+    expect(evaluateLocalGreen({
+      exitCode: 0,
+      stdout: TWO_OK,
+      caseIds: CASE_IDS,
+    })).toEqual({
       green: true,
       reason: 'local-green',
     })
   })
 
   it('is red on harness 👉❌ / 👉🚫 even when WDIO exits 0', () => {
-    const failed = [
-      '👉✅ [BCED-5250_01] add description on Home',
-      '👉❌ [BCED-5250_02] edit description on Home Report',
-      '👉✅ [BCED-5250_03] add description on Folder Document',
-      '👉✅ [BCED-5250_04] edit description on Folder Report',
-      '👉✅ [BCED-5250_05] hide edit description without manage folder',
-    ].join('\n')
-    const excluded = failed.replace('👉❌ [BCED-5250_02]', '👉🚫 [BCED-5250_02]')
-    expect(evaluateLocalGreen({ exitCode: 0, stdout: failed }).green).toBe(false)
-    expect(evaluateLocalGreen({ exitCode: 0, stdout: excluded }).reason).toContain('👉🚫')
+    const failed = TWO_OK.replace('👉✅ [TC90000_1]', '👉❌ [TC90000_1]')
+    const excluded = TWO_OK.replace('👉✅ [TC90000_1]', '👉🚫 [TC90000_1]')
+    expect(evaluateLocalGreen({
+      exitCode: 0, stdout: failed, caseIds: CASE_IDS,
+    }).green).toBe(false)
+    expect(evaluateLocalGreen({
+      exitCode: 0, stdout: excluded, caseIds: CASE_IDS,
+    }).reason).toContain('👉🚫')
   })
 })

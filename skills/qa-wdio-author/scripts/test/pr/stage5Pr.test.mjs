@@ -1,81 +1,125 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { WDIO_BRANCH } from '../../lib/plan/authoringTargets.mjs'
-import { PR_BASE, PR_TITLE } from '../../lib/pr/prConstants.mjs'
-import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import { saveState } from '../../lib/pipeline/runState.mjs'
+import { drivePr } from '../../lib/pr/drivePr.mjs'
+import { authorClosed, lifecycle, readJson } from '../local-run/fixtures/pipeline.mjs'
+import { localRunSuites } from '../local-run/fixtures/suites.mjs'
 import { readSpy, STUB_PR_URL, writeStage5Stubs } from '../local-run/fixtures/stubBinaries.mjs'
-import { haltThenApprove, lifecycle, materializeResume, readJson } from '../local-run/fixtures/pipeline.mjs'
 
-describe('Stage 5 pr pipeline (A2, A5)', () => {
-  let mainRoot
-  let origin
+const FEATURE = 'BCIN-9122'
+const { sqlView } = localRunSuites()
+
+function flagValue(argv, name) {
+  const index = argv.indexOf(name)
+  return index === -1 ? undefined : argv[index + 1]
+}
+
+describe('pr pipeline (contract identity, no ci_job)', () => {
+  let root
+  let runDir
+  let worktreePath
 
   beforeEach(() => {
-    mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s5-pr-'))
-    origin = createGitOrigin()
+    root = mkdtempSync(join(tmpdir(), 'qa-wdio-s5-pr-'))
+    runDir = join(root, 'run')
+    worktreePath = join(root, 'wt')
+    mkdirSync(runDir, { recursive: true })
+    mkdirSync(worktreePath, { recursive: true })
   })
 
   afterEach(() => {
-    rmSync(mainRoot, { recursive: true, force: true })
-    rmSync(origin.sandbox, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
   })
 
-  it('A2: green local_run closes, pr completes, then packed-halts ci_job without --ci-job', async () => {
-    const stubs = writeStage5Stubs(mainRoot, { wdio: { checks: 5, exitCode: 0 } })
-    const { first, second, env } = await haltThenApprove({ mainRoot, origin, stubs })
-    expect(second.stdout).toContain('SPAWN_MANIFEST:')
+  const envFor = (stubs) => ({
+    ...process.env,
+    VITEST: 'true',
+    QA_WDIO_WORKTREE: worktreePath,
+    QA_WDIO_GIT: stubs.git,
+    QA_WDIO_GIT_SPY: stubs.gitSpy,
+    QA_WDIO_GH: stubs.gh,
+    QA_WDIO_GH_SPY: stubs.ghSpy,
+    QA_WDIO_GH_LIST: 'empty',
+  })
 
-    const closed = await materializeResume({ runId: first.runId, env })
-    expect(closed.exitCode).toBe(5)
-    expect(closed.stderr).toContain('HALT_REASON: ci-job-unconfirmed')
-    expect(closed.stderr).toContain('PHASE: ci_job')
+  const save = async (task) => saveState(runDir, {
+    task,
+    run: { run_id: FEATURE, feature: FEATURE, finalized_at: null },
+  })
 
-    const task = readJson(join(first.runDir, 'task.json'))
-    expect(task.stages.local_run.status).toBe('completed')
-    expect(task.stages.pr.status).toBe('completed')
-    expect(task.pr_url).toBe(STUB_PR_URL)
-    expect(task.stages.ci_job.status).toBe('halted')
-    expect(task.stages.ci_run.status).toBe('pending')
-    expect(task.stages.finalize.status).toBe('pending')
-    expect(readJson(join(first.runDir, 'run.json')).finalized_at).toBeNull()
+  async function plantLocalRunCompleted() {
+    const { task } = await authorClosed({
+      runDir,
+      feature: FEATURE,
+      contract: sqlView.contract,
+      envUrl: sqlView.baseUrl,
+      env: 'pq2sm',
+      automationUser: sqlView.username,
+    })
+    return {
+      ...task,
+      stages: { ...task.stages, local_run: { ...task.stages.local_run, status: 'completed' } },
+    }
+  }
 
-    const cost = lifecycle(first.runDir)
-    expect(cost).toContain('local_run:start:open')
-    expect(cost).toContain('local_run:end:close')
+  it('completes pr from a planted local_run and leaves ci_job pending', async () => {
+    const stubs = writeStage5Stubs(root, { gh: { head: sqlView.head } })
+    const result = await drivePr({
+      runDir,
+      runId: FEATURE,
+      task: await plantLocalRunCompleted(),
+      save,
+      env: envFor(stubs),
+    })
+    expect(result.fail).toBeUndefined()
+    expect(result.task.stages.pr.status).toBe('completed')
+    expect(result.task.pr_url).toBe(STUB_PR_URL)
+    expect(result.task.stages.ci_job.status).toBe('pending')
+    expect(result.task.stages.ci_run.status).toBe('pending')
+    expect(result.task.stages.finalize.status).toBe('pending')
+    expect(readJson(join(runDir, 'run.json')).finalized_at).toBeNull()
+    expect(existsSync(join(runDir, 'pr.json'))).toBe(true)
+
+    const cost = lifecycle(runDir)
     expect(cost).toContain('pr:start:open')
     expect(cost).toContain('pr:end:close')
-    expect(cost).toContain('ci_job:start:open')
-    expect(cost.some((entry) => entry.startsWith('ci_run:'))).toBe(false)
-
-    expect(existsSync(join(first.runDir, 'pr.json'))).toBe(true)
+    expect(cost.some((entry) => entry.startsWith('ci_job:'))).toBe(false)
     expect(readSpy(stubs.ghSpy).some((entry) => entry.argv.includes('create'))).toBe(true)
   })
 
-  it('A5: PR title, base, branch, and no bohu_mstr assignee', async () => {
-    const stubs = writeStage5Stubs(mainRoot, { wdio: { checks: 5, exitCode: 0 } })
-    const { first, env } = await haltThenApprove({ mainRoot, origin, stubs })
-    const closed = await materializeResume({ runId: first.runId, env })
-    expect(closed.exitCode).toBe(5)
-    expect(closed.stderr).toContain('HALT_REASON: ci-job-unconfirmed')
+  it('records contract identity and never assigns or merges', async () => {
+    const stubs = writeStage5Stubs(root, { gh: { head: sqlView.head } })
+    await drivePr({
+      runDir,
+      runId: FEATURE,
+      task: await plantLocalRunCompleted(),
+      save,
+      env: envFor(stubs),
+    })
+    const gh = readSpy(stubs.ghSpy)
+    const allArgv = gh.flatMap((entry) => entry.argv)
+    expect(allArgv).not.toContain('--assignee')
+    expect(allArgv).not.toContain('merge')
+    expect(allArgv.join(' ')).not.toContain('bohu_mstr')
+    expect(allArgv.join(' ')).not.toMatch(/auto-merge/i)
 
-    const create = readSpy(stubs.ghSpy).find((entry) => entry.argv.includes('create'))
-    expect(create).toBeTruthy()
-    const argv = create.argv
-    expect(argv[argv.indexOf('--title') + 1]).toBe(PR_TITLE)
-    expect(argv[argv.indexOf('--base') + 1]).toBe(PR_BASE)
-    expect(argv[argv.indexOf('--head') + 1]).toBe(WDIO_BRANCH)
-    expect(argv).not.toContain('--assignee')
-    expect(argv.join(' ')).not.toContain('bohu_mstr')
-    expect(argv.join(' ')).not.toMatch(/auto-merge/i)
+    const create = gh.find((entry) => entry.argv.includes('create'))
+    expect(flagValue(create.argv, '--title')).toBe(sqlView.contract.pr.title)
+    expect(flagValue(create.argv, '--base')).toBe(sqlView.contract.pr.base)
+    expect(flagValue(create.argv, '--head')).toBe(sqlView.head)
+    expect(flagValue(create.argv, '--repo')).toBe(sqlView.contract.pr.repository)
 
-    const receipt = readJson(join(first.runDir, 'pr.json'))
-    expect(receipt.title).toBe(PR_TITLE)
-    expect(receipt.base).toBe(PR_BASE)
-    expect(receipt.branch).toBe(WDIO_BRANCH)
-    expect(receipt.head).toBe(WDIO_BRANCH)
-    expect(receipt.assignee).toBeNull()
+    const receipt = readJson(join(runDir, 'pr.json'))
+    expect(receipt).toMatchObject({
+      title: sqlView.contract.pr.title,
+      base: sqlView.contract.pr.base,
+      branch: sqlView.head,
+      head: sqlView.head,
+      repository: sqlView.contract.pr.repository,
+      assignee: null,
+    })
     expect(JSON.stringify(receipt)).not.toMatch(/auto-merge/i)
     expect(JSON.stringify(receipt)).not.toContain('bohu_mstr')
   })

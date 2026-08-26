@@ -1,9 +1,9 @@
-# CI-green (Tracer)
+# CI-green
 
-The gate is **this proving-run POST's** queue item on the named CI job destination.
+The gate is **this POST's** queue item on the named CI job destination.
 Identify it from the Jenkins `Location` / `queueUrl` returned by that POST, then
 `queue-item --url` until an executable exists. Do not use `lastSuccessfulBuild`,
-`lastCompletedBuild`, `queue.items[0]`, or a leftover sibling on the same WDIO branch.
+`lastCompletedBuild`, `queue.items[0]`, or a leftover sibling on the same branch.
 
 **One trigger.** Never retrigger. Persist `ci_trigger.json` (`queueUrl`, `job`,
 optional `buildNumber`) so a crash-window resume does not POST again.
@@ -12,9 +12,9 @@ Trigger (`jenkins.mjs --ci web_dossier_ci build --job "<destination>" --params '
 
 ```json
 {
-  "Branch": "BCED-5250-item-info-description",
-  "Tester": "<eligible Automation user>",
-  "TestURL": "<resolved Automation environment URL>",
+  "Branch": "<contract ci.head>",
+  "Tester": "<primary automation user>",
+  "TestURL": "<resolved Library URL>",
   "Password": "",
   "ExtraArgs": ""
 }
@@ -31,8 +31,9 @@ rewrites the job default afterward, so `job --job` after the run is not identity
 Details: [proving-run-blockers.md](proving-run-blockers.md).
 
 **Green:** `result === SUCCESS` and that build's ParametersAction has
-`Branch` = `BCED-5250-item-info-description`,
-`ConfigFile` = `ItemInfo_Description.config.xml`, and `tcList` empty or absent.
+`Branch` = contract `ci.head`,
+`ConfigFile` = the contract config basename (`ci.config_file`), and `tcList`
+empty or absent.
 
 `Tester` / `TestURL` / `Password` / `ExtraArgs` are trigger fields, not pass-bar
 fields.

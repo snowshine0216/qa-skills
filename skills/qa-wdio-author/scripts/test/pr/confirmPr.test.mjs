@@ -2,12 +2,24 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { WDIO_CONFIG_XML, WDIO_OBJECTS_JS, WDIO_TRACER_PATHS } from '../../lib/author/paths.mjs'
 import { confirmPr } from '../../lib/pr/confirmPr.mjs'
-import { PR_BASE, PR_TITLE } from '../../lib/pr/prConstants.mjs'
 import { PrError } from '../../lib/pr/prError.mjs'
-import { WDIO_BRANCH } from '../../lib/plan/authoringTargets.mjs'
+import { localRunSuites } from '../local-run/fixtures/suites.mjs'
 import { readSpy, STUB_PR_URL, writeStage5Stubs } from '../local-run/fixtures/stubBinaries.mjs'
+
+const { sqlView } = localRunSuites()
+const contract = sqlView.contract
+const identity = {
+  repository: contract.pr.repository,
+  base: contract.pr.base,
+  head: contract.head,
+  title: contract.pr.title,
+}
+
+function flagValue(argv, name) {
+  const index = argv.indexOf(name)
+  return index === -1 ? undefined : argv[index + 1]
+}
 
 function touch(worktreePath, relative) {
   const path = join(worktreePath, relative)
@@ -43,76 +55,86 @@ describe('confirmPr', () => {
     ...extra,
   })
 
+  const runConfirm = (stubs, extra = {}) => confirmPr({
+    worktreePath, runDir, contract, env: envFor(stubs, extra),
+  })
+
   it('throws PrError under VITEST when git/gh binaries are blank', async () => {
     await expect(confirmPr({
-      worktreePath, runDir, env: { ...process.env, VITEST: 'true', QA_WDIO_GIT: '', QA_WDIO_GH: '' },
+      worktreePath,
+      runDir,
+      contract,
+      env: { ...process.env, VITEST: 'true', QA_WDIO_GIT: '', QA_WDIO_GH: '' },
     })).rejects.toBeInstanceOf(PrError)
   })
 
-  it('git-adds only tracer paths that exist', async () => {
-    touch(worktreePath, WDIO_CONFIG_XML)
-    touch(worktreePath, WDIO_OBJECTS_JS)
-    const stubs = writeStage5Stubs(root)
-    await confirmPr({ worktreePath, runDir, env: envFor(stubs) })
+  it('git-adds only existing declared/config/spec paths', async () => {
+    touch(worktreePath, contract.config_path)
+    touch(worktreePath, contract.spec_paths[0])
+    touch(worktreePath, 'featureMapping.json')
+    touch(worktreePath, 'constants/library.js')
+    touch(worktreePath, 'bind_map.json')
+    touch(worktreePath, 'tests/wdio/specs/regression/itemInfoDescription/objects.js')
+    const stubs = writeStage5Stubs(root, { gh: { head: identity.head } })
+    await runConfirm(stubs)
     const add = readSpy(stubs.gitSpy).find((entry) => entry.argv[0] === 'add')
-    expect(add.argv.slice(2)).toEqual([WDIO_CONFIG_XML, WDIO_OBJECTS_JS])
-    expect(add.argv.join(' ')).not.toContain('constants/library.js')
-    expect(add.argv.join(' ')).not.toContain('featureMapping.json')
-    expect(add.argv.join(' ')).not.toContain('bind_map.json')
-    expect(WDIO_TRACER_PATHS).toContain(WDIO_CONFIG_XML)
+    expect(add.argv.slice(2)).toEqual([contract.config_path, contract.spec_paths[0]])
+    const added = add.argv.join(' ')
+    expect(added).not.toContain('constants/library.js')
+    expect(added).not.toContain('featureMapping.json')
+    expect(added).not.toContain('bind_map.json')
+    expect(added).not.toContain('itemInfoDescription')
   })
 
-  it('A5: gh pr create uses exact title, base m2021, WDIO branch, no assignee', async () => {
-    const stubs = writeStage5Stubs(root)
-    const result = await confirmPr({ worktreePath, runDir, env: envFor(stubs) })
+  it('creates with contract identity and records pr.json without assignee', async () => {
+    const stubs = writeStage5Stubs(root, { gh: { head: identity.head } })
+    const result = await runConfirm(stubs)
     expect(result.url).toBe(STUB_PR_URL)
     const create = readSpy(stubs.ghSpy).find((entry) => entry.argv.includes('create'))
-    const argv = create.argv
-    expect(argv).toContain('--base')
-    expect(argv[argv.indexOf('--base') + 1]).toBe(PR_BASE)
-    expect(argv).toContain('--head')
-    expect(argv[argv.indexOf('--head') + 1]).toBe(WDIO_BRANCH)
-    expect(argv).toContain('--title')
-    expect(argv[argv.indexOf('--title') + 1]).toBe(PR_TITLE)
-    expect(argv).not.toContain('--assignee')
-    expect(argv.join(' ')).not.toContain('bohu_mstr')
-    expect(argv.join(' ')).not.toMatch(/auto-merge/i)
+    expect(flagValue(create.argv, '--repo')).toBe(identity.repository)
+    expect(flagValue(create.argv, '--base')).toBe(identity.base)
+    expect(flagValue(create.argv, '--head')).toBe(identity.head)
+    expect(flagValue(create.argv, '--title')).toBe(identity.title)
+    expect(flagValue(create.argv, '--body')).toBe(`${identity.title}\n`)
+    expect(create.argv).not.toContain('--assignee')
+    expect(create.argv.join(' ')).not.toContain('bohu_mstr')
+    expect(create.argv.join(' ')).not.toMatch(/auto-merge/i)
     const receipt = JSON.parse(readFileSync(join(runDir, 'pr.json'), 'utf8'))
     expect(receipt).toMatchObject({
       url: STUB_PR_URL,
-      title: PR_TITLE,
-      base: PR_BASE,
-      branch: WDIO_BRANCH,
-      head: WDIO_BRANCH,
+      title: identity.title,
+      base: identity.base,
+      head: identity.head,
+      repository: identity.repository,
+      branch: identity.head,
       assignee: null,
     })
   })
 
-  it('commits with the exact title when git status is dirty', async () => {
-    const stubs = writeStage5Stubs(root)
-    await confirmPr({ worktreePath, runDir, env: envFor(stubs) })
+  it('commits with the contract title when git status is dirty', async () => {
+    const stubs = writeStage5Stubs(root, { gh: { head: identity.head } })
+    await runConfirm(stubs)
     const commit = readSpy(stubs.gitSpy).find((entry) => entry.argv[0] === 'commit')
     expect(commit.argv).toContain('-m')
-    expect(commit.argv[commit.argv.indexOf('-m') + 1]).toBe(PR_TITLE)
+    expect(commit.argv[commit.argv.indexOf('-m') + 1]).toBe(identity.title)
   })
 
-  it('skips commit when git status is clean', async () => {
-    const stubs = writeStage5Stubs(root)
-    await confirmPr({
-      worktreePath, runDir, env: envFor(stubs, { QA_WDIO_GIT_STATUS: 'clean' }),
-    })
+  it('skips commit when git status is clean but still pushes head', async () => {
+    const stubs = writeStage5Stubs(root, { gh: { head: identity.head } })
+    await runConfirm(stubs, { QA_WDIO_GIT_STATUS: 'clean' })
     const gitArgv = readSpy(stubs.gitSpy)
     expect(gitArgv.some((entry) => entry.argv[0] === 'commit')).toBe(false)
-    expect(gitArgv.some((entry) => entry.argv[0] === 'push')).toBe(true)
+    const push = gitArgv.find((entry) => entry.argv[0] === 'push')
+    expect(push.argv).toEqual(['push', '-u', 'origin', identity.head])
   })
 
   it('reuses an existing PR url from gh pr list and does not create a second', async () => {
-    const stubs = writeStage5Stubs(root)
-    await confirmPr({
-      worktreePath, runDir, env: envFor(stubs, { QA_WDIO_GH_LIST: '' }),
-    })
+    const stubs = writeStage5Stubs(root, { gh: { head: identity.head } })
+    await runConfirm(stubs, { QA_WDIO_GH_LIST: '' })
     const gh = readSpy(stubs.ghSpy)
-    expect(gh.some((entry) => entry.argv.includes('list'))).toBe(true)
+    const list = gh.find((entry) => entry.argv.includes('list'))
+    expect(flagValue(list.argv, '--repo')).toBe(identity.repository)
+    expect(flagValue(list.argv, '--head')).toBe(identity.head)
     expect(gh.some((entry) => entry.argv.includes('create'))).toBe(false)
   })
 })

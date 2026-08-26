@@ -4,8 +4,35 @@ import { evaluateLocalGreen } from './evaluateLocalGreen.mjs'
 import { runWdio } from './runWdio.mjs'
 import { writeLocalRunReceipt } from './writeReceipt.mjs'
 
-export async function confirmLocalRun({ worktreePath, baseUrl, username, runDir, env }) {
-  const command = buildLocalRunCommand({ worktreePath, baseUrl, username })
+const present = (value) => String(value ?? '').trim()
+
+function primaryUsername(contract, fallback) {
+  const roles = Array.isArray(contract?.user_roles) ? contract.user_roles : []
+  const primary = roles.find((row) => row?.role === 'primary')
+  return present(primary?.username) || present(fallback)
+}
+
+function configPathOf(contract) {
+  return present(contract?.local_command?.config_path) || present(contract?.config_path)
+}
+
+function caseIdsOf(contract) {
+  const listed = contract?.local_command?.case_ids
+  if (Array.isArray(listed) && listed.length > 0) return listed
+  const selected = Array.isArray(contract?.selected_cases) ? contract.selected_cases : []
+  return selected.map((row) => row?.id).filter(Boolean)
+}
+
+export async function confirmLocalRun({
+  worktreePath, contract, baseUrl, username, roleEnv, runDir, env,
+}) {
+  const command = buildLocalRunCommand({
+    worktreePath,
+    configPath: configPathOf(contract),
+    baseUrl,
+    username: primaryUsername(contract, username),
+    passwordEnvName: present(roleEnv?.primary),
+  })
   const receiptPath = await writeLocalRunReceipt(runDir, command.receiptText)
   const result = runWdio({ command, env })
   return {
@@ -13,6 +40,10 @@ export async function confirmLocalRun({ worktreePath, baseUrl, username, runDir,
     receiptPath,
     exitCode: result.exitCode,
     stdout: result.stdout,
-    verdict: evaluateLocalGreen({ exitCode: result.exitCode, stdout: result.stdout }),
+    verdict: evaluateLocalGreen({
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      caseIds: caseIdsOf(contract),
+    }),
   }
 }

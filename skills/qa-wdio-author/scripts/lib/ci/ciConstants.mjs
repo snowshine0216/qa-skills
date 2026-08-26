@@ -1,7 +1,4 @@
 export const CI_LABEL = 'web_dossier_ci'
-export const CONFIG_FILE = 'ItemInfo_Description.config.xml'
-export const SCRIPT_PATH = 'libraryTest/Jenkinsfile_web.groovy'
-export const STORED_BRANCH = 'm2021'
 export const CI_TRIGGER_FILENAME = 'ci_trigger.json'
 export const DEFAULT_POLL_MS = 2000
 

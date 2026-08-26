@@ -4,30 +4,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { COST_EVENTS_FILENAME } from '../../../../../lib/run-trace/reportIo.mjs'
 import { driveLocalRun } from '../../lib/local-run/driveLocalRun.mjs'
-import { defaultTask, saveState } from '../../lib/pipeline/runState.mjs'
+import { saveState } from '../../lib/pipeline/runState.mjs'
+import { authorClosed } from './fixtures/pipeline.mjs'
+import { localRunSuites } from './fixtures/suites.mjs'
 import { writeStage5Stubs, readSpy } from './fixtures/stubBinaries.mjs'
 
-const BASE_URL = 'https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/'
+const SQL_XML = '--xml=specs/regression/config/reportEditor/reportSqlView.config.xml'
+const FEATURE = 'BCIN-9122'
 
 function readJsonl(path) {
   return readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
-}
-
-function authorClosedTask() {
-  const task = defaultTask('BCED-5250', { env: 'u6btx', envUrl: BASE_URL })
-  return {
-    ...task,
-    automation_user: 'eligible',
-    env_url: BASE_URL,
-    stages: {
-      ...task.stages,
-      init: { ...task.stages.init, status: 'completed' },
-      inputs: { ...task.stages.inputs, status: 'completed' },
-      bind: { ...task.stages.bind, status: 'completed' },
-      plan: { ...task.stages.plan, status: 'completed' },
-      author: { ...task.stages.author, status: 'completed' },
-    },
-  }
 }
 
 describe('driveLocalRun', () => {
@@ -55,20 +41,42 @@ describe('driveLocalRun', () => {
     QA_WDIO_RUNNER_SPY: stubs.wdioSpy,
   })
 
-  const save = async (task) => saveState(runDir, { task, run: { run_id: 'BCED-5250', finalized_at: null } })
+  const save = async (task) => saveState(runDir, {
+    task,
+    run: { run_id: FEATURE, feature: FEATURE, finalized_at: null },
+  })
 
-  it('finishes local_run on five 👉✅ and WDIO 0', async () => {
-    const stubs = writeStage5Stubs(root, { wdio: { checks: 5, exitCode: 0 } })
+  async function plantedTask({ sqlView, extra = {} } = {}) {
+    const { task } = await authorClosed({
+      runDir,
+      feature: FEATURE,
+      contract: sqlView.contract,
+      envUrl: sqlView.baseUrl,
+      env: 'pq2sm',
+      automationUser: sqlView.username,
+      roleEnv: { primary: 'WDIO_PRIMARY_PASSWORD' },
+      ...extra,
+    })
+    return task
+  }
+
+  it('finishes local_run on matching 👉✅ and WDIO 0', async () => {
+    const { sqlView } = localRunSuites()
+    const stubs = writeStage5Stubs(root, { wdio: { caseIds: sqlView.caseIds, exitCode: 0 } })
     const result = await driveLocalRun({
       runDir,
       runId: 'run-green',
-      task: authorClosedTask(),
+      task: await plantedTask({ sqlView }),
       save,
       env: envFor(stubs),
     })
     expect(result.fail).toBeUndefined()
     expect(result.task.stages.local_run.status).toBe('completed')
     expect(result.task.stages.pr.status).toBe('pending')
+    const receipt = readFileSync(join(runDir, 'local-run-command.txt'), 'utf8')
+    expect(receipt).toContain(SQL_XML)
+    expect(receipt).toContain(`--baseUrl=${sqlView.baseUrl}`)
+    expect(receipt).toContain(`--params.credentials.username=${sqlView.username}`)
     const localCost = readJsonl(join(runDir, COST_EVENTS_FILENAME))
       .filter((event) => event.stage === 'local_run')
     expect(localCost.map((event) => `${event.kind}:${event.lifecycle}`)).toEqual([
@@ -77,12 +85,15 @@ describe('driveLocalRun', () => {
     ])
   })
 
-  it('fails local_run on four 👉✅ and does not start pr', async () => {
-    const stubs = writeStage5Stubs(root, { wdio: { checks: 4, exitCode: 0 } })
+  it('fails local_run on 👉🚫 and does not start pr', async () => {
+    const { sqlView } = localRunSuites()
+    const stubs = writeStage5Stubs(root, {
+      wdio: { caseIds: sqlView.caseIds, exitCode: 0, failId: sqlView.caseIds[0] },
+    })
     const result = await driveLocalRun({
       runDir,
       runId: 'run-red',
-      task: authorClosedTask(),
+      task: await plantedTask({ sqlView }),
       save,
       env: envFor(stubs),
     })
@@ -100,8 +111,9 @@ describe('driveLocalRun', () => {
   })
 
   it('is idempotent when local_run already completed', async () => {
-    const stubs = writeStage5Stubs(root, { wdio: { checks: 5, exitCode: 0 } })
-    const base = authorClosedTask()
+    const { sqlView } = localRunSuites()
+    const stubs = writeStage5Stubs(root, { wdio: { caseIds: sqlView.caseIds, exitCode: 0 } })
+    const base = await plantedTask({ sqlView })
     const task = {
       ...base,
       stages: { ...base.stages, local_run: { ...base.stages.local_run, status: 'completed' } },
