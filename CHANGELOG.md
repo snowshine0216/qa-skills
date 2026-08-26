@@ -1,3 +1,9 @@
+## [0.17.1.25] - 2026-08-26
+
+### Changed
+
+- **Customer Defect Analysis Jira comments.** Reproduced regression drafts use a fixed heading order: How to reproduce in-house, Workaround, then Which PR introduced it, and why (including hunt-empty). Env-only and did-not-repro omit the PR heading.
+
 ## [0.17.1.24] - 2026-08-25
 
 ### Added

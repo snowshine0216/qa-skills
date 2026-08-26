@@ -96,6 +96,10 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Persist hierarchy-discovery degradation for approval review.** A Jira hierarchy failure warns and falls back to native subtasks, but the run can still reach approval without a durable incomplete-evidence marker.
 - [ ] **Define a fair 50-child cap across native and hierarchy sources.** Fifty native subtasks can consume the cap before any hierarchy-discovered Story or Task is retained.
 
+## Followups — CDA Jira comment contract (v0.17.1.25)
+
+- [ ] **Inspect hunt title filter.** `gh search prs "<defect-key>"` then keep `^ISSUE-KEY[;:]` drops introducing PRs titled with US/story keys (BCIN-9684 / mojojs#2381). Blame remains the fallback; consider matching story keys from Jira Integration comments too.
+
 ## Followups — qa-wdio-author proving run (v0.17.1.24)
 
 - [ ] **Jenkinsfile `properties {}` resets stored ConfigFile** after the pipeline starts. Skill still does not pass ConfigFile; operator must restore `ItemInfo_Description.config.xml` before `--ci-job` and before any retrigger. Documented in `references/proving-run-blockers.md`.
