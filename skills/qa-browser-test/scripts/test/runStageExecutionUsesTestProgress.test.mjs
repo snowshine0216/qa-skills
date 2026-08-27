@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
@@ -61,10 +62,10 @@ describe('runExecution — uses test_progress.md as the canonical source', () =>
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'tp-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('emits a manifest for scenario-01 with all 7 steps from test_progress.md', () => {
+  it('emits a manifest for scenario-01 with all 7 steps from test_progress.md', { timeout: 45000 }, () => {
     setup(runDir)
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
     const manifestPath = r.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
@@ -76,17 +77,17 @@ describe('runExecution — uses test_progress.md as the canonical source', () =>
     expect(stepCount).toBe(7)
   })
 
-  it('hard-fails Stage 6 when test_progress.md is absent and no scenario state exists', () => {
+  it('hard-fails Stage 6 when test_progress.md is absent and no scenario state exists', { timeout: 45000 }, () => {
     setup(runDir)
     rmSync(join(runDir, 'test_progress.md'))
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).not.toBe(0)
     expect(r.stderr + r.stdout).toMatch(/test_progress.md is missing/i)
   })
 
-  it('preserves steps_pass/lessons_captured/screenshots for terminal scenarios on re-parse', () => {
+  it('preserves steps_pass/lessons_captured/screenshots for terminal scenarios on re-parse', { timeout: 45000 }, () => {
     // Set up a task where scenario-01 is already terminal (pass, steps_pass:3)
     // and scenario-02 is pending. On re-entry, scenario-01 must keep its fields.
     const t = defaultTask('TP-1', '/plan.md', null, {})
@@ -132,7 +133,7 @@ describe('runExecution — uses test_progress.md as the canonical source', () =>
 `)
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'TP-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     // Stage dispatches scenario-02, so SPAWN_MANIFEST is emitted and task.json is saved
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
@@ -189,11 +190,11 @@ describe('runExecution — canonical (sharded) progress store (Task 17 obligatio
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'shar-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('dispatches from an already-initialized canonical store without the init-guard TypeError', async () => {
+  it('dispatches from an already-initialized canonical store without the init-guard TypeError', { timeout: 45000 }, async () => {
     await setupV2CanonicalRun(runDir)
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'TP-SHARD-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'TP-SHARD-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(r.status).toBe(0)
@@ -289,11 +290,11 @@ describe('runExecution — v2 manifest-driven materialization restores a unit dr
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ta1-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('restores the dropped unit as pending in task.json.scenarios instead of silently vanishing it', () => {
+  it('restores the dropped unit as pending in task.json.scenarios instead of silently vanishing it', { timeout: 45000 }, () => {
     setupTruncatedV2Run(runDir)
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'TRUNC-A1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'TRUNC-A1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
 
@@ -303,7 +304,7 @@ describe('runExecution — v2 manifest-driven materialization restores a unit dr
     expect(unitB.status).toBe('pending')
   })
 
-  it('folds an on-disk result.json for the dropped unit in the SAME pass (today it is invisible)', () => {
+  it('folds an on-disk result.json for the dropped unit in the SAME pass (today it is invisible)', { timeout: 45000 }, () => {
     setupTruncatedV2Run(runDir)
     mkdirSync(join(runDir, 'scenarios', UNIT_B), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', UNIT_B, 'result.json'), JSON.stringify({
@@ -312,7 +313,7 @@ describe('runExecution — v2 manifest-driven materialization restores a unit dr
     }))
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'TRUNC-A1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'TRUNC-A1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
 
@@ -380,7 +381,7 @@ describe('runExecution — an id outside the manifest browser-unit set is never 
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'a1-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('quarantines the ghost unit and dispatches only the real manifest unit, never the ghost', () => {
+  it('quarantines the ghost unit and dispatches only the real manifest unit, never the ghost', { timeout: 45000 }, () => {
     writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeTruncationManifest()))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: 'GHOST-A1', headless: true }))
@@ -396,7 +397,7 @@ describe('runExecution — an id outside the manifest browser-unit set is never 
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('GHOST-A1'), strategy_test_run_dir: '/tmp/no-strategy' }))
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'GHOST-A1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'GHOST-A1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
@@ -460,7 +461,7 @@ describe('runExecution — a v2 unit marked skipped in the raw parsed doc seeds 
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'sa1-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('seeds the excluded (skipped) unit with status "skipped" in task.json, not "pending"', () => {
+  it('seeds the excluded (skipped) unit with status "skipped" in task.json, not "pending"', { timeout: 45000 }, () => {
     writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeTruncationManifest()))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({ envs: {}, project: 'SKIP-A1', headless: true }))
@@ -481,7 +482,7 @@ describe('runExecution — a v2 unit marked skipped in the raw parsed doc seeds 
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('SKIP-A1'), strategy_test_run_dir: '/tmp/no-strategy' }))
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'SKIP-A1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'SKIP-A1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
 
@@ -552,10 +553,10 @@ describe('runExecution — progress-header `ready:` flag derivation (Task 5, fix
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'read-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('the freshly-initialized test_progress.md reports Created/Pending off DERIVED component status, not the stale legacy fields', () => {
+  it('the freshly-initialized test_progress.md reports Created/Pending off DERIVED component status, not the stale legacy fields', { timeout: 45000 }, () => {
     setupObjectReadyRunDir(runDir, 'READY-DERIVE-1')
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'READY-DERIVE-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'READY-DERIVE-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
 

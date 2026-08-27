@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/catalog/cmd-reindex.mjs')
@@ -26,7 +27,7 @@ describe('cmd-reindex summary includes cross_functional count (Fix 1)', () => {
       writeArticle(join(kb, 'operational', 'o1.md'), 'operational', 'o1', 'O1')
       writeArticle(join(kb, 'cross_functional', 'x1.md'), 'cross_functional', 'x1', 'X1')
       writeArticle(join(kb, 'cross_functional', 'x2.md'), 'cross_functional', 'x2', 'X2')
-      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: 15000 })
+      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/Indexed 4 articles \(1 domain, 1 operational, 2 cross_functional\)\./)
     } finally {
@@ -41,7 +42,7 @@ describe('cmd-reindex summary includes cross_functional count (Fix 1)', () => {
       mkdirSync(join(kb, 'operational'), { recursive: true })
       writeArticle(join(kb, 'domain', 'd1.md'), 'domain', 'd1', 'D1')
       writeArticle(join(kb, 'operational', 'o1.md'), 'operational', 'o1', 'O1')
-      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: 15000 })
+      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/Indexed 2 articles \(1 domain, 1 operational, 0 cross_functional\)\./)
     } finally {

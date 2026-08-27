@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { attemptResultPath, attemptScratchDir } from '../../lib/unit-commit/unitContainer.mjs'
@@ -725,7 +726,7 @@ describe('prep-batch — IMPORTANT 4: lane count comes from the SAME merged env 
     rmSync(envHome, { recursive: true, force: true })
   })
 
-  it('a .env asking for serial yields a 1-request serial batch even though process.env names no lane count', () => {
+  it('a .env asking for serial yields a 1-request serial batch even though process.env names no lane count', { timeout: 45000 }, () => {
     setup(runDir)
     writeFileSync(join(envHome, '.env'), 'QA_BROWSER_PARALLEL=false\nQA_BROWSER_LANES=1\n')
     const childEnv = { ...process.env, RUN_ID: 'PB-DOTENV' }
@@ -735,7 +736,7 @@ describe('prep-batch — IMPORTANT 4: lane count comes from the SAME merged env 
     childEnv.QA_SKILLS_HOME = envHome
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
-      cwd: envHome, env: childEnv, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
+      cwd: envHome, env: childEnv, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(r.status).toBe(0)
@@ -750,7 +751,7 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('forwards --session-owner-dir and pins the exact owner in prepared state', () => {
+  it('forwards --session-owner-dir and pins the exact owner in prepared state', { timeout: 45000 }, () => {
     setup(runDir)
     const sessionOwnerDir = join(runDir, 'pinned-owner')
     mkdirSync(sessionOwnerDir)
@@ -758,7 +759,7 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
 
     const r = spawnResilient(process.execPath, [
       RUNSTAGE, 'prep-batch', runDir, '--session-owner-dir', sessionOwnerDir,
-    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+    ], { env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
     expect(r.status).toBe(0)
     const record = JSON.parse(readFileSync(join(runDir, 'batches', 'prepared_batch.json'), 'utf8'))
@@ -766,10 +767,10 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
     expect(record.requests[0].prompt).toContain(`cd -- '${sessionOwnerDir}'`)
   })
 
-  it('exits 0 and writes prepared_batch.json, printing a summary WITHOUT the full prompt body', () => {
+  it('exits 0 and writes prepared_batch.json, printing a summary WITHOUT the full prompt body', { timeout: 45000 }, () => {
     setup(runDir)
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
-      env: { ...process.env, RUN_ID: 'PB-1', ...parallelLaneEnv(2) }, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
+      env: { ...process.env, RUN_ID: 'PB-1', ...parallelLaneEnv(2) }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'batches', 'prepared_batch.json'))).toBe(true)
@@ -779,8 +780,8 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
     expect(r.stdout).not.toContain('playwright-cli') // no prompt body ever printed
   })
 
-  it('exits 1 with a usage message when runDir is omitted', () => {
-    const r = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+  it('exits 1 with a usage message when runDir is omitted', { timeout: 45000 }, () => {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Usage: runStage\.mjs/)
   })

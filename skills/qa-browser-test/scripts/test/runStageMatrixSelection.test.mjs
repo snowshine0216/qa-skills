@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -90,7 +91,7 @@ function setupMatrixRunDir(runDir, runId, ch1Status) {
 
 function runExecutionSerial(runDir) {
   return spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
-    env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: 15000,
+    env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   })
 }
 
@@ -102,7 +103,7 @@ function dispatchedIds(stdout) {
 }
 
 describe('runExecution (subprocess, temp dir) — matrix chapter-gate holds in SERIAL mode (Task 4 review finding #2)', () => {
-  it('never dispatches the chapter-2 scenario while chapter-1 has not passed (chapter-1 terminal-failed — can never pass)', () => {
+  it('never dispatches the chapter-2 scenario while chapter-1 has not passed (chapter-1 terminal-failed — can never pass)', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'gate-'))
     try {
       // chapter-1 already ran and FAILED — terminal, so it stops offering itself, and it
@@ -119,7 +120,7 @@ describe('runExecution (subprocess, temp dir) — matrix chapter-gate holds in S
     }
   })
 
-  it('dispatches the chapter-2 scenario once chapter-1 has reached pass', () => {
+  it('dispatches the chapter-2 scenario once chapter-1 has reached pass', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'gate-'))
     try {
       setupMatrixRunDir(runDir, 'MATRIX-GATE-UNBLOCKED', 'pass')

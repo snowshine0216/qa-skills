@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/ingest/cmd-collect.mjs')
@@ -20,7 +21,7 @@ describe('cmd-collect argparse hardening (ADR-0005)', () => {
     it(`${flag} at end of args exits 2 with "${flag} requires a value"`, () => {
       const kb = setupKb()
       try {
-        const r = spawnSync(NODE, [CMD, kb, flag], { encoding: 'utf8', timeout: 15000 })
+        const r = spawnSync(NODE, [CMD, kb, flag], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
         expect(r.status).toBe(2)
         expect(r.stderr).toMatch(new RegExp(`${flag} requires a value`))
       } finally {
@@ -33,7 +34,7 @@ describe('cmd-collect argparse hardening (ADR-0005)', () => {
       const kb = setupKb()
       try {
         const r = spawnSync(NODE, [CMD, kb, flag, other, 'x'],
-          { encoding: 'utf8', timeout: 15000 })
+          { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
         expect(r.status).toBe(2)
         expect(r.stderr).toMatch(new RegExp(`${flag} requires a value \\(got '${other}'\\)`))
       } finally {
@@ -45,7 +46,7 @@ describe('cmd-collect argparse hardening (ADR-0005)', () => {
   it('AC-EU-1 (Q4 unification): missing --source / --run entirely exits 2 (was 1)', () => {
     const kb = setupKb()
     try {
-      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: 15000 })
+      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--source and --run are required/)
     } finally {

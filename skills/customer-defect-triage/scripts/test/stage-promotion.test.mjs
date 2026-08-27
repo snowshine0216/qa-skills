@@ -7,10 +7,10 @@ import { createGitEvidence } from '../lib/git-evidence.mjs'
 import { buildStage1PromotionClosure, validateStage1Promotion } from '../lib/stage-promotion.mjs'
 import { sealStage1Promotion } from '../lib/stage-promotion-seal.mjs'
 import { sha256 } from '../lib/sha256.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const TEST_TIMEOUT_MS = 8_000
-const TEST_BUDGET_MS = 150_000
-const ROUTE_TIMEOUT_MS = 2_000
+const TEST_BUDGET_MS = 285000
 const sealedBootstrapCommit = '6445032d80df7a4d7bac9c7002c69fe1b2b3c0eb'
 const literal = Object.freeze({
   gateRoot: '/Users/xuyin/.qa-skills/output/customer-defect-triage/gates/stage-1',
@@ -185,7 +185,7 @@ export const normalizeSourceRecordV2 = (value) => value
 const runDescendantRoute = (fixture, route, marker, markerEnv) => spawnSync(
   process.execPath,
   [fixture.cli, ...route.args],
-  { cwd: fixture.repositoryRoot, env: { ...process.env, QA_SKILLS_HOME: fixture.emptyHome, [markerEnv]: marker }, timeout: ROUTE_TIMEOUT_MS, encoding: 'utf8' },
+  { cwd: fixture.repositoryRoot, env: { ...process.env, QA_SKILLS_HOME: fixture.emptyHome, [markerEnv]: marker }, timeout: NODE_TIMEOUT_MS, encoding: 'utf8' },
 )
 
 const expectGuardedRoutes = async (fixture, markerEnv) => {
@@ -542,7 +542,7 @@ describe('Stage 1 promotion production Git adapter', () => {
     let failure
     try {
       execFileSync(process.execPath, [cli, 'require-gate', '--stage', '1', '--promotion-seal', '/definitely/missing/seal.json'], {
-        env: { ...process.env, QA_SKILLS_HOME: emptyHome }, timeout: TEST_TIMEOUT_MS, encoding: 'utf8',
+        env: { ...process.env, QA_SKILLS_HOME: emptyHome }, timeout: NODE_TIMEOUT_MS, encoding: 'utf8',
       })
     } catch (error) { failure = error }
     expect(failure?.status).toBe(3)

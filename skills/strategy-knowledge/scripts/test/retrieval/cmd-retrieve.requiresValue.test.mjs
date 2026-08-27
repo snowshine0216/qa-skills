@@ -24,7 +24,7 @@ describe('cmd-retrieve argparse hardening (ADR-0005)', () => {
     it(`${flag} at end of args exits 2 with "${flag} requires a value"`, () => {
       const kb = setupKb()
       try {
-        const r = spawnSync(NODE, [CMD, kb, flag], { encoding: 'utf8', timeout: 15000 })
+        const r = spawnSync(NODE, [CMD, kb, flag], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
         expect(r.status).toBe(2)
         expect(r.stderr).toMatch(new RegExp(`${flag} requires a value`))
       } finally {
@@ -36,7 +36,7 @@ describe('cmd-retrieve argparse hardening (ADR-0005)', () => {
       const kb = setupKb()
       try {
         const r = spawnSync(NODE, [CMD, kb, flag, '--json'],
-          { encoding: 'utf8', timeout: 15000 })
+          { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
         expect(r.status).toBe(2)
         expect(r.stderr).toMatch(new RegExp(`${flag} requires a value \\(got '--json'\\)`))
       } finally {
@@ -56,7 +56,7 @@ describe('cmd-retrieve argparse hardening (ADR-0005)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', ''],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--query requires a value \(got ''\)/)
     } finally {

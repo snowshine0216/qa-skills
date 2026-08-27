@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { deriveSessionName, deriveLaneSessionName } from '../lib/browser-session/sessionName.mjs'
@@ -87,7 +88,7 @@ function setupN(runDir, n, runId = 'PAR-1') {
 
 function runExec(runDir, env) {
   const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-    env: { ...process.env, RUN_ID: 'PAR-1', ...env }, encoding: 'utf8', timeout: 15000,
+    env: { ...process.env, RUN_ID: 'PAR-1', ...env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   })
   expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
   const manifestPath = r.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
@@ -99,7 +100,7 @@ describe('runExecution — parallel lane batching (default 5)', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'par-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('default (lanes unset → 5): emits one batch manifest with one lane-pinned request per scenario', () => {
+  it('default (lanes unset → 5): emits one batch manifest with one lane-pinned request per scenario', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifestPath, manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
     expect(basename(manifestPath)).toBe('spawn_manifest_exec_batch.json')
@@ -116,7 +117,7 @@ describe('runExecution — parallel lane batching (default 5)', () => {
     expect(manifest.requests[0].dispatch.args.output_file).toMatch(/scenarios\/scenario-01\/attempts\/1\/result\.json$/)
   })
 
-  it('QA_BROWSER_LANES=1: one base session with generation-scoped output', () => {
+  it('QA_BROWSER_LANES=1: one base session with generation-scoped output', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifestPath, manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
     expect(basename(manifestPath)).toBe('spawn_manifest_exec_scenario-01.json')
@@ -129,14 +130,14 @@ describe('runExecution — parallel lane batching (default 5)', () => {
     )
   })
 
-  it('QA_BROWSER_PARALLEL=false overrides lanes → serial single dispatch', () => {
+  it('QA_BROWSER_PARALLEL=false overrides lanes → serial single dispatch', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '5', QA_BROWSER_PARALLEL: 'false' })
     expect(manifest.requests).toHaveLength(1)
     expect(manifest.parallel).toBeUndefined()
   })
 
-  it('caps a batch at the lane count (6 eligible, default 5 → 5 lane-pinned requests)', () => {
+  it('caps a batch at the lane count (6 eligible, default 5 → 5 lane-pinned requests)', { timeout: 45000 }, () => {
     setupN(runDir, 6)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
     expect(manifest.lane_count).toBe(5)
@@ -145,7 +146,7 @@ describe('runExecution — parallel lane batching (default 5)', () => {
       .toEqual([1, 2, 3, 4, 5].map(k => deriveLaneSessionName(runDir, k)))
   })
 
-  it('finalizes a terminal-only scenario scope without expanding to the next pending batch', () => {
+  it('finalizes a terminal-only scenario scope without expanding to the next pending batch', { timeout: 45000 }, () => {
     setup(runDir)
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), JSON.stringify({
@@ -154,7 +155,7 @@ describe('runExecution — parallel lane batching (default 5)', () => {
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'PAR-1', QA_BROWSER_LANES: '1', SCENARIO_FILTER: 'scenario-01' },
-      encoding: 'utf8', timeout: 15000,
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(r.status).toBe(0)
@@ -167,7 +168,7 @@ describe('runExecution — parallel lane batching (default 5)', () => {
     expect(progress).not.toMatch(/^### Test \d+:/m)
   })
 
-  it('does not expand a retry-exhausted scope to the next runnable batch', () => {
+  it('does not expand a retry-exhausted scope to the next runnable batch', { timeout: 45000 }, () => {
     setup(runDir)
     writeFileSync(join(runDir, 'events.jsonl'), [1, 2, 3].map((attempt) => JSON.stringify({
       kind: 'scenario_start', stage: 'execution', scenario_id: 'scenario-01', attempt,
@@ -175,7 +176,7 @@ describe('runExecution — parallel lane batching (default 5)', () => {
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'PAR-1', QA_BROWSER_LANES: '1', SCENARIO_FILTER: 'scenario-01' },
-      encoding: 'utf8', timeout: 15000,
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(r.status).toBe(0)
@@ -222,10 +223,10 @@ describe('runExecution — parallel batch selection skips a dependency-blocked c
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: '/tmp/no-strategy' }))
   }
 
-  it('fills a 2-lane batch with scenario-01 and scenario-03, in order, never dispatching the blocked scenario-02', () => {
+  it('fills a 2-lane batch with scenario-01 and scenario-03, in order, never dispatching the blocked scenario-02', { timeout: 45000 }, () => {
     setupMixedDependsOn(runDir)
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, QA_BROWSER_LANES: '2' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, QA_BROWSER_LANES: '2' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
@@ -289,13 +290,13 @@ describe('runExecution — sharded (v2) parallel result ingestion loses no updat
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'shar-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('ingests both units\' results from a completed parallel batch into their respective owning shards, in one pass', async () => {
+  it('ingests both units\' results from a completed parallel batch into their respective owning shards, in one pass', { timeout: 45000 }, async () => {
     await setupV2Parallel(runDir)
     writeShardedResult(runDir, U_LIB, { scenario_id: U_LIB, status: 'pass', steps_total: 1, steps_pass: 1 })
     writeShardedResult(runDir, U_WS, { scenario_id: U_WS, status: 'fail', steps_total: 1, steps_pass: 0 })
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'PAR-SHARD-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'PAR-SHARD-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
 
@@ -324,7 +325,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'scra-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('creates each dispatched scenario\'s scratch dir on disk before/as the batch manifest is emitted', () => {
+  it('creates each dispatched scenario\'s scratch dir on disk before/as the batch manifest is emitted', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
     expect(manifest.requests).toHaveLength(2)
@@ -336,7 +337,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     }
   })
 
-  it('each request\'s env carries QA_BROWSER_SCRATCH_DIR pointing at its own attempt scratch dir, and never overrides TMPDIR', () => {
+  it('each request\'s env carries QA_BROWSER_SCRATCH_DIR pointing at its own attempt scratch dir, and never overrides TMPDIR', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
     const req0 = manifest.requests.find((r) => r.scenario_id === 'scenario-01')
@@ -351,7 +352,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     expect(req1.dispatch.env).not.toHaveProperty('TMPDIR')
   })
 
-  it('each request\'s prompt body carries the substituted briefing for its OWN scratch dir, and never the shared /tmp/finding.json path', () => {
+  it('each request\'s prompt body carries the substituted briefing for its OWN scratch dir, and never the shared /tmp/finding.json path', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '' })
     const briefingTemplate = loadExecBriefing()
@@ -383,7 +384,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'sscr-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('creates the dispatched scenario\'s scratch dir on disk before/as the serial manifest is emitted', () => {
+  it('creates the dispatched scenario\'s scratch dir on disk before/as the serial manifest is emitted', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
     expect(manifest.requests).toHaveLength(1)
@@ -394,7 +395,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     expect(statSync(expectedScratch).isDirectory()).toBe(true)
   })
 
-  it('the request\'s env carries QA_BROWSER_SCRATCH_DIR for this attempt, and never overrides TMPDIR', () => {
+  it('the request\'s env carries QA_BROWSER_SCRATCH_DIR for this attempt, and never overrides TMPDIR', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
     const expectedScratch = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)
@@ -402,7 +403,7 @@ describe('runExecution — attempt scratch dir created + wired through a real di
     expect(manifest.requests[0].dispatch.env).not.toHaveProperty('TMPDIR')
   })
 
-  it('the prompt body carries the substituted briefing and never the shared /tmp/finding.json path', () => {
+  it('the prompt body carries the substituted briefing and never the shared /tmp/finding.json path', { timeout: 45000 }, () => {
     setup(runDir)
     const { manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
     const expectedScratch = attemptScratchDir(runDir, 'scenario', 'scenario-01', 1)

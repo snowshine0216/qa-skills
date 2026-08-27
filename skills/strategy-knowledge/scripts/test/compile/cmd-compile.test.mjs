@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/compile/cmd-compile.mjs')
@@ -29,7 +30,7 @@ describe('cmd-compile under SPAWN_BRIDGE=orchestrator', () => {
       const r = spawnSync(NODE, [CMD, kb, '--source', 'qa-browser-test', '--run', 'BCIN-2681'], {
         env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
         encoding: 'utf8',
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/^SPAWN_MANIFEST: /m)
@@ -55,7 +56,7 @@ describe('cmd-compile under SPAWN_BRIDGE=orchestrator', () => {
       ], {
         env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' },
         encoding: 'utf8',
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/Article written:/)

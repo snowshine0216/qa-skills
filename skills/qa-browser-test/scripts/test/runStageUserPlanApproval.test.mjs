@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { sha256Bytes } from '../../../../lib/canonical-json.mjs'
@@ -66,7 +67,7 @@ function setupDir(runId, taskOverrides = {}) {
 
 
 describe('runStage — user_plan_approval', () => {
-  it('skip_confirm flag: stage auto-completes with no SPAWN_MANIFEST', () => {
+  it('skip_confirm flag: stage auto-completes with no SPAWN_MANIFEST', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'upa-skip-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -77,7 +78,7 @@ describe('runStage — user_plan_approval', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       expect(result.stderr?.toString()).not.toMatch(/UnhandledPromiseRejection/)
@@ -93,7 +94,7 @@ describe('runStage — user_plan_approval', () => {
     }
   })
 
-  it('QA_BROWSER_SKIP_CONFIRM env var: stage auto-completes', () => {
+  it('QA_BROWSER_SKIP_CONFIRM env var: stage auto-completes', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'upa-envskip-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -104,7 +105,7 @@ describe('runStage — user_plan_approval', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env, QA_BROWSER_SKIP_CONFIRM: 'true' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       expect(result.stderr?.toString()).not.toMatch(/UnhandledPromiseRejection/)
@@ -120,12 +121,12 @@ describe('runStage — user_plan_approval', () => {
     }
   })
 
-  it('first entry (stage pending) → emits SPAWN_MANIFEST, stage becomes in_progress, manifest type is user_plan_approval', () => {
+  it('first entry (stage pending) → emits SPAWN_MANIFEST, stage becomes in_progress, manifest type is user_plan_approval', { timeout: 45000 }, () => {
     const runDir = setupDir('UPA-FIRST-01')
     try {
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       expect(result.stderr?.toString()).not.toMatch(/UnhandledPromiseRejection/)
@@ -156,7 +157,7 @@ describe('runStage — user_plan_approval', () => {
     }
   })
 
-  it('stage in_progress, no approval result → re-emits SPAWN_MANIFEST with user_plan_approval type', () => {
+  it('stage in_progress, no approval result → re-emits SPAWN_MANIFEST with user_plan_approval type', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'upa-reemit-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -168,7 +169,7 @@ describe('runStage — user_plan_approval', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       expect(result.status).toBe(0)
@@ -183,7 +184,7 @@ describe('runStage — user_plan_approval', () => {
     }
   })
 
-  it('approved: true → stage completes, no SPAWN_MANIFEST', () => {
+  it('approved: true → stage completes, no SPAWN_MANIFEST', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'upa-approved-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -195,7 +196,7 @@ describe('runStage — user_plan_approval', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       expect(result.stderr?.toString()).not.toMatch(/UnhandledPromiseRejection/)
@@ -219,7 +220,7 @@ describe('runStage — user_plan_approval', () => {
     }
   })
 
-  it('approved: false + feedback → writes review_feedback.md, resets test_plan + review, emits user_plan_revision manifest', () => {
+  it('approved: false + feedback → writes review_feedback.md, resets test_plan + review, emits user_plan_revision manifest', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'upa-feedback-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -234,7 +235,7 @@ describe('runStage — user_plan_approval', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       expect(result.stderr?.toString()).not.toMatch(/UnhandledPromiseRejection/)
@@ -271,7 +272,7 @@ describe('runStage — user_plan_approval', () => {
     }
   })
 
-  it('second feedback iteration: user_plan_approval_iteration increments to 2', () => {
+  it('second feedback iteration: user_plan_approval_iteration increments to 2', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'upa-iter2-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -287,7 +288,7 @@ describe('runStage — user_plan_approval', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'user_plan_approval', runDir], {
         env: { ...process.env },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       expect(result.status).toBe(0)

@@ -41,6 +41,7 @@ import {
   deterministicIntegrityReviewMode,
   deterministicProjectionMode,
 } from '../../../skills/qa-browser-test/scripts/lib/trace/stageExecutionMode.mjs'
+import { NODE_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const TOOL_ROOT = join(HERE, '..')
@@ -1950,7 +1951,7 @@ describe('the CLI entry point', () => {
   })
 
   it('exits 2 on an unknown flag rather than booting on a misread port', () => {
-    const result = spawnSync(process.execPath, [join(TOOL_ROOT, 'server.mjs'), '--nope'], { encoding: 'utf8', timeout: 15000 })
+    const result = spawnSync(process.execPath, [join(TOOL_ROOT, 'server.mjs'), '--nope'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(result.status).toBe(2)
     expect(result.stderr).toMatch(/Unknown option/)
   })

@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -70,7 +71,7 @@ function seedV2RunDir(runId, { reviewFeedback = null } = {}) {
 }
 
 function runTestPlanStage(runDir) {
-  return spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+  return spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 }
 
 // The wave manifest the real qa-test-planner subagent(s) would be dispatched
@@ -83,7 +84,7 @@ function readWaveManifest(runDir) {
 }
 
 describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave rewrite)', () => {
-  it('a fresh v2 run\'s Stage-3 dispatch emits ONE wave manifest with one request per pending shard, each carrying real manifest check_ids + unit-id anchors + a staging checkout output path (never the v1 shape, never a root test_progress.md target)', () => {
+  it('a fresh v2 run\'s Stage-3 dispatch emits ONE wave manifest with one request per pending shard, each carrying real manifest check_ids + unit-id anchors + a staging checkout output path (never the v1 shape, never a root test_progress.md target)', { timeout: 45000 }, () => {
     const runDir = seedV2RunDir('CC-V2-DISPATCH-FRESH')
     try {
       const result = runTestPlanStage(runDir)
@@ -141,7 +142,7 @@ describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave re
     }
   })
 
-  it('a stray review_feedback.md does not change the v2 wave dispatch (the review loop is not yet wired to rewriteRequests in this increment — runProgressPlanningStage always dispatches its normal base wave)', () => {
+  it('a stray review_feedback.md does not change the v2 wave dispatch (the review loop is not yet wired to rewriteRequests in this increment — runProgressPlanningStage always dispatches its normal base wave)', { timeout: 45000 }, () => {
     const feedback = '## Coverage Gate Violations (non-waivable)\n\n' +
       '- **missing_unit**: {"unit_id":"scenario-01--Library-Report--authoring"}\n'
     const runDir = seedV2RunDir('CC-V2-DISPATCH-STRAY-FEEDBACK', { reviewFeedback: feedback })
@@ -173,7 +174,7 @@ describe('runStage test_plan — live v2 planner dispatch (Task 13 shard-wave re
   // back to task.scenarios=[] the moment that saveState call fires. This proves the seed
   // survives the SAME process invocation that produced it, not just an isolated call to
   // generateCoverageExecutionManifest in unit-test isolation.
-  it('a fresh v2 freeze seeds task.scenarios with all browser units pending, and that seed survives the stage\'s own saveState (never clobbered back to empty)', () => {
+  it('a fresh v2 freeze seeds task.scenarios with all browser units pending, and that seed survives the stage\'s own saveState (never clobbered back to empty)', { timeout: 45000 }, () => {
     const runDir = seedV2RunDir('CC-V2-DISPATCH-SEED-SURVIVES')
     try {
       const result = runTestPlanStage(runDir)

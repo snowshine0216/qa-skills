@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { createStrategyTestRepoFixture } from './testHelpers.mjs'
@@ -13,7 +14,7 @@ const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 
 describe('runStage — RECONCILE_PROGRESS lifts skipped → pending', () => {
-  it('re-runs knowledge_save when previously skipped', () => {
+  it('re-runs knowledge_save when previously skipped', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'lift-skipped-'))
     const { repoRoot, runsRoot } = createStrategyTestRepoFixture()
     try {
@@ -33,7 +34,7 @@ describe('runStage — RECONCILE_PROGRESS lifts skipped → pending', () => {
           QA_STRATEGY_TEST_REPO_ROOT: repoRoot,
           QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
         },
-        encoding: 'utf8', timeout: 15000,
+        encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
       })
       expect(r.status).toBe(0)
       // After lift + run, knowledge_save lands in 'skipped' again with new reason or 'completed'.

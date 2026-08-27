@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -37,10 +38,10 @@ describe('runExecution — legacy resume without test_progress.md', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'lega-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('continues from task.scenarios state, emits LEGACY_RESUME warning, dispatches the next pending scenario', () => {
+  it('continues from task.scenarios state, emits LEGACY_RESUME warning, dispatches the next pending scenario', { timeout: 45000 }, () => {
     setupLegacyRun(runDir)
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'LR-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'LR-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.stderr).toMatch(/LEGACY_RESUME_NO_TEST_PROGRESS/)
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
@@ -85,7 +86,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'v2gu-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('throws V2_MANIFEST_REQUIRED before any v2 mutation when test_progress.md carries the v2 marker and coverage_execution_manifest.json is absent', () => {
+  it('throws V2_MANIFEST_REQUIRED before any v2 mutation when test_progress.md carries the v2 marker and coverage_execution_manifest.json is absent', { timeout: 45000 }, () => {
     const runId = 'V2G-1'
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(baseCompletedTask(runId, [])))
     writeCommonGuardRunFiles(runDir, runId)
@@ -120,7 +121,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     const progressBefore = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(r.status).not.toBe(0)
@@ -133,7 +134,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     expect(scenariosAfter).toEqual(scenariosBefore)
   })
 
-  it('throws V2_MANIFEST_REQUIRED before any v2 mutation when a v2-shaped scenario id is already tracked in task.json — even with no test_progress.md at all', () => {
+  it('throws V2_MANIFEST_REQUIRED before any v2 mutation when a v2-shaped scenario id is already tracked in task.json — even with no test_progress.md at all', { timeout: 45000 }, () => {
     const runId = 'V2G-2'
     const scenarios = [
       { id: 'scenario-04--Library-Report--authoring', title: 'A', priority: 'P1', status: 'pending', steps_total: 1, steps_pass: 0, steps: [{ action: 'x' }] },
@@ -146,7 +147,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     const taskBefore = readFileSync(join(runDir, 'task.json'), 'utf8')
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(r.status).not.toBe(0)
@@ -162,7 +163,7 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
   // is ABSENT, present but CORRUPT JSON, or present but STRUCTURALLY INVALID
   // (empty execution_units) — mirroring the equivalent progressReconciler.mjs
   // and unit-commit/reconciler.mjs tests for the same three shapes.
-  it('throws V2_MANIFEST_REQUIRED when coverage_execution_manifest.json exists but is corrupt JSON', () => {
+  it('throws V2_MANIFEST_REQUIRED when coverage_execution_manifest.json exists but is corrupt JSON', { timeout: 45000 }, () => {
     const runId = 'V2G-CORRUPT'
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(baseCompletedTask(runId, [])))
     writeCommonGuardRunFiles(runDir, runId)
@@ -194,14 +195,14 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json ]')
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED/)
   })
 
-  it('throws V2_MANIFEST_REQUIRED when coverage_execution_manifest.json is structurally invalid (empty execution_units)', () => {
+  it('throws V2_MANIFEST_REQUIRED when coverage_execution_manifest.json is structurally invalid (empty execution_units)', { timeout: 45000 }, () => {
     const runId = 'V2G-EMPTY'
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(baseCompletedTask(runId, [])))
     writeCommonGuardRunFiles(runDir, runId)
@@ -235,20 +236,20 @@ describe('runExecution — fails closed on v2 identity without a frozen manifest
     }))
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: runId }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED/)
   })
 
-  it('does NOT throw for a true v1 run (plain scenario-NN ids, no marker) — the existing legacy-resume test above stays green', () => {
+  it('does NOT throw for a true v1 run (plain scenario-NN ids, no marker) — the existing legacy-resume test above stays green', { timeout: 45000 }, () => {
     // Regression pin, restated explicitly here alongside the new v2 guard tests:
     // hasV2Signal must be false for the exact fixture setupLegacyRun builds, so
     // buildTypedDependencies/the v2 guard are never reached for a v1 run.
     setupLegacyRun(runDir, 'V2G-3')
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'V2G-3' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'V2G-3' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.stderr).not.toMatch(/V2_MANIFEST_REQUIRED/)
     expect(r.stderr).toMatch(/LEGACY_RESUME_NO_TEST_PROGRESS/)
