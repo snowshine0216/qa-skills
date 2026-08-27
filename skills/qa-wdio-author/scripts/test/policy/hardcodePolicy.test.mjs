@@ -7,32 +7,45 @@ const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 
 
 const FORBIDDEN = [
   'BCED-5250',
+  'BCIN-9122',
   'ItemInfo_Description',
   'itemInfoDescription',
+  'ItemInfo',
+  'library-item-info-edit-description',
+  'ReportEditor_sqlView',
+  'reportSqlView',
+  'TC81200',
   'homeDashboard',
   'homeReport',
   'folderDocument',
   'folderReport',
   'folderPath',
+  'u6btx',
+  'pq2sm',
+  'tqmsuser',
+  'bohu_mstr',
+  'synuser',
+  'hypernow.microstrategy.com',
+  'tec-l-1081462',
+  '/Users/xuyin/Documents/Repository/web-dossier',
+  '/Users/xuyin/.grok/worktrees',
+  'BCED-5250-item-info-description',
+  'codex/bcin-9122',
+  'web_dossier_ci',
 ]
 
 const SCAN_PATHS = [
-  'scripts/lib/cli',
-  'scripts/lib/contract',
-  'scripts/lib/pipeline',
-  'scripts/lib/docs/stageLegendNotes.mjs',
-  'references/stage-legend.md',
+  'SKILL.md',
+  'references',
+  'scripts/lib',
 ]
 
-const ALLOWLIST = [
-  'scripts/lib/bind',
-  'scripts/lib/plan',
-  'scripts/lib/author',
-  'scripts/lib/local-run',
-  'scripts/lib/pr',
-  'scripts/lib/ci',
-  'scripts/lib/finalize',
+const MUST_NOT_SCAN = [
+  'scripts/test',
   'config/environments.json',
+  'config/defaults.json',
+  'docs/archive',
+  'evals',
 ]
 
 function listFiles(path) {
@@ -48,18 +61,27 @@ function hitsIn(source, needle) {
   return source.includes(needle)
 }
 
-describe('Stage 1 hard-code policy', () => {
-  it('keeps later-stage tracer modules and alias data off the scan set', () => {
-    const scanned = new Set(SCAN_PATHS)
-    for (const allowed of ALLOWLIST) {
-      expect(scanned.has(allowed), allowed).toBe(false)
-      expect(SCAN_PATHS.some((path) => path.startsWith(`${allowed}/`)), allowed).toBe(false)
+function scannedFiles() {
+  return SCAN_PATHS.flatMap((rel) => listFiles(join(SKILL_ROOT, rel)))
+}
+
+describe('Stage 6 hard-code policy', () => {
+  it('scans SKILL.md, references, and the whole production lib tree', () => {
+    const rels = scannedFiles().map((file) => relative(SKILL_ROOT, file))
+    expect(rels).toContain('SKILL.md')
+    expect(rels.some((rel) => rel.startsWith(`references${join.sep}`) || rel.startsWith('references/'))).toBe(true)
+    expect(rels.some((rel) => rel.startsWith('scripts/lib/'))).toBe(true)
+    expect(rels.some((rel) => rel.startsWith('scripts/lib/author/'))).toBe(true)
+    expect(rels.some((rel) => rel.startsWith('scripts/lib/plan/'))).toBe(true)
+    expect(rels.some((rel) => rel.startsWith('scripts/lib/ci/'))).toBe(true)
+    expect(rels.some((rel) => rel.startsWith('scripts/lib/bind/'))).toBe(true)
+    for (const blocked of MUST_NOT_SCAN) {
+      expect(rels.some((rel) => rel === blocked || rel.startsWith(`${blocked}/`)), blocked).toBe(false)
     }
   })
 
-  it('contains no tracer feature, spec, or bind-role literals in Stage 1 production leaves', () => {
-    const files = SCAN_PATHS.flatMap((rel) => listFiles(join(SKILL_ROOT, rel)))
-    const hits = files.flatMap((file) => {
+  it('contains no feature, suite, spec, TC, host, user, or head-branch literals', () => {
+    const hits = scannedFiles().flatMap((file) => {
       const source = readFileSync(file, 'utf8')
       return FORBIDDEN
         .filter((needle) => hitsIn(source, needle))

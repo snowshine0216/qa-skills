@@ -1,4 +1,3 @@
-export const CI_LABEL = 'web_dossier_ci'
 export const CI_TRIGGER_FILENAME = 'ci_trigger.json'
 export const DEFAULT_POLL_MS = 2000
 

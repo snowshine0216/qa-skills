@@ -30,5 +30,6 @@ describe('references/halt.md generic-v2 pipeline', () => {
     expect(doc).toContain('binding_requirements')
     expect(doc).not.toContain('homeDashboard')
     expect(doc).not.toContain('BCED')
+    expect(doc).not.toContain('u6btx')
   })
 })

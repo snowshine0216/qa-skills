@@ -198,29 +198,34 @@ describe('completeness on a finalized v2 run', () => {
       stage: 'analyze',
       task: makeTask(),
     })
+    const cost = readJsonl(join(runDir, COST_EVENTS_FILENAME))
+    const startTs = cost.find((event) => (
+      event.kind === 'start' && event.stage === 'analyze' && event.attempt === begun.attempt
+    )).timestamp
+    const dispatchTs = new Date(Date.parse(startTs) + 500).toISOString()
+    const closeTs = new Date(Date.parse(startTs) + 1000).toISOString()
     await appendTrace(runDir, buildLlmDispatch({
       runId: RUN_ID,
       stage: 'analyze',
       attempt: begun.attempt,
-      timestamp: '2026-08-26T12:00:00.000Z',
+      timestamp: dispatchTs,
       callId: `analyze::${begun.attempt}::analyze-wdio-r1::draft.json`,
       agentId: 'analyze-wdio-r1',
       outputPath: join(runDir, 'ledger', 'automation_contract.draft.json'),
     }))
-    const cost = readJsonl(join(runDir, COST_EVENTS_FILENAME))
     const trace = readJsonl(join(runDir, 'trace.jsonl'))
     const result = checkCompleteness({
       pipeline: GENERIC_V2_PIPELINE,
       costEvents: [
         ...cost,
-        { kind: 'end', stage: 'analyze', attempt: begun.attempt, timestamp: '2026-08-26T12:01:00.000Z', lifecycle: 'close' },
+        { kind: 'end', stage: 'analyze', attempt: begun.attempt, timestamp: closeTs, lifecycle: 'close' },
       ],
       traceRecords: [
         ...trace,
         {
           schema_version: 'run-trace/v1',
           kind: 'stage',
-          ts: '2026-08-26T12:01:00.000Z',
+          ts: closeTs,
           run_id: RUN_ID,
           stage: 'analyze',
           attempt: begun.attempt,

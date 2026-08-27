@@ -18,7 +18,6 @@ const REPO_ROOT = resolve(SCRIPT_DIR, '../../../../..')
 const RUN_SH = join(REPO_ROOT, 'skills/qa-wdio-author/scripts/run.sh')
 const PLAN_WITH = join(SCRIPT_DIR, '..', 'inputs', 'fixtures', 'qa_plan_with_scenario-26.md')
 const BIND_FIXTURE = join(SCRIPT_DIR, '..', 'bind', 'fixtures', 'valid-bind-map.json')
-const BIND_BYTES = readFileSync(BIND_FIXTURE)
 const SPAWN_TIMEOUT = 90000
 const TEST_TIMEOUT = SPAWN_TIMEOUT * 2 * 2 + 5000
 
@@ -74,7 +73,7 @@ describe('run.sh Stage 2 A2–A4', () => {
     expect(task.qa_plan).toBeNull()
   })
 
-  it('A3: invalid bind-map does not stamp or write bind_map.json', { timeout: TEST_TIMEOUT }, () => {
+  it('A3: invalid bind-map before analyze does not stamp or write bind_map.json', { timeout: TEST_TIMEOUT }, () => {
     const minted = spawnRun(['BCED-5250'], mainRoot)
     expect(minted.status, describeSpawn(minted)).toBe(5)
     const runDir = soleRunDir(mainRoot, 'BCED-5250')
@@ -94,14 +93,15 @@ describe('run.sh Stage 2 A2–A4', () => {
       '--bind-map',
       bad,
     ], mainRoot)
-    expect(resumed.status, describeSpawn(resumed)).toBe(5)
-    expect(combined(resumed)).toContain('HALT_REASON: bind-unconfirmed')
+    expect(resumed.status, describeSpawn(resumed)).toBe(0)
+    expect(combined(resumed)).toContain('SPAWN_MANIFEST:')
+    expect(combined(resumed)).not.toContain('HALT_REASON: bind-unconfirmed')
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.bind_map).toBeNull()
     expect(existsSync(join(runDir, 'bind_map.json'))).toBe(false)
   })
 
-  it('A4: valid bind copies bytes and halts plan-unconfirmed', { timeout: TEST_TIMEOUT }, () => {
+  it('A4: confirmed inputs spawn analyze before plan or bind', { timeout: TEST_TIMEOUT }, () => {
     const minted = spawnRun(['BCED-5250'], mainRoot)
     expect(minted.status, describeSpawn(minted)).toBe(5)
     const runDir = soleRunDir(mainRoot, 'BCED-5250')
@@ -119,16 +119,18 @@ describe('run.sh Stage 2 A2–A4', () => {
       '--bind-map',
       BIND_FIXTURE,
     ], mainRoot)
-    expect(resumed.status, describeSpawn(resumed)).toBe(5)
-    expect(combined(resumed)).toContain('HALT_REASON: plan-unconfirmed')
-    expect(combined(resumed)).toMatch(/PLAN_DIGEST: sha256:[a-f0-9]{64}/)
-    expect(existsSync(join(runDir, 'automation_plan.md'))).toBe(true)
-    expect(readFileSync(join(runDir, 'bind_map.json'))).toEqual(BIND_BYTES)
+    expect(resumed.status, describeSpawn(resumed)).toBe(0)
+    expect(combined(resumed)).toContain('SPAWN_MANIFEST:')
+    expect(combined(resumed)).not.toContain('HALT_REASON: plan-unconfirmed')
+    expect(existsSync(join(runDir, 'automation_plan.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'bind_map.json'))).toBe(false)
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
-    expect(task.bind_map).toBe(BIND_FIXTURE)
+    expect(task.bind_map).toBeNull()
     expect(task.automation_user).toBe('eligible')
     expect(task.ineligible_user).toBe('hidden')
     expect(task.env).toBe('u6btx')
-    expect(task.stages.plan.status).toBe('halted')
+    expect(task.stages.analyze.status).toBe('in_progress')
+    expect(task.stages.plan.status).toBe('pending')
+    expect(task.stages.bind.status).toBe('pending')
   })
 })

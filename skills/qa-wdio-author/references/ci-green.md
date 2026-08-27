@@ -8,7 +8,7 @@ Identify it from the Jenkins `Location` / `queueUrl` returned by that POST, then
 **One trigger.** Never retrigger. Persist `ci_trigger.json` (`queueUrl`, `job`,
 optional `buildNumber`) so a crash-window resume does not POST again.
 
-Trigger (`jenkins.mjs --ci web_dossier_ci build --job "<destination>" --params '…'`):
+Trigger (`jenkins.mjs --ci` with the configured CI label / `defaults.ci_label`):
 
 ```json
 {
@@ -21,14 +21,25 @@ Trigger (`jenkins.mjs --ci web_dossier_ci build --job "<destination>" --params '
 ```
 
 Do not pass `ConfigFile` or `tcList`. Stored job defaults plus the `ci_job`
-must-match carry those. `ExtraArgs` is required so the Jenkinsfile Binding has
-`ExtraArgs` (empty string is enough). Poll `status --job --build` until
-`building === false` and `result` is set. Queue time counts. No skill-side
-timeout cap.
+must-match carry those.
+
+## ExtraArgs Binding
+
+The Jenkinsfile reads bare `ExtraArgs`, not `params.ExtraArgs`.
+`buildWithParameters` with a subset omits unspecified empty defaults from the
+build Binding. The trigger POST includes `ExtraArgs: ""` so the Binding has
+`ExtraArgs` (empty string is enough).
+
+Poll `status --job --build` until `building === false` and `result` is set.
+Queue time counts. No skill-side timeout cap.
+
+## Jenkinsfile `properties {}` ConfigFile reset
 
 Stored ConfigFile is snapshotted at POST time. Jenkinsfile `properties {}`
 rewrites the job default afterward, so `job --job` after the run is not identity.
-Details: [proving-run-blockers.md](proving-run-blockers.md).
+`ci_job` must-match and the first POST need stored ConfigFile equal to the
+contract config basename at trigger time. Identity is this build's
+ParametersAction, not the job after the run.
 
 **Green:** `result === SUCCESS` and that build's ParametersAction has
 `Branch` = contract `ci.head`,

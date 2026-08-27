@@ -4,16 +4,12 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { dispatchReceiptPath } from '../../../../../lib/run-trace/agentRegistry.mjs'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
+import { authorReceiptPath } from '../../lib/author/artifactPaths.mjs'
 import { buildAuthorManifest } from '../../lib/author/buildAuthorManifest.mjs'
 
 const LIVE_WEB_DOSSIER = '/Users/xuyin/Documents/Repository/web-dossier'
-const BIND_FIXTURE_IDS = Object.freeze([
-  '0123456789ABCDEF0123456789ABCDEF',
-  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
-  'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
-  'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
-  'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
-])
+const CONTRACT = loadContractFixture('synthetic-release')
 
 describe('buildAuthorManifest', () => {
   let sandbox
@@ -22,14 +18,26 @@ describe('buildAuthorManifest', () => {
     if (sandbox) rmSync(sandbox, { recursive: true, force: true })
   })
 
-  it('asks implementer with a filled task, run-dir receipt, and dispatch envelope', () => {
+  it('asks implementer with a filled task, work/ receipt, and dispatch envelope', () => {
     sandbox = mkdtempSync(join(tmpdir(), 'qa-wdio-manifest-'))
     const worktreePath = join(sandbox, 'wt')
     const runDir = join(sandbox, 'run')
-    const input = Object.freeze({ worktreePath, runDir })
+    const input = Object.freeze({
+      worktreePath,
+      runDir,
+      feature: 'FEAT-SYN',
+      contract: CONTRACT,
+      qaPlanPath: '/tmp/qa_plan_final.md',
+    })
     const manifest = buildAuthorManifest(input)
 
-    expect(input).toEqual({ worktreePath, runDir })
+    expect(input).toEqual({
+      worktreePath,
+      runDir,
+      feature: 'FEAT-SYN',
+      contract: CONTRACT,
+      qaPlanPath: '/tmp/qa_plan_final.md',
+    })
     expect(manifest).toHaveProperty('requests')
     expect(manifest.requests).toHaveLength(1)
     expect(manifest.requests[0]).not.toHaveProperty('openclaw')
@@ -40,21 +48,23 @@ describe('buildAuthorManifest', () => {
     expect(envelope.args.mode).toBe('run')
     expect(envelope.args.runtime).toBe('subagent')
 
-    const receipt = join(runDir, 'author_spawn_receipt.json')
+    const receipt = authorReceiptPath(runDir)
+    expect(receipt).toBe(join(runDir, 'work', 'author_spawn_receipt.json'))
     expect(envelope.args.output_file).toBe(receipt)
     expect(isAbsolute(envelope.args.output_file)).toBe(true)
     expect(envelope.args.dispatch_receipt_path).toBe(dispatchReceiptPath(receipt))
     expect(envelope.args.dispatch_receipt_path).toBeTruthy()
 
     const task = envelope.args.task
-    expect(task).toContain('objectDescription.js')
-    expect(task).toContain('switchUser')
     expect(task).toContain(worktreePath)
+    expect(task).toContain('FEAT-SYN')
+    expect(task).toContain(CONTRACT.mode)
+    expect(task).toContain(CONTRACT.suite_slug)
+    expect(task).toContain(CONTRACT.config_path)
+    expect(task).toContain(CONTRACT.spec_paths[0])
     expect(task).not.toContain(LIVE_WEB_DOSSIER)
-    expect(task).not.toContain('/Users/xuyin/Documents/Repository/web-dossier')
-    for (const id of BIND_FIXTURE_IDS) {
-      expect(task).not.toContain(id)
-    }
-    expect(task).not.toMatch(/['"]hidden['"]/)
+    expect(task).not.toMatch(/\{\{[A-Z_]+\}\}/)
+    expect(task).not.toContain('objectDescription.js')
+    expect(task).not.toContain('InfoWindow')
   })
 })
