@@ -9,6 +9,7 @@ PUBLISH_DIR="$(cd "${PUBLISH_DIR}" && pwd)"
 REPO_ROOT="$(git -C "${PUBLISH_DIR}" rev-parse --show-toplevel)"
 WIKI_JS="${PUBLISH_DIR}/wiki-comment.mjs"
 ATTACH_JS="${PUBLISH_DIR}/attach-comment.mjs"
+CAUSATION_PREFLIGHT_JS="${PUBLISH_DIR}/causation-preflight.mjs"
 
 # shellcheck source=../../../../../jira-cli/scripts/lib/jira-env.sh
 source "${REPO_ROOT}/skills/jira-cli/scripts/lib/jira-env.sh"
@@ -20,11 +21,13 @@ usage() {
 Usage:
   bash skills/customer-defect-analysis/scripts/lib/publish/attach-and-comment.sh \
     --issue <ISSUE_KEY> --findings <path> [--file <path> ...] [--dry-run]
+    [--causation <path>] defaults to causation.json beside --findings
 USAGE
 }
 
 ISSUE=""
 FINDINGS=""
+CAUSATION=""
 TITLE=""
 DRY_RUN=0
 FILES=()
@@ -37,6 +40,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --findings)
       FINDINGS="${2:-}"
+      shift 2
+      ;;
+    --causation)
+      CAUSATION="${2:-}"
       shift 2
       ;;
     --file)
@@ -78,21 +85,36 @@ if [[ ! -f "${FINDINGS}" ]]; then
   exit 1
 fi
 
-load_jira_env || exit 2
-if [[ -z "${JIRA_API_TOKEN:-}" || -z "${JIRA_BASE_URL:-}" ]]; then
-  echo "JIRA_API_TOKEN and JIRA_BASE_URL are required" >&2
-  exit 2
-fi
-
-LOGIN="$(jira_user_email || true)"
-if [[ -z "${LOGIN}" ]]; then
-  echo "JIRA_USER_EMAIL or jira config login is required" >&2
-  exit 2
-fi
-
 # shellcheck source=../../../../../lib/bash/nodeRuntime.sh
 source "${REPO_ROOT}/lib/bash/nodeRuntime.sh"
 load_node_runtime || exit 2
+
+if [[ -z "${CAUSATION}" ]]; then
+  CAUSATION="$(dirname "${FINDINGS}")/causation.json"
+fi
+if [[ ! -f "${CAUSATION}" ]]; then
+  echo "Causation ledger not found: ${CAUSATION}" >&2
+  exit 1
+fi
+
+validated_findings_snapshot=""
+wiki_file=""
+payload_file=""
+comment_body=""
+cleanup_publish_temps() {
+  rm -f \
+    "${validated_findings_snapshot}" \
+    "${wiki_file}" \
+    "${payload_file}" \
+    "${comment_body}"
+}
+trap cleanup_publish_temps EXIT
+validated_findings_snapshot="$(mktemp "${TMPDIR:-/tmp}/cda-validated-findings.XXXXXX")"
+chmod 600 "${validated_findings_snapshot}"
+if ! node "${CAUSATION_PREFLIGHT_JS}" "${FINDINGS}" "${CAUSATION}" \
+  > "${validated_findings_snapshot}"; then
+  exit 1
+fi
 
 if [[ ${#FILES[@]} -gt 0 ]]; then
   node "${ATTACH_JS}" check "${FILES[@]}"
@@ -116,8 +138,20 @@ if [[ ${#FILES[@]} -gt 0 ]]; then
   fi
 fi
 
+load_jira_env || exit 2
+if [[ -z "${JIRA_API_TOKEN:-}" || -z "${JIRA_BASE_URL:-}" ]]; then
+  echo "JIRA_API_TOKEN and JIRA_BASE_URL are required" >&2
+  exit 2
+fi
+
+LOGIN="$(jira_user_email || true)"
+if [[ -z "${LOGIN}" ]]; then
+  echo "JIRA_USER_EMAIL or jira config login is required" >&2
+  exit 2
+fi
+
 TITLE="${TITLE:-${ISSUE}}"
-wiki_args=(--title "${TITLE}" --findings "${FINDINGS}")
+wiki_args=(--title "${TITLE}" --findings "${validated_findings_snapshot}")
 if [[ ${#FILES[@]} -gt 0 ]]; then
   for file in "${FILES[@]}"; do
     wiki_args+=(--file "${file}")
@@ -167,7 +201,6 @@ fi
 wiki_file="$(mktemp)"
 payload_file="$(mktemp)"
 comment_body="$(mktemp)"
-trap 'rm -f "${wiki_file}" "${payload_file}" "${comment_body}"' EXIT
 printf '%s' "${WIKI}" > "${wiki_file}"
 node "${ATTACH_JS}" payload "${wiki_file}" > "${payload_file}"
 

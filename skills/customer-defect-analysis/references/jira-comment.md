@@ -1,57 +1,64 @@
-**Purpose:** Skeleton for `analysis/jira-comment.md`.
-**Related:** [../SKILL.md](../SKILL.md), [./inspect.md](./inspect.md), [./classify.md](./classify.md), [./publish.md](./publish.md), [./reproduce.md](./reproduce.md)
+**Purpose:** Skeleton for `analysis/jira-comment.md` whose claims agree with `analysis/causation.json`.
+**Related:** [../SKILL.md](../SKILL.md), [./inspect.md](./inspect.md), [./classify.md](./classify.md), [./publish.md](./publish.md)
 
-Write markdown (headings, bold, code). Thumbnails come from `publish --file`.
+Write markdown; thumbnails come from `publish --file`. Do not copy internal speculation
+into Jira as fact.
 
 ### Reproduced
 
-Including missing-capability that still classifies as product regression. For `upgrade-regression` and `product regression`, the first three `##` headings in the draft must be exactly the three titles below, in this order. Extra later headings are allowed. `env-only` omits heading 3 — see below.
+The first three `##` headings must be exactly these titles in this order.
 
 ## How to reproduce in-house
 
-Paste-ready from `analysis/repro.md`. Record:
-
-- Env URL, project, user slot (password stays out)
-- Object name, id, folder, editor/consumption URL
-- Starting template / axes
-- Numbered steps: resume, positive control, failing action, **Don’t Save** if the object is shared
-
-When in-house was used, this heading names that host. When there is no in-house host, keep this same heading and name the ticket env as the host.
+Paste-ready from `analysis/repro.md`: environment and project (no password), object name
+and id, starting shape, numbered steps, positive control, failing action, and **Don't
+Save** when shared. If no in-house host exists, name the ticket environment explicitly.
 
 ## Workaround
 
-Always present on the reproduced branch. Numbered steps on the same object, or **none** plus what was tried.
+Always present. Give reproducible numbered steps, or **none** plus what was tried.
 
-## Which PR introduced it, and why
+## Classification and causal evidence
 
-Always present when class is `upgrade-regression` or `product regression`. Missing-capability that still fails in-house is product regression and always gets this heading.
+This entire H2 section is generated. Call the exported
+`renderCausalEvidenceSection` function in
+`scripts/lib/causation/validate-artifacts.mjs` with the validated ledger and insert its
+output unchanged. The renderer owns:
 
-Hunt during inspect ([inspect.md](./inspect.md)). When found, record: PR URL, key/title, merge date, the code/comment that introduced the behavior, and why it matches this ticket. Later PRs only if they modified the same line.
+- the three classification axes;
+- the deterministic conclusion/status line;
+- expected-contract locators;
+- observed facts and their evidence;
+- hypotheses, statuses, and evidence;
+- discriminating tests, outcomes, and evidence;
+- mechanism stages and evidence;
+- candidate-change roles, locators, and introducing proof locators;
+- evidence gaps from `unknowns`.
 
-When the hunt completes with no match, still write this section: name the searches and **No introducing PR found**. Do not invent a URL.
+Do not edit, paraphrase, or append free-form text inside this section. Publish extracts
+the H2 block and requires exact normalized equality with the renderer.
+Every rendered value must be a single line and cannot contain a Markdown heading or
+control character. Evidence gaps must be unresolved questions, not affirmative claims.
 
-When the hunt tools failed (`gh`/Jira non-zero, auth, unread comments), write that the hunt failed (command/auth). Do not write **No introducing PR found** as if the search completed empty.
+Keep every causal, regression, and change-attribution conclusion out of **How to
+reproduce in-house**, **Workaround**, and every other section. This includes calibrated
+or negative wording. Candidate roles and introducing-change results appear only in the
+generated section; there is no separate introducing-PR heading.
 
-### Env-only
+### Did-not-repro or blocked
 
-`env-only` omits heading 3 entirely: first two `##` headings only, and **Which PR introduced it, and why** must not appear anywhere.
+Lead with **What we tried in-house** and include **Classification and causal evidence**.
+Use unresolved values where appropriate. Include Workaround only when one was found.
+Use the same generated section and keep causal conclusions out of all other sections.
+
+### Paste skeleton
 
 ```markdown
 ## How to reproduce in-house
 
 ## Workaround
-```
 
-### Did-not-repro / blocked
+## Classification and causal evidence
 
-Lead with **What we tried in-house**. Include Workaround only when one was found. Omit **Which PR introduced it, and why**.
-
-### Paste skeleton (regression)
-
-```markdown
-## How to reproduce in-house
-
-## Workaround
-
-## Which PR introduced it, and why
+<!-- Replace this comment with renderCausalEvidenceSection(analysis/causation.json). -->
 ```

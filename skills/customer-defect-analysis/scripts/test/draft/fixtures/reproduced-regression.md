@@ -19,8 +19,24 @@
 
 If no path exists, say none and list what was tried.
 
-## Which PR introduced it, and why
+## Classification and causal evidence
 
-**Introducing PR:** https://github.com/mstr-kiai/mojojs/pull/2381 — `US420850` (merged 2022-05-06).
-
-The PR gated `colDef.resizable` to `isObjHeader`, so column-axis element headers cannot be dragged.
+- Axes: `scopeDomain: product-code`; `changeStatus: proven-regression`; `causalStatus: established`.
+- Conclusion: change history is `proven-regression`; causation is `established`.
+- Expected contract evidence:
+  - `requirements/supported-behavior.md`
+- Observed facts:
+  - `fact-1` The supported action fails on the first-bad build. — evidence: `comparisons/bad-build.txt`
+- Hypotheses:
+  - `hyp-1` [supported] PR 10 changes the persisted value. — evidence: `diff/pr-10.patch`
+  - `hyp-2` [falsified] A settings change alters the value. — evidence: `tests/settings-control.txt`
+- Discriminating tests:
+  - `test-1` [hyp-1, hyp-2] Reverting PR 10 restores the value with settings unchanged. — evidence: `tests/revert-pr-10.txt`
+- Mechanism:
+  - `trigger` The user saves the changed value. — evidence: `comparisons/bad-build.txt`
+  - `guard-business-logic` PR 10 selects the new serialization branch. — evidence: `diff/pr-10.patch`
+  - `persistence-output-consumer` Reopen reads the changed persisted value. — evidence: `tests/reopen-output.txt`
+- Candidate changes:
+  - `introducing`: https://github.example/pr/10; merge-date: `2026-08-10`
+    - first-bad-window: `comparisons/first-bad-window.md`; parent-diff: `diff/pr-10.patch`; deployment: `deployment/lineage.txt`; mechanism: `analysis/mechanism.md`; propagation: `tests/reopen-output.txt`; counterfactual: `tests/revert-pr-10.txt`
+- Evidence gaps: none recorded.
