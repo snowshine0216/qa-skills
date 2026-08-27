@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import directory from '../../config/operator-directory.json' with { type: 'json' }
+import { buildDeliveryPayload } from '../lib/delivery/payload.mjs'
 import { deriveMaterialDeltas } from '../lib/notification/delta.mjs'
 import { recordInclusionReceipt } from '../lib/notification/inclusion.mjs'
 import { reduceOutboxState } from '../lib/notification/outbox.mjs'
+import { countRoutineChannelNames } from '../lib/operator/routine.mjs'
 
 const TZ = 'Asia/Shanghai'
 const HOURLY = '2026-08-12T03:00:00.000Z'
@@ -203,6 +206,40 @@ describe('reduceOutboxState', () => {
       .toEqual(expect.arrayContaining([enter.actionId, reenter.actionId]))
     expect(itemsOf(after, 'teams', 'hourly').map((item) => item.actionIds[0]))
       .toEqual(expect.arrayContaining([enter.actionId, reenter.actionId]))
+  })
+
+  it('attention-entry is Teams-only and not duplicated onto Feishu', () => {
+    const enter = {
+      ...deriveMaterialDeltas({
+        previous: { rows: [row({ needsAttention: false })] },
+        next: { rows: [row({ needsAttention: true })] },
+      }).find((delta) => delta.kind === 'attention-entry'),
+      at: HOURLY,
+    }
+    const outbox = reduce({ deltas: [enter], now: HOURLY })
+    const teams = itemsOf(outbox, 'teams', 'attention-entry')
+    expect(enter.kind).toBe('attention-entry')
+    expect(teams).toHaveLength(1)
+    expect(teams[0].dedupeKey).toBe(`attention-entry:teams:${enter.actionId}`)
+    expect(teams[0].actionIds).toEqual([enter.actionId])
+    expect(itemsOf(outbox, 'feishu')).toHaveLength(0)
+    expect(itemsOf(outbox, 'teams', 'hourly')).toHaveLength(0)
+  })
+
+  it('keeps routine hourly payloads Teams-only and name-free', () => {
+    const membership = membershipDelta()
+    const outbox = reduce({ deltas: [membership], now: HOURLY })
+    const item = itemsOf(outbox, 'teams', 'hourly')[0]
+    const payload = buildDeliveryPayload({
+      item,
+      previous: { rows: [] },
+      next: { rows: [row({ proposedQePOC: { accountId: 'qe-1', displayName: 'sxiong' } })] },
+      actions: outbox.unsummarizedActions,
+    })
+    expect(item.channel).toBe('teams')
+    expect(itemsOf(outbox, 'feishu', 'hourly')).toHaveLength(0)
+    expect(countRoutineChannelNames(payload, directory)).toBe(0)
+    expect(JSON.stringify(payload)).not.toContain('sxiong')
   })
 
   it('second progress change', () => {

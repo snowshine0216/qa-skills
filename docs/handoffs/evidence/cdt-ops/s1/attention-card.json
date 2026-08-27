@@ -1,0 +1,241 @@
+{
+  "xiaoning-yaolli-only": {
+    "type": "message",
+    "attachments": [
+      {
+        "contentType": "application/vnd.microsoft.card.adaptive",
+        "content": {
+          "type": "AdaptiveCard",
+          "version": "1.4",
+          "body": [
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "Needs AI or human schedule · entered",
+              "isSubtle": true,
+              "size": "Small"
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "[BCFR-6150](https://strategyagile.atlassian.net/browse/BCFR-6150) — Library Applications crash on open",
+              "weight": "Bolder"
+            },
+            {
+              "type": "FactSet",
+              "facts": [
+                {
+                  "title": "Company / customers",
+                  "value": "Contoso · (affected customers excerpt)"
+                },
+                {
+                  "title": "Priority / status",
+                  "value": "High · In Progress · Latest status: waiting CSS"
+                },
+                {
+                  "title": "Current assignee",
+                  "value": "Xiaoning Cui"
+                },
+                {
+                  "title": "Latest comment",
+                  "value": "Jira Integration — automated watch added · Jira Integration · 2026-08-27T02:12:00.000Z"
+                },
+                {
+                  "title": "Last update",
+                  "value": "2026-08-27T02:12:00.000Z"
+                },
+                {
+                  "title": "Category",
+                  "value": "Unscheduled · Needs human review"
+                },
+                {
+                  "title": "AI proposal",
+                  "value": "No proposal · lizhu · 40% · css_only\nXiaoning maps to bizhu or yaolli; no domain hit."
+                }
+              ]
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "Mentions: <at>yaolli@microstrategy.com</at>"
+            }
+          ],
+          "msteams": {
+            "entities": [
+              {
+                "type": "mention",
+                "text": "<at>yaolli@microstrategy.com</at>",
+                "mentioned": {
+                  "id": "yaolli@microstrategy.com",
+                  "name": "yaolli"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "qiong-sxiong-once": {
+    "type": "message",
+    "attachments": [
+      {
+        "contentType": "application/vnd.microsoft.card.adaptive",
+        "content": {
+          "type": "AdaptiveCard",
+          "version": "1.4",
+          "body": [
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "Needs AI or human schedule · entered",
+              "isSubtle": true,
+              "size": "Small"
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "[BCED-6593](https://strategyagile.atlassian.net/browse/BCED-6593) — Dashboard grid export hang",
+              "weight": "Bolder"
+            },
+            {
+              "type": "FactSet",
+              "facts": [
+                {
+                  "title": "Company / customers",
+                  "value": "Fabrikam"
+                },
+                {
+                  "title": "Priority / status",
+                  "value": "Highest · In Progress"
+                },
+                {
+                  "title": "Current assignee",
+                  "value": "Qiong Wu"
+                },
+                {
+                  "title": "Latest comment",
+                  "value": "No comments yet"
+                },
+                {
+                  "title": "Last update",
+                  "value": "2026-08-27T02:12:00.000Z"
+                },
+                {
+                  "title": "Category",
+                  "value": "Unscheduled · AI proposed"
+                },
+                {
+                  "title": "AI proposal",
+                  "value": "sxiong · 82%\nQiong maps to sxiong; domain grids/dashboard agrees."
+                }
+              ]
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "Mentions: <at>sxiong@microstrategy.com</at>"
+            }
+          ],
+          "msteams": {
+            "entities": [
+              {
+                "type": "mention",
+                "text": "<at>sxiong@microstrategy.com</at>",
+                "mentioned": {
+                  "id": "sxiong@microstrategy.com",
+                  "name": "sxiong"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "mengyuan-yaolli-and-miyan": {
+    "type": "message",
+    "attachments": [
+      {
+        "contentType": "application/vnd.microsoft.card.adaptive",
+        "content": {
+          "type": "AdaptiveCard",
+          "version": "1.4",
+          "body": [
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "Needs AI or human schedule · entered",
+              "isSubtle": true,
+              "size": "Small"
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "[BCDA-11406](https://strategyagile.atlassian.net/browse/BCDA-11406) — Search box filter on RWD",
+              "weight": "Bolder"
+            },
+            {
+              "type": "FactSet",
+              "facts": [
+                {
+                  "title": "Company / customers",
+                  "value": "Northwind"
+                },
+                {
+                  "title": "Priority / status",
+                  "value": "Medium · To Do"
+                },
+                {
+                  "title": "Current assignee",
+                  "value": "Mengyuan Guan"
+                },
+                {
+                  "title": "Latest comment",
+                  "value": "Gamma AI AutoDev — environment note · Gamma AI AutoDev · 2026-08-27T01:40:00.000Z"
+                },
+                {
+                  "title": "Last update",
+                  "value": "2026-08-27T02:12:00.000Z"
+                },
+                {
+                  "title": "Category",
+                  "value": "Unscheduled · AI proposed"
+                },
+                {
+                  "title": "AI proposal",
+                  "value": "miyan · 82%\nMengyuan maps to miyan, xuezhang or yaolli; domain search box agrees on miyan."
+                }
+              ]
+            },
+            {
+              "type": "TextBlock",
+              "wrap": true,
+              "text": "Mentions: <at>yaolli@microstrategy.com</at> <at>miyan@microstrategy.com</at>"
+            }
+          ],
+          "msteams": {
+            "entities": [
+              {
+                "type": "mention",
+                "text": "<at>yaolli@microstrategy.com</at>",
+                "mentioned": {
+                  "id": "yaolli@microstrategy.com",
+                  "name": "yaolli"
+                }
+              },
+              {
+                "type": "mention",
+                "text": "<at>miyan@microstrategy.com</at>",
+                "mentioned": {
+                  "id": "miyan@microstrategy.com",
+                  "name": "miyan"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

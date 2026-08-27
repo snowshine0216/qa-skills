@@ -98,10 +98,21 @@ const compareExisting = (prev, next) => KINDS.filter((kind) => {
   return Boolean(prev?.noProgress14Days) !== Boolean(next?.noProgress14Days)
 }).map((kind) => emit(kind, prev, next))
 
+const attentionOf = (row) => row?.needsAttention === true
+
+const compareAttention = (prev, next) => (
+  !attentionOf(prev) && attentionOf(next) ? [emit('attention-entry', prev, next)] : []
+)
+
 const compareRow = (prev, next) => {
   if (!next) return inTriage(prev) ? [emit('membership', prev, next)] : []
-  if (!prev) return inTriage(next) ? [emit('membership', prev, next)] : []
-  return compareExisting(prev, next)
+  if (!prev) {
+    return [
+      ...(inTriage(next) ? [emit('membership', prev, next)] : []),
+      ...compareAttention(prev, next),
+    ]
+  }
+  return [...compareExisting(prev, next), ...compareAttention(prev, next)]
 }
 
 const compareHealth = (previous, next) => (

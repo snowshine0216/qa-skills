@@ -97,6 +97,14 @@ const ingestOrdinary = (state, delta, clock) => {
   }
 }
 
+const ingestAttention = (state, delta) => ({
+  ...state,
+  items: upsertItem(state.items, pendingItem({
+    kind: 'attention-entry', channel: 'teams', issueKey: delta.issueKey ?? null,
+    dedupeKey: `attention-entry:teams:${actionIdOf(delta)}`, actionIds: [actionIdOf(delta)],
+  })),
+})
+
 const dailyItem = (summaryDate, channel, window, actions) => {
   const { primary, carried } = partitionUnsummarized(actions, channel, window)
   return pendingItem({
@@ -172,6 +180,7 @@ const applyReceipt = (state, receipt, now) => {
 
 const ingestDeltas = (state, deltas, clock) => (deltas ?? []).reduce((next, delta) => {
   if (!delta || delta.kind === 'delivery-receipt' || delta.material === false) return next
+  if (delta.kind === 'attention-entry') return ingestAttention(next, delta, clock)
   return ingestOrdinary(next, delta, clock)
 }, state)
 

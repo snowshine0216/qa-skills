@@ -22,9 +22,17 @@ import {
   refreshResultPayload,
   resolveHourProjection,
 } from '../scripts/lib/deploy/hourProjection.mjs'
+import {
+  loadMentionApproval,
+  notifyAttentionHour,
+  readPreviousHourProjection,
+} from '../scripts/lib/notification/attention-hour.mjs'
 import { adfToText } from '../../../lib/jira/adf.mjs'
 import liveRosterDoc from '../config/live-eligible-roster.json' with { type: 'json' }
 import operatorDoc from '../config/operator-directory.json' with { type: 'json' }
+import mentionDoc from '../config/teams-mention-directory.json' with { type: 'json' }
+
+export { notifyAttentionHour, readPreviousHourProjection }
 
 const OUTPUT_DIR = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
 const WORKTREE = fileURLToPath(new URL('../../..', import.meta.url))
@@ -269,6 +277,7 @@ const main = async () => {
   const state = JSON.parse(await readFile(join(OUTPUT_DIR, 'runs', runId, 'state.json'), 'utf8'))
   const ingested = state.ingestedIssues ?? []
   const hoursRoot = join(OUTPUT_DIR, 'runtime/hours')
+  const previousProjection = await readPreviousHourProjection(hoursRoot)
   const resolved = await resolveHourProjection({
     hoursRoot,
     captured,
@@ -285,6 +294,16 @@ const main = async () => {
       ranking: rankingSummary(projection),
       rebuild: rebuildSummary({ runId, now, ingested, projection }),
     })
+  await notifyAttentionHour({
+    previousProjection,
+    nextProjection: projection,
+    now,
+    mentionDirectory: mentionDoc,
+    mentionApproval: await loadMentionApproval(
+      join(OUTPUT_DIR, 'runtime/approvals/teams-mention-directory.json'),
+    ),
+    env: process.env,
+  })
   process.stdout.write(`${JSON.stringify(refreshResultPayload({
     result, runId, state, captured, ingested, projection, projectionPath,
   }), null, 2)}\n`)

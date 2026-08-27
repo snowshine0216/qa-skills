@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import directory from '../../../config/operator-directory.json' with { type: 'json' }
+import mentionDirectory from '../../../config/teams-mention-directory.json' with { type: 'json' }
+import { buildAdaptiveCardPayload } from '../../../../../lib/teams/client.mjs'
 import { deliverOutboxItem } from '../../lib/delivery/deliver.mjs'
 import { deriveMaterialDeltas } from '../../lib/notification/delta.mjs'
 import { reduceOutboxState } from '../../lib/notification/outbox.mjs'
@@ -212,4 +214,90 @@ describe('deliverOutboxItem', () => {
     expect(receipt).toMatchObject({ status: 'success', reason: 'already_delivered', sent: false })
     expect(sent).toEqual([])
   })
+
+  const mentionApproval = { decision: 'approved', version: mentionDirectory.version }
+
+  const attentionRow = (overrides = {}) => row({
+    issueKey: 'BCFR-6150',
+    summary: 'Library Applications crash on open',
+    unscheduled: true,
+    needsAttention: true,
+    currentAssignee: { accountId: 'css-1', displayName: 'Xiaoning Cui' },
+    ...overrides,
+  })
+
+  const pendingAttention = (nextSnap) => {
+    const deltas = deriveMaterialDeltas({
+      previous: { rows: [attentionRow({ needsAttention: false })] },
+      next: nextSnap,
+    }).filter((delta) => delta.kind === 'attention-entry').map((delta) => ({ ...delta, at: WED_HOURLY }))
+    return {
+      item: reduceOutboxState({ deltas, now: WED_HOURLY }).items.find((entry) => entry.kind === 'attention-entry'),
+      deltas,
+    }
+  }
+
+  it('posts attention-entry via postAdaptiveCard with CSS-lead mentions', async () => {
+    const posted = []
+    const nextSnap = {
+      rows: [attentionRow()],
+      jiraBaseUrl: 'https://strategyagile.atlassian.net',
+      health: { status: 'ok' },
+    }
+    const { item } = pendingAttention(nextSnap)
+    const receipt = await deliverOutboxItem({
+      item,
+      previous: { rows: [attentionRow({ needsAttention: false })] },
+      next: nextSnap,
+      clients: {
+        postTeams: async () => { throw new Error('hourly postTeams must not run') },
+        postAdaptiveCard: async (url, body, actions, mentions) => {
+          posted.push({ url, body, actions, mentions, payload: buildAdaptiveCardPayload(body, actions, mentions) })
+        },
+      },
+      mentionDirectory,
+      mentionApproval,
+      now: WED_HOURLY,
+      env: { TEAMS_WEBHOOK_URL: 'https://example.webhook.office.com/test' },
+    })
+    expect(receipt).toMatchObject({ status: 'success', sent: true })
+    expect(posted).toHaveLength(1)
+    expect(posted[0].actions).toEqual([])
+    expect(JSON.stringify(posted[0].payload.attachments[0].content.msteams.entities))
+      .toContain('yaolli@microstrategy.com')
+  })
+
+  it('skips a missing CSS-lead email and still posts the card', async () => {
+    const posted = []
+    const entries = mentionDirectory.entries.filter((entry) => entry.displayName !== 'yaolli')
+    const partial = { ...mentionDirectory, version: mentionDirectory.version, entries }
+    const nextSnap = { rows: [attentionRow()], health: { status: 'ok' } }
+    const { item } = pendingAttention(nextSnap)
+    const receipt = await deliverOutboxItem({
+      item, next: nextSnap,
+      clients: {
+        postAdaptiveCard: async (url, body, actions, mentions) => {
+          posted.push({ mentions, payload: buildAdaptiveCardPayload(body, actions, mentions) })
+        },
+      },
+      mentionDirectory: partial,
+      mentionApproval: { decision: 'approved', version: partial.version },
+      now: WED_HOURLY,
+      env: { TEAMS_WEBHOOK_URL: 'https://example.webhook.office.com/test' },
+    })
+    expect(receipt.sent).toBe(true)
+    expect(posted).toHaveLength(1)
+    expect(JSON.stringify(posted[0].mentions ?? [])).not.toContain('yaolli@microstrategy.com')
+  })
+
+  it('skips attention-entry send when the webhook is unset and no client is injected', async () => {
+    const nextSnap = { rows: [attentionRow()], health: { status: 'ok' } }
+    const { item } = pendingAttention(nextSnap)
+    const receipt = await deliverOutboxItem({
+      item, next: nextSnap, clients: {}, mentionDirectory, mentionApproval,
+      now: WED_HOURLY, env: {},
+    })
+    expect(receipt).toMatchObject({ status: 'skipped', reason: 'missing_webhook', sent: false })
+  })
 })
+

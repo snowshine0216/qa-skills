@@ -1,3 +1,4 @@
+import { buildAttentionCard } from '../notification/attention-card.mjs'
 import { buildRoutineChannelPayload } from '../operator/routine.mjs'
 
 const hourlyItems = (item, { actions, previous, next } = {}) => {
@@ -44,7 +45,19 @@ const freezeCounts = (counts) => Object.freeze({
   perQeProcessedCounts: Object.freeze({ ...(counts.perQeProcessedCounts ?? {}) }),
 })
 
-export const buildDeliveryPayload = ({ item, actions, previous, next, story, health } = {}) => {
+const rowFor = (item, next) => (next?.rows ?? []).find((row) => row.issueKey === item?.issueKey) ?? null
+
+export const buildDeliveryPayload = ({
+  item, actions, previous, next, story, health, mentionDirectory, mentionApproval,
+} = {}) => {
+  if (item?.kind === 'attention-entry') {
+    return buildAttentionCard({
+      row: rowFor(item, next),
+      directory: mentionDirectory,
+      approval: mentionApproval,
+      jiraBaseUrl: next?.jiraBaseUrl,
+    })
+  }
   if (item?.kind === 'hourly') {
     return Object.freeze({
       channel: item.channel,

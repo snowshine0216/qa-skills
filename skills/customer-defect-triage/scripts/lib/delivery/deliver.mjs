@@ -1,5 +1,5 @@
 import { createFeishuClient, sendMessage } from '../../../../../lib/feishu/client.mjs'
-import { postMessage } from '../../../../../lib/teams/client.mjs'
+import { postAdaptiveCard, postMessage } from '../../../../../lib/teams/client.mjs'
 import { buildDeliveryPayload } from './payload.mjs'
 
 const renderPlain = (payload) => JSON.stringify({
@@ -47,24 +47,50 @@ const sendPayload = async (item, payload, clients) => {
   await (clients.sendFeishu ?? defaultSendFeishu)(payload)
 }
 
+const attentionPayload = (built) => built?.payload ?? built
+
+const sendAttentionCard = async (card, clients, env) => {
+  const post = clients.postAdaptiveCard
+  const url = env?.TEAMS_WEBHOOK_URL
+  if (!post && !url) return { skipped: true }
+  const mentions = [...(card.mentions ?? [])]
+  if (post) await post(url, card.body, card.actions ?? [], mentions)
+  else await postAdaptiveCard(url, card.body, card.actions ?? [], mentions)
+  return { skipped: false }
+}
+
 export const deliverOutboxItem = async ({
   item, payload, actions, previous, next, story, health, clients = {}, now,
+  mentionDirectory, mentionApproval, env = process.env,
 } = {}) => {
   if (!item) throw new Error('deliverOutboxItem requires an outbox item')
-  if (item.kind === 'hourly' && item.channel !== 'teams') {
+  if ((item.kind === 'hourly' || item.kind === 'attention-entry') && item.channel !== 'teams') {
     return receipt(item, { status: 'skipped', reason: 'hourly_teams_only', sent: false })
   }
   if (item.status === 'delivered') {
     return receipt(item, { status: 'success', reason: 'already_delivered', sent: false })
   }
-  const built = payload ?? buildDeliveryPayload({ item, actions, previous, next, story, health })
+  const built = payload ?? buildDeliveryPayload({
+    item, actions, previous, next, story, health, mentionDirectory, mentionApproval,
+  })
   if (item.kind === 'hourly' && (item.actionIds ?? []).length === 0) {
     return receipt(item, { status: 'skipped', reason: 'no_material_delta', sent: false, payload: built })
   }
   try {
+    if (item.kind === 'attention-entry') {
+      const sent = await sendAttentionCard(built, clients, env)
+      if (sent.skipped) {
+        return receipt(item, {
+          status: 'skipped', reason: 'missing_webhook', sent: false, payload: attentionPayload(built),
+        })
+      }
+      return receipt(item, {
+        status: 'success', reason: null, sent: true, payload: attentionPayload(built), recordedAt: now ?? null,
+      })
+    }
     await sendPayload(item, built, clients)
     return receipt(item, { status: 'success', reason: null, sent: true, payload: built, recordedAt: now ?? null })
   } catch (error) {
-    return receipt(item, { ...classifyError(error), payload: built, recordedAt: now ?? null })
+    return receipt(item, { ...classifyError(error), payload: attentionPayload(built), recordedAt: now ?? null })
   }
 }
