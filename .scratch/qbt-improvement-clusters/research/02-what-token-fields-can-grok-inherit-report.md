@@ -1,8 +1,8 @@
 # What token fields can Grok inherit report into Run-level usage?
 
-Research branch: `research/qbt-grok-usage-fields`  
-Ticket: `.scratch/qbt-improvement-clusters/issues/02-what-token-fields-can-grok-inherit-report.md`  
-Harvest root: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/`  
+Research branch: `research/qbt-grok-usage-fields`
+Ticket: `.scratch/qbt-improvement-clusters/issues/02-what-token-fields-can-grok-inherit-report.md`
+Harvest root: `/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/`
 Runs: BCED-5250 `20260818T133655Z-48b05b8f`, BCIN-9016 `20260819T054010Z-011416a8`, BCIN-9122 `20260821T040200Z-1157f3eb`, BCVE-8232 `20260820T052031Z-d64ac66c`.
 
 Terms from `CONTEXT.md`: **Run-level usage** is the qa-browser-test token total at run-root `run_usage.json`, aggregated from per-unit sidecars. Nested strategy-test `cost_report.json` stage rows stay v1 timing-only and are not this total. **Grok inherit** means a named child uses the parent session’s model and thinking effort. **Dispatch envelope** is the `dispatch` wrapper on each `SPAWN_MANIFEST:` request.

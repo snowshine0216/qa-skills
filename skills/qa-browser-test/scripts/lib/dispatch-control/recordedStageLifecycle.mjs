@@ -14,14 +14,11 @@ const identity = (event) => event?.id ?? event?.scenario_id ?? event?.object_nam
 const isStart = (event) => event?.kind === 'scenario_start' || event?.kind === 'object_start'
 const isEnd = (event) => event?.kind === 'scenario_end' || event?.kind === 'object_end'
 const isStalled = (event) => event?.kind === 'scenario_attempt_stalled' || event?.kind === 'object_attempt_stalled'
-const eventUnitKind = (event) => String(event?.kind).startsWith('scenario_')
-  ? 'scenario'
+const eventUnitKind = (event) => String(event?.kind).startsWith('scenario_') ? 'scenario'
   : (event.unit_kind === 'standalone_file' ? 'standalone_file' : 'object')
-const recordUnitKind = (record) => record.unit_kind === 'scenario'
-  ? 'scenario'
+const recordUnitKind = (record) => record.unit_kind === 'scenario' ? 'scenario'
   : (record.unit_kind === 'standalone' ? 'standalone_file' : 'object')
-const normalizedStage = (stage, unitKind) => stage === 'execution_v3'
-  ? 'execution'
+const normalizedStage = (stage, unitKind) => stage === 'execution_v3' ? 'execution'
   : (stage ?? (unitKind === 'scenario' ? 'execution' : 'object_creation'))
 const lifecycleKey = (stage, unitKind, id) => `${normalizedStage(stage, unitKind)}::${unitKind}::${id}`
 const eventKey = (event) => lifecycleKey(event.stage, eventUnitKind(event), identity(event))
@@ -36,7 +33,6 @@ function activeAttempts(events) {
   }
   return active
 }
-
 export function activeStageDispatchRecords(records, events) {
   const active = activeAttempts(events)
   const activeFor = (record) => {
@@ -51,7 +47,6 @@ export function activeStageDispatchRecords(records, events) {
   return records.filter((record) => activeFor(record)?.attempt === record.generation)
     .map((record) => ({ ...record, dispatched_at: activeFor(record).timestamp }))
 }
-
 export function pendingStalledStageDispatchRecords(records, events) {
   const terminal = new Set(events.filter(isEnd).map((event) => `${eventKey(event)}::${event.attempt}`))
   const laterStarts = new Map()
@@ -66,7 +61,6 @@ export function pendingStalledStageDispatchRecords(records, events) {
       && (laterStarts.get(recordKey(record)) ?? 0) <= record.generation
   })
 }
-
 async function verifyClosed(record, close, sessionOwnerDir) {
   if (!record.session) return
   const result = await close({
@@ -78,7 +72,6 @@ async function verifyClosed(record, close, sessionOwnerDir) {
   error.session = record.session
   throw error
 }
-
 async function appendStalled(runDir, record, observedAt, append) {
   const scenario = record.unit_kind === 'scenario'
   await append(runDir, {
@@ -89,7 +82,6 @@ async function appendStalled(runDir, record, observedAt, append) {
     ...(record.unit_kind === 'standalone' ? { unit_kind: 'standalone_file' } : {}),
   })
 }
-
 async function cleanStaging(runDir, record, sessionOwnerDir, clearScreenshots) {
   if (record.unit_kind === 'standalone') return
   const kind = record.unit_kind === 'scenario' ? 'scenario' : 'object'
@@ -99,7 +91,6 @@ async function cleanStaging(runDir, record, sessionOwnerDir, clearScreenshots) {
   })
   await clearScreenshots({ writeDir })
 }
-
 async function observeRecord(record, observedAt, observationOptions) {
   return observeOutput({
     outputPath: record.output_path, dispatchedAt: record.dispatched_at, observedAt,
@@ -114,35 +105,54 @@ function stallAction(record) {
   })
 }
 
-function pushTransition(outcome, bucket, record) {
-  outcome[bucket].push(record.unit_id)
-  outcome.transition_coordinates.push(transitionCoordinate(record, bucket))
+function lifecycleOutcome(fields = {}, transitionCoordinates = []) {
+  const outcome = { commits: [], retries: [], exhausted: [], active: [],
+    termination_required: [], ...fields }
+  Object.defineProperty(outcome, 'transition_coordinates', {
+    value: transitionCoordinates, enumerable: false,
+  })
+  return outcome
+}
+
+function addOutcomeEntry(outcome, bucket, entry) {
+  return lifecycleOutcome(
+    { ...outcome, [bucket]: [...outcome[bucket], entry] },
+    [...(outcome.transition_coordinates ?? [])],
+  )
+}
+
+export function addLifecycleTransition(outcome, bucket, record) {
+  return lifecycleOutcome(
+    { ...outcome, [bucket]: [...outcome[bucket], record.unit_id] },
+    [...(outcome.transition_coordinates ?? []), transitionCoordinate(record, bucket)],
+  )
 }
 
 async function applyTermination(outcome, input, record, action, termination) {
   if (termination.status !== 'confirmed') {
-    outcome.active.push(record.unit_id)
-    outcome.termination_required.push(termination)
-    return
+    const active = addOutcomeEntry(outcome, 'active', record.unit_id)
+    return addOutcomeEntry(active, 'termination_required', termination)
   }
   await verifyClosed(record, input.close, input.sessionOwnerDir)
   await appendStalled(input.runDir, record, input.observedAt, input.append)
   await cleanStaging(input.runDir, record, input.sessionOwnerDir, input.clearScreenshots)
-  if (action.kind === 'retry') pushTransition(outcome, 'retries', record)
+  if (action.kind === 'retry') return addLifecycleTransition(outcome, 'retries', record)
   if (action.kind === 'exhausted') {
     await input.onExhausted(record, action.syntheticResult, input.observedAt)
-    pushTransition(outcome, 'exhausted', record)
+    return addLifecycleTransition(outcome, 'exhausted', record)
   }
+  return outcome
 }
 
 async function resumeStalled(outcome, input, record) {
   const action = stallAction(record)
   await cleanStaging(input.runDir, record, input.sessionOwnerDir, input.clearScreenshots)
-  if (action.kind === 'retry') pushTransition(outcome, 'retries', record)
+  if (action.kind === 'retry') return addLifecycleTransition(outcome, 'retries', record)
   if (action.kind === 'exhausted') {
     await input.onExhausted(record, action.syntheticResult, input.observedAt)
-    pushTransition(outcome, 'exhausted', record)
+    return addLifecycleTransition(outcome, 'exhausted', record)
   }
+  return outcome
 }
 
 export async function advanceRecordedStageLifecycle({
@@ -150,30 +160,29 @@ export async function advanceRecordedStageLifecycle({
   close, onValid, onExhausted, append = appendEvent, sessionOwnerDir,
   terminationFence = evaluateTerminationFence, clearScreenshots = clearStagedScreenshots,
 }) {
-  const outcome = { commits: [], retries: [], exhausted: [], active: [], termination_required: [] }
-  Object.defineProperty(outcome, 'transition_coordinates', { value: [], enumerable: false })
+  let outcome = lifecycleOutcome()
   const transitionInput = {
     runDir, observedAt, close, sessionOwnerDir, append, clearScreenshots, onExhausted,
   }
   for (const record of pendingTerminalRecords(records, events)) {
     const exhausted = events.some((event) => isStalled(event)
       && eventKey(event) === recordKey(record) && event.attempt === record.generation)
-    pushTransition(outcome, exhausted ? 'exhausted' : 'commits', record)
+    outcome = addLifecycleTransition(outcome, exhausted ? 'exhausted' : 'commits', record)
   }
   for (const record of pendingStalledStageDispatchRecords(records, events)) {
-    await resumeStalled(outcome, transitionInput, record)
+    outcome = await resumeStalled(outcome, transitionInput, record)
   }
   for (const record of activeStageDispatchRecords(records, events)) {
     const existing = await inspectExistingTerminationFence({ runDir, record, requestedAt: observedAt })
     if (existing) {
-      await applyTermination(outcome, transitionInput, record, stallAction(record), existing)
+      outcome = await applyTermination(outcome, transitionInput, record, stallAction(record), existing)
       continue
     }
     const observation = await observeRecord(record, observedAt, observationOptions)
     if (observation.kind === 'valid') {
       await appendCommitPending(runDir, record, observedAt)
       await onValid(record, observation)
-      pushTransition(outcome, 'commits', record)
+      outcome = addLifecycleTransition(outcome, 'commits', record)
       continue
     }
     const action = resolveStall({
@@ -181,11 +190,11 @@ export async function advanceRecordedStageLifecycle({
       unit: record.unit ?? { id: record.unit_id },
     })
     if (action.kind === 'wait') {
-      outcome.active.push(record.unit_id)
+      outcome = addOutcomeEntry(outcome, 'active', record.unit_id)
       continue
     }
     const termination = await terminationFence({ runDir, record, requestedAt: observedAt })
-    await applyTermination(outcome, transitionInput, record, action, termination)
+    outcome = await applyTermination(outcome, transitionInput, record, action, termination)
   }
   return outcome
 }

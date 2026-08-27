@@ -58,6 +58,25 @@ describe('classifyProvenAbsence — consumption Pause stamp', () => {
     expect(classifyProvenAbsence(input, registry).kind).toBe('unchanged')
   })
 
+  it('preserves the legacy root /edit route exclusion', () => {
+    const input = scenario({
+      steps: [{ action: 'Open /edit/ABC and inspect Pause' }],
+      setup_steps: [], checks: [],
+    })
+    expect(classifyProvenAbsence(input, registry).kind).toBe('unchanged')
+  })
+
+  it('never applies the consumption proof to a full editor URL', () => {
+    const input = scenario({
+      steps: [{ action: 'Open https://host/Library/app/edit/ABC and inspect Pause' }],
+      setup_steps: [], checks: [],
+    })
+
+    expect(classifyProvenAbsence(input, registry)).toEqual({
+      kind: 'unchanged', scenario: input, droppedChecks: [], citation: null,
+    })
+  })
+
   it('drops Last Updated hide/show only when the unit also contains a Pause widget token', () => {
     const withWidget = scenario({ checks: [
       { check_id: 'pause', expected: 'Pause is absent' },

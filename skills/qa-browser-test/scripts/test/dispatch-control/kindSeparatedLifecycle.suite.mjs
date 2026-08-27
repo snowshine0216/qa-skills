@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { activeStageDispatchRecords } from '../../lib/dispatch-control/recordedStageLifecycle.mjs'
+import {
+  activeStageDispatchRecords,
+  addLifecycleTransition,
+} from '../../lib/dispatch-control/recordedStageLifecycle.mjs'
 import { advanceObjectDispatchLifecycle } from '../../lib/dispatch-control/objectDispatchLifecycle.mjs'
 import { recordStageDispatches } from '../../lib/dispatch-control/stageDispatchLedger.mjs'
 import { appendEvent } from '../../lib/unit-commit/eventsLogger.mjs'
@@ -18,6 +21,22 @@ afterEach(() => {
 })
 
 describe('object and standalone_file lifecycle coordinates', () => {
+  it('adds a transition without mutating the caller-owned lifecycle outcome', () => {
+    const outcome = Object.freeze({
+      commits: Object.freeze([]), retries: Object.freeze([]), exhausted: Object.freeze([]),
+      active: Object.freeze([]), termination_required: Object.freeze([]),
+      transition_coordinates: Object.freeze([]),
+    })
+    const next = addLifecycleTransition(outcome, 'retries', {
+      stage: 'object_creation', unit_kind: 'object', unit_id: 'Obj-A', generation: 1,
+    })
+
+    expect(next.retries).toEqual(['Obj-A'])
+    expect(next.transition_coordinates).toEqual([expect.objectContaining({ unit_id: 'Obj-A' })])
+    expect(outcome.retries).toEqual([])
+    expect(outcome.transition_coordinates).toEqual([])
+  })
+
   it('a standalone terminal event cannot retire a same-name active object', () => {
     const shared = { stage: 'object_creation', unit_id: 'shared.csv', generation: 1 }
     const records = [

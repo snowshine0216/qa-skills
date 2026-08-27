@@ -8,7 +8,7 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 
 - Plan: `docs/superpowers/plans/2026-08-24-qbt-improvement-clusters.md`
 - Just closed: **Stage 4 — Proven-absence registry, capture-failure evidence, and real knowledge-save visibility** (PR #790, squashed into `wayfinder/qbt-improvement-clusters` as `cf7ee8889da2029e41dd4a072874336c2451bf4b`)
-- Next: final branch verification and broad whole-branch review, then open the integration-to-base PR without merging it
+- Next: open the integration-to-base PR without merging it
 - Remaining after that: none in this workstream plan
 - Integration branch: `wayfinder/qbt-improvement-clusters` (worktree kept at `/Users/xuyin/Documents/Repository/qa-skills/.worktrees/qbt-improvement-clusters`)
 
@@ -31,14 +31,13 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 
 - [x] All four stages are closed: [#769](https://github.com/xuyin_mstr/qa-skills/pull/769), [#776](https://github.com/xuyin_mstr/qa-skills/pull/776), [#788](https://github.com/xuyin_mstr/qa-skills/pull/788), and Stage 4 [#790](https://github.com/xuyin_mstr/qa-skills/pull/790), squashed into the integration branch as `cf7ee8889da2029e41dd4a072874336c2451bf4b`.
 - [x] Stage 4 delivered the run-scoped proven-absence registry; canonical no-spawn failures for later Pause-only work; mixed-unit projections that drop proven work while retaining its failing edge; append-only malformed-capture evidence; and Git-HEAD-aware force promotion plus knowledge-save visibility for the three closed classes.
-- [x] Exact Stage 4 gates passed: A1 126/126, A2 70/70 plus silent-failure inventory 4/4, A3 107/107, A4 82/82, and A5 QBT ratchet clean.
-- [x] Full `npm test` passed with 1,978 passed + 1 skipped files and 22,950 passed + 12 skipped tests; isolation passed 12 suites, Bats 164 tests, cleanup 13 checks, and the pre-push core hook passed 2,712 tests.
+- [x] Final-review Stage 4 gates passed after correction: A1 129/129, A2 70/70 plus silent-failure inventory 4/4, A3 131/131, A4 82/82, lifecycle 41/41, QBT ratchet clean, and `git diff --check main` clean.
+- [x] Final-tree `npm test` passed with 1,979 passed + 1 skipped files and 22,955 passed + 12 skipped tests; isolation passed 12 suites, Bats 164 tests, and cleanup 13 checks.
+- [x] The broad Standards/Spec review found and closed full-URL editor-route misclassification, caller-owned accumulator mutation, pure-transform mutation, selection/I/O boundary mixing, committed whitespace defects, and QPO tracker leakage. No remaining Stage 1–4 behavioral or out-of-scope product finding remained.
 - [x] User-confirmed E1 evidence remains under `.superpowers/sdd/2026-08-24-qbt-improvement-clusters/task-4-e1/`: `inspection.json` records 11/11 artifact assertions, `test.log` captures focused verification, and the deterministic two-run hash proves stable fixture output.
 
 ## Remaining (ordered)
 
-- [ ] Run `npm run ratchet:qbt`, `npm test`, and `git diff --check main...HEAD` on the merged integration branch.
-- [ ] Compare the integration branch against all four resolved ticket answers, confirm no QPO or tracker-only changes entered it, and confirm all out-of-scope work remains absent.
 - [ ] Open the integration-to-base PR without merging it.
 
 ## Deviations
@@ -54,6 +53,8 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - Stage 4 broadens the planned proven-absence path across both classic/manual and v3 dispatch, persists authoritative dispatched-scenario sidecars, and commits synthetic outputs through the same current-generation lifecycle/digest fence used by real executor results.
 - Malformed finding capture is instrumentation evidence only: rejected payload and command output append to the unit result without changing its scenario status. Missing capture files remain non-fatal.
 - Force promotion compares the three closed finding classes against Git HEAD, while rendered updates still merge into the working tree and use the existing staging path. Unreadable HEAD or sync evidence fails closed rather than being interpreted as absence.
+- Final review split proven-absence disposition I/O from selection, made consolidation/lifecycle planning immutable, and hardened editor exclusion for full `/edit` URLs without changing the verified Stage 4 artifact contract.
+- The unneeded `.scratch/qpo-improvement-clusters/` tracker tree and combined QBT/QPO tracker handoff were removed before the final PR. The separately approved clone-stability repairs in `docs/superpowers/plans/2026-08-24-qbt-baseline-repair.md` remain as an explicit scope exception because removing them reproducibly breaks the blocking repository suite in three pre-existing QPO/customer-defect harness paths; they contain test-harness/evidence repair, not QPO feature implementation.
 
 ## Awaiting human confirmation
 
@@ -71,11 +72,12 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - Non-blocking Stage 4 adversarial followups are recorded under `TODOS.md` → “QBT proven-absence and knowledge visibility (v0.17.1.25)”: bound capture-evidence fan-in, allocate atomic capture IDs, clear stale mixed projection sidecars, preserve force history on unreadable reports, and quarantine corrupt absence registries.
 - Registry publication must precede terminal publication. A terminal result without its known-absence proof can make resume dispatch work that should synthesize.
 - Synthetic Pause-only results must preserve the dispatched scenario and current-generation declaration/digest contract; mixed projections are authoritative input and must not survive after a unit returns to unchanged classification.
+- The literal “no QPO files” final-review line is narrowed by the approved baseline-repair plan: no QPO tracker or feature implementation ships, but the clone-verification fixture/test repairs remain load-bearing for `npm test`.
 - The full repository suite takes roughly 14–18 minutes and emits expected negative-path diagnostics such as malformed patches, missing git repositories, and OIDC wait messages.
 - Keep using this dedicated worktree; do not remove it during stage transitions.
 
 ## Next command to run
 
 ```bash
-npm run ratchet:qbt
+gh pr list --head wayfinder/qbt-improvement-clusters
 ```

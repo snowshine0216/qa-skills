@@ -56,4 +56,3 @@ attempt output.
 
 Eyeball: none — this is an internal persisted-path and admission invariant; deterministic
 filesystem/event tests cover the observable behavior more precisely than visual inspection.
-

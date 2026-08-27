@@ -2,7 +2,7 @@ export const PAUSE_ABSENCE_KEY = 'library.pause-consumption-controls'
 
 const PAUSE_WIDGET = /\bpause\b|\bresume\b|single-icon-library-(?:pause|resume)/i
 const LAST_UPDATED_TOGGLE = /\blast\s+updated\b.*\b(?:hide|show|hidden|visible)\b|\b(?:hide|show)\b.*\blast\s+updated\b/i
-const EDITOR_ROUTE = /(?:^|[\s"'])\/[^\s"']*edit(?:\/|\b)/i
+const EDITOR_ROUTE = /https?:\/\/[^\s"']*\/edit(?:\/|\b)|(?:^|[\s"'])\/[^\s"']*edit(?:\/|\b)/i
 const SETUP_ONLY = /^\s*(?:open|login|log\s+in|navigate|take\s+(?:a\s+)?screenshot|capture\s+(?:a\s+)?screenshot)\b/i
 const PRODUCT_ACTION = /\b(?:export|download|delete|remove|save|create|edit|format|filter|sort|copy|move|duplicate|send|subscribe|schedule|refresh)\b/i
 const BODY_FIELDS = ['title', 'operation', 'steps', 'setup_steps', 'checks']
@@ -51,17 +51,23 @@ function isPauseFamily(value, hasPauseWidget) {
 }
 
 function projectCollections(scenario, hasPauseWidget) {
-  const droppedChecks = []
-  const projection = { ...scenario }
-  for (const field of COLLECTION_FIELDS) {
-    if (!Array.isArray(scenario?.[field])) continue
-    projection[field] = scenario[field].filter((entry, index) => {
-      if (!isPauseFamily(entry, hasPauseWidget)) return true
-      droppedChecks.push({ field, index, ...entry })
-      return false
-    })
-  }
-  return { scenario: projection, droppedChecks }
+  return COLLECTION_FIELDS.reduce((projection, field) => {
+    if (!Array.isArray(scenario?.[field])) return projection
+    const entries = scenario[field].map((entry, index) => ({
+      entry, dropped: isPauseFamily(entry, hasPauseWidget), index,
+    }))
+    return {
+      scenario: {
+        ...projection.scenario,
+        [field]: entries.filter(({ dropped }) => !dropped).map(({ entry }) => entry),
+      },
+      droppedChecks: [
+        ...projection.droppedChecks,
+        ...entries.filter(({ dropped }) => dropped)
+          .map(({ entry, index }) => ({ field, index, ...entry })),
+      ],
+    }
+  }, { scenario: { ...scenario }, droppedChecks: [] })
 }
 
 function remainingProductWork(scenario) {
