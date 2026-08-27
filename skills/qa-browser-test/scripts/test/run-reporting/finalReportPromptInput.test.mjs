@@ -3,6 +3,7 @@ import {
   deriveKnowledgeSaveSkipped,
   buildFinalReportPromptInput,
 } from '../../lib/run-reporting/finalReportPromptInput.mjs'
+import { buildFinalReportPrompt } from '../../lib/run-reporting/finalReportBuilder.mjs'
 
 const TALLY = {
   scenarioResults: [{ scenario_id: 'scenario-01', status: 'pass' }],
@@ -11,6 +12,7 @@ const TALLY = {
     { scenario_id: 'scenario-02', status: 'blocked' },
   ],
   counts: { pass: 1, fail: 0, blocked: 1 },
+  captureFailureCount: 2,
 }
 
 const SNAPSHOTS = {
@@ -78,6 +80,28 @@ describe('buildFinalReportPromptInput (pure)', () => {
     expect(build().scenarioResults).toBe(TALLY.allScenarioResults)
   })
 
+  it('projects the committed capture-failure count without changing the status summary', () => {
+    const input = build()
+
+    expect(input.capture_failure_count).toBe(2)
+    expect(input.summary).toEqual({ total: 2, pass: 1, fail: 0, blocked: 1 })
+  })
+
+  it('renders the assembled capture-failure count into the final prompt as instrumentation only', () => {
+    const prompt = buildFinalReportPrompt(build({
+      coverage: { coverageStatus: null, checkResults: [], gateWaivers: [] },
+    }))
+
+    expect(prompt).toContain('Capture failures (instrumentation only): 2')
+    expect(prompt).toMatch(/capture failures.*never change scenario status/i)
+  })
+
+  it('defaults capture_failure_count to zero for a legacy tally', () => {
+    const { captureFailureCount: _omitted, ...legacyTally } = TALLY
+
+    expect(build({ tally: legacyTally }).capture_failure_count).toBe(0)
+  })
+
   it('carries the run id, run dir and output file through', () => {
     const input = build()
     expect(input.runId).toBe('FR-1')
@@ -116,6 +140,24 @@ describe('buildFinalReportPromptInput (pure)', () => {
   it('surfaces a skipped knowledge_save on the prompt input', () => {
     const task = makeTask({ stages: { knowledge_save: { status: 'skipped', skipped_reason: 'nothing durable' } } })
     expect(build({ task }).knowledgeSaveSkipped).toBe('nothing durable')
+  })
+
+  it('projects the knowledge-save promotion summary from the completed task stage', () => {
+    const promotionSummary = {
+      promoted_count: 3,
+      skipped_count: 2,
+      skipped_by_reason: { not_non_obvious: ['f-4', 'f-5'] },
+      force_promoted: [{ finding_id: 'f-1', class: 'iserver-overlay' }],
+    }
+    const task = makeTask({
+      stages: { knowledge_save: { status: 'completed', promotion_summary: promotionSummary } },
+    })
+
+    expect(build({ task }).promotionSummary).toBe(promotionSummary)
+  })
+
+  it('uses null when knowledge_save has no promotion summary', () => {
+    expect(build().promotionSummary).toBeNull()
   })
 
   it('carries the frozen execution scope into the report prompt input', () => {

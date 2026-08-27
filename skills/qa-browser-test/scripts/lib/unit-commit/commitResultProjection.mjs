@@ -5,7 +5,7 @@
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { normalizeErrors } from '../defect-detection/errorCodes.mjs'
-import { unitResultPath, unitCheckJournalPath } from './unitContainer.mjs'
+import { attemptScratchDir, unitResultPath, unitCheckJournalPath } from './unitContainer.mjs'
 import { extendResultWithChecks, pendingRequiredCheckIds } from '../coverage-contract/checkResult.mjs'
 
 /**
@@ -37,6 +37,29 @@ export function describeCoercedCodes(rawErrors, canonicalErrors) {
  */
 export function applyCanonicalErrors(result, canonicalErrors) {
   return { ...result, errors: canonicalErrors }
+}
+
+export function mergeProvenAbsenceProjection(result, projection) {
+  if (projection?.schema_version !== 1 || !Array.isArray(projection.dropped_checks)
+      || projection.dropped_checks.length === 0 || !projection?.citation?.proving_unit
+      || !projection?.citation?.evidence?.result_path) return result
+  const key = projection.citation.key
+  const priorErrors = Array.isArray(result.errors) ? result.errors : []
+  const alreadyMerged = priorErrors.some((error) => error?.proven_absence_key === key)
+  const errors = alreadyMerged ? priorErrors : [...priorErrors, {
+    code: 'UI_CONTROL_ABSENT',
+    proven_absence_key: key,
+    detail: `Pause-family checks were dropped because ${projection.citation.proving_unit} already proved the control absent.`,
+    proving_unit: projection.citation.proving_unit,
+    evidence: projection.citation.evidence,
+    dropped_checks: projection.dropped_checks,
+  }]
+  return {
+    ...result,
+    status: 'fail',
+    failure_kind: 'product_assertion',
+    errors,
+  }
 }
 
 /** Effect boundary: normalize this unit's error codes, warning once for codes coerced now. */
@@ -82,10 +105,14 @@ async function extendWithUnitChecks({ runDir, containerDir, kind, unitId, projec
  * reconcileFromDisk and auditScreenshots see canonical codes without churning result.json
  * on every re-commit.
  */
-export async function projectAndPersistResult({ runDir, containerDir, kind, unitId, result, canonicalErrors }) {
-  const projected = await extendWithUnitChecks({
+export async function projectAndPersistResult({ runDir, containerDir, kind, unitId, generation, result, canonicalErrors }) {
+  const withChecks = await extendWithUnitChecks({
     runDir, containerDir, kind, unitId, projected: applyCanonicalErrors(result, canonicalErrors),
   })
+  const absenceProjection = kind === 'scenario'
+    ? await readJson(join(attemptScratchDir(runDir, kind, unitId, generation), 'proven_absence_projection.json'), null)
+    : null
+  const projected = mergeProvenAbsenceProjection(withChecks, absenceProjection)
   if (JSON.stringify(projected) !== JSON.stringify(result)) {
     await writeJsonAtomic(unitResultPath(containerDir), projected)
   }

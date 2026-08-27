@@ -13,6 +13,17 @@ export function execBriefingBlock(briefingText, scratchDir) {
   return briefingText.split('{{SCRATCH_DIR}}').join(scratchDir)
 }
 
+export function provenAbsenceCitationBlock(projection) {
+  const citation = projection?.citation
+  if (!citation?.proving_unit || !citation?.evidence?.result_path) return ''
+  return `
+## Proven absence
+
+${citation.proving_unit} already proved the Pause control absent in consumption mode
+(${citation.evidence.result_path}). Pause-family work was removed from this unit; do not
+re-prove it. Execute every remaining step/check normally.\n`
+}
+
 // Pure: build the transient-error and single-retry guidance block.
 // Injected into every Stage 6 scenario prompt so executors never have to
 // rediscover the over-drive / back-pressure error set.

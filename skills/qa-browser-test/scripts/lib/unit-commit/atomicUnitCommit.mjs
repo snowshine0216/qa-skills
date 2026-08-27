@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import {
-  objectContainerDir, scenarioContainerDir,
+  attemptScratchDir, objectContainerDir, scenarioContainerDir,
   unitMetaPath, unitResultPath,
 } from './unitContainer.mjs'
 import { reconcileFromDisk } from './reconciler.mjs'
@@ -25,6 +25,9 @@ import { subscriptionNavigationEvidenceVerified } from './subscriptionNavigation
 import { commitCheckLocked } from './atomicCheckCommit.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
 import { commitUnitScreenshots } from './commitScreenshotPhase.mjs'
+import { recordKnownAbsence } from '../run-context/knownAbsenceStore.mjs'
+import { provenPauseAbsenceProof } from '../scenario-execution/provenAbsence.mjs'
+import { readScenarioCommitDeclarations } from './scenarioCommitDeclarations.mjs'
 
 const unitContainerDir = (runDir, kind, unitId) => kind === 'object'
   ? objectContainerDir(runDir, unitId)
@@ -56,11 +59,12 @@ function resolveAtomicRetryIdentity(attempt, generation) {
   return attempt ?? generation ?? 1
 }
 
-export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt, generation, parallel = false, outputPath, sessionOwnerDir = SESSION_OWNER_DIR }) {
+export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt, generation, parallel = false, outputPath, sessionOwnerDir = SESSION_OWNER_DIR, _appendUnitEndEvent = appendUnitEndEvent }) {
   const retry = resolveAtomicRetryIdentity(attempt, generation)
   return withCommitLock(runDir, () => commitUnitLocked({
     runDir, kind, unitId, agentName, agentRuntime, fallbackUsed,
     attempt: retry, generation: retry, parallel, outputPath, sessionOwnerDir,
+    appendTerminalEvent: _appendUnitEndEvent,
   }))
 }
 
@@ -90,9 +94,7 @@ async function writeUsageSidecars({ runDir, kind, unitId, usagePath }) {
   await writeJsonAtomic(join(runDir, 'run_usage.json'), usage.canonical)
 }
 
-async function normalizeCommittedResult({ runDir, kind, unitId, result, containerDir }) {
-  const task = kind === 'scenario' ? await readJson(join(runDir, 'task.json'), null) : null
-  const dispatchedScenario = task?.scenarios?.find((scenario) => scenario?.id === unitId)
+async function normalizeCommittedResult({ runDir, kind, result, containerDir, dispatchedScenario }) {
   const evidenceVerified = kind === 'scenario'
     && result?.subscription_navigation?.contract_version === SUBSCRIPTION_NAVIGATION_CONTRACT_VERSION
     ? await subscriptionNavigationEvidenceVerified({ runDir, containerDir, result })
@@ -122,44 +124,54 @@ async function buildCommittedMeta({ runDir, containerDir, kind, unitId, attempt,
   })
 }
 
+async function recordCommittedProvenAbsence({ runDir, containerDir, kind, unitId, dispatchedScenario }) {
+  if (kind !== 'scenario') return
+  const result = await readJson(unitResultPath(containerDir), null)
+  const proof = provenPauseAbsenceProof(dispatchedScenario, result)
+  if (proof) await recordKnownAbsence(runDir, proof)
+}
+
 // Fail closed on the run-scoped v2 manifest before any scenario or object write. The phases
 // are ordered: validate/promote, mirror object status, append the end, reconcile, then write
 // meta and usage. No terminal event may describe state that its canonical store lacks.
-async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false, outputPath, sessionOwnerDir }) {
+async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false, outputPath, sessionOwnerDir, appendTerminalEvent }) {
   await assertRunV2Manifest(runDir, { unitId })
   await assertAttemptOwnsLatestStart({ runDir, kind, unitId, attempt })
   const containerDir = unitContainerDir(runDir, kind, unitId)
   await mkdir(containerDir, { recursive: true })
   const { result, hasComponents, objectStatus, admittedPath, admittedCompletedAt } = await resolveCanonicalResult({ runDir, kind, unitId, generation, containerDir, outputPath })
-  const committedResult = await normalizeCommittedResult({ runDir, kind, unitId, result, containerDir })
+  const declarations = await readScenarioCommitDeclarations({ runDir, kind, unitId, generation })
+  const committedResult = await normalizeCommittedResult({ runDir, kind, result, containerDir, dispatchedScenario: declarations.normalization })
   const authoritativeCompletedAt = resolveAuthoritativeCompletedAt(committedResult, admittedCompletedAt)
   const canonicalErrors = canonicalizeUnitErrors(committedResult, unitId)
   const projectedResult = await projectAndPersistResult({
-    runDir, containerDir, kind, unitId, result: committedResult, canonicalErrors,
+    runDir, containerDir, kind, unitId, generation, result: committedResult, canonicalErrors,
   })
-  if (kind === 'object') {
-    await mirrorObjectStatus({ runDir, unitId, result, objectStatus, canonicalErrors, attempt, hasComponents })
-  }
+  if (kind === 'object') await mirrorObjectStatus({ runDir, unitId, result, objectStatus, canonicalErrors, attempt, hasComponents })
 
   const run = await readJson(join(runDir, 'run.json'), null)
-  const findings = await commitFindings({ containerDir, stRunDir: run?.strategy_test_run_dir, unitId, generation })
+  const findings = await commitFindings({
+    containerDir, stRunDir: run?.strategy_test_run_dir, unitId, generation, result: projectedResult,
+  })
+  const finalResult = findings.result ?? projectedResult
   if (kind === 'object' && findings.findingsSynced.length > 0) {
     await mirrorFindingsSyncedFiles({ runDir, unitId, findingsSynced: findings.findingsSynced })
   }
 
   const { screenshotsCount, canonicalResultDigest } = await commitUnitScreenshots({
-    sessionOwnerDir, runDir, kind, unitId, generation, admittedPath, parallel, projectedResult,
+    sessionOwnerDir, runDir, kind, unitId, generation, admittedPath, parallel, projectedResult: finalResult,
   })
-  await appendUnitEndEvent({
-    runDir, kind, unitId, attempt, objectStatus, result: committedResult,
+  await appendTerminalEvent({
+    runDir, kind, unitId, attempt, objectStatus, result: finalResult,
     completedAt: authoritativeCompletedAt,
     canonicalResultSha256: canonicalResultDigest,
   })
+  await recordCommittedProvenAbsence({ runDir, containerDir, kind, unitId, dispatchedScenario: declarations.authoritative })
   await reconcileFromDisk(runDir, { locked: true })
 
   const meta = await buildCommittedMeta({
     runDir, containerDir, kind, unitId, attempt, agentName, agentRuntime, fallbackUsed,
-    result: committedResult, findings, screenshotsCount, completedAt: authoritativeCompletedAt,
+    result: finalResult, findings, screenshotsCount, completedAt: authoritativeCompletedAt,
   })
   await writeJsonAtomic(unitMetaPath(containerDir), meta)
   await writeUsageSidecars({ runDir, kind, unitId, usagePath: meta.usage_path })

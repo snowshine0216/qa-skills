@@ -10,6 +10,16 @@ import { resolveTestableScope } from '../../lib/scenario-execution/executionBatc
 import { scenariosFromTaskState } from '../../lib/scenario-execution/executionScenarioRebuild.mjs'
 import { tallyScenarioStatuses } from '../../lib/progress-tracking/legacyProgressProjection.mjs'
 import { buildPrerequisites } from '../../lib/progress-tracking/legacyProgressInit.mjs'
+import { taskAfterAbsenceSelection } from '../../lib/pipeline/executionStage.mjs'
+
+describe('taskAfterAbsenceSelection — synthetic units are consumed before dispatch/complete', () => {
+  it('uses the selection projection and preserves the pre-selection task only as a compatibility fallback', () => {
+    const staged = { scenarios: [{ id: 'scenario-03', status: 'pending' }] }
+    const projected = { scenarios: [{ id: 'scenario-03', status: 'fail' }] }
+    expect(taskAfterAbsenceSelection({ task: projected }, staged)).toBe(projected)
+    expect(taskAfterAbsenceSelection({}, staged)).toBe(staged)
+  })
+})
 
 describe('resolveUnitOutcome — the consume loop\'s status decision', () => {
   it('D2: a missing or off-enum result.status resolves to blocked, never silently to pass', () => {

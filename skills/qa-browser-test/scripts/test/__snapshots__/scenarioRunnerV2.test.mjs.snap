@@ -14,15 +14,23 @@ exports[`buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTex
 4. When you discover a durable finding, save it via Bash — and CHECK that it stored:
 
 \`\`\`bash
-bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file <finding.json> --json > <finding.json>.out 2>&1
-grep -q '"stored":true' <finding.json>.out || { echo "FINDING NOT STORED"; cat <finding.json>.out; }
+capture_sequence_file=<finding.json>.capture-sequence
+capture_sequence=$(( $(cat "$capture_sequence_file" 2>/dev/null || echo 0) + 1 ))
+printf '%s\\n' "$capture_sequence" > "$capture_sequence_file"
+capture_output=<finding.json>.capture-\${capture_sequence}.out
+capture_rejected=<finding.json>.capture-\${capture_sequence}.rejected
+bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file <finding.json> --json > "$capture_output" 2>&1
+grep -q '"stored":true' "$capture_output" || { cp <finding.json> "$capture_rejected"; echo "FINDING NOT STORED"; cat "$capture_output"; }
 \`\`\`
 
 Stage 5 must capture operational findings (new selectors, iframe quirks, input patterns)
 that improve future runs; Stage 6 is the primary capture point for test findings.
 
-\`FINDING NOT STORED\` means the finding was DROPPED — it is nowhere on disk, and
-your scenario status says nothing about it. When it fires:
+\`FINDING NOT STORED\` means the finding was REJECTED — it did not enter the durable findings store,
+and your scenario status says nothing about it. The command preserves the rejected payload and
+CLI transcript for commit-time capture evidence as an append-only
+\`finding.json.capture-<sequence>.rejected/.out\` pair. Those files
+do not replace the unit result. When the marker fires:
 
 - **Do not retry the capture**, and **do NOT run \`strategy-test-run begin\`.** The run you
   capture into is opened once by Stage 1 before any unit is dispatched. Beginning one here
@@ -30,8 +38,8 @@ your scenario status says nothing about it. When it fires:
   broken cannot heal it — the repair is the orchestrator's \`strategy-test-run rebind\`.
 - **Say so in your result.** Add the finding's own \`finding\` and \`why\` text to
   \`observations[]\`, plus one entry reading \`FINDING NOT STORED: <the error_code you saw>\`.
-  \`observations[]\` is committed with your result, so that is the only place the observation
-  survives at all — a unit that stays quiet reports success having recorded nothing.
+  \`observations[]\` is committed with your result and remains the required user-facing account
+  of the rejected observation — a unit that stays quiet reports success having recorded nothing.
 - **Keep testing.** A capture failure is an instrumentation problem, not a test result: it
   never changes a step's PASS/FAIL and never blocks the scenario.
 
@@ -151,8 +159,13 @@ cat > /tmp/finding.json <<'JSON'
   "why": "why this matters for future runs"
 }
 JSON
-bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json > /tmp/finding.json.out 2>&1
-grep -q '"stored":true' /tmp/finding.json.out || { echo "FINDING NOT STORED"; cat /tmp/finding.json.out; }
+capture_sequence_file=/tmp/finding.json.capture-sequence
+capture_sequence=$(( $(cat "$capture_sequence_file" 2>/dev/null || echo 0) + 1 ))
+printf '%s\\n' "$capture_sequence" > "$capture_sequence_file"
+capture_output=/tmp/finding.json.capture-\${capture_sequence}.out
+capture_rejected=/tmp/finding.json.capture-\${capture_sequence}.rejected
+bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json > "$capture_output" 2>&1
+grep -q '"stored":true' "$capture_output" || { cp /tmp/finding.json "$capture_rejected"; echo "FINDING NOT STORED"; cat "$capture_output"; }
 \`\`\`
 
 One Bash call per discovery; do not batch findings into scenario JSON. The command does not hand

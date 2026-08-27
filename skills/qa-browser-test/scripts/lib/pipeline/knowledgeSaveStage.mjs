@@ -13,6 +13,7 @@
 // (pipeline/stageDispatch.mjs) saves.
 
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
@@ -28,7 +29,55 @@ const finishAs = async (state, task, run, opts, extra) => {
 }
 const skipStage = (state, task, run, opts, skipped_reason) =>
   finishAs(state, task, run, opts, { status: 'skipped', skipped_reason })
-const completeStage = (state, task, run, opts) => finishAs(state, task, run, opts, {})
+
+function normalizePromotionSummary(report) {
+  const skipReasonsValid = report?.skipped_by_reason !== null
+    && typeof report?.skipped_by_reason === 'object'
+    && !Array.isArray(report.skipped_by_reason)
+    && Object.values(report.skipped_by_reason).every(Array.isArray)
+  if (!Number.isInteger(report?.promoted_count)
+      || !Number.isInteger(report?.skipped_count)
+      || !skipReasonsValid
+      || !Array.isArray(report?.force_promoted)) {
+    throw new Error('sync_report.json has an invalid promotion summary')
+  }
+  return {
+    promoted_count: report.promoted_count,
+    skipped_count: report.skipped_count,
+    skipped_by_reason: report.skipped_by_reason,
+    force_promoted: report.force_promoted,
+  }
+}
+
+function unavailablePromotionSummary(error) {
+  const unavailableReason = error?.code === 'ENOENT'
+    ? 'sync_report.json is missing'
+    : 'sync_report.json is unreadable'
+  return {
+    available: false,
+    unavailable_reason: unavailableReason,
+    promoted_count: null,
+    skipped_count: null,
+    skipped_by_reason: {},
+    force_promoted: [],
+  }
+}
+
+async function readPromotionSummary(strategyTestRunDir) {
+  try {
+    const raw = await readFile(join(strategyTestRunDir, 'sync_report.json'), 'utf8')
+    return normalizePromotionSummary(JSON.parse(raw))
+  } catch (error) {
+    return unavailablePromotionSummary(error)
+  }
+}
+
+const completeStage = async (state, task, run, opts, strategyTestRunDir) => {
+  const promotionSummary = await readPromotionSummary(strategyTestRunDir)
+  return finishAs(state, task, run, opts, {
+    stageDetails: { promotion_summary: promotionSummary },
+  })
+}
 
 export async function runKnowledgeSave(state, opts) {
   const { task, run } = state
@@ -45,7 +94,7 @@ export async function runKnowledgeSave(state, opts) {
   // resolves against this checkout).
   const boundRunDir = resolveStrategyTestRunDir(run, repoRoot)
   if (boundRunDir !== null && existsSync(join(boundRunDir, 'cost_report.json'))) {
-    return completeStage(state, task, run, opts)
+    return completeStage(state, task, run, opts, boundRunDir)
   }
 
   // Phase 1c (BCIN-8194): an unusable binding must be LOUD — see unusableBindingReason.
@@ -59,12 +108,17 @@ export async function runKnowledgeSave(state, opts) {
 
   const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'knowledge_save', { runDir: opts.runDir })
 
-  const result = spawnSync(process.execPath, [stCli, 'finalize', strategyTestRunDir, '--repo-root', repoRoot, '--json'], { encoding: 'utf8', timeout: 30 * 60 * 1000 })
+  const spawnFinalize = opts.spawnFinalize ?? (() => spawnSync(
+    process.execPath,
+    [stCli, 'finalize', strategyTestRunDir, '--repo-root', repoRoot, '--json'],
+    { encoding: 'utf8', timeout: 30 * 60 * 1000 },
+  ))
+  const result = spawnFinalize()
   const failure = classifyFinalizeResult(result, { stCli, strategyTestRunDir, repoRoot })
   if (failure) {
     for (const line of failure.logLines) console.log(line)
     return skipStage(state, updatedTask, updatedRun, opts, failure.reason)
   }
 
-  return completeStage(state, updatedTask, updatedRun, opts)
+  return completeStage(state, updatedTask, updatedRun, opts, strategyTestRunDir)
 }

@@ -48,6 +48,27 @@ function finalizedStRunDir() {
   return dir
 }
 
+const PROMOTION_SUMMARY = {
+  promoted_count: 3,
+  skipped_count: 2,
+  skipped_by_reason: { not_non_obvious: ['f-4', 'f-5'] },
+  force_promoted: [
+    { finding_id: 'f-1', class: 'iserver-overlay', destination: 'skills/strategy-test/a.md' },
+    { finding_id: 'f-2', class: 'dead-spa-paint', destination: 'skills/strategy-test/b.md' },
+    { finding_id: 'f-3', class: 'save-as-folder-reseed', destination: 'skills/strategy-test/c.md' },
+  ],
+}
+
+function writeSyncReport(dir, summary = PROMOTION_SUMMARY) {
+  writeFileSync(join(dir, 'sync_report.json'), JSON.stringify(summary))
+}
+
+function activeStRunDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'ks-st-active-'))
+  writeFileSync(join(dir, 'run_state.json'), JSON.stringify({ run_id: 'KS-ORD', status: 'active' }))
+  return dir
+}
+
 describe('runKnowledgeSave — guard order (characterization)', () => {
   // K1/K2: BOTH terminal statuses short-circuit, returning the identical state. `skipped`
   // matters as much as `completed` here: this stage skips on any binding problem, and a
@@ -62,11 +83,65 @@ describe('runKnowledgeSave — guard order (characterization)', () => {
   // a finalized binding: it carries cost_report.json but is no longer `active`, so
   // asserting usability first would turn every legitimate resume into a skip.
   it('K3: a finalized-but-inactive binding completes, it does not skip', async () => {
-    const state = await makeState({ strategyTestRunDir: finalizedStRunDir() })
+    const strategyTestRunDir = finalizedStRunDir()
+    writeSyncReport(strategyTestRunDir)
+    const state = await makeState({ strategyTestRunDir })
 
     const result = await runKnowledgeSave(state, { runDir })
 
     expect(savedStage(result).status).toBe('completed')
+    expect(savedStage(result).promotion_summary).toEqual(PROMOTION_SUMMARY)
+  })
+
+  it('K3b: a fresh successful finalize reads sync_report after the subprocess returns', async () => {
+    const strategyTestRunDir = activeStRunDir()
+    const state = await makeState({ strategyTestRunDir })
+    const spawnFinalize = () => {
+      writeSyncReport(strategyTestRunDir)
+      return { status: 0, stdout: '{}', stderr: '' }
+    }
+
+    const result = await runKnowledgeSave(state, { runDir, spawnFinalize })
+
+    expect(savedStage(result).status).toBe('completed')
+    expect(savedStage(result).promotion_summary).toEqual(PROMOTION_SUMMARY)
+  })
+
+  it('K3c: a completed finalize with no sync report records unavailable evidence, not false zero counts', async () => {
+    const state = await makeState({ strategyTestRunDir: finalizedStRunDir() })
+
+    const result = await runKnowledgeSave(state, { runDir })
+
+    expect(savedStage(result).promotion_summary).toEqual({
+      available: false,
+      unavailable_reason: 'sync_report.json is missing',
+      promoted_count: null,
+      skipped_count: null,
+      skipped_by_reason: {},
+      force_promoted: [],
+    })
+  })
+
+  it('K3d: a completed finalize with an invalid sync report schema records unavailable evidence', async () => {
+    const strategyTestRunDir = finalizedStRunDir()
+    writeFileSync(join(strategyTestRunDir, 'sync_report.json'), JSON.stringify({
+      promoted_count: 'three',
+      skipped_count: 0,
+      skipped_by_reason: {},
+      force_promoted: [],
+    }))
+    const state = await makeState({ strategyTestRunDir })
+
+    const result = await runKnowledgeSave(state, { runDir })
+
+    expect(savedStage(result).promotion_summary).toEqual({
+      available: false,
+      unavailable_reason: 'sync_report.json is unreadable',
+      promoted_count: null,
+      skipped_count: null,
+      skipped_by_reason: {},
+      force_promoted: [],
+    })
   })
 
   // K4: Phase 1c (BCIN-8194) — an unusable binding is LOUD. It is recorded in task.json

@@ -1,10 +1,25 @@
 import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { derivePhase2PromptOpts } from './phase2Wiring.mjs'
 import { buildScenarioPrompt } from './scenarioRunner.mjs'
 import { assignLanes } from '../browser-session/laneScheduler.mjs'
 import { unitSessionName } from '../browser-session/sessionName.mjs'
 import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
+
+export async function persistExecutionScenarioSidecars(entries) {
+  await Promise.all(entries.map((entry) => mkdir(entry.scratchDir, { recursive: true })))
+  await Promise.all(entries.map((entry) => writeJsonAtomic(
+    join(entry.scratchDir, 'dispatched_scenario.json'), entry.scenario,
+  )))
+  await Promise.all(entries.map((entry) => entry.scenario.proven_absence_projection
+    ? writeJsonAtomic(
+        join(entry.scratchDir, 'proven_absence_projection.json'),
+        entry.scenario.proven_absence_projection,
+      )
+    : null))
+}
 
 // Task 6 (checklist 3, A5/A8): the ONE shared prompt/scratch/lane assembly path — extracted
 // from runExecution's inline `buildEntry` + lane-assignment block so the execution stage AND
@@ -56,7 +71,7 @@ export async function buildExecutionRequests({ run }, opts) {
     const promptSession = unitSessionName(runDir, laneSession)
     const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, runDir, {
       ...promptOpts, generation, scratchDir, briefingText, sessionName: promptSession,
-      sessionOwnerDir,
+      sessionOwnerDir, provenAbsenceProjection: scenario.proven_absence_projection,
     })
     return { scenario, prompt, promptOpts, generation, laneSession, promptSession, scratchDir, sessionOwnerDir }
   }
@@ -72,6 +87,6 @@ export async function buildExecutionRequests({ run }, opts) {
       : parallel ? laneSessions[assignments[i].lane - 1] : undefined
     return buildEntry(scenario, generationFor(scenario.id), laneSession)
   })
-  await Promise.all(entries.map((entry) => mkdir(entry.scratchDir, { recursive: true })))
+  await persistExecutionScenarioSidecars(entries)
   return { entries }
 }

@@ -75,6 +75,26 @@ function formatKnowledgeSaveSection(reason) {
   ].join('\n')
 }
 
+function formatKnowledgePromotionLine(summary) {
+  if (!summary || !(summary.skipped_count > 0)) return ''
+  const reasonCounts = Object.entries(summary.skipped_by_reason ?? {})
+    .map(([reason, findingIds]) => [reason, Array.isArray(findingIds) ? findingIds.length : 0])
+    .filter(([, count]) => count > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([reason, count]) => `${reason}: ${count}`)
+  const suffix = reasonCounts.length > 0 ? ` (${reasonCounts.join('; ')})` : ''
+  return `- Knowledge save skipped ${summary.skipped_count} findings${suffix}.\n`
+}
+
+function formatCaptureFailureLines(count) {
+  const normalized = Number.isInteger(count) && count >= 0 ? count : 0
+  return [
+    `- Capture failures (instrumentation only): ${normalized}`,
+    '- Capture failures are evidence-collection problems; they never change scenario status.',
+    '',
+  ].join('\n')
+}
+
 function formatExecutionScopeSection(scope) {
   if (!scope) return ''
   return [
@@ -92,6 +112,7 @@ function formatExecutionScopeSection(scope) {
 export function buildFinalReportPrompt({
   runId, runDir, summary, scenarioResults, outputFile, strategyTestRunDir, costReportAvailable = true, findingsSection = '',
   coverageStatus = null, checkResults = [], gateWaivers = [], knowledgeSaveSkipped = null,
+  promotionSummary = null, capture_failure_count = 0,
   executionScope = null,
   progressSnapshotPath = null, objectsSnapshotPath = null, reviewSnapshotPath = null,
 }) {
@@ -164,7 +185,7 @@ To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stag
 
 ## Summary
 - ${counts.split('\n').join('\n- ')}
-- Duration: <minutes>
+${formatCaptureFailureLines(capture_failure_count)}${formatKnowledgePromotionLine(promotionSummary)}- Duration: <minutes>
 - Test environment: <library URL from environment.json>
 ${formatKnowledgeSaveSection(knowledgeSaveSkipped)}${formatExecutionScopeSection(executionScope)}${formatGateWaiverSection(gateWaivers)}${formatCoverageStatusSection(coverageStatus)}
 ## Pass / Fail / Blocked Matrix

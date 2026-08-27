@@ -113,8 +113,16 @@ describe('findings capture is asserted, not assumed', () => {
 
   it('findingsCaptureBlock asserts the stored flag and shouts on failure', () => {
     const block = findingsCaptureBlock(base)
-    expect(block).toContain(`grep -q '"stored":true' /tmp/finding.json.out`)
+    expect(block).toContain(`grep -q '"stored":true' "$capture_output"`)
     expect(block).toContain(CAPTURE_FAILURE_MARKER)
+  })
+
+  it('preserves a rejected payload beside the capture transcript for commit-time evidence', () => {
+    const block = findingsCaptureBlock({ ...base, scratchDir: '/x/scratch' })
+
+    expect(block).toContain('capture_rejected=/x/scratch/finding.json.capture-${capture_sequence}.rejected')
+    expect(block).toContain('cp /x/scratch/finding.json "$capture_rejected"')
+    expect(block).toContain('cat "$capture_output"')
   })
 
   it('findingsCaptureBlock redirects rather than pipes, so the status stays the capture\'s own', () => {

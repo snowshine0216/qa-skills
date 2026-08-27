@@ -113,3 +113,11 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Bound named-lock restore waits.** A replacement gate appearing during restore must remain subject to the caller's acquisition deadline.
 - [ ] **Treat transient commit-lock holder reads as indeterminate.** EACCES/EIO or a short read must not be interpreted as corrupt proof that permits unlinking a live holder.
 - [ ] **Repair or atomically frame partial event-journal tails.** A crash or ENOSPC during append must not let the next recovery marker concatenate onto and disappear with a malformed JSONL fragment.
+
+## Followups — QBT proven absence and knowledge visibility (v0.17.1.25)
+
+- [ ] **Bound capture-evidence fan-in.** Limit matching artifact count, per-file and aggregate bytes, and read concurrency so a runaway executor cannot exhaust descriptors or memory while committing instrumentation evidence.
+- [ ] **Allocate capture artifact identities atomically.** Replace unlocked sequence read/increment/write with exclusive-create or collision-resistant names so concurrent finding captures cannot overwrite one another.
+- [ ] **Clear stale mixed-unit projection sidecars.** A same-generation rebuild without a proven-absence projection must atomically remove an older sidecar so commit cannot reapply a dropped check that was not dispatched.
+- [ ] **Preserve force-promotion history when the prior sync report is unreadable.** Do not reduce permissions, corruption, or parse failures to an empty prior promotion set that the next sync overwrites.
+- [ ] **Quarantine corrupt known-absence registries before reset.** The shipped missing/corrupt compatibility read returns an empty registry; preserve damaged bytes before a later proof atomically replaces the file so prior evidence remains diagnosable.

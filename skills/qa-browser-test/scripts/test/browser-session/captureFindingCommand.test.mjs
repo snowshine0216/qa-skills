@@ -20,7 +20,7 @@ describe('captureFindingCommand.captureFindingCommand', () => {
   // capture reads as success no matter what the capture did.
   it('never pipes the capture — it redirects, so the status stays the capture\'s own', () => {
     const out = captureFindingCommand({ runDir: RUN_DIR, findingPath: FINDING })
-    expect(out).toContain(`> ${FINDING}.out 2>&1`)
+    expect(out).toContain('> "$capture_output" 2>&1')
     expect(out).not.toMatch(/capture-finding[^\n]*\|/)
   })
 
@@ -28,11 +28,30 @@ describe('captureFindingCommand.captureFindingCommand', () => {
   // measured family of commands that fail and still exit 0.
   it('asserts the stored flag rather than the exit code, and shouts on failure', () => {
     const out = captureFindingCommand({ runDir: RUN_DIR, findingPath: FINDING })
-    expect(out).toContain(`grep -q '"stored":true' ${FINDING}.out`)
+    expect(out).toContain(`grep -q '"stored":true' "$capture_output"`)
     expect(out).toContain(CAPTURE_FAILURE_MARKER)
     // The failing output must be shown, not just the marker — the error_code is the
     // whole diagnosis and swallowing it costs the next reader the same probe.
-    expect(out).toContain(`cat ${FINDING}.out`)
+    expect(out).toContain('cat "$capture_output"')
+  })
+
+  it('preserves the rejected payload beside the failure transcript without retrying', () => {
+    const out = captureFindingCommand({ runDir: RUN_DIR, findingPath: FINDING })
+    const failureBranch = out.slice(out.indexOf('||'))
+
+    expect(failureBranch).toContain(`cp ${FINDING} "$capture_rejected"`)
+    expect(failureBranch).toContain('cat "$capture_output"')
+    expect(out.match(/capture-finding/g)).toHaveLength(1)
+  })
+
+  it('allocates an append-only deterministic identity for every capture attempt', () => {
+    const out = captureFindingCommand({ runDir: RUN_DIR, findingPath: FINDING })
+
+    expect(out).toContain(`${FINDING}.capture-sequence`)
+    expect(out).toContain(`capture_output=${FINDING}.capture-\${capture_sequence}.out`)
+    expect(out).toContain(`capture_rejected=${FINDING}.capture-\${capture_sequence}.rejected`)
+    expect(out).not.toContain(`> ${FINDING}.out`)
+    expect(out).not.toContain(`cp ${FINDING} ${FINDING}.rejected`)
   })
 
   it('requires both a run dir and a finding path', () => {
@@ -64,6 +83,14 @@ describe('captureFindingCommand.captureFindingContract', () => {
   it('requires the failure AND the lost finding text to reach observations[]', () => {
     const out = captureFindingContract()
     expect(out).toContain(CAPTURE_FAILURE_MARKER)
+    expect(out).toContain('observations[]')
+  })
+
+  it('distinguishes rejected capture evidence from the durable findings store', () => {
+    const out = captureFindingContract()
+
+    expect(out).toContain('finding.json.capture-<sequence>.rejected/.out')
+    expect(out).toMatch(/did not enter the durable findings store/i)
     expect(out).toContain('observations[]')
   })
 

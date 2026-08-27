@@ -89,6 +89,10 @@ async function beginScopedLegacyExecution({ consumedTask, run, runDir, opts, sce
   return { scope, scopedTask: task, ...started }
 }
 
+export function taskAfterAbsenceSelection(batch, stagedTask) {
+  return batch.task ?? stagedTask
+}
+
 // Exported for in-process regression coverage of the execution loop, matching the other
 // stage handlers. STAGE_HANDLERS (stageDispatch.mjs) is the production caller.
 //
@@ -134,16 +138,16 @@ async function runExecutionClaimed(state, opts) {
     runDir, task: stagedTask, scenarios, coverageManifest,
     scenarioFilter: scope.expression ? scope.selected_ids.join(',') : null, env: process.env,
   })
-
   if (batch.selected.length === 0) {
     return await completeExecutionWithNoSelection({
-      state, runDir, task: stagedTask, stagedRun: capturedRun,
+      state, runDir, task: taskAfterAbsenceSelection(batch, stagedTask), stagedRun: capturedRun,
       blocked: batch.blocked, coverageManifest,
     })
   }
 
   return await dispatchSelectedBatch({
-    state, runDir, task: scopedTask, run: capturedRun, stagedTask, stagedRun: capturedRun, batch,
+    state, runDir, task: scopedTask, run: capturedRun,
+    stagedTask: taskAfterAbsenceSelection(batch, stagedTask), stagedRun: capturedRun, batch,
     envInfo, scenarios, coverageManifest, env: process.env,
     sessionOwnerDir: opts.sessionOwnerDir,
   })

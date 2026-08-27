@@ -156,6 +156,43 @@ describe('buildFinalReportPrompt', () => {
     expect(prompt).not.toContain('Knowledge Capture')
   })
 
+  it('adds one knowledge-save line with skipped count and reasons when findings were skipped', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-2681',
+      runDir: '/abs/run',
+      summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+      scenarioResults: sampleResults,
+      outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+      promotionSummary: {
+        promoted_count: 3,
+        skipped_count: 2,
+        skipped_by_reason: { not_non_obvious: ['f-4'], not_durable: ['f-5'] },
+        force_promoted: [],
+      },
+    })
+    const lines = prompt.split('\n').filter((line) => line.includes('Knowledge save skipped'))
+    expect(lines).toEqual([
+      '- Knowledge save skipped 2 findings (not_durable: 1; not_non_obvious: 1).',
+    ])
+  })
+
+  it.each([undefined, null, { skipped_count: 0, skipped_by_reason: {} }])(
+    'omits the knowledge-save skip line when the summary is %j',
+    (promotionSummary) => {
+      const prompt = buildFinalReportPrompt({
+        runId: 'BCIN-2681',
+        runDir: '/abs/run',
+        summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+        scenarioResults: sampleResults,
+        outputFile: '/abs/run/final_report.md',
+        strategyTestRunDir: '/runs/strategy/abc',
+        promotionSummary,
+      })
+      expect(prompt).not.toContain('Knowledge save skipped')
+    },
+  )
+
   it('treats an omitted gateWaivers argument as no waivers', () => {
     const prompt = buildFinalReportPrompt({
       runId: 'BCIN-2681',

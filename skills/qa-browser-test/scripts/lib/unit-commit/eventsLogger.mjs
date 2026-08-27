@@ -71,11 +71,11 @@ export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }
 export async function appendEndEvent(runDir, { stage, attempt = 1, timestamp }) {
   await appendEvent(runDir, buildEndEvent({ stage, attempt, timestamp }))
 }
-export async function appendScenarioStartEvent(runDir, { stage, attempt = 1, scenario_id, timestamp, outputPath }) {
+export async function appendScenarioStartEvent(runDir, { stage, attempt = 1, scenario_id, timestamp, outputPath }, opts = {}) {
   await appendEvent(runDir, {
     kind: 'scenario_start', stage, attempt, id: scenario_id, scenario_id, timestamp,
     ...(outputPath !== undefined ? { output_path: outputPath } : {}),
-  })
+  }, opts)
 }
 export async function appendScenarioEndEvent(runDir, { stage, attempt = 1, scenario_id, status, timestamp, canonicalResultSha256 }, opts = {}) {
   await appendEvent(runDir, {

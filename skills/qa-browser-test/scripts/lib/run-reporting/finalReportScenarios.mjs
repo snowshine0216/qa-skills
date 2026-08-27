@@ -140,6 +140,15 @@ export function countScenarioStatuses(scenarioResults) {
   }, seeded)
 }
 
+// Pure: capture failures are instrumentation evidence, never scenario outcomes. Count only
+// the committed arrays on real results; synthesized missing-result entries contribute zero.
+export function countCaptureFailures(scenarioResults) {
+  return scenarioResults.reduce(
+    (count, result) => count + (Array.isArray(result.capture_failures) ? result.capture_failures.length : 0),
+    0,
+  )
+}
+
 // I/O: the report's whole scenario picture — the results actually on disk, the planned set
 // they are measured against, and the tally over both.
 //
@@ -164,5 +173,10 @@ export async function collectScenarioTally({ runDir, taskScenarios, coverageMani
     ...scenarioResults,
     ...synthesizeMissingResults({ plannedScenarios, resultIds, dormantCanaries }),
   ]
-  return { scenarioResults, allScenarioResults, counts: countScenarioStatuses(allScenarioResults) }
+  return {
+    scenarioResults,
+    allScenarioResults,
+    counts: countScenarioStatuses(allScenarioResults),
+    captureFailureCount: countCaptureFailures(scenarioResults),
+  }
 }

@@ -1,3 +1,18 @@
+## [0.17.1.25] - 2026-08-27
+
+### Added
+
+- **QBT proven-absence registry and no-spawn execution.** The first committed consumption-mode Pause absence records run-scoped evidence; later Pause-only classic and v3 units synthesize generation-fenced failures without executor dispatch, while mixed units drop unavailable work and preserve a failing matrix edge.
+- **Capture-failure and force-promotion evidence.** Malformed finding payloads retain append-only rejected/output artifacts without changing scenario status, and the three closed knowledge classes promote against Git HEAD with durable force-promotion receipts.
+
+### Changed
+
+- **Knowledge-save outcomes are visible.** Completed stages project promoted/skipped counts, skip reasons, force-promoted classes, and explicit unavailable summaries; final reports expose capture-failure counts independently from scenario verdicts.
+
+### Fixed
+
+- **Absence and promotion state survives retries and partial failures.** Authoritative dispatched declarations, synthetic lifecycle intents, terminal-before-registry ordering, digest-aware retry fencing, report-before-stamp publication, and dirty-tree deduplication prevent stale or incomplete evidence from being trusted.
+
 ## [0.17.1.24] - 2026-08-27
 
 ### Added
