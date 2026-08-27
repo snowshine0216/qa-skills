@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 import { advanceDispatchPoolOnDisk } from '../../lib/dispatch-control/advanceDispatchPoolCli.mjs'
 import { resumeStagePools } from '../../lib/dispatch-control/stagePoolResume.mjs'
@@ -98,7 +98,7 @@ describe('advanceDispatchPoolOnDisk', () => {
 
     const result = spawnSync(process.execPath, [
       RUNSTAGE, 'advance-dispatch-pool', runDir, '--session-owner-dir', conflictingOwner,
-    ], { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS })
+    ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
     expect(result.status).toBe(2)
     expect(result.stderr).toMatch(/SESSION_OWNER_CONFLICT/)
