@@ -13,13 +13,13 @@ The planner writes `ledger/automation_contract.draft.json` as a JSON object with
 - `config_path` — repo-relative WDIO XML under `tests/wdio/`
 - `selected_cases` — non-empty `{ id, spec_path }` rows
 - `spec_paths` — unique repo-relative spec files under `tests/wdio/`
-- `declared_changes` — `{ path, action }` rows (`create`, `modify`, or `delete`); empty when the suite already exists
+- `declared_changes` — `{ path, action }` rows (`create`, `modify`, or `delete`) under `tests/wdio/`; empty when the suite already exists
 - `user_roles` — non-empty `{ role, username }` rows; one role is `primary`
 - `binding_requirements` — `{ key, kind }` rows; `kind` is `object_id_name` or `string_array`; empty when existing constants already identify the target
 - `local_command` — `{ config_path, case_ids }` matching `config_path` and selected case ids
 - `pr` — `{ repository, base, title }`
 - `ci` — `{ config_file, script_path, base, head }`
 
-Paths are repo-relative posix paths under `tests/wdio/` unless a `declared_changes` entry names another output.
+ALL contract paths including `declared_changes` stay under `tests/wdio/`.
 
 A synthetic `FEAT-SYN` FolderFilter suite is a `create` example: new spec and config files, with binding keys only when the target needs a named object or a folder-path string array. A refactor of an existing suite leaves `declared_changes` and `binding_requirements` empty.

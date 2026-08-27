@@ -2,6 +2,7 @@
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { dispatchReceiptPath } from '../../../../../lib/run-trace/agentRegistry.mjs'
 import { contractPath, sourceInventoryPath } from '../contract/paths.mjs'
+import { bindMapDest } from '../bind/confirmBind.mjs'
 import {
   AUTHOR_SPAWN_MANIFEST,
   AUTHOR_SPAWN_RECEIPT,
@@ -23,6 +24,7 @@ export function buildAuthorManifest({
     inventoryPath: sourceInventoryPath(runDir),
     contractPath: contractPath(runDir),
     receiptPath: outputFile,
+    bindMapPath: bindMapDest(runDir),
   })
   return {
     requests: [

@@ -75,4 +75,13 @@ describe('evaluateLocalGreen', () => {
       exitCode: 0, stdout: excluded, caseIds: CASE_IDS,
     }).reason).toContain('👉🚫')
   })
+
+  it('is red when caseIds is empty or missing even if WDIO exits 0', () => {
+    const empty = evaluateLocalGreen({ exitCode: 0, stdout: TWO_OK, caseIds: [] })
+    expect(empty.green).toBe(false)
+    expect(empty.reason).toMatch(/no selected case ids/i)
+    const missing = evaluateLocalGreen({ exitCode: 0, stdout: TWO_OK })
+    expect(missing.green).toBe(false)
+    expect(missing.reason).toMatch(/no selected case ids/i)
+  })
 })

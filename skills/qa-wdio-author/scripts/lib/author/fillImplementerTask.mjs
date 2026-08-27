@@ -44,6 +44,7 @@ const TOKENS = Object.freeze([
   ['{{SELECTED_CASES}}', 'selectedCases'],
   ['{{USER_ROLES}}', 'userRoles'],
   ['{{RECEIPT_PATH}}', 'receiptPath'],
+  ['{{BIND_MAP_PATH}}', 'bindMapPath'],
 ])
 
 export function fillImplementerTask({
@@ -54,6 +55,7 @@ export function fillImplementerTask({
   inventoryPath,
   contractPath,
   receiptPath,
+  bindMapPath,
   template = IMPLEMENTER_TASK_TEMPLATE,
 } = {}) {
   const values = {
@@ -68,6 +70,7 @@ export function fillImplementerTask({
     selectedCases: formatSelectedCases(contract),
     userRoles: formatUserRoles(contract),
     receiptPath,
+    bindMapPath,
   }
   return TOKENS.reduce(
     (text, [token, key]) => text.replaceAll(token, String(values[key] ?? '')),

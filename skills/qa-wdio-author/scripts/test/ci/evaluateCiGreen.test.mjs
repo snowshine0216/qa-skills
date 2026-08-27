@@ -70,4 +70,25 @@ describe('evaluateCiGreen', () => {
     expect(verdict.green).toBe(false)
     expect(verdict.reason).toContain(IDENTITY.head)
   })
+
+  it('is not green on SUCCESS when identity.head or identity.configFile is blank', () => {
+    const success = { building: false, result: 'SUCCESS', actions: [] }
+    const missingHead = evaluateCiGreen(success, { configFile: IDENTITY.configFile })
+    expect(missingHead).toMatchObject({ green: false, terminal: true })
+    expect(missingHead.reason).toMatch(/head/i)
+    const missingFile = evaluateCiGreen(success, { head: IDENTITY.head })
+    expect(missingFile).toMatchObject({ green: false, terminal: true })
+    expect(missingFile.reason).toMatch(/configFile/i)
+    const blankBoth = evaluateCiGreen(success, { head: '  ', configFile: '' })
+    expect(blankBoth).toMatchObject({ green: false, terminal: true })
+  })
+
+  it('does not treat missing ParametersAction as a match for a blank identity', () => {
+    const verdict = evaluateCiGreen(
+      { building: false, result: 'SUCCESS', actions: [] },
+      {},
+    )
+    expect(verdict.green).toBe(false)
+    expect(verdict.terminal).toBe(true)
+  })
 })

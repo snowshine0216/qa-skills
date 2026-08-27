@@ -2,7 +2,7 @@ import { CONTRACT_SCHEMA_VERSION, CONTRACT_MODES } from './schema.mjs'
 import { cloneSorted, freezeDeep, isPlainObject } from './canonicalize.mjs'
 import { headBranch } from './paths.mjs'
 import { wdioPathError } from './validatePaths.mjs'
-import { userRoleErrors, bindingRequirementErrors } from './validateBindings.mjs'
+import { userRoleErrors, bindingRequirementErrors, bindingDeclaredPathErrors } from './validateBindings.mjs'
 import {
   specPathErrors,
   selectedCaseErrors,
@@ -68,6 +68,11 @@ function contractErrors(contract, feature) {
     ...declaredChangeErrors(contract.declared_changes),
     ...userRoleErrors(contract.user_roles),
     ...bindingRequirementErrors(contract.binding_requirements),
+    ...bindingDeclaredPathErrors(
+      contract.binding_requirements,
+      contract.declared_changes,
+      contract.spec_paths,
+    ),
     ...localCommandErrors(contract.local_command, contract.config_path, contract.selected_cases),
     ...prErrors(contract.pr, contract.repository, contract.base),
     ...ciErrors(contract.ci, contract.config_path, contract.base, contract.head),

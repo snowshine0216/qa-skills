@@ -108,6 +108,7 @@ describe('renderAutomationPlan prose-shape projection', () => {
     expect(markdown).toContain('`string_array`')
     expect(markdown).toContain('TC90001_1')
     expect(markdown).toContain('FolderFilter.config.xml')
+    expect(markdown).toContain('tests/wdio/specs/regression/filters/objects.js')
     expect(markdown).not.toMatch(/\*\*none\*\*/)
   })
 })

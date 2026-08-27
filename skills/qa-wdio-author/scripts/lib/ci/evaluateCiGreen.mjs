@@ -21,12 +21,18 @@ export function evaluateCiGreen(status = {}, identity = {}) {
   if (status.result !== 'SUCCESS') {
     return { green: false, terminal: true, reason: `Jenkins result ${status.result}` }
   }
+  if (!present(identity.head)) {
+    return { green: false, terminal: true, reason: 'identity.head is missing' }
+  }
+  if (!present(identity.configFile)) {
+    return { green: false, terminal: true, reason: 'identity.configFile is missing' }
+  }
   const params = parametersFromActions(status.actions)
   const issues = []
-  if (params.Branch !== identity.head) {
+  if (!present(params.Branch) || params.Branch !== identity.head) {
     issues.push(`ParametersAction Branch must be ${identity.head} (got ${params.Branch ?? 'missing'})`)
   }
-  if (params.ConfigFile !== identity.configFile) {
+  if (!present(params.ConfigFile) || params.ConfigFile !== identity.configFile) {
     issues.push(
       `ParametersAction ConfigFile must be ${identity.configFile} (got ${params.ConfigFile ?? 'missing'})`,
     )

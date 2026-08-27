@@ -66,4 +66,19 @@ describe('evaluateMustMatch', () => {
     }), IDENTITY)
     expect(verdict.ok).toBe(true)
   })
+
+  it('fails when identity scriptPath, configFile, or storedBranch is blank', () => {
+    const job = { leaf: true, parameters: {} }
+    const missing = evaluateMustMatch(job, {})
+    expect(missing.ok).toBe(false)
+    expect(missing.issues.join(' ')).toMatch(/scriptPath/i)
+    expect(missing.issues.join(' ')).toMatch(/configFile/i)
+    expect(missing.issues.join(' ')).toMatch(/stored Branch|storedBranch|Branch/i)
+    const blank = evaluateMustMatch(job, {
+      scriptPath: '  ',
+      configFile: '',
+      storedBranch: null,
+    })
+    expect(blank.ok).toBe(false)
+  })
 })

@@ -163,4 +163,19 @@ describe('confirmBind', () => {
     expect(result.errors.join('\n')).toMatch(/password/)
     expect(JSON.stringify(result)).not.toContain('super-secret-xyz')
   })
+
+  it('reports oversize bind-map as invalid and does not persist', async () => {
+    const source = join(runDir, 'huge.json')
+    writeFileSync(source, 'x'.repeat(17))
+    const result = await confirmBind({
+      task: { bind_map: null },
+      bindMap: source,
+      runDir,
+      requirements: proseRequirements(),
+      maxBytes: 16,
+    })
+    expect(result.status).toBe('invalid')
+    expect(result.errors.join('\n')).toMatch(/size|oversize|exceeds/i)
+    expect(existsSync(join(runDir, 'bind_map.json'))).toBe(false)
+  })
 })

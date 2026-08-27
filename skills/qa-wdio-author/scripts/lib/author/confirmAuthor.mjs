@@ -22,6 +22,12 @@ function listed(value) {
   return Array.isArray(value) ? value : []
 }
 
+function mergeHelperEvaluation(evaluation, helperErrors) {
+  const extra = listed(helperErrors)
+  if (extra.length === 0) return evaluation
+  return { ok: false, errors: [...extra, ...listed(evaluation?.errors)] }
+}
+
 function changedNames(diffText) {
   return String(diffText ?? '').split('\n').map((line) => line.trim()).filter(Boolean)
 }
@@ -89,7 +95,8 @@ export async function confirmAuthor({ runDir, env, checksOk = true } = {}) {
     branch: contract.head,
     base: contract.base,
   })
-  await applyAuthorHelpers({ worktreePath, runDir, contract })
+  const helpers = await applyAuthorHelpers({ worktreePath, runDir, contract })
+  const helperErrors = listed(helpers.binding?.errors)
   const diff = await writeAuthorDiff({ worktreePath, runDir, base: contract.base })
   const changedPaths = changedNames(diff.text)
   const gathered = await gatherInput({
@@ -99,7 +106,10 @@ export async function confirmAuthor({ runDir, env, checksOk = true } = {}) {
     changedPaths,
     checksOk,
   })
-  const evaluation = evaluateAuthorCompletion(gathered.evaluationInput)
+  const evaluation = mergeHelperEvaluation(
+    evaluateAuthorCompletion(gathered.evaluationInput),
+    helperErrors,
+  )
   await persistAuthorValidation({
     runDir,
     evaluation,
@@ -110,5 +120,6 @@ export async function confirmAuthor({ runDir, env, checksOk = true } = {}) {
     worktreePath,
     evaluation,
     receiptMissing: !gathered.receipt.exists,
+    helperErrors,
   }
 }

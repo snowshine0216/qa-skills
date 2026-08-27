@@ -53,6 +53,9 @@ describe('validateContract success', () => {
       { key: 'targetFolder', kind: 'object_id_name' },
       { key: 'folderPath', kind: 'string_array' },
     ])
+    expect(result.value.declared_changes.map((row) => row.path)).toContain(
+      'tests/wdio/specs/regression/filters/objects.js',
+    )
   })
 })
 
@@ -101,6 +104,26 @@ describe('validateContract failures', () => {
     const result = validateContract(loadContractFixture('invalid-path'))
     expect(result.ok).toBe(false)
     expect(result.errors).toContain('spec_paths[1] must stay under tests/wdio/')
+  })
+
+  it('rejects a declared_changes path under .git', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.declared_changes = [{ path: '.git/hooks/pre-commit', action: 'create' }]
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain('declared_changes[0].path must stay under tests/wdio/')
+  })
+
+  it('rejects non-empty binding_requirements without a declared binding .js path', () => {
+    const input = cloneJson(loadContractFixture('prose-shape'))
+    input.declared_changes = input.declared_changes.filter((row) => (
+      !String(row.path).endsWith('.js') || input.spec_paths.includes(row.path)
+    ))
+    const result = validateContract(input, { feature: 'FEAT-SYN' })
+    expect(result.ok).toBe(false)
+    expect(result.errors.some((error) => (
+      error.includes('binding_requirements') && error.includes('declared_changes')
+    ))).toBe(true)
   })
 
   it('rejects the wrong head when feature is provided', () => {

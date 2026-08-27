@@ -27,5 +27,5 @@ export function wdioPathError(path, field) {
 }
 
 export function declaredPathError(path, field) {
-  return relativePathError(path, field)
+  return wdioPathError(path, field)
 }

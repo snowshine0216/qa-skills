@@ -15,13 +15,18 @@ function issuesForPrefix(stdout, prefix) {
 }
 
 function prefixesFor(caseIds) {
-  return (Array.isArray(caseIds) ? caseIds : []).map((id) => `[${id}]`)
+  const ids = Array.isArray(caseIds)
+    ? caseIds.filter((id) => String(id ?? '').trim() !== '')
+    : []
+  return ids.map((id) => `[${id}]`)
 }
 
 export function evaluateLocalGreen({ exitCode, stdout, caseIds }) {
   const issues = []
   if (exitCode !== 0) issues.push(`WDIO exited ${exitCode}`)
-  for (const prefix of prefixesFor(caseIds)) {
+  const prefixes = prefixesFor(caseIds)
+  if (prefixes.length === 0) issues.push('no selected case ids')
+  for (const prefix of prefixes) {
     issues.push(...issuesForPrefix(stdout, prefix))
   }
   if (issues.length === 0) return { green: true, reason: 'local-green' }

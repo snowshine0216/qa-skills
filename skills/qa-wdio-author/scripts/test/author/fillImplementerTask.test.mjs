@@ -23,6 +23,7 @@ const TOKENS = Object.freeze([
   '{{SELECTED_CASES}}',
   '{{USER_ROLES}}',
   '{{RECEIPT_PATH}}',
+  '{{BIND_MAP_PATH}}',
 ])
 
 const FILL_INPUT = Object.freeze({
@@ -33,6 +34,7 @@ const FILL_INPUT = Object.freeze({
   inventoryPath: '/tmp/source_inventory.json',
   contractPath: '/tmp/automation_contract.json',
   receiptPath: '/tmp/author_spawn_receipt.json',
+  bindMapPath: '/tmp/bind_map.json',
 })
 
 describe('references/implementer-task.md', () => {
@@ -61,6 +63,10 @@ describe('fillImplementerTask', () => {
     expect(filled).toContain(FILL_INPUT.qaPlanPath)
     expect(filled).toContain(FILL_INPUT.inventoryPath)
     expect(filled).toContain(FILL_INPUT.receiptPath)
+    expect(filled).toContain(FILL_INPUT.bindMapPath)
+    expect(filled).toMatch(/mechanical helper/i)
+    expect(filled).toMatch(/never paste GUIDs/i)
+    expect(filled).toMatch(/empty .*no map/i)
     expect(filled).toContain(CONTRACT.config_path)
     expect(filled).toContain(CONTRACT.spec_paths[0])
     expect(filled).toContain(CONTRACT.selected_cases[0].id)

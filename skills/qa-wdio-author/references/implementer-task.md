@@ -26,6 +26,10 @@ Role and username only. Do not create objects or users. Never write passwords, c
 
 {{USER_ROLES}}
 
+## Bind map
+
+Mechanical helper writes the declared binding `.js` from `{{BIND_MAP_PATH}}`. Import it. Never paste GUIDs. Empty `binding_requirements` means there is no map.
+
 ## Requirements
 
 - Require TDD: write a failing test before production.

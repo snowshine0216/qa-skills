@@ -104,7 +104,8 @@ export async function driveAuthor({ runDir, runId, task, save, env }) {
       runDir, runId, task: opened.task, save, attempt: opened.attempt,
     })
   }
-  if (confirmed.receiptMissing) {
+  const helperFailed = listed(confirmed.helperErrors).length > 0
+  if (confirmed.receiptMissing && !helperFailed) {
     return spawnAuthor({
       runDir, runId, task: opened.task, save, attempt: opened.attempt,
       worktreePath: confirmed.worktreePath,
@@ -112,4 +113,8 @@ export async function driveAuthor({ runDir, runId, task, save, env }) {
   }
   await save(opened.task)
   return { task: opened.task, fail: { stderr: confirmed.evaluation.errors.join('\n') } }
+}
+
+function listed(value) {
+  return Array.isArray(value) ? value : []
 }

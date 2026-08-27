@@ -139,4 +139,13 @@ describe('qa-wdio-author SKILL.md generic contract', () => {
       expect(skill, needle).not.toContain(needle)
     }
   })
+
+  it('keeps every contract path including declared_changes under tests/wdio/', () => {
+    const contract = readFileSync(resolve(SKILL_ROOT, 'references', 'automation-contract.md'), 'utf8')
+    const planner = readFileSync(resolve(SKILL_ROOT, 'references', 'planner-task.md'), 'utf8')
+    expect(contract).not.toMatch(/another output/)
+    expect(planner).not.toMatch(/another output/)
+    expect(contract).toContain('ALL contract paths including `declared_changes` stay under `tests/wdio/`')
+    expect(planner).toContain('ALL contract paths including `declared_changes` stay under `tests/wdio/`')
+  })
 })

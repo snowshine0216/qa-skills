@@ -14,6 +14,7 @@ import {
 } from '../../lib/author/artifactPaths.mjs'
 import { applyAuthorHelpers } from '../../lib/author/applyAuthorHelpers.mjs'
 import { fillImplementerTask } from '../../lib/author/fillImplementerTask.mjs'
+import { bindMapDest } from '../../lib/bind/confirmBind.mjs'
 import { buildAuthorManifest } from '../../lib/author/buildAuthorManifest.mjs'
 import { writeAuthorManifest } from '../../lib/author/writeAuthorManifest.mjs'
 import { writeAuthorDiff } from '../../lib/author/writeAuthorDiff.mjs'
@@ -156,6 +157,7 @@ describe('fillImplementerTask for BCIN-9122 SQL View', () => {
       inventoryPath: sourceInventoryPath(runDir),
       contractPath: contractPath(runDir),
       receiptPath: authorReceiptPath(runDir),
+      bindMapPath: bindMapDest(runDir),
     }
     const before = JSON.stringify(input)
     const filled = fillImplementerTask(input)

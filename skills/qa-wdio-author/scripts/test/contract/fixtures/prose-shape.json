@@ -23,6 +23,10 @@
     {
       "path": "tests/wdio/specs/regression/config/filters/FolderFilter.config.xml",
       "action": "create"
+    },
+    {
+      "path": "tests/wdio/specs/regression/filters/objects.js",
+      "action": "create"
     }
   ],
   "user_roles": [
