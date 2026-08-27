@@ -100,6 +100,13 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 
 - [ ] **Inspect hunt title filter.** `gh search prs "<defect-key>"` then keep `^ISSUE-KEY[;:]` drops introducing PRs titled with US/story keys (BCIN-9684 / mojojs#2381). Blame remains the fallback; consider matching story keys from Jira Integration comments too.
 
+## Followups — qa-wdio-author generic-v2 (v0.17.1.26)
+
+- [ ] **Concurrent `--resume` / `--supersede-run` has no worktree lock.** Two processes can interleave `task.json` / git / Jenkins on the shared `QA_WDIO_WORKTREE`.
+- [ ] **Jenkins poll has no deadline.** `confirmCiRun` `spawnSync` + `for (;;)` can hang if `jenkins.mjs` never returns a terminal result.
+- [ ] **Author TC presence is substring.** `evaluateAuthorCompletion` uses `specText.includes(id)`, so `TC81200_1` matches `TC81200_10`.
+- [ ] **Production `confirmAuthor` still defaults `checksOk: true`.** Real WDIO lint is deferred; the close gate does not run it.
+
 ## Followups — qa-wdio-author proving run (v0.17.1.24)
 
 - [ ] **Jenkinsfile `properties {}` resets stored ConfigFile** after the pipeline starts. Skill still does not pass ConfigFile; operator must restore `ItemInfo_Description.config.xml` before `--ci-job` and before any retrigger. Documented in `references/proving-run-blockers.md`.

@@ -56,7 +56,7 @@ Generalize `qa-wdio-author` from the BCED-5250 tracer into a contract-driven WDI
 
 ## Remaining (ordered)
 
-- [ ] `/ship` on PR [#787](https://github.com/xuyin_mstr/qa-skills/pull/787): bump VERSION/CHANGELOG (integration is still `0.17.1.24`; `main` is `0.17.1.25`), do **not** merge from stage-done
+- [x] `/ship` on PR [#787](https://github.com/xuyin_mstr/qa-skills/pull/787): bump VERSION/CHANGELOG to `0.17.1.26`, do **not** merge from stage-done
 - [ ] Do **not** `--approve-plan` proving run `20260826T100402Z-87c6a8c1` until an operator wants author/local/PR/CI
 - [ ] Out of scope: https://github.com/xuyin_mstr/qa-skills/issues/785 (`npm test` hang + serial-fallback + stageTrust + bats allowlist)
 
@@ -72,7 +72,7 @@ Generalize `qa-wdio-author` from the BCED-5250 tracer into a contract-driven WDI
 - Stage 6 A3 (`npm test`) waived with operator approval; tracked as issue #785.
 - Completeness fixture `reports llm_call_without_output for a dispatched-only analyze call` now derives end/close timestamps from the analyze `start` event (+1s). Hardcoded `2026-08-26T12:01Z` made the test fail once wall-clock start sorted after that planted end.
 - Eval 3 v2 still labels the env **alias** column with the config default while the URL is the custom `library.example.test` value. Graded expectation is the custom URL, which is present.
-- VERSION/`CHANGELOG` not bumped on stage PRs. Integration stays `0.17.1.24`; `main` is already `0.17.1.25`. Bump on the integration→main ship.
+- VERSION/`CHANGELOG` not bumped on stage PRs. Integration→main ship bumps to `0.17.1.26`.
 - Run-record sidebar `effective phase` can lag the ledger on paused/halted fixtures. Ledger dispositions are the authority.
 
 ## Awaiting human confirmation
