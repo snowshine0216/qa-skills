@@ -99,6 +99,7 @@ describe('run.sh', () => {
   it('SKILL.md names the four gated stages and draft artifacts', () => {
     const skill = readFileSync(SKILL_MD, 'utf8')
     const stage1 = skill.slice(skill.indexOf('### 1. Reproduce'), skill.indexOf('### 2. Inspect'))
+    const stage2 = skill.slice(skill.indexOf('### 2. Inspect'), skill.indexOf('### 3. Draft'))
     const stage3 = skill.slice(skill.indexOf('### 3. Draft'), skill.indexOf('### 4. Post'))
     expect(skill).toContain('### 1. Reproduce')
     expect(skill).toContain('### 2. Inspect')
@@ -118,6 +119,8 @@ describe('run.sh', () => {
     expect(stage1).toMatch(/approve/)
     expect(stage1).toMatch(/not to treat|do not treat/i)
     expect(stage1).toMatch(/stage 4/i)
+    expect(stage2).toMatch(/introducing PR/i)
+    expect(stage2).toMatch(/explicit gap/)
   })
 
   it('inspect.md documents the playwright-cli capture recipe', () => {

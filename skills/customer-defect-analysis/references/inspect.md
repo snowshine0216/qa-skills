@@ -1,5 +1,5 @@
 **Purpose:** Capture the failing request on the same session as the confirmed repro, then compare payloads and search local product clones.
-**Related:** [../SKILL.md](../SKILL.md), [./reproduce.md](./reproduce.md), [./classify.md](./classify.md), [../../playwright-cli/SKILL.md](../../playwright-cli/SKILL.md)
+**Related:** [../SKILL.md](../SKILL.md), [./reproduce.md](./reproduce.md), [./classify.md](./classify.md), [./jira-comment.md](./jira-comment.md), [../../playwright-cli/SKILL.md](../../playwright-cli/SKILL.md)
 
 Stay on the session from [reproduce.md](./reproduce.md). Pin `-s="${PLAYWRIGHT_CLI_SESSION:-cda-BCFR-5960}"` on every `playwright-cli` call. Hook **before** the failing click — a hook after the click misses the request.
 
@@ -149,7 +149,21 @@ fi
 
 Record matching paths in `analysis/code-notes.md`. If no clone is present, say so in `analysis/root-cause.md` and continue the RCA from the captured requests — name the gap; do not block inspect on a missing checkout.
 
-## 5. Secrets
+## 5. Hunt the introducing PR
+
+For `upgrade-regression` and `product regression` (including missing support that still failed in-house), hunt the introducing PR before draft. Inspect completes with the hunt result on disk; a missing PR is an explicit gap, not a blocker.
+
+Follow [skills/jira-cli/references/strategyagile.md](../../jira-cli/references/strategyagile.md):
+
+1. Read **Jira Integration** comments on the ticket (bot PR URLs).
+2. Then `gh search prs "<ISSUE-KEY>"`. Keep titles matching `^ISSUE-KEY[;:]`.
+3. If `analysis/code-notes.md` names a source file in GitHub (for example mojojs `AgDataInterface.getNewHeader`), blame/history that file.
+
+Write into `analysis/root-cause.md`: Introducing PR URL + why, or **no introducing PR found** plus what was searched. Do not block inspect on a missing PR.
+
+If `gh` or Jira exits non-zero, auth fails, or comments could not be read, record that the hunt failed (command/auth). Do not write **no introducing PR found** as if the search completed empty.
+
+## 6. Secrets
 
 - Password fills: `playwright-cli -s="${PLAYWRIGHT_CLI_SESSION:-cda-BCFR-5960}" fill ... --raw` (same rule as reproduce).
 - Capture files: no tokens, no passwords, no `JIRA_API_TOKEN`. Redact keys matching authorization / cookie / password / token / secret to `[REDACTED]` before the file lands under `analysis/network/`. Delete `captures.raw.json` after that write.
