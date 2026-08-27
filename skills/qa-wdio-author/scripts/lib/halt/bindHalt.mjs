@@ -1,15 +1,28 @@
 import { formatStructuredHalt } from '../../../../qa-plan-orchestrator/scripts/lib/postValidate/structuredHalt.mjs'
-import { BIND_MAP_SKELETON } from '../bind/validateBindMap.mjs'
+import { bindMapSkeleton } from '../bind/bindSkeleton.mjs'
 
 const present = (value) => String(value ?? '').trim()
 
-export const BIND_VISIBILITY_CHECKLIST = Object.freeze([
-  'Home objects already on **both** Automation users’ Libraries (`homeDashboard` for privilege Home; `homeReport` at least on the eligible user)',
-  'Folder objects visible to **both** users at `folderPath`',
-  'Names unique on that Home / in that folder (click-by-name)',
-  'IDs from this Automation environment, not QBT / Feature lab',
-  'Skill does not publish or share',
-])
+function quotedKeys(requirements, kind) {
+  return requirements
+    .filter((item) => item.kind === kind)
+    .map((item) => `\`${item.key}\``)
+}
+
+function bindVisibilityChecklist(requirements) {
+  const declared = Array.isArray(requirements) ? requirements : []
+  const objectIds = quotedKeys(declared, 'object_id_name')
+  const arrays = quotedKeys(declared, 'string_array')
+  const lines = []
+  if (objectIds.length > 0) {
+    lines.push(`Object ids for ${objectIds.join(', ')} from this environment`)
+    lines.push('Names unique (click-by-name)')
+  }
+  if (arrays.length > 0) {
+    lines.push(`Non-empty strings for ${arrays.join(', ')}`)
+  }
+  return [...lines, 'Skill does not publish or share']
+}
 
 /** Pure: resume command for bind-unconfirmed. */
 export function bindResumeCommand({ feature, runId, bindMap } = {}) {
@@ -35,10 +48,11 @@ export function formatBindHalt({ feature, runId, bindMap, errors = [] } = {}) {
   })
 }
 
-/** Pure: halt_bind.md body — structured halt + empty skeleton + checklist. */
-export function bindHaltMarkdown(structuredHalt) {
-  const skeleton = JSON.stringify(BIND_MAP_SKELETON, null, 2)
-  const checklist = BIND_VISIBILITY_CHECKLIST.map((line) => `- ${line}`).join('\n')
+/** Pure: halt_bind.md body — structured halt + declared skeleton + generic checklist. */
+export function bindHaltMarkdown(structuredHalt, { requirements } = {}) {
+  const declared = Array.isArray(requirements) ? requirements : []
+  const skeleton = JSON.stringify(bindMapSkeleton(declared), null, 2)
+  const checklist = bindVisibilityChecklist(declared).map((line) => `- ${line}`).join('\n')
   return [
     '# Halt — bind',
     '',

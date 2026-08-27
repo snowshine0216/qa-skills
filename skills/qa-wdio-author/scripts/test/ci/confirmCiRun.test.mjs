@@ -2,18 +2,22 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ENV_URLS } from '../../lib/cli/envMap.mjs'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
 import { confirmCiRun } from '../../lib/ci/confirmCiRun.mjs'
 import { writeCiTrigger } from '../../lib/ci/persistTrigger.mjs'
 import { writeStage5Stubs, readSpy } from '../local-run/fixtures/stubBinaries.mjs'
+import { localRunSuites } from '../local-run/fixtures/suites.mjs'
 import {
   CI_JOB_NAME,
   QUEUE_URL,
   THIS_BUILD,
+  SQL_VIEW_IDENTITY,
   jenkinsCannedEnv,
   queueItemReceipt,
   statusReceipt,
 } from './fixtures/canned.mjs'
+
+const CONTRACT = loadContractFixture('tc-shape')
 
 describe('confirmCiRun crash-window resume', () => {
   let root
@@ -30,16 +34,18 @@ describe('confirmCiRun crash-window resume', () => {
   })
 
   it('uses persisted buildNumber when the queue item is already gone', async () => {
+    const { sqlView } = localRunSuites()
     const stubs = writeStage5Stubs(root, { jenkins: true })
     await writeCiTrigger(runDir, {
       queueUrl: QUEUE_URL, job: CI_JOB_NAME, buildNumber: THIS_BUILD,
     })
     const result = await confirmCiRun({
       runDir,
+      contract: CONTRACT,
       task: {
         ci_job: CI_JOB_NAME,
-        automation_user: 'eligible',
-        env_url: ENV_URLS.u6btx,
+        automation_user: sqlView.username,
+        env_url: sqlView.baseUrl,
       },
       env: {
         ...process.env,
@@ -49,7 +55,7 @@ describe('confirmCiRun crash-window resume', () => {
         QA_WDIO_CI_POLL_MS: '0',
         ...jenkinsCannedEnv({
           queueItem: queueItemReceipt({ gone: true }),
-          status: statusReceipt(),
+          status: statusReceipt({ identity: SQL_VIEW_IDENTITY }),
         }),
       },
     })

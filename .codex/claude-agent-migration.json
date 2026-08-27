@@ -41,6 +41,7 @@
     "qa-test-planner.toml",
     "qa-test-reviewer.toml",
     "qa-topcategory-drafter.toml",
+    "qa-wdio-planner.toml",
     "qa-wiki-compiler.toml",
     "qa-xf-auditor.toml",
     "rca-writer.toml",

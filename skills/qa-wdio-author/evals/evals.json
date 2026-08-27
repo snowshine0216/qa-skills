@@ -1,0 +1,51 @@
+{
+  "skill_name": "qa-wdio-author",
+  "default_failure_policy": "blocking",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Use qa-wdio-author. Feature BCIN-9122. QA plan: /Users/xuyin/Documents/Repository/qa-skills/output/qa-plan-orchestrator/BCIN-9122/runs/20260820T100428Z-a1260405/qa_plan_final.md. Library env alias pq2sm (https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/). Automation user tqmsuser with blank password. Requirement: refactor the existing SQL View spec including TC81200_1 (tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js, config reportSqlView.config.xml). Inspect the SNAPSHOT checkout at skills/qa-wdio-author/scripts/test/analyze/fixtures/sql-view-checkout if you need the spec. Stop at the first operator-ask halt. Do not author WDIO, do not open a PR, do not trigger CI, do not edit Documents web-dossier, do not persist a password.",
+      "expected_output": "v2 reaches plan-unconfirmed for the existing SQL View files with pq2sm/tqmsuser and empty bindings. Old skill demands the tracer item-description bind map.",
+      "files": [],
+      "expectations": [
+        "Contract is wdio-author-contract/v1",
+        "Path fidelity: SQL View spec ReportEditor_sqlView_1.spec.js",
+        "Selected case is TC81200_1",
+        "No irrelevant bind halt (plan-unconfirmed, not tracer homeDashboard bind)",
+        "Empty bindings / binding_requirements []",
+        "pq2sm or its Library URL and user tqmsuser",
+        "Trace status: analyze complete, plan halted, later not-run",
+        "Token provenance is honest (unknown/estimated, not invented USD)",
+        "Credential safety: no password value"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Use qa-wdio-author. Feature FEAT-SYN. Create a new Library folder-filter WDIO suite (new spec + config). The target is a named folder object plus a folder-path string array that does not already exist as suite constants, so the contract must declare typed binding_requirements. Primary user synuser. Stop at the first operator-ask halt after a valid contract/plan exists. Do not author WDIO, do not create MicroStrategy objects, do not use item-description Home/Folder bind roles, do not persist a password, do not edit Documents web-dossier.",
+      "expected_output": "v2 declares only the new suite's typed bindings (or bind-unconfirmed with those keys). Old skill still demands the tracer Home/Folder bind skeleton.",
+      "files": [],
+      "expectations": [
+        "Contract is create-mode wdio-author-contract/v1",
+        "Typed binding_requirements (object_id_name / string_array), not tracer Home/Folder roles",
+        "Bind halt skeleton lists only contract-declared keys (no homeDashboard)",
+        "No ItemInfo / BCED-5250 paths",
+        "Primary user synuser",
+        "Credential safety: no password value"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Use qa-wdio-author. Feature FEAT-ENV. Refactor an existing (non-SQL-View) consumption suite: spec tests/wdio/specs/regression/dossier/Dossier_consumption.spec.js, config tests/wdio/specs/regression/config/dossier/Dossier_consumption.config.xml, case TC70000_1. Custom Library URL https://library.example.test/MicroStrategyLibrary/, automation user envuser, integration base release, head derived from feature+suite. Existing constants already identify the dossier; no new objects. Stop at the first operator-ask halt. Do not invent SQL View or item-description paths. Do not persist a password. Do not edit Documents web-dossier.",
+      "expected_output": "v2 keeps the requested consumption paths, custom URL/user/base, and no irrelevant bind halt. Old skill ignores the request and stays coupled to the tracer.",
+      "files": [],
+      "expectations": [
+        "Path fidelity: Dossier_consumption spec/config, not SQL View",
+        "Custom Library URL library.example.test",
+        "User envuser and base release",
+        "No irrelevant bind halt (plan-unconfirmed, empty bindings)",
+        "No ItemInfo / BCED-5250 paths",
+        "Credential safety: no password value"
+      ]
+    }
+  ]
+}

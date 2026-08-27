@@ -1,3 +1,20 @@
+## [0.17.1.26] - 2026-08-27
+
+### Added
+
+- **qa-wdio-author generic-v2.** Contract-driven WDIO author: analyze → plan → bind → author → local → PR → CI. Empty `binding_requirements` skip bind. `--approve-plan` attests the canonical contract digest. Dashboard traces record honest token/USD status.
+
+### Fixed
+
+- **Bind IDs reach authored WDIO.** Non-empty bindings require a declared `tests/wdio/` `.js` module; the helper writes it from run-dir `bind_map.json` or fails closed instead of shipping empty `{ id: "", name: "" }`.
+- **Missing contract identity cannot go green.** Blank CI head/ConfigFile/scriptPath and empty local case ids are red even on Jenkins SUCCESS or WDIO exit 0.
+- **Declared changes stay under `tests/wdio/`.** `.git/hooks` and other repo-escape paths are rejected.
+- **Operator file reads are capped at 8 MiB.** `--qa-plan`, `--request-file`, and `--bind-map` refuse non-regular or oversized files instead of hanging on a FIFO or device.
+
+### Changed
+
+- **Active skill rewrite.** Tracer production (fixed BCED specs, bind roles, script renderers) moved to archive. Active `SKILL.md` and references describe the generic contract only.
+
 ## [0.17.1.25] - 2026-08-26
 
 ### Changed

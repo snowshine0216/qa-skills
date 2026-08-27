@@ -11,14 +11,19 @@ First persisted `--env` / `--qa-plan` / `--automation-user` / `--ineligible-user
 is idempotent. Confirmation fields are stamped only after validation; an invalid bind
 map is **not** stamped.
 
+Pipeline order after inputs: **analyze**, then **plan**, then **bind**. Bind does not
+run while plan is still halted. Analyze may pause for planner dispatch (`SPAWN_MANIFEST`);
+after the draft is fixed, resume re-dispatches or promotes.
+
 ## Stage tokens
 
 | `HALT_REASON` | `PHASE` | When | Resume flags |
 |---|---|---|---|
-| `inputs-unconfirmed` | `inputs` | `--qa-plan` missing, unreadable, or basename ≠ `qa_plan_final.md`; `--automation-user` missing; `--ineligible-user` missing when the QA plan has in-scope Library P0/P1 privilege-hide (scenario-26). Env does not halt (default `u6btx`). `--ineligible-user` is ignored when the detector is false. | `--qa-plan <path>` `--automation-user <name>` [`--ineligible-user <name>`] `--resume` `--run-id <id>` |
-| `bind-unconfirmed` | `bind` | `--bind-map` missing, unreadable, or invalid (schema / extra keys / `password`/`username`/`token`). Packed: missing and invalid share this reason. Invalid does **not** stamp first-wins and does not write `bind_map.json`. | `--bind-map <path>` `--resume` `--run-id <id>` |
-| `plan-unconfirmed` | `plan` | Bind confirmed; `automation_plan.md` written. Waiting for `--approve-plan` whose digest matches `PLAN_DIGEST` of those UTF-8 bytes. A rewrite invalidates a previous approval. | `--approve-plan` `--resume` `--run-id <id>` |
-| `ci-job-unconfirmed` | `ci_job` | `--ci-job` missing **or** the named leaf fails must-match (not a leaf, wrong `scriptPath`, stored ConfigFile / Branch / tcList). Stored ConfigFile must be `ItemInfo_Description.config.xml` at confirm time; a prior pipeline run on that leaf may have reset it to CustomApp. Missing name and checklist-fail pack the same token. Invalid does **not** stamp first-wins. Job lookup 404 is this halt, not exit 3. | `--ci-job <name-or-token>` `--resume` `--run-id <id>` |
+| `inputs-unconfirmed` | `inputs` | `--qa-plan` missing, unreadable, or basename ≠ `qa_plan_final.md`; `--automation-user` missing; `--ineligible-user` missing when the QA plan has in-scope Library P0/P1 privilege-hide (scenario-26). Env does not halt; the default alias comes from config. `--ineligible-user` is ignored when the detector is false. | `--qa-plan <path>` `--automation-user <name>` [`--ineligible-user <name>`] `--resume` `--run-id <id>` |
+| `analysis-unconfirmed` | `analyze` | `ledger/automation_contract.draft.json` failed validation after the bounded planner retry. Planner re-dispatch happens on `--resume` once the draft is fixed (or a new attempt is allowed). | `--resume` `--run-id <id>` |
+| `plan-unconfirmed` | `plan` | Analyze completed. `work/automation_plan.md` is a human projection of `ledger/automation_contract.json`. Waiting for `--approve-plan` whose digest matches `PLAN_DIGEST` of the canonical **contract** (not the markdown bytes). Mutating the contract JSON invalidates a previous approval; rewriting the markdown projection does not. | `--approve-plan` `--resume` `--run-id <id>` |
+| `bind-unconfirmed` | `bind` | Plan approved and `binding_requirements` is non-empty; `--bind-map` is missing, unreadable, or invalid (schema / extra keys / `password`/`username`/`token`). Packed: missing and invalid share this reason. Invalid does **not** stamp first-wins and does not write `bind_map.json`. The halt skeleton lists **contract-declared keys only**. When `binding_requirements` is empty, bind is skipped (`not_applicable`) with no map and no halt. | `--bind-map <path>` `--resume` `--run-id <id>` |
+| `ci-job-unconfirmed` | `ci_job` | `--ci-job` missing **or** the named leaf fails must-match (not a leaf, wrong `scriptPath`, stored ConfigFile / Branch / tcList). Stored ConfigFile must be the contract config basename at confirm time; a prior pipeline run may have rewritten stored ConfigFile (CustomApp is one example). Missing name and checklist-fail pack the same token. Invalid does **not** stamp first-wins. Job lookup 404 is this halt, not exit 3. | `--ci-job <name-or-token>` `--resume` `--run-id <id>` |
 
 Packed: one halt per stage, listing every missing or invalid field. Password is never a
 flag and must never appear as a value in halt files, traces, `task.json`, `bind_map.json`,

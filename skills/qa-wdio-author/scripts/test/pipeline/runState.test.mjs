@@ -1,15 +1,55 @@
 import { describe, it, expect } from 'vitest'
-import { defaultTask, withStageStatus } from '../../lib/pipeline/runState.mjs'
+import { defaultTask, defaultRun, withStageStatus } from '../../lib/pipeline/runState.mjs'
+
+const GENERIC_V2_STAGES = [
+  'init', 'inputs', 'analyze', 'plan', 'bind', 'author',
+  'local_run', 'pr', 'ci_job', 'ci_run', 'finalize',
+]
 
 describe('defaultTask', () => {
   it('includes stable plan_digest and plan_approval keys', () => {
-    const task = defaultTask('BCED-5250', { env: 'u6btx', envUrl: 'https://example/' })
+    const task = defaultTask('FEAT-A', { env: 'u6btx', envUrl: 'https://example/' })
     expect(task.plan_digest).toBeNull()
     expect(task.plan_approval).toBeNull()
     expect(task.pr_url).toBeNull()
     expect(task).not.toHaveProperty('password')
+    expect(JSON.stringify(task)).not.toMatch(/password/i)
+  })
+
+  it('persists the minted run_id separately from the feature', () => {
+    const task = defaultTask('FEAT-A', {}, { runId: '20260826T000000Z-abcd1234' })
+    expect(task.run_id).toBe('20260826T000000Z-abcd1234')
+    expect(task.feature).toBe('FEAT-A')
+  })
+
+  it('allocates eleven generic-v2 stage keys including analyze', () => {
+    const task = defaultTask('FEAT-A', {}, { runId: 'run-1', profile: 'generic-v2' })
+    expect(Object.keys(task.stages)).toEqual(GENERIC_V2_STAGES)
+    expect(task.stages.analyze.status).toBe('pending')
+  })
+
+  it('copies users and role_env names from parsed args', () => {
+    const task = defaultTask('FEAT-A', {
+      users: [{ role: 'author', username: 'alice' }],
+      passwordEnv: { author: 'AUTHOR_PASSWORD' },
+    }, { runId: 'run-1' })
+    expect(task.users).toEqual([{ role: 'author', username: 'alice' }])
+    expect(task.role_env).toEqual({ author: 'AUTHOR_PASSWORD' })
+    expect(task).not.toHaveProperty('password')
+    expect(task).not.toHaveProperty('password_env')
   })
 })
+
+describe('defaultRun', () => {
+  it('stores the minted run_id, feature, contract schema, and generic-v2 profile', () => {
+    const run = defaultRun('FEAT-A', { runId: '20260826T000000Z-abcd1234' })
+    expect(run.run_id).toBe('20260826T000000Z-abcd1234')
+    expect(run.feature).toBe('FEAT-A')
+    expect(run.contract_schema_version).toBe('wdio-author-contract/v1')
+    expect(run.workflow.profile).toBe('generic-v2')
+  })
+})
+
 
 describe('withStageStatus', () => {
   it('marks overall blocked when a stage halts', () => {
@@ -48,6 +88,28 @@ describe('withStageStatus', () => {
     expect(failed.overall_status).toBe('failed')
     expect(failed.status).toBe('failed')
     expect(failed.stages.pr.status).toBe('pending')
+  })
+
+  it('stores error on fail and reason on halt without leaking password keys', () => {
+    const task = defaultTask('FEAT-SYN', {
+      passwordEnv: { author: 'AUTHOR_SECRET' },
+    }, { runId: 'run-1' })
+    const failed = withStageStatus(task, 'local_run', 'failed', 't-fail', {
+      error: 'wdio exited 1',
+      password: 'hunter2',
+    })
+    expect(failed.stages.local_run.error).toBe('wdio exited 1')
+    expect(failed.stages.local_run).not.toHaveProperty('password')
+    expect(JSON.stringify(failed.stages.local_run)).not.toMatch(/hunter2/)
+
+    const halted = withStageStatus(failed, 'plan', 'halted', 't-halt', {
+      reason: 'HALT_REASON: plan-unconfirmed',
+      password: 'hunter2',
+    })
+    expect(halted.stages.plan.reason).toBe('HALT_REASON: plan-unconfirmed')
+    expect(halted.stages.plan).not.toHaveProperty('password')
+    expect(halted.stages.local_run.error).toBe('wdio exited 1')
+    expect(JSON.stringify(halted.stages.plan)).not.toMatch(/hunter2/)
   })
 
   it('keeps halted as blocked when a later stage also failed', () => {

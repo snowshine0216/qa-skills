@@ -4,16 +4,27 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runSkill } from '../../lib/pipeline/runDriver.mjs'
+import { headBranch } from '../../lib/contract/paths.mjs'
 import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
+import { writeDraft } from '../analyze/writeDraft.mjs'
+import { isSpawnStdout } from './throughAnalyze.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const PLAN_FIXTURES = join(HERE, '..', 'inputs', 'fixtures')
 const BIND_FIXTURE = join(HERE, '..', 'bind', 'fixtures', 'valid-bind-map.json')
+const FEATURE = 'BCED-5250'
 
 function copyPlan(dir) {
   const dest = join(dir, 'qa_plan_final.md')
   copyFileSync(join(PLAN_FIXTURES, 'qa_plan_with_scenario-26.md'), dest)
   return dest
+}
+
+function contractFor(feature) {
+  const contract = cloneJson(loadContractFixture('tc-shape'))
+  const head = headBranch({ feature, suiteSlug: contract.suite_slug })
+  return { ...contract, head, ci: { ...contract.ci, head } }
 }
 
 describe('runSkill WorktreeError', () => {
@@ -41,7 +52,7 @@ describe('runSkill WorktreeError', () => {
     }
     const first = await runSkill({
       argv: [
-        'BCED-5250',
+        FEATURE,
         '--qa-plan', copyPlan(mainRoot),
         '--automation-user', 'eligible',
         '--ineligible-user', 'hidden',
@@ -49,10 +60,17 @@ describe('runSkill WorktreeError', () => {
       ],
       env,
     })
-    expect(first.exitCode).toBe(5)
+    expect(isSpawnStdout(first)).toBe(true)
+    await writeDraft(first.runDir, contractFor(FEATURE))
+
+    const halted = await runSkill({
+      argv: [FEATURE, '--resume', '--run-id', first.runId],
+      env,
+    })
+    expect(halted.exitCode).toBe(5)
 
     const second = await runSkill({
-      argv: ['BCED-5250', '--resume', '--run-id', first.runId, '--approve-plan'],
+      argv: [FEATURE, '--resume', '--run-id', first.runId, '--approve-plan'],
       env,
     })
     expect(second.exitCode).toBe(3)

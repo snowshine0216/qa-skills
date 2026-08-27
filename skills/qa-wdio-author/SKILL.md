@@ -1,7 +1,7 @@
 ---
 name: qa-wdio-author
 disable-model-invocation: true
-description: Author Library WDIO from a QA plan into web-dossier/tests/wdio, with halt/resume and Tracer local+CI green gates.
+description: Author Library WDIO from a QA plan into a skill-managed web-dossier worktree via an approved automation contract, with halt/resume and local+CI gates.
 command: bash skills/qa-wdio-author/scripts/run.sh
 ---
 
@@ -18,102 +18,133 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # qa-wdio-author
 
-Authors Library WDIO from a QPO `qa_plan_final.md` into a **skill-managed** web-dossier
-worktree (never the Documents `m2021` checkout). Halt/resume is CLI. Tracer local-green
-and CI-green are the gates; the operator merges PRs.
+Authors Library WDIO from a QPO `qa_plan_final.md` into a **skill-managed**
+web-dossier worktree (`WEB_DOSSIER_ROOT` / `QA_WDIO_WORKTREE`), never a
+Documents checkout. The machine authority is the approved
+`ledger/automation_contract.json`. Halt/resume is CLI.
 
-Halt taxonomy: [references/halt.md](references/halt.md). Stage legend:
-[references/stage-legend.md](references/stage-legend.md). Local-green:
-[references/local-green.md](references/local-green.md). CI-green:
-[references/ci-green.md](references/ci-green.md). Proving-run blockers (Jenkins
-Binding, ConfigFile reset, folder More-menu, folder-tree scroll):
-[references/proving-run-blockers.md](references/proving-run-blockers.md). Author
-spawn (Stage 4) uses orchestrator dispatch; see
-[Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md).
+- Halt taxonomy: [references/halt.md](references/halt.md)
+- Stage legend (`GENERIC_V2_PIPELINE`): [references/stage-legend.md](references/stage-legend.md)
+- Automation contract: [references/automation-contract.md](references/automation-contract.md)
+- Local-green: [references/local-green.md](references/local-green.md)
+- CI-green: [references/ci-green.md](references/ci-green.md)
+- Orchestrator dispatch: [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md)
 
 ## Usage
 
-```bash
-bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env u6btx|pq2sm] \
+```
+Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--env-url <https Library URL>] \
   --qa-plan <path> --automation-user <name> [--ineligible-user <name>] \
-  [--bind-map <path>] [--ci-job <name>] [--request-file <path>] \
+  [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \
+  [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \
   [--resume] [--run-id <id>] [--approve-plan]
 ```
 
 - `FEATURE` is required (usage exit **1** if missing).
-- `--env` defaults to `u6btx`. Unknown tokens are usage exit **1**. No free-form URL.
-- Operator-ask halt: exit **5**. Re-enter with `--resume` (and `--run-id` if needed).
+- `--env <alias>` and `--env-url` resolve against validated config. Env does not halt.
+- `--password-env` stores an environment **name** on `task.role_env`. Argv
+  `--params.credentials.password=` stays empty. Never persist secrets.
 - `--approve-plan` before the plan halt is usage exit **1**.
-- Resolve-run refusal (fresh start over an unfinalized run, ambiguous resume): exit **3**.
-- Always pass `--request-file` with the operator's verbatim request; omit it and `run.json`
-  records `operator_request_capture`.
+- `--supersede-run <id>` mints a v2 successor and cannot combine with `--resume`.
+- Operator-ask halt: exit **5**. Local-red, CI-red, and author-gate fail: exit **3**
+  (no `HALT_REASON:`). Resolve-run refusal is also exit **3**.
+- Always pass `--request-file` with the operator's verbatim request.
 
-## Stages (A1–A10)
+## Pipeline
 
-| Label | Stage | What it does |
-|---|---|---|
-| A1 | `init` | Mint the managed run; write `run.json` + `task.json`. |
-| A2 | `inputs` | Resolve env (default `u6btx`), `--qa-plan`, `--automation-user`, and `--ineligible-user` when privilege-hide is in the plan. First-wins after validation. Halt if unconfirmed. |
-| A3 | `bind` | Validate `--bind-map` then persist `bind_map.json`. Invalid maps are not stamped. Never create objects. |
-| A4 | `plan` | Write `automation_plan.md` in the standing schema; halt `plan-unconfirmed` until `--approve-plan` matches `PLAN_DIGEST` of those bytes. |
-| A5 | `author` | Write WDIO files into the managed worktree; may emit `SPAWN_MANIFEST:`. |
-| A6 | `local_run` | Local WDIO green gate. Local-red is exit **3** (not a halt); `pr`…`finalize` stay pending. |
-| A7 | `pr` | Open the web-dossier PR titled `BCED-5250; add library item-info description tracer` against `--base m2021` on branch `BCED-5250-item-info-description`. No `bohu_mstr` assignee. |
-| A8 | `ci_job` | Halt until `--ci-job` names a matching leaf. Writes `halt_ci_job.md`. |
-| A9 | `ci_run` | One `web_dossier_ci` trigger; CI-green is this POST's SUCCESS + ParametersAction identity. CI-red is exit **3** (no halt). |
-| A10 | `finalize` | After CI-green only: `run_report.json` + durable twin + `finalized_at`. |
+`GENERIC_V2_PIPELINE`: init → inputs → analyze → plan → bind → author →
+local_run → pr → ci_job → ci_run → finalize.
+
+Stage labels and halt sites live in [references/stage-legend.md](references/stage-legend.md).
+Do not copy that table here.
+
+### Analyze
+
+Done when `ledger/automation_contract.draft.json` validates and is promoted.
+
+May print `SPAWN_MANIFEST:` for `qa-wdio-planner` and exit 0 with cost open.
+The planner writes `context/source_inventory.json` and
+`ledger/automation_contract.draft.json`. Agent label is `analyze-wdio-r${round}`.
+Bounded retry, then halt `analysis-unconfirmed`.
+
+### Plan
+
+Done when `--approve-plan` matches the contract digest of
+`ledger/automation_contract.json`.
+
+Writes the human projection `work/automation_plan.md`. Halt `plan-unconfirmed`
+until that digest matches. Attestation is the contract digest, not the markdown
+bytes. Mutating the contract JSON invalidates a previous approval.
+
+### Bind
+
+Done when contract-declared keys are mapped, or `binding_requirements` is empty.
+
+Empty `binding_requirements` → bind `not_applicable`, no map, no halt.
+Otherwise halt `bind-unconfirmed` until `--bind-map` validates against those
+keys only. Never create objects.
+
+### Author
+
+Done when `evaluateAuthorCompletion` passes and author status is `completed`.
+
+Writes only contract-declared paths in the skill-managed worktree. Missing
+receipt → spawn `implementer`. Receipt present and gate fail → exit **3**,
+author stays `in_progress` for `--resume`. `nextAfterAuthor` is the
+continue/spawn/fail seam. Mechanical helpers create `config_path` only when
+absent; they never wholesale-replace an existing ConfigFile and never generate
+spec bodies.
+
+### Local, PR, CI, finalize
+
+Done when local-green, the authored-repo PR, CI-green, and finalize each close
+as in [references/local-green.md](references/local-green.md) and
+[references/ci-green.md](references/ci-green.md). Halt `ci-job-unconfirmed`
+until `--ci-job` names a matching leaf. Local-red / CI-red are exit **3**
+(no `HALT_REASON:`). Password env is a name on `task.role_env`.
+
+Inputs halt `inputs-unconfirmed` until `--qa-plan` and `--automation-user`
+(and `--ineligible-user` when the plan requires it) are confirmed.
 
 ## Halt / resume
 
-Every operator-ask prints `HALT_REASON:` and `NEXT_ACTION:` and writes `halt_<stage>.md`.
-Resume with the printed command. Details: [references/halt.md](references/halt.md).
+Operator-ask tokens: `inputs-unconfirmed`, `analysis-unconfirmed`,
+`plan-unconfirmed`, `bind-unconfirmed`, `ci-job-unconfirmed`. Each prints
+`HALT_REASON:` and `NEXT_ACTION:` and writes `halt_<stage>.md`. Resume with
+`--resume` after required outputs exist. Details: [references/halt.md](references/halt.md).
 
 ## Orchestrator loop
 
-`author` may print `SPAWN_MANIFEST: <path>` and exit 0 with cost left open.
+`analyze` and `author` may print `SPAWN_MANIFEST: <path>` and exit 0 with cost
+left open.
 
-1. Read the manifest. `dispatch.agentName` is `implementer`. Forward `args.task` **verbatim**.
-2. On Grok: `spawn_subagent({ subagent_type: agentName, prompt: task })`. Pass `model` only when the parent slug is `grok-4.5` or `grok-4.6`. Never pass haiku/sonnet/opus. Do not set thinking effort. See [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md).
-3. Write the parent-attested receipt at `dispatch_receipt_path` when present (same Grok dispatch doc).
-4. After the required WDIO files exist, re-run with `--resume`. Close is the WDIO files (eligible + privilege specs, `api/objectDescription.js`, and InfoWindow/ListView containing `library-item-info-edit-description`). The `output_file` receipt is the live implementer handshake artifact, not the skill gate. Do not re-spawn.
-5. `TEST_SPAWN_OUTPUT_MODE=materialize` copies fixture specs/PO/API into the worktree, then `--resume` closes without re-spawn.
-6. After `author` closes, `local_run` then `pr` run in-process. Local-red / git-gh fail is exit **3** (no `HALT_REASON:`). After green `pr` the next halt is `ci_job` (`halt_ci_job.md`). There is no skip-CI path.
-7. CI-red (`ci_run`) is exit **3** with no `HALT_REASON:` and does not finalize. Finalize runs only after CI-green and writes `run_report.json`.
+1. Read the manifest. `dispatch.agentName` is `qa-wdio-planner` (analyze) or
+   `implementer` (author). Forward `args.task` **verbatim**.
+2. On Grok, dispatch per [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md).
+   Write the parent-attested receipt at `dispatch_receipt_path`.
+3. After the required outputs exist, re-run with `--resume`. Do not re-spawn a
+   completed dispatch.
 
 ## Output
 
 ```
 <primary-checkout>/output/qa-wdio-author/<FEATURE>/runs/<run-id>/
-├── run.json
-├── task.json               ← first-wins fields after validation
-├── cost_events.jsonl
-├── trace.jsonl
-├── halt_inputs.md          ← inputs-unconfirmed (missing / bad basename / unreadable plan)
-├── halt_bind.md            ← bind-unconfirmed (missing or invalid map + empty skeleton)
-├── bind_map.json           ← copy of a valid map (canonical uppercase ids)
-├── automation_plan.md      ← standing schema; `--approve-plan` attests these bytes
-├── halt_plan.md            ← plan-unconfirmed + PLAN_DIGEST + inlined plan
-├── spawn_manifest_author.json  ← implementer dispatch (`author`)
-├── author_spawn_receipt.json   ← implementer lists WDIO paths written
-├── author-diff.txt             ← name-only worktree diff vs origin/m2021 (+ untracked)
-├── local-run-command.txt       ← operator-visible local-green command (password empty)
-├── pr.json                     ← opened web-dossier PR (url, title, base, branch, head)
-├── halt_ci_job.md              ← ci-job-unconfirmed (missing name or must-match fail)
-├── ci_trigger.json             ← this POST's queueUrl + job + buildNumber (no Password)
-└── run_report.json             ← written at finalize after CI-green
+├── ledger/automation_contract.json
+├── work/automation_plan.md
+├── spawn_manifest_analyze.json
+└── work/
+    ├── spawn_manifest_author.json
+    ├── author.prompt.txt
+    ├── author_spawn_receipt.json
+    ├── author-diff.txt
+    └── author-validation.json
 ```
 
-WDIO files go in the skill-managed worktree (`QA_WDIO_WORKTREE`, default
-`~/.grok/worktrees/web-dossier/BCED-5250-item-info-description`), never the
-Documents `m2021` checkout.
+WDIO writes go in the skill-managed worktree (`WEB_DOSSIER_ROOT` /
+`QA_WDIO_WORKTREE`), never a Documents checkout.
 
-`--qa-plan` / `--automation-user` / `--ineligible-user` / `--bind-map` / `--ci-job`
-first-wins persist into `task.json` only after validation. An invalid bind map is
-not stamped and `bind_map.json` is not written. A must-match-fail `--ci-job` is not
-stamped. Env defaults to `u6btx` and does not halt.
-
-The run root is the **primary checkout** (`QA_SKILLS_MAIN_ROOT` override). A Grok/Codex/Claude
-managed clone is not the data root. `QA_WDIO_RUN_DIR` is an unmanaged override.
+The run root is the **primary checkout** (`QA_SKILLS_MAIN_ROOT` override). A
+Grok/Codex/Claude managed clone is not the data root.
 
 ## Telemetry (run last)
 

@@ -19,16 +19,17 @@ const withPlanDigest = (halt, digest) => {
 }
 
 /** Pure: plan-unconfirmed. Digest optional so the Stage 2 stub still compiles. */
-export function formatPlanHalt({ feature, runId, digest } = {}) {
+export function formatPlanHalt({ feature, runId, digest, failures } = {}) {
   const hasDigest = present(digest)
   const halt = formatStructuredHalt({
     phaseId: 'plan',
     reason: 'plan-unconfirmed',
-    expectedInput: hasDigest ? 'automation_plan.md' : '--approve-plan',
+    expectedInput: hasDigest ? 'ledger/automation_contract.json' : '--approve-plan',
     expectedOutput: hasDigest
       ? '--approve-plan whose digest matches PLAN_DIGEST'
       : 'approved automation_plan.md (Stage 3)',
     nextAction: planResumeCommand({ feature, runId }),
+    failures,
   })
   return hasDigest ? withPlanDigest(halt, present(digest)) : halt
 }

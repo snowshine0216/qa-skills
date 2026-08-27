@@ -4,6 +4,8 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const STUB_PR_URL = 'https://github.com/mstr-kiai/web-dossier/pull/1'
+export const DEFAULT_WDIO_CASE_IDS = Object.freeze(['TC81200_1'])
+const DEFAULT_DIRTY_PATH = 'tests/wdio/specs/regression/config/suite.config.xml'
 
 function writeExec(path, source) {
   writeFileSync(path, source)
@@ -11,11 +13,19 @@ function writeExec(path, source) {
   return path
 }
 
-export function wdioStubSource({ checks = 5, exitCode = 0, failPrefix = '' } = {}) {
-  const prints = Array.from({ length: checks }, (_, index) => {
-    const n = String(index + 1).padStart(2, '0')
-    const mark = failPrefix === `[BCED-5250_${n}]` ? '👉🚫' : '👉✅'
-    return `console.log('[BCED-5250_${n}] ${mark}')`
+function optionBag(value) {
+  if (value === true || value == null) return {}
+  return value
+}
+
+export function wdioStubSource({
+  caseIds = DEFAULT_WDIO_CASE_IDS,
+  exitCode = 0,
+  failId = '',
+} = {}) {
+  const prints = caseIds.map((id) => {
+    const mark = failId === id ? '👉🚫' : '👉✅'
+    return `console.log('${mark} [${id}]')`
   }).join('\n')
   return `#!/usr/bin/env node
 import { appendFileSync } from 'node:fs'
@@ -32,7 +42,8 @@ process.exit(${Number(exitCode) || 0})
 `
 }
 
-export function gitStubSource() {
+export function gitStubSource({ dirtyPath = DEFAULT_DIRTY_PATH } = {}) {
+  const dirtyLine = ` M ${dirtyPath}`
   return `#!/usr/bin/env node
 import { appendFileSync } from 'node:fs'
 const spy = process.env.QA_WDIO_GIT_SPY
@@ -42,7 +53,7 @@ if (spy) {
 }
 if (args[0] === 'status') {
   if (process.env.QA_WDIO_GIT_STATUS === 'clean') process.exit(0)
-  process.stdout.write(' M tests/wdio/specs/regression/config/ItemInfo_Description.config.xml\\n')
+  process.stdout.write(${JSON.stringify(dirtyLine)} + '\\n')
   process.exit(0)
 }
 if (args[0] === 'rev-parse') {
@@ -57,7 +68,7 @@ process.exit(0)
 `
 }
 
-export function ghStubSource() {
+export function ghStubSource({ head = 'head-branch' } = {}) {
   return `#!/usr/bin/env node
 import { appendFileSync } from 'node:fs'
 const spy = process.env.QA_WDIO_GH_SPY
@@ -68,7 +79,7 @@ if (spy) {
 const url = ${JSON.stringify(STUB_PR_URL)}
 if (args.includes('create')) {
   if (process.env.QA_WDIO_GH_CREATE === 'exists') {
-    process.stderr.write('a pull request already exists for BCED-5250-item-info-description\\n')
+    process.stderr.write(${JSON.stringify(`a pull request already exists for ${head}`)} + '\\n')
     process.exit(1)
   }
   process.stdout.write(url + '\\n')
@@ -148,8 +159,8 @@ export function writeStage5Stubs(root, { wdio = {}, git = true, gh = true, jenki
     ghSpy,
     jenkinsSpy,
     wdio: writeExec(join(dir, 'wdio-stub.mjs'), wdioStubSource(wdio)),
-    git: git ? writeExec(join(dir, 'git-stub.mjs'), gitStubSource()) : '',
-    gh: gh ? writeExec(join(dir, 'gh-stub.mjs'), ghStubSource()) : '',
+    git: git ? writeExec(join(dir, 'git-stub.mjs'), gitStubSource(optionBag(git))) : '',
+    gh: gh ? writeExec(join(dir, 'gh-stub.mjs'), ghStubSource(optionBag(gh))) : '',
     jenkins: jenkins ? writeExec(join(dir, 'jenkins-stub.mjs'), jenkinsStubSource()) : '',
   }
 }

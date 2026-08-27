@@ -1,17 +1,9 @@
-// Substitute worktree paths into the committed implementer-task template.
+// Substitute contract tokens into the committed implementer-task template.
 // The substitution is pure; the default template is loaded once from references/.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import {
-  WDIO_API_OBJECT_DESCRIPTION,
-  WDIO_INFO_WINDOW,
-  WDIO_LIST_VIEW,
-  WDIO_OBJECTS_JS,
-  WDIO_SPEC_ELIGIBLE,
-  WDIO_SPEC_PRIVILEGE,
-  WDIO_USERS_JS,
-} from './paths.mjs'
+import { approvedPathAllowlist } from './approvedPaths.mjs'
 
 const TEMPLATE_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -20,27 +12,68 @@ const TEMPLATE_PATH = join(
 
 export const IMPLEMENTER_TASK_TEMPLATE = readFileSync(TEMPLATE_PATH, 'utf8')
 
-const TOKEN_PATHS = Object.freeze([
-  ['{{WORKTREE}}', null],
-  ['{{SPEC_ELIGIBLE}}', WDIO_SPEC_ELIGIBLE],
-  ['{{SPEC_PRIVILEGE}}', WDIO_SPEC_PRIVILEGE],
-  ['{{OBJECTS_JS}}', WDIO_OBJECTS_JS],
-  ['{{USERS_JS}}', WDIO_USERS_JS],
-  ['{{API_OBJECT_DESCRIPTION}}', WDIO_API_OBJECT_DESCRIPTION],
-  ['{{INFO_WINDOW}}', WDIO_INFO_WINDOW],
-  ['{{LIST_VIEW}}', WDIO_LIST_VIEW],
-])
+function listed(value) {
+  return Array.isArray(value) ? value : []
+}
 
-const fillToken = (worktreePath, relative) => (
-  relative == null ? worktreePath : join(worktreePath, relative)
-)
+function formatPermittedPaths(contract) {
+  return approvedPathAllowlist(contract).join('\n')
+}
+
+function formatSelectedCases(contract) {
+  return listed(contract?.selected_cases)
+    .map((item) => `${item?.id ?? ''} ${item?.spec_path ?? ''}`.trim())
+    .join('\n')
+}
+
+function formatUserRoles(contract) {
+  return listed(contract?.user_roles)
+    .map((item) => `${item?.role ?? ''} ${item?.username ?? ''}`.trim())
+    .join('\n')
+}
+
+const TOKENS = Object.freeze([
+  ['{{WORKTREE}}', 'worktreePath'],
+  ['{{FEATURE}}', 'feature'],
+  ['{{MODE}}', 'mode'],
+  ['{{SUITE_SLUG}}', 'suiteSlug'],
+  ['{{CONTRACT_PATH}}', 'contractPath'],
+  ['{{QA_PLAN_PATH}}', 'qaPlanPath'],
+  ['{{INVENTORY_PATH}}', 'inventoryPath'],
+  ['{{PERMITTED_PATHS}}', 'permittedPaths'],
+  ['{{SELECTED_CASES}}', 'selectedCases'],
+  ['{{USER_ROLES}}', 'userRoles'],
+  ['{{RECEIPT_PATH}}', 'receiptPath'],
+  ['{{BIND_MAP_PATH}}', 'bindMapPath'],
+])
 
 export function fillImplementerTask({
   worktreePath,
+  feature,
+  contract,
+  qaPlanPath,
+  inventoryPath,
+  contractPath,
+  receiptPath,
+  bindMapPath,
   template = IMPLEMENTER_TASK_TEMPLATE,
 } = {}) {
-  return TOKEN_PATHS.reduce(
-    (text, [token, relative]) => text.replaceAll(token, fillToken(worktreePath, relative)),
+  const values = {
+    worktreePath,
+    feature,
+    mode: contract?.mode,
+    suiteSlug: contract?.suite_slug,
+    contractPath,
+    qaPlanPath,
+    inventoryPath,
+    permittedPaths: formatPermittedPaths(contract),
+    selectedCases: formatSelectedCases(contract),
+    userRoles: formatUserRoles(contract),
+    receiptPath,
+    bindMapPath,
+  }
+  return TOKENS.reduce(
+    (text, [token, key]) => text.replaceAll(token, String(values[key] ?? '')),
     template,
   )
 }

@@ -1,9 +1,10 @@
 // PURE: ci_job stored-config checklist. Tester / TestURL / Password are not compared.
-import { CONFIG_FILE, SCRIPT_PATH, STORED_BRANCH, isEmptyTcList } from './ciConstants.mjs'
+import { isEmptyTcList } from './ciConstants.mjs'
 
 const param = (job, name) => job?.parameters?.[name]
+const present = (value) => value != null && String(value).trim() !== ''
 
-export function evaluateMustMatch(job) {
+export function evaluateMustMatch(job, identity = {}) {
   if (!job || typeof job !== 'object') {
     return { ok: false, issues: ['job JSON missing'] }
   }
@@ -11,16 +12,16 @@ export function evaluateMustMatch(job) {
   if (job.leaf !== true) {
     issues.push('job is not a leaf WorkflowJob (copy a leaf LibraryWeb_* job, not a MultiJob)')
   }
-  if (job.scriptPath !== SCRIPT_PATH) {
-    issues.push(`scriptPath must be ${SCRIPT_PATH} (got ${job.scriptPath ?? 'missing'})`)
+  if (!present(identity.scriptPath) || job.scriptPath !== identity.scriptPath) {
+    issues.push(`scriptPath must be ${identity.scriptPath} (got ${job.scriptPath ?? 'missing'})`)
   }
   const configFile = param(job, 'ConfigFile')
-  if (configFile !== CONFIG_FILE) {
-    issues.push(`stored ConfigFile must be ${CONFIG_FILE} (got ${configFile ?? 'missing'})`)
+  if (!present(identity.configFile) || configFile !== identity.configFile) {
+    issues.push(`stored ConfigFile must be ${identity.configFile} (got ${configFile ?? 'missing'})`)
   }
   const branch = param(job, 'Branch')
-  if (branch !== STORED_BRANCH) {
-    issues.push(`stored Branch must be ${STORED_BRANCH} (got ${branch ?? 'missing'})`)
+  if (!present(identity.storedBranch) || branch !== identity.storedBranch) {
+    issues.push(`stored Branch must be ${identity.storedBranch} (got ${branch ?? 'missing'})`)
   }
   if (!isEmptyTcList(param(job, 'tcList'))) {
     issues.push('stored tcList must be empty or absent')

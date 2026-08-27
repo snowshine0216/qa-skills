@@ -1,46 +1,87 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
+import { driveLocalRun } from '../../lib/local-run/driveLocalRun.mjs'
+import { saveState } from '../../lib/pipeline/runState.mjs'
+import { authorClosed, lifecycle, readJson } from './fixtures/pipeline.mjs'
+import { localRunSuites } from './fixtures/suites.mjs'
 import { readSpy, writeStage5Stubs } from './fixtures/stubBinaries.mjs'
-import { haltThenApprove, lifecycle, materializeResume, readJson } from './fixtures/pipeline.mjs'
 
-describe('Stage 5 local_run pipeline (A3, A4)', () => {
-  let mainRoot
-  let origin
+const SQL_XML = '--xml=specs/regression/config/reportEditor/reportSqlView.config.xml'
+const FEATURE = 'BCIN-9122'
+
+describe('local_run pipeline (contract command, no halt)', () => {
+  let root
+  let runDir
+  let worktreePath
 
   beforeEach(() => {
-    mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s5-local-'))
-    origin = createGitOrigin()
+    root = mkdtempSync(join(tmpdir(), 'qa-wdio-s5-local-'))
+    runDir = join(root, 'run')
+    worktreePath = join(root, 'wt')
+    mkdirSync(join(worktreePath, 'tests/wdio'), { recursive: true })
+    mkdirSync(runDir, { recursive: true })
   })
 
   afterEach(() => {
-    rmSync(mainRoot, { recursive: true, force: true })
-    rmSync(origin.sandbox, { recursive: true, force: true })
+    rmSync(root, { recursive: true, force: true })
   })
 
-  it('A3: four 👉✅ exits 3, does not start pr or ci_job, does not halt', async () => {
-    const stubs = writeStage5Stubs(mainRoot, { wdio: { checks: 4, exitCode: 0 } })
-    const { first, second, env } = await haltThenApprove({ mainRoot, origin, stubs })
-    expect(second.exitCode).toBe(0)
-    expect(second.stdout).toContain('SPAWN_MANIFEST:')
+  const envFor = (stubs) => ({
+    ...process.env,
+    VITEST: 'true',
+    QA_WDIO_WORKTREE: worktreePath,
+    QA_WDIO_RUNNER: stubs.wdio,
+    QA_WDIO_RUNNER_SPY: stubs.wdioSpy,
+    QA_WDIO_GIT: stubs.git,
+    QA_WDIO_GIT_SPY: stubs.gitSpy,
+    QA_WDIO_GH: stubs.gh,
+    QA_WDIO_GH_SPY: stubs.ghSpy,
+  })
 
-    const closed = await materializeResume({ runId: first.runId, env })
-    expect(closed.exitCode).toBe(3)
-    expect(closed.stderr).not.toContain('HALT_REASON:')
-    expect(closed.stderr).toContain('[BCED-5250_05]')
+  const save = async (task) => saveState(runDir, {
+    task,
+    run: { run_id: FEATURE, feature: FEATURE, finalized_at: null },
+  })
 
-    const task = readJson(join(first.runDir, 'task.json'))
-    expect(task.stages.local_run.status).toBe('failed')
-    expect(task.stages.pr.status).toBe('pending')
-    expect(task.stages.ci_job.status).toBe('pending')
-    expect(task.stages.ci_run.status).toBe('pending')
-    expect(task.stages.finalize.status).toBe('pending')
-    expect(readJson(join(first.runDir, 'run.json')).finalized_at).toBeNull()
-    expect(existsSync(join(first.runDir, 'pr.json'))).toBe(false)
+  async function plantSqlView() {
+    const { sqlView } = localRunSuites()
+    const { task } = await authorClosed({
+      runDir,
+      feature: FEATURE,
+      contract: sqlView.contract,
+      envUrl: sqlView.baseUrl,
+      env: 'pq2sm',
+      automationUser: sqlView.username,
+    })
+    return { sqlView, task }
+  }
 
-    const cost = lifecycle(first.runDir)
+  it('incomplete marks exits 3, does not start pr or ci_job, does not halt', async () => {
+    const stubs = writeStage5Stubs(root, { wdio: { caseIds: [], exitCode: 0 } })
+    const { sqlView, task } = await plantSqlView()
+    const result = await driveLocalRun({
+      runDir,
+      runId: 'run-incomplete',
+      task,
+      save,
+      env: envFor(stubs),
+    })
+    expect(result.fail.stderr).toBeTruthy()
+    expect(result.fail.stderr).not.toContain('HALT_REASON:')
+    expect(result.fail.stderr).toContain(`[${sqlView.caseIds[0]}]`)
+
+    const saved = readJson(join(runDir, 'task.json'))
+    expect(saved.stages.local_run.status).toBe('failed')
+    expect(saved.stages.pr.status).toBe('pending')
+    expect(saved.stages.ci_job.status).toBe('pending')
+    expect(saved.stages.ci_run.status).toBe('pending')
+    expect(saved.stages.finalize.status).toBe('pending')
+    expect(readJson(join(runDir, 'run.json')).finalized_at).toBeNull()
+    expect(existsSync(join(runDir, 'pr.json'))).toBe(false)
+
+    const cost = lifecycle(runDir)
     expect(cost).toContain('local_run:start:open')
     expect(cost).toContain('local_run:end:fail')
     expect(cost.some((entry) => entry.startsWith('pr:'))).toBe(false)
@@ -48,33 +89,46 @@ describe('Stage 5 local_run pipeline (A3, A4)', () => {
 
     expect(readSpy(stubs.gitSpy)).toEqual([])
     expect(readSpy(stubs.ghSpy)).toEqual([])
-    expect(readFileSync(join(first.runDir, 'local-run-command.txt'), 'utf8')).toContain('HEADLESS=1')
+    expect(readFileSync(join(runDir, 'local-run-command.txt'), 'utf8')).toContain('HEADLESS=1')
   })
 
-  it('A3: WDIO exit 1 exits 3 and leaves later stages pending', async () => {
-    const stubs = writeStage5Stubs(mainRoot, { wdio: { checks: 5, exitCode: 1 } })
-    const { first, env } = await haltThenApprove({ mainRoot, origin, stubs })
-    const closed = await materializeResume({ runId: first.runId, env })
-    expect(closed.exitCode).toBe(3)
-    expect(closed.stderr).not.toContain('HALT_REASON:')
-    const task = readJson(join(first.runDir, 'task.json'))
-    expect(task.stages.local_run.status).toBe('failed')
-    expect(task.stages.pr.status).toBe('pending')
+  it('WDIO exit 1 fails local_run and leaves later stages pending', async () => {
+    const { sqlView, task } = await plantSqlView()
+    const stubs = writeStage5Stubs(root, { wdio: { caseIds: sqlView.caseIds, exitCode: 1 } })
+    const result = await driveLocalRun({
+      runDir,
+      runId: 'run-exit-1',
+      task,
+      save,
+      env: envFor(stubs),
+    })
+    expect(result.fail.stderr).not.toContain('HALT_REASON:')
+    const saved = readJson(join(runDir, 'task.json'))
+    expect(saved.stages.local_run.status).toBe('failed')
+    expect(saved.stages.pr.status).toBe('pending')
   })
 
-  it('A4: receipt and spy argv match the local-green command', async () => {
-    const stubs = writeStage5Stubs(mainRoot, { wdio: { checks: 5, exitCode: 0 } })
-    const { first, env } = await haltThenApprove({ mainRoot, origin, stubs })
-    await materializeResume({ runId: first.runId, env })
+  it('receipt and spy argv match the contract local-green command', async () => {
+    const { sqlView, task } = await plantSqlView()
+    const stubs = writeStage5Stubs(root, { wdio: { caseIds: sqlView.caseIds, exitCode: 0 } })
+    await driveLocalRun({
+      runDir,
+      runId: 'run-receipt',
+      task,
+      save,
+      env: envFor(stubs),
+    })
 
-    const receipt = readFileSync(join(first.runDir, 'local-run-command.txt'), 'utf8')
+    const receipt = readFileSync(join(runDir, 'local-run-command.txt'), 'utf8')
     expect(receipt).toContain('HEADLESS=1 npm run regression --')
-    expect(receipt).toContain('--xml=specs/regression/config/ItemInfo_Description.config.xml')
-    expect(receipt).toContain('--params.credentials.username=eligible')
+    expect(receipt).toContain(SQL_XML)
+    expect(receipt).toContain(`--baseUrl=${sqlView.baseUrl}`)
+    expect(receipt).toContain(`--params.credentials.username=${sqlView.username}`)
     expect(receipt).toMatch(/--params\.credentials\.password=\s*$/m)
     expect(receipt).not.toContain('--tcList')
     expect(receipt).not.toMatch(/spectre/i)
     expect(receipt).not.toMatch(/password=\S/)
+    expect(receipt).not.toMatch(/ItemInfo/)
 
     const spy = readSpy(stubs.wdioSpy)
     expect(spy.length).toBeGreaterThan(0)
@@ -82,8 +136,8 @@ describe('Stage 5 local_run pipeline (A3, A4)', () => {
     expect(spy[0].HEADLESS).toBe('1')
     const argv = spy[0].argv.join(' ')
     expect(argv).toContain('regression')
-    expect(argv).toContain('--xml=specs/regression/config/ItemInfo_Description.config.xml')
-    expect(argv).toContain('--params.credentials.username=eligible')
+    expect(argv).toContain(SQL_XML)
+    expect(argv).toContain(`--params.credentials.username=${sqlView.username}`)
     expect(argv).toMatch(/--params\.credentials\.password=(?:\s|$)/)
     expect(argv).not.toContain('--tcList')
   })

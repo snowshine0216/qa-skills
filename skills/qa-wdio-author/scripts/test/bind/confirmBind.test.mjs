@@ -1,13 +1,27 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { UsageError } from '../../lib/cli/parseArgs.mjs'
 import { confirmBind } from '../../lib/bind/confirmBind.mjs'
+import { deriveBindRequirements } from '../../lib/bind/bindRequirements.mjs'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
 
-const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'valid-bind-map.json')
+const FIXTURE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'fixtures',
+  'declared-bind-map.json',
+)
 const FIXTURE_TEXT = readFileSync(FIXTURE, 'utf8')
+
+function proseRequirements() {
+  return deriveBindRequirements(loadContractFixture('prose-shape')).requirements
+}
+
+function emptyRequirements() {
+  return deriveBindRequirements(loadContractFixture('tc-shape')).requirements
+}
 
 const throwsUsage = async (fn) => {
   try {
@@ -31,8 +45,22 @@ describe('confirmBind', () => {
     rmSync(runDir, { recursive: true, force: true })
   })
 
-  it('reports missing when no CLI path and none persisted', async () => {
-    const result = await confirmBind({ task: { bind_map: null }, runDir })
+  it('reports not_applicable for empty contract requirements', async () => {
+    const result = await confirmBind({
+      task: { bind_map: null },
+      runDir,
+      requirements: emptyRequirements(),
+    })
+    expect(result).toEqual({ status: 'not_applicable' })
+    expect(existsSync(join(runDir, 'bind_map.json'))).toBe(false)
+  })
+
+  it('reports missing when prose-shape requirements have no CLI path', async () => {
+    const result = await confirmBind({
+      task: { bind_map: null },
+      runDir,
+      requirements: proseRequirements(),
+    })
     expect(result).toEqual({
       status: 'missing',
       errors: ['--bind-map is required (no default)'],
@@ -44,6 +72,7 @@ describe('confirmBind', () => {
     const result = await confirmBind({
       task: { bind_map: FIXTURE },
       runDir,
+      requirements: proseRequirements(),
     })
     expect(result).toEqual({ status: 'complete' })
   })
@@ -54,6 +83,7 @@ describe('confirmBind', () => {
       task: { bind_map: FIXTURE },
       bindMap: FIXTURE,
       runDir,
+      requirements: proseRequirements(),
     })
     expect(result).toEqual({ status: 'complete' })
   })
@@ -63,12 +93,14 @@ describe('confirmBind', () => {
       task: { bind_map: null },
       bindMap: FIXTURE,
       runDir,
+      requirements: proseRequirements(),
     })
     expect(result.status).toBe('valid')
     expect(result.sourcePath).toBe(FIXTURE)
     expect(result.sourceText).toBe(FIXTURE_TEXT)
-    expect(result.value.project.id).toBe('0123456789ABCDEF0123456789ABCDEF')
+    expect(result.value.targetFolder.id).toBe('0123456789ABCDEF0123456789ABCDEF')
     expect(result).not.toHaveProperty('password')
+    expect(existsSync(join(runDir, 'bind_map.json'))).toBe(false)
   })
 
   it('reports invalid JSON without stamping a path as valid', async () => {
@@ -78,10 +110,26 @@ describe('confirmBind', () => {
       task: { bind_map: null },
       bindMap: source,
       runDir,
+      requirements: proseRequirements(),
     })
     expect(result.status).toBe('invalid')
     expect(result.errors).toEqual(['bind-map is not valid JSON'])
     expect(result.sourcePath).toBe(source)
+  })
+
+  it('reports unreadable path with BIND_MAP_UNREADABLE', async () => {
+    const missing = join(runDir, 'missing.json')
+    const result = await confirmBind({
+      task: { bind_map: null },
+      bindMap: missing,
+      runDir,
+      requirements: proseRequirements(),
+    })
+    expect(result).toEqual({
+      status: 'invalid',
+      errors: ['--bind-map must exist and be readable'],
+      sourcePath: missing,
+    })
   })
 
   it('throws UsageError when a different invalid CLI path clashes after persist', async () => {
@@ -92,6 +140,7 @@ describe('confirmBind', () => {
       task: { bind_map: FIXTURE },
       bindMap: bad,
       runDir,
+      requirements: proseRequirements(),
     }))
     expect(error.message).toContain('--bind-map')
     expect(error.message).toMatch(/first persisted value wins/i)
@@ -108,9 +157,25 @@ describe('confirmBind', () => {
       task: { bind_map: null },
       bindMap: source,
       runDir,
+      requirements: proseRequirements(),
     })
     expect(result.status).toBe('invalid')
     expect(result.errors.join('\n')).toMatch(/password/)
     expect(JSON.stringify(result)).not.toContain('super-secret-xyz')
+  })
+
+  it('reports oversize bind-map as invalid and does not persist', async () => {
+    const source = join(runDir, 'huge.json')
+    writeFileSync(source, 'x'.repeat(17))
+    const result = await confirmBind({
+      task: { bind_map: null },
+      bindMap: source,
+      runDir,
+      requirements: proseRequirements(),
+      maxBytes: 16,
+    })
+    expect(result.status).toBe('invalid')
+    expect(result.errors.join('\n')).toMatch(/size|oversize|exceeds/i)
+    expect(existsSync(join(runDir, 'bind_map.json'))).toBe(false)
   })
 })

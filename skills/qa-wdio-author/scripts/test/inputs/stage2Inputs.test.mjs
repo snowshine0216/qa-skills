@@ -66,7 +66,7 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
     expect(JSON.stringify(task)).not.toMatch(/password/i)
   })
 
-  it('A5: without-scenario-26 + users complete skips ineligible and halts bind', async () => {
+  it('A5: without-scenario-26 + users complete skips ineligible and spawns analyze', async () => {
     const qaPlan = copyPlan(mainRoot, 'qa_plan_without_scenario-26.md')
     const result = await runSkill({
       argv: [
@@ -76,16 +76,17 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
       ],
       env: envFor(),
     })
-    expect(result.exitCode).toBe(5)
-    expect(result.haltText).toContain('HALT_REASON: bind-unconfirmed')
-    expect(result.haltText).not.toMatch(/--ineligible-user/)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('SPAWN_MANIFEST:')
+    expect(result.haltText).not.toContain('HALT_REASON: bind-unconfirmed')
     const task = readJson(join(result.runDir, 'task.json'))
     expect(task.qa_plan).toBe(qaPlan)
     expect(task.automation_user).toBe('eligible')
     expect(task.ineligible_user).toBeNull()
     expect(task.bind_map).toBeNull()
     expect(task.stages.inputs.status).toBe('completed')
-    expect(task.stages.bind.status).toBe('halted')
+    expect(task.stages.analyze.status).toBe('in_progress')
+    expect(task.stages.bind.status).toBe('pending')
   })
 
   it('A5: without-scenario-26 missing automation-user is inputs-unconfirmed without ineligible', async () => {
@@ -108,7 +109,8 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
       argv: ['BCED-5250', '--qa-plan', qaPlan, '--automation-user', 'eligible'],
       env: envFor(),
     })
-    expect(first.exitCode).toBe(5)
+    expect(first.exitCode).toBe(0)
+    expect(first.stdout).toContain('SPAWN_MANIFEST:')
     const second = await runSkill({
       argv: [
         'BCED-5250',

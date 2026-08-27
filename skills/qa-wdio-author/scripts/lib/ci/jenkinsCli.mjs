@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CI_LABEL } from './ciConstants.mjs'
+import { loadAuthorConfig } from '../cli/loadConfig.mjs'
 import { CiError } from './ciError.mjs'
 
 const present = (value) => String(value ?? '').trim()
@@ -27,9 +27,17 @@ export function parseJenkinsJson(stdout, label) {
   }
 }
 
-export function runJenkins(env, args) {
+export function resolveCiLabel(env, config) {
+  const fromEnv = present(env?.QA_WDIO_CI_LABEL)
+  if (fromEnv) return fromEnv
+  const loaded = config ?? loadAuthorConfig()
+  return present(loaded?.defaults?.ci_label)
+}
+
+export function runJenkins(env, args, config) {
   const bin = resolveJenkinsBin(env)
-  const result = spawnSync(process.execPath, [bin, '--ci', CI_LABEL, ...args], {
+  const ciLabel = resolveCiLabel(env, config)
+  const result = spawnSync(process.execPath, [bin, '--ci', ciLabel, ...args], {
     encoding: 'utf8',
     env,
   })

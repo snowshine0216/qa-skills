@@ -1,9 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { BIND_MAP_KEYS, validateBindMap } from './validateBindMap.mjs'
-
-const ROLE_KEYS = BIND_MAP_KEYS.filter((key) => key !== 'folderPath')
+import { bindMapDest } from './confirmBind.mjs'
+import { validateBindMap } from './validateBindMap.mjs'
 
 const readSourceText = async (sourcePath) => {
   try {
@@ -13,26 +11,32 @@ const readSourceText = async (sourcePath) => {
   }
 }
 
-/** Pure: copy original bytes only when every role id already matches canonical uppercase. */
-export function shouldCopySourceBytes(sourceText, value) {
+function objectIdKeys(requirements) {
+  const declared = Array.isArray(requirements) ? requirements : []
+  return declared.filter((item) => item.kind === 'object_id_name').map((item) => item.key)
+}
+
+/** Pure: copy original bytes only when every declared object_id_name id already matches canonical uppercase. */
+export function shouldCopySourceBytes(sourceText, value, requirements = []) {
   try {
     const parsed = JSON.parse(sourceText)
-    return ROLE_KEYS.every((role) => parsed?.[role]?.id === value?.[role]?.id)
+    return objectIdKeys(requirements).every((key) => parsed?.[key]?.id === value?.[key]?.id)
   } catch {
     return false
   }
 }
 
 /** I/O: validate then write run-dir bind_map.json. Invalid does not write. */
-export async function persistBindMap({ runDir, sourcePath, sourceText } = {}) {
+export async function persistBindMap({ runDir, sourcePath, sourceText, requirements } = {}) {
   const text = sourceText == null ? await readSourceText(sourcePath) : sourceText
   if (text == null) {
     return { ok: false, errors: ['--bind-map must exist and be readable'] }
   }
-  const result = validateBindMap(text)
+  const declared = Array.isArray(requirements) ? requirements : []
+  const result = validateBindMap(text, declared)
   if (!result.ok) return result
-  const dest = join(runDir, 'bind_map.json')
-  if (shouldCopySourceBytes(text, result.value)) {
+  const dest = bindMapDest(runDir)
+  if (shouldCopySourceBytes(text, result.value, declared)) {
     await writeFileAtomic(dest, text)
   } else {
     await writeJsonAtomic(dest, result.value)

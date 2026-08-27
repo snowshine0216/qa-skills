@@ -1,40 +1,38 @@
-// I/O: reuse an existing PR URL or create one. Never --assignee.
-import { WDIO_BRANCH } from '../plan/authoringTargets.mjs'
+// I/O: reuse an existing PR URL or create one. Never --assignee. Never merge.
 import { parsePrUrl } from './parsePrUrl.mjs'
-import { PR_BASE, PR_BODY, PR_REPO, PR_TITLE } from './prConstants.mjs'
 import { PrError } from './prError.mjs'
 import { runGh } from './prBinaries.mjs'
 
-function listPrUrl(env, cwd) {
+function listPrUrl(env, cwd, identity) {
   const result = runGh(env, cwd, [
     'pr', 'list',
-    '--repo', PR_REPO,
-    '--head', WDIO_BRANCH,
+    '--repo', identity.repository,
+    '--head', identity.head,
     '--json', 'url',
     '--jq', '.[0].url',
   ], { allowFail: true })
   return parsePrUrl(result.stdout)
 }
 
-function createPrUrl(env, cwd) {
+function createPrUrl(env, cwd, identity) {
   const result = runGh(env, cwd, [
     'pr', 'create',
-    '--repo', PR_REPO,
-    '--base', PR_BASE,
-    '--head', WDIO_BRANCH,
-    '--title', PR_TITLE,
-    '--body', PR_BODY,
+    '--repo', identity.repository,
+    '--base', identity.base,
+    '--head', identity.head,
+    '--title', identity.title,
+    '--body', identity.body,
   ], { allowFail: true })
   if (result.status === 0) return parsePrUrl(result.stdout)
   return ''
 }
 
-export function openPullRequest(env, worktreePath) {
-  const listed = listPrUrl(env, worktreePath)
+export function openPullRequest(env, worktreePath, identity) {
+  const listed = listPrUrl(env, worktreePath, identity)
   if (listed) return listed
-  const created = createPrUrl(env, worktreePath)
+  const created = createPrUrl(env, worktreePath, identity)
   if (created) return created
-  const again = listPrUrl(env, worktreePath)
+  const again = listPrUrl(env, worktreePath, identity)
   if (again) return again
   throw new PrError('gh pr create did not yield a URL')
 }

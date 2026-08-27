@@ -1,6 +1,5 @@
 // PURE: this trigger is green iff SUCCESS + ParametersAction identity.
-import { WDIO_BRANCH } from '../plan/authoringTargets.mjs'
-import { CONFIG_FILE, isEmptyTcList } from './ciConstants.mjs'
+import { isEmptyTcList } from './ciConstants.mjs'
 
 const present = (value) => value != null && String(value).trim() !== ''
 
@@ -12,7 +11,7 @@ export function parametersFromActions(actions = []) {
   return Object.fromEntries(list.map((entry) => [entry.name, entry.value]))
 }
 
-export function evaluateCiGreen(status = {}) {
+export function evaluateCiGreen(status = {}, identity = {}) {
   if (status.building === true) {
     return { green: false, terminal: false, reason: 'still building' }
   }
@@ -22,14 +21,20 @@ export function evaluateCiGreen(status = {}) {
   if (status.result !== 'SUCCESS') {
     return { green: false, terminal: true, reason: `Jenkins result ${status.result}` }
   }
+  if (!present(identity.head)) {
+    return { green: false, terminal: true, reason: 'identity.head is missing' }
+  }
+  if (!present(identity.configFile)) {
+    return { green: false, terminal: true, reason: 'identity.configFile is missing' }
+  }
   const params = parametersFromActions(status.actions)
   const issues = []
-  if (params.Branch !== WDIO_BRANCH) {
-    issues.push(`ParametersAction Branch must be ${WDIO_BRANCH} (got ${params.Branch ?? 'missing'})`)
+  if (!present(params.Branch) || params.Branch !== identity.head) {
+    issues.push(`ParametersAction Branch must be ${identity.head} (got ${params.Branch ?? 'missing'})`)
   }
-  if (params.ConfigFile !== CONFIG_FILE) {
+  if (!present(params.ConfigFile) || params.ConfigFile !== identity.configFile) {
     issues.push(
-      `ParametersAction ConfigFile must be ${CONFIG_FILE} (got ${params.ConfigFile ?? 'missing'})`,
+      `ParametersAction ConfigFile must be ${identity.configFile} (got ${params.ConfigFile ?? 'missing'})`,
     )
   }
   if (!isEmptyTcList(params.tcList)) {

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, readdirSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { runSkill } from '../../lib/pipeline/runDriver.mjs'
 import { COST_EVENTS_FILENAME } from '../../../../../lib/run-trace/reportIo.mjs'
 import { STAGE_ORDER } from '../../lib/pipeline/stagePipeline.mjs'
@@ -42,10 +42,17 @@ describe('runSkill mint + inputs halt', () => {
     expect(result.haltText).toContain('NEXT_ACTION:')
 
     const runDir = soleRunDir(mainRoot, 'BCED-5250')
+    const mintedId = basename(runDir)
     const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
 
-    expect(run.run_id).toBe('BCED-5250')
+    expect(run.run_id).toBe(mintedId)
+    expect(task.run_id).toBe(mintedId)
+    expect(run.feature).toBe('BCED-5250')
+    expect(task.feature).toBe('BCED-5250')
+    expect(run.workflow.profile).toBe('generic-v2')
+    expect(run.contract_schema_version).toBe('wdio-author-contract/v1')
+    expect(task.stages.analyze.status).toBe('pending')
     expect(run.run_key).toMatch(/^[0-9a-f-]{36}$/i)
     expect(run.started_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)
     expect(run.finalized_at).toBeNull()
@@ -59,6 +66,9 @@ describe('runSkill mint + inputs halt', () => {
     for (const stage of laterStages) {
       expect(task.stages[stage].status).toBe('pending')
     }
+    expect(task).not.toHaveProperty('password')
+    expect(run).not.toHaveProperty('password')
+    expect(task.role_env).toEqual({})
     expect(JSON.stringify({ run, task })).not.toMatch(/password/i)
   })
 

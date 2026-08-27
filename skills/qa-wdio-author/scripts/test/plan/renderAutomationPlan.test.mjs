@@ -1,15 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { ENV_URLS } from '../../lib/cli/envMap.mjs'
 import { renderAutomationPlan } from '../../lib/plan/renderAutomationPlan.mjs'
-
-const here = dirname(fileURLToPath(import.meta.url))
-const skillRoot = resolve(here, '..', '..', '..')
-const BIND_FIXTURE = JSON.parse(
-  readFileSync(join(here, '..', 'bind', 'fixtures', 'valid-bind-map.json'), 'utf8'),
-)
-const AUTHORING_TARGETS_DOC = resolve(skillRoot, 'references', 'authoring-targets.md')
+import { loadContractFixture } from '../contract/loadFixture.mjs'
 
 const GUIDS = Object.freeze([
   '0123456789ABCDEF0123456789ABCDEF',
@@ -21,166 +13,140 @@ const GUIDS = Object.freeze([
 
 const HEADINGS = Object.freeze([
   'Environment',
-  'Selected TCs',
-  'Skips',
-  'Object binds',
-  'Authoring targets',
-  'Local-green command',
-  'CI identity',
-  'Tradeoffs',
+  'Selected cases',
+  'Bindings',
+  'Declared changes',
+  'Spec paths',
+  'Config path',
+  'Local command',
+  'PR / CI identity',
   'Out of scope',
 ])
 
-const PLAN_INPUT = Object.freeze({
-  feature: 'BCED-5250',
-  env: 'u6btx',
-  envUrl: 'https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/',
-  automationUser: 'eligible',
-  ineligibleUser: 'hidden',
-  requireIneligibleUser: true,
-  bindMap: BIND_FIXTURE,
+const TC_CONTRACT = loadContractFixture('tc-shape')
+const PROSE_CONTRACT = loadContractFixture('prose-shape')
+
+const TC_INPUT = Object.freeze({
+  contract: TC_CONTRACT,
+  parsed: { feature: 'BCIN-9122' },
+  task: {
+    env: 'pq2sm',
+    env_url: ENV_URLS.pq2sm,
+    automation_user: 'tqmsuser',
+  },
 })
 
-const render = (overrides = {}) => renderAutomationPlan({ ...PLAN_INPUT, ...overrides })
+const PROSE_INPUT = Object.freeze({
+  contract: PROSE_CONTRACT,
+  parsed: { feature: 'FEAT-SYN' },
+  task: {
+    env: 'pq2sm',
+    env_url: ENV_URLS.pq2sm,
+    automation_user: 'tqmsuser',
+  },
+})
 
-const dashBullets = (text) =>
-  text.split('\n').filter((line) => line.startsWith('- '))
+const headingNames = (markdown) =>
+  [...markdown.matchAll(/^## (.+)$/gm)].map((match) => match[1])
 
 describe('renderAutomationPlan headings', () => {
-  it('emits standing-schema headings in ticket 14 / prototype order', () => {
-    const markdown = render()
-    const found = [...markdown.matchAll(/^## (.+)$/gm)].map((match) => match[1])
+  it('emits generic headings in stable order', () => {
+    const found = headingNames(renderAutomationPlan(TC_INPUT))
     const normalized = found.map((heading) => HEADINGS.find((name) => heading.includes(name)))
     expect(normalized).toEqual(HEADINGS)
   })
 
-  it('awaits --approve-plan on the status line', () => {
-    const markdown = render()
-    expect(markdown).toMatch(/^# Automation plan — BCED-5250 Tracer$/m)
-    expect(markdown).toContain('Feature: `BCED-5250`')
-    expect(markdown).toContain('Suite: Tracer (`itemInfoDescription`)')
-    expect(markdown).toContain('QA plan: `qa_plan_final.md` (this run)')
+  it('titles the feature without Tracer and awaits --approve-plan on the contract digest', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    expect(markdown).toMatch(/^# Automation plan — BCIN-9122$/m)
+    expect(markdown).not.toMatch(/Tracer/)
+    expect(markdown).toContain('Feature: `BCIN-9122`')
+    expect(markdown).toContain('Suite slug: `report-sql-view`')
+    expect(markdown).toContain('Mode: `refactor`')
     expect(markdown).toContain('Status: awaiting `--approve-plan`')
-  })
-})
-
-describe('renderAutomationPlan selected TCs', () => {
-  it('writes the tracer five as a pipe table with the standing columns', () => {
-    const markdown = render()
-    expect(markdown).toContain('| Prefix | XML id | Maps | Spec | User | Bind roles | Why |')
     expect(markdown).toContain(
-      '| `[BCED-5250_01]` | `BCED-5250_01` | scenario-01 P0 | `ItemInfo_Description.spec.js` | eligible | `homeDashboard` | Home add Dashboard description; Authoring stays closed |',
-    )
-    expect(markdown).toContain(
-      '| `[BCED-5250_02]` | `BCED-5250_02` | scenario-08 P0 | `ItemInfo_Description.spec.js` | eligible | `homeReport` | Home edit Report description |',
-    )
-    expect(markdown).toContain(
-      '| `[BCED-5250_03]` | `BCED-5250_03` | scenario-09 P0 | `ItemInfo_Description.spec.js` | eligible | `folderDocument`, `folderPath` | Folder add Document description |',
-    )
-    expect(markdown).toContain(
-      '| `[BCED-5250_04]` | `BCED-5250_04` | scenario-04 P0 | `ItemInfo_Description.spec.js` | eligible | `folderReport`, `folderPath` | Folder edit Report description + Description column refresh |',
-    )
-    expect(markdown).toContain(
-      '| `[BCED-5250_05]` | `BCED-5250_05` | scenario-26 P0 | `ItemInfo_Description_Privilege.spec.js` | ineligible | `homeDashboard`, `folderDocument`, `folderPath` | Hide Add/Edit description (and Home Rename). QBT blocked (user missing); still author |',
-    )
-  })
-
-  it('restores description TCs in afterEach and leaves the protocol out of this plan', () => {
-    const afterTable = render().split('## Selected TCs')[1].split('## Skips')[0]
-    expect(afterTable).toContain(
-      'Each description TC restores the object description in `afterEach` (restore protocol is not this plan).',
+      '`--approve-plan` attests the **canonical contract digest**, not these markdown bytes.',
     )
   })
 })
 
-describe('renderAutomationPlan binds and secrets', () => {
-  it('shows bind-map display names and folderPath strings, never fixture GUIDs', () => {
-    const markdown = render()
-    expect(markdown).toContain('Home Dashboard')
-    expect(markdown).toContain('Home Report')
-    expect(markdown).toContain('Folder Document')
-    expect(markdown).toContain('Folder Report')
-    expect(markdown).toContain('Automation Project')
-    expect(markdown).toContain('`["Shared Reports"]`')
-    expect(markdown).toContain('Source of truth is this run’s `bind_map.json`. This plan **does not store GUIDs**.')
-    expect(markdown).toContain('`[BCED-5250_01]` Home add; `[BCED-5250_05]` privilege Home')
-    expect(markdown).toContain('Folder TCs (`openFolderByPath`)')
+describe('renderAutomationPlan tc-shape projection', () => {
+  const markdown = renderAutomationPlan(TC_INPUT)
+
+  it('names the SQL View spec, config, case, and primary user, with bindings none', () => {
+    expect(markdown).toContain('TC81200_1')
+    expect(markdown).toContain(
+      'tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js',
+    )
+    expect(markdown).toContain('reportSqlView.config.xml')
+    expect(markdown).toContain('`tqmsuser`')
+    expect(markdown).toContain('pq2sm')
+    expect(markdown).toContain(ENV_URLS.pq2sm)
+    expect(markdown).toMatch(/\*\*none\*\*/)
+  })
+
+  it('does not contain item-description, BCED, or Home/Folder bind checklist copy', () => {
+    expect(markdown).not.toMatch(/item-description/i)
+    expect(markdown).not.toMatch(/ItemInfo/)
+    expect(markdown).not.toMatch(/itemInfoDescription/)
+    expect(markdown).not.toMatch(/BCED/)
+    expect(markdown).not.toContain('homeDashboard')
+    expect(markdown).not.toContain('homeReport')
+    expect(markdown).not.toContain('folderDocument')
+    expect(markdown).not.toContain('folderReport')
+    expect(markdown).not.toMatch(/Home\/Folder/)
+    expect(markdown).not.toContain('Visibility checklist')
+  })
+})
+
+describe('renderAutomationPlan prose-shape projection', () => {
+  it('lists fixture binding keys and kinds only', () => {
+    const markdown = renderAutomationPlan(PROSE_INPUT)
+    expect(markdown).toContain('`targetFolder`')
+    expect(markdown).toContain('`folderPath`')
+    expect(markdown).toContain('`object_id_name`')
+    expect(markdown).toContain('`string_array`')
+    expect(markdown).toContain('TC90001_1')
+    expect(markdown).toContain('FolderFilter.config.xml')
+    expect(markdown).toContain('tests/wdio/specs/regression/filters/objects.js')
+    expect(markdown).not.toMatch(/\*\*none\*\*/)
+  })
+})
+
+describe('renderAutomationPlan secrets and identity', () => {
+  it('never emits GUIDs, password values, or a Jenkins hostname', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
     for (const guid of GUIDS) {
       expect(markdown).not.toContain(guid)
     }
-    expect(markdown).not.toMatch(/"id"\s*:/)
-  })
-
-  it('mentions password only as the empty CLI flag, and never users.json or a CI job name', () => {
-    const markdown = render()
-    const windows = [...markdown.matchAll(/password/gi)].map((match) => {
-      const at = match.index
-      return markdown.slice(Math.max(0, at - 48), at + 48)
-    })
-    expect(windows.length).toBeGreaterThan(0)
-    for (const window of windows) {
-      const emptyFlag = window.includes('--params.credentials.password=')
-      const emptyRow = /Password\s*\|\s*empty CLI flag/.test(window)
-      expect(emptyFlag || emptyRow, window).toBe(true)
-    }
-    expect(markdown).toContain('--params.credentials.password=')
-    expect(markdown).not.toContain('users.json')
+    expect(markdown).not.toMatch(/password/i)
+    expect(markdown).not.toMatch(/users\.json/)
     expect(markdown).not.toMatch(/LibraryWeb_/)
-    expect(markdown).not.toMatch(/--ci-job\s+\S/)
-  })
-})
-
-describe('renderAutomationPlan environment and local-green', () => {
-  it('interpolates envUrl and automationUser into the local-green command', () => {
-    const markdown = render({
-      envUrl: 'https://example.test/MicroStrategyLibrary/',
-      automationUser: 'alice',
-    })
-    expect(markdown).toContain(
-      'HEADLESS=1 npm run regression --',
-    )
-    expect(markdown).toContain('--xml=specs/regression/config/ItemInfo_Description.config.xml')
-    expect(markdown).toContain('--baseUrl=https://example.test/MicroStrategyLibrary/')
-    expect(markdown).toContain('--params.credentials.username=alice')
-    expect(markdown).toContain('--params.credentials.password=')
+    expect(markdown).not.toMatch(/labs\.microstrategy\.com/)
+    expect(markdown).not.toMatch(/tec-l-/)
   })
 
-  it('puts the ineligible username in Environment iff requireIneligibleUser is true', () => {
-    const required = render()
-    const envRequired = required.split('## Selected TCs')[0]
-    expect(envRequired).toContain('Automation ineligible user')
-    expect(envRequired).toContain('`hidden`')
-
-    const omitted = render({ requireIneligibleUser: false })
-    const envOmitted = omitted.split('## Selected TCs')[0]
-    expect(envOmitted).not.toContain('Automation ineligible user')
-    expect(envOmitted).not.toContain('`hidden`')
-    expect(envOmitted).not.toContain('--ineligible-user')
-  })
-})
-
-describe('renderAutomationPlan authoring targets', () => {
-  it('emits Authoring-targets bullets equal to references/authoring-targets.md', () => {
-    const markdown = render()
-    const planSection = markdown.split('## Authoring targets')[1].split('## Local-green command')[0]
-    const doc = readFileSync(AUTHORING_TARGETS_DOC, 'utf8')
-    expect(dashBullets(planSection)).toEqual(dashBullets(doc))
-    expect(planSection).toContain('ItemInfo_Description.config.xml')
-    expect(planSection).toContain('objects.js')
-    expect(planSection).toContain('users.js')
-    expect(planSection).toContain('ItemInfo_Description.spec.js')
-    expect(planSection).toContain('ItemInfo_Description_Privilege.spec.js')
-    expect(planSection).toContain('InfoWindow.js')
-    expect(planSection).toContain('ListView.js')
-    expect(planSection).toContain('BCED-5250-item-info-description')
+  it('identifies local command by config basename and case ids', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    const section = markdown.split('## Local command')[1].split('## PR / CI identity')[0]
+    expect(section).toContain('reportSqlView.config.xml')
+    expect(section).toContain('TC81200_1')
+    expect(section).not.toContain('tests/wdio/specs/regression/config')
   })
 
-  it('identifies CI by ConfigFile, empty tcList, and the WDIO branch — not a job name', () => {
-    const markdown = render()
-    const section = markdown.split('## CI identity')[1].split('## Tradeoffs')[0]
-    expect(section).toContain('ConfigFile=ItemInfo_Description.config.xml')
-    expect(section).toMatch(/empty `tcList`/)
-    expect(section).toContain('BCED-5250-item-info-description')
-    expect(section).not.toMatch(/LibraryWeb_/)
+  it('identifies PR/CI by repo, base, head, title, and config_file', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    const section = markdown.split('## PR / CI identity')[1].split('## Out of scope')[0]
+    expect(section).toContain('mstr-kiai/web-dossier')
+    expect(section).toContain('m2021')
+    expect(section).toContain('codex/bcin-9122-report-sql-view')
+    expect(section).toContain('BCIN-9122; keep report SQL View coverage')
+    expect(section).toContain('reportSqlView.config.xml')
+    expect(section).not.toContain('Jenkinsfile')
+  })
+
+  it('states that the skill does not create objects or users', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    expect(markdown).toMatch(/does not create objects or users/)
   })
 })

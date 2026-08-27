@@ -2,10 +2,13 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
 import { UsageError } from '../../lib/cli/parseArgs.mjs'
 import { confirmCiJob } from '../../lib/ci/confirmCiJob.mjs'
 import { writeStage5Stubs } from '../local-run/fixtures/stubBinaries.mjs'
-import { customAppJob, jenkinsCannedEnv, matchingJob } from './fixtures/canned.mjs'
+import { customAppJob, jenkinsCannedEnv, matchingJob, SQL_VIEW_IDENTITY } from './fixtures/canned.mjs'
+
+const CONTRACT = loadContractFixture('tc-shape')
 
 describe('confirmCiJob', () => {
   let root
@@ -22,6 +25,7 @@ describe('confirmCiJob', () => {
     const result = await confirmCiJob({
       task: { ci_job: null },
       env: { ...process.env, VITEST: 'true', QA_WDIO_JENKINS: '' },
+      contract: CONTRACT,
     })
     expect(result.status).toBe('missing')
   })
@@ -31,6 +35,7 @@ describe('confirmCiJob', () => {
       task: { ci_job: 'LibraryWeb_A' },
       ciJob: 'LibraryWeb_B',
       env: { ...process.env, VITEST: 'true', QA_WDIO_JENKINS: '' },
+      contract: CONTRACT,
     })).rejects.toBeInstanceOf(UsageError)
   })
 
@@ -42,6 +47,7 @@ describe('confirmCiJob', () => {
       },
       ciJob: 'LibraryWeb_B',
       env: { ...process.env, VITEST: 'true', QA_WDIO_JENKINS: '' },
+      contract: CONTRACT,
     })).rejects.toBeInstanceOf(UsageError)
   })
 
@@ -53,6 +59,7 @@ describe('confirmCiJob', () => {
       },
       ciJob: 'LibraryWeb_A',
       env: { ...process.env, VITEST: 'true', QA_WDIO_JENKINS: '' },
+      contract: CONTRACT,
     })
     expect(result.status).toBe('complete')
   })
@@ -62,43 +69,47 @@ describe('confirmCiJob', () => {
     const result = await confirmCiJob({
       task: { ci_job: null },
       ciJob: 'LibraryWeb_CustomApp',
+      contract: CONTRACT,
       env: {
         ...process.env,
         VITEST: 'true',
         QA_WDIO_JENKINS: stubs.jenkins,
         QA_WDIO_JENKINS_SPY: stubs.jenkinsSpy,
-        ...jenkinsCannedEnv({ job: customAppJob() }),
+        ...jenkinsCannedEnv({ job: customAppJob(SQL_VIEW_IDENTITY) }),
       },
     })
     expect(result.status).toBe('invalid')
     expect(result.errors.join(' ')).toMatch(/ConfigFile/)
+    expect(result.errors.join(' ')).toContain(SQL_VIEW_IDENTITY.configFile)
   })
 
   it('returns valid for a matching leaf and does not treat 404 as usage', async () => {
     const stubs = writeStage5Stubs(root, { jenkins: true })
     const valid = await confirmCiJob({
       task: { ci_job: null },
-      ciJob: matchingJob().name,
+      ciJob: matchingJob(SQL_VIEW_IDENTITY).name,
+      contract: CONTRACT,
       env: {
         ...process.env,
         VITEST: 'true',
         QA_WDIO_JENKINS: stubs.jenkins,
         QA_WDIO_JENKINS_SPY: stubs.jenkinsSpy,
-        ...jenkinsCannedEnv({ job: matchingJob() }),
+        ...jenkinsCannedEnv({ job: matchingJob(SQL_VIEW_IDENTITY) }),
       },
     })
     expect(valid.status).toBe('valid')
-    expect(valid.name).toBe(matchingJob().name)
+    expect(valid.name).toBe(matchingJob(SQL_VIEW_IDENTITY).name)
 
     const missing = await confirmCiJob({
       task: { ci_job: null },
       ciJob: 'LibraryWeb_Missing',
+      contract: CONTRACT,
       env: {
         ...process.env,
         VITEST: 'true',
         QA_WDIO_JENKINS: stubs.jenkins,
         QA_WDIO_JENKINS_SPY: stubs.jenkinsSpy,
-        ...jenkinsCannedEnv({ job: matchingJob(), jobExit: 1 }),
+        ...jenkinsCannedEnv({ job: matchingJob(SQL_VIEW_IDENTITY), jobExit: 1 }),
       },
     })
     expect(missing.status).toBe('invalid')

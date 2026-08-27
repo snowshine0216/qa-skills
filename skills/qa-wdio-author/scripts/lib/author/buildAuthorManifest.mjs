@@ -1,24 +1,37 @@
 // PURE: implementer spawn manifest for the author stage.
-import { join } from 'node:path'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { dispatchReceiptPath } from '../../../../../lib/run-trace/agentRegistry.mjs'
+import { contractPath, sourceInventoryPath } from '../contract/paths.mjs'
+import { bindMapDest } from '../bind/confirmBind.mjs'
+import {
+  AUTHOR_SPAWN_MANIFEST,
+  AUTHOR_SPAWN_RECEIPT,
+  authorReceiptPath,
+} from './artifactPaths.mjs'
 import { fillImplementerTask } from './fillImplementerTask.mjs'
 
-export const AUTHOR_SPAWN_MANIFEST = 'spawn_manifest_author.json'
-export const AUTHOR_SPAWN_RECEIPT = 'author_spawn_receipt.json'
+export { AUTHOR_SPAWN_MANIFEST, AUTHOR_SPAWN_RECEIPT, authorReceiptPath }
 
-export function authorReceiptPath(runDir) {
-  return join(runDir, AUTHOR_SPAWN_RECEIPT)
-}
-
-export function buildAuthorManifest({ worktreePath, runDir } = {}) {
+export function buildAuthorManifest({
+  worktreePath, runDir, feature, contract, qaPlanPath,
+} = {}) {
   const outputFile = authorReceiptPath(runDir)
+  const taskText = fillImplementerTask({
+    worktreePath,
+    feature,
+    contract,
+    qaPlanPath,
+    inventoryPath: sourceInventoryPath(runDir),
+    contractPath: contractPath(runDir),
+    receiptPath: outputFile,
+    bindMapPath: bindMapDest(runDir),
+  })
   return {
     requests: [
       buildDispatchRequest({
         agentName: 'implementer',
         args: {
-          task: fillImplementerTask({ worktreePath }),
+          task: taskText,
           label: 'author-wdio',
           mode: 'run',
           runtime: 'subagent',

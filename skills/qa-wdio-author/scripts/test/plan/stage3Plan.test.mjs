@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
-  copyFileSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -8,18 +7,20 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { isOperatorAskHalt } from '../../../../../lib/run-trace/operatorHalt.mjs'
 import { COST_EVENTS_FILENAME } from '../../../../../lib/run-trace/reportIo.mjs'
-import { STAGE_ORDER } from '../../lib/pipeline/stagePipeline.mjs'
+import { GENERIC_V2_STAGE_ORDER } from '../../lib/pipeline/stagePipeline.mjs'
 import { runSkill } from '../../lib/pipeline/runDriver.mjs'
+import {
+  automationPlanPath,
+  contractDigest,
+  contractPath,
+} from '../../lib/contract/paths.mjs'
 import { planDigest } from '../../lib/plan/planDigest.mjs'
+import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
 import { createGitOrigin } from '../author/fixtures/gitOrigin.mjs'
-
-const HERE = dirname(fileURLToPath(import.meta.url))
-const PLAN_FIXTURES = join(HERE, '..', 'inputs', 'fixtures')
-const BIND_FIXTURE = join(HERE, '..', 'bind', 'fixtures', 'valid-bind-map.json')
+import { pipelineEnv, sqlViewArgv, throughAnalyze } from '../pipeline/throughAnalyze.mjs'
 
 const GUIDS = Object.freeze([
   '0123456789ABCDEF0123456789ABCDEF',
@@ -29,9 +30,12 @@ const GUIDS = Object.freeze([
   'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
 ])
 
-const laterAfterAuthor = STAGE_ORDER.filter(
-  (stage) => !['init', 'inputs', 'bind', 'plan', 'author'].includes(stage),
+const laterAfterAuthor = GENERIC_V2_STAGE_ORDER.filter(
+  (stage) => !['init', 'inputs', 'analyze', 'plan', 'bind', 'author'].includes(stage),
 )
+
+const TC_DRAFT = loadContractFixture('tc-shape')
+const TC_DIGEST = contractDigest(TC_DRAFT)
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'))
@@ -53,28 +57,12 @@ function digestLine(text) {
   return match[1]
 }
 
-function copyPlan(dir) {
-  const dest = join(dir, 'qa_plan_final.md')
-  copyFileSync(join(PLAN_FIXTURES, 'qa_plan_with_scenario-26.md'), dest)
-  return dest
-}
-
-function throughBindArgv(mainRoot) {
-  return [
-    'BCED-5250',
-    '--qa-plan', copyPlan(mainRoot),
-    '--automation-user', 'eligible',
-    '--ineligible-user', 'hidden',
-    '--bind-map', BIND_FIXTURE,
-  ]
-}
-
-describe('Stage 3 digest-bound plan approval (A2, A3, A4)', () => {
+describe('Stage 2 digest-bound plan approval (A2)', () => {
   let mainRoot
   let origin
 
   beforeEach(() => {
-    mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s3-plan-'))
+    mainRoot = mkdtempSync(join(tmpdir(), 'qa-wdio-s2-plan-'))
     origin = createGitOrigin()
   })
 
@@ -83,70 +71,81 @@ describe('Stage 3 digest-bound plan approval (A2, A3, A4)', () => {
     rmSync(origin.sandbox, { recursive: true, force: true })
   })
 
-  const envFor = () => ({
-    ...process.env,
-    QA_SKILLS_MAIN_ROOT: mainRoot,
-    WEB_DOSSIER_ROOT: origin.originRoot,
-    QA_WDIO_WORKTREE: origin.worktreePath,
-    TEST_SPAWN_OUTPUT_MODE: '',
-  })
+  const envFor = () => pipelineEnv({ mainRoot, origin })
 
-  it('A2: halt writes digest-bound plan, matching --approve-plan completes plan and enters author', async () => {
-    const first = await runSkill({ argv: throughBindArgv(mainRoot), env: envFor() })
+  async function haltPlan() {
+    return throughAnalyze({
+      runSkill,
+      argv: sqlViewArgv(mainRoot),
+      env: envFor(),
+      draft: TC_DRAFT,
+    })
+  }
+
+  it('A2: analyze spawn then plan-unconfirmed; matching --approve-plan completes plan and bind not_applicable', async () => {
+    const first = await haltPlan()
     expect(first.exitCode).toBe(5)
     expect(first.haltText).toContain('HALT_REASON: plan-unconfirmed')
     expect(first.haltText).toMatch(/^PLAN_DIGEST: sha256:[a-f0-9]{64}$/m)
     expect(isOperatorAskHalt(first.haltText)).toBe(true)
 
-    const planPath = join(first.runDir, 'automation_plan.md')
+    const planPath = automationPlanPath(first.runDir)
     expect(existsSync(planPath)).toBe(true)
+    expect(existsSync(join(first.runDir, 'automation_plan.md'))).toBe(false)
     const planBytes = readFileSync(planPath, 'utf8')
-    const digest = planDigest(planBytes)
-    expect(digestLine(first.haltText)).toBe(digest)
+    expect(digestLine(first.haltText)).toBe(TC_DIGEST)
+    expect(digestLine(first.haltText)).toBe(contractDigest(readJson(contractPath(first.runDir))))
+    expect(digestLine(first.haltText)).not.toBe(planDigest(planBytes))
 
     const haltFile = readFileSync(join(first.runDir, 'halt_plan.md'), 'utf8')
-    expect(haltFile).toContain(`PLAN_DIGEST: ${digest}`)
+    expect(haltFile).toContain(`PLAN_DIGEST: ${TC_DIGEST}`)
     expect(haltFile).toContain('# Automation plan')
     expect(isOperatorAskHalt(haltFile)).toBe(true)
 
     for (const guid of GUIDS) expect(planBytes).not.toContain(guid)
     expect(planBytes).not.toMatch(/password=\S/)
-    expect(planBytes).toContain('job name is later')
-    expect(planBytes).not.toMatch(/--ci-job\s+\S/)
+    expect(planBytes).toContain('TC81200_1')
+    expect(planBytes).toContain('reportSqlView.config.xml')
     expect(existsSync(join(first.runDir, 'plan_digest.json'))).toBe(false)
+    expect(existsSync(join(first.runDir, 'bind_map.json'))).toBe(false)
 
     const haltedTask = readJson(join(first.runDir, 'task.json'))
-    expect(haltedTask.plan_digest).toBe(digest)
+    expect(haltedTask.plan_digest).toBe(TC_DIGEST)
     expect(haltedTask.plan_approval?.approved).not.toBe(true)
+    expect(haltedTask.stages.analyze.status).toBe('completed')
     expect(haltedTask.stages.plan.status).toBe('halted')
+    expect(haltedTask.stages.bind.status).toBe('pending')
     expect(JSON.stringify(haltedTask)).not.toMatch(/"password"/i)
     expect(lifecycle(first.runDir)).toEqual([
       'init:start',
       'init:end',
       'inputs:start',
       'inputs:end',
-      'bind:start',
-      'bind:end',
+      'analyze:start',
+      'analyze:end',
       'plan:start',
     ])
 
     const second = await runSkill({
-      argv: ['BCED-5250', '--resume', '--run-id', first.runId, '--approve-plan'],
+      argv: ['BCIN-9122', '--resume', '--run-id', first.runId, '--approve-plan'],
       env: envFor(),
     })
     expect(second.exitCode).toBe(0)
     expect(second.stdout).toContain('SPAWN_MANIFEST:')
     expect(second.haltText).not.toContain('HALT_REASON: plan-unconfirmed')
     expect(second.haltText).toBe('')
+    expect(existsSync(join(first.runDir, 'bind_map.json'))).toBe(false)
+    expect(existsSync(join(first.runDir, 'halt_bind.md'))).toBe(false)
 
     const approved = readJson(join(first.runDir, 'task.json'))
     expect(approved.plan_approval.approved).toBe(true)
-    expect(approved.plan_approval.digest).toBe(digest)
-    expect(approved.plan_digest).toBe(digest)
+    expect(approved.plan_approval.digest).toBe(TC_DIGEST)
+    expect(approved.plan_digest).toBe(TC_DIGEST)
     expect(approved.plan_approval.approved_at).toMatch(
       /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
     )
     expect(approved.stages.plan.status).toBe('completed')
+    expect(approved.stages.bind.status).toBe('completed')
     expect(approved.stages.author.status).toBe('in_progress')
     expect(approved.overall_status).not.toBe('blocked')
     expect(approved.overall_status).toBe('in_progress')
@@ -158,81 +157,100 @@ describe('Stage 3 digest-bound plan approval (A2, A3, A4)', () => {
       'init:end',
       'inputs:start',
       'inputs:end',
-      'bind:start',
-      'bind:end',
+      'analyze:start',
+      'analyze:end',
       'plan:start',
       'plan:end',
+      'bind:start',
+      'bind:end',
       'author:start',
     ])
     expect(readFileSync(planPath, 'utf8')).toBe(planBytes)
   })
 
-  it('A3: flipping a plan byte re-halts with a new digest and does not consume approval', async () => {
-    const first = await runSkill({ argv: throughBindArgv(mainRoot), env: envFor() })
+  it('markdown flip does not invalidate approval; matching --approve-plan still attests the contract', async () => {
+    const first = await haltPlan()
     expect(first.exitCode).toBe(5)
-    const originalDigest = digestLine(first.haltText)
-    const planPath = join(first.runDir, 'automation_plan.md')
+    const planPath = automationPlanPath(first.runDir)
     const original = readFileSync(planPath)
     const flipped = Buffer.from(original)
     flipped[0] = flipped[0] === 0x23 ? 0x24 : 0x23
     writeFileSync(planPath, flipped)
     const flippedText = flipped.toString('utf8')
-    const flippedDigest = planDigest(flippedText)
-    expect(flippedDigest).not.toBe(originalDigest)
+    expect(contractDigest({ markdown: flippedText })).not.toBe(TC_DIGEST)
 
     const second = await runSkill({
-      argv: ['BCED-5250', '--resume', '--run-id', first.runId, '--approve-plan'],
+      argv: ['BCIN-9122', '--resume', '--run-id', first.runId, '--approve-plan'],
+      env: envFor(),
+    })
+    expect(second.exitCode).toBe(0)
+    expect(second.stdout).toContain('SPAWN_MANIFEST:')
+    expect(digestLine(readFileSync(join(first.runDir, 'halt_plan.md'), 'utf8'))).toBe(TC_DIGEST)
+    expect(readFileSync(planPath)).toEqual(flipped)
+
+    const task = readJson(join(first.runDir, 'task.json'))
+    expect(task.plan_digest).toBe(TC_DIGEST)
+    expect(task.plan_approval.approved).toBe(true)
+    expect(task.plan_approval.digest).toBe(TC_DIGEST)
+    expect(task.stages.plan.status).toBe('completed')
+  })
+
+  it('JSON mutation of the contract invalidates approval and re-halts with a new digest', async () => {
+    const first = await haltPlan()
+    const mutated = cloneJson(readJson(contractPath(first.runDir)))
+    mutated.suite_slug = 'other-suite'
+    mutated.head = 'codex/bcin-9122-other-suite'
+    mutated.ci = { ...mutated.ci, head: mutated.head }
+    writeFileSync(contractPath(first.runDir), `${JSON.stringify(mutated, null, 2)}\n`)
+    const mutatedDigest = contractDigest(mutated)
+    expect(mutatedDigest).not.toBe(TC_DIGEST)
+
+    const second = await runSkill({
+      argv: ['BCIN-9122', '--resume', '--run-id', first.runId, '--approve-plan'],
       env: envFor(),
     })
     expect(second.exitCode).toBe(5)
     expect(second.haltText).toContain('HALT_REASON: plan-unconfirmed')
-    expect(digestLine(second.haltText)).toBe(flippedDigest)
-    expect(digestLine(readFileSync(join(first.runDir, 'halt_plan.md'), 'utf8'))).toBe(flippedDigest)
-    expect(readFileSync(planPath)).toEqual(flipped)
+    expect(digestLine(second.haltText)).toBe(mutatedDigest)
+    expect(digestLine(readFileSync(join(first.runDir, 'halt_plan.md'), 'utf8'))).toBe(mutatedDigest)
 
     const task = readJson(join(first.runDir, 'task.json'))
-    expect(task.plan_digest).toBe(flippedDigest)
-    expect(task.plan_approval).not.toEqual(expect.objectContaining({ approved: true }))
+    expect(task.plan_digest).toBe(mutatedDigest)
     expect(task.plan_approval?.approved).not.toBe(true)
     expect(task.stages.plan.status).toBe('halted')
   })
 
-  it('post-approval rewrite plus --approve-plan re-halts instead of usage 1', async () => {
-    const first = await runSkill({ argv: throughBindArgv(mainRoot), env: envFor() })
-    const approved = await runSkill({
-      argv: ['BCED-5250', '--resume', '--run-id', first.runId, '--approve-plan'],
+  it('invalid contract JSON does not mark plan completed', async () => {
+    const first = await haltPlan()
+    const invalid = cloneJson(readJson(contractPath(first.runDir)))
+    invalid.notes = 'operator scribble'
+    writeFileSync(contractPath(first.runDir), `${JSON.stringify(invalid, null, 2)}\n`)
+
+    const second = await runSkill({
+      argv: ['BCIN-9122', '--resume', '--run-id', first.runId, '--approve-plan'],
       env: envFor(),
     })
-    expect(approved.exitCode).toBe(0)
-    const planPath = join(first.runDir, 'automation_plan.md')
-    const original = readFileSync(planPath)
-    const flipped = Buffer.from(original)
-    flipped[0] = flipped[0] === 0x23 ? 0x24 : 0x23
-    writeFileSync(planPath, flipped)
-    const third = await runSkill({
-      argv: ['BCED-5250', '--resume', '--run-id', first.runId, '--approve-plan'],
-      env: envFor(),
-    })
-    expect(third.exitCode).toBe(5)
-    expect(third.stderr).not.toMatch(/only accepted on the plan-unconfirmed halt/)
-    expect(third.haltText).toContain('HALT_REASON: plan-unconfirmed')
-    expect(digestLine(third.haltText)).toBe(planDigest(flipped.toString('utf8')))
+    expect(second.exitCode).toBe(5)
+    expect(second.haltText).toContain('HALT_REASON: plan-unconfirmed')
+    expect(second.haltText).toContain('unknown contract keys: notes')
+    expect(second.stderr).not.toMatch(/only accepted on the plan-unconfirmed halt/)
     const task = readJson(join(first.runDir, 'task.json'))
     expect(task.plan_approval?.approved).not.toBe(true)
     expect(task.stages.plan.status).toBe('halted')
   })
 
   it('A4: --approve-plan on a run still in inputs is usage 1 and never writes the plan', async () => {
-    const minted = await runSkill({ argv: ['BCED-5250'], env: envFor() })
+    const minted = await runSkill({ argv: ['BCIN-9122'], env: envFor() })
     expect(minted.exitCode).toBe(5)
     expect(minted.haltText).toContain('HALT_REASON: inputs-unconfirmed')
 
     const second = await runSkill({
-      argv: ['BCED-5250', '--resume', '--run-id', minted.runId, '--approve-plan'],
+      argv: ['BCIN-9122', '--resume', '--run-id', minted.runId, '--approve-plan'],
       env: envFor(),
     })
     expect(second.exitCode).toBe(1)
     expect(second.stderr).toMatch(/--approve-plan/)
+    expect(existsSync(automationPlanPath(minted.runDir))).toBe(false)
     expect(existsSync(join(minted.runDir, 'automation_plan.md'))).toBe(false)
     expect(readJson(join(minted.runDir, 'task.json')).stages.plan.status).toBe('pending')
   })

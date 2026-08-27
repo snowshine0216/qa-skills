@@ -1,23 +1,24 @@
-// I/O: add tracer paths, commit, push, open or reuse the web-dossier PR.
+// I/O: add declared paths, commit, push, open or reuse the contract PR.
 import { join } from 'node:path'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { WDIO_BRANCH } from '../plan/authoringTargets.mjs'
-import { addCommitPush } from './tracerAdd.mjs'
+import { addCommitPush } from './addCommitPush.mjs'
 import { openPullRequest } from './openPullRequest.mjs'
+import { prIdentity } from './prIdentity.mjs'
 import { resolveGhBin, resolveGitBin } from './prBinaries.mjs'
-import { PR_BASE, PR_TITLE } from './prConstants.mjs'
 
-export async function confirmPr({ worktreePath, runDir, env }) {
+export async function confirmPr({ worktreePath, runDir, env, contract }) {
   resolveGitBin(env)
   resolveGhBin(env)
-  addCommitPush(env, worktreePath)
-  const url = openPullRequest(env, worktreePath)
+  const identity = prIdentity(contract)
+  addCommitPush(env, worktreePath, identity, contract)
+  const url = openPullRequest(env, worktreePath, identity)
   const record = {
     url,
-    title: PR_TITLE,
-    base: PR_BASE,
-    branch: WDIO_BRANCH,
-    head: WDIO_BRANCH,
+    title: identity.title,
+    base: identity.base,
+    head: identity.head,
+    repository: identity.repository,
+    branch: identity.head,
     assignee: null,
   }
   const receiptPath = join(runDir, 'pr.json')

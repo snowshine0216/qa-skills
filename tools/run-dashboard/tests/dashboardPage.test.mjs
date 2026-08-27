@@ -278,6 +278,7 @@ describe('headlineCallout', () => {
     llm_tokens_source: 'mixed',
     llm_tokens_unmeasured_calls: 2,
     llm_cost_usd: null,
+    llm_cost_status: 'unavailable',
   })
 
   it('states each tally separately and never sums them', () => {
@@ -311,6 +312,22 @@ describe('headlineCallout', () => {
     const chips = [...node.querySelectorAll('.tag')].map((row) => row.textContent)
     expect(chips).toContain('wall clock 1h 30m')
     expect(chips).toContain('30 tokens · mixed · 2 calls unmeasured')
-    expect(node.textContent).not.toContain('$')
+    expect(chips).toContain('USD unavailable')
+    expect(node.textContent).not.toContain('$0.00')
+    expect(node.textContent).not.toMatch(/\$\d/)
+  })
+
+  it('renders labeled USD chips for exact, estimated, and partial totals', () => {
+    const chipsOf = (over) => [...win.headlineCallout({ ...HEADLINE, llm_cost_usd: 0.03, ...over })
+      .querySelectorAll('.tag')].map((row) => row.textContent)
+    expect(chipsOf({ llm_cost_status: 'exact' })).toContain('$0.03 · exact')
+    expect(chipsOf({ llm_cost_status: 'estimated' })).toContain('$0.03 · estimated')
+    expect(chipsOf({ llm_cost_status: 'partial' })).toContain('$0.03 · partial')
+  })
+
+  it('labels a zero-call none total so $0.00 is not read as a billed guess', () => {
+    const chips = [...win.headlineCallout({ ...HEADLINE, llm_cost_usd: 0, llm_cost_status: 'none' })
+      .querySelectorAll('.tag')].map((row) => row.textContent)
+    expect(chips).toContain('$0.00 · none')
   })
 })

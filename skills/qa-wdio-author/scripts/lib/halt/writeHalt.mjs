@@ -20,3 +20,7 @@ export async function writePlanHalt(runDir, markdown) {
 export async function writeCiJobHalt(runDir, markdown) {
   await writeFileAtomic(join(runDir, 'halt_ci_job.md'), markdown)
 }
+
+export async function writeAnalyzeHalt(runDir, markdown) {
+  await writeFileAtomic(join(runDir, 'halt_analyze.md'), markdown)
+}
