@@ -395,6 +395,133 @@ describe('rankOwnership', () => {
     )
   })
 
+  it('does not treat AutoDev "the reported bug" as an xuyin report domain for Mengyuan', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Mengyuan Guan'),
+      summary: 'General GUI issue',
+      latestComment: 'the reported bug',
+    })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('css_only')
+    expect(ranked.fallbackReason).toBe('css_only')
+    expect(ranked.disposition).toBe('human_review_required')
+    expect(ranked.proposalWhy.case).toBe('css_only')
+    expect(ranked.proposalWhy.case).not.toBe('css_domain_conflict')
+    expect(ranked.proposalWhy.domainQe).not.toBe('xuyin')
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Mengyuan (mapped to: miyan, xuezhang or yaolli), but no matching domain; fallback lizhu.',
+    )
+  })
+
+  it('proposes yaolli at 0.82 when Mengyuan CSS and Calendar filter or Filter related agree', () => {
+    const calendar = rank({
+      currentAssignee: assignee('Mengyuan Guan'),
+      summary: 'Calendar filter fails to apply',
+    })
+    expect(calendar.proposedQePOC).toEqual(both('yaolli'))
+    expect(calendar.proposalConfidence).toBeGreaterThanOrEqual(0.8)
+    expect(calendar.disposition).toBe('accepted')
+    expect(calendar.abstentionReason).toBeNull()
+    expect(calendar.fallbackReason).toBeNull()
+    expect(calendar.proposalWhy).toMatchObject({
+      case: 'both',
+      cssQe: 'yaolli',
+      domainQe: 'yaolli',
+    })
+    const related = rank({
+      currentAssignee: assignee('Mengyuan Guan'),
+      summary: 'Filter related',
+    })
+    expect(related.proposedQePOC).toEqual(both('yaolli'))
+    expect(related.proposalConfidence).toBeGreaterThanOrEqual(0.8)
+    expect(related.disposition).toBe('accepted')
+    expect(related.proposalWhy.cssQe).toBe('yaolli')
+    const filters = rank({
+      currentAssignee: assignee('Mengyuan Guan'),
+      summary: 'Calendar filters fail to apply',
+    })
+    expect(filters.proposedQePOC).toEqual(both('yaolli'))
+    expect(filters.disposition).toBe('accepted')
+  })
+
+  it('keeps Jing Sun unmapped lizhu even when chapter filter is in the haystack', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Jing Sun'),
+      summary: 'chapter filter does not apply',
+    })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('unmapped_css')
+    expect(ranked.fallbackReason).toBe('unmapped_css')
+    expect(ranked.disposition).toBe('human_review_required')
+    expect(ranked.proposalWhy.case).toBe('unmapped_css')
+    expect(ranked.proposalWhy.domainQe).toBeNull()
+    expect(ranked.proposalWhy.sentence)
+      .toBe('Current assignee is Jing Sun (unmapped CSS); fallback lizhu.')
+  })
+
+  it('does not inject nwang domain for Cheng Qi BCSA without auth words', () => {
+    const ranked = rank({
+      issueKey: 'BCSA-4944',
+      currentAssignee: assignee('Cheng Qi'),
+      project: 'BCSA',
+      summary: 'crash dump without a stack',
+    })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBeLessThan(0.6)
+    expect(ranked.proposedQePOC.displayName).not.toBe('nwang')
+    expect(ranked.abstentionReason).toBe('below_60_unmapped')
+    expect(ranked.fallbackReason).toBe('below_60_unmapped')
+    expect(ranked.disposition).toBe('human_review_required')
+    expect(ranked.proposalWhy.case).toBe('below_60_unmapped')
+    expect(ranked.proposalWhy.domainQe).not.toBe('nwang')
+    expect(ranked.proposalWhy.sentence).not.toMatch(/sec auth/)
+    expect(ranked.proposalWhy.sentence).toBe(
+      'No CSS map and no matching domain; fallback lizhu.',
+    )
+  })
+
+  it('still both-hits nwang for Menglu BCSA without auth words (shi_allocSmall2.cold)', () => {
+    const ranked = rank({
+      issueKey: 'BCSA-5619',
+      currentAssignee: assignee('Menglu'),
+      project: 'BCSA',
+      summary: 'shi_allocSmall2.cold',
+    })
+    expect(ranked.proposedQePOC).toEqual(both('nwang'))
+    expect(ranked.proposalConfidence).toBe(0.82)
+    expect(ranked.disposition).toBe('accepted')
+    expect(ranked.abstentionReason).toBeNull()
+    expect(ranked.fallbackReason).toBeNull()
+    expect(ranked.proposalWhy).toMatchObject({
+      case: 'both',
+      cssDisplayName: 'Menglu',
+      cssQe: 'nwang',
+      domainLabel: 'sec auth',
+      domainQe: 'nwang',
+    })
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Menglu (mapped to: nwang), so proposed to nwang. Domain falls into sec auth.',
+    )
+  })
+
+  it('keeps css_only and multi-name OR-sets as lizhu at 0.40 without picking mappedQes[0]', () => {
+    const ranked = rank({
+      currentAssignee: assignee('Mengyuan Guan'),
+      summary: 'Formatting related GUI issue',
+    })
+    expect(ranked.proposedQePOC).toEqual(lizhu())
+    expect(ranked.proposalConfidence).toBe(0.4)
+    expect(ranked.abstentionReason).toBe('css_only')
+    expect(ranked.disposition).toBe('human_review_required')
+    expect(ranked.proposedQePOC.displayName).not.toBe('miyan')
+    expect(ranked.proposalWhy.cssQe).toBe('miyan, xuezhang or yaolli')
+    expect(ranked.proposalWhy.sentence).toBe(
+      'Current assignee is Mengyuan (mapped to: miyan, xuezhang or yaolli), but no matching domain; fallback lizhu.',
+    )
+  })
+
   it('returns a frozen ranking without probability labels', () => {
     const ranked = rank({ summary: 'PDF Export pages' })
     expect(Object.isFrozen(ranked)).toBe(true)

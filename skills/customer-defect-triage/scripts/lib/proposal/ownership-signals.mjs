@@ -5,6 +5,9 @@ const hasToken = (haystack, token) =>
 
 const hasPhrase = (haystack, phrase) => haystack.includes(phrase)
 
+const matchesDomainKeyword = (haystack, keyword) =>
+  keyword.includes(' ') ? haystack.includes(keyword) : hasToken(haystack, keyword)
+
 const CSS_MAP = Object.freeze([
   {
     shortName: 'Xiaoning',
@@ -52,7 +55,7 @@ const UNMAPPED = Object.freeze({
 })
 
 export const DOMAIN_KEYWORDS = Object.freeze({
-  yaolli: Object.freeze(['rwd', 'responsive', 'selectorbackend', 'selector backend']),
+  yaolli: Object.freeze(['rwd', 'responsive', 'selectorbackend', 'selector backend', 'filter', 'filters']),
   sxiong: Object.freeze(['grids', 'grid', 'dashboard']),
   nwang: Object.freeze([
     'library-web-mobile', 'library web mobile', 'library server',
@@ -113,10 +116,12 @@ export const haystackOf = (input) => {
   return [input?.summary ?? '', comment, status].join(' ').toLowerCase()
 }
 
-export const domainOwnersOf = (haystack, project) => {
+export const domainOwnersOf = (haystack, project, mappedQes = []) => {
   const owners = Object.entries(DOMAIN_KEYWORDS)
-    .filter(([, keywords]) => keywords.some((keyword) => haystack.includes(keyword)))
+    .filter(([, keywords]) => keywords.some((keyword) => matchesDomainKeyword(haystack, keyword)))
     .map(([name]) => name)
-  if (project === 'BCSA' && !owners.includes('nwang')) return Object.freeze([...owners, 'nwang'])
+  if (project === 'BCSA' && !owners.includes('nwang') && mappedQes.includes('nwang')) {
+    return Object.freeze([...owners, 'nwang'])
+  }
   return Object.freeze(owners)
 }
