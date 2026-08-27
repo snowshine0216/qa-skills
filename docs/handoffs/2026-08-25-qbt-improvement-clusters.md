@@ -8,7 +8,7 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 
 - Plan: `docs/superpowers/plans/2026-08-24-qbt-improvement-clusters.md`
 - Just closed: **Stage 4 — Proven-absence registry, capture-failure evidence, and real knowledge-save visibility** (PR #790, squashed into `wayfinder/qbt-improvement-clusters` as `cf7ee8889da2029e41dd4a072874336c2451bf4b`)
-- Next: resolve final PR [#791](https://github.com/xuyin_mstr/qa-skills/pull/791)'s five base-drift conflicts, rerun the final gates, and leave the merge decision to the user
+- Next: push the resolved/final-reviewed integration branch and complete the user-authorized merge of final PR [#791](https://github.com/xuyin_mstr/qa-skills/pull/791)
 - Remaining after that: none in this workstream plan
 - Integration branch: `wayfinder/qbt-improvement-clusters` (worktree kept at `/Users/xuyin/Documents/Repository/qa-skills/.worktrees/qbt-improvement-clusters`)
 
@@ -18,7 +18,7 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - Stage 4 PR: [#790](https://github.com/xuyin_mstr/qa-skills/pull/790) — merged
 - Stage 4 squash commit: `cf7ee8889da2029e41dd4a072874336c2451bf4b`
 - Stage 4 branch: deleted
-- Final integration-to-base PR: [#791](https://github.com/xuyin_mstr/qa-skills/pull/791) — open against `main`, conflicting, not merged
+- Final integration-to-base PR: [#791](https://github.com/xuyin_mstr/qa-skills/pull/791) — open against `main`; conflicts resolved locally and merge authorized
 
 ## Environment & ports
 
@@ -32,15 +32,15 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - [x] All four stages are closed: [#769](https://github.com/xuyin_mstr/qa-skills/pull/769), [#776](https://github.com/xuyin_mstr/qa-skills/pull/776), [#788](https://github.com/xuyin_mstr/qa-skills/pull/788), and Stage 4 [#790](https://github.com/xuyin_mstr/qa-skills/pull/790), squashed into the integration branch as `cf7ee8889da2029e41dd4a072874336c2451bf4b`.
 - [x] Stage 4 delivered the run-scoped proven-absence registry; canonical no-spawn failures for later Pause-only work; mixed-unit projections that drop proven work while retaining its failing edge; append-only malformed-capture evidence; and Git-HEAD-aware force promotion plus knowledge-save visibility for the three closed classes.
 - [x] Final-review Stage 4 gates passed after correction: A1 129/129, A2 70/70 plus silent-failure inventory 4/4, A3 131/131, A4 82/82, lifecycle 41/41, QBT ratchet clean, and `git diff --check main` clean.
-- [x] Final-tree `npm test` passed with 1,979 passed + 1 skipped files and 22,955 passed + 12 skipped tests; isolation passed 12 suites, Bats 164 tests, and cleanup 13 checks.
+- [x] The post-`main` full suite completed with 2,100 passed + 1 skipped Vitest files and 23,818 passed + 12 skipped tests; its two inventory-regression failures and one skill-link Bats failure reproduce unchanged at exact `origin/main` (`c797b1aac`) and are classified pre-existing. Isolation passed 12 suites and cleanup passed 13 checks.
 - [x] The broad Standards/Spec review found and closed full-URL editor-route misclassification, caller-owned accumulator mutation, pure-transform mutation, selection/I/O boundary mixing, committed whitespace defects, and QPO tracker leakage. No remaining Stage 1–4 behavioral or out-of-scope product finding remained.
-- [x] Final integration PR [#791](https://github.com/xuyin_mstr/qa-skills/pull/791) is open against `main`; GitHub reports base-drift conflicts in `CHANGELOG.md`, `CONTEXT.md`, `TODOS.md`, `VERSION`, and `vitest.config.js`; merge remains a user decision.
+- [x] Merged exact `origin/main` (`c797b1aac`) into the integration branch as `b6d11c2f3`; resolved `CHANGELOG.md`, `TODOS.md`, `VERSION`, and `vitest.config.js` without discarding either side, while `CONTEXT.md` auto-merged cleanly.
+- [x] Final pre-landing review found and closed two P0s: absence registry publication now precedes terminal completion, and unreadable/malformed prior sync evidence fails closed before repository writes. The combined focused regression run passed 153/153 tests.
 - [x] User-confirmed E1 evidence remains under `.superpowers/sdd/2026-08-24-qbt-improvement-clusters/task-4-e1/`: `inspection.json` records 11/11 artifact assertions, `test.log` captures focused verification, and the deterministic two-run hash proves stable fixture output.
 
 ## Remaining (ordered)
 
-- [ ] Resolve `main` drift in `CHANGELOG.md`, `CONTEXT.md`, `TODOS.md`, `VERSION`, and `vitest.config.js`, then rerun the final gates.
-- [ ] User review/merge of final PR [#791](https://github.com/xuyin_mstr/qa-skills/pull/791); no stage implementation remains.
+- [ ] Push the final conflict-resolution and pre-landing commits, then complete the user-authorized merge of PR [#791](https://github.com/xuyin_mstr/qa-skills/pull/791); no stage implementation remains.
 
 ## Deviations
 
@@ -75,12 +75,12 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - Registry publication must precede terminal publication. A terminal result without its known-absence proof can make resume dispatch work that should synthesize.
 - Synthetic Pause-only results must preserve the dispatched scenario and current-generation declaration/digest contract; mixed projections are authoritative input and must not survive after a unit returns to unchanged classification.
 - The literal “no QPO files” final-review line is narrowed by the approved baseline-repair plan: no QPO tracker or feature implementation ships, but the clone-verification fixture/test repairs remain load-bearing for `npm test`.
-- `main` advanced through v0.17.1.26 during this staged workstream. PR #791 is therefore conflicting only in the five shared metadata/glossary/test-config paths listed above; do not resolve them by discarding either side's release notes, glossary entries, TODOs, version state, or exact Vitest exclusions.
+- `main` advanced through v0.17.1.26 during this staged workstream. The five shared metadata/glossary/test-config paths have now been reconciled while preserving both sides; the integration release advances to v0.17.1.27.
 - The full repository suite takes roughly 14–18 minutes and emits expected negative-path diagnostics such as malformed patches, missing git repositories, and OIDC wait messages.
 - Keep using this dedicated worktree; do not remove it during stage transitions.
 
 ## Next command to run
 
 ```bash
-git fetch origin
+git push origin wayfinder/qbt-improvement-clusters
 ```

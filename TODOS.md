@@ -119,8 +119,12 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Bound capture-evidence fan-in.** Limit matching artifact count, per-file and aggregate bytes, and read concurrency so a runaway executor cannot exhaust descriptors or memory while committing instrumentation evidence.
 - [ ] **Allocate capture artifact identities atomically.** Replace unlocked sequence read/increment/write with exclusive-create or collision-resistant names so concurrent finding captures cannot overwrite one another.
 - [ ] **Clear stale mixed-unit projection sidecars.** A same-generation rebuild without a proven-absence projection must atomically remove an older sidecar so commit cannot reapply a dropped check that was not dispatched.
-- [ ] **Preserve force-promotion history when the prior sync report is unreadable.** Do not reduce permissions, corruption, or parse failures to an empty prior promotion set that the next sync overwrites.
+- [x] **Preserve force-promotion history when the prior sync report is unreadable.** Permissions, transient I/O, and parse failures now fail closed before repository or report writes; only a missing report starts with empty history.
 - [ ] **Quarantine corrupt known-absence registries before reset.** The shipped missing/corrupt compatibility read returns an empty registry; preserve damaged bytes before a later proof atomically replaces the file so prior evidence remains diagnosable.
+- [ ] **Correlate proven Pause absence to the exact failing check.** A mixed scenario with a generic `UI_CONTROL_ABSENT` error must not prove Pause absent when another control was the one missing; carry a structured check or matrix-edge identity into the proof.
+- [ ] **Reconcile absence proofs against terminal lifecycle state.** If registry publication succeeds but terminal append fails, resume must not trust the orphan proof until its proving unit has a matching terminal event and canonical digest.
+- [ ] **Validate prior sync-report structure before reuse.** Reject malformed `force_promoted` entries, invalid closed classes or destinations, negative counts, and non-ID reason lists even when the report is valid JSON.
+- [ ] **Expose unreadable capture artifacts as instrumentation evidence.** Missing pairs remain non-fatal, but permission, parse, and partial-read failures should be distinguishable from “no capture evidence” without changing the scenario verdict.
 
 ## Followups — QA Summary PR discovery (v0.17.1.22)
 

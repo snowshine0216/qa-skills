@@ -1,3 +1,10 @@
+## [0.17.1.27] - 2026-08-27
+
+### Fixed
+
+- **QBT proven-absence publication is fail-closed.** Run-scoped absence evidence is durable before terminal completion is published, so a registry-write failure cannot expose a terminal scenario without the proof required by resume.
+- **Knowledge-save preserves prior force-promotion evidence.** Existing sync reports are read and validated before repository writes; transient read errors and malformed JSON now fail closed instead of being treated as an empty promotion history.
+
 ## [0.17.1.26] - 2026-08-27
 
 ### Added
