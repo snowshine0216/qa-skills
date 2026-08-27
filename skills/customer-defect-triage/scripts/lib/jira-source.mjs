@@ -7,7 +7,7 @@ import {
 } from '../../../../lib/jira/client.mjs'
 import { declareAsOf } from './jiraSource/asOf.mjs'
 import { hydrateKeys } from './jiraSource/hydrate.mjs'
-import { requireAllowedSourceScope } from './source-scope.mjs'
+import { hasLiveSourceScope, requireAllowedSourceScope } from './source-scope.mjs'
 
 export { JIRA_HYDRATE_CONCURRENCY } from './jiraSource/constants.mjs'
 
@@ -50,8 +50,11 @@ const revisedScopeClause = (config) => {
     throw new Error('Required Jira field "executiveEscalation" must be configured')
   }
   const release = quoteJql(jqlFieldName(config.requiredFields.release))
-  return `(${quoteJql(escalationJqlName)} = "Yes" OR ${release} = ` +
-    `${quoteJql(config.unscheduledRelease)} OR ${release} IS EMPTY)`
+  const unscheduled = quoteJql(config.unscheduledRelease)
+  const releaseMatch = hasLiveSourceScope(config.projects)
+    ? `${release} IN (${unscheduled}, ${quoteJql('Urgent Research')})`
+    : `${release} = ${unscheduled}`
+  return `(${quoteJql(escalationJqlName)} = "Yes" OR ${releaseMatch} OR ${release} IS EMPTY)`
 }
 
 export const buildOpenScopeJql = (config) => [

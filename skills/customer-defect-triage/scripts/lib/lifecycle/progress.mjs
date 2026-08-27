@@ -41,3 +41,36 @@ export const deriveMeaningfulProgress = ({ enteredAt, events = [], observations 
     .reduce(laterValue, enteredAt)
   return Object.freeze({ lastMeaningfulProgressAt })
 }
+
+const CHANGELOG_KIND = Object.freeze({
+  status: 'status_transition',
+  resolution: 'resolution_transition',
+  assignee: 'assignee_change',
+  updated: 'jira_updated',
+})
+
+export const changelogProgressEvents = (changelog = []) =>
+  (Array.isArray(changelog) ? changelog : []).flatMap((history) =>
+    (history.items ?? []).map((item) => {
+      const field = item.field ?? item.fieldId
+      return { at: history.created, field, kind: CHANGELOG_KIND[field] ?? 'changelog' }
+    }))
+
+export const commentProgressObservations = (comments = [], classifyAuthorKind) =>
+  (Array.isArray(comments) ? comments : []).map((comment) => {
+    const authorKind = classifyAuthorKind?.(comment.author) ?? comment.authorKind
+    const human = authorKind === 'human' || authorKind === 'qe'
+    return {
+      at: comment.created ?? comment.updated,
+      authorKind,
+      kind: human ? 'progress_comment' : 'cosmetic',
+    }
+  })
+
+export const deriveHydratedMeaningfulProgress = ({
+  createdAt, comments, changelog, classifyAuthorKind,
+}) => deriveMeaningfulProgress({
+  enteredAt: createdAt,
+  events: changelogProgressEvents(changelog),
+  observations: commentProgressObservations(comments, classifyAuthorKind),
+}).lastMeaningfulProgressAt

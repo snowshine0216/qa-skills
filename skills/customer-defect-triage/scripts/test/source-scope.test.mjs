@@ -10,10 +10,12 @@ import {
 } from '../lib/source-scope.mjs'
 
 const FIVE = [...EXACT_SOURCE_PROJECTS]
-const LIVE_SIX = [...LIVE_SOURCE_PROJECTS]
+const LIVE_SEVEN = [...LIVE_SOURCE_PROJECTS]
+const LIVE_SIX = [...FIVE, 'BCSA']
 
 describe('source scope', () => {
-  it('accepts the exact five-project sealed list', () => {
+  it('keeps the sealed five-project list unchanged', () => {
+    expect(EXACT_SOURCE_PROJECTS).toEqual(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN'])
     expect(hasExactSourceScope(FIVE)).toBe(true)
     expect(hasLiveSourceScope(FIVE)).toBe(false)
     expect(hasAllowedSourceScope(FIVE)).toBe(true)
@@ -21,21 +23,27 @@ describe('source scope', () => {
     expect(requireAllowedSourceScope(FIVE)).toBe(EXACT_SOURCE_PROJECTS)
   })
 
-  it('accepts the exact live six-project list', () => {
-    expect(hasLiveSourceScope(LIVE_SIX)).toBe(true)
-    expect(hasExactSourceScope(LIVE_SIX)).toBe(false)
-    expect(hasAllowedSourceScope(LIVE_SIX)).toBe(true)
-    expect(requireAllowedSourceScope(LIVE_SIX)).toBe(LIVE_SOURCE_PROJECTS)
+  it('accepts the exact live seven-project list including QAC', () => {
+    expect(LIVE_SOURCE_PROJECTS).toEqual(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA', 'QAC'])
+    expect(hasLiveSourceScope(LIVE_SEVEN)).toBe(true)
+    expect(hasExactSourceScope(LIVE_SEVEN)).toBe(false)
+    expect(hasAllowedSourceScope(LIVE_SEVEN)).toBe(true)
+    expect(requireAllowedSourceScope(LIVE_SEVEN)).toBe(LIVE_SOURCE_PROJECTS)
+    expect(LIVE_SEVEN).toContain('QAC')
+    expect(LIVE_SEVEN).toHaveLength(7)
   })
 
-  it('rejects an unknown sixth project BCXX', () => {
+  it('rejects the former live-six list and an unknown extra project', () => {
     const unknown = [...FIVE, 'BCXX']
+    expect(hasLiveSourceScope(LIVE_SIX)).toBe(false)
+    expect(hasAllowedSourceScope(LIVE_SIX)).toBe(false)
+    expect(() => requireAllowedSourceScope(LIVE_SIX)).toThrow('Source scope must be exactly')
     expect(hasExactSourceScope(unknown)).toBe(false)
     expect(hasLiveSourceScope(unknown)).toBe(false)
     expect(hasAllowedSourceScope(unknown)).toBe(false)
     expect(() => requireAllowedSourceScope(unknown)).toThrow('Source scope must be exactly')
     expect(() => requireAllowedSourceScope(unknown)).toThrow('BCFR,BCED,BCDA,BCVE,BCIN')
-    expect(() => requireAllowedSourceScope(unknown)).toThrow('BCFR,BCED,BCDA,BCVE,BCIN,BCSA')
+    expect(() => requireAllowedSourceScope(unknown)).toThrow('BCFR,BCED,BCDA,BCVE,BCIN,BCSA,QAC')
   })
 
   it('rejects a partial project list', () => {
@@ -47,17 +55,17 @@ describe('source scope', () => {
 
   it('rejects BCEN in place of a sealed or live member', () => {
     const swappedFive = ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCEN']
-    const swappedSix = [...FIVE, 'BCEN']
+    const swappedSeven = [...FIVE, 'BCSA', 'BCEN']
     expect(hasExactSourceScope(swappedFive)).toBe(false)
-    expect(hasLiveSourceScope(swappedSix)).toBe(false)
+    expect(hasLiveSourceScope(swappedSeven)).toBe(false)
     expect(hasAllowedSourceScope(swappedFive)).toBe(false)
-    expect(hasAllowedSourceScope(swappedSix)).toBe(false)
+    expect(hasAllowedSourceScope(swappedSeven)).toBe(false)
     expect(() => requireAllowedSourceScope(swappedFive)).toThrow('Source scope must be exactly')
-    expect(() => requireAllowedSourceScope(swappedSix)).toThrow('Source scope must be exactly')
+    expect(() => requireAllowedSourceScope(swappedSeven)).toThrow('Source scope must be exactly')
   })
 
   it('keeps requireExactSourceScope five-only', () => {
-    expect(() => requireExactSourceScope(LIVE_SIX))
+    expect(() => requireExactSourceScope(LIVE_SEVEN))
       .toThrow('Source scope must be exactly BCFR,BCED,BCDA,BCVE,BCIN')
     expect(() => requireExactSourceScope(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCEN']))
       .toThrow('Source scope must be exactly BCFR,BCED,BCDA,BCVE,BCIN')

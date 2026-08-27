@@ -12,7 +12,7 @@ import { LIVE_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
 const deployDir = join(dirname(fileURLToPath(import.meta.url)), '../../../deploy')
 const source = readFileSync(join(deployDir, 'refresh-hour.mjs'), 'utf8')
 
-describe('refresh-hour live six ingest', () => {
+describe('refresh-hour live seven ingest', () => {
   it('ingests LIVE_SOURCE_PROJECTS instead of the sealed five', () => {
     expect(source).toContain('LIVE_SOURCE_PROJECTS')
     expect(source).toContain('projects: [...LIVE_SOURCE_PROJECTS]')
@@ -62,12 +62,13 @@ describe('refresh-hour live six ingest', () => {
     )
   })
 
-  it('stamps sourceProjects as the live six without mutating the input', () => {
+  it('stamps sourceProjects as the live seven without mutating the input', () => {
     const input = { runId: 'run-1', rows: [] }
     const stamped = attachLiveSourceProjects(input)
     expect(stamped.sourceProjects).toEqual([...LIVE_SOURCE_PROJECTS])
     expect(stamped.sourceProjects).toContain('BCSA')
-    expect(stamped.sourceProjects).toHaveLength(6)
+    expect(stamped.sourceProjects).toContain('QAC')
+    expect(stamped.sourceProjects).toHaveLength(7)
     expect(stamped).not.toBe(input)
     expect(stamped.sourceProjects).not.toBe(LIVE_SOURCE_PROJECTS)
     expect(input.sourceProjects).toBeUndefined()

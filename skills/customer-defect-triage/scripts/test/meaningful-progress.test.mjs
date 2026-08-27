@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { reduceLifecycle } from '../lib/lifecycle/generation.mjs'
-import { deriveMeaningfulProgress } from '../lib/lifecycle/progress.mjs'
+import {
+  deriveHydratedMeaningfulProgress,
+  deriveMeaningfulProgress,
+} from '../lib/lifecycle/progress.mjs'
 
 const ISSUE_KEY = 'BCDA-10700'
 const ENTERED_AT = Date.parse('2026-08-01T00:00:00.000Z')
@@ -87,5 +90,30 @@ describe('deriveMeaningfulProgress', () => {
     })
     expect(viaLifecycle.lastMeaningfulProgressAt).toBe(ENTERED_AT)
     expect(viaLifecycle.noProgress14Days).toBe(false)
+  })
+
+  it('uses a QE progress comment and ignores cosmetic Jira updated', () => {
+    const createdAt = '2026-07-01T00:00:00.000Z'
+    const progressAt = '2026-07-30T16:00:00.000Z'
+    const updatedAt = '2026-08-13T16:00:00.000Z'
+    const classifyAuthorKind = (author) => author?.accountType === 'atlassian' ? 'qe' : 'automation'
+    expect(deriveHydratedMeaningfulProgress({
+      createdAt,
+      comments: [{
+        created: progressAt,
+        author: { accountId: 'qe-1', accountType: 'atlassian' },
+      }],
+      changelog: [{ created: updatedAt, items: [{ field: 'updated' }] }],
+      classifyAuthorKind,
+    })).toBe(progressAt)
+    expect(deriveHydratedMeaningfulProgress({
+      createdAt,
+      comments: [{
+        created: updatedAt,
+        author: { accountId: 'bot', accountType: 'app' },
+      }],
+      changelog: [{ created: updatedAt, items: [{ field: 'updated' }] }],
+      classifyAuthorKind,
+    })).toBe(createdAt)
   })
 })

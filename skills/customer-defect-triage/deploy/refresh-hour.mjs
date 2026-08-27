@@ -145,7 +145,9 @@ const hourRow = (ingested, bundle, now) => {
     comments,
     createdAt: fields.created ?? null,
     updatedAt: fields.updated ?? null,
-    lastMeaningfulProgressAt: ingested.sourceRevision ?? fields.updated ?? null,
+    lastMeaningfulProgressAt: ingested.lastMeaningfulProgressAt ?? ingested.sourceRevision ?? fields.updated ?? null,
+    labels: fields.labels ?? [],
+    unscheduledOverlayExcluded: ingested.membership?.unscheduledOverlayExcluded === true,
     now,
     command: null,
     receipts: [],
@@ -155,12 +157,14 @@ const hourRow = (ingested, bundle, now) => {
     noProgress14Days: ingested.noProgress14Days === true,
     stale14d: ingested.stale14d === true,
     issueFingerprint: ingested.fingerprint,
-    needsAttention: needsAttention({
-      escalated: ingested.membership?.escalated === true,
-      processedBy: ingested.processedBy ?? [],
-      comments,
-      latestComment,
-    }),
+    needsAttention: ingested.membership?.unscheduledOverlayExcluded === true
+      ? false
+      : needsAttention({
+        escalated: ingested.membership?.escalated === true,
+        processedBy: ingested.processedBy ?? [],
+        comments,
+        latestComment,
+      }),
   }
 }
 

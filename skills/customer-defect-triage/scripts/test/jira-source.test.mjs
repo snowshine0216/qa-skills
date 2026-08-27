@@ -132,11 +132,34 @@ describe('source JQL', () => {
     ['open', (config) => buildOpenScopeJql(config)],
     ['changed', (config) => buildChangedScopeJql(config, '2026-08-03T00:00:59.000Z')],
     ['stale', (config) => buildStaleScopeJql(config, { days: 14 })],
-  ])('includes BCSA once in the live-six %s scope', (_label, buildJql) => {
+  ])('includes BCSA and QAC once in the live-seven %s scope', (_label, buildJql) => {
     const live = { ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }
     const jql = buildJql(live)
-    expect(jql).toContain('project IN (BCFR, BCED, BCDA, BCVE, BCIN, BCSA)')
+    expect(jql).toContain('project IN (BCFR, BCED, BCDA, BCVE, BCIN, BCSA, QAC)')
     expect(jql.split('BCSA')).toHaveLength(2)
+    expect(jql.split('QAC')).toHaveLength(2)
+  })
+
+  it('includes Urgent Research in live-seven open JQL and leaves sealed five JQL unchanged', () => {
+    const live = buildOpenScopeJql({ ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] })
+    const five = buildOpenScopeJql(SOURCE)
+    expect(live).toContain(
+      '"Release[Version Picker (single version)]" IN ("Unscheduled", "Urgent Research")',
+    )
+    expect(live).toContain('QAC')
+    expect(five).toBe(
+      'issuetype = "Defect" AND statusCategory != Done ' +
+      'AND "affected customers[paragraph]" IS NOT EMPTY ' +
+      'AND project IN (BCFR, BCED, BCDA, BCVE, BCIN) ' +
+      'AND ("Executive Escalation[Select List (single choice)]" = "Yes" ' +
+      'OR "Release[Version Picker (single version)]" = "Unscheduled" ' +
+      'OR "Release[Version Picker (single version)]" IS EMPTY) ' +
+      'ORDER BY updated ASC, key ASC',
+    )
+    expect(five).not.toContain('QAC')
+    expect(five).not.toContain('Urgent Research')
+    expect(buildChangedScopeJql({ ...SOURCE, projects: [...LIVE_SOURCE_PROJECTS] }, '2026-08-03T00:00:59.000Z'))
+      .not.toContain('Urgent Research')
   })
 })
 
