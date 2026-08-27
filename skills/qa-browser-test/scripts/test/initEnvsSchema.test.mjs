@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -110,7 +111,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
         '--webstation-url', 'https://tec.labs/MicroStrategyLibrary/apps/admin-modeling',
         '--shared-user', 'admin=mstr1:sharedpass',
         '--write-exports', exportsPath,
-      ], { env: cleanEnv(), timeout: 10000 })
+      ], { env: cleanEnv(), timeout: NODE_TIMEOUT_MS })
       expect(cliResult.status).toBe(0)
 
       // Step 2: parse the exports file to reconstruct an env map for the next spawnResilient

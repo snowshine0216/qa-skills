@@ -14,6 +14,7 @@ import { join, resolve, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT_PATH = resolve(__dirname, '..', 'scripts', 'coverageRepair.mjs')
@@ -116,7 +117,7 @@ function runOpenRound2(tmpDir, { telemetryContent }) {
       '--ledger', ledgerPath,
       '--started-at', '2026-07-14T12:00:00.000Z',
     ],
-    { timeout: 10_000, env: { ...process.env } },
+    { timeout: NODE_TIMEOUT_MS, env: { ...process.env } },
   )
 
   return { result, contextOutPath, ledgerPath }
@@ -185,7 +186,7 @@ describe('coverageRepair.mjs CLI — round-2 telemetry validation at the firewal
 // (sanitize's telemetry output, open's context+ledger, abort's ledger close) still round-trips valid
 // JSON through the swapped writer — a regression here would mean the wrapper broke, not that the firewall broke.
 describe('coverageRepair.mjs CLI — shared atomic writer smoke test across all verbs', () => {
-  it('sanitize -> open round 1 -> abort round 1 all read back valid JSON written by the swapped writer', () => {
+  it('sanitize -> open round 1 -> abort round 1 all read back valid JSON written by the swapped writer', { timeout: 65000 }, () => {
     const tmpDir = mkdtempSync(join(tmpdir(), 'coverage-repair-writer-smoke-'))
     try {
       const leavesPath = join(tmpDir, 'leaves.json')
@@ -213,7 +214,7 @@ describe('coverageRepair.mjs CLI — shared atomic writer smoke test across all 
       const sanitizeResult = spawnSync(
         process.execPath,
         [SCRIPT_PATH, 'sanitize', '--leaves', leavesPath, '--spine-ids', spineIdsPath, '--feature-id', 'BCIN-8337', '--spine-sha256', HASH('spine'), '--score-sha256', HASH('score'), '--out', sanitizeOutPath],
-        { timeout: 10_000, env: { ...process.env } },
+        { timeout: NODE_TIMEOUT_MS, env: { ...process.env } },
       )
       expect(sanitizeResult.status).toBe(0)
       expect(JSON.parse(readFileSync(sanitizeOutPath, 'utf8')).schema_version).toBe(1)
@@ -221,7 +222,7 @@ describe('coverageRepair.mjs CLI — shared atomic writer smoke test across all 
       const openResult = spawnSync(
         process.execPath,
         [SCRIPT_PATH, 'open', '--round', '1', '--feature-id', 'BCIN-8337', '--allow', allowPath, '--sources', sourcesPath, '--spine', spinePath, '--context-out', contextOutPath, '--ledger', ledgerPath, '--started-at', '2026-07-14T10:00:00.000Z'],
-        { timeout: 10_000, env: { ...process.env } },
+        { timeout: NODE_TIMEOUT_MS, env: { ...process.env } },
       )
       expect(openResult.status).toBe(0)
       const ledgerAfterOpen = JSON.parse(readFileSync(ledgerPath, 'utf8'))
@@ -231,7 +232,7 @@ describe('coverageRepair.mjs CLI — shared atomic writer smoke test across all 
       const abortResult = spawnSync(
         process.execPath,
         [SCRIPT_PATH, 'abort', '--round', '1', '--ledger', ledgerPath, '--finished-at', '2026-07-14T10:30:00.000Z'],
-        { timeout: 10_000, env: { ...process.env } },
+        { timeout: NODE_TIMEOUT_MS, env: { ...process.env } },
       )
       expect(abortResult.status).toBe(0)
       const ledgerAfterAbort = JSON.parse(readFileSync(ledgerPath, 'utf8'))

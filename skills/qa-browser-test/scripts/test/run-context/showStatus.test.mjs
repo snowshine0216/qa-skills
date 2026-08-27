@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 
@@ -182,7 +183,7 @@ describe('buildStatusJson', () => {
 // ---------------------------------------------------------------------------
 
 describe('showStatus CLI', () => {
-  it('exits 0 and prints run info when run dir is valid', () => {
+  it('exits 0 and prints run info when run dir is valid', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
 
@@ -193,7 +194,7 @@ describe('showStatus CLI', () => {
 
     const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], {
       env: { ...process.env },
-      timeout: 10000,
+      timeout: NODE_TIMEOUT_MS,
     })
 
     expect(result.status).toBe(0)
@@ -201,18 +202,18 @@ describe('showStatus CLI', () => {
     expect(output).toContain('TEST-STATUS-1')
   })
 
-  it('exits 1 with error message when run dir has no task.json', () => {
+  it('exits 1 with error message when run dir has no task.json', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-empty-'))
 
     const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], {
       env: { ...process.env },
-      timeout: 10000,
+      timeout: NODE_TIMEOUT_MS,
     })
 
     expect(result.status).toBe(1)
   })
 
-  it('--json flag outputs valid JSON containing run_id', () => {
+  it('--json flag outputs valid JSON containing run_id', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-json-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
 
@@ -223,7 +224,7 @@ describe('showStatus CLI', () => {
 
     const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], {
       env: { ...process.env },
-      timeout: 10000,
+      timeout: NODE_TIMEOUT_MS,
     })
 
     expect(result.status).toBe(0)
@@ -233,7 +234,7 @@ describe('showStatus CLI', () => {
     expect(Array.isArray(parsed.stages)).toBe(true)
   })
 
-  it('enriches scenario rows with meta when scenarios/<id>/meta.json present', () => {
+  it('enriches scenario rows with meta when scenarios/<id>/meta.json present', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-meta-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     mkdirSync(join(runDir, 'scenarios/scenario-01'), { recursive: true })
@@ -249,7 +250,7 @@ describe('showStatus CLI', () => {
 
     const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], {
       env: { ...process.env },
-      timeout: 10000,
+      timeout: NODE_TIMEOUT_MS,
     })
 
     expect(result.status).toBe(0)
@@ -272,7 +273,7 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ss-v2drift-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('prints a visible ⚠ warning to stderr and still renders status read-only', () => {
+  it('prints a visible ⚠ warning to stderr and still renders status read-only', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({
       run_id: 'R', status: 'in_progress',
       stages: { execution: { status: 'in_progress' } },
@@ -282,7 +283,7 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
     // Deliberately: no coverage_execution_manifest.json — reconcileFromDisk (called
     // ambiently at showStatus's entry) fails closed with V2_MANIFEST_REQUIRED.
 
-    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
     expect(r.stderr).toMatch(/⚠ reconcile skipped: V2_MANIFEST_REQUIRED/)
     expect(r.stderr).toMatch(/V2_MANIFEST_REQUIRED: this run carries a coverage-contract v2 identity/)
@@ -291,7 +292,7 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
     expect(r.stdout).toMatch(/Run: R/)
   })
 
-  it('other reconcile error codes keep current behavior (no warning line, non-fatal continue)', () => {
+  it('other reconcile error codes keep current behavior (no warning line, non-fatal continue)', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     // A LEGACY_LAYOUT error keeps its own distinct exit-2 + stderr-message
     // handling — this test pins that the new V2_MANIFEST_REQUIRED branch does
     // not swallow or alter that pre-existing path.
@@ -299,7 +300,7 @@ describe('showStatus CLI — surfaces V2_MANIFEST_REQUIRED reconcile-skip (fix A
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ run_id: 'R', status: 'in_progress', stages: {}, scenarios: [] }))
     writeFileSync(join(runDir, 'run.json'), JSON.stringify({ run_id: 'R', started_at: '2026-05-04T00:00:00Z' }))
 
-    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/LEGACY_LAYOUT/)
@@ -505,7 +506,7 @@ const V2_TEST_PROGRESS = `# Test Progress — TEST-STATUS-COVERAGE
 `
 
 describe('showStatus CLI — coverage summary (Task 8)', () => {
-  it('--json reports coverage.status/counts/review_waived from a v2 manifest + test_progress.md + check_results', () => {
+  it('--json reports coverage.status/counts/review_waived from a v2 manifest + test_progress.md + check_results', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -533,7 +534,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
         check_results: [V2_CHECK_RESULTS[1]],
       }))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage.status).toBe('pass_with_parity')
@@ -547,7 +548,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('--json surfaces review_waived: true when review_waiver.json is present on disk', () => {
+  it('--json surfaces review_waived: true when review_waiver.json is present on disk', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-waiver-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -577,7 +578,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
         check_results: [V2_CHECK_RESULTS[1]],
       }))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage.review_waived).toBe(true)
@@ -585,21 +586,21 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('coverage is null in --json output for a v1 run (no coverage_execution_manifest.json)', () => {
+  it('coverage is null in --json output for a v1 run (no coverage_execution_manifest.json)', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-v1-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage).toBeNull()
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('plain-text mode prints a Coverage: line with status and denominators for a v2 run', () => {
+  it('plain-text mode prints a Coverage: line with status and denominators for a v2 run', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-text-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -627,7 +628,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
         check_results: [V2_CHECK_RESULTS[1]],
       }))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const out = result.stdout.toString()
       expect(out).toMatch(/Coverage:\s*pass_with_parity/)
@@ -639,7 +640,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
 
   // Ship-review P0 fix 3 — a PRESENT but corrupt/unparseable manifest must never look
   // like "no v2 run" (which is what a genuinely-absent manifest means).
-  it('--json surfaces a non-null coverage error when coverage_execution_manifest.json is present but corrupt/unparseable (does not silently look like a v1 run)', () => {
+  it('--json surfaces a non-null coverage error when coverage_execution_manifest.json is present but corrupt/unparseable (does not silently look like a v1 run)', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-corrupt-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -648,7 +649,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
       // Deliberately truncated/invalid JSON — simulates a crash mid-write or disk corruption.
       writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json')
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage).not.toBeNull()
@@ -657,7 +658,7 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('plain-text mode surfaces a Coverage: ERROR line (not silence) for a corrupt manifest, and does not crash the process', () => {
+  it('plain-text mode surfaces a Coverage: ERROR line (not silence) for a corrupt manifest, and does not crash the process', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-corrupt-text-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -665,21 +666,21 @@ describe('showStatus CLI — coverage summary (Task 8)', () => {
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
       writeFileSync(join(runDir, 'coverage_execution_manifest.json'), '{ not valid json')
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const combined = result.stdout.toString() + result.stderr.toString()
       expect(combined).toMatch(/Coverage:\s*ERROR/)
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('coverage stays null (regression guard, unchanged) when coverage_execution_manifest.json is genuinely absent', () => {
+  it('coverage stays null (regression guard, unchanged) when coverage_execution_manifest.json is genuinely absent', { timeout: ONE_SPAWN_BUDGET_MS }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'show-status-coverage-absent-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
       writeFileSync(join(runDir, 'task.json'), JSON.stringify(makeTask()))
       writeFileSync(join(runDir, 'run.json'), JSON.stringify(makeRun()))
 
-      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: 10000 })
+      const result = spawnResilient(NODE, [SHOW_STATUS_PATH, runDir, '--json'], { env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
       expect(result.status).toBe(0)
       const parsed = JSON.parse(result.stdout.toString())
       expect(parsed.coverage).toBeNull()

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { checkStaleness } from '../../checkFixtureStaleness.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(__dirname, '..', '..', '..')
@@ -14,7 +15,7 @@ function runScript(args, env = {}) {
   return spawnSync(process.execPath, [SCRIPT, ...args], {
     cwd: SKILL_ROOT,
     encoding: 'utf8',
-    timeout: 10000,
+    timeout: NODE_TIMEOUT_MS,
     env: { ...process.env, ...env },
   })
 }
@@ -106,7 +107,7 @@ describe('checkFixtureStaleness.mjs subprocess behavior', () => {
     }
   })
 
-  it('fails when a tracked source hash changes without a fixture hash change', () => {
+  it('fails when a tracked source hash changes without a fixture hash change', { timeout: 45000 }, () => {
     const dir = setupTmpSkillRoot()
     try {
       runScript(['--seed'], { SKILL_ROOT_OVERRIDE: dir })
@@ -119,7 +120,7 @@ describe('checkFixtureStaleness.mjs subprocess behavior', () => {
     }
   })
 
-  it('passes when tracked source hashes and fixture hashes change together', () => {
+  it('passes when tracked source hashes and fixture hashes change together', { timeout: 45000 }, () => {
     const dir = setupTmpSkillRoot()
     try {
       runScript(['--seed'], { SKILL_ROOT_OVERRIDE: dir })

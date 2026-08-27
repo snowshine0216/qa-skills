@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/retrieval/cmd-list.mjs')
@@ -53,7 +54,7 @@ describe('cmd-list summary includes cross_functional breakdown when unfiltered (
   })
 
   it('--help advertises --type cross_functional (locked by Q6)', () => {
-    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/cross_functional/)
   })

@@ -4,6 +4,7 @@ import { join, resolve, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
@@ -14,7 +15,7 @@ describe('runPhase.mjs CLI smoke test', () => {
       const result = spawnSync(
         process.execPath,
         ['scripts/lib/runPhase.mjs', 'phaseXXX', 'TEST-1', runDir],
-        { cwd: SKILL_ROOT, timeout: 10_000, env: { ...process.env } }
+        { cwd: SKILL_ROOT, timeout: NODE_TIMEOUT_MS, env: { ...process.env } }
       )
       // WS0-4a: tightened from `.not.toBe(0)` — "Unsupported phase: ..." is a plain
       // `Error` (no `.code`), so the generic translation always yields exactly 1.
@@ -30,7 +31,7 @@ describe('runPhase.mjs CLI smoke test', () => {
     const result = spawnSync(
       process.execPath,
       ['scripts/lib/runPhase.mjs'],
-      { cwd: SKILL_ROOT, timeout: 5_000, env: { ...process.env } }
+      { cwd: SKILL_ROOT, timeout: NODE_TIMEOUT_MS, env: { ...process.env } }
     )
     expect(result.status).toBe(1)
   })

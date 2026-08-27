@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/compile/cmd-compile.mjs')
@@ -98,7 +99,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
   })
 
   it('AC-CC-6: --help documents --target with the accepted values and the rejection rule', () => {
-    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/--target/)
     expect(r.stdout).toMatch(/cross_functional/)

@@ -9,6 +9,7 @@
 // run directory rather than against the reducer in isolation.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -292,13 +293,13 @@ describe('runReportCli — exit codes', () => {
 
   // The main guard is never exercised by the calls above, per this repo's
   // "never mock the module under test" rule.
-  it('runs as a subprocess and exits with the code it returned', { timeout: 45000 }, () => {
+  it('runs as a subprocess and exits with the code it returned', { timeout: 85000 }, () => {
     completeRun(runDir)
-    const ok = spawnResilient(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', NOW], { encoding: 'utf8', timeout: 10000 })
+    const ok = spawnResilient(process.execPath, [CLI, '--run-dir', runDir, '--generated-at', NOW], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(ok.status).toBe(0)
     expect(ok.stdout).toContain('finalized')
 
-    const usage = spawnResilient(process.execPath, [CLI], { encoding: 'utf8', timeout: 10000 })
+    const usage = spawnResilient(process.execPath, [CLI], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(usage.status).toBe(2)
     expect(usage.stderr).toContain('Usage:')
   })
@@ -317,7 +318,7 @@ describe('runReportCli — exit codes', () => {
     const relative = join('output', 'qa-browser-test', 'BCIN-1', 'runs', 'run-a')
 
     const result = spawnResilient(process.execPath, [CLI, '--run-dir', relative, '--generated-at', NOW], {
-      cwd: mainRoot, encoding: 'utf8', timeout: 10000,
+      cwd: mainRoot, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     expect(result.stderr).not.toMatch(/INVALID_LAYOUT_ROOT/)

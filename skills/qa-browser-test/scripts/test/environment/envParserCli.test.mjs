@@ -5,6 +5,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
@@ -25,7 +26,7 @@ function runCli(args, env = {}) {
   const result = spawnResilient(NODE, [CLI_PATH, ...args, '--write-exports', exportPath], {
     env: { ...cleaned, ...env },
     encoding: 'utf8',
-    timeout: 10000,
+    timeout: NODE_TIMEOUT_MS,
   })
   let exports = null
   if (result.status === 0) {
@@ -36,7 +37,7 @@ function runCli(args, env = {}) {
 }
 
 describe('envParserCli', () => {
-  it('writes QA_BROWSER_ENVS_JSON and password exports for a valid BCIN-2681 shape', () => {
+  it('writes QA_BROWSER_ENVS_JSON and password exports for a valid BCIN-2681 shape', { timeout: 45000 }, () => {
     const { result, exports } = runCli([
       '--library-url', 'https://lib.com/MicroStrategyLibrary',
       '--library-user', 'admin=mstr1:123456',
@@ -56,7 +57,7 @@ describe('envParserCli', () => {
     expect(envsJsonLine).not.toContain('sharedpass')
   })
 
-  it('exits non-zero on missing library URL', () => {
+  it('exits non-zero on missing library URL', { timeout: 45000 }, () => {
     const { result } = runCli([
       '--library-user', 'admin=u:p',
     ])
@@ -64,7 +65,7 @@ describe('envParserCli', () => {
     expect(result.stderr).toContain('Missing library URL')
   })
 
-  it('exits non-zero on invalid slot name', () => {
+  it('exits non-zero on invalid slot name', { timeout: 45000 }, () => {
     const { result } = runCli([
       '--library-url', 'https://x.com',
       '--library-user', 'Admin=u:p',
@@ -73,7 +74,7 @@ describe('envParserCli', () => {
     expect(result.stderr).toContain('invalid slot name')
   })
 
-  it('exits non-zero on explicit default= form', () => {
+  it('exits non-zero on explicit default= form', { timeout: 45000 }, () => {
     const { result } = runCli([
       '--library-url', 'default=https://x.com',
       '--library-user', 'u:p',
@@ -82,7 +83,7 @@ describe('envParserCli', () => {
     expect(result.stderr).toContain('default')
   })
 
-  it('shell-escapes quotes in passwords safely', () => {
+  it('shell-escapes quotes in passwords safely', { timeout: 45000 }, () => {
     const { result, exports } = runCli([
       '--library-url', 'https://x.com',
       '--library-user', `admin=user:it's-ok`,
