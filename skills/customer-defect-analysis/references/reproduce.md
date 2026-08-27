@@ -50,7 +50,7 @@ Opening a dossier/report **without data** is not a repro of a run-time failure. 
 
 ## Lab limits are not the product bug
 
-Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are environment limits. Record them as **env-only** unless the same failure hits a healthy in-house project with headroom. Do not file those as product regressions.
+Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are environment limits. Record `scopeDomain: environment-config` when evidence ties the failure to those limits. A healthy in-house reproduction rules against a customer-only environment, but product-code versus unsupported capability stays unresolved until authoritative contract evidence is found; it never proves regression history by itself.
 
 ## In-house URLs
 

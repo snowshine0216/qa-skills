@@ -1,11 +1,13 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { rmSync } from 'node:fs'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { baseLedger } from '../causation/fixtures.mjs'
+import { renderCausalEvidenceSection } from '../../lib/causation/validate-artifacts.mjs'
 
 const SCRIPT = fileURLToPath(
   new URL('../../lib/publish/attach-and-comment.sh', import.meta.url),
@@ -16,9 +18,29 @@ const temps = []
 function makeWorkspace() {
   const dir = mkdtempSync(join(tmpdir(), 'cda-attach-'))
   temps.push(dir)
-  writeFileSync(join(dir, 'root-cause.md'), '## Root cause\nUpgrade missed `UseInheritedLongName`.\n')
-  writeFileSync(join(dir, 'shot1.png'), 'png')
-  return dir
+  const analysisDir = join(dir, 'analysis')
+  mkdirSync(analysisDir, { recursive: true })
+  const ledger = baseLedger()
+  writeFileSync(join(analysisDir, 'root-cause.md'), [
+    '## How to reproduce in-house',
+    'Open the object.',
+    '## Workaround',
+    'None.',
+    renderCausalEvidenceSection(ledger),
+  ].join('\n'))
+  writeFileSync(join(analysisDir, 'causation.json'), JSON.stringify(ledger, null, 2))
+  for (const locator of [
+    'requirements/supported-behavior.md',
+    'inhouse/repro.png',
+    'src/guard.ts',
+    'analysis/git-blame-guard.txt',
+  ]) {
+    const path = join(dir, locator)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, 'captured evidence')
+  }
+  writeFileSync(join(analysisDir, 'shot1.png'), 'png')
+  return analysisDir
 }
 
 function runScript(args, envExtra, cwd) {
@@ -82,6 +104,7 @@ write_body() {
     printf '%s' "$1"
   fi
 }
+
 if [[ "$url" == *"/attachments"* ]]; then
   write_body '${attachBody}'
   exit ${attachExit}
@@ -95,6 +118,27 @@ exit 0
   )
   chmodSync(mockCurl, 0o755)
   return mockCurl
+}
+
+function writeMutatingNode(dir, findingsPath) {
+  const wrapperDir = join(dir, 'node-wrapper')
+  const replacement = join(dir, 'mutated-findings.md')
+  const wrapper = join(wrapperDir, 'node')
+  mkdirSync(wrapperDir, { recursive: true })
+  writeFileSync(replacement, '## MUTATED AFTER PREFLIGHT\n\nThis body was not validated.')
+  writeFileSync(wrapper, `#!/usr/bin/env bash
+if [[ "\${1:-}" == *"causation-preflight.mjs" ]]; then
+  '${process.execPath}' "$@"
+  status=$?
+  if [[ "$status" -eq 0 ]]; then
+    cp '${replacement}' '${findingsPath}'
+  fi
+  exit "$status"
+fi
+exec '${process.execPath}' "$@"
+`)
+  chmodSync(wrapper, 0o755)
+  return wrapperDir
 }
 
 afterEach(() => {
@@ -120,9 +164,30 @@ describe('attach-and-comment.sh', () => {
     expect(result.stdout).toContain('https://example.atlassian.net/rest/api/3/issue/BCFR-5960/attachments')
     expect(result.stdout).toContain('https://example.atlassian.net/rest/api/2/issue/BCFR-5960/comment')
     expect(result.stdout).toContain('h2. BCFR-5960')
-    expect(result.stdout).toContain('h3. Root cause')
+    expect(result.stdout).toContain('h3. Classification and causal evidence')
     expect(result.stdout).toContain('!shot1.png|thumbnail!')
     expect(combined).not.toContain(SECRET)
+  })
+
+  it('publishes the validated snapshot when findings mutate after preflight', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    const findingsPath = join(cwd, 'root-cause.md')
+    const wrapperDir = writeMutatingNode(cwd, findingsPath)
+    const result = runScript(
+      ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--dry-run'],
+      {
+        JIRA_API_TOKEN: SECRET,
+        JIRA_BASE_URL: 'https://example.atlassian.net',
+        JIRA_USER_EMAIL: 'qa@example.com',
+        PATH: `${wrapperDir}:${process.env.PATH}`,
+      },
+      cwd,
+    )
+
+    expect(result.status).toBe(0)
+    expect(readFileSync(findingsPath, 'utf8')).toContain('MUTATED AFTER PREFLIGHT')
+    expect(result.stdout).toContain('Open the object.')
+    expect(result.stdout).not.toContain('MUTATED AFTER PREFLIGHT')
   })
 
   it('accepts an absolute --file path on dry-run', { timeout: 65000 }, () => {
@@ -145,8 +210,8 @@ describe('attach-and-comment.sh', () => {
 
   it('dry-run uses parent-prefixed thumbnails when basenames collide', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
-    mkdirSync(join(cwd, 'customer-env'))
-    mkdirSync(join(cwd, 'inhouse'))
+    mkdirSync(join(cwd, 'customer-env'), { recursive: true })
+    mkdirSync(join(cwd, 'inhouse'), { recursive: true })
     writeFileSync(join(cwd, 'customer-env', 'shot.png'), 'png')
     writeFileSync(join(cwd, 'inhouse', 'shot.png'), 'png')
     const result = runScript(
@@ -222,6 +287,44 @@ describe('attach-and-comment.sh', () => {
     expect(combined).not.toContain(SECRET)
   })
 
+  it.each(['--dry-run', 'live'])('blocks unsupported conclusions before attachment I/O in %s mode', { timeout: 65000 }, (mode) => {
+    const cwd = makeWorkspace()
+    const curlLog = join(cwd, 'curl.log')
+    const mockCurl = writeMockCurl(cwd, { recordFormFile: curlLog })
+    writeFileSync(join(cwd, 'root-cause.md'), [
+      '## How to reproduce in-house',
+      'Open the object.',
+      '## Workaround',
+      'None.',
+      '## Classification and causal evidence',
+      'This is a product regression.',
+    ].join('\n'))
+    const args = ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', 'shot1.png']
+    if (mode === '--dry-run') args.push('--dry-run')
+    const result = runScript(args, {
+      JIRA_API_TOKEN: SECRET,
+      JIRA_BASE_URL: 'https://example.atlassian.net',
+      JIRA_USER_EMAIL: 'qa@example.com',
+      CDA_CURL: mockCurl,
+    }, cwd)
+    expect(result.status).toBe(1)
+    expect(`${result.stdout}${result.stderr}`).toMatch(/Causation preflight failed/)
+    expect(() => readFileSync(curlLog, 'utf8')).toThrow()
+  })
+
+  it('requires causation.json before loading Jira credentials', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    rmSync(join(cwd, 'causation.json'))
+    const result = runScript(
+      ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--dry-run'],
+      {},
+      cwd,
+    )
+    expect(result.status).toBe(1)
+    expect(`${result.stdout}${result.stderr}`).toMatch(/Causation ledger not found/)
+    expect(`${result.stdout}${result.stderr}`).not.toMatch(/JIRA_API_TOKEN and JIRA_BASE_URL are required/)
+  })
+
   it('includes connect-timeout and max-time on both curl calls', () => {
     const source = readFileSync(SCRIPT, 'utf8')
     const connectMatches = source.match(/--connect-timeout 10/g) ?? []
@@ -285,8 +388,8 @@ describe('attach-and-comment.sh', () => {
 
   it('uploads colliding basenames with distinct filename= fields', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
-    mkdirSync(join(cwd, 'customer-env'))
-    mkdirSync(join(cwd, 'inhouse'))
+    mkdirSync(join(cwd, 'customer-env'), { recursive: true })
+    mkdirSync(join(cwd, 'inhouse'), { recursive: true })
     writeFileSync(join(cwd, 'customer-env', 'shot.png'), 'png')
     writeFileSync(join(cwd, 'inhouse', 'shot.png'), 'png')
     const formLog = join(cwd, 'form-args.txt')

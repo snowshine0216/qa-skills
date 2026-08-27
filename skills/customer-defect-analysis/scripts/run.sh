@@ -17,10 +17,12 @@ Usage:
   bash skills/customer-defect-analysis/scripts/run.sh --help
   bash skills/customer-defect-analysis/scripts/run.sh init <ISSUE_KEY>
   bash skills/customer-defect-analysis/scripts/run.sh publish \
-    --issue <ISSUE_KEY> --findings <path> --file <path> [--file <path> ...]
+    --issue <ISSUE_KEY> --findings <path> [--causation <path>] \
+    --file <path> [--file <path> ...]
 
 init creates analysis/network. Confirm repro in analysis/repro.md.
-Draft analysis/jira-comment.md, then wait for explicit approve before publish.
+Draft analysis/jira-comment.md from analysis/causation.json, then wait for explicit
+approve before publish. Publish requires the causal ledger and preflights both artifacts.
 USAGE
 }
 

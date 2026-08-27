@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
-  REPRODUCED_HEADINGS,
+  BASE_REPRODUCED_HEADINGS,
+  INTRODUCING_PR_HEADING,
   didNotReproDraftMeetsContract,
   markdownH2s,
   reproducedDraftMeetsContract,
@@ -15,6 +16,7 @@ const INSPECT_MD = fileURLToPath(new URL('../../../references/inspect.md', impor
 const CLASSIFY_MD = fileURLToPath(new URL('../../../references/classify.md', import.meta.url))
 const PUBLISH_MD = fileURLToPath(new URL('../../../references/publish.md', import.meta.url))
 const REPRODUCE_MD = fileURLToPath(new URL('../../../references/reproduce.md', import.meta.url))
+const EVALS_JSON = fileURLToPath(new URL('../../../evals/evals.json', import.meta.url))
 
 function read(path) {
   return readFileSync(path, 'utf8')
@@ -35,23 +37,24 @@ describe('markdownH2s', () => {
 })
 
 describe('reproduced draft contract', () => {
-  it('requires the three headings as the first three ## titles', () => {
-    expect(REPRODUCED_HEADINGS).toEqual([
+  it('always requires classification separately from reproduction and workaround', () => {
+    expect(BASE_REPRODUCED_HEADINGS).toEqual([
       'How to reproduce in-house',
       'Workaround',
-      'Which PR introduced it, and why',
+      'Classification and causal evidence',
     ])
-    const markdown = fixture('reproduced-regression.md')
-    expect(reproducedDraftMeetsContract(markdown)).toBe(true)
-    expect(reproducedDraftMeetsContract(markdown, { defectClass: 'upgrade-regression' })).toBe(true)
-    expect(reproducedDraftMeetsContract(markdown, { defectClass: 'product regression' })).toBe(true)
+    expect(reproducedDraftMeetsContract(fixture('reproduced-env-only.md'), {
+      changeStatus: 'no-regression-evidence',
+    })).toBe(true)
   })
 
-  it('still requires the PR heading when the hunt found nothing', () => {
+  it('rejects the introducing PR heading when regression is not proven', () => {
     const markdown = fixture('reproduced-no-pr.md')
-    expect(reproducedDraftMeetsContract(markdown)).toBe(true)
-    expect(reproducedDraftMeetsContract(markdown, { defectClass: 'product regression' })).toBe(true)
-    expect(markdown).toMatch(/no introducing PR found/i)
+    expect(reproducedDraftMeetsContract(markdown, {
+      changeStatus: 'suspected-regression',
+      hasValidatedIntroducingPr: false,
+    })).toBe(true)
+    expect(markdownH2s(markdown)).not.toContain(INTRODUCING_PR_HEADING)
   })
 
   it('rejects a reproduced draft that leads with RCA instead of in-house steps', () => {
@@ -62,49 +65,45 @@ describe('reproduced draft contract', () => {
       'Open the report.',
       '## Workaround',
       'None.',
-      '## Which PR introduced it, and why',
-      'Unknown.',
+      '## Classification and causal evidence',
+      'Unproven.',
     ].join('\n')
     expect(reproducedDraftMeetsContract(markdown)).toBe(false)
   })
 
-  it('accepts env-only with the first two headings and rejects the default check', () => {
-    const markdown = fixture('reproduced-env-only.md')
-    expect(reproducedDraftMeetsContract(markdown, { defectClass: 'env-only' })).toBe(true)
-    expect(reproducedDraftMeetsContract(markdown)).toBe(false)
-    expect(reproducedDraftMeetsContract(markdown, { defectClass: 'upgrade-regression' })).toBe(false)
-    expect(reproducedDraftMeetsContract(markdown, { defectClass: 'product regression' })).toBe(false)
+  it('keeps introducing-change detail in classification and rejects a separate PR heading', () => {
+    const markdown = fixture('reproduced-regression.md')
+    expect(reproducedDraftMeetsContract(markdown)).toBe(true)
+    expect(reproducedDraftMeetsContract([
+      markdown,
+      '## Which PR introduced it, and why',
+      'Should not appear outside the generated section.',
+    ].join('\n'))).toBe(false)
   })
 
-  it('rejects a regression draft that omits the PR heading', () => {
+  it('rejects the PR heading for no-regression-evidence', () => {
     const markdown = [
       '## How to reproduce in-house',
       'Open the report.',
       '## Workaround',
       'None.',
-    ].join('\n')
-    expect(reproducedDraftMeetsContract(markdown)).toBe(false)
-    expect(reproducedDraftMeetsContract(markdown, { defectClass: 'product regression' })).toBe(false)
-  })
-
-  it('rejects env-only when the PR heading is still present', () => {
-    const markdown = [
-      '## How to reproduce in-house',
-      'Open the report.',
-      '## Workaround',
-      'None.',
+      '## Classification and causal evidence',
+      'Environment config; no regression evidence.',
       '## Which PR introduced it, and why',
-      'Should not appear for env-only.',
+      'Should not appear.',
     ].join('\n')
-    expect(reproducedDraftMeetsContract(markdown, { defectClass: 'env-only' })).toBe(false)
+    expect(reproducedDraftMeetsContract(markdown, {
+      changeStatus: 'no-regression-evidence',
+    })).toBe(false)
   })
 })
 
 describe('did-not-repro draft contract', () => {
-  it('accepts a tried-in-house section and omits the PR heading', () => {
+  it('accepts a tried-in-house section plus classification and omits the PR heading', () => {
     const markdown = fixture('did-not-repro.md')
     expect(didNotReproDraftMeetsContract(markdown)).toBe(true)
-    expect(markdownH2s(markdown)).not.toContain('Which PR introduced it, and why')
+    expect(markdownH2s(markdown)).toContain('Classification and causal evidence')
+    expect(markdownH2s(markdown)).not.toContain(INTRODUCING_PR_HEADING)
   })
 
   it('rejects a did-not-repro draft that still includes the PR heading', () => {
@@ -119,8 +118,8 @@ describe('did-not-repro draft contract', () => {
 })
 
 describe('skill references name the contract', () => {
-  it('jira-comment.md lists the three reproduced headings in order', () => {
-    expect(markdownH2s(read(JIRA_COMMENT_MD)).slice(0, 3)).toEqual(REPRODUCED_HEADINGS)
+  it('jira-comment.md lists the base reproduced headings in order', () => {
+    expect(markdownH2s(read(JIRA_COMMENT_MD)).slice(0, 3)).toEqual(BASE_REPRODUCED_HEADINGS)
   })
 
   it('SKILL.md stage 3 points at jira-comment.md and names did-not-repro', () => {
@@ -139,20 +138,49 @@ describe('skill references name the contract', () => {
     expect(inspect).toContain('^ISSUE-KEY[;:]')
   })
 
-  it('classify.md and jira-comment.md require heading 3 when the hunt finds nothing', () => {
+  it('classify.md and jira-comment.md separate axes and require the generated section', () => {
     const classify = read(CLASSIFY_MD)
     const jiraComment = read(JIRA_COMMENT_MD)
-    expect(classify).toMatch(/upgrade-regression/)
-    expect(classify).toMatch(/product regression/)
-    expect(classify).toMatch(/Which PR introduced it/)
-    expect(classify).toMatch(/No introducing PR found/i)
-    expect(jiraComment).toMatch(/No introducing PR found/i)
-    expect(classify).not.toMatch(/when a historical PR explains the gate/)
-    expect(jiraComment).not.toMatch(/when a historical PR explains the gate/)
+    expect(classify).toMatch(/scopeDomain/)
+    expect(classify).toMatch(/changeStatus/)
+    expect(classify).toMatch(/proven-regression/)
+    expect(classify).toMatch(/contradictory[\s\S]{0,120}unresolved/i)
+    expect(classify).toMatch(/causalStatus: established/)
+    expect(classify).toContain('renderCausalEvidenceSection')
+    expect(jiraComment).toMatch(/Classification and causal evidence/)
+    expect(jiraComment).toContain('renderCausalEvidenceSection')
+    expect(jiraComment).toMatch(/no separate introducing-PR heading/i)
   })
 
   it('publish.md and reproduce.md point at the comment skeleton', () => {
     expect(read(PUBLISH_MD)).toContain('jira-comment.md')
     expect(read(REPRODUCE_MD)).toMatch(/paste-ready|jira-comment/)
+  })
+
+  it('documents the human semantic-proof review at the publish boundary', () => {
+    const publish = read(PUBLISH_MD)
+    const skill = read(SKILL_MD)
+    expect(publish).toMatch(/existence and readability[\s\S]{0,120}not semantic proof/i)
+    expect(publish).toMatch(/inspect the generated evidence mapping and source artifacts/i)
+    expect(skill).toMatch(/inspect the generated evidence mapping and source artifacts/i)
+  })
+
+  it('documents scope proof fields, bounded reads, and the immutable publish snapshot', () => {
+    const classify = read(CLASSIFY_MD)
+    const inspect = read(INSPECT_MD)
+    const publish = read(PUBLISH_MD)
+    expect(classify).toMatch(/customerOnly[\s\S]{0,120}environmentEvidence[\s\S]{0,120}locator/i)
+    expect(inspect).toContain('migrationEvidence')
+    expect(inspect).toContain('unsupportedCapabilityEvidence')
+    expect(publish).toMatch(/5 MiB/)
+    expect(publish).toMatch(/validated snapshot/i)
+  })
+
+  it('evals cover false-regression and true-regression customer cases', () => {
+    const evals = JSON.parse(read(EVALS_JSON)).evals
+    const prompts = evals.map((item) => item.prompt).join('\n').toLowerCase()
+    expect(prompts).toContain('no equivalent prior-good')
+    expect(prompts).toContain('equivalent known-good')
+    expect(prompts).toContain('repair pr')
   })
 })

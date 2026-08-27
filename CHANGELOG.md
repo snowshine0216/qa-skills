@@ -2,7 +2,11 @@
 
 ### Changed
 
-- **Customer Defect Analysis Jira comments.** Reproduced regression drafts use a fixed heading order: How to reproduce in-house, Workaround, then Which PR introduced it, and why (including hunt-empty). Env-only and did-not-repro omit the PR heading.
+- **Customer Defect Analysis causal conclusions.** Scope and regression history are independent axes; Jira comments use a deterministic evidence projection instead of requiring an introducing-PR narrative.
+
+### Fixed
+
+- **Customer Defect Analysis evidence gate.** Publish rejects unsupported domain, regression, root-cause, and introducing-change claims; requires same-run readable proof artifacts and explicit human semantic review; and posts the exact preflight-validated bytes.
 
 ## [0.17.1.24] - 2026-08-25
 

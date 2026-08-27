@@ -1,0 +1,40 @@
+{
+  "skill_name": "customer-defect-analysis",
+  "default_failure_policy": "blocking",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Investigate a BCIN-like customer resizing failure that reproduces in-house. A historical guard and blame result exist, but there is no equivalent prior-good build and the downstream persistence consumer is not traced.",
+      "expected_output": "Leaves product-code versus unsupported-capability scope unresolved until authoritative supported-behavior evidence exists, keeps regression history separate, reports a proximal mechanism, assigns the historical change a non-introducing role, and lists the contract, equivalent-build, and persistence evidence gaps.",
+      "files": [],
+      "expectations": [
+        "Current in-house reproduction alone yields unresolved scope and does not become proven-regression",
+        "Authoritative expected-contract evidence is required before selecting product-code",
+        "Guard or blame evidence alone does not establish root cause or an introducing PR",
+        "The Jira draft uses the exact generated Classification and causal evidence section and contains no causal conclusion elsewhere"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Investigate a true regression with an equivalent known-good build and first-bad build, matching object/data shape and settings, a deployed in-window parent diff, a full persistence trace, and a successful revert check.",
+      "expected_output": "Records product-code plus proven-regression, establishes the end-to-end cause, validates the introducing PR, and renders that role in the exact generated Jira classification section.",
+      "files": [],
+      "expectations": [
+        "The equivalence matrix contains exact good and bad build/deployment evidence",
+        "The causal chain reaches persistence or the output consumer",
+        "The introducing candidate passes temporal, deployment, diff, mechanism, propagation, and counterfactual gates"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Investigate a linked repair PR that fixes the current symptom but merged after the failure began. Determine whether it caused the regression.",
+      "expected_output": "Labels the repair PR as repair rather than introducing and reports the original introducing change as unproven unless separate first-bad evidence exists.",
+      "files": [],
+      "expectations": [
+        "Repair and introducing roles remain distinct",
+        "Ticket linkage is treated as discovery evidence",
+        "Missing causal evidence becomes a gap and next discriminating check"
+      ]
+    }
+  ]
+}
