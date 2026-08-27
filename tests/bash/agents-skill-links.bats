@@ -16,6 +16,7 @@ EXPECTED_SKILLS=(
   qa-plan-gap-miner
   qa-plan-orchestrator
   qa-summary
+  qa-wdio-author
   strategy-knowledge
   strategy-object-inventory
   tavily-search
