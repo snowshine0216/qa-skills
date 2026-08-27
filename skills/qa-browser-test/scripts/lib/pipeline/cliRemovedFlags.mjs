@@ -6,14 +6,15 @@
 // their own branch: a caller still passing `--env-url` would otherwise have its env
 // config dropped on the floor and run against the wrong environment.
 
-// flag -> the operator-facing explanation. `--findings-count` differs from the other
-// three in consuming its value first; that is unobservable through process.exit, but it
-// is preserved verbatim rather than tidied away.
+// flag -> { family, takesValue }. `--findings-count` and `--object-result-path` consume
+// their values first; that is unobservable through process.exit, but it is preserved
+// rather than tidied away. Multi-env flags do not consume a value.
 const REMOVED = {
-  '--env-url': 'multi-env',
-  '--user': 'multi-env',
-  '--credentials': 'multi-env',
-  '--findings-count': 'per-unit',
+  '--env-url': { family: 'multi-env', takesValue: false },
+  '--user': { family: 'multi-env', takesValue: false },
+  '--credentials': { family: 'multi-env', takesValue: false },
+  '--findings-count': { family: 'per-unit', takesValue: true },
+  '--object-result-path': { family: 'per-unit', takesValue: true },
 }
 
 /** Pure: does this flag name a removed option? */
@@ -23,7 +24,7 @@ export function isRemovedFlag(flag) {
 
 /** Pure: whether the removed flag consumes its value before the process exits. */
 export function removedFlagTakesValue(flag) {
-  return REMOVED[flag] === 'per-unit'
+  return REMOVED[flag]?.takesValue === true
 }
 
 /**
@@ -31,7 +32,9 @@ export function removedFlagTakesValue(flag) {
  * runStageWriteObjectMeta.test.mjs asserts at the process boundary.
  */
 export function exitOnRemovedFlag(flag) {
-  if (REMOVED[flag] === 'per-unit') {
+  if (flag === '--object-result-path') {
+    console.error(`runStage.mjs: --object-result-path was removed in the per-unit rework. Object result path is deterministic (objects/<name>/result.json).`)
+  } else if (REMOVED[flag]?.family === 'per-unit') {
     console.error(`runStage.mjs: --findings-count was removed in the per-unit rework. Findings are computed automatically by write-object-meta.`)
   } else {
     console.error(`runStage.mjs: ${flag} was removed in the multi-env refactor. Callers must pass env config via QA_BROWSER_ENVS_JSON (set by run.sh via envParserCli.mjs).`)
