@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- PROTOTYPE — throwaway. Question: What does the quarter-span End-of-day view look like with split AI-proposal and QE-processing grids?
+     Three structurally different variants, ?variant=A|B|C. Not production. -->
+<meta charset="utf-8">
+<title>Prototype — Quarter End-of-day split grids</title>
+<style>
+  :root { --ink:#f4efe2; --muted:#c9c3b3; --paper:#12140f; --panel:#1b1e17; --rule:#3b4033; --amber:#f3c14a; --cyan:#8ed9d5; --ok:#b5d67f; --signal:#ffb09f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.4 "IBM Plex Sans", "Segoe UI", sans-serif; padding: 20px 20px 96px; }
+  h1,h2 { font-weight: 600; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 15px; margin: 18px 0 8px; }
+  .filters { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0 16px; }
+  label { color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 4px; }
+  select { background: var(--panel); color: var(--ink); border: 1px solid var(--rule); padding: 6px 8px; }
+  .cards { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+  .metric { background: var(--panel); border: 1px solid var(--rule); padding: 10px; }
+  .metric h3 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); }
+  th, td { border-bottom: 1px solid var(--rule); padding: 8px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: 12px; font-weight: 500; }
+  .ok { color: var(--ok); } .bad { color: var(--signal); } .pending { color: var(--amber); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .timeline { border-left: 2px solid var(--rule); margin-left: 8px; padding-left: 16px; }
+  .event { margin: 0 0 14px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border: 1px solid var(--rule); color: var(--cyan); margin-right: 6px; }
+  #bar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #000; color: #fff; border-radius: 999px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.4); z-index: 9; }
+  #bar button { background: transparent; color: #fff; border: 0; font-size: 18px; cursor: pointer; }
+  .hidden { display: none; }
+</style>
+<h1>End-of-day summary <span id="variant-name"></span></h1>
+<p style="color:var(--muted)">Prototype only. Default span Q3 2026-07-01 → now. Day filter collapses to one Shanghai day. Short review = assignment note if present, else latest comment excerpt.</p>
+<div class="filters">
+  <label>Quarter
+    <select><option selected>2026 Q3 (Jul 1 → now)</option><option>2026 Q2</option></select>
+  </label>
+  <label>Day (optional)
+    <select><option value="">All days in span</option><option>2026-08-19</option><option>2026-08-26</option></select>
+  </label>
+</div>
+<div class="cards">
+  <article class="metric"><h3>Tickets assigned</h3><p>6 tickets · 8 actions</p></article>
+  <article class="metric"><h3>Meaningful progress</h3><p>11</p></article>
+  <article class="metric"><h3>Entered / left triage</h3><p>4 / 2</p></article>
+  <article class="metric"><h3>AI proposals correct</h3><p>2 / 3</p></article>
+</div>
+
+<section id="A">
+  <h2>A — stacked grids (approved: QE processing on top, grouped by processor name)</h2>
+  <h2>QE processing</h2>
+  <table>
+    <thead><tr><th>Processor</th><th>Issue</th><th>Summary</th><th>Short review</th><th>First</th><th>Last</th></tr></thead>
+    <tbody>
+      <tr><td>miyan</td><td>BCDA-11386</td><td>Dashboard Formatting</td><td>Dashboard Formatting related. Assign to Min.</td><td>2026-08-26 11:04</td><td>2026-08-26 11:04</td></tr>
+      <tr><td>nwang</td><td>BCSA-5391</td><td>Library login loop</td><td>Latest comment: Ning — reproduced on Library web.</td><td>2026-08-18 12:27</td><td>2026-08-18 12:27</td></tr>
+      <tr><td>xuezhang</td><td>BCDA-11389</td><td>Form Transaction</td><td>Transaction related, Assign to Xuejie.</td><td>2026-08-26 10:12</td><td>2026-08-26 10:12</td></tr>
+      <tr><td>xuezhang</td><td>BCDA-11390</td><td>Transaction save</td><td>Transaction related, Assign to Xuejie.</td><td>2026-08-26 10:40</td><td>2026-08-26 10:40</td></tr>
+    </tbody>
+  </table>
+  <h2>AI proposal</h2>
+  <table>
+    <thead><tr><th>Issue</th><th>Proposed</th><th>Conf.</th><th>Why</th><th>Disposition</th><th>vs processedBy</th><th>vs Assign-to</th></tr></thead>
+    <tbody>
+      <tr><td>BCDA-11389</td><td>xuezhang</td><td>82%</td><td>both · transaction</td><td>accepted</td><td class="ok">correct</td><td class="ok">same</td></tr>
+      <tr><td>BCDA-11170</td><td>yaolli</td><td>82%</td><td>both · filter</td><td>accepted</td><td class="pending">pending</td><td class="ok">same</td></tr>
+      <tr><td>BCFR-6150</td><td>lizhu</td><td>40%</td><td>css_only</td><td>abstain</td><td>—</td><td>—</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="B" class="hidden">
+  <h2>B — side by side</h2>
+  <div class="cols">
+    <div>
+      <h2>AI proposal</h2>
+      <table>
+        <thead><tr><th>Issue</th><th>Proposed</th><th>vs processedBy</th></tr></thead>
+        <tbody>
+          <tr><td>BCDA-11389 · xuezhang 82%</td><td>both · transaction</td><td class="ok">correct</td></tr>
+          <tr><td>BCDA-11170 · yaolli 82%</td><td>both · filter</td><td class="pending">pending</td></tr>
+          <tr><td>BCFR-6150 · lizhu 40%</td><td>css_only abstain</td><td>—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h2>QE processing</h2>
+      <table>
+        <thead><tr><th>Issue</th><th>Processor</th><th>Review</th></tr></thead>
+        <tbody>
+          <tr><td>BCDA-11389 Form Transaction</td><td>xuezhang</td><td>Assign to Xuejie. 10:12</td></tr>
+          <tr><td>BCDA-11386 Dashboard Formatting</td><td>miyan</td><td>Assign to Min. 11:04</td></tr>
+          <tr><td>BCSA-5391 login loop</td><td>nwang</td><td>reproduced on Library web. 12:27</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="C" class="hidden">
+  <h2>C — one activity timeline (no split tables)</h2>
+  <div class="timeline">
+    <div class="event"><span class="tag">assign</span> BCDA-11389 · xuezhang · Transaction related, Assign to Xuejie. · 2026-08-26 10:12</div>
+    <div class="event"><span class="tag">ai</span> BCDA-11389 · proposed xuezhang 82% both · later <span class="ok">correct</span></div>
+    <div class="event"><span class="tag">assign</span> BCDA-11386 · miyan · Assign to Min. · 2026-08-26 11:04</div>
+    <div class="event"><span class="tag">progress</span> BCSA-5391 · nwang comment · 2026-08-18 12:27</div>
+    <div class="event"><span class="tag">ai</span> BCFR-6150 · lizhu 40% css_only abstain</div>
+  </div>
+</section>
+
+<div id="bar">
+  <button type="button" id="prev" aria-label="Previous variant">←</button>
+  <span id="label">A — Stacked grids</span>
+  <button type="button" id="next" aria-label="Next variant">→</button>
+</div>
+<script>
+  const names = { A: 'A — Stacked grids', B: 'B — Side by side', C: 'C — Timeline' }
+  const keys = ['A', 'B', 'C']
+  const show = (key) => {
+    keys.forEach((k) => document.getElementById(k).classList.toggle('hidden', k !== key))
+    document.getElementById('label').textContent = names[key]
+    document.getElementById('variant-name').textContent = names[key]
+    const url = new URL(location.href)
+    url.searchParams.set('variant', key)
+    history.replaceState(null, '', url)
+  }
+  const current = () => (new URL(location.href).searchParams.get('variant') || 'A').toUpperCase()
+  const cycle = (dir) => {
+    const i = keys.indexOf(current())
+    show(keys[(i + dir + keys.length) % keys.length])
+  }
+  document.getElementById('prev').onclick = () => cycle(-1)
+  document.getElementById('next').onclick = () => cycle(1)
+  document.addEventListener('keydown', (e) => {
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return
+    if (e.key === 'ArrowLeft') cycle(-1)
+    if (e.key === 'ArrowRight') cycle(1)
+  })
+  show(keys.includes(current()) ? current() : 'A')
+</script>

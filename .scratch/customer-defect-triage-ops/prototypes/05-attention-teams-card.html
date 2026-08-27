@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- PROTOTYPE — throwaway. Question: What Adaptive Card is dashboard-parity for an Attention entry?
+     Open this file. Not production. Not served on :4319. -->
+<meta charset="utf-8">
+<title>Prototype — Attention Teams card</title>
+<style>
+  :root { --ink:#242424; --muted:#605e5c; --line:#edebe9; --paper:#f3f2f1; --card:#fff; --mention:#6264a7; }
+  body { font: 14px/1.45 "Segoe UI", sans-serif; background: var(--paper); color: var(--ink); margin: 0; padding: 24px; }
+  h1 { font-size: 18px; }
+  .note { color: var(--muted); max-width: 720px; }
+  .grid { display: grid; gap: 20px; max-width: 720px; }
+  article { background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .kicker { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .title { font-size: 16px; font-weight: 600; margin: 4px 0 12px; }
+  .title a { color: #5b5fc7; }
+  dl { display: grid; grid-template-columns: 140px 1fr; gap: 6px 12px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .mentions { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  at { color: var(--mention); font-weight: 600; }
+  pre { background: #1b1a19; color: #f3f2f1; padding: 12px; overflow: auto; font-size: 11px; }
+</style>
+<h1>Prototype — Attention entry Adaptive Card</h1>
+<p class="note">Field parity with the live row, minus Assign. Mentions by corp email. First entry only. Open this file in a browser.</p>
+<div class="grid">
+  <article>
+    <div class="kicker">Needs AI or human schedule · entered</div>
+    <div class="title"><a href="https://strategyagile.atlassian.net/browse/BCFR-6150">BCFR-6150</a> — Library Applications crash on open</div>
+    <dl>
+      <dt>Company / customers</dt><dd>Contoso · (affected customers excerpt)</dd>
+      <dt>Priority / status</dt><dd>High · In Progress · Latest status: waiting CSS</dd>
+      <dt>Current assignee</dt><dd>Xiaoning Cui</dd>
+      <dt>Latest comment</dt><dd>Jira Integration — automated watch added · 2h ago</dd>
+      <dt>Last update</dt><dd>2026-08-27 10:12 Asia/Shanghai</dd>
+      <dt>AI proposal</dt><dd>No proposal · lizhu · 40% · css_only<br>Xiaoning maps to bizhu or yaolli; no domain hit.</dd>
+    </dl>
+    <p class="mentions">Mentions: <at>yaolli@microstrategy.com</at> (CSS-lead). No ≥80% proposed QE.</p>
+  </article>
+  <article>
+    <div class="kicker">Needs AI or human schedule · entered</div>
+    <div class="title"><a href="https://strategyagile.atlassian.net/browse/BCED-6593">BCED-6593</a> — Dashboard grid export hang</div>
+    <dl>
+      <dt>Company / customers</dt><dd>Fabrikam</dd>
+      <dt>Priority / status</dt><dd>Highest · In Progress</dd>
+      <dt>Current assignee</dt><dd>Qiong Wu</dd>
+      <dt>Latest comment</dt><dd>No comments yet</dd>
+      <dt>Last update</dt><dd>2026-08-26 18:03 Asia/Shanghai</dd>
+      <dt>AI proposal</dt><dd>sxiong · 82%<br>Qiong maps to sxiong; domain grids/dashboard agrees.</dd>
+    </dl>
+    <p class="mentions">Mentions: <at>sxiong@microstrategy.com</at> once (CSS-lead and proposed QE are the same account).</p>
+  </article>
+  <article>
+    <div class="kicker">Needs AI or human schedule · entered</div>
+    <div class="title"><a href="https://strategyagile.atlassian.net/browse/BCDA-11406">BCDA-11406</a> — Search box filter on RWD</div>
+    <dl>
+      <dt>Company / customers</dt><dd>Northwind</dd>
+      <dt>Priority / status</dt><dd>Medium · To Do</dd>
+      <dt>Current assignee</dt><dd>Mengyuan Guan</dd>
+      <dt>Latest comment</dt><dd>Gamma AI AutoDev — environment note</dd>
+      <dt>Last update</dt><dd>2026-08-27 09:40 Asia/Shanghai</dd>
+      <dt>AI proposal</dt><dd>miyan · 82%<br>Mengyuan maps to miyan, xuezhang or yaolli; domain search box agrees on miyan.</dd>
+    </dl>
+    <p class="mentions">Mentions: <at>yaolli@microstrategy.com</at> (CSS-lead) and <at>miyan@microstrategy.com</at> (proposed ≥80%).</p>
+  </article>
+</div>
+<p class="note">Adaptive Card body is FactSet + TextBlock mentions via <code>createMentionEntity(email, displayName)</code> and <code>postAdaptiveCard</code>. No Assign action.</p>
