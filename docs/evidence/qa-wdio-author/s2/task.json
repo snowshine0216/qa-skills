@@ -1,0 +1,68 @@
+{
+  "run_id": "BCED-5250",
+  "feature": "BCED-5250",
+  "status": "blocked",
+  "overall_status": "blocked",
+  "env": "u6btx",
+  "env_url": "https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/",
+  "qa_plan": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qa-wdio-s2-evidence-o4yySf/qa_plan_final.md",
+  "automation_user": "eligible",
+  "ineligible_user": "hidden",
+  "bind_map": "/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-08-24-a5ac4335/skills/qa-wdio-author/scripts/test/bind/fixtures/valid-bind-map.json",
+  "ci_job": null,
+  "request_file": null,
+  "stages": {
+    "init": {
+      "status": "completed",
+      "started_at": "2026-08-24T08:41:29.438Z",
+      "completed_at": "2026-08-24T08:41:29.439Z"
+    },
+    "inputs": {
+      "status": "completed",
+      "started_at": "2026-08-24T08:41:29.458Z",
+      "completed_at": "2026-08-24T08:41:29.459Z"
+    },
+    "bind": {
+      "status": "completed",
+      "started_at": "2026-08-24T08:41:29.481Z",
+      "completed_at": "2026-08-24T08:41:29.482Z"
+    },
+    "plan": {
+      "status": "halted",
+      "started_at": "2026-08-24T08:41:29.492Z",
+      "completed_at": null
+    },
+    "author": {
+      "status": "pending",
+      "started_at": null,
+      "completed_at": null
+    },
+    "local_run": {
+      "status": "pending",
+      "started_at": null,
+      "completed_at": null
+    },
+    "pr": {
+      "status": "pending",
+      "started_at": null,
+      "completed_at": null
+    },
+    "ci_job": {
+      "status": "pending",
+      "started_at": null,
+      "completed_at": null
+    },
+    "ci_run": {
+      "status": "pending",
+      "started_at": null,
+      "completed_at": null
+    },
+    "finalize": {
+      "status": "pending",
+      "started_at": null,
+      "completed_at": null
+    }
+  },
+  "created_at": "2026-08-24T08:41:29.415Z",
+  "updated_at": "2026-08-24T08:41:29.492Z"
+}

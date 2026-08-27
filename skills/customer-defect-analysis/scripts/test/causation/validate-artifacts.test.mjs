@@ -1,0 +1,471 @@
+import { describe, expect, it } from 'vitest'
+import {
+  assertPublishableArtifacts,
+  renderCausalEvidenceSection,
+  validateCausationLedger,
+} from '../../lib/causation/validate-artifacts.mjs'
+import { baseLedger, provenRegressionLedger } from './fixtures.mjs'
+
+describe('renderCausalEvidenceSection', () => {
+  it('deterministically renders the complete structured section', () => {
+    expect(renderCausalEvidenceSection(baseLedger())).toBe([
+      '## Classification and causal evidence',
+      '',
+      '- Axes: `scopeDomain: product-code`; `changeStatus: no-regression-evidence`; `causalStatus: unproven`.',
+      '- Conclusion: change history is `no-regression-evidence`; causation is `unproven`.',
+      '- Expected contract evidence:',
+      '  - `requirements/supported-behavior.md`',
+      '- Observed facts:',
+      '  - `fact-1` The action fails in-house. — evidence: `inhouse/repro.png`',
+      '- Hypotheses:',
+      '  - `hyp-1` [viable] The guard blocks the action. — evidence: `src/guard.ts:10`',
+      '- Discriminating tests: none recorded.',
+      '- Mechanism:',
+      '  - `trigger` The user drags the handle. — evidence: `inhouse/repro.png`',
+      '  - `guard-business-logic` The guard evaluates false. — evidence: `src/guard.ts:10`',
+      '- Candidate changes:',
+      '  - `guard-enforcement`: https://github.example/pr/10 — evidence: `analysis/git-blame-guard.txt`',
+      '- Evidence gaps:',
+      '  - Whether an equivalent prior build succeeds.',
+    ].join('\n'))
+  })
+
+  it('projects every verdict-bearing evidence mapping', () => {
+    const section = renderCausalEvidenceSection(provenRegressionLedger())
+
+    expect(section).toContain('- Expected contract evidence:')
+    expect(section).toContain('`requirements/supported-behavior.md`')
+    expect(section).toContain('- Observed facts:')
+    expect(section).toContain('`fact-1` The action fails in-house. — evidence: `inhouse/repro.png`')
+    expect(section).toContain('- Hypotheses:')
+    expect(section).toContain('`hyp-1` [supported] PR 10 changed the persisted width. — evidence: `diff/pr-10.patch`')
+    expect(section).toContain('- Discriminating tests:')
+    expect(section).toContain('Reverting PR 10 restores saved width with settings unchanged.')
+    expect(section).toContain('- Mechanism:')
+    expect(section).toContain('`persistence-output-consumer`')
+    expect(section).toContain('first-bad-window: `comparisons/first-bad-window.md`')
+    expect(section).toContain('counterfactual: `tests/revert-pr-10.txt`')
+  })
+})
+
+describe('validateCausationLedger', () => {
+  it('accepts a calibrated BCIN-shaped proximal mechanism without claiming regression', () => {
+    const result = validateCausationLedger(baseLedger({ causalStatus: 'proximal-mechanism' }))
+    expect(result.valid).toBe(true)
+  })
+
+  it.each([
+    {
+      scopeDomain: 'environment-config',
+      evidenceField: 'environmentEvidence',
+      missingError: 'environment-config scope requires environmentEvidence locators',
+    },
+    {
+      scopeDomain: 'upgrade-migration',
+      evidenceField: 'migrationEvidence',
+      missingError: 'upgrade-migration scope requires migrationEvidence locators',
+    },
+    {
+      scopeDomain: 'unsupported-capability',
+      evidenceField: 'unsupportedCapabilityEvidence',
+      missingError: 'unsupported-capability scope requires unsupportedCapabilityEvidence locators',
+    },
+  ])('requires domain-specific proof and observed evidence for $scopeDomain', ({
+    evidenceField,
+    missingError,
+    scopeDomain,
+  }) => {
+    const withoutDomainProof = validateCausationLedger(baseLedger({
+      scopeDomain,
+      expectedContractEvidence: [],
+    }))
+    const withoutObservedProof = validateCausationLedger(baseLedger({
+      scopeDomain,
+      expectedContractEvidence: [],
+      [evidenceField]: [`analysis/${evidenceField}.md`],
+      observedFacts: [],
+    }))
+    const valid = validateCausationLedger(baseLedger({
+      scopeDomain,
+      expectedContractEvidence: [],
+      [evidenceField]: [`analysis/${evidenceField}.md`],
+    }))
+
+    expect(withoutDomainProof.errors).toContain(missingError)
+    expect(withoutObservedProof.errors)
+      .toContain('resolved scope requires an observed fact with a substantive statement and evidence locator')
+    expect(valid.valid).toBe(true)
+  })
+
+  it('requires evidenced trigger and guard stages for a proximal mechanism', () => {
+    const result = validateCausationLedger(baseLedger({
+      causalStatus: 'proximal-mechanism',
+      mechanismChain: [],
+    }))
+
+    expect(result.errors).toEqual(expect.arrayContaining([
+      'proximal mechanism requires an evidenced trigger mechanism step',
+      'proximal mechanism requires an evidenced guard/business-logic mechanism step',
+    ]))
+  })
+
+  it('rejects an affirmative introducing claim disguised as an observed fact', () => {
+    const ledger = baseLedger({
+      observedFacts: [{
+        id: 'fact-1',
+        statement: 'PR 10 introduced the failure.',
+        evidence: ['inhouse/repro.png'],
+      }],
+    })
+
+    expect(validateCausationLedger(ledger).errors)
+      .toContain('observed facts cannot contain causal, regression, or change-attribution claims')
+  })
+
+  it.each([
+    {
+      override: { observedFacts: [{ id: 'fact-1', statement: 'Observed.\n## Injected', evidence: ['inhouse/repro.png'] }] },
+      error: 'rendered statements and gaps must be single-line text without heading or control injection',
+    },
+    {
+      override: { unknowns: ['The root cause is PR 10.'] },
+      error: 'unknowns must be unresolved questions rather than affirmative claims',
+    },
+    {
+      override: { candidateChanges: [{ url: 'not-a-url', role: 'related', evidence: ['analysis/candidate.md'] }] },
+      error: 'candidate URL must be an absolute http(s) URL',
+    },
+    {
+      override: { hypotheses: [{ id: 'hyp-1', statement: 'A possibility.', status: 'confirmed', evidence: ['analysis/hypothesis.md'] }] },
+      error: 'invalid hypothesis status: confirmed',
+    },
+  ])('rejects unsafe renderer input: $error', ({ override, error }) => {
+    expect(validateCausationLedger(baseLedger(override)).errors).toContain(error)
+  })
+
+  it('requires a strict real ISO date for an introducing candidate', () => {
+    const original = provenRegressionLedger()
+    const ledger = provenRegressionLedger({
+      candidateChanges: [{ ...original.candidateChanges[0], mergeDate: '2026-02-30' }],
+    })
+
+    expect(validateCausationLedger(ledger).errors)
+      .toContain('introducing candidate requires mergeDate in strict YYYY-MM-DD format')
+  })
+
+  it.each([
+    { evidence: ['not a locator'] },
+    { evidence: [123] },
+    { evidence: [['analysis/nested.md']] },
+  ])('requires every evidence entry to be a string locator: %j', ({ evidence }) => {
+    const ledger = baseLedger({
+      observedFacts: [{ id: 'fact-1', statement: 'The action fails.', evidence }],
+    })
+
+    expect(validateCausationLedger(ledger).errors)
+      .toContain('all evidence fields must be arrays of valid string evidence locators')
+  })
+
+  it('requires distinct good and bad comparison artifacts', () => {
+    const original = provenRegressionLedger()
+    const shared = ['comparisons/same-build.txt']
+    const ledger = provenRegressionLedger({
+      equivalenceMatrix: {
+        ...original.equivalenceMatrix,
+        good: { ...original.equivalenceMatrix.good, evidence: shared },
+        bad: { ...original.equivalenceMatrix.bad, evidence: shared },
+      },
+    })
+
+    expect(validateCausationLedger(ledger).errors)
+      .toContain('proven-regression requires distinct good and bad evidence artifacts')
+  })
+
+  it('requires distinct supported and falsified hypothesis artifacts', () => {
+    const shared = ['tests/shared-result.txt']
+    const ledger = provenRegressionLedger({
+      hypotheses: [
+        { id: 'hyp-1', statement: 'PR 10 changed persistence.', status: 'supported', evidence: shared },
+        { id: 'hyp-2', statement: 'Settings changed.', status: 'falsified', evidence: shared },
+      ],
+    })
+
+    expect(validateCausationLedger(ledger).errors)
+      .toContain('established root cause requires distinct supported and falsified evidence artifacts')
+  })
+
+  it('rejects proven regression when the comparison is not equivalent', () => {
+    const ledger = provenRegressionLedger({
+      equivalenceMatrix: {
+        ...provenRegressionLedger().equivalenceMatrix,
+        same: {
+          ...provenRegressionLedger().equivalenceMatrix.same,
+          objectDataShape: false,
+        },
+      },
+    })
+    expect(validateCausationLedger(ledger).errors).toContain(
+      'proven-regression requires equivalent good/bad action, object/data shape, flags/settings, and success criterion',
+    )
+  })
+
+  it('rejects an established root cause that stops at a guard', () => {
+    const ledger = provenRegressionLedger({
+      mechanismChain: baseLedger().mechanismChain,
+    })
+    expect(validateCausationLedger(ledger).errors).toContain(
+      'established root cause requires a persistence/output-consumer mechanism step',
+    )
+  })
+
+  it('requires a discriminating test to link the supported cause to a falsified alternative', () => {
+    const ledger = provenRegressionLedger({
+      hypotheses: [
+        { id: 'hyp-supported', statement: 'PR 10 caused it.', status: 'supported', evidence: ['diff.patch'] },
+        { id: 'hyp-falsified', statement: 'Settings caused it.', status: 'falsified', evidence: ['settings.txt'] },
+      ],
+      discriminatingTests: [{
+        id: 'test-unlinked',
+        hypothesisIds: ['hyp-supported', 'missing-hypothesis'],
+        outcome: 'The revert restores behavior.',
+        evidence: ['revert.txt'],
+      }],
+    })
+    expect(validateCausationLedger(ledger).errors).toContain(
+      'established root cause requires a discriminating test linking distinct valid supported and falsified hypotheses',
+    )
+  })
+
+  it('requires at least one falsified alternative before cause is established', () => {
+    const ledger = provenRegressionLedger({
+      hypotheses: provenRegressionLedger().hypotheses.filter((item) => item.status === 'supported'),
+    })
+    expect(validateCausationLedger(ledger).errors).toContain(
+      'established root cause requires a discriminating test linking distinct valid supported and falsified hypotheses',
+    )
+  })
+
+  it('requires product contract proof and distinct, valid hypothesis identities', () => {
+    const ledger = provenRegressionLedger({
+      expectedContractEvidence: ['TBD'],
+      hypotheses: [
+        { id: 'same-hypothesis', statement: 'PR 10 caused it.', status: 'supported', evidence: ['diff.patch'] },
+        { id: 'same-hypothesis', statement: 'Settings caused it.', status: 'falsified', evidence: ['settings.txt'] },
+        { id: 'TBD', statement: 'Another possibility.', status: 'viable', evidence: ['notes.txt'] },
+      ],
+      discriminatingTests: [{
+        id: 'test-ambiguous',
+        hypothesisIds: ['same-hypothesis', 'same-hypothesis'],
+        outcome: 'One observation was recorded.',
+        evidence: ['test.txt'],
+      }],
+    })
+
+    expect(validateCausationLedger(ledger).errors).toEqual(expect.arrayContaining([
+      'product-code scope requires an authoritative expected-contract evidence locator',
+      'hypothesis id must use canonical lowercase hyphenated grammar',
+      'hypothesis ids must be unique',
+      'established root cause requires a discriminating test linking distinct valid supported and falsified hypotheses',
+    ]))
+  })
+
+  it('rejects noncanonical hypothesis IDs and references instead of normalizing them', () => {
+    const ledger = provenRegressionLedger({
+      hypotheses: [
+        { id: 'hyp-1', statement: 'PR 10 caused it.', status: 'supported', evidence: ['diff.patch'] },
+        { id: ' HYP-1 ', statement: 'Settings caused it.', status: 'falsified', evidence: ['settings.txt'] },
+      ],
+      discriminatingTests: [{
+        id: 'test-ambiguous',
+        hypothesisIds: ['hyp-1', ' HYP-1 '],
+        outcome: 'One observation was recorded.',
+        evidence: ['test.txt'],
+      }],
+    })
+
+    expect(validateCausationLedger(ledger).errors).toEqual(expect.arrayContaining([
+      'hypothesis id must use canonical lowercase hyphenated grammar',
+      'discriminating test hypothesisIds must reference canonical existing hypothesis ids',
+      'established root cause requires a discriminating test linking distinct valid supported and falsified hypotheses',
+    ]))
+  })
+
+  it.each([
+    'Hyp-1',
+    'hyp_1',
+    'hyp 1',
+    'hyp‑1',
+    '1-hyp',
+  ])('rejects noncanonical hypothesis id %j', (id) => {
+    expect(validateCausationLedger(baseLedger({
+      hypotheses: [{ id, statement: 'A possibility.', status: 'viable', evidence: ['notes/hypothesis.md'] }],
+    })).errors).toContain('hypothesis id must use canonical lowercase hyphenated grammar')
+  })
+
+  it.each([
+    'reporter says supported',
+    'No contract evidence available',
+  ])('rejects self-attested product contract evidence: %s', (evidence) => {
+    const result = validateCausationLedger(baseLedger({
+      expectedContractEvidence: [evidence],
+    }))
+
+    expect(result.errors).toContain(
+      'product-code scope requires an authoritative expected-contract evidence locator',
+    )
+  })
+
+  it.each([
+    'https://docs.example/product-contract',
+    'requirements/supported-behavior.md',
+    'requirements/supported-behavior#contract',
+    'src/contracts/supported-behavior:42',
+  ])('accepts authoritative contract locator form: %s', (evidence) => {
+    expect(validateCausationLedger(baseLedger({
+      expectedContractEvidence: [evidence],
+    })).errors).not.toContain(
+      'product-code scope requires an authoritative expected-contract evidence locator',
+    )
+  })
+
+  it.each([
+    { observedFacts: [] },
+    { observedFacts: [{ id: 'fact-placeholder', statement: 'TBD', evidence: ['unknown.'] }] },
+    { observedFacts: [{ id: 'fact-self-attested', statement: 'It fails.', evidence: ['reporter reproduced it'] }] },
+  ])('requires a substantive evidenced observation for product-code scope', ({ observedFacts }) => {
+    const result = validateCausationLedger(baseLedger({ observedFacts }))
+
+    expect(result.errors).toContain(
+      'product-code scope requires an observed fact with a substantive statement and evidence',
+    )
+  })
+
+  it('does not accept an unknown placeholder as a downstream mechanism trace', () => {
+    const ledger = provenRegressionLedger({
+      mechanismChain: [
+        ...baseLedger().mechanismChain,
+        { stage: 'persistence-output-consumer', statement: 'unknown', evidence: ['analysis/code-notes.md'] },
+      ],
+    })
+    expect(validateCausationLedger(ledger).errors).toContain(
+      'established root cause requires a persistence/output-consumer mechanism step',
+    )
+  })
+
+  it('rejects blame-only introducing PR evidence', () => {
+    const ledger = provenRegressionLedger({
+      candidateChanges: [{
+        url: 'https://github.example/pr/10',
+        role: 'introducing',
+        evidence: ['git blame src/guard.ts'],
+      }],
+    })
+    const result = validateCausationLedger(ledger)
+    expect(result.errors).toEqual(expect.arrayContaining([
+      expect.stringContaining('introducing candidate requires mergeDate'),
+      expect.stringContaining('first-bad-window evidence'),
+      expect.stringContaining('parent diff'),
+      expect.stringContaining('deployment evidence'),
+      expect.stringContaining('counterfactual/differential evidence'),
+    ]))
+  })
+
+  it('rejects an introducing role when regression history is not proven', () => {
+    const introducing = provenRegressionLedger().candidateChanges
+    const result = validateCausationLedger(baseLedger({ candidateChanges: introducing }))
+    expect(result.errors).toContain('introducing candidate requires changeStatus proven-regression')
+  })
+
+  it('rejects an introducing role when the causal mechanism is not established', () => {
+    const result = validateCausationLedger(provenRegressionLedger({ causalStatus: 'unproven' }))
+    expect(result.errors).toContain('introducing candidate requires causalStatus established')
+  })
+
+  it('rejects placeholder proof evidence and outcomes', () => {
+    const original = provenRegressionLedger()
+    const ledger = provenRegressionLedger({
+      equivalenceMatrix: {
+        ...original.equivalenceMatrix,
+        good: { ...original.equivalenceMatrix.good, outcome: 'TBD', evidence: ['N/A'] },
+      },
+      candidateChanges: [{
+        ...original.candidateChanges[0],
+        firstBadWindowEvidence: ['unknown'],
+        counterfactualEvidence: ['unproven'],
+      }],
+    })
+    expect(validateCausationLedger(ledger).errors).toEqual(expect.arrayContaining([
+      expect.stringContaining('exact good/bad build, deployment, outcome, and evidence'),
+      expect.stringContaining('first-bad-window evidence'),
+      expect.stringContaining('counterfactual/differential evidence'),
+    ]))
+  })
+
+  it('accepts equivalent A/B evidence and a fully traced introducing PR', () => {
+    expect(validateCausationLedger(provenRegressionLedger())).toEqual({ valid: true, errors: [] })
+  })
+})
+
+describe('assertPublishableArtifacts', () => {
+  function generatedDraft(ledger, { workaround = 'None.', classificationSuffix = '' } = {}) {
+    return [
+      '## How to reproduce in-house',
+      'Open the object.',
+      '## Workaround',
+      workaround,
+      renderCausalEvidenceSection(ledger),
+      classificationSuffix,
+    ].filter(Boolean).join('\n')
+  }
+
+  it.each([
+    baseLedger(),
+    provenRegressionLedger(),
+  ])('accepts the generated section for valid unproven and proven ledgers', (ledger) => {
+    expect(() => assertPublishableArtifacts({
+      markdown: generatedDraft(ledger),
+      ledger,
+    })).not.toThrow()
+  })
+
+  it.each([
+    'The root cause is unknown.',
+    'No evidence; PR 10 introduced the failure.',
+    'This may be a regression; however, commit abc123 made the failure.',
+  ])('rejects any extra prose inside the generated section: %s', (extra) => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: generatedDraft(ledger, { classificationSuffix: extra }),
+      ledger,
+    })).toThrow(/classification and causal evidence section must exactly match the generated ledger projection/)
+  })
+
+  it.each([
+    'This is a regression.',
+    'The behavior regressed and is still regressing.',
+    'The root cause is the guard.',
+    'The guard caused the failure because it broke persistence.',
+    'The failure is due to the request shape.',
+    'This stems from commit abc123.',
+    'Restart the service; the issue originates in commit abc123.',
+    'The diff explains the symptom and is why reopening fails.',
+    'The culprit is responsible for the failure.',
+    'Commit abc123 introduced the behavior.',
+    'Commit abc123 created the behavior.',
+    'The change produced the failure.',
+    'The failure is attributable to commit abc123.',
+    'Responsibility lies with the request guard.',
+    'This is the introducing change.',
+    'The guard triggered the failure and led to data loss.',
+    'The failure resulted from the patch.',
+    'Use the old endpoint because the new request broke.',
+    'Apply the patch that brought in the failure.',
+    'This commit made the failure reproducible.',
+  ])('rejects causal claim vocabulary outside the generated section: %s', (workaround) => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: generatedDraft(ledger, { workaround }),
+      ledger,
+    })).toThrow(/causal claim vocabulary outside the generated section/)
+  })
+})

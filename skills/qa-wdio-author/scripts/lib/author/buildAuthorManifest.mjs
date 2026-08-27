@@ -1,0 +1,44 @@
+// PURE: implementer spawn manifest for the author stage.
+import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
+import { dispatchReceiptPath } from '../../../../../lib/run-trace/agentRegistry.mjs'
+import { contractPath, sourceInventoryPath } from '../contract/paths.mjs'
+import { bindMapDest } from '../bind/confirmBind.mjs'
+import {
+  AUTHOR_SPAWN_MANIFEST,
+  AUTHOR_SPAWN_RECEIPT,
+  authorReceiptPath,
+} from './artifactPaths.mjs'
+import { fillImplementerTask } from './fillImplementerTask.mjs'
+
+export { AUTHOR_SPAWN_MANIFEST, AUTHOR_SPAWN_RECEIPT, authorReceiptPath }
+
+export function buildAuthorManifest({
+  worktreePath, runDir, feature, contract, qaPlanPath,
+} = {}) {
+  const outputFile = authorReceiptPath(runDir)
+  const taskText = fillImplementerTask({
+    worktreePath,
+    feature,
+    contract,
+    qaPlanPath,
+    inventoryPath: sourceInventoryPath(runDir),
+    contractPath: contractPath(runDir),
+    receiptPath: outputFile,
+    bindMapPath: bindMapDest(runDir),
+  })
+  return {
+    requests: [
+      buildDispatchRequest({
+        agentName: 'implementer',
+        args: {
+          task: taskText,
+          label: 'author-wdio',
+          mode: 'run',
+          runtime: 'subagent',
+          output_file: outputFile,
+          dispatch_receipt_path: dispatchReceiptPath(outputFile),
+        },
+      }),
+    ],
+  }
+}

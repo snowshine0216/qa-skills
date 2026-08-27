@@ -2,7 +2,7 @@
 name: customer-defect-analysis
 disable-model-invocation: true
 description: Gated investigation of one customer Jira defect — repro, inspect, draft, approve-to-post.
-version: 0.2.0
+version: 0.3.0
 command: bash skills/customer-defect-analysis/scripts/run.sh
 ---
 
@@ -28,6 +28,8 @@ bash skills/customer-defect-analysis/scripts/run.sh init <ISSUE_KEY>
 ```
 
 Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{customer-env,inhouse,analysis,analysis/network,jira-upload}`.
+The inspect stage requires `analysis/causation.json` plus its readable projection
+`analysis/root-cause.md`.
 Do not write under `output/customer-defect-triage`. This skill does not drive a browser itself.
 
 ## When to use / When not to use
@@ -68,23 +70,45 @@ Only after a confirmed repro. Follow [references/inspect.md](references/inspect.
 
 Skip this stage when the human confirmed did-not-repro.
 
-**Done when:** `analysis/root-cause.md` states class, owner from history, request delta, and code pointers (or an explicit gap).
+**Done when:** `analysis/causation.json` records independent `scopeDomain`,
+`changeStatus`, and `causalStatus` values; separates facts, inferences, unknowns,
+hypotheses, tests, mechanism steps, and candidate-change roles; and
+`analysis/root-cause.md` projects the same evidence. Current in-house reproduction rules
+against a customer-only environment but needs authoritative supported-behavior evidence
+before `product-code` can be selected; it never proves regression by itself. An introducing PR is named only after
+the temporal, deployment, parent-diff, end-to-end, and counterfactual gates pass;
+otherwise record the candidate role and each explicit gap.
 
 ### 3. Draft
 
-Write `analysis/jira-comment.md` as **markdown** (headings, bold, code): what we saw, where it dropped. Do not put `!file|thumbnail!` lines in the draft — live and dry-run `publish --file` appends thumbnails. Did-not-repro still drafts (“could not reproduce” + evidence).
+Follow [references/jira-comment.md](references/jira-comment.md). Write
+`analysis/jira-comment.md` as **markdown**. Reproduced drafts start with **How to reproduce in-house**,
+Workaround, then Classification and causal evidence. Generate that entire section with
+`renderCausalEvidenceSection` from the validated ledger and insert it unchanged. Keep
+all causal, regression, and change-attribution conclusions out of every other section;
+candidate roles, including `introducing`, appear only in the generated section.
+Did-not-repro leads with **What we tried in-house** and still includes the
+generated classification section. Do not put `!file|thumbnail!` lines in the draft; publish
+appends thumbnails for validated `--file` inputs.
 
 Dry-run:
 
 ```bash
 bash skills/customer-defect-analysis/scripts/run.sh publish \
   --issue <KEY> --findings output/customer-defect-analysis/<KEY>/analysis/jira-comment.md \
+  --causation output/customer-defect-analysis/<KEY>/analysis/causation.json \
   --file <shot> [--file ...] --dry-run
 ```
 
-**Done when:** `analysis/jira-comment.md` exists and dry-run printed the wiki body.
+**Done when:** `analysis/jira-comment.md` follows
+[jira-comment.md](references/jira-comment.md), causal preflight accepts the draft and
+ledger, and dry-run prints the wiki body. Invalid or overstated evidence stops before
+credentials, attachments, or Jira requests.
 
-**Stop:** show the human the draft path; wait for `post it` / `approve` — do not publish until they approve.
+**Stop:** show the human the draft path and ask them to inspect the generated evidence mapping and source artifacts.
+Artifact existence/readability is not semantic proof, and
+no mechanical gate guarantees artifact truth. Wait for `post it` / `approve` — do not publish until
+they approve.
 
 ### 4. Post
 
@@ -111,8 +135,9 @@ Do not `close-all` while other sessions may be live.
 - [references/read-jira.md](references/read-jira.md) — jira-run wrappers, `--raw` parse, sibling search, `search-jira.sh` ORDER BY trap
 - [references/reproduce.md](references/reproduce.md) — session name, BI Web login, license Continue, lab limits
 - [references/inspect.md](references/inspect.md) — playwright-cli network hook, payload compare, local clones
-- [references/classify.md](references/classify.md) — upgrade vs product vs env-only; owner routing
-- [references/publish.md](references/publish.md) — attach then API v2 wiki; dry-run; approve-to-post; no tokens in stdout
+- [references/classify.md](references/classify.md) — independent scope/change axes, causal status, PR roles, owner routing
+- [references/jira-comment.md](references/jira-comment.md) — structurally generated reproduced/did-not-repro skeleton
+- [references/publish.md](references/publish.md) — causal preflight, attach then API v2 wiki, approve-to-post
 
 ## Telemetry (run last)
 

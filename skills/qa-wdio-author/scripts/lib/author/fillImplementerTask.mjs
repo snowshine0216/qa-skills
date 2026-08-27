@@ -1,0 +1,79 @@
+// Substitute contract tokens into the committed implementer-task template.
+// The substitution is pure; the default template is loaded once from references/.
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { approvedPathAllowlist } from './approvedPaths.mjs'
+
+const TEMPLATE_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../references/implementer-task.md',
+)
+
+export const IMPLEMENTER_TASK_TEMPLATE = readFileSync(TEMPLATE_PATH, 'utf8')
+
+function listed(value) {
+  return Array.isArray(value) ? value : []
+}
+
+function formatPermittedPaths(contract) {
+  return approvedPathAllowlist(contract).join('\n')
+}
+
+function formatSelectedCases(contract) {
+  return listed(contract?.selected_cases)
+    .map((item) => `${item?.id ?? ''} ${item?.spec_path ?? ''}`.trim())
+    .join('\n')
+}
+
+function formatUserRoles(contract) {
+  return listed(contract?.user_roles)
+    .map((item) => `${item?.role ?? ''} ${item?.username ?? ''}`.trim())
+    .join('\n')
+}
+
+const TOKENS = Object.freeze([
+  ['{{WORKTREE}}', 'worktreePath'],
+  ['{{FEATURE}}', 'feature'],
+  ['{{MODE}}', 'mode'],
+  ['{{SUITE_SLUG}}', 'suiteSlug'],
+  ['{{CONTRACT_PATH}}', 'contractPath'],
+  ['{{QA_PLAN_PATH}}', 'qaPlanPath'],
+  ['{{INVENTORY_PATH}}', 'inventoryPath'],
+  ['{{PERMITTED_PATHS}}', 'permittedPaths'],
+  ['{{SELECTED_CASES}}', 'selectedCases'],
+  ['{{USER_ROLES}}', 'userRoles'],
+  ['{{RECEIPT_PATH}}', 'receiptPath'],
+  ['{{BIND_MAP_PATH}}', 'bindMapPath'],
+])
+
+export function fillImplementerTask({
+  worktreePath,
+  feature,
+  contract,
+  qaPlanPath,
+  inventoryPath,
+  contractPath,
+  receiptPath,
+  bindMapPath,
+  template = IMPLEMENTER_TASK_TEMPLATE,
+} = {}) {
+  const values = {
+    worktreePath,
+    feature,
+    mode: contract?.mode,
+    suiteSlug: contract?.suite_slug,
+    contractPath,
+    qaPlanPath,
+    inventoryPath,
+    permittedPaths: formatPermittedPaths(contract),
+    selectedCases: formatSelectedCases(contract),
+    userRoles: formatUserRoles(contract),
+    receiptPath,
+    bindMapPath,
+  }
+  return TOKENS.reduce(
+    (text, [token, key]) => text.replaceAll(token, String(values[key] ?? '')),
+    template,
+  )
+}

@@ -1,0 +1,14 @@
+export function evidenceContractSection({ objects }) {
+  return `## Mandatory checkpoint evidence contract
+
+- Always verify the checkpoint surface identity before every screenshot using a fresh snapshot plus visible, surface-specific evidence: object title and grid for consumption; edit URL and editor chrome for authoring; the opened panel/dialog/menu title and content; or the selected Library blade and its content. A screenshot file existing does not prove checkpoint success.
+- After every new tab or page appears, identify the correct target page by its expected URL or visible object title, bring that target page to front, set its viewport to 1920x1080, and take a fresh snapshot on that target page before any checkpoint screenshot. Never capture a checkpoint from the wrong tab or page.
+- To locate "${objects.reportAuthoring.name}" or "${objects.libraryToolbar.name}", use an exact visible Home card first. If absent, use committed Global Search: fill the exact name and press Enter. Never trust a type-ahead suggestion. Only click an exact result row that displays owner and modified metadata.
+- For virtualized results or asynchronous readiness, use an element/state wait with a 60-second timeout safety limit and take a fresh snapshot after each state change. Never treat a fixed sleep as readiness.
+- Any failed command, timeout, missing exact object, unavailable target surface, or other blocked condition must record \`BLOCKED: <stage>: <reason>\` in the structured observations, skip all remaining browser interactions, and jump directly to \`## MANDATORY CLEANUP\`. Never stop, return, or report before running mandatory cleanup.
+- If the target surface remains unavailable, do not manufacture its remaining screenshots. A blocker screenshot is allowed only when it visibly proves the checkpoint-specific failed attempt; otherwise leave that screenshot absent and record the blocker.
+- Never save Library Home or the previous surface under a later checkpoint filename.
+- Capture only through the supplied \`run-code\` commands using \`page.screenshot\`; they reject a non-1920x1080 viewport. During final artifact verification, verify every captured PNG is exactly 1920x1080.
+- At the final artifact gate, compare captured PNG basenames against the supplied canonical checkpoint names and require no missing or unexpected basenames. Never create a PNG with a non-canonical basename. A BLOCKED dependent chain may omit canonical files only when every missing checkpoint has a related explicit blocker observation.
+- Byte-compare screenshots for checkpoints that require a visible UI state change: byte-identical screenshots are an evidence error; reopen the real target surface and recapture or record a blocker. Only 01-library-home.png, 13-library-returned.png, and 25-library-final.png may be byte-identical when Library Home did not change.`
+}

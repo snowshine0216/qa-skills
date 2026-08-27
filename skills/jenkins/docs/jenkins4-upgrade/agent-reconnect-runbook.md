@@ -95,6 +95,59 @@ ssh "$JENKINS_AGENT_SSH_USER@<host>" 'bash /tmp/relaunch-agent.sh "grid_node|<se
 
 ---
 
+## Blocker 4 — agents offline (`Disk space is below threshold of 1.00 GiB`)
+
+**Incident:** 2026-08-25. `web_node10.23.34.106` and `web_node10.23.36.175` were `temporarilyOffline` with:
+
+```
+Disk space is below threshold of 1.00 GiB. Only NNN MiB out of {494,294} GiB left on /home/admin/jenkins.
+```
+
+The Disk Space Monitor (1 GiB) is correct and must stay enabled. Both roots were at 100% (`/` is the workspace FS). `.106` was also at **99% inodes**.
+
+**Root cause:** leftover job workspaces, not a small disk. Each Library/Dossier job clones ~0.8–1.0 GiB git packs (`web-dossier`, `dashboardwebtestautomation`) and almost never deletes the tree:
+
+| Host | Workspaces | `ws-cleanup` on jobs | WorkspaceCleanupThread |
+|------|------------|----------------------|------------------------|
+| 10.23.34.106 | 240 under `/home/admin/jenkins` (+ 96 stale under `/var/lib/jenkins`) | 12 of 935 jobs | enabled, retain 30 days (does not help: trees stay "in use") |
+| 10.23.36.175 | 203 under `/home/admin/jenkins` | same | same |
+| 10.23.32.139 | 271 (preventive — was 74% of 795 GiB) | same | same |
+
+A Jenkins job cannot recover a disk-offline node (no executor). GC must run **on the agent via cron**.
+
+**Immediate recovery (idle / already offline):**
+
+```bash
+# SSH as JENKINS_AGENT_SSH_* ; do not wipe dirs mtime < 3h if the node is already back online
+find /home/admin/jenkins/workspace -mindepth 1 -maxdepth 1 -mmin +180 -exec rm -rf {} +
+# optional leftover from the old `jenkins` user agent:
+# sudo rm -rf /var/lib/jenkins/workspace/*
+```
+
+Then trigger monitors so Jenkins re-checks free space:
+
+```bash
+node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci groovy --script \
+  'hudson.node_monitors.NodeMonitor.getAll().each { it.descriptor.triggerUpdate() }'
+```
+
+The monitor brings the node online once free space is above 1 GiB; `setTemporarilyOffline(false)` is only needed if it stays marked after a successful recheck.
+
+**Permanent fix (installed 2026-08-25 on `.106`, `.175`, `.139`):**
+
+1. Copy [`workspace-gc.sh`](workspace-gc.sh) to `/home/admin/jenkins/bin/workspace-gc.sh` and `chmod +x`.
+2. Cron (user `admin`): `15 4 * * * /home/admin/jenkins/bin/workspace-gc.sh`
+3. Script keeps workspaces touched in the last 180 minutes (30 minutes under disk/inode pressure), drops `~/.npm/_cacache`, and truncates oversized `nohup.out`.
+4. Log: `/home/admin/jenkins/workspace-gc.log`.
+
+**Still required at the job layer (cron is a safety net, not a substitute):**
+
+- Add `cleanWs()` / Workspace Cleanup publisher so peak disk is `executors × one checkout`, not `job-count × one checkout`. Plugin `ws-cleanup` 0.48 is already installed.
+- Prefer a shared git reference clone for `web-dossier` / `dashboardwebtestautomation` instead of a full pack per job workspace.
+- Do not lower the 1 GiB disk monitor to hide the problem.
+
+---
+
 ## Agent fleet inventory (web_dossier_ci) — as fixed 2026-05-30
 
 | Node | Host | OS/arch | Access | Launch | Status after fix |

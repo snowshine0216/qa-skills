@@ -1,5 +1,5 @@
 **Purpose:** Reproduce on the ticket env, then on a healthy in-house project, without leaking passwords or misreading lab limits as product bugs.
-**Related:** [../SKILL.md](../SKILL.md), [../../strategy-test/SKILL.md](../../strategy-test/SKILL.md), [../../playwright-cli/SKILL.md](../../playwright-cli/SKILL.md)
+**Related:** [../SKILL.md](../SKILL.md), [./jira-comment.md](./jira-comment.md), [../../strategy-test/SKILL.md](../../strategy-test/SKILL.md), [../../playwright-cli/SKILL.md](../../playwright-cli/SKILL.md)
 
 Read strategy-test topics lazily. Do not copy their selectors wholesale.
 
@@ -50,13 +50,17 @@ Opening a dossier/report **without data** is not a repro of a run-time failure. 
 
 ## Lab limits are not the product bug
 
-Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are environment limits. Record them as **env-only** unless the same failure hits a healthy in-house project with headroom. Do not file those as product regressions.
+Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are environment limits. Record `scopeDomain: environment-config` when evidence ties the failure to those limits. A healthy in-house reproduction rules against a customer-only environment, but product-code versus unsupported capability stays unresolved until authoritative contract evidence is found; it never proves regression history by itself.
 
 ## In-house URLs
 
 Resolve in-house hosts from `QA_BI_*` / `QA_LIBRARY_*` or `skills/strategy-test/env.json`. Never hardcode a `tec-l-*` lab host. Did-not-repro is a valid result — screenshot the healthy state.
 
 Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (login, named-session, waits, BI Web / Library READMEs).
+
+## Paste-ready in-house steps
+
+`analysis/repro.md` in-house steps must be paste-ready for [jira-comment.md](./jira-comment.md) section 1: env URL, project, user slot, object name/id/folder, numbered steps.
 
 ## After a confirmed repro
 

@@ -1,0 +1,31 @@
+{
+  "pr": {
+    "repository": "mstr-kiai/web-dossier",
+    "base": "m2021",
+    "head": "codex/bcin-9122-report-sql-view",
+    "title": "BCIN-9122; keep report SQL View coverage",
+    "assignee": null
+  },
+  "ci": {
+    "must_match": {
+      "configFile": "reportSqlView.config.xml",
+      "storedBranch": "m2021",
+      "scriptPath": "libraryTest/Jenkinsfile_web.groovy",
+      "tcList": ""
+    },
+    "trigger": {
+      "Branch": "codex/bcin-9122-report-sql-view",
+      "Tester": "tqmsuser",
+      "TestURL": "https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/",
+      "Password": "",
+      "ExtraArgs": ""
+    },
+    "completed_build": {
+      "queueUrl": "http://fake/queue/item/99/",
+      "buildNumber": 42,
+      "configFile": "reportSqlView.config.xml",
+      "head": "codex/bcin-9122-report-sql-view",
+      "tcList": ""
+    }
+  }
+}

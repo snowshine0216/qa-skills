@@ -1,3 +1,20 @@
+## [0.17.1.26] - 2026-08-27
+
+### Added
+
+- **qa-wdio-author generic-v2.** Contract-driven WDIO author: analyze → plan → bind → author → local → PR → CI. Empty `binding_requirements` skip bind. `--approve-plan` attests the canonical contract digest. Dashboard traces record honest token/USD status.
+
+### Fixed
+
+- **Bind IDs reach authored WDIO.** Non-empty bindings require a declared `tests/wdio/` `.js` module; the helper writes it from run-dir `bind_map.json` or fails closed instead of shipping empty `{ id: "", name: "" }`.
+- **Missing contract identity cannot go green.** Blank CI head/ConfigFile/scriptPath and empty local case ids are red even on Jenkins SUCCESS or WDIO exit 0.
+- **Declared changes stay under `tests/wdio/`.** `.git/hooks` and other repo-escape paths are rejected.
+- **Operator file reads are capped at 8 MiB.** `--qa-plan`, `--request-file`, and `--bind-map` refuse non-regular or oversized files instead of hanging on a FIFO or device.
+
+### Changed
+
+- **Active skill rewrite.** Tracer production (fixed BCED specs, bind roles, script renderers) moved to archive. Active `SKILL.md` and references describe the generic contract only.
+
 ## [0.17.1.25] - 2026-08-27
 
 ### Added
@@ -8,16 +25,19 @@
 ### Changed
 
 - **Knowledge-save outcomes are visible.** Completed stages project promoted/skipped counts, skip reasons, force-promoted classes, and explicit unavailable summaries; final reports expose capture-failure counts independently from scenario verdicts.
+- **Customer Defect Analysis causal conclusions.** Scope and regression history are independent axes; Jira comments use a deterministic evidence projection instead of requiring an introducing-PR narrative.
 
 ### Fixed
 
 - **Absence and promotion state survives retries and partial failures.** Authoritative dispatched declarations, synthetic lifecycle intents, terminal-before-registry ordering, digest-aware retry fencing, report-before-stamp publication, and dirty-tree deduplication prevent stale or incomplete evidence from being trusted.
+- **Customer Defect Analysis evidence gate.** Publish rejects unsupported domain, regression, root-cause, and introducing-change claims; requires same-run readable proof artifacts and explicit human semantic review; and posts the exact preflight-validated bytes.
 
 ## [0.17.1.24] - 2026-08-27
 
 ### Added
 
 - **QBT stalled attempts require exact parent-adapter termination evidence.** Every external scenario, object, standalone-file, classic, and v3 attempt carries a stable dispatch identity, cancellable runtime binding, and create-only terminated receipt before cleanup, retry, exhaustion, or replacement can proceed.
+- **qa-wdio-author.** Authors Library WDIO from a QPO plan into a skill-managed web-dossier worktree, halt/resume through A1–A10, and gates on Tracer local-green plus this POST’s Jenkins SUCCESS and ParametersAction identity. BCED-5250 proving run closed on `WDIO_ItemInfo_Description` #3.
 
 ### Changed
 
@@ -28,6 +48,13 @@
 
 - **Outstanding termination fences suppress every new launch without blocking sibling commits.** Receipt validation, session-close verification, ordered stall recovery, and attempt-three exhaustion fail closed across all dispatch paths.
 - **Commit and dispatch locks publish and release atomically.** Crash recovery, stale reclaim, replacement-lock safety, and termination-request/commit mutual exclusion prevent concurrent writers and late attempts from contaminating preserved output.
+- **Jenkins ExtraArgs Binding.** Proving-run trigger POSTs empty `ExtraArgs` so `Jenkinsfile_web.groovy` Binding has the property; `buildWithParameters` otherwise omits empty defaults.
+- **Jenkins `job --job` scriptPath.** Live JSON omits `definition.scriptPath`; fill from the first `<scriptPath>` in `config.xml`.
+- **Local WDIO spawn buffer.** `runWdio` uses 64MiB `maxBuffer` so Allure/console logs do not truncate at Node’s 1MB default.
+
+### Docs
+
+- **Proving-run blockers.** `skills/qa-wdio-author/references/proving-run-blockers.md`: ExtraArgs Binding, Jenkinsfile `properties {}` ConfigFile reset, folder More overflow, folder-tree scroll, `QA_SKILLS_MAIN_ROOT`.
 
 ## [0.17.1.23] - 2026-08-25
 
@@ -44,6 +71,8 @@
 
 - **Late retry writers can no longer corrupt newer results.** Generation-matched terminal events, atomic promotion, terminal provenance, and stale-attempt guards prevent abandoned children from overwriting canonical results, metadata, findings, reports, or check journals.
 - **Lane authentication fails closed on stale or duplicated sessions.** Reused sessions are closed and verified before credential login, sparse lanes remain deterministic, and reservation mismatches stop dispatch before work launches.
+- **Jenkins web agents filling disk.** Documented the 1 GiB Disk Space Monitor outage on `web_node10.23.34.106` / `web_node10.23.36.175` and added `workspace-gc.sh` (daily cron) so leftover job workspaces can be reclaimed even when Jenkins has marked the node offline.
+- **Vitest collecting git worktrees.** Root `vitest.config.js` now excludes `.worktrees/**`, matching the existing `.claude/worktrees/**` ignore.
 
 ## [0.17.1.22] - 2026-08-24
 
@@ -54,6 +83,7 @@
 ### Fixed
 
 - **Repository baseline verification is clone-stable.** QBT batch tests isolate dotenv credentials; customer-defect trust checks tolerate only the exact macOS ambient temporary-root metadata churn and omit only named Stage 5 operational outputs; frozen-QPO compile stamps use durable knowledge state; presentation statistics verify tracked immutable evidence.
+- **QA Summary discovers cross-project feature PRs.** Feature-context collection now resolves Story and Task children across Jira projects, searches their strict issue-key PR matches, excludes closed candidates, and warns when hierarchy discovery fails.
 
 ## [0.17.1.21] - 2026-08-22
 

@@ -1,7 +1,42 @@
 **Purpose:** Attach screenshots, then post an API v2 wiki comment so thumbnails render. Never print tokens.
-**Related:** [../SKILL.md](../SKILL.md), [../scripts/lib/publish/attach-and-comment.sh](../scripts/lib/publish/attach-and-comment.sh)
+**Related:** [../SKILL.md](../SKILL.md), [./jira-comment.md](./jira-comment.md), [../scripts/lib/publish/attach-and-comment.sh](../scripts/lib/publish/attach-and-comment.sh)
 
-Draft lives at `analysis/jira-comment.md` as **markdown** (headings, bold, code). Do not put `!file|thumbnail!` thumbnail lines in the findings file — live and dry-run `publish --file` appends them. Stage 3 dry-runs it. Stage 4 is live `publish` only after explicit chat approve (`post it` / `approve`).
+Draft lives at `analysis/jira-comment.md` as **markdown** and must follow
+[jira-comment.md](./jira-comment.md). The structured authority is
+`analysis/causation.json`; `analysis/root-cause.md` and the Jira draft are readable
+projections. Do not put `!file|thumbnail!` lines in the findings file.
+
+Both dry-run and live publish run the same causal preflight before loading Jira
+credentials, resolving attachment uploads, or calling Jira. Preflight blocks malformed
+ledgers, a classification section that differs from `renderCausalEvidenceSection`, causal
+claim vocabulary in any other section, invalid headings, and invalid proof artifacts.
+The classification block is structural: regenerate it from the ledger instead of editing
+or appending prose. This rule also blocks calibrated free-form conclusions.
+
+Every proof-bearing evidence entry is a run-root-relative captured artifact path. A URL
+is allowed only when the same evidence field also contains a local capture. Preflight
+derives the run root from the findings and causation paths, strips `:line` or `#anchor`
+before resolution, reads every artifact, and rejects missing or empty files, traversal,
+absolute paths, symlinks that escape the run root, and evidence that points back to the
+findings or causation file. Findings and causation must be files in the same directory
+named `analysis`; the run root is exactly that directory's parent. An explicit run root
+cannot relax this identity check. Discriminating and counterfactual evidence must be
+independent artifacts, not the causation ledger itself.
+
+Artifact existence and readability are necessary controls, not semantic proof. Before
+approval, the human must inspect the generated evidence mapping and source artifacts to
+confirm that each artifact actually supports the statement attached to it. No mechanical
+gate can guarantee that an artifact is truthful or interpreted correctly.
+
+Findings and causation are each capped at 5 MiB and rejected before being read. Evidence
+files are checked for nonzero size and readability with a bounded one-byte probe, so
+binary screenshots are not loaded or decoded during proof preflight.
+
+On success, preflight emits the exact validated findings bytes into a secure temporary
+validated snapshot. Markdown-to-wiki conversion reads only that snapshot; it never
+rereads the original findings path after validation. The original findings and causation
+paths still determine run identity and remain forbidden as self-evidence. The snapshot is
+removed automatically on every exit path.
 
 ## Stage 3 — dry-run the draft
 
@@ -9,21 +44,25 @@ Draft lives at `analysis/jira-comment.md` as **markdown** (headings, bold, code)
 bash skills/customer-defect-analysis/scripts/run.sh publish \
   --issue BCFR-5960 \
   --findings output/customer-defect-analysis/BCFR-5960/analysis/jira-comment.md \
+  --causation output/customer-defect-analysis/BCFR-5960/analysis/causation.json \
   --file output/customer-defect-analysis/BCFR-5960/customer-env/shot.png \
   --file output/customer-defect-analysis/BCFR-5960/inhouse/shot.png \
   --dry-run
 ```
 
-`--dry-run` prints the attachments URL, the comment URL, and the wiki body. No curl. No token on stdout. Show the human the draft path and wait.
+`--dry-run` prints the attachments URL, the comment URL, and the wiki body. No curl. No
+token on stdout. Show the human the draft path, ask them to inspect the generated evidence
+mapping and source artifacts, and wait.
 
 ## Stage 4 — live publish after approve
 
-Only after explicit `post it` / `approve`. Same command without `--dry-run`:
+Only after explicit `post it` / `approve`. Use the same validated artifacts without `--dry-run`:
 
 ```bash
 bash skills/customer-defect-analysis/scripts/run.sh publish \
   --issue BCFR-5960 \
   --findings output/customer-defect-analysis/BCFR-5960/analysis/jira-comment.md \
+  --causation output/customer-defect-analysis/BCFR-5960/analysis/causation.json \
   --file output/customer-defect-analysis/BCFR-5960/customer-env/shot.png \
   --file output/customer-defect-analysis/BCFR-5960/inhouse/shot.png
 ```
@@ -35,6 +74,10 @@ If the human declined, leave `analysis/jira-comment.md` on disk.
 Jira wiki `!file|thumbnail!` only renders **after** the file is an attachment on the issue. Upload first (API v3 multipart), then POST the comment (API **v2** JSON `{ "body": "<wiki>" }`). API v3 ADF comments will not expand `!file|thumbnail!`.
 
 ## Paths
+
+`--causation` is optional only as a path convenience: when omitted, publish requires
+`causation.json` beside `--findings`. Missing or invalid causal evidence exits `1` before
+any attachment or comment request.
 
 `--file` may be absolute (the workspace path `init` prints) or relative. Paths containing `..` are rejected. Names containing `;`, `|`, `!`, or a newline are rejected. Files are preflighted to exist before any Jira POST, including `--dry-run`. Absolute paths do not require `cd` to the repo root. If the comment POST fails after attachments landed, the script warns that those files are already on the ticket (no rollback) and exits non-zero. Wiki thumbnails use the basename when every `--file` name is unique. When two or more share a basename, the uploaded name and thumbnail become `<parent-dir>-<basename>`:
 

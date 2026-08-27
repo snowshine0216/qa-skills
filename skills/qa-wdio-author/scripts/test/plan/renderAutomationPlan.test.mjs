@@ -1,0 +1,152 @@
+import { describe, it, expect } from 'vitest'
+import { ENV_URLS } from '../../lib/cli/envMap.mjs'
+import { renderAutomationPlan } from '../../lib/plan/renderAutomationPlan.mjs'
+import { loadContractFixture } from '../contract/loadFixture.mjs'
+
+const GUIDS = Object.freeze([
+  '0123456789ABCDEF0123456789ABCDEF',
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  'CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC',
+  'DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD',
+])
+
+const HEADINGS = Object.freeze([
+  'Environment',
+  'Selected cases',
+  'Bindings',
+  'Declared changes',
+  'Spec paths',
+  'Config path',
+  'Local command',
+  'PR / CI identity',
+  'Out of scope',
+])
+
+const TC_CONTRACT = loadContractFixture('tc-shape')
+const PROSE_CONTRACT = loadContractFixture('prose-shape')
+
+const TC_INPUT = Object.freeze({
+  contract: TC_CONTRACT,
+  parsed: { feature: 'BCIN-9122' },
+  task: {
+    env: 'pq2sm',
+    env_url: ENV_URLS.pq2sm,
+    automation_user: 'tqmsuser',
+  },
+})
+
+const PROSE_INPUT = Object.freeze({
+  contract: PROSE_CONTRACT,
+  parsed: { feature: 'FEAT-SYN' },
+  task: {
+    env: 'pq2sm',
+    env_url: ENV_URLS.pq2sm,
+    automation_user: 'tqmsuser',
+  },
+})
+
+const headingNames = (markdown) =>
+  [...markdown.matchAll(/^## (.+)$/gm)].map((match) => match[1])
+
+describe('renderAutomationPlan headings', () => {
+  it('emits generic headings in stable order', () => {
+    const found = headingNames(renderAutomationPlan(TC_INPUT))
+    const normalized = found.map((heading) => HEADINGS.find((name) => heading.includes(name)))
+    expect(normalized).toEqual(HEADINGS)
+  })
+
+  it('titles the feature without Tracer and awaits --approve-plan on the contract digest', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    expect(markdown).toMatch(/^# Automation plan — BCIN-9122$/m)
+    expect(markdown).not.toMatch(/Tracer/)
+    expect(markdown).toContain('Feature: `BCIN-9122`')
+    expect(markdown).toContain('Suite slug: `report-sql-view`')
+    expect(markdown).toContain('Mode: `refactor`')
+    expect(markdown).toContain('Status: awaiting `--approve-plan`')
+    expect(markdown).toContain(
+      '`--approve-plan` attests the **canonical contract digest**, not these markdown bytes.',
+    )
+  })
+})
+
+describe('renderAutomationPlan tc-shape projection', () => {
+  const markdown = renderAutomationPlan(TC_INPUT)
+
+  it('names the SQL View spec, config, case, and primary user, with bindings none', () => {
+    expect(markdown).toContain('TC81200_1')
+    expect(markdown).toContain(
+      'tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js',
+    )
+    expect(markdown).toContain('reportSqlView.config.xml')
+    expect(markdown).toContain('`tqmsuser`')
+    expect(markdown).toContain('pq2sm')
+    expect(markdown).toContain(ENV_URLS.pq2sm)
+    expect(markdown).toMatch(/\*\*none\*\*/)
+  })
+
+  it('does not contain item-description, BCED, or Home/Folder bind checklist copy', () => {
+    expect(markdown).not.toMatch(/item-description/i)
+    expect(markdown).not.toMatch(/ItemInfo/)
+    expect(markdown).not.toMatch(/itemInfoDescription/)
+    expect(markdown).not.toMatch(/BCED/)
+    expect(markdown).not.toContain('homeDashboard')
+    expect(markdown).not.toContain('homeReport')
+    expect(markdown).not.toContain('folderDocument')
+    expect(markdown).not.toContain('folderReport')
+    expect(markdown).not.toMatch(/Home\/Folder/)
+    expect(markdown).not.toContain('Visibility checklist')
+  })
+})
+
+describe('renderAutomationPlan prose-shape projection', () => {
+  it('lists fixture binding keys and kinds only', () => {
+    const markdown = renderAutomationPlan(PROSE_INPUT)
+    expect(markdown).toContain('`targetFolder`')
+    expect(markdown).toContain('`folderPath`')
+    expect(markdown).toContain('`object_id_name`')
+    expect(markdown).toContain('`string_array`')
+    expect(markdown).toContain('TC90001_1')
+    expect(markdown).toContain('FolderFilter.config.xml')
+    expect(markdown).toContain('tests/wdio/specs/regression/filters/objects.js')
+    expect(markdown).not.toMatch(/\*\*none\*\*/)
+  })
+})
+
+describe('renderAutomationPlan secrets and identity', () => {
+  it('never emits GUIDs, password values, or a Jenkins hostname', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    for (const guid of GUIDS) {
+      expect(markdown).not.toContain(guid)
+    }
+    expect(markdown).not.toMatch(/password/i)
+    expect(markdown).not.toMatch(/users\.json/)
+    expect(markdown).not.toMatch(/LibraryWeb_/)
+    expect(markdown).not.toMatch(/labs\.microstrategy\.com/)
+    expect(markdown).not.toMatch(/tec-l-/)
+  })
+
+  it('identifies local command by config basename and case ids', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    const section = markdown.split('## Local command')[1].split('## PR / CI identity')[0]
+    expect(section).toContain('reportSqlView.config.xml')
+    expect(section).toContain('TC81200_1')
+    expect(section).not.toContain('tests/wdio/specs/regression/config')
+  })
+
+  it('identifies PR/CI by repo, base, head, title, and config_file', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    const section = markdown.split('## PR / CI identity')[1].split('## Out of scope')[0]
+    expect(section).toContain('mstr-kiai/web-dossier')
+    expect(section).toContain('m2021')
+    expect(section).toContain('codex/bcin-9122-report-sql-view')
+    expect(section).toContain('BCIN-9122; keep report SQL View coverage')
+    expect(section).toContain('reportSqlView.config.xml')
+    expect(section).not.toContain('Jenkinsfile')
+  })
+
+  it('states that the skill does not create objects or users', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    expect(markdown).toMatch(/does not create objects or users/)
+  })
+})

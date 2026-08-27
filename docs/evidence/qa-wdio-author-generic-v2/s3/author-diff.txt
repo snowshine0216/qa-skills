@@ -1,0 +1,1 @@
+tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js

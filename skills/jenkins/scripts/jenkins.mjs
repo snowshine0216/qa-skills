@@ -3,6 +3,10 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { getJenkinsConfig, mergeConfig, loadDotenv } from '../../../lib/env.mjs'
+import { queueUrlFromLocation } from './lib/queue-url/queueUrl.mjs'
+import { JOB_API_TREE, summarizeJob } from './lib/job/summarizeJob.mjs'
+import { scriptPathFromConfigXml } from './lib/job/scriptPathFromConfigXml.mjs'
+import { pollConfig, pollQueueItem } from './lib/queue-item/queueItem.mjs'
 
 // Pure: build Basic auth header from user + token
 export function buildAuthHeader(user, token) {
@@ -58,6 +62,7 @@ export function parseArgs(argv) {
     threshold: null,
     script: null,
     scriptFile: null,
+    url: null,
   }
 
   let i = 0
@@ -78,6 +83,7 @@ export function parseArgs(argv) {
     if (arg === '--threshold') { result.threshold = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--script') { result.script = argv[i + 1] ?? null; i += 2; continue }
     if (arg === '--script-file') { result.scriptFile = argv[i + 1] ?? null; i += 2; continue }
+    if (arg === '--url') { result.url = argv[i + 1] ?? null; i += 2; continue }
     if (!arg.startsWith('-') && result.command === null) { result.command = arg; i += 1; continue }
     i += 1
   }
@@ -117,12 +123,14 @@ export async function requestBinary(baseUrl, authHeader, path, destPath) {
   return destPath
 }
 
-const COMMANDS = ['jobs', 'build', 'status', 'console', 'stop', 'queue', 'nodes', 'artifacts', 'groovy']
+const COMMANDS = ['jobs', 'build', 'job', 'queue-item', 'status', 'console', 'stop', 'queue', 'nodes', 'artifacts', 'groovy']
 
 function usage() {
   return `Usage:
   jenkins.mjs --ci <label> jobs [--pattern <glob>] [--view <name>] [--fail-on-failures]
   jenkins.mjs --ci <label> build --job <jobName> [--params '<json>']
+  jenkins.mjs --ci <label> job --job <jobName>
+  jenkins.mjs --ci <label> queue-item --url <queueUrl>
   jenkins.mjs --ci <label> status --job <jobName> [--build <number>] [--last] [--tree <expr>]
   jenkins.mjs --ci <label> console --job <jobName> [--build <number>] [--last] [--tail <lines>]
   jenkins.mjs --ci <label> stop --job <jobName> --build <number>
@@ -166,9 +174,64 @@ async function request(baseUrl, authHeader, path, { method = 'GET', body = undef
   try { return JSON.parse(text) } catch { return text }
 }
 
+async function postExpectingLocation(baseUrl, authHeader, path, extraHeaders = {}) {
+  const url = `${baseUrl}${path}`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: authHeader, ...extraHeaders },
+    redirect: 'manual',
+  })
+  const text = await res.text()
+  const accepted = res.ok || (res.status >= 300 && res.status < 400)
+  if (!accepted) {
+    console.error(JSON.stringify({ ok: false, status: res.status, url, error: text }, null, 2))
+    process.exit(10)
+  }
+  return res.headers.get('location')
+}
+
+async function getJsonByUrl(authHeader, absoluteUrl) {
+  const res = await fetch(absoluteUrl, {
+    method: 'GET',
+    headers: buildRequestHeaders(authHeader, 'GET'),
+  })
+  const text = await res.text()
+  try {
+    return { status: res.status, body: JSON.parse(text) }
+  } catch {
+    return { status: res.status, body: text }
+  }
+}
+
 async function requestJson(baseUrl, authHeader, path, options = {}) {
   const result = await request(baseUrl, authHeader, path, options)
   return typeof result === 'string' ? { raw: result } : result
+}
+
+function isBlankScriptPath(scriptPath) {
+  return scriptPath == null || String(scriptPath).trim() === ''
+}
+
+async function readJobConfigXml(baseUrl, authHeader, jobName) {
+  const url = `${baseUrl}/job/${encodeURIComponent(jobName)}/config.xml`
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Authorization: authHeader },
+    })
+    if (!res.ok) return null
+    return await res.text()
+  } catch {
+    return null
+  }
+}
+
+async function summarizeJobWithScriptPath(baseUrl, authHeader, jobName, apiJson) {
+  const summary = summarizeJob(apiJson)
+  if (!isBlankScriptPath(summary.scriptPath)) return summary
+  const scriptPath = scriptPathFromConfigXml(await readJobConfigXml(baseUrl, authHeader, jobName))
+  if (scriptPath == null) return summary
+  return { ...summary, scriptPath }
 }
 
 async function main() {
@@ -213,17 +276,59 @@ async function main() {
     if (!opts.job) { console.error(usage()); process.exit(1) }
     const params = opts.params ? JSON.parse(opts.params) : null
     let buildPath
+    let extraHeaders = {}
     if (params && Object.keys(params).length > 0) {
       const crumb = await requestJson(url, auth, '/crumbIssuer/api/json')
-      const headers = { [crumb.crumbRequestField]: crumb.crumb }
+      extraHeaders = { [crumb.crumbRequestField]: crumb.crumb }
       buildPath = `/job/${encodeURIComponent(opts.job)}/buildWithParameters?${new URLSearchParams(params)}`
-      await fetch(`${url}${buildPath}`, { method: 'POST', headers: { Authorization: auth, ...headers } })
     } else {
       buildPath = `/job/${encodeURIComponent(opts.job)}/build`
-      await request(url, auth, buildPath, { method: 'POST' })
     }
+    const location = await postExpectingLocation(url, auth, buildPath, extraHeaders)
     const queue = await requestJson(url, auth, '/queue/api/json')
-    console.log(JSON.stringify({ ok: true, job: opts.job, triggered: true, queueItem: queue.items?.[0] || null }, null, 2))
+    console.log(JSON.stringify({
+      ok: true,
+      job: opts.job,
+      triggered: true,
+      queueUrl: queueUrlFromLocation(location, url),
+      queueItem: queue.items?.[0] || null,
+    }, null, 2))
+    return
+  }
+
+  if (opts.command === 'job') {
+    if (!opts.job) { console.error(usage()); process.exit(1) }
+    const data = await requestJson(url, auth, `/job/${encodeURIComponent(opts.job)}/api/json?tree=${JOB_API_TREE}`)
+    const summary = await summarizeJobWithScriptPath(url, auth, opts.job, data)
+    console.log(JSON.stringify(summary, null, 2))
+    return
+  }
+
+  if (opts.command === 'queue-item') {
+    if (!opts.url) { console.error(usage()); process.exit(1) }
+    const { intervalMs, maxAttempts } = pollConfig(process.env)
+    let result
+    try {
+      result = await pollQueueItem({
+        getJson: (apiUrl) => getJsonByUrl(auth, apiUrl),
+        sleep: (ms) => new Promise(resolve => setTimeout(resolve, ms)),
+        queueUrl: opts.url,
+        intervalMs,
+        maxAttempts,
+      })
+    } catch (err) {
+      if (err.status) {
+        console.error(JSON.stringify({ ok: false, status: err.status, url: err.url, error: err.body }, null, 2))
+        process.exit(10)
+      }
+      throw err
+    }
+    console.log(JSON.stringify({
+      ok: result.ok,
+      url: result.url,
+      gone: result.gone,
+      executable: result.executable,
+    }, null, 2))
     return
   }
 

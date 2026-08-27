@@ -140,6 +140,14 @@ eks-gen-kubeconfig --cluster Cluster-CTC --server https://10.16.34.50:6443 \
   --token "<sa-token>" --namespace env-yi0xg96n
 # Output: /Users/xuyin/Documents/Repository/eks/env-yi0xg96n.kubeconfig
 
+# Persistent-backup convention
+#
+# "Persist backup <alias>" means: create a verified backup with the local AWS SSO
+# workflow and retain it in the permanent bucket under the environment alias:
+# s3://mci-dev-mstrbak/<alias>/. This is the default durable destination; do not
+# use the static-credential handler path for a persistent backup unless the user
+# explicitly requests it or AWS SSO is unavailable.
+#
 # Backup to S3 (see references/backup.md for full documentation)
 #
 # Two paths — pick by how you authenticate to S3:
@@ -164,6 +172,8 @@ aws sso login                                  # establish the local session fir
 eks-backup-sso pq2sm                           # -> s3://mci-dev-mstrbak/mci-pq2sm-dev/mci-pq2sm-dev-iserver-0-<ts>.tar.gz
 eks-backup-sso pq2sm --s3-url s3://mci-dev-mstrbak/mci-pq2sm-dev/   # explicit destination prefix
 eks-backup-sso pq2sm --bucket my-bucket --keep-cr                  # override bucket, retain the CR
+# Persisted backup (permanent convention):
+eks-backup-sso u6btx --s3-url s3://mci-dev-mstrbak/u6btx/          # -> s3://mci-dev-mstrbak/u6btx/<object>.tar.gz
 
 eks-migrate jlonq                 # config-only migration of jlonq from tanzu
 eks-migrate jlonq --mode full     # full migration including biweb

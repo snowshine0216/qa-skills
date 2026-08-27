@@ -121,3 +121,26 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Clear stale mixed-unit projection sidecars.** A same-generation rebuild without a proven-absence projection must atomically remove an older sidecar so commit cannot reapply a dropped check that was not dispatched.
 - [ ] **Preserve force-promotion history when the prior sync report is unreadable.** Do not reduce permissions, corruption, or parse failures to an empty prior promotion set that the next sync overwrites.
 - [ ] **Quarantine corrupt known-absence registries before reset.** The shipped missing/corrupt compatibility read returns an empty registry; preserve damaged bytes before a later proof atomically replaces the file so prior evidence remains diagnosable.
+
+## Followups — QA Summary PR discovery (v0.17.1.22)
+
+- [ ] **Fail feature-context collection when Jira/GitHub dependency access or PR-state resolution is incomplete.** A collector must not turn authentication, rate-limit, or network failures into an authoritative empty `feature_prs.json`.
+- [ ] **Warn when hierarchy output is non-empty but unparsable.** An exit-zero Jira response with an unexpected format currently becomes an empty hierarchy result.
+- [ ] **Persist hierarchy-discovery degradation for approval review.** A Jira hierarchy failure warns and falls back to native subtasks, but the run can still reach approval without a durable incomplete-evidence marker.
+- [ ] **Define a fair 50-child cap across native and hierarchy sources.** Fifty native subtasks can consume the cap before any hierarchy-discovered Story or Task is retained.
+
+## Followups — CDA Jira comment contract (v0.17.1.25)
+
+- [ ] **Inspect hunt title filter.** `gh search prs "<defect-key>"` then keep `^ISSUE-KEY[;:]` drops introducing PRs titled with US/story keys (BCIN-9684 / mojojs#2381). Blame remains the fallback; consider matching story keys from Jira Integration comments too.
+
+## Followups — qa-wdio-author generic-v2 (v0.17.1.26)
+
+- [ ] **Concurrent `--resume` / `--supersede-run` has no worktree lock.** Two processes can interleave `task.json` / git / Jenkins on the shared `QA_WDIO_WORKTREE`.
+- [ ] **Jenkins poll has no deadline.** `confirmCiRun` `spawnSync` + `for (;;)` can hang if `jenkins.mjs` never returns a terminal result.
+- [ ] **Author TC presence is substring.** `evaluateAuthorCompletion` uses `specText.includes(id)`, so `TC81200_1` matches `TC81200_10`.
+- [ ] **Production `confirmAuthor` still defaults `checksOk: true`.** Real WDIO lint is deferred; the close gate does not run it.
+
+## Followups — qa-wdio-author proving run (v0.17.1.24)
+
+- [ ] **Jenkinsfile `properties {}` resets stored ConfigFile** after the pipeline starts. Skill still does not pass ConfigFile; operator must restore `ItemInfo_Description.config.xml` before `--ci-job` and before any retrigger. Documented in `references/proving-run-blockers.md`.
+- [ ] **One default `QA_WDIO_WORKTREE` per WDIO branch.** Two proving runs on the same tracer will stomp the worktree and Library objects.

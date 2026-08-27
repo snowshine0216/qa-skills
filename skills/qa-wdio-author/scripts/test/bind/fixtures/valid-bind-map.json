@@ -1,0 +1,23 @@
+{
+  "project": {
+    "id": "0123456789ABCDEF0123456789ABCDEF",
+    "name": "Automation Project"
+  },
+  "homeDashboard": {
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "name": "Home Dashboard"
+  },
+  "homeReport": {
+    "id": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "name": "Home Report"
+  },
+  "folderDocument": {
+    "id": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+    "name": "Folder Document"
+  },
+  "folderReport": {
+    "id": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "name": "Folder Report"
+  },
+  "folderPath": ["Shared Reports"]
+}

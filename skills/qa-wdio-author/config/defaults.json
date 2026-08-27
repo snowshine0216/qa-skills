@@ -1,0 +1,7 @@
+{
+  "default_env_alias": "u6btx",
+  "repository": "mstr-kiai/web-dossier",
+  "base_branch": "m2021",
+  "ci_label": "web_dossier_ci",
+  "ci_script_path": "libraryTest/Jenkinsfile_web.groovy"
+}

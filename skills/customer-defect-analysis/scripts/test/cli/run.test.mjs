@@ -1,10 +1,12 @@
-import { mkdtempSync, rmSync, existsSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, existsSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { baseLedger } from '../causation/fixtures.mjs'
+import { renderCausalEvidenceSection } from '../../lib/causation/validate-artifacts.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../../run.sh', import.meta.url))
 const SKILL_MD = fileURLToPath(new URL('../../../SKILL.md', import.meta.url))
@@ -72,11 +74,31 @@ describe('run.sh', () => {
 
   it('publish --dry-run delegates to attach-and-comment.sh', { timeout: 65000 }, () => {
     const workspace = tempDir()
-    writeFileSync(join(workspace, 'root-cause.md'), '## Root cause\nLooks like an upgrade miss.\n')
+    const analysisDir = join(workspace, 'analysis')
+    mkdirSync(analysisDir, { recursive: true })
+    const ledger = baseLedger()
+    writeFileSync(join(analysisDir, 'root-cause.md'), [
+      '## How to reproduce in-house',
+      'Open the object.',
+      '## Workaround',
+      'None.',
+      renderCausalEvidenceSection(ledger),
+    ].join('\n'))
+    writeFileSync(join(analysisDir, 'causation.json'), JSON.stringify(ledger, null, 2))
+    for (const locator of [
+      'requirements/supported-behavior.md',
+      'inhouse/repro.png',
+      'src/guard.ts',
+      'analysis/git-blame-guard.txt',
+    ]) {
+      const path = join(workspace, locator)
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, 'captured evidence')
+    }
     writeFileSync(join(workspace, 'shot1.png'), 'png')
     const result = spawnSync(
       'bash',
-      [SCRIPT, 'publish', '--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', 'shot1.png', '--dry-run'],
+      [SCRIPT, 'publish', '--issue', 'BCFR-5960', '--findings', 'analysis/root-cause.md', '--file', 'shot1.png', '--dry-run'],
       {
         cwd: workspace,
         encoding: 'utf8',
@@ -99,6 +121,7 @@ describe('run.sh', () => {
   it('SKILL.md names the four gated stages and draft artifacts', () => {
     const skill = readFileSync(SKILL_MD, 'utf8')
     const stage1 = skill.slice(skill.indexOf('### 1. Reproduce'), skill.indexOf('### 2. Inspect'))
+    const stage2 = skill.slice(skill.indexOf('### 2. Inspect'), skill.indexOf('### 3. Draft'))
     const stage3 = skill.slice(skill.indexOf('### 3. Draft'), skill.indexOf('### 4. Post'))
     expect(skill).toContain('### 1. Reproduce')
     expect(skill).toContain('### 2. Inspect')
@@ -118,6 +141,8 @@ describe('run.sh', () => {
     expect(stage1).toMatch(/approve/)
     expect(stage1).toMatch(/not to treat|do not treat/i)
     expect(stage1).toMatch(/stage 4/i)
+    expect(stage2).toMatch(/introducing PR/i)
+    expect(stage2).toMatch(/explicit gap/)
   })
 
   it('inspect.md documents the playwright-cli capture recipe', () => {
@@ -140,6 +165,18 @@ describe('run.sh', () => {
     expect(inspect).toContain('bodyError')
     expect(inspect).toMatch(/empty/i)
     expect(inspect).toMatch(/\bstop\b/i)
+  })
+
+  it('inspect.md documents the causation ledger fields consumed by publish preflight', () => {
+    const inspect = readFileSync(INSPECT_MD, 'utf8')
+    expect(inspect).toContain('analysis/causation.json')
+    expect(inspect).toContain('parentDiffEvidence')
+    expect(inspect).toContain('deployedEvidence')
+    expect(inspect).toContain('propagationEvidence')
+    expect(inspect).toContain('counterfactualEvidence')
+    expect(inspect).toContain('persistence-output-consumer')
+    expect(inspect).toMatch(/supported hypothesis[\s\S]{0,160}falsified alternative/i)
+    expect(inspect).toMatch(/placeholder[\s\S]{0,120}(unknown|TBD|N\/A)/i)
   })
 
   it('reproduce.md points at inspect.md after a confirmed repro', () => {

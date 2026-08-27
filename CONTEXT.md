@@ -1,6 +1,6 @@
 # qa-skills
 
-This repo bundles QA-focused agent skills that read Jira / Confluence / Jenkins / wiki state and produce structured artifacts (test plans, defect reports, RCAs, etc.). The language below covers the cross-functional augmentation work for `qa-plan-orchestrator`; expand as new domains are grilled.
+This repo bundles QA-focused agent skills that read Jira / Confluence / Jenkins / wiki state and produce structured artifacts (test plans, defect reports, RCAs, etc.). The language below covers the cross-functional augmentation work for `qa-plan-orchestrator` and Library WDIO authoring for `qa-wdio-author`; expand as new domains are grilled.
 
 ## Language
 
@@ -680,6 +680,64 @@ _Avoid_: attempt cap, auto-close, abort identity, per-trial-terminal, operator d
 **Lock witness**:
 A matcher-satisfying file the Input adapter writes so a required Dynamic-template-v5 family is present, whose only claim is a fact already in Frozen evidence or the lock.
 _Avoid_: Placeholder (an XF template substitution slot), absence witness, family presence file, dummy evidence.
+
+### WDIO authoring
+
+**qa-wdio-author**:
+The skill that authors Library WebdriverIO automation from a QA plan into `web-dossier/tests/wdio`. It does not execute product tests the way qa-browser-test does; it authors specs, page objects, config XML, and a CI job checklist, then gates on local and CI green.
+_Avoid_: qa-wdio, wdio-author (as the skill id), qa-browser-test (sibling; executes Playwright against a plan).
+
+**Automation environment**:
+The Library URL WDIO runs against. Distinct from the [[Feature test environment]]. Printed default is `u6btx` (`https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/`). Alternate listed choice is `pq2sm` (`https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/`). See [ADR 0030](docs/adr/0030-automation-environment-is-not-feature-test-environment.md).
+_Avoid_: Feature test environment, QBT env, tec-l-1183620 as the default.
+
+**Feature test environment**:
+The Library env a qa-plan-orchestrator / qa-browser-test run used to plan or execute the feature (e.g. `tec-l-1183620`). Never the qa-wdio-author default.
+_Avoid_: Automation environment.
+
+**Automation user**:
+A Library user the operator provisions on the Automation environment. For description-edit TCs this user must satisfy `selectCanRenameOrEditDescription`: Web Manage Folder Objects, object-type create, write ACL, and folder management supported. The skill never creates users. No printed username default; halt until the operator types one. Lab password is empty (`--params.credentials.password=`); never stored in artifacts; there is no `TESTER_PASSWORD`.
+_Avoid_: editor-eligible, mstr1, tester_auto as implied default, QBT lane user, `yaqzhu` (wdio.conf default).
+
+**Automation ineligible user**:
+A Library user the operator provisions on the Automation environment who can open item-info but fails `selectCanRenameOrEditDescription` (tracer strip: Web Manage Folder Objects). Asked at `inputs` when the QA plan has in-scope Library P0/P1 privilege-hide scenarios — no printed username default; the skill never creates users. Authored WDIO bakes the username; specs do not read the skill flag at runtime. Username only — no Library user id. See [ADR 0035](docs/adr/0035-ineligible-username-is-transcribed-into-suite-local-users-js.md).
+_Avoid_: editor-ineligible as a WDIO default account, stripping create privilege (type-specific and brittle across Report/Dashboard/Document), detecting the need from the Automation plan (it does not exist yet at `inputs`), fleet `constants/` as the proving-run home, `testData/users.json` as login, CLI `Tester` as this user.
+
+**Bind map**:
+The operator-supplied JSON of object identities on the [[Automation environment]] for one `qa-wdio-author` run. Distinct from authored WDIO literals transcribed from it. Specs do not read it at runtime. See [ADR 0033](docs/adr/0033-bind-map-is-transcribed-into-authored-wdio.md).
+_Avoid_: QBT shard GUIDs as defaults, `constants/library.js` as the tracer bind, a file specs read at runtime, Feature-lab inventory IDs.
+
+**Description restore**:
+Returning a bound object's description to the text it had when the mutating TC started, after that TC. Privilege TCs do not restore. See [ADR 0034](docs/adr/0034-description-restore-is-rest-not-item-info-ui.md).
+_Avoid_: restoring through the item-info UI under test, dossier snapshot restore, leaving the mutated description.
+
+**Automation plan**:
+The first-class markdown artifact (`automation_plan.md`) that names which WDIO TCs to author, why, grouped skips, and tradeoffs. It cites [[Bind map]] roles and display names, not GUIDs. Authoring does not start until the operator approves those bytes; a rewrite needs a new approval.
+_Avoid_: QA plan (that is `qa_plan_final.md`), test progress, JSON sidecar, bind GUIDs in the plan.
+
+**Tracer suite**:
+The BCED-5250 proving-run slice this map's exit gate requires: one feature folder, two specs (eligible + privilege), getters on existing page objects (no new POM class), one config XML, one [[CI job destination]], five TCs — not the full Library-applicable plan.
+_Avoid_: Full BCED-5250 suite, one-TC-only, one-spec-only, PR full regression.
+
+**CI job destination**:
+The Jenkins job name the operator authors by copying a job on `tec-l-1081462` (`web_dossier_ci`). Prompted once when putting the suite on CI, not at run start. The skill does not create the job.
+_Avoid_: Jenkinsfile (the Groovy template), ConfigFile (the WDIO XML name), createItem.
+
+**CI-green**:
+The `ci_run` gate: this proving-run trigger's queue item on the [[CI job destination]] is Jenkins `SUCCESS` with ParametersAction `Branch` = the [[WDIO branch]], tracer `ConfigFile`, and empty `tcList`. Distinct from local-green (five `👉✅` + WDIO exit 0). See [ADR 0032](docs/adr/0032-ci-green-is-this-trigger-success-plus-suite-identity.md).
+_Avoid_: lastSuccessfulBuild, Allure presence as the gate, console `👉✅` as the CI bar.
+
+**WDIO branch**:
+The web-dossier git branch the skill authors onto and opens a PR from. Distinct from `m2021`. Named `<FEATURE>-<suite-slug>` (tracer: `BCED-5250-item-info-description`). Proving-run CI GetCode uses this name as trigger `params.Branch`; the copied job's stored default stays `m2021`. See [ADR 0031](docs/adr/0031-proving-run-ci-checks-out-the-wdio-branch.md).
+_Avoid_: authoring on `m2021`, a run-id in the branch name, a PR ref as Jenkins `Branch`.
+
+**TC title prefix**:
+The `it('[BCED-5250_NN] …')` identity `selectTC` already accepts. Pilot suites are XML-only; they are not added to `featureMapping.json`.
+_Avoid_: TC##### as required for the pilot, featureList registration.
+
+**Reserved stage**:
+One row in `qa-wdio-author`'s TRACE_PIPELINE. Gate id equals stage id. The ten ids in order are `init`, `inputs`, `bind`, `plan`, `author`, `local_run`, `pr`, `ci_job`, `ci_run`, `finalize`. The run dashboard shows every reserved stage even when `not_run`. Operator waits are `phase_halt` / `spawn_pause` steps on a parent stage, not extra rows. There is no post-completion tail.
+_Avoid_: phase (QPO dual vocabulary), halt stage, local_green / ci_green as pipeline rows.
 
 ## Flagged ambiguities
 

@@ -57,7 +57,7 @@ Written by the subagent; read by phase 1 `--post` and phase 2 manifest builder.
     "number": 42,
     "linkedIssueKey": "<Jira key of the sub-task or parent that linked this PR>",
     "sourceKind": "feature_change",
-    "extractionSource": "subtask_remotelinks | subtask_comments | parent_remotelinks | parent_comments",
+    "extractionSource": "subtask_remotelinks | subtask_comments | subtask_github_search | parent_remotelinks | parent_comments",
     "notes": "<optional string>"
   }
 ]
@@ -67,7 +67,15 @@ Written by the subagent; read by phase 1 `--post` and phase 2 manifest builder.
 
 - Always write this file, even if the array is empty (`[]`).
 - Cap at 50 sub-tasks to bound API calls.
-- Deduplicate by URL — the same PR must not appear twice.
+- For every child key, inspect Jira comments and remote links first with
+  `jira issue view <CHILD> --raw` and `/rest/api/3/issue/<CHILD>/remotelink`.
+- Then run `gh search prs "<ISSUE-KEY>"` for that child. Keep only titles matching
+  `^ISSUE-KEY[;:]`; a body-only, number-only, or non-prefix match is not evidence.
+- Resolve every candidate URL's state before writing the artifact, regardless of whether it
+  came from Jira comments, Jira remote links, or `gh search prs`. Exclude every candidate
+  whose resolved state is `CLOSED`; retain only `OPEN` and `MERGED` candidates. Use state only
+  for filtering; do not write it to `feature_prs.json`.
+- Deduplicate canonical PRs by `owner/repository#number` — the same PR must not appear twice.
 - `sourceKind` is always `"feature_change"` for entries in this file.
 - `number` must be the integer PR number parsed from the URL.
 

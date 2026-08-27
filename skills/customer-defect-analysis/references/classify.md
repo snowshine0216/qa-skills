@@ -1,38 +1,110 @@
-**Purpose:** Classify the defect and name the owner from history, not from the current triage assignee.
-**Related:** [../SKILL.md](../SKILL.md), [./read-jira.md](./read-jira.md), [./reproduce.md](./reproduce.md)
+**Purpose:** Classify scope and change history independently, then name the owner from evidence rather than the current triage assignee.
+**Related:** [../SKILL.md](../SKILL.md), [./inspect.md](./inspect.md), [./jira-comment.md](./jira-comment.md)
 
-## Three classes
+## Two independent axes
 
-| Class | Meaning | Typical evidence |
-|---|---|---|
-| **upgrade-regression** | Worked on the prior build; broke after upgrade / metadata update / MD migration. | Version pin in the ticket; MD/upgrade logs; sibling tickets on the same upgrade; a flag or object the MD pass did not carry forward (example: Prompts-folder `UseInheritedLongName`). |
-| **product regression** | Fails on a healthy in-house project on the same (or newer) build, with headroom. | In-house repro screenshots; feature ticket named in comments; recent code change. |
-| **env-only** | Only the customer/lab env fails. In-house did-not-repro. | ODBC / I-Server memory / license / missing warehouse; customer-only config. |
+Record both values in `analysis/causation.json` and project them into
+`analysis/root-cause.md`. Do not use the combined labels `upgrade-regression` or
+`product regression`.
 
-Pick one class. If both upgrade and product apply, prefer the one the **first failing change** supports, and say so in `root-cause.md`.
+### `scopeDomain`
 
-## What to read before classifying
+| Value | Meaning |
+|---|---|
+| `product-code` | The behavior reproduces in a healthy product environment and violates a contract supported by requirements, documentation, design, or an equivalent working path. |
+| `upgrade-migration` | Evidence locates the failure in an upgrade, metadata update, or migration transformation. This describes scope, not change history. |
+| `environment-config` | The failure depends on customer-only configuration, capacity, licensing, warehouse, deployment, or data. |
+| `unsupported-capability` | Authoritative contract evidence shows the requested behavior was not supported. This is an enhancement gap unless a supported behavior also fails. |
+| `unresolved` | Evidence does not yet distinguish the domains. |
 
-1. Sibling tickets (`jira-run.sh issue list -p <PROJ> -q '…'` — see [read-jira.md](./read-jira.md)).
-2. Feature tickets named in comments (parent / `is implemented by` / pasted keys).
-3. MD / upgrade logs attached to the ticket or linked from comments.
-4. reports-work vs dossier-fails split: a reports-work failure is not automatically a dossier bug, and the reverse is also true.
+Resolved domains require captured, locator-shaped proof: `product-code` requires
+`expectedContractEvidence`; `upgrade-migration` requires `migrationEvidence`;
+`unsupported-capability` requires `unsupportedCapabilityEvidence`; and
+`environment-config` requires both `customerOnly: true` and `environmentEvidence`
+containing a captured evidence locator. Customer-only wording or arbitrary prose alone
+leaves scope `unresolved`. Every resolved domain also requires an observed fact backed by
+a locator-shaped evidence artifact.
+
+An in-house reproduction alone does not establish `product-code`; it rules against a
+customer-only environment explanation but leaves product code versus unsupported
+capability `unresolved`. Select `product-code` only when requirements, documentation,
+design, a support matrix, or another authoritative source proves the expected behavior
+is supported. A current in-house failure never proves historical regression by itself.
+Contradictory scope evidence resolves to `unresolved`. Examples include customer-only plus equivalent
+in-house failure, or both supported-contract and unsupported-capability sources—use
+`unresolved`. Preserve both evidence sets and run a discriminating check; never choose a
+domain by precedence.
+
+### `changeStatus`
+
+| Value | Meaning |
+|---|---|
+| `proven-regression` | An equivalent known-good state and first-bad state are captured with exact build and deployment lineage. |
+| `suspected-regression` | History alleges prior success, but the equivalent comparison or lineage is incomplete. |
+| `no-regression-evidence` | The current scope is known, but no equivalent prior-good state has been demonstrated. |
+| `unresolved` | Available evidence cannot determine change history. |
+
+`proven-regression` requires the same action, object/template/data shape, relevant
+flags/settings, and success criterion. Record exact good/bad builds, deployments,
+outcomes, and evidence paths. A different column type, object shape, flag, or action is
+a positive control, not an equivalent release control.
+
+## Causal status
+
+Record one of:
+
+- `established`: one evidence-backed supported hypothesis and at least one evidence-backed
+  falsified alternative are linked by the same discriminating test, and the trace reaches
+  persistence or the output consumer.
+- `proximal-mechanism`: evidenced `trigger` and `guard-business-logic` mechanism stages
+  are demonstrated, but the downstream state/output behavior is not.
+- `unproven`: hypotheses remain viable without a discriminating result.
+- `unresolved`: reproduction or evidence is insufficient to form a causal result.
+
+Keep observed facts, inferences, unknowns, hypotheses, discriminating tests, mechanism
+steps, and candidate changes separate. Do not turn an inference into an observed fact,
+or put affirmative causal, regression, or introducing-change claims in observed facts.
+
+## Candidate-change roles
+
+Classify each discovered change as `introducing`, `exposing-enabling`,
+`guard-enforcement`, `incomplete-fix`, `repair`, `related`, or `unproven`.
+
+An `introducing` PR must pass all of these gates:
+
+1. `changeStatus: proven-regression` and `causalStatus: established` have both passed.
+2. Its merge and deployment fall inside the equivalent good/first-bad window, with
+   captured `firstBadWindowEvidence` rather than a self-attested boolean.
+3. Its parent diff changes the demonstrated mechanism, not merely a nearby line.
+4. The mechanism trace reaches the persistence or output consumer.
+5. Counterfactual, differential, bisect, or revert evidence distinguishes it from viable alternatives.
+
+Ticket links, comments, blame, and repair PRs are discovery evidence only. When a gate is
+missing, record the candidate's actual role and the evidence gap; do not call it introducing.
 
 ## Owner routing
 
-Name the **best owner from ticket history**, not the current customer-defect-triage assignee.
+Name the best owner from ticket and code history, not the current triage assignee.
 
 | Signal | Route to |
 |---|---|
-| Feature ticket / component owner / last engineer who shipped the area | **Feature owner** |
-| Breakage isolated to an MD/upgrade pass, missing flag, or migrated object | **MD-update engineer** (or the engineer who ran that pass) |
-| Current triage assignee only, no history tying them to the feature | Do **not** pick them. Say “triage assignee is X; owner unknown” and list the history you searched. |
+| Feature ticket, component history, or deployed introducing/repair change | Feature owner |
+| Demonstrated upgrade/migration transformation | MD-update or migration owner |
+| Current triage assignee only | Say the triage assignee is known but causal owner is unknown. |
+
+If history is empty or a tool failed, state that explicitly. Do not invent an owner.
 
 ```text
-# In analysis/root-cause.md
-Class: upgrade-regression
-Owner: <name or account from history> (not triage assignee <name>)
-Why: <one paragraph + ticket keys / log names>
+scopeDomain: product-code
+changeStatus: no-regression-evidence
+causalStatus: proximal-mechanism
+Owner: <name or unknown> (evidence: <ticket/history paths>)
+Gap: no equivalent prior-good build; downstream persistence consumer not traced
 ```
 
-If history is empty, write that. Do not invent an owner to close the step.
+## Jira projection
+
+Every draft includes **Classification and causal evidence** as the exact output of
+`renderCausalEvidenceSection`. Candidate roles and evidence gaps belong in that generated
+section, including a validated `introducing` role. Never add a separate introducing-PR
+heading or causal, regression, or attribution conclusions elsewhere in the Jira draft.
