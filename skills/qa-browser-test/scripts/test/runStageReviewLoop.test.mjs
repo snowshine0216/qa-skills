@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { localApplicableRubrics, headerApplicableRubrics } from '../lib/review/reviewRubrics.mjs'
@@ -32,9 +33,9 @@ import { localApplicableRubrics, headerApplicableRubrics } from '../lib/review/r
 // now including spawns reached through a helper and repeated by a loop.
 //
 // 3 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
-const THREE_SPAWN_BUDGET_MS = 95000
+const THREE_SPAWN_BUDGET_MS = 125000
 // 6 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
-const SIX_SPAWN_BUDGET_MS = 185000
+const SIX_SPAWN_BUDGET_MS = 245000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE_PATH = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -144,7 +145,7 @@ function seedV2ReviewRunDir(runId) {
 }
 
 function runStage(runDir, stage) {
-  return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+  return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir], { env: { ...process.env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 }
 
 // Fill every unit's Setup placeholder in a staged shard file, exactly as the
@@ -313,7 +314,7 @@ describe('runStage — v2 rewriteRequests reconstruct from events.jsonl (no side
 })
 
 describe('runStage — review loop (FAIL → feedback → reset)', () => {
-  it('FAIL result with iteration 0 → writes review_feedback.md and resets test_plan + review to pending', () => {
+  it('FAIL result with iteration 0 → writes review_feedback.md and resets test_plan + review to pending', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-review-loop-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -331,7 +332,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       const stderr = result.stderr?.toString() || ''
@@ -359,7 +360,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
   // now emits a `review_exhausted` operator-choice prompt instead of silently
   // completing — see reviewExhaustion.test.mjs for the full choice-handling flow
   // (retry_batch / proceed_at_risk / stop) and the non-interactive-stops case.
-  it('FAIL result at max iterations (3), interactive → emits review_exhausted prompt, does NOT auto-complete', () => {
+  it('FAIL result at max iterations (3), interactive → emits review_exhausted prompt, does NOT auto-complete', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-review-max-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -374,7 +375,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env, QA_BROWSER_SKIP_CONFIRM: 'false' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       const stderr = result.stderr?.toString() || ''
@@ -398,7 +399,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
     }
   })
 
-  it('PASS result → stage completed, review_feedback.md not written', () => {
+  it('PASS result → stage completed, review_feedback.md not written', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runstage-review-pass-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -412,7 +413,7 @@ describe('runStage — review loop (FAIL → feedback → reset)', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], {
         env: { ...process.env },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
 
       const stderr = result.stderr?.toString() || ''

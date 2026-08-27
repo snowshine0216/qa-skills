@@ -13,7 +13,7 @@
 // These are direct in-process calls: parseArgs is pure apart from the two removed-flag
 // exits, so a subprocess would only obscure what is being pinned. The exits are covered
 // separately by runStageWriteObjectMeta.test.mjs, which owns the process boundary.
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { parseArgs } from '../../lib/pipeline/cliArgs.mjs'
 
 const priorFilter = process.env.SCENARIO_FILTER
@@ -171,14 +171,21 @@ describe('parseArgs — value coercion', () => {
       })
     })
 
-  // C14: --object-result-path is parsed into opts.objectResultPath, which NOTHING in
-  // the repo reads — not production, not tests, not run.sh. Pinned as-is rather than
-  // removed: dropping a CLI option changes the tool's contract, which is a behavior
-  // decision and not a refactor's to make. Recorded so the next reader knows it is
-  // dead rather than merely unreferenced by accident.
-  it('C14: --object-result-path is still parsed, though nothing reads it', () => {
-    expect(parseArgs(['write-object-meta', '/run', '--object-result-path', '/p.json']).objectResultPath)
-      .toBe('/p.json')
+  // C14: --object-result-path is a removed value-taking flag. parseArgs calls
+  // process.exit(2); the value must still be consumed so the next token is not a flag.
+  // Process-boundary message coverage lives in runStageWriteObjectMeta.test.mjs.
+  it('C14: --object-result-path exits 2 and consumes its value', () => {
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const opts = parseArgs(['write-object-meta', '/run', '--object-result-path', '--created', 'true'])
+      expect(exit).toHaveBeenCalledWith(2)
+      expect(opts.created).toBeUndefined()
+      expect(opts).not.toHaveProperty('objectResultPath')
+    } finally {
+      exit.mockRestore()
+      error.mockRestore()
+    }
   })
 
   it('parses the parent runtime-adapter coordinates without coercing handles or timestamps', () => {

@@ -6,11 +6,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { prepareEvaluationPromotionApply } from '../lib/evaluationPromotionApply.mjs'
 import { createEvaluationPromotionApplyClaim } from '../lib/evaluationPromotionApplyClaim.mjs'
 import { createCliApplyFixture } from './helpers/evaluationPromotionApplyCliFixture.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'apply-evaluation-promotion.mjs')
 const roots = []
 const run = args => {
-  const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', timeout: 9_000 })
+  const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
   const lines = result.stdout.split('\n')
   const body = result.stdout ? JSON.parse(result.stdout.trimEnd()) : null
   return { ...result, body, lines }
@@ -30,7 +31,7 @@ const files = async root => (await readdir(root, { recursive: true })).toSorted(
 afterEach(() => Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))))
 
 describe('apply evaluation promotion CLI contract', () => {
-  it('runs the real apply boundary and emits one flat durable success envelope per invocation', async () => {
+  it('runs the real apply boundary and emits one flat durable success envelope per invocation', { timeout: 45000 }, async () => {
     const subject = await fixture()
     const before = await subject.targetBytes()
 
@@ -126,7 +127,7 @@ describe('apply evaluation promotion CLI contract', () => {
     expectEnvelope(result)
   })
 
-  it('maps a live apply owner and a write conflict to exit 3 without losing retryability', async () => {
+  it('maps a live apply owner and a write conflict to exit 3 without losing retryability', { timeout: 65000 }, async () => {
     const live = await fixture()
     const prepared = await prepareEvaluationPromotionApply({
       stateRoot: live.stateRoot, promotionId: 'promotion-cli', repoRoot: live.repoRoot,

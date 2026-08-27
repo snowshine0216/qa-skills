@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/retrieval/cmd-retrieve.mjs')
@@ -23,7 +24,7 @@ describe('cmd-retrieve argparse hardening (ADR-0005)', () => {
     it(`${flag} at end of args exits 2 with "${flag} requires a value"`, () => {
       const kb = setupKb()
       try {
-        const r = spawnSync(NODE, [CMD, kb, flag], { encoding: 'utf8', timeout: 15000 })
+        const r = spawnSync(NODE, [CMD, kb, flag], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
         expect(r.status).toBe(2)
         expect(r.stderr).toMatch(new RegExp(`${flag} requires a value`))
       } finally {
@@ -35,7 +36,7 @@ describe('cmd-retrieve argparse hardening (ADR-0005)', () => {
       const kb = setupKb()
       try {
         const r = spawnSync(NODE, [CMD, kb, flag, '--json'],
-          { encoding: 'utf8', timeout: 15000 })
+          { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
         expect(r.status).toBe(2)
         expect(r.stderr).toMatch(new RegExp(`${flag} requires a value \\(got '--json'\\)`))
       } finally {
@@ -45,7 +46,7 @@ describe('cmd-retrieve argparse hardening (ADR-0005)', () => {
   }
 
   it('--help text mentions ADR-0002 atomic tokenization', () => {
-    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/ADR-0002/)
     expect(r.stdout).toMatch(/personal-view/)
@@ -55,7 +56,7 @@ describe('cmd-retrieve argparse hardening (ADR-0005)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', ''],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--query requires a value \(got ''\)/)
     } finally {

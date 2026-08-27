@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const MARK_CHECK_CLI_PATH = resolve(SCRIPT_DIR, '../lib/scenario-execution/markCheckCli.mjs')
@@ -36,13 +37,13 @@ function makeRunDir() {
 function runMarkCheck(args, opts = {}) {
   return spawnResilient(NODE, [MARK_CHECK_CLI_PATH, 'mark-check', ...args], {
     env: { ...process.env },
-    timeout: 10000,
+    timeout: NODE_TIMEOUT_MS, // measured node class — not a guessed 10000
     ...opts,
   })
 }
 
 describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
-  it('exits 0 and writes the check journal file for a non-terminal status', () => {
+  it('exits 0 and writes the check journal file for a non-terminal status', { timeout: 45000 }, () => {
     const runDir = makeRunDir()
     try {
       const result = runMarkCheck([runDir, UNIT_ID, 'check-date', '--status', 'pending', '--attempt', '1', '--generation', '1'])
@@ -55,7 +56,7 @@ describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('records one --generation flag as an aligned attempt and generation', () => {
+  it('records one --generation flag as an aligned attempt and generation', { timeout: 45000 }, () => {
     const runDir = makeRunDir()
     try {
       const result = runMarkCheck([
@@ -70,7 +71,7 @@ describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('exits 0 for a terminal status with evidence, and redacts it on disk', () => {
+  it('exits 0 for a terminal status with evidence, and redacts it on disk', { timeout: 45000 }, () => {
     const runDir = makeRunDir()
     try {
       const evidence = JSON.stringify({ console: ['authorization: Bearer abc.def.ghi'], network: [], screenshots: [] })
@@ -82,7 +83,7 @@ describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('exits non-zero and writes NOTHING when a terminal status has no evidence', () => {
+  it('exits non-zero and writes NOTHING when a terminal status has no evidence', { timeout: 45000 }, () => {
     const runDir = makeRunDir()
     try {
       const result = runMarkCheck([runDir, UNIT_ID, 'check-date', '--status', 'fail'])
@@ -91,7 +92,7 @@ describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('exits non-zero on a stale-generation append', { timeout: 45000 }, () => {
+  it('exits non-zero on a stale-generation append', { timeout: 85000 }, () => {
     const runDir = makeRunDir()
     try {
       const first = runMarkCheck([runDir, UNIT_ID, 'check-date', '--status', 'pending', '--generation', '3'])
@@ -103,7 +104,7 @@ describe('atomicUnitCommit.mjs CLI — mark-check subcommand', () => {
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 
-  it('exits 1 with a usage message when required args are missing', () => {
+  it('exits 1 with a usage message when required args are missing', { timeout: 45000 }, () => {
     const result = runMarkCheck([])
     expect(result.status).toBe(1)
     expect(result.stderr.toString()).toMatch(/usage/i)

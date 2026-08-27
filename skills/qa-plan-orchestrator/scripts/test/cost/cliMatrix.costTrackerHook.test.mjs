@@ -20,15 +20,15 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const HOOK = join(SKILL_ROOT, 'scripts', 'lib', 'cost', 'costTrackerHook.mjs')
-const PER_SPAWN_TIMEOUT = 10_000
 // A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
 // left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
 // `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
 const SETUP_HEADROOM_MS = 5000
-const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 2 + SETUP_HEADROOM_MS
 
 const dirs = []
 const tempDir = (prefix) => {
@@ -40,7 +40,7 @@ afterEach(() => { while (dirs.length) rmSync(dirs.pop(), { recursive: true, forc
 
 function runHook(args) {
   return spawnResilient(process.execPath, [HOOK, ...args], {
-    cwd: SKILL_ROOT, encoding: 'utf8', timeout: PER_SPAWN_TIMEOUT, env: process.env,
+    cwd: SKILL_ROOT, encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: process.env,
   })
 }
 

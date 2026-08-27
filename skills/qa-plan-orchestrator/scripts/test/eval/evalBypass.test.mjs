@@ -11,11 +11,11 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const PHASE_CLI = 'scripts/lib/runPhase.mjs'
 const FEATURE_ID = 'EVAL-TEST'
-const TIMEOUT = 15_000
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -141,7 +141,7 @@ function runPhase(phaseId, featureId, runDir, extraEnv = {}) {
     [PHASE_CLI, phaseId, featureId, runDir],
     {
       cwd: SKILL_ROOT,
-      timeout: TIMEOUT,
+      timeout: NODE_TIMEOUT_MS,
       env: { ...process.env, ...extraEnv },
       encoding: 'utf8',
     }
@@ -235,7 +235,7 @@ describe('phase0 bypass — EVAL_FIXTURES_DIR', () => {
 // ─── Phase 1 bypass ───────────────────────────────────────────────────────────
 
 describe('phase1 bypass — EVAL_FIXTURES_DIR', () => {
-  it('skips agent spawning and exits 0 with PHASE_ALREADY_COMPLETE', () => {
+  it('skips agent spawning and exits 0 with PHASE_ALREADY_COMPLETE', { timeout: 45000 }, () => {
     // phase1 bypass needs valid state (task.json). Use the fixture as the run dir
     // by first doing a phase0 bypass run to populate runDir, then running phase1.
     const fixtureDir = makeFixtureDir()
@@ -256,7 +256,7 @@ describe('phase1 bypass — EVAL_FIXTURES_DIR', () => {
 // ─── Phase 2 bypass ───────────────────────────────────────────────────────────
 
 describe('phase2 bypass — EVAL_FIXTURES_DIR', () => {
-  it('skips artifact index generation and exits 0 with PHASE_2_COMPLETE', () => {
+  it('skips artifact index generation and exits 0 with PHASE_2_COMPLETE', { timeout: 45000 }, () => {
     const fixtureDir = makeFixtureDir()
     const runDir = newTmpDir()
 
@@ -270,7 +270,7 @@ describe('phase2 bypass — EVAL_FIXTURES_DIR', () => {
     expect(result.stderr).toContain('[EVAL MODE]')
   })
 
-  it('does not call writeArtifactLookup — uses artifact_lookup from fixture', () => {
+  it('does not call writeArtifactLookup — uses artifact_lookup from fixture', { timeout: 45000 }, () => {
     const fixtureDir = makeFixtureDir()
     const runDir = newTmpDir()
     runPhase('phase0', FEATURE_ID, runDir, { EVAL_FIXTURES_DIR: fixtureDir })

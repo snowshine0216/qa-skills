@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
@@ -19,7 +20,7 @@ function makeFakeSyncFindings(dir, payload = { ok: true, applied_files: [], alre
 
 function run(args, env = {}) {
   return spawnResilient(process.execPath, [RUNSTAGE, 'write-object-meta', ...args], {
-    encoding: 'utf8', timeout: 15000, env: { ...process.env, RUN_ID: 'R', ...env },
+    encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, RUN_ID: 'R', ...env },
   })
 }
 
@@ -58,7 +59,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'wom-ac-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('writes meta.json into the unit container, not at run-dir root', async () => {
+  it('writes meta.json into the unit container, not at run-dir root', { timeout: 45000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     const r = run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator', '--agent-runtime', 'claude', '--fallback-used', 'false'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -67,7 +68,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(existsSync(join(runDir, 'object_meta_QA-Foo.json'))).toBe(false)
   })
 
-  it('forwards --session-owner-dir and rejects a conflict with the object dispatch ledger', async () => {
+  it('forwards --session-owner-dir and rejects a conflict with the object dispatch ledger', { timeout: 45000 }, async () => {
     await seed(runDir)
     const pinnedOwner = join(runDir, 'pinned-owner')
     const conflictingOwner = join(runDir, 'other-owner')
@@ -89,7 +90,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(existsSync(join(runDir, 'objects/QA-Foo/meta.json'))).toBe(false)
   })
 
-  it('mirrors errors[] from result.json into objects_to_create.json[]', async () => {
+  it('mirrors errors[] from result.json into objects_to_create.json[]', { timeout: 45000 }, async () => {
     await seed(runDir)
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'), JSON.stringify({
       object_name: 'QA-Foo', status: 'partial',
@@ -105,7 +106,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(foo.errors[0].screenshot).toBe('objects/QA-Foo/screenshots/047.png')
   })
 
-  it('appends object_end event with status from result.json', async () => {
+  it('appends object_end event with status from result.json', { timeout: 45000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator', '--agent-runtime', 'claude'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -113,7 +114,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(events.find(e => e.kind === 'object_end' && e.id === 'QA-Foo')?.status).toBe('created')
   })
 
-  it('updates run_usage.json totals from the unit usage.json', async () => {
+  it('updates run_usage.json totals from the unit usage.json', { timeout: 45000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -122,7 +123,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(usage.canonical).toBeUndefined()
   })
 
-  it('reconciles task.json items_completed from disk after commit', async () => {
+  it('reconciles task.json items_completed from disk after commit', { timeout: 45000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -131,7 +132,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(task.stages.object_creation.items_pending).toEqual([])
   })
 
-  it('mirrors findings_synced_files into objects_to_create.json manifest entry', async () => {
+  it('mirrors findings_synced_files into objects_to_create.json manifest entry', { timeout: 45000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir, { ok: true, applied_files: ['skills/strategy-test/domain-skills/library/bar.md'], already_promoted: [] })
     writeFileSync(join(runDir, 'objects/QA-Foo/.findings_before'), '0')
@@ -142,7 +143,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(foo.findings_synced_files).toEqual(['skills/strategy-test/domain-skills/library/bar.md'])
   })
 
-  it('records findings_synced_files into meta.json from sync-findings output', async () => {
+  it('records findings_synced_files into meta.json from sync-findings output', { timeout: 45000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir, { ok: true, applied_files: ['skills/strategy-test/domain-skills/library/foo.md'], already_promoted: [] })
     writeFileSync(join(runDir, 'objects/QA-Foo/.findings_before'), '0')
@@ -152,7 +153,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(meta.findings_synced_files).toEqual(['skills/strategy-test/domain-skills/library/foo.md'])
   })
 
-  it('audits stray screenshots into objects/<name>/screenshots/', async () => {
+  it('audits stray screenshots into objects/<name>/screenshots/', { timeout: 45000 }, async () => {
     await seed(runDir)
     writeFileSync(join(runDir, 'screenshot-stray.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
     const cli = makeFakeSyncFindings(runDir)
@@ -162,7 +163,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(moved.length).toBe(1)
   })
 
-  it('is idempotent: a second invocation leaves disk unchanged', { timeout: 65000 }, async () => {
+  it('is idempotent: a second invocation leaves disk unchanged', { timeout: 85000 }, async () => {
     await seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'QA-Foo', '--agent-name', 'qa-object-creator'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -177,7 +178,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(rest2).toEqual(rest1)
   })
 
-  it('returns RESULT_INVALID exit code when result.json is missing required fields', async () => {
+  it('returns RESULT_INVALID exit code when result.json is missing required fields', { timeout: 45000 }, async () => {
     await seed(runDir)
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'), JSON.stringify({ object_name: 'QA-Foo' }))
     const cli = makeFakeSyncFindings(runDir)
@@ -192,7 +193,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
   // exit 1 (an uncaught-exception exit), not the actionable exit 3 every other commit-time
   // validation failure gets. Proven here via the same subprocess-probe pattern as the
   // RESULT_INVALID case above, for the evidence-invalid code specifically.
-  it('returns exit 3 (not 1) with OBJECT_COMPONENT_EVIDENCE_INVALID on stderr for bad component evidence', async () => {
+  it('returns exit 3 (not 1) with OBJECT_COMPONENT_EVIDENCE_INVALID on stderr for bad component evidence', { timeout: 45000 }, async () => {
     await seed(runDir)
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'), JSON.stringify({
       object_name: 'QA-Foo',
@@ -217,14 +218,22 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(r.stderr).toMatch(/OBJECT_COMPONENT_EVIDENCE_INVALID/)
   })
 
-  it('exits 2 with deprecation message when --findings-count is passed', async () => {
+  it('exits 2 with deprecation message when --findings-count is passed', { timeout: 45000 }, async () => {
     await seed(runDir)
     const r = run([runDir, 'QA-Foo', '--findings-count', '5'])
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/--findings-count/)
   })
 
-  it('uses the object booking when a scenario with the same id has another output path', async () => {
+  it('exits 2 with deprecation message when --object-result-path is passed', { timeout: 45000 }, async () => {
+    await seed(runDir)
+    const r = run([runDir, 'QA-Foo', '--object-result-path', '/p.json'])
+    expect(r.status).toBe(2)
+    expect(r.stderr).toMatch(/--object-result-path/)
+    expect(r.stderr).toMatch(/removed/)
+  })
+
+  it('uses the object booking when a scenario with the same id has another output path', { timeout: 45000 }, async () => {
     await seed(runDir)
     const bookedObjectPath = join(runDir, 'objects/QA-Foo/attempts/1/result.json')
     writeFileSync(join(runDir, 'events.jsonl'), [
@@ -248,7 +257,7 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(existsSync(join(runDir, 'objects/QA-Foo/meta.json'))).toBe(false)
   })
 
-  it('uses Stage 5 --attempt as the retry for source lookup, promotion, and lifecycle', async () => {
+  it('uses Stage 5 --attempt as the retry for source lookup, promotion, and lifecycle', { timeout: 45000 }, async () => {
     await seed(runDir)
     const canonicalPath = join(runDir, 'objects/QA-Foo/result.json')
     const attemptPath = join(runDir, 'objects/QA-Foo/attempts/2/result.json')

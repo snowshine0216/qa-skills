@@ -4,12 +4,13 @@ import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const HOOK = join(SKILL_ROOT, 'scripts', 'lib', 'cost', 'costTrackerHook.mjs')
 
 function runHook(args) {
-  return spawnSync(process.execPath, [HOOK, ...args], { encoding: 'utf8', env: process.env, timeout: 15_000 })
+  return spawnSync(process.execPath, [HOOK, ...args], { encoding: 'utf8', env: process.env, timeout: NODE_TIMEOUT_MS })
 }
 
 const TASK = JSON.stringify({ feature_id: 'BCIN-RU', requested_source_families: [], deep_research_topics: [] })

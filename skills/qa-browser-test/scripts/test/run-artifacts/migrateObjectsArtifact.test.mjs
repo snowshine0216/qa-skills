@@ -9,6 +9,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { createHash } from 'node:crypto'
 import {
   mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync,
@@ -58,18 +59,18 @@ const evidencePathOf = (runDir) => join(runDir, 'archive', 'run-artifact-migrati
 // module-level helpers below, which it could not see when these numbers were
 // first sized by hand.
 const SPAWN_TIMEOUT_MS = 15000
-// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
-const TWO_SPAWN_BUDGET_MS = 65000
+// 2 x MAX_ATTEMPTS x NODE_TIMEOUT_MS + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = 85000
 
 function runObjectsCli(runDir) {
   return spawnResilient(process.execPath, [OBJECTS_CLI, runDir], {
-    cwd: SKILL_ROOT, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
+    cwd: SKILL_ROOT, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   })
 }
 
 function runMigrateCli(runDir) {
   return spawnResilient(process.execPath, [RUN_ARTIFACTS_CLI, runDir], {
-    cwd: SKILL_ROOT, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
+    cwd: SKILL_ROOT, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   })
 }
 

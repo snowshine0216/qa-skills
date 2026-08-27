@@ -605,7 +605,8 @@ describe('runStage rollout plumbing', () => {
   const writeSidecar = (contract) =>
     writeFileSync(join(runDir, 'context', 'qa_execution_contract.json'), JSON.stringify(contract))
 
-  it('mode off never reads the sidecar', async () => {
+  // Real discriminator: manifestGenerationOrdering.test.mjs `does not read the sidecar under mode off, even when reading it would throw`.
+  it('mode off returns legacy even when the sidecar is junk JSON', async () => {
     writeSidecar({ garbage: true })
     const decision = await resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'off' })
     expect(decision).toMatchObject({ mode: 'off', execute: 'legacy', contract: null })

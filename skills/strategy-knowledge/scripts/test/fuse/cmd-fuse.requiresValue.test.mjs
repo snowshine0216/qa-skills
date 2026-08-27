@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/fuse/cmd-fuse.mjs')
@@ -25,7 +26,7 @@ describe('cmd-fuse argparse hardening (ADR-0005)', () => {
       const kb = setupKb()
       try {
         const r = spawnSync(NODE, [CMD, kb, flag],
-          { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+          { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
         expect(r.status).toBe(2)
         expect(r.stderr).toMatch(new RegExp(`${flag} requires a value`))
       } finally {
@@ -38,7 +39,7 @@ describe('cmd-fuse argparse hardening (ADR-0005)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb],
-        { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+        { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--source and --run/)
     } finally {
@@ -60,7 +61,7 @@ describe('cmd-fuse argparse hardening (ADR-0005)', () => {
       const r = spawnSync(NODE, [CMD, kb,
         '--source', 'qa-browser-test', '--run', 'BCIN-2681',
         '--fuse-output', fuseOutFile,
-      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(1)
       expect(r.stderr).toMatch(/missing manifest/i)
     } finally {

@@ -8,6 +8,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { seedStrategyTestRun } from '../helpers/strategyTestRun.mjs'
@@ -88,12 +89,12 @@ function seedEnforceRunDir(runId) {
 function runStage(runDir, stage, mode, extraEnv = {}) {
   return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir], {
     env: { ...process.env, QA_EXECUTION_CONTRACT_MODE: mode, ...extraEnv },
-    encoding: 'utf8', timeout: 15000,
+    encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   })
 }
 
 describe('runStage test_plan — enforce-mode v3 projection', () => {
-  it('rejects a conflicting resume selector before a pre-execution stage runs', () => {
+  it('rejects a conflicting resume selector before a pre-execution stage runs', { timeout: 45000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-SCOPE-CONFLICT')
     try {
       const taskPath = join(runDir, 'task.json')
@@ -112,7 +113,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('completes from the frozen v3 manifest with semantic task units and no legacy/v2 progress store', () => {
+  it('completes from the frozen v3 manifest with semantic task units and no legacy/v2 progress store', { timeout: 45000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-GATE')
     try {
       const result = runStage(runDir, 'test_plan', 'enforce')
@@ -138,7 +139,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('revalidates frozen v3 bytes before an idempotent test-plan resume', { timeout: 65000 }, () => {
+  it('revalidates frozen v3 bytes before an idempotent test-plan resume', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-RESUME-INTEGRITY')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -155,7 +156,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('completes review from the validated machine-owned contract without spawning a legacy plan reviewer', { timeout: 65000 }, () => {
+  it('completes review from the validated machine-owned contract without spawning a legacy plan reviewer', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-REVIEW')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -169,7 +170,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('never skips legacy review from a frozen v3 artifact after rollout switches to off', { timeout: 65000 }, () => {
+  it('never skips legacy review from a frozen v3 artifact after rollout switches to off', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-REVIEW-ROLLBACK')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -182,7 +183,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('binds Stage 4.5 approval to the immutable v3 manifest digest', { timeout: 125000 }, () => {
+  it('binds Stage 4.5 approval to the immutable v3 manifest digest', { timeout: 165000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-APPROVAL')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -215,7 +216,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('refuses approval when frozen v3 manifest bytes no longer match its content hash', { timeout: 95000 }, () => {
+  it('refuses approval when frozen v3 manifest bytes no longer match its content hash', { timeout: 125000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-TAMPERED-APPROVAL')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -235,7 +236,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('never launches v3 approval after rollout switches to shadow', { timeout: 65000 }, () => {
+  it('never launches v3 approval after rollout switches to shadow', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-APPROVAL-ROLLBACK')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -254,7 +255,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('dispatches the P0 master, then its mandatory canary before a P2 master after pass evidence', { timeout: 215000 }, () => {
+  it('dispatches the P0 master, then its mandatory canary before a P2 master after pass evidence', { timeout: 285000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-EXECUTION')
     try {
       const sidecarPath = join(runDir, 'context', 'qa_execution_contract.json')
@@ -368,7 +369,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('inherits a pre-execution priority:P0 request across resumes and never expands into P1', { timeout: 185000 }, () => {
+  it('inherits a pre-execution priority:P0 request across resumes and never expands into P1', { timeout: 245000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-P0-SCOPE')
     try {
       const p1 = { ...campaign(2), priority: 'P1' }
@@ -422,7 +423,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('dispatches from the frozen v3 manifest after the mutable planner sidecar is removed', { timeout: 65000 }, () => {
+  it('dispatches from the frozen v3 manifest after the mutable planner sidecar is removed', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-FROZEN-SOURCE')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -452,7 +453,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('never executes a frozen v3 run after rollout is switched to off', { timeout: 65000 }, () => {
+  it('never executes a frozen v3 run after rollout is switched to off', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-ROLLBACK')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -472,7 +473,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('fails instead of redispatching a v3 unit after three real spawn attempts', { timeout: 65000 }, () => {
+  it('fails instead of redispatching a v3 unit after three real spawn attempts', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-RETRY-CAP')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -500,7 +501,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('refuses a blocked v3 result that omits its typed failure kind', { timeout: 65000 }, () => {
+  it('refuses a blocked v3 result that omits its typed failure kind', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-BLOCK-KIND')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -527,7 +528,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('refuses a failed v3 result that omits its typed failure kind', { timeout: 65000 }, () => {
+  it('refuses a failed v3 result that omits its typed failure kind', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-FAIL-KIND')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -553,7 +554,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('refuses an evidence-free terminal v3 result instead of manufacturing proof', { timeout: 65000 }, () => {
+  it('refuses an evidence-free terminal v3 result instead of manufacturing proof', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-EVIDENCE-REQUIRED')
     try {
       expect(runStage(runDir, 'test_plan', 'enforce').status).toBe(0)
@@ -579,7 +580,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('preserves explicit parallel results before propagating a fixture block', { timeout: 65000 }, () => {
+  it('preserves explicit parallel results before propagating a fixture block', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-PARALLEL-RESULTS')
     try {
       writeFileSync(
@@ -622,7 +623,7 @@ describe('runStage test_plan — enforce-mode v3 projection', () => {
     }
   })
 
-  it('never co-batches runnable campaigns with incompatible fixture state', { timeout: 65000 }, () => {
+  it('never co-batches runnable campaigns with incompatible fixture state', { timeout: 85000 }, () => {
     const runDir = seedEnforceRunDir('CC-ENFORCE-STATE-COMPATIBLE')
     try {
       const second = { ...campaign(2), fixture: 'RPT_Fixture_B' }

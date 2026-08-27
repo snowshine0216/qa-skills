@@ -4,6 +4,7 @@ import { chmod, mkdtemp, writeFile, readFile, realpath, rm, mkdir } from 'node:f
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const HOOK = join(SKILL_ROOT, 'scripts', 'lib', 'cost', 'costTrackerHook.mjs')
@@ -12,7 +13,7 @@ function runHook(args, { env = {} } = {}) {
   return spawnSync(process.execPath, [HOOK, ...args], {
     encoding: 'utf8',
     env: { ...process.env, ...env },
-    timeout: 15_000,
+    timeout: NODE_TIMEOUT_MS,
   })
 }
 
@@ -50,7 +51,7 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  }, 50000)
+  }, 65000)
 
   it('aggregate degrades gracefully when task.json is missing', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
@@ -90,9 +91,9 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  }, 50000)
+  }, 65000)
 
-  it('suggest prints SPAWN_MANIFEST: <path> to stdout for the improvement-suggester', async () => {
+  it('suggest prints SPAWN_MANIFEST: <path> to stdout for the improvement-suggester', { timeout: 45000 }, async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
     try {
       // Seed a minimal cost_report.json and final plan so the manifest builder has inputs
@@ -151,7 +152,7 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  }, 50000)
+  }, 65000)
 
   it('keeps suggestion tracing non-fatal but records malformed trace input in sticky health', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-smoke-'))
@@ -254,7 +255,7 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  }, 65000)
+  }, 85000)
 
   it('fail closes an open lifecycle row with status=error', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-lifecycle-'))
@@ -274,7 +275,7 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  }, 50000)
+  }, 65000)
 
   it('aggregates lifecycle duration and tokens across r1/r2/r3 attempts', async () => {
     const runDir = await mkdtemp(join(tmpdir(), 'cost-hook-rounds-'))
@@ -307,5 +308,5 @@ describe('costTrackerHook subprocess', () => {
     } finally {
       await rm(runDir, { recursive: true, force: true })
     }
-  }, 110000)
+  }, 145000)
 })

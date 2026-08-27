@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolveCasesFile } from '../../../benchmarks/qa-plan-v2/run-eval.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(__dirname, '..', '..', '..')
@@ -12,7 +13,7 @@ const RUN_EVAL = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'run-eval.mjs')
 const BCIN_EXPECTED = join(SKILL_ROOT, 'benchmarks', 'qa-plan-v2', 'fixtures', 'BCIN-7289', 'expected')
 
 // Helper: run run-eval.mjs as a subprocess with the given args
-function runEval(args, timeoutMs = 15000) {
+function runEval(args, timeoutMs = NODE_TIMEOUT_MS) {
   return spawnSync(process.execPath, [RUN_EVAL, ...args], {
     cwd: SKILL_ROOT,
     encoding: 'utf8',

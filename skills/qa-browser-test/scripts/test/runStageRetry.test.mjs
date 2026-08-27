@@ -4,6 +4,7 @@ import { join, dirname, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask, updateStageStatus, saveState, loadState } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
@@ -16,9 +17,9 @@ import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 // now including spawns reached through a helper and repeated by a loop.
 //
 // 7 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
-const SEVEN_SPAWN_BUDGET_MS = 215000
+const SEVEN_SPAWN_BUDGET_MS = 285000
 // 3 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
-const THREE_SPAWN_BUDGET_MS = 95000
+const THREE_SPAWN_BUDGET_MS = 125000
 
 // We test the retry guard logic by directly invoking runStage via subprocess.
 // For pure-function tests, we import the helpers.
@@ -127,7 +128,7 @@ describe('spawn retry guard', () => {
       writeFileSync(join(dir, 'events.jsonl'), lines.join('\n') + '\n')
     }
 
-    it('exits non-zero when test_plan output is missing after 3 spawn attempts', () => {
+    it('exits non-zero when test_plan output is missing after 3 spawn attempts', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'rmtp-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -150,7 +151,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-MAX'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-MAX' }) }))
         writeSpawnEvents(runDir, 'test_plan', 'qa-test-planner', 3)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
 
         expect(result.status).not.toBe(0)
         expect(result.stderr).toContain('test_plan stage failed after 3 spawn attempts')
@@ -159,7 +160,7 @@ describe('spawn retry guard', () => {
       }
     })
 
-    it('emits SPAWN_MANIFEST when test_plan output is missing below max attempts', () => {
+    it('emits SPAWN_MANIFEST when test_plan output is missing below max attempts', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'tp-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -182,7 +183,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-BELOW'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-BELOW' }) }))
         writeSpawnEvents(runDir, 'test_plan', 'qa-test-planner', 1)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
 
         expect(result.status).toBe(0)
         expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
@@ -191,7 +192,7 @@ describe('spawn retry guard', () => {
       }
     })
 
-    it('appends a spawn event to events.jsonl on each test_plan dispatch', () => {
+    it('appends a spawn event to events.jsonl on each test_plan dispatch', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'rset-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -208,7 +209,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-EV'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-EV' }) }))
 
-        spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
+        spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
 
         const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
         const spawnEvs = events.filter(e => e.kind === 'spawn' && e.stage === 'test_plan')
@@ -234,7 +235,7 @@ describe('spawn retry guard', () => {
       writeFileSync(join(runDir, 'events.jsonl'), events.join('\n') + '\n')
     }
 
-    it('completes execution without dispatch when scenario has 3 prior attempts and no result file', () => {
+    it('completes execution without dispatch when scenario has 3 prior attempts and no result file', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'rmex-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -268,7 +269,7 @@ describe('spawn retry guard', () => {
 
         const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
           env: { ...process.env },
-          timeout: 15000,
+          timeout: NODE_TIMEOUT_MS,
         })
 
         expect(result.status).toBe(0)
@@ -279,7 +280,7 @@ describe('spawn retry guard', () => {
       }
     })
 
-    it('emits SPAWN_MANIFEST when scenario has fewer than 3 prior execution attempts', () => {
+    it('emits SPAWN_MANIFEST when scenario has fewer than 3 prior execution attempts', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'exec-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -311,7 +312,7 @@ describe('spawn retry guard', () => {
 
         const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
           env: { ...process.env },
-          timeout: 15000,
+          timeout: NODE_TIMEOUT_MS,
         })
 
         expect(result.status).toBe(0)
@@ -327,7 +328,7 @@ describe('spawn retry guard', () => {
     // budget). Its real intent, attempt numbering advancing on redispatch, is preserved here
     // against the corrected model: the manifest's generation advances off the RECORDED
     // dispatch history, while emission itself writes no event.
-    it('offers generation:2 after one recorded dispatch, without charging a second attempt', () => {
+    it('offers generation:2 after one recorded dispatch, without charging a second attempt', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'atte-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -354,7 +355,7 @@ describe('spawn retry guard', () => {
         // Simulate 1 prior dispatch: scenario_start with attempt:1 already written
         appendStartEvents(runDir, 'scenario-01', 1)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
         expect(result.status).toBe(0)
         expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
 
@@ -373,7 +374,7 @@ describe('spawn retry guard', () => {
       }
     })
 
-    it('caps each scenario independently — other scenario dispatches when only one is capped', () => {
+    it('caps each scenario independently — other scenario dispatches when only one is capped', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'rpse-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -409,7 +410,7 @@ describe('spawn retry guard', () => {
 
         const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
           env: { ...process.env },
-          timeout: 15000,
+          timeout: NODE_TIMEOUT_MS,
         })
 
         // scenario-01 is capped, but scenario-02 is pending — should dispatch scenario-02
@@ -456,11 +457,11 @@ describe('spawn retry guard', () => {
         writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...defaultRun(runId), strategy_test_run_dir: seedStrategyTestRun(join(dir, '.strategy-test-run'), { runId }) }))
       }
 
-      it('parallel (default lanes) refuses to dispatch the depends_on consumer — established baseline', () => {
+      it('parallel (default lanes) refuses to dispatch the depends_on consumer — established baseline', { timeout: 45000 }, () => {
         const runDir = mkdtempSync(join(tmpdir(), 'par-'))
         try {
           setupDependsOnRunDir(runDir, 'DEPENDS-ON-PARITY-PAR')
-          const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+          const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
           expect(result.status).toBe(0)
           expect(result.stdout || '').not.toMatch(/SPAWN_MANIFEST:/)
         } finally {
@@ -468,12 +469,12 @@ describe('spawn retry guard', () => {
         }
       })
 
-      it('serial (QA_BROWSER_LANES=1) now refuses the SAME consumer — this is the Task 4 parity fix', () => {
+      it('serial (QA_BROWSER_LANES=1) now refuses the SAME consumer — this is the Task 4 parity fix', { timeout: 45000 }, () => {
         const runDir = mkdtempSync(join(tmpdir(), 'seri-'))
         try {
           setupDependsOnRunDir(runDir, 'DEPENDS-ON-PARITY-SERIAL')
           const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
-            env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: 15000,
+            env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
           })
           expect(result.status).toBe(0)
           expect(result.stdout || '').not.toMatch(/SPAWN_MANIFEST:/)
@@ -533,7 +534,7 @@ describe('spawn retry guard', () => {
 
     function emitExecutionManifest(runDir) {
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'execution', runDir], {
-        encoding: 'utf8', env: SERIAL_ENV, timeout: 15000,
+        encoding: 'utf8', env: SERIAL_ENV, timeout: NODE_TIMEOUT_MS,
       })
       const stdout = result.stdout ?? ''
       const match = stdout.match(/SPAWN_MANIFEST:\s*(\S+)/)
@@ -553,7 +554,7 @@ describe('spawn retry guard', () => {
         '--subagent', 'qa-scenario-executor',
         '--manifest-path', manifestPath ?? '/tmp/fake-manifest.json',
         '--attempt', String(attempt),
-      ], { encoding: 'utf8', env: SERIAL_ENV, timeout: 15000 })
+      ], { encoding: 'utf8', env: SERIAL_ENV, timeout: NODE_TIMEOUT_MS })
     }
 
     it('emitting the execution manifest 3x without dispatching charges zero attempts', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
@@ -620,7 +621,7 @@ describe('spawn retry guard', () => {
       writeFileSync(join(dir, 'events.jsonl'), lines.join('\n') + '\n')
     }
 
-    it('exits non-zero when review output is missing after 3 spawn attempts', () => {
+    it('exits non-zero when review output is missing after 3 spawn attempts', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'rmrv-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -645,7 +646,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-RV-MAX'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-RV-MAX' }) }))
         writeSpawnEvents(runDir, 'review', 'qa-test-reviewer', 3)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
 
         expect(result.status).not.toBe(0)
         expect(result.stderr).toContain('review stage failed after 3 spawn attempts')
@@ -654,7 +655,7 @@ describe('spawn retry guard', () => {
       }
     })
 
-    it('emits SPAWN_MANIFEST when review output is missing below max attempts', () => {
+    it('emits SPAWN_MANIFEST when review output is missing below max attempts', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'rv-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -679,7 +680,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-RV-BELOW'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-RV-BELOW' }) }))
         writeSpawnEvents(runDir, 'review', 'qa-test-reviewer', 1)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
 
         expect(result.status).toBe(0)
         expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
@@ -700,7 +701,7 @@ describe('spawn retry guard', () => {
       writeFileSync(join(dir, 'events.jsonl'), lines.join('\n') + '\n')
     }
 
-    it('exits non-zero when objects_to_create.json is missing after 3 spawn attempts', () => {
+    it('exits non-zero when objects_to_create.json is missing after 3 spawn attempts', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'rmdc-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -721,7 +722,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-DC-MAX'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-DC-MAX' }) }))
         writeSpawnEvents(runDir, 'dependency_classification', 'qa-dep-classifier', 3)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
 
         expect(result.status).not.toBe(0)
         expect(result.stderr).toContain('dependency_classification stage failed after 3 spawn attempts')
@@ -730,7 +731,7 @@ describe('spawn retry guard', () => {
       }
     })
 
-    it('emits SPAWN_MANIFEST when objects_to_create.json is missing below max attempts', () => {
+    it('emits SPAWN_MANIFEST when objects_to_create.json is missing below max attempts', { timeout: 45000 }, () => {
       const runDir = mkdtempSync(join(tmpdir(), 'dc-'))
       try {
         mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -751,7 +752,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-DC-BELOW'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-DC-BELOW' }) }))
         writeSpawnEvents(runDir, 'dependency_classification', 'qa-dep-classifier', 1)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: 15000 })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
 
         expect(result.status).toBe(0)
         expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)

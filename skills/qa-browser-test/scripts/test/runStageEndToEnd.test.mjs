@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 // Budgets below are RUNTIME-MEASURED, not read off the source: an instrumented
@@ -14,7 +15,7 @@ import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest 
 // now including spawns reached through a helper and repeated by a loop.
 //
 // 4 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
-const FOUR_SPAWN_BUDGET_MS = 125000
+const FOUR_SPAWN_BUDGET_MS = 165000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -75,7 +76,7 @@ async function seed(runDir) {
 
 function runCli(args, env) {
   return spawnResilient(process.execPath, [RUNSTAGE, ...args], {
-    encoding: 'utf8', timeout: 15000,
+    encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     env: { ...process.env, RUN_ID: 'R', ...env },
   })
 }

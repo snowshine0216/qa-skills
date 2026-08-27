@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 // Every subprocess below goes through spawnResilient rather than raw spawnSync.
 //
@@ -73,7 +74,7 @@ function writeFakeCli(dir) {
 function run(runDir, fakeCliPath, outcome) {
   return spawnResilient(process.execPath, [RUNSTAGE, 'ensure-lanes-authed', runDir], {
     encoding: 'utf8',
-    timeout: SPAWN_TIMEOUT_MS,
+    timeout: NODE_TIMEOUT_MS,
     env: {
       ...process.env,
       QA_APP_URL: APP_URL,
@@ -92,7 +93,7 @@ describe('runStage.mjs ensure-lanes-authed <runDir> (subprocess)', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('exits 0 and writes an authed lane_auth.json when the lane lands on the app', () => {
+  it('exits 0 and writes an authed lane_auth.json when the lane lands on the app', { timeout: 45000 }, () => {
     const fakeCliPath = writeFakeCli(runDir)
     const r = run(runDir, fakeCliPath, 'authed')
     expect(r.status).toBe(0)
@@ -103,7 +104,7 @@ describe('runStage.mjs ensure-lanes-authed <runDir> (subprocess)', () => {
     expect(onDisk).toEqual(printed)
   })
 
-  it('exits 1 when the lane lands on the login page', () => {
+  it('exits 1 when the lane lands on the login page', { timeout: 45000 }, () => {
     const fakeCliPath = writeFakeCli(runDir)
     const r = run(runDir, fakeCliPath, 'failed')
     expect(r.status).toBe(1)
@@ -112,10 +113,10 @@ describe('runStage.mjs ensure-lanes-authed <runDir> (subprocess)', () => {
     expect(printed.lanes[0].error).toMatch(/login page/i)
   })
 
-  it('exits 1 (no runDir) with a usage message', () => {
+  it('exits 1 (no runDir) with a usage message', { timeout: 45000 }, () => {
     // Caught by main()'s generic `!opts.runDir` guard before dispatch ever reaches
     // ensure-lanes-authed's own handler — same behavior as every other sub-verb.
-    const r = spawnResilient(process.execPath, [RUNSTAGE, 'ensure-lanes-authed'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'ensure-lanes-authed'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Usage: runStage\.mjs/)
   })

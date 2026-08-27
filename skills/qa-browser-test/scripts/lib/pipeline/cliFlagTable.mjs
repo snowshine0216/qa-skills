@@ -29,11 +29,6 @@ const VALUE_FLAGS = {
   '--completed-at': { key: 'completedAt', coerce: raw },
   '--nothing-durable': { key: 'nothingDurable', coerce: exactlyTrue },
   '--created': { key: 'created', coerce: exactlyTrue },
-  // Parsed, but NOTHING in the repo reads opts.objectResultPath — not production, not
-  // tests, not run.sh. Kept because dropping a CLI option changes the tool's contract,
-  // which is a behaviour decision rather than a refactor's to make. cliArgs.test.mjs's
-  // C14 records it as deliberately dead rather than accidentally unreferenced.
-  '--object-result-path': { key: 'objectResultPath', coerce: raw },
   '--profiles-delete': { key: 'profilesDeleteMode', coerce: raw },
   '--profile-registry': { key: 'profileRegistry', coerce: raw },
   '--profile': { key: 'profileCliDefault', coerce: raw },

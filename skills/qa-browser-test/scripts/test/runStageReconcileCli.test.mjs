@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { installObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 function run(args) {
-  return spawnResilient(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: 10000 })
+  return spawnResilient(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 }
 
 // Task 8b: seed through the canonical objects_to_create/ directory store
@@ -35,14 +36,14 @@ describe('runStage reconcile CLI', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'rec-cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('runs reconcileFromDisk, exits 0, prints summary line', async () => {
+  it('runs reconcileFromDisk, exits 0, prints summary line', { timeout: 45000 }, async () => {
     await seedRun(runDir)
     const r = run(['reconcile', runDir])
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/reconciled/i)
   })
 
-  it('synthesizes missing object_end events from disk', async () => {
+  it('synthesizes missing object_end events from disk', { timeout: 45000 }, async () => {
     await seedRun(runDir)
     mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'),
@@ -55,7 +56,7 @@ describe('runStage reconcile CLI', () => {
     expect(end.reconciled).toBe(true)
   })
 
-  it('defaults reconcile to the dispatch-ledger owner for screenshot recovery', async () => {
+  it('defaults reconcile to the dispatch-ledger owner for screenshot recovery', { timeout: 45000 }, async () => {
     await seedRun(runDir)
     const sessionOwnerDir = join(runDir, 'pinned-owner')
     const stagingDir = join(sessionOwnerDir, '.playwright-cli', 'QA-Foo')
@@ -86,7 +87,7 @@ describe('runStage reconcile CLI', () => {
     ), 'utf8')).toBe('proof')
   })
 
-  it('detects pre-2026-05 layout (object_result_*.json at root) and exits 2', async () => {
+  it('detects pre-2026-05 layout (object_result_*.json at root) and exits 2', { timeout: 45000 }, async () => {
     await seedRun(runDir)
     writeFileSync(join(runDir, 'object_result_QA-Foo.json'),
       JSON.stringify({ object_name: 'QA-Foo', status: 'created' }))
@@ -97,7 +98,7 @@ describe('runStage reconcile CLI', () => {
 })
 
 describe('reconcile-on-entry (every CLI invocation)', () => {
-  it('runs reconcileFromDisk implicitly before stage handlers when objects/<name>/result.json is on disk', async () => {
+  it('runs reconcileFromDisk implicitly before stage handlers when objects/<name>/result.json is on disk', { timeout: 45000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'rce-'))
     await seedRun(runDir)
     mkdirSync(join(runDir, 'objects/QA-Foo'), { recursive: true })

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/retrieval/cmd-retrieve.mjs')
@@ -28,7 +29,7 @@ describe('cmd-retrieve — backward compat (AC-CR-1, AC-CR-2)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', 'Login', '--json'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       const out = JSON.parse(r.stdout)
       expect(out.articles.some(a => a.slug === 'd')).toBe(true)
@@ -40,7 +41,7 @@ describe('cmd-retrieve — backward compat (AC-CR-1, AC-CR-2)', () => {
   it('AC-CR-9: no --query, no --keywords, no flags exits 2 with the multi-input gate message', () => {
     const kb = setupKb()
     try {
-      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: 15000 })
+      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/at least one of --query or --keywords/i)
     } finally {
@@ -54,7 +55,7 @@ describe('cmd-retrieve — enum validation (AC-CR-3, AC-CR-4)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--type', 'unknown'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toContain('--type must be one of domain, operational, cross_functional')
     } finally {
@@ -66,7 +67,7 @@ describe('cmd-retrieve — enum validation (AC-CR-3, AC-CR-4)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--exclude-type', 'unknown'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toContain('--exclude-type must be one of domain, operational, cross_functional')
     } finally {
@@ -79,7 +80,7 @@ describe('cmd-retrieve — enum validation (AC-CR-3, AC-CR-4)', () => {
     try {
       const r = spawnSync(NODE, [CMD, kb,
         '--query', 'x', '--type', 'domain', '--exclude-type', 'domain',
-      ], { encoding: 'utf8', timeout: 15000 })
+      ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--type and --exclude-type cannot both be 'domain'/)
     } finally {
@@ -91,7 +92,7 @@ describe('cmd-retrieve — enum validation (AC-CR-3, AC-CR-4)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--include-universal'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--include-universal requires --type cross_functional/)
     } finally {
@@ -103,7 +104,7 @@ describe('cmd-retrieve — enum validation (AC-CR-3, AC-CR-4)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--type', 'domain', '--include-universal'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--include-universal requires --type cross_functional/)
     } finally {
@@ -118,7 +119,7 @@ describe('cmd-retrieve — --min-overlap parsing (AC-CR-5)', () => {
     try {
       const r = spawnSync(NODE, [CMD, kb,
         '--query', 'x', '--min-overlap', '-1',
-      ], { encoding: 'utf8', timeout: 15000 })
+      ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toContain('--min-overlap must be a non-negative integer')
     } finally {
@@ -132,7 +133,7 @@ describe('cmd-retrieve — --min-overlap parsing (AC-CR-5)', () => {
       const r = spawnSync(NODE, [CMD, kb,
         '--keywords', 'personal', '--type', 'cross_functional', '--min-overlap', '0',
         '--include-universal', '--json',
-      ], { encoding: 'utf8', timeout: 15000 })
+      ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
     } finally {
       rmSync(kb, { recursive: true, force: true })
@@ -150,7 +151,7 @@ describe('cmd-retrieve — XF reservoir call (AC-CR-1, AC-CR-6, AC-CR-7, AC-CR-8
         '--min-overlap', '2',
         '--include-universal',
         '--json',
-      ], { encoding: 'utf8', timeout: 15000 })
+      ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       const out = JSON.parse(r.stdout)
       const slugs = out.articles.map(a => a.slug).sort()
@@ -169,7 +170,7 @@ describe('cmd-retrieve — XF reservoir call (AC-CR-1, AC-CR-6, AC-CR-7, AC-CR-8
         '--min-overlap', '2',
         '--include-universal',
         '--json',
-      ], { encoding: 'utf8', timeout: 15000 })
+      ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       const slugs = JSON.parse(r.stdout).articles.map(a => a.slug).sort()
       expect(slugs).toEqual(['overlap-3', 'universal'])
     } finally {
@@ -184,7 +185,7 @@ describe('cmd-retrieve — XF reservoir call (AC-CR-1, AC-CR-6, AC-CR-7, AC-CR-8
         '--type', 'cross_functional',
         '--include-universal',
         '--json',
-      ], { encoding: 'utf8', timeout: 15000 })
+      ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       const out = JSON.parse(r.stdout)
       expect(out.articles.map(a => a.slug)).toEqual(['universal'])
@@ -204,7 +205,7 @@ describe('cmd-retrieve — empty-reservoir determinism (AC-WR-7 surface)', () =>
         '--min-overlap', '2',
         '--include-universal',
         '--json',
-      ], { encoding: 'utf8', timeout: 15000 })
+      ], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       const out = JSON.parse(r.stdout)
       expect(out.articles).toEqual([])
@@ -216,7 +217,7 @@ describe('cmd-retrieve — empty-reservoir determinism (AC-WR-7 surface)', () =>
 
 describe('cmd-retrieve --help (AC-H-1)', () => {
   it('documents all five new flags and the multi-input rule', () => {
-    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     for (const flag of ['--type', '--exclude-type', '--keywords', '--min-overlap', '--include-universal']) {
       expect(r.stdout).toContain(flag)
@@ -230,7 +231,7 @@ describe('cmd-retrieve — --limit parsing (AC-J-1..3)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--limit', '-1'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toContain('--limit must be a non-negative integer')
     } finally {
@@ -242,7 +243,7 @@ describe('cmd-retrieve — --limit parsing (AC-J-1..3)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', 'x', '--limit', 'abc'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toContain('--limit must be a non-negative integer')
     } finally {
@@ -254,7 +255,7 @@ describe('cmd-retrieve — --limit parsing (AC-J-1..3)', () => {
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--query', 'Login', '--limit', '0', '--json'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       const out = JSON.parse(r.stdout)
       expect(out.articles).toEqual([])

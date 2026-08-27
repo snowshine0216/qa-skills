@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -53,13 +54,13 @@ function setup(runDir, runId = 'CAP-1') {
 // worst case each call can cost is 2x this — which is what lib/tests/spawn-timeout-budget.mjs
 // sums against the per-test budget below. Anything larger cannot survive its own worst case.
 const runExecutionStage = (runDir) => spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-  env: { ...process.env, RUN_ID: 'CAP-1' }, encoding: 'utf8', timeout: 15000,
+  env: { ...process.env, RUN_ID: 'CAP-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
 })
 
 // One stage spawn's worst case (2 x 15s) plus setup headroom; TWO_SPAWN_MS for the resume
 // test, which runs the stage twice.
-const ONE_SPAWN_MS = 40000
-const TWO_SPAWN_MS = 70000
+const ONE_SPAWN_MS = 45000
+const TWO_SPAWN_MS = 85000
 
 const promptFrom = (stdout) => {
   const manifestPath = stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()

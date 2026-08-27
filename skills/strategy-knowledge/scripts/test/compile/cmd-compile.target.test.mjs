@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/compile/cmd-compile.mjs')
@@ -28,7 +29,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
       const r = spawnSync(NODE, [CMD, kb,
         '--source', 'qa-browser-test', '--run', 'BCIN-1',
         '--target', 'cross_functional',
-      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toContain('--target cross_functional is not writable via compile')
       expect(r.stderr).toContain('qa-plan-gap-miner')
@@ -48,7 +49,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
       const r = spawnSync(NODE, [CMD, kb,
         '--source', 'qa-browser-test', '--run', 'BCIN-1',
         '--target', 'foo',
-      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toContain('--target must be one of domain, operational, cross_functional')
     } finally {
@@ -62,7 +63,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
       const r = spawnSync(NODE, [CMD, kb,
         '--source', 'qa-browser-test', '--run', 'BCIN-1',
         '--target', 'domain',
-      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/^SPAWN_MANIFEST: /m)
     } finally {
@@ -76,7 +77,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
       const r = spawnSync(NODE, [CMD, kb,
         '--source', 'qa-browser-test', '--run', 'BCIN-1',
         '--target', 'operational',
-      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/^SPAWN_MANIFEST: /m)
     } finally {
@@ -89,7 +90,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
     try {
       const r = spawnSync(NODE, [CMD, kb,
         '--source', 'qa-browser-test', '--run', 'BCIN-1',
-      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/^SPAWN_MANIFEST: /m)
     } finally {
@@ -98,7 +99,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
   })
 
   it('AC-CC-6: --help documents --target with the accepted values and the rejection rule', () => {
-    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/--target/)
     expect(r.stdout).toMatch(/cross_functional/)
@@ -112,7 +113,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
       const r = spawnSync(NODE, [CMD, kb,
         '--source', 'qa-browser-test', '--run', 'BCIN-1',
         '--target',
-      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--target requires a value/)
     } finally {
@@ -125,7 +126,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
     try {
       const r = spawnSync(NODE, [CMD, kb,
         '--target', '--source', 'qa-browser-test', '--run', 'BCIN-1',
-      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+      ], { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--target requires a value \(got '--source'\)/)
     } finally {
@@ -137,7 +138,7 @@ describe('cmd-compile --target gate (AC-CC-1..6, AC-T-3)', () => {
     const { root, kb } = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb],
-        { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: 15000 })
+        { env: { ...process.env, SPAWN_BRIDGE: 'orchestrator' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(2)
       expect(r.stderr).toMatch(/--source and --run are required/)
     } finally {

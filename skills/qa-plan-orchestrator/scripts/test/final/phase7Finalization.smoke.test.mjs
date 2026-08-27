@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { selectPromotionSource } from '../../lib/final/phase7PlanPromotion.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = resolve(TEST_DIR, '..', '..', '..')
@@ -62,7 +63,7 @@ describe('runPhase7 CLI subprocess smoke test (via the runPhase.mjs dispatcher)'
       const result = spawnSync(
         process.execPath,
         ['scripts/lib/runPhase.mjs', 'phase7', 'PHASE7-SMOKE-1', runDir, '--dry-run'],
-        { cwd: SKILL_ROOT, timeout: 15_000, encoding: 'utf8', env: { ...process.env, EVAL_FIXTURES_DIR: '1' } }
+        { cwd: SKILL_ROOT, timeout: NODE_TIMEOUT_MS, encoding: 'utf8', env: { ...process.env, EVAL_FIXTURES_DIR: '1' } }
       )
       expect(result.status).not.toBe(0)
       expect(result.stderr).toContain('Missing request fulfillment artifact')
@@ -93,7 +94,7 @@ describe('runPhase7 CLI subprocess smoke test (via the runPhase.mjs dispatcher)'
       const result = spawnSync(
         process.execPath,
         ['scripts/lib/runPhase.mjs', 'phase7', featureId, runDir, '--dry-run'],
-        { cwd: SKILL_ROOT, timeout: 15_000, encoding: 'utf8', env: { ...process.env, EVAL_FIXTURES_DIR: '1' } },
+        { cwd: SKILL_ROOT, timeout: NODE_TIMEOUT_MS, encoding: 'utf8', env: { ...process.env, EVAL_FIXTURES_DIR: '1' } },
       )
       expect(result.status).not.toBe(0)
       expect(result.stderr).toContain('No draft artifact available for promotion')

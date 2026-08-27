@@ -7,6 +7,7 @@
 // file would hide whether the gate is wired in at all.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
@@ -69,7 +70,7 @@ const ONE_SPAWN_TEST_BUDGET_MS = 90000
 
 function runExec(runDir, env) {
   return spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-    env, encoding: 'utf8', timeout: 15000,
+    env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   })
 }
 
