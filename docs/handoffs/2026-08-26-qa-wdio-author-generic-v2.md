@@ -20,7 +20,7 @@ Generalize `qa-wdio-author` from the BCED-5250 tracer into a contract-driven WDI
 - Stage 4 PR: https://github.com/xuyin_mstr/qa-skills/pull/783 — MERGED (squash) as `1a8234640`. Stage sub-branch `codex/qa-wdio-author-generic-v2-s4` deleted.
 - Stage 5 PR: https://github.com/xuyin_mstr/qa-skills/pull/784 — MERGED (squash) as `2a18bb9bd`. Stage sub-branch `codex/qa-wdio-author-generic-v2-s5` deleted.
 - Stage 6 PR: https://github.com/xuyin_mstr/qa-skills/pull/786 — MERGED (squash) as `57e308d9d`. Stage sub-branch `codex/qa-wdio-author-generic-v2-s6` deleted.
-- Integration→main PR: opened by stage-done after this handoff (do not merge from stage-done).
+- Integration→main PR: https://github.com/xuyin_mstr/qa-skills/pull/787 — **open, targeting `main`, not merged**.
 
 ## Environment & ports
 
@@ -56,7 +56,7 @@ Generalize `qa-wdio-author` from the BCED-5250 tracer into a contract-driven WDI
 
 ## Remaining (ordered)
 
-- [ ] `/ship` integration → `main`: bump VERSION/CHANGELOG (integration is still `0.17.1.24`; `main` is `0.17.1.25`), open or update the integration→main PR, do **not** merge from stage-done
+- [ ] `/ship` on PR [#787](https://github.com/xuyin_mstr/qa-skills/pull/787): bump VERSION/CHANGELOG (integration is still `0.17.1.24`; `main` is `0.17.1.25`), do **not** merge from stage-done
 - [ ] Do **not** `--approve-plan` proving run `20260826T100402Z-87c6a8c1` until an operator wants author/local/PR/CI
 - [ ] Out of scope: https://github.com/xuyin_mstr/qa-skills/issues/785 (`npm test` hang + serial-fallback + stageTrust + bats allowlist)
 
