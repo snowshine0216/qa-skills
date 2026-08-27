@@ -7,19 +7,17 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 ## Stage status
 
 - Plan: `docs/superpowers/plans/2026-08-24-qbt-improvement-clusters.md`
-- Just closed: **Stage 3 — Trim Executor preamble and move screenshot hop into orchestrator glue** (PR #788, squashed into `wayfinder/qbt-improvement-clusters` as `1e2e159182d5a2b9ad1e070831c48e31daa94ec4`)
-- Next: **Stage 4 — Proven-absence registry, capture-failure evidence, and real knowledge-save visibility**
-  - Milestone: "The first consumption Pause proof writes a run-scoped registry; later Pause-only units synthesize canonical failures without spawning, mixed units run with Pause work dropped and still fail that edge, malformed finding payloads survive as capture evidence without failing the unit, and knowledge-save reports/force-promotes the three closed finding classes against Git HEAD."
-- Remaining after that: final whole-branch review and open the integration-to-base PR without merging it
+- Just closed: **Stage 4 — Proven-absence registry, capture-failure evidence, and real knowledge-save visibility** (PR #790, squashed into `wayfinder/qbt-improvement-clusters` as `cf7ee8889da2029e41dd4a072874336c2451bf4b`)
+- Next: final branch verification and broad whole-branch review, then open the integration-to-base PR without merging it
+- Remaining after that: none in this workstream plan
 - Integration branch: `wayfinder/qbt-improvement-clusters` (worktree kept at `/Users/xuyin/Documents/Repository/qa-skills/.worktrees/qbt-improvement-clusters`)
 
 ## Branch + PR
 
 - Active branch: `wayfinder/qbt-improvement-clusters`
-- Stage 3 PR: [#788](https://github.com/xuyin_mstr/qa-skills/pull/788) — merged
-- Stage 3 squash commit: `1e2e159182d5a2b9ad1e070831c48e31daa94ec4`
-- Stage 3 branch: deleted
-- Stage 4 branch/PR: none
+- Stage 4 PR: [#790](https://github.com/xuyin_mstr/qa-skills/pull/790) — merged
+- Stage 4 squash commit: `cf7ee8889da2029e41dd4a072874336c2451bf4b`
+- Stage 4 branch: deleted
 - Final integration-to-base PR: none
 
 ## Environment & ports
@@ -31,19 +29,17 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 
 ## Done (with evidence)
 
-- [x] Stages 1–2 remain closed in PRs [#769](https://github.com/xuyin_mstr/qa-skills/pull/769) and [#776](https://github.com/xuyin_mstr/qa-skills/pull/776); Stage 3 closed in PR [#788](https://github.com/xuyin_mstr/qa-skills/pull/788) and was squashed into the integration branch as `1e2e159182d5a2b9ad1e070831c48e31daa94ec4`.
-- [x] Stage 3 delivered GAP-2607 relevance gating, compact one-task prompt/output contracts, pinned Playwright-owner screenshot staging, citation-preserving commit-time copy, and the parent-adapter termination fence for every managed external attempt.
-- [x] Exact Stage 3 gates passed: A1 204/204, A2 53/53, A3 62/62, A3b 146/146, docs 64/64, and QBT ratchet clean.
-- [x] Full `npm test` passed with 1,972 passed + 1 skipped files and 22,870 passed + 12 skipped tests; isolation passed 12 suites, Bats 164 tests, cleanup 13 checks, and the pre-push core hook 2,712 tests.
-- [x] User-confirmed E1a/E1b evidence remains under `.superpowers/sdd/2026-08-24-qbt-improvement-clusters/task-3-e1/`:
-  - Prompt evidence: `selector-prompt.txt`, `export-options-prompt.txt`, and `prompt-inspection.json`.
-  - Lifecycle evidence: `pre-receipt-inspection.json`, `post-receipt-inspection.json`, `screenshot-staging-inspection.json`, and `run/spawn_manifest_retry_generation_2.json`.
-  - Focused verification log: `test.log`.
+- [x] All four stages are closed: [#769](https://github.com/xuyin_mstr/qa-skills/pull/769), [#776](https://github.com/xuyin_mstr/qa-skills/pull/776), [#788](https://github.com/xuyin_mstr/qa-skills/pull/788), and Stage 4 [#790](https://github.com/xuyin_mstr/qa-skills/pull/790), squashed into the integration branch as `cf7ee8889da2029e41dd4a072874336c2451bf4b`.
+- [x] Stage 4 delivered the run-scoped proven-absence registry; canonical no-spawn failures for later Pause-only work; mixed-unit projections that drop proven work while retaining its failing edge; append-only malformed-capture evidence; and Git-HEAD-aware force promotion plus knowledge-save visibility for the three closed classes.
+- [x] Exact Stage 4 gates passed: A1 126/126, A2 70/70 plus silent-failure inventory 4/4, A3 107/107, A4 82/82, and A5 QBT ratchet clean.
+- [x] Full `npm test` passed with 1,978 passed + 1 skipped files and 22,950 passed + 12 skipped tests; isolation passed 12 suites, Bats 164 tests, cleanup 13 checks, and the pre-push core hook passed 2,712 tests.
+- [x] User-confirmed E1 evidence remains under `.superpowers/sdd/2026-08-24-qbt-improvement-clusters/task-4-e1/`: `inspection.json` records 11/11 artifact assertions, `test.log` captures focused verification, and the deterministic two-run hash proves stable fixture output.
 
 ## Remaining (ordered)
 
-- [ ] Implement, verify, inspect, and close Stage 4 on its own branch and PR.
-- [ ] Run the final whole-branch review and open the integration-to-base PR without merging it.
+- [ ] Run `npm run ratchet:qbt`, `npm test`, and `git diff --check main...HEAD` on the merged integration branch.
+- [ ] Compare the integration branch against all four resolved ticket answers, confirm no QPO or tracker-only changes entered it, and confirm all out-of-scope work remains absent.
+- [ ] Open the integration-to-base PR without merging it.
 
 ## Deviations
 
@@ -55,6 +51,9 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - Every external child attempt receives a stable dispatch identity before spawn and a parent-recorded runtime/task-handle binding after spawn. On a 45-minute stall, advancement returns `termination_required` and performs no session close, stall append, screenshot cleanup, retry, launch, or exhaustion until the exact create-only parent-adapter-published terminated receipt validates.
 - Trust boundary: `authored_by: parent` is a behavioral parent-orchestrator contract, not a cryptographic origin claim. Exact validation proves canonical record content and provenance coordinates, but cannot prove authorship against a hostile child with the same filesystem/runtime authority; runtime-signed attestations and parent-only storage are unavailable and out of Stage 3 scope. Lifecycle wiring must expose publication only through parent runtime-adapter APIs, consistent with `docs/reference/codex-subagent-dispatch.md`.
 - After receipt validation the order is fixed: `closeAndVerifyGone` -> stall append -> existing screenshot cleanup -> retry mark/spawn for attempts 1–2; attempt 3 uses the same gate before synthetic exhaustion. Already-running siblings may still commit, but no new launch occurs while any termination remains outstanding. Classic/manual execution shares this lifecycle, and runtimes without cancellable handles fail closed.
+- Stage 4 broadens the planned proven-absence path across both classic/manual and v3 dispatch, persists authoritative dispatched-scenario sidecars, and commits synthetic outputs through the same current-generation lifecycle/digest fence used by real executor results.
+- Malformed finding capture is instrumentation evidence only: rejected payload and command output append to the unit result without changing its scenario status. Missing capture files remain non-fatal.
+- Force promotion compares the three closed finding classes against Git HEAD, while rendered updates still merge into the working tree and use the existing staging path. Unreadable HEAD or sync evidence fails closed rather than being interpreted as absence.
 
 ## Awaiting human confirmation
 
@@ -69,11 +68,14 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - Preserve serial concurrency semantics independently from output fencing: an attempt-scoped result path does not imply a `wN` lane or parallel login.
 - Keep account identity durable but credentials ephemeral. Reservation evidence may contain usernames; it must never contain passwords.
 - Deferred pool/account hardening remains under `TODOS.md` → “QBT pool ownership and account reservations (v0.17.1.23)”; non-blocking pre-landing/adversarial P1 followups are under “QBT executor and termination lifecycle (v0.17.1.24)”.
+- Non-blocking Stage 4 adversarial followups are recorded under `TODOS.md` → “QBT proven-absence and knowledge visibility (v0.17.1.25)”: bound capture-evidence fan-in, allocate atomic capture IDs, clear stale mixed projection sidecars, preserve force history on unreadable reports, and quarantine corrupt absence registries.
+- Registry publication must precede terminal publication. A terminal result without its known-absence proof can make resume dispatch work that should synthesize.
+- Synthetic Pause-only results must preserve the dispatched scenario and current-generation declaration/digest contract; mixed projections are authoritative input and must not survive after a unit returns to unchanged classification.
 - The full repository suite takes roughly 14–18 minutes and emits expected negative-path diagnostics such as malformed patches, missing git repositories, and OIDC wait messages.
 - Keep using this dedicated worktree; do not remove it during stage transitions.
 
 ## Next command to run
 
 ```bash
-git switch -c wayfinder/qbt-improvement-clusters-s4
+npm run ratchet:qbt
 ```
