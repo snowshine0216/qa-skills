@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CMD = resolve(SCRIPT_DIR, '../../lib/retrieval/cmd-retrieve.mjs')
@@ -216,7 +217,7 @@ describe('cmd-retrieve — empty-reservoir determinism (AC-WR-7 surface)', () =>
 
 describe('cmd-retrieve --help (AC-H-1)', () => {
   it('documents all five new flags and the multi-input rule', () => {
-    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: 10000 })
+    const r = spawnSync(NODE, [CMD, '--help'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     for (const flag of ['--type', '--exclude-type', '--keywords', '--min-overlap', '--include-universal']) {
       expect(r.stdout).toContain(flag)

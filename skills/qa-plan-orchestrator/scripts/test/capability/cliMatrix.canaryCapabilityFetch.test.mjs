@@ -37,17 +37,17 @@ import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { loadCanaryEnv } from '../../canary-capability-fetch.mjs'
 import { loadDotenv } from '../../../../../lib/env.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SCRIPT = join(SKILL_ROOT, 'scripts', 'canary-capability-fetch.mjs')
-const PER_SPAWN_TIMEOUT = 10_000
 // A test's budget must clear its spawn sum by SETUP_HEADROOM_MS, or it has nothing
 // left for its own fixture writes — lib/spawnBudget/rule.mjs enforces that, and
 // `TWO_SPAWN_BUDGET_MS` alone left exactly zero.
 const SETUP_HEADROOM_MS = 5000
-const TWO_SPAWN_BUDGET_MS = PER_SPAWN_TIMEOUT * 2 + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = NODE_TIMEOUT_MS * 2 + SETUP_HEADROOM_MS
 
 // A cwd confirmed (see file banner) to sit outside any git working tree, so
 // the real main-worktree `.env`'s live TAVILY_API_KEY can never be found by
@@ -96,7 +96,7 @@ describe('canary-capability-fetch.mjs — REAL main guard, exit-2 skip row (high
       const res = spawnResilient(process.execPath, [SCRIPT], {
         cwd,
         encoding: 'utf8',
-        timeout: PER_SPAWN_TIMEOUT,
+        timeout: NODE_TIMEOUT_MS,
         env: safeEnv(qaSkillsHome),
       })
       expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(2)
@@ -116,7 +116,7 @@ describe('canary-capability-fetch.mjs — REAL main guard, exit-2 skip row (high
     const cwd = gitFreeTempDir()
     try {
       const res = spawnResilient('git', ['rev-parse', '--show-toplevel'], {
-        cwd, encoding: 'utf8', timeout: PER_SPAWN_TIMEOUT,
+        cwd, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
       })
       expect(res.status).not.toBe(0)
       expect(res.stderr).toContain('not a git repository')
@@ -134,7 +134,7 @@ describe('canary-capability-fetch.mjs — process.exitCode vs process.exit (defe
       const res = spawnResilient(process.execPath, [SCRIPT], {
         cwd,
         encoding: 'utf8',
-        timeout: PER_SPAWN_TIMEOUT,
+        timeout: NODE_TIMEOUT_MS,
         env: safeEnv(qaSkillsHome),
       })
       // spawnSync reports a real numeric status (not null/undefined), proving

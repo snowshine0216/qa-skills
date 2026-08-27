@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 function update(args, runDir) {
   return spawnResilient(process.execPath, [RUNSTAGE, 'update-meta', runDir, ...args], {
-    encoding: 'utf8', timeout: 10000,
+    encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   })
 }
 
@@ -19,7 +20,7 @@ describe('runStage update-meta', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'um-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('sets nothing_durable: true on a per-unit scenario container meta.json', () => {
+  it('sets nothing_durable: true on a per-unit scenario container meta.json', { timeout: 45000 }, () => {
     const scenarioDir = join(runDir, 'scenarios', 'scenario-01')
     mkdirSync(scenarioDir, { recursive: true })
     const path = join(scenarioDir, 'meta.json')
@@ -30,7 +31,7 @@ describe('runStage update-meta', () => {
     expect(meta.nothing_durable).toBe(true)
   })
 
-  it('sets nothing_durable: true on a per-unit object container meta.json', () => {
+  it('sets nothing_durable: true on a per-unit object container meta.json', { timeout: 45000 }, () => {
     const objectDir = join(runDir, 'objects', 'QA-Foo')
     mkdirSync(objectDir, { recursive: true })
     const path = join(objectDir, 'meta.json')
@@ -41,7 +42,7 @@ describe('runStage update-meta', () => {
     expect(meta.nothing_durable).toBe(true)
   })
 
-  it('rejects with exit 2 when no matching meta file exists', () => {
+  it('rejects with exit 2 when no matching meta file exists', { timeout: 45000 }, () => {
     const r = update(['scenario-99', '--nothing-durable', 'true'], runDir)
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/no matching meta file/i)

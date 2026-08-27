@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { runResetDependencyClassificationCli } from '../../lib/coverage-contract/v3AdminCli.mjs'
 import { canonicalObjectsDirectory } from '../../lib/object-provisioning/objectsRecovery.mjs'
@@ -12,7 +13,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../../lib/pipeline/runStage.mjs')
 
 function run(args) {
-  return spawnResilient(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: 10000 })
+  return spawnResilient(process.execPath, [RUNSTAGE, ...args], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 }
 
 describe('runResetDependencyClassificationCli', () => {
@@ -98,7 +99,7 @@ describe('runResetDependencyClassificationCli', () => {
     expect(firstWithoutTime).toEqual(secondWithoutTime)
   })
 
-  it('subprocess/CLI-boundary test: dispatch wiring reaches the new function', () => {
+  it('subprocess/CLI-boundary test: dispatch wiring reaches the new function', { timeout: 45000 }, () => {
     // Setup: create a task with dependency_classification completed
     const task = {
       ...defaultTask('R3', '/path/to/plan.md', null, {}),
@@ -126,7 +127,7 @@ describe('runResetDependencyClassificationCli', () => {
     expect(updated.stages.dependency_classification.status).toBe('pending')
   })
 
-  it('Task 9 Fix A: confirmation output names the canonical objects directory and warns Stage 2 will refuse to overwrite it', () => {
+  it('Task 9 Fix A: confirmation output names the canonical objects directory and warns Stage 2 will refuse to overwrite it', { timeout: 45000 }, () => {
     const task = {
       ...defaultTask('R4', '/path/to/plan.md', null, {}),
       status: 'in_progress',

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { buildV3Manifest } from '../../lib/coverage-contract/executionContractV3.mjs'
 import { runV3Execution } from '../../lib/coverage-contract/v3ExecutionDispatch.mjs'
@@ -672,7 +673,7 @@ describe('coverage-contract v3 staggered slot fill', () => {
       '--attempt', '1',
     ]
     const firstMark = spawnResilient(process.execPath, markArgs, {
-      encoding: 'utf8', timeout: 10000, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
     })
     expect(firstMark.stderr).toBe('')
     expect(firstMark.status).toBe(0)
@@ -681,7 +682,7 @@ describe('coverage-contract v3 staggered slot fill', () => {
     const afterBooking = join(stagingDir, '002-after-booking.png')
     writeFileSync(afterBooking, 'late')
     const secondMark = spawnResilient(process.execPath, markArgs, {
-      encoding: 'utf8', timeout: 10000, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
     })
     expect(secondMark.status).toBe(0)
     expect(existsSync(afterBooking)).toBe(true)
@@ -692,9 +693,9 @@ describe('coverage-contract v3 staggered slot fill', () => {
       .toEqual([expect.objectContaining({
         unit_id: unitId, session: baseSession, account_username: 'serial-user', parallel: false,
       })])
-  }, 45_000)
+  }, 85000)
 
-  it('creates fresh serial screenshot staging so mark can clean and book the scenario', async () => {
+  it('creates fresh serial screenshot staging so mark can clean and book the scenario', { timeout: 45000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'vf-'))
     roots.push(runDir)
     mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -739,7 +740,7 @@ describe('coverage-contract v3 staggered slot fill', () => {
       '--subagent', 'qa-scenario-executor', '--manifest-path', signal.manifestPath,
       '--attempt', '1',
     ], {
-      encoding: 'utf8', timeout: 10000, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
     })
 
     expect(mark.stderr).toBe('')

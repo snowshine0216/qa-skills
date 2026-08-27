@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { NODE_TIMEOUT_MS } from '../../../test-support/childTimeouts.mjs'
 import { startServer } from '../server.mjs'
 import { createDashboardRoots } from '../lib/dashboardRoots.mjs'
 import { appendFeedback } from '../lib/feedbackStore.mjs'
@@ -441,7 +442,7 @@ describe('knowledge dashboard API', () => {
       cwd: tmpdir(),
       encoding: 'utf8',
       env: { ...process.env, PATH: '' },
-      timeout: 5_000,
+      timeout: NODE_TIMEOUT_MS,
     })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('Knowledge dashboard failed to start: MAIN_WORKTREE_ROOT_UNRESOLVED')
