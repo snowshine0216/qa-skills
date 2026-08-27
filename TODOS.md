@@ -12,6 +12,13 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — customer-defect-triage ops (v0.17.1.27)
+
+- [ ] **Retry Attention Teams when the webhook fails.** Failed `postAdaptiveCard` is not persisted; the next hour sees `needsAttention` already true and never resends.
+- [ ] **Day-filter metric cards.** Processing/proposal grids honor `?date=`; Tickets processed / QE processing / AI proposals correct still count the live stock.
+- [ ] **Processing-grid timestamps use min first / max last** when a comment and an Assign both exist.
+- [ ] **Half-open summary windows.** Midnight events can appear on both adjacent days/quarters (`inWindow` is end-inclusive).
+
 ## Host ops after required-fixes merge
 
 - [x] **After merge, check out `main` on the launchd checkout and reinstall wrappers.** Documents had uncommitted CDA WIP on `fix/cda-gated-workflow`; stashed as `cda-gated-workflow WIP before required-fixes pull`, checked out `main`, fast-forwarded to `16d9f39bb` (v0.17.1.15). `install-refresh.sh` exit 0 (2026-08-19 11:56). KeepAlive `com.qa-skills.customer-defect-triage` running pid 87526; http://127.0.0.1:4319/ → 200. Application Support wrapper has Stage 1 loud-fail (no `nodeRuntime.sh`) plus KeepAlive `last-projection.path` / kickstart. Pointer: `runtime/hours/run-2026-08-19T11-30/projection.json`.
