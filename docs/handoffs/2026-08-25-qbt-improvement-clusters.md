@@ -8,7 +8,7 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 
 - Plan: `docs/superpowers/plans/2026-08-24-qbt-improvement-clusters.md`
 - Just closed: **Stage 4 — Proven-absence registry, capture-failure evidence, and real knowledge-save visibility** (PR #790, squashed into `wayfinder/qbt-improvement-clusters` as `cf7ee8889da2029e41dd4a072874336c2451bf4b`)
-- Next: open the integration-to-base PR without merging it
+- Next: none — final integration PR [#791](https://github.com/xuyin_mstr/qa-skills/pull/791) is open against `main` and intentionally unmerged
 - Remaining after that: none in this workstream plan
 - Integration branch: `wayfinder/qbt-improvement-clusters` (worktree kept at `/Users/xuyin/Documents/Repository/qa-skills/.worktrees/qbt-improvement-clusters`)
 
@@ -18,7 +18,7 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - Stage 4 PR: [#790](https://github.com/xuyin_mstr/qa-skills/pull/790) — merged
 - Stage 4 squash commit: `cf7ee8889da2029e41dd4a072874336c2451bf4b`
 - Stage 4 branch: deleted
-- Final integration-to-base PR: none
+- Final integration-to-base PR: [#791](https://github.com/xuyin_mstr/qa-skills/pull/791) — open against `main`, not merged
 
 ## Environment & ports
 
@@ -34,11 +34,12 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 - [x] Final-review Stage 4 gates passed after correction: A1 129/129, A2 70/70 plus silent-failure inventory 4/4, A3 131/131, A4 82/82, lifecycle 41/41, QBT ratchet clean, and `git diff --check main` clean.
 - [x] Final-tree `npm test` passed with 1,979 passed + 1 skipped files and 22,955 passed + 12 skipped tests; isolation passed 12 suites, Bats 164 tests, and cleanup 13 checks.
 - [x] The broad Standards/Spec review found and closed full-URL editor-route misclassification, caller-owned accumulator mutation, pure-transform mutation, selection/I/O boundary mixing, committed whitespace defects, and QPO tracker leakage. No remaining Stage 1–4 behavioral or out-of-scope product finding remained.
+- [x] Final integration PR [#791](https://github.com/xuyin_mstr/qa-skills/pull/791) is open against `main`; merge remains a user decision.
 - [x] User-confirmed E1 evidence remains under `.superpowers/sdd/2026-08-24-qbt-improvement-clusters/task-4-e1/`: `inspection.json` records 11/11 artifact assertions, `test.log` captures focused verification, and the deterministic two-run hash proves stable fixture output.
 
 ## Remaining (ordered)
 
-- [ ] Open the integration-to-base PR without merging it.
+- [ ] User review/merge of final PR [#791](https://github.com/xuyin_mstr/qa-skills/pull/791); no automated stage work remains.
 
 ## Deviations
 
@@ -79,5 +80,5 @@ Ship the four resolved qa-browser-test improvement clusters on the long-lived in
 ## Next command to run
 
 ```bash
-gh pr list --head wayfinder/qbt-improvement-clusters
+gh pr view 791 --web
 ```
