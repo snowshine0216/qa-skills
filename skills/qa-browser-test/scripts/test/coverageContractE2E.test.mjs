@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 import { parseQaPlan } from '../lib/test-plan/parseQaPlan.mjs'
 import { parseTestProgress, reconcileScenariosWithTask } from '../lib/progress-tracking/parseTestProgress.mjs'
@@ -644,7 +645,7 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
   })
 
   function runExecutionStage() {
-    return spawnResilient(NODE, [RUNSTAGE, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+    return spawnResilient(NODE, [RUNSTAGE, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
   }
 
   function spawnManifestFromStdout(stdout) {
@@ -652,7 +653,7 @@ describe('Gap A live-dispatch proof — runExecution dispatches a real v2 unit e
     return match ? JSON.parse(readFileSync(match[1].trim(), 'utf8')) : null
   }
 
-  it('dispatches master (producer) units built from a REAL parsed v2 test_progress.md, with a check-based v2 prompt', () => {
+  it('dispatches master (producer) units built from a REAL parsed v2 test_progress.md, with a check-based v2 prompt', { timeout: 45000 }, () => {
     const r = runExecutionStage()
     expect(r.status).toBe(0)
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)

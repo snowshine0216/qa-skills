@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { isUnitEligibleInRun } from '../lib/coverage-contract/v2SchedulerSideEffects.mjs'
@@ -98,7 +99,7 @@ function writeProducerResult(runDir, status) {
 }
 
 function runExecutionStage(runDir) {
-  return spawnResilient(NODE, [RUNSTAGE, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: 15000 })
+  return spawnResilient(NODE, [RUNSTAGE, 'execution', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 }
 
 function spawnManifestFromStdout(runDir, stdout) {
@@ -111,7 +112,7 @@ describe('runExecution (subprocess, temp dir) — typed-dependency gate blocks a
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'read-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('dispatches only the producer while no artifact_ready event exists — the consumer stays blocked', () => {
+  it('dispatches only the producer while no artifact_ready event exists — the consumer stays blocked', { timeout: 45000 }, () => {
     setupRunDir(runDir)
     // No scenarios/<PRODUCER>/result.json yet — the producer has not run.
     const r = runExecutionStage(runDir)
@@ -128,7 +129,7 @@ describe('runExecution (subprocess, temp dir) — artifact_ready unblocks the co
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'read-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('emits artifact_ready when the producer\'s result appears (even with status fail — a later value assertion), then dispatches the consumer', () => {
+  it('emits artifact_ready when the producer\'s result appears (even with status fail — a later value assertion), then dispatches the consumer', { timeout: 45000 }, () => {
     setupRunDir(runDir)
     writeProducerResult(runDir, 'fail')
 
@@ -221,7 +222,7 @@ describe('runExecution (subprocess, temp dir) — a setup-check failure blocks f
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'bloc-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('does NOT re-dispatch a unit whose journal shows a setup-kind fail — even though its task status still looks retryable', () => {
+  it('does NOT re-dispatch a unit whose journal shows a setup-kind fail — even though its task status still looks retryable', { timeout: 45000 }, () => {
     setupSoloRunDir(runDir)
     writeJournal(runDir, SOLO, [
       { check_id: `${SOLO}::setup`, kind: 'setup', status: 'fail', attempt: 1, generation: 1, evidence: { console: ['boom'] }, ts: '2026-07-15T00:00:00.000Z' },
@@ -233,7 +234,7 @@ describe('runExecution (subprocess, temp dir) — a setup-check failure blocks f
     expect(r.stdout).not.toMatch(/SPAWN_MANIFEST/)
   })
 
-  it('control: the SAME unit with only a value-kind failure (never blocking) DOES get dispatched', () => {
+  it('control: the SAME unit with only a value-kind failure (never blocking) DOES get dispatched', { timeout: 45000 }, () => {
     setupSoloRunDir(runDir)
     writeJournal(runDir, SOLO, [
       { check_id: 'chk-solo-date', kind: 'value', status: 'fail', attempt: 1, generation: 1, evidence: { console: ['mismatch'] }, ts: '2026-07-15T00:00:00.000Z' },
@@ -247,7 +248,7 @@ describe('runExecution (subprocess, temp dir) — a setup-check failure blocks f
     expect(dispatchedIds).toContain(SOLO)
   })
 
-  it('control: with no journal at all (never ran), the unit dispatches normally', () => {
+  it('control: with no journal at all (never ran), the unit dispatches normally', { timeout: 45000 }, () => {
     setupSoloRunDir(runDir)
     const r = runExecutionStage(runDir)
     expect(r.status).toBe(0)
@@ -329,17 +330,17 @@ describe('runExecution (subprocess, temp dir) — serial refuses unit with unmet
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'pari-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('parallel (default lanes) refuses to dispatch the consumer — established baseline', () => {
+  it('parallel (default lanes) refuses to dispatch the consumer — established baseline', { timeout: 45000 }, () => {
     setupSerialParityRunDir(runDir)
     const r = runExecutionStage(runDir)
     expect(r.status).toBe(0)
     expect(r.stdout).not.toMatch(/SPAWN_MANIFEST/)
   })
 
-  it('serial (QA_BROWSER_LANES=1) now refuses the SAME consumer — before this fix, serial\'s bare .find() ignored typed dependencies entirely and dispatched it', () => {
+  it('serial (QA_BROWSER_LANES=1) now refuses the SAME consumer — before this fix, serial\'s bare .find() ignored typed dependencies entirely and dispatched it', { timeout: 45000 }, () => {
     setupSerialParityRunDir(runDir)
     const r = spawnResilient(NODE, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, QA_BROWSER_LANES: '1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
     expect(r.stdout).not.toMatch(/SPAWN_MANIFEST/)

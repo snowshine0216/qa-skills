@@ -31,7 +31,7 @@ describe('cmd-list summary includes cross_functional breakdown when unfiltered (
   it('unfiltered call shows (X domain, Y operational, Z cross_functional) breakdown', () => {
     const kb = setupKb()
     try {
-      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: 15000 })
+      const r = spawnSync(NODE, [CMD, kb], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       expect(r.stdout).toMatch(/6 articles \(1 domain, 2 operational, 3 cross_functional\)/)
     } finally {
@@ -43,7 +43,7 @@ describe('cmd-list summary includes cross_functional breakdown when unfiltered (
     const kb = setupKb()
     try {
       const r = spawnSync(NODE, [CMD, kb, '--type', 'cross_functional'],
-        { encoding: 'utf8', timeout: 15000 })
+        { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       // Asymmetric: breakdown only when unfiltered; filtered call keeps existing shape.
       expect(r.stdout).toMatch(/3 articles \(type: cross_functional\)/)

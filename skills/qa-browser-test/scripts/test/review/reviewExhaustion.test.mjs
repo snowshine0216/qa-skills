@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { defaultTask, loadState, saveState } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
@@ -164,12 +165,12 @@ function writeV2RunDir(runId, { iteration, skipConfirm = false, reviewResultMd, 
 function runReviewStage(runDir, envOverrides = {}) {
   return spawnResilient(NODE, [RUNSTAGE_PATH, 'review', runDir], {
     env: { ...process.env, ...envOverrides },
-    timeout: 15000,
+    timeout: NODE_TIMEOUT_MS,
   })
 }
 
 describe('review loop — fail-closed on unparseable output', () => {
-  it('unparseable review output at iteration 0 is treated as an ERROR (resets for rewrite), never a silent PASS', () => {
+  it('unparseable review output at iteration 0 is treated as an ERROR (resets for rewrite), never a silent PASS', { timeout: 45000 }, () => {
     const runDir = writeV2RunDir('REVIEW-EXH-01', { iteration: 0, reviewResultMd: UNPARSEABLE_REVIEW_RESULT })
     try {
       const result = runReviewStage(runDir)
@@ -187,7 +188,7 @@ describe('review loop — fail-closed on unparseable output', () => {
     }
   })
 
-  it('unparseable review output at iteration 3 routes to exhaustion, never a silent PASS', () => {
+  it('unparseable review output at iteration 3 routes to exhaustion, never a silent PASS', { timeout: 45000 }, () => {
     const runDir = writeV2RunDir('REVIEW-EXH-02', { iteration: 3, reviewResultMd: UNPARSEABLE_REVIEW_RESULT })
     try {
       const result = runReviewStage(runDir)
@@ -209,7 +210,7 @@ describe('review loop — fail-closed on unparseable output', () => {
 })
 
 describe('review loop — non-interactive exhaustion stops', () => {
-  it('a non-interactive run (skip_confirm) at iteration 3 STOPS with a non-zero exit — no auto-proceed', () => {
+  it('a non-interactive run (skip_confirm) at iteration 3 STOPS with a non-zero exit — no auto-proceed', { timeout: 45000 }, () => {
     const runDir = writeV2RunDir('REVIEW-EXH-03', { iteration: 3, skipConfirm: true, reviewResultMd: FAIL_REVIEW_RESULT })
     try {
       const result = runReviewStage(runDir)
@@ -228,7 +229,7 @@ describe('review loop — non-interactive exhaustion stops', () => {
 })
 
 describe('review loop — deterministic gate violations are never waivable', () => {
-  it('a wrong_fixture gate violation blocks the run even when the operator already answered proceed_at_risk', () => {
+  it('a wrong_fixture gate violation blocks the run even when the operator already answered proceed_at_risk', { timeout: 45000 }, () => {
     const runDir = writeV2RunDir('REVIEW-EXH-04', {
       iteration: 3,
       skipConfirm: false,
@@ -264,7 +265,7 @@ describe('review loop — deterministic gate violations are never waivable', () 
 })
 
 describe('review loop — proceed-at-risk records an audited waiver', () => {
-  it('a clean gate + operator proceed_at_risk completes the stage and persists manifest_hash + review_hash', () => {
+  it('a clean gate + operator proceed_at_risk completes the stage and persists manifest_hash + review_hash', { timeout: 45000 }, () => {
     const runDir = writeV2RunDir('REVIEW-EXH-05', {
       iteration: 3,
       skipConfirm: false,
@@ -297,7 +298,7 @@ describe('review loop — proceed-at-risk records an audited waiver', () => {
     }
   })
 
-  it('operator choosing "retry_batch" resets for another 3-round batch instead of stopping or proceeding', () => {
+  it('operator choosing "retry_batch" resets for another 3-round batch instead of stopping or proceeding', { timeout: 45000 }, () => {
     const runDir = writeV2RunDir('REVIEW-EXH-06', {
       iteration: 3,
       skipConfirm: false,
@@ -319,7 +320,7 @@ describe('review loop — proceed-at-risk records an audited waiver', () => {
     }
   })
 
-  it('operator choosing "stop" stops with a non-zero exit and no waiver', () => {
+  it('operator choosing "stop" stops with a non-zero exit and no waiver', { timeout: 45000 }, () => {
     const runDir = writeV2RunDir('REVIEW-EXH-07', {
       iteration: 3,
       skipConfirm: false,
@@ -354,7 +355,7 @@ describe('review loop — proceed-at-risk records an audited waiver', () => {
 // code runs, so it passed regardless of whether ENOENT was actually tolerated.
 
 describe('review loop — v1 runs are unaffected (no manifest -> gate is a no-op)', () => {
-  it('a v1 run (no coverage_execution_manifest.json) skips the gate entirely', () => {
+  it('a v1 run (no coverage_execution_manifest.json) skips the gate entirely', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'reviewExhaustion-v1-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })

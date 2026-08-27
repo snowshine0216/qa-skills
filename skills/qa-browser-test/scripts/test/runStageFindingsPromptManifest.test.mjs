@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { runObjectCreation } from '../lib/object-provisioning/objectCreationStage.mjs'
@@ -62,11 +63,11 @@ describe('Stage 6 findings prompt manifest', () => {
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   
-  it('emits a findings_prompt manifest after consuming a zero-finding scenario when prompt env is on', () => {
+  it('emits a findings_prompt manifest after consuming a zero-finding scenario when prompt env is on', { timeout: 45000 }, () => {
     setupStage6(runDir, 'FP-1', { metaFindings: 0 })
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'FP-1', QA_BROWSER_PROMPT_ON_MISSING_FINDINGS: '1' },
-      encoding: 'utf8', timeout: 15000,
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.stdout).toMatch(/SPAWN_MANIFEST/)
     const manifestPath = r.stdout.match(/SPAWN_MANIFEST: (.+)/)[1].trim()
@@ -79,29 +80,29 @@ describe('Stage 6 findings prompt manifest', () => {
     expect(manifest.result_path).toContain('scenarios/scenario-01/result.json')
   })
 
-  it('does not emit a manifest when QA_BROWSER_PROMPT_ON_MISSING_FINDINGS is not set to 1', () => {
+  it('does not emit a manifest when QA_BROWSER_PROMPT_ON_MISSING_FINDINGS is not set to 1', { timeout: 45000 }, () => {
     setupStage6(runDir, 'FP-1', { metaFindings: 0 })
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'FP-1' },
-      encoding: 'utf8', timeout: 15000,
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(existsSync(join(runDir, 'spawn_manifest_findings_prompt_scenario-01.json'))).toBe(false)
   })
 
-  it('does not emit a manifest when nothing_durable is true', () => {
+  it('does not emit a manifest when nothing_durable is true', { timeout: 45000 }, () => {
     setupStage6(runDir, 'FP-1', { metaFindings: 0, nothing_durable: true })
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'FP-1', QA_BROWSER_PROMPT_ON_MISSING_FINDINGS: '1' },
-      encoding: 'utf8', timeout: 15000,
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(existsSync(join(runDir, 'spawn_manifest_findings_prompt_scenario-01.json'))).toBe(false)
   })
 
-  it('does not emit a manifest when findings_captured > 0', () => {
+  it('does not emit a manifest when findings_captured > 0', { timeout: 45000 }, () => {
     setupStage6(runDir, 'FP-1', { metaFindings: 3 })
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'FP-1', QA_BROWSER_PROMPT_ON_MISSING_FINDINGS: '1' },
-      encoding: 'utf8', timeout: 15000,
+      encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(existsSync(join(runDir, 'spawn_manifest_findings_prompt_scenario-01.json'))).toBe(false)
   })

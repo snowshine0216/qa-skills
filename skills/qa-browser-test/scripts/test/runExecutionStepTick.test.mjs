@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { initializeProgressStore } from '../lib/progress-tracking/progressStore.mjs'
@@ -12,7 +13,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
 
 describe('runExecution — step tick + status summary', () => {
-  it('after consuming a scenario_result with status=pass, marks all that scenario\'s [ ] as [x] and updates Status Summary', () => {
+  it('after consuming a scenario_result with status=pass, marks all that scenario\'s [ ] as [x] and updates Status Summary', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runexec-tick-'))
     try {
       // Build minimal task + run already past dep-classification + test-plan
@@ -42,7 +43,7 @@ describe('runExecution — step tick + status summary', () => {
 
       const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
         env: { ...process.env, RUN_ID: 'TICK-1', QA_BROWSER_HEADLESS: 'true' },
-        encoding: 'utf8', timeout: 15000,
+        encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
       })
       expect(r.status).toBe(0)
       const md = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
@@ -81,7 +82,7 @@ function makeV2CoverageManifest() {
 }
 
 describe('runExecution — sharded (v2) unit status + Setup glyph tick (Task 17)', () => {
-  it('after consuming a scenario_result with status=pass, ticks the unit\'s Setup box and Status line in its owning shard only', async () => {
+  it('after consuming a scenario_result with status=pass, ticks the unit\'s Setup box and Status line in its owning shard only', { timeout: 45000 }, async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'runexec-shard-tick-'))
     try {
       writeFileSync(join(runDir, 'coverage_execution_manifest.json'), JSON.stringify(makeV2CoverageManifest()))
@@ -106,7 +107,7 @@ describe('runExecution — sharded (v2) unit status + Setup glyph tick (Task 17)
 
       const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
         env: { ...process.env, RUN_ID: 'TICK-SHARD-1', QA_BROWSER_HEADLESS: 'true' },
-        encoding: 'utf8', timeout: 15000,
+        encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
       })
       expect(r.status).toBe(0)
 

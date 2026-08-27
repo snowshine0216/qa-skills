@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { classifierStagingOutputPath } from '../lib/object-provisioning/classifierPromotion.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 
@@ -87,12 +88,12 @@ function seedSpawnEvents(runDir, count) {
 }
 
 describe('runStage — dependency_classification (LLM subagent spawn)', () => {
-  it('TC-int-1: first run emits SPAWN_MANIFEST for qa-dep-classifier', () => {
+  it('TC-int-1: first run emits SPAWN_MANIFEST for qa-dep-classifier', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).toBe(0)
 
@@ -127,7 +128,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
-  it('TC-int-2: resume with staged classifier output promotes it and marks stage completed', () => {
+  it('TC-int-2: resume with staged classifier output promotes it and marks stage completed', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       // Simulate first spawn having run: stage is in_progress, 1 spawn event in events.jsonl
@@ -149,7 +150,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       // Resume
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).toBe(0)
 
@@ -179,7 +180,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
-  it('TC-int-3: resume without objects_to_create.json (1 attempt) re-emits SPAWN_MANIFEST', () => {
+  it('TC-int-3: resume without objects_to_create.json (1 attempt) re-emits SPAWN_MANIFEST', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       // Simulate first spawn: stage in_progress, 1 spawn event in events.jsonl
@@ -192,7 +193,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).toBe(0)
 
@@ -204,7 +205,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
-  it('TC-int-4: resume without objects_to_create.json after 3 attempts throws error', () => {
+  it('TC-int-4: resume without objects_to_create.json after 3 attempts throws error', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
@@ -218,7 +219,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).not.toBe(0)
       const stderr = result.stderr?.toString() || ''
@@ -228,12 +229,12 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
-  it('TC-int-6: Stage 3 prompt includes strategy-test preamble with STRATEGY_TEST_RUN_DIR', () => {
+  it('TC-int-6: Stage 3 prompt includes strategy-test preamble with STRATEGY_TEST_RUN_DIR', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).toBe(0)
 
@@ -248,12 +249,12 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
-  it('TC-int-7: Stage 3 succeeds without wiki_knowledge.md (preamble is strategy-test-based)', () => {
+  it('TC-int-7: Stage 3 succeeds without wiki_knowledge.md (preamble is strategy-test-based)', { timeout: 45000 }, () => {
     const runDir = setupRunDir()
     try {
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'dependency_classification', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-001' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).toBe(0)
 
@@ -266,7 +267,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
     }
   })
 
-  it('TC-int-5: test_plan resume marks completed when test_progress.md exists', () => {
+  it('TC-int-5: test_plan resume marks completed when test_progress.md exists', { timeout: 45000 }, () => {
     const runDir = mkdtempSync(join(tmpdir(), 'dep-class-test-'))
     try {
       mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -308,7 +309,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], {
         env: { ...process.env, RUN_ID: 'TEST-002' },
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).toBe(0)
 

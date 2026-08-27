@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 
@@ -15,7 +16,7 @@ import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 // now including spawns reached through a helper and repeated by a loop.
 //
 // 3 spawn(s) x MAX_ATTEMPTS x their timeout + SETUP_HEADROOM_MS
-const THREE_SPAWN_BUDGET_MS = 95000
+const THREE_SPAWN_BUDGET_MS = 125000
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -70,14 +71,14 @@ describe('runExecution — D3 events', () => {
       RUNSTAGE, 'mark-scenario-dispatched', runDir, scenarioId,
       '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath,
       '--attempt', String(attempt),
-    ], { env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000 })
+    ], { env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
   }
 
   it('emits scenario_start on dispatch (not on emission), scenario_end when consuming the result', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
     setupExecutionRun(runDir)
     // First call: emit the manifest for scenario-01
     const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
     const dispatch = emittedDispatch(r1.stdout)
@@ -104,7 +105,7 @@ describe('runExecution — D3 events', () => {
       dispatch.outputPath,
     )
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
@@ -114,10 +115,10 @@ describe('runExecution — D3 events', () => {
   })
 
   // D2: runExecution must NOT default a missing result.status to 'pass'.
-  it('D2: scenario result.json with no status resolves to blocked (not pass) in event + progress', { timeout: 65000 }, () => {
+  it('D2: scenario result.json with no status resolves to blocked (not pass) in event + progress', { timeout: 85000 }, () => {
     setupExecutionRun(runDir)
     const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
     const scenarioId = dispatchedScenarioId(r1.stdout)
@@ -125,7 +126,7 @@ describe('runExecution — D3 events', () => {
     // result.json with NO status field — the pass-bias bug would mark this 'pass'.
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, steps_total: 1, steps_pass: 0 })
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
 
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
@@ -144,15 +145,15 @@ describe('runExecution — D3 events', () => {
   })
 
   // D2: an off-enum result.status (e.g. 'error') must resolve to blocked, not pass through.
-  it('D2: off-enum result.status=error resolves to blocked', { timeout: 65000 }, () => {
+  it('D2: off-enum result.status=error resolves to blocked', { timeout: 85000 }, () => {
     setupExecutionRun(runDir)
     const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     const scenarioId = dispatchedScenarioId(r1.stdout)
     writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'error', steps_total: 1, steps_pass: 0 })
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
@@ -165,7 +166,7 @@ describe('runExecution — D3 events', () => {
   it('emits a progress event on each resume that has at least one completed scenario', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
     setupExecutionRun(runDir)
     const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     const dispatch = emittedDispatch(r1.stdout)
     const { scenarioId } = dispatch
@@ -179,7 +180,7 @@ describe('runExecution — D3 events', () => {
       dispatch.outputPath,
     )
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
@@ -195,7 +196,7 @@ describe('runExecution — D3 events', () => {
   // test_progress.md (hasProgress=true) drives the FULL reconcile + rebuilt-scenarios
   // path, which is a materially different route through runExecution than the
   // LEGACY_RESUME_NO_TEST_PROGRESS fixtures runStageBlockedPersistence.test.mjs covers.
-  it('D3 + Task 5: a retry-exhausted only-scenario persists RETRY_EXHAUSTED into task.json and still emits the execution end event', () => {
+  it('D3 + Task 5: a retry-exhausted only-scenario persists RETRY_EXHAUSTED into task.json and still emits the execution end event', { timeout: 45000 }, () => {
     setupExecutionRun(runDir)
     // 3 prior real dispatches, no result ever produced — exhausts MAX_SPAWN_ATTEMPTS.
     const startEvents = [1, 2, 3].map((attempt) => JSON.stringify({
@@ -205,7 +206,7 @@ describe('runExecution — D3 events', () => {
     writeFileSync(join(runDir, 'events.jsonl'), startEvents.join('\n') + '\n')
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
-      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
+      env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).toBe(0)
     expect(r.stdout || '').not.toMatch(/SPAWN_MANIFEST/)

@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { prepBatch } from '../../lib/batch/prepBatch.mjs'
@@ -38,8 +39,8 @@ import { laneSessionNames } from '../../lib/browser-session/sessionName.mjs'
 // does not hold; the explicit per-test timeouts below exist to satisfy it, not
 // because the tests are slow.
 const SPAWN_TIMEOUT_MS = 15000
-// 2 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS + SETUP_HEADROOM_MS
-const TWO_SPAWN_BUDGET_MS = 65000
+// 2 x MAX_ATTEMPTS x NODE_TIMEOUT_MS + SETUP_HEADROOM_MS
+const TWO_SPAWN_BUDGET_MS = 85000
 // 3 x MAX_ATTEMPTS x SPAWN_TIMEOUT_MS
 const THREE_SPAWN_BUDGET_MS = 90000
 
@@ -987,7 +988,7 @@ describe('dispatch-batch — IMPORTANT 4: the same merged env as prep-batch and 
     delete childEnv.QA_BROWSER_PARALLEL
     childEnv.QA_SKILLS_MAIN_ROOT = envHome
     childEnv.QA_SKILLS_HOME = envHome
-    const opts = { cwd: envHome, env: childEnv, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }
+    const opts = { cwd: envHome, env: childEnv, encoding: 'utf8', timeout: NODE_TIMEOUT_MS }
 
     const prep = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], opts)
     expect(prep.status).toBe(0)
@@ -1015,11 +1016,11 @@ describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
     const env = { ...process.env, RUN_ID: 'DB-OWNER', QA_BROWSER_LANES: '1' }
     expect(spawnResilient(process.execPath, [
       RUNSTAGE, 'prep-batch', runDir, '--session-owner-dir', pinnedOwner,
-    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }).status).toBe(0)
+    ], { env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS }).status).toBe(0)
 
     const r = spawnResilient(process.execPath, [
       RUNSTAGE, 'dispatch-batch', runDir, '--session-owner-dir', conflictingOwner,
-    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+    ], { env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
     expect(r.status).toBe(2)
     expect(r.stderr).toMatch(/SESSION_OWNER_CONFLICT/)
@@ -1029,10 +1030,10 @@ describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
   it('exits 0, books events, and prints dispatched/already_dispatched WITHOUT any prompt body', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     setup(runDir)
     const env = { ...process.env, RUN_ID: 'DB-CLI', QA_BROWSER_LANES: '1' }
-    const prep = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+    const prep = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], { env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(prep.status).toBe(0)
 
-    const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], { env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(0)
     const printed = JSON.parse(r.stdout)
     expect(printed.dispatched).toEqual(['scenario-01'])
@@ -1043,17 +1044,17 @@ describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
     expect(events.filter((e) => e.kind === 'scenario_start')).toHaveLength(1)
   })
 
-  it('exits nonzero with NO_PREPARED_BATCH when prep-batch never ran', () => {
+  it('exits nonzero with NO_PREPARED_BATCH when prep-batch never ran', { timeout: 45000 }, () => {
     setup(runDir)
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch', runDir], {
-      env: { ...process.env, RUN_ID: 'DB-CLI2' }, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
+      env: { ...process.env, RUN_ID: 'DB-CLI2' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
     })
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/NO_PREPARED_BATCH/)
   })
 
-  it('exits 1 with a usage message when runDir is omitted', () => {
-    const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch'], { encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+  it('exits 1 with a usage message when runDir is omitted', { timeout: 45000 }, () => {
+    const r = spawnResilient(process.execPath, [RUNSTAGE, 'dispatch-batch'], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/Usage: runStage\.mjs/)
   })

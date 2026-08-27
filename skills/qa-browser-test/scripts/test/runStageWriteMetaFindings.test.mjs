@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -18,7 +19,7 @@ function makeFakeSyncFindings(dir, payload = { ok: true, applied_files: [], alre
 
 function run(args, env = {}) {
   return spawnResilient(process.execPath, [RUNSTAGE, 'write-meta', ...args], {
-    encoding: 'utf8', timeout: 15000, env: { ...process.env, RUN_ID: 'R', ...env },
+    encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, RUN_ID: 'R', ...env },
   })
 }
 
@@ -44,7 +45,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'wm-ac-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('writes scenarios/<id>/meta.json into the unit container, not at run-dir root', () => {
+  it('writes scenarios/<id>/meta.json into the unit container, not at run-dir root', { timeout: 45000 }, () => {
     seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     const r = run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor', '--agent-runtime', 'claude', '--fallback-used', 'false'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -53,7 +54,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     expect(existsSync(join(runDir, 'scenario_meta_scenario-01.json'))).toBe(false)
   })
 
-  it('defaults write-meta to the dispatch-ledger owner and copies its staged screenshot', () => {
+  it('defaults write-meta to the dispatch-ledger owner and copies its staged screenshot', { timeout: 45000 }, () => {
     seed(runDir)
     const sessionOwnerDir = join(runDir, 'pinned-owner')
     const stagingDir = join(sessionOwnerDir, '.playwright-cli', 'scenario-01')
@@ -77,7 +78,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     ), 'utf8')).toBe('proof')
   })
 
-  it('meta.json contains required fields: scenario_id, agent_name, fallback_used, result_path, usage_path', () => {
+  it('meta.json contains required fields: scenario_id, agent_name, fallback_used, result_path, usage_path', { timeout: 45000 }, () => {
     seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor', '--agent-runtime', 'claude', '--fallback-used', 'false'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -91,7 +92,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     expect(meta.findings_captured).toBe(0)
   })
 
-  it('appends scenario_end event with status from result.json', () => {
+  it('appends scenario_end event with status from result.json', { timeout: 45000 }, () => {
     seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -102,7 +103,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
   // Plan-D parallel wiring: --parallel/--generation parse and thread into commitUnit
   // (gen=1 falls back to canonical; parallel screenshot audit is a no-op here) without
   // breaking the commit.
-  it('accepts --parallel and --generation and still commits the unit', () => {
+  it('accepts --parallel and --generation and still commits the unit', { timeout: 45000 }, () => {
     seed(runDir)
     const cli = makeFakeSyncFindings(runDir)
     const r = run([runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor', '--generation', '1', '--parallel', 'true'], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
@@ -110,7 +111,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     expect(existsSync(join(runDir, 'scenarios/scenario-01/meta.json'))).toBe(true)
   })
 
-  it('commits the explicitly booked canonical result instead of a stale attempt file', () => {
+  it('commits the explicitly booked canonical result instead of a stale attempt file', { timeout: 45000 }, () => {
     seed(runDir)
     const canonicalPath = join(runDir, 'scenarios/scenario-01/result.json')
     const attemptPath = join(runDir, 'scenarios/scenario-01/attempts/1/result.json')
@@ -131,7 +132,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     expect(JSON.parse(readFileSync(canonicalPath, 'utf8')).status).toBe('pass')
   })
 
-  it('fails closed when the active booked attempt disappears after a delayed older terminal', () => {
+  it('fails closed when the active booked attempt disappears after a delayed older terminal', { timeout: 45000 }, () => {
     seed(runDir)
     const attemptPath = join(runDir, 'scenarios/scenario-01/attempts/2/result.json')
     writeFileSync(join(runDir, 'events.jsonl'), [
@@ -160,7 +161,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     expect(existsSync(join(runDir, 'scenarios/scenario-01/meta.json'))).toBe(false)
   })
 
-  it('uses Stage 6 --generation as the retry for source lookup, promotion, and lifecycle', () => {
+  it('uses Stage 6 --generation as the retry for source lookup, promotion, and lifecycle', { timeout: 45000 }, () => {
     seed(runDir)
     const canonicalPath = join(runDir, 'scenarios/scenario-01/result.json')
     const attemptPath = join(runDir, 'scenarios/scenario-01/attempts/2/result.json')
@@ -185,7 +186,7 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     expect(events.find(e => e.kind === 'scenario_end' && e.id === 'scenario-01')?.attempt).toBe(2)
   })
 
-  it('rejects conflicting --attempt and --generation values before committing', () => {
+  it('rejects conflicting --attempt and --generation values before committing', { timeout: 45000 }, () => {
     seed(runDir)
     const canonicalPath = join(runDir, 'scenarios/scenario-01/result.json')
     const before = readFileSync(canonicalPath, 'utf8')

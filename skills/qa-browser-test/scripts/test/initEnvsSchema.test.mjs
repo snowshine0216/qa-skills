@@ -72,7 +72,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
           QA_STRATEGY_TEST_REPO_ROOT: repoRoot,
           QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
         }),
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).toBe(0)
 
@@ -134,7 +134,7 @@ describe('Stage 1 init — multi-env environment.json', () => {
           QA_STRATEGY_TEST_REPO_ROOT: repoRoot,
           QA_STRATEGY_TEST_RUNS_ROOT: runsRoot,
         }),
-        timeout: 15000,
+        timeout: NODE_TIMEOUT_MS,
       })
       expect(initResult.status).toBe(0)
 

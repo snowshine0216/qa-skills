@@ -1,0 +1,19 @@
+{
+  "_what": "Node-class exec-family calls in `.test.mjs` that lib/tests/class-floor.test.mjs finds below NODE_TIMEOUT_MS and that are left that way on purpose, each with the measurement that makes it defensible.",
+  "_why": "The unbounded-exec and spawn-budget gates only ask whether a numeric timeout exists. `timeout: 10000` on `process.execPath` is still a number while NODE_TIMEOUT_MS is 20000 — the hole that let the showStatus flake survive. This list is the one-way ratchet for the few sites whose own measurement is tighter than the class floor.",
+  "_rules": [
+    "Keyed by repo-relative path -> the call's own source text with whitespace collapsed. NOT a line number: a line drifts the moment anyone edits above it, and a key that has quietly stopped matching is the rot this file exists to prevent.",
+    "A listed entry that no longer produces a finding FAILS the gate. Raising the bound to NODE_TIMEOUT_MS, or rewording the call, is supposed to break its entry.",
+    "An entry with no written `reason` FAILS the gate. The reason must cite a measurement, not an intention.",
+    "One entry covers one call. Two calls in one file need two entries.",
+    "The bar for a new entry is a written in-file measurement that is tighter than NODE_TIMEOUT_MS and that would be a lie if raised to the class floor. Anything else is a missing number."
+  ],
+  "allow": {
+    "tools/knowledge-dashboard/test/journeyJournal.test.mjs": [
+      {
+        "site": "spawn( process.execPath, [holdJourneyMutex, root, paths[`${prefix}-attempting`], paths[`${prefix}-blocked`], paths[`${prefix}-acquired`], paths[`${prefix}-release`], paths[`${prefix}-written`], summary], { stdio: ['ignore', 'pipe', 'pipe'], timeout: KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS, killSignal: 'SIGKILL' }, )",
+        "reason": "Measured three-process barrier: 344ms; local KNOWLEDGE_DASHBOARD_CHILD_TIMEOUT_MS = 5_000 leaves >14x headroom. Raising this child to NODE_TIMEOUT_MS (20000) would contradict the in-file measurement. Named exception for #546 stage 4; do not 'fix' the file to the class floor."
+      }
+    ]
+  }
+}
