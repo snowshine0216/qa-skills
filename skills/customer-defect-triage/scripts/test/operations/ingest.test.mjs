@@ -369,9 +369,9 @@ describe('ingestJira', () => {
     expect(ingested.summarySnapshot.window.date).toBe('2026-08-15')
   })
 
-  it('createDefaultIngest honors live-six input.projects on the fetch config', async () => {
+  it('createDefaultIngest honors live-seven input.projects on the fetch config', async () => {
     const { createDefaultIngest } = await import('../../lib/operations/ingest.mjs')
-    const outputDir = await tempOutput('live-six-default')
+    const outputDir = await tempOutput('live-seven-default')
     const captured = {}
     const ingest = createDefaultIngest({
       fetchCompleteIssues: async (_jiraConfig, sourceConfig, options) => {
@@ -388,7 +388,7 @@ describe('ingestJira', () => {
     expect(captured.projects).toEqual([...LIVE_SOURCE_PROJECTS])
   })
 
-  it('treats a live-six BCSA unscheduled customer defect as a customer defect', async () => {
+  it('treats a live-seven BCSA unscheduled customer defect as a customer defect', async () => {
     const outputDir = await tempOutput('live-bcsa')
     const bcsaIssue = hydrated({
       key: 'BCSA-4004',
@@ -419,7 +419,7 @@ describe('ingestJira', () => {
     expect(ingested.eligibleFingerprints).toContain(fingerprintOf(bcsaIssue))
   })
 
-  it('credits an nwang comment on a live-six BCSA issue against the approved live roster', async () => {
+  it('credits an nwang comment on a live-seven BCSA issue against the approved live roster', async () => {
     const { createDefaultIngest } = await import('../../lib/operations/ingest.mjs')
     const outputDir = await tempOutput('live-bcsa-nwang')
     const ingest = createDefaultIngest({
@@ -475,6 +475,111 @@ describe('ingestJira', () => {
     expect(row.processedBy).toEqual([])
     expect(row.alreadyProcessed).toBe(false)
     expect(row.processedBy.some((item) => item.accountId === NWANG_ACCOUNT_ID)).toBe(false)
+  })
+
+  const liveFetchOf = (...issues) => async (_jiraConfig, sourceConfig, options) => {
+    expect(sourceConfig.projects).toEqual([...LIVE_SOURCE_PROJECTS])
+    expect(options.since).toBeDefined()
+    return {
+      fieldIds: {},
+      issues,
+      queryEvidence: { openPages: 1, changedPages: 1, distinctKeys: issues.length },
+    }
+  }
+
+  it('treats live Urgent Research as unscheduled Attention-eligible and Q3 Unscheduled as overlay-excluded', async () => {
+    const outputDir = await tempOutput('live-ur-q3')
+    const urgent = hydrated({
+      key: 'BCVE-9836',
+      fields: {
+        project: { id: '13', key: 'BCVE', name: 'BI-VE', projectTypeKey: 'software' },
+        [FIELDS.release.fieldId]: { id: '41', name: 'Urgent Research', released: false, archived: false },
+        labels: [],
+      },
+    })
+    const q3 = hydrated({
+      key: 'BCDA-10854',
+      fields: {
+        labels: ['yaoli_Q3'],
+      },
+    })
+    const unlabeled = hydrated({
+      key: 'BCDA-11000',
+      fields: { labels: [] },
+    })
+    const ingested = await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: [...LIVE_SOURCE_PROJECTS], now: NOW },
+      fetchCompleteIssues: liveFetchOf(urgent, q3, unlabeled),
+      sourceConfig: { ...sourceDefaults, projects: [...LIVE_SOURCE_PROJECTS] },
+      now: NOW,
+    })
+    const urRow = ingested.issues.find((row) => row.issueKey === 'BCVE-9836')
+    const q3Row = ingested.issues.find((row) => row.issueKey === 'BCDA-10854')
+    const unlabeledRow = ingested.issues.find((row) => row.issueKey === 'BCDA-11000')
+    expect(urRow.membership).toMatchObject({
+      unscheduled: true, unscheduledOverlayExcluded: false, customerDefect: true,
+    })
+    expect(urRow.eligible).toBe(true)
+    expect(q3Row.membership).toMatchObject({
+      unscheduled: true, unscheduledOverlayExcluded: true, inTriage: false,
+    })
+    expect(q3Row.eligible).toBe(false)
+    expect(unlabeledRow.membership).toMatchObject({
+      unscheduled: true, unscheduledOverlayExcluded: false,
+    })
+    expect(unlabeledRow.eligible).toBe(true)
+  })
+
+  it('does not reset live noProgress14Days on cosmetic Jira updated after a 15-day-old QE comment', async () => {
+    const outputDir = await tempOutput('live-progress-clock')
+    const progressAt = '2026-07-30T16:00:00.000Z'
+    const stale = hydrated({
+      key: 'BCDA-11111',
+      fields: {
+        created: '2026-07-01T00:00:00.000Z',
+        updated: '2026-08-13T16:00:00.000Z',
+      },
+      comments: [{
+        id: 'c-qe-stale',
+        author: { accountId: CANDIDATE_ACCOUNT_IDS.xuyin, accountType: 'atlassian', displayName: 'Hidden QE' },
+        created: progressAt,
+        updated: progressAt,
+        body: 'progress note',
+      }],
+      changelog: [{ id: 'h-updated', created: '2026-08-13T16:00:00.000Z', items: [{ field: 'updated' }] }],
+    })
+    const ingested = await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: [...LIVE_SOURCE_PROJECTS], now: NOW },
+      fetchCompleteIssues: liveFetchOf(stale),
+      sourceConfig: { ...sourceDefaults, projects: [...LIVE_SOURCE_PROJECTS] },
+      now: NOW,
+    })
+    expect(ingested.issues[0].lastMeaningfulProgressAt).toBe(progressAt)
+    expect(ingested.issues[0].noProgress14Days).toBe(true)
+  })
+
+  it('includes a live QAC unscheduled customer defect', async () => {
+    const outputDir = await tempOutput('live-qac')
+    const qac = hydrated({
+      key: 'QAC-100',
+      fields: {
+        project: { id: '15', key: 'QAC', name: 'QA-Consumption', projectTypeKey: 'software' },
+      },
+    })
+    const ingested = await ingestJira({
+      state: { outputDir, sourceCursor: { watermark: null } },
+      input: { projects: [...LIVE_SOURCE_PROJECTS], now: NOW },
+      fetchCompleteIssues: liveFetchOf(qac),
+      sourceConfig: { ...sourceDefaults, projects: [...LIVE_SOURCE_PROJECTS] },
+      now: NOW,
+    })
+    expect(ingested.issues[0]).toMatchObject({
+      issueKey: 'QAC-100',
+      membership: expect.objectContaining({ customerDefect: true, unscheduled: true }),
+    })
+    expect(ingested.eligibleFingerprints).toContain(fingerprintOf(qac))
   })
 
   it('prunes a leftover source record whose key left the staged snapshot', async () => {

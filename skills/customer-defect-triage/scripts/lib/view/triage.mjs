@@ -1,4 +1,5 @@
 import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
+import { isLiveUnscheduledOverlayExcluded } from '../source-policy.mjs'
 import { LIVE_SOURCE_PROJECTS } from '../source-scope.mjs'
 import { needsAttention } from './attention.mjs'
 import { LIVE_VIEW, NO_PROGRESS, SUMMARY_KEYS, TITLE } from './constants.mjs'
@@ -26,6 +27,10 @@ const viewRowsOf = (rows, filters) => {
   return rows.filter((row) => !isStaleOnly(row))
 }
 
+const overlayDisplayRow = (row) => isLiveUnscheduledOverlayExcluded(row)
+  ? { ...row, unscheduled: false, inTriage: false, needsAttention: false }
+  : row
+
 const sourceProjectsOf = (value) => Array.isArray(value) && value.length > 0
   ? Object.freeze([...value])
   : LIVE_SOURCE_PROJECTS
@@ -33,18 +38,19 @@ const sourceProjectsOf = (value) => Array.isArray(value) && value.length > 0
 export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
   const fetched = Array.isArray(projection?.rows) ? projection.rows : []
   const rows = viewRowsOf(fetched, filters)
-  const visible = sortRows(filterRows(rows, filters), filters).map((row) =>
+  const overlayRows = rows.map(overlayDisplayRow)
+  const visible = sortRows(filterRows(overlayRows, filters), filters).map((row) =>
     buildTriageRow(row, projection?.jiraBaseUrl))
   const stale = fetched.filter(isNoProgressRow)
   const summaries = {
-    ...slimSummaries(deriveTriageSummaries(rows)),
+    ...slimSummaries(deriveTriageSummaries(overlayRows)),
     [NO_PROGRESS]: Object.freeze({
       count: stale.length,
       issueKeys: Object.freeze(stale.map((row) => row.issueKey)),
     }),
   }
   const totalCount = rows.length
-  const attentionCount = rows.filter((row) => needsAttention(row)).length
+  const attentionCount = overlayRows.filter((row) => needsAttention(row)).length
   const qeLens = Boolean(filters.qe)
   return Object.freeze({
     title: TITLE,

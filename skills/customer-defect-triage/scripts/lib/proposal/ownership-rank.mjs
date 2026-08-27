@@ -103,7 +103,7 @@ export const rankOwnership = (input = {}) => {
   const css = cssOwnershipOf(input.currentAssignee?.displayName)
   const haystack = haystackOf(input)
   const extras = { haystack, project: input.project }
-  const domainOwners = css.unmapped ? [] : domainOwnersOf(haystack, input.project)
+  const domainOwners = css.unmapped ? [] : domainOwnersOf(haystack, input.project, mappedQesOf(css))
   const ranking = rankEligibleCandidates({
     eligibleAccountIds: candidates.map((row) => row.accountId),
     scoredOutput: { candidates: scoreRows(input, css, domainOwners) },

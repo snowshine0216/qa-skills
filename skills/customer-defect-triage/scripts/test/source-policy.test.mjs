@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { evaluateSourceMembership } from '../lib/source-policy.mjs'
+import {
+  LIVE_UNSCHEDULED_EXCLUDE_LABELS,
+  LIVE_UNSCHEDULED_RELEASE_NAMES,
+  evaluateSourceMembership,
+} from '../lib/source-policy.mjs'
+import { LIVE_SOURCE_PROJECTS } from '../lib/source-scope.mjs'
 
 const APPROVED_POLICY = Object.freeze({
   issueType: 'Defect',
@@ -77,7 +82,8 @@ describe('evaluateSourceMembership', () => {
   it('[A1-unscheduled-support-only] includes an untouched unscheduled customer defect with support-only comments', () => {
     expect(evaluateSourceMembership({ issue: issue(), comments, policy: APPROVED_POLICY })).toEqual({
       customerDefect: true, escalated: false, unscheduled: true,
-      supportOnly: true, inTriage: true, reason: 'untouched_unscheduled',
+      supportOnly: true, inTriage: true, unscheduledOverlayExcluded: false,
+      reason: 'untouched_unscheduled',
     })
   })
 
@@ -106,7 +112,8 @@ describe('evaluateSourceMembership', () => {
 
     expect(evaluateSourceMembership({ issue: candidate, comments, policy: APPROVED_POLICY })).toEqual({
       customerDefect: true, escalated: false, unscheduled: true,
-      supportOnly: true, inTriage: true, reason: 'untouched_unscheduled',
+      supportOnly: true, inTriage: true, unscheduledOverlayExcluded: false,
+      reason: 'untouched_unscheduled',
     })
   })
 
@@ -140,12 +147,83 @@ describe('evaluateSourceMembership', () => {
       .toMatchObject({ customerDefect: false, inTriage: false, reason: 'not_customer_defect' })
   })
 
-  it('includes a BCSA unscheduled customer defect under the live-six policy', () => {
+  it('includes a BCSA unscheduled customer defect under the live-seven policy', () => {
     const livePolicy = {
       ...APPROVED_POLICY,
-      projects: Object.freeze(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA']),
+      projects: LIVE_SOURCE_PROJECTS,
     }
     const candidate = issue({ fields: { project: { key: 'BCSA' } } })
+    expect(evaluateSourceMembership({ issue: candidate, comments, policy: livePolicy }))
+      .toMatchObject({ customerDefect: true, unscheduled: true, inTriage: true })
+  })
+
+  it('treats Urgent Research as scheduled when extra unscheduled names are absent', () => {
+    const candidate = issue({ fields: { customfield_10422: { name: 'Urgent Research' } } })
+    expect(evaluateSourceMembership({ issue: candidate, comments, policy: APPROVED_POLICY }))
+      .toMatchObject({ unscheduled: false, inTriage: false, reason: 'not_triage_eligible' })
+  })
+
+  it('treats Urgent Research as unscheduled on the live overlay extra-name list', () => {
+    const livePolicy = {
+      ...APPROVED_POLICY,
+      projects: LIVE_SOURCE_PROJECTS,
+      extraUnscheduledReleaseNames: LIVE_UNSCHEDULED_RELEASE_NAMES,
+    }
+    const candidate = issue({ fields: { customfield_10422: { name: 'Urgent Research' } } })
+    expect(evaluateSourceMembership({ issue: candidate, comments, policy: livePolicy }))
+      .toMatchObject({
+        customerDefect: true, unscheduled: true, inTriage: true,
+        unscheduledOverlayExcluded: false, reason: 'untouched_unscheduled',
+      })
+  })
+
+  it('keeps unlabeled Unscheduled on the live overlay and drops listed Q3 labels', () => {
+    const livePolicy = {
+      ...APPROVED_POLICY,
+      projects: LIVE_SOURCE_PROJECTS,
+      extraUnscheduledReleaseNames: LIVE_UNSCHEDULED_RELEASE_NAMES,
+      excludeUnscheduledLabels: LIVE_UNSCHEDULED_EXCLUDE_LABELS,
+    }
+    expect(LIVE_UNSCHEDULED_EXCLUDE_LABELS).toEqual([
+      'lizhu_Q3', 'yaoli_Q3', 'shuanwang_Q3', 'sxiong_Q3', 'pchen_Q3', 'xuyin_Q3',
+      'xuezhang_Q3', 'bizhu_Q3', 'bxu_Q3', 'yatong_Q3', 'miyan_Q3', 'yihu_Q3',
+    ])
+    expect(LIVE_UNSCHEDULED_EXCLUDE_LABELS).not.toContain('nwang_Q3')
+    const unlabeled = issue({ fields: { labels: [] } })
+    const q3 = issue({ fields: { labels: ['yaoli_Q3'] } })
+    const nwangQ3 = issue({ fields: { labels: ['nwang_Q3'] } })
+    expect(evaluateSourceMembership({ issue: unlabeled, comments, policy: livePolicy }))
+      .toMatchObject({ unscheduled: true, inTriage: true, unscheduledOverlayExcluded: false })
+    expect(evaluateSourceMembership({ issue: q3, comments, policy: livePolicy }))
+      .toMatchObject({
+        unscheduled: true, inTriage: false, unscheduledOverlayExcluded: true,
+        reason: 'not_triage_eligible',
+      })
+    expect(evaluateSourceMembership({ issue: nwangQ3, comments, policy: livePolicy }))
+      .toMatchObject({ unscheduled: true, inTriage: true, unscheduledOverlayExcluded: false })
+  })
+
+  it('keeps Escalated membership when a listed Q3 label is present', () => {
+    const livePolicy = {
+      ...APPROVED_POLICY,
+      projects: LIVE_SOURCE_PROJECTS,
+      excludeUnscheduledLabels: LIVE_UNSCHEDULED_EXCLUDE_LABELS,
+    }
+    const candidate = issue({
+      fields: { customfield_10126: { value: 'Yes' }, labels: ['yaoli_Q3'] },
+    })
+    expect(evaluateSourceMembership({ issue: candidate, comments: [], policy: livePolicy }))
+      .toMatchObject({
+        escalated: true, inTriage: true, unscheduledOverlayExcluded: false, reason: 'escalated',
+      })
+  })
+
+  it('includes a QAC unscheduled customer defect under the live-seven policy', () => {
+    const livePolicy = {
+      ...APPROVED_POLICY,
+      projects: LIVE_SOURCE_PROJECTS,
+    }
+    const candidate = issue({ fields: { project: { key: 'QAC' } } })
     expect(evaluateSourceMembership({ issue: candidate, comments, policy: livePolicy }))
       .toMatchObject({ customerDefect: true, unscheduled: true, inTriage: true })
   })

@@ -40,6 +40,16 @@ export async function latestHourProjectionFile(hoursRoot) {
   return found.find(Boolean) ?? null
 }
 
+export async function readPreviousHourProjection(hoursRoot) {
+  const path = await latestHourProjectionFile(hoursRoot)
+  if (!path) return null
+  try {
+    return JSON.parse(await readFile(path, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
 export async function readLatestSummaryArchive(hoursRoot) {
   const path = await latestHourProjectionFile(hoursRoot)
   if (!path) return {}

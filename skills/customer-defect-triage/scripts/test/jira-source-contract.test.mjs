@@ -23,11 +23,12 @@ describe('revised source JQL contract', () => {
     expect(jql).not.toContain('BHDE')
   })
 
-  it('builds live-six JQL from a committed-config override and excludes BCEN and BHDE', async () => {
+  it('builds live-seven JQL from a committed-config override and excludes BCEN and BHDE', async () => {
     const config = JSON.parse(await readFile(configPath, 'utf8'))
     const jql = buildOpenScopeJql({ ...config, projects: [...LIVE_SOURCE_PROJECTS] })
 
-    expect(jql).toContain('project IN (BCFR, BCED, BCDA, BCVE, BCIN, BCSA)')
+    expect(jql).toContain('project IN (BCFR, BCED, BCDA, BCVE, BCIN, BCSA, QAC)')
+    expect(jql).toContain('"Urgent Research"')
     for (const project of LIVE_SOURCE_PROJECTS) {
       expect(jql.split(project)).toHaveLength(2)
     }

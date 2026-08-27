@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getJiraConfig } from '../../../lib/env.mjs'
+import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { bindCompletenessRuntime } from '../scripts/lib/completeness/from-state.mjs'
 import { fetchCompleteIssues, fetchStaleIssues } from '../scripts/lib/jira-source.mjs'
@@ -22,9 +22,17 @@ import {
   refreshResultPayload,
   resolveHourProjection,
 } from '../scripts/lib/deploy/hourProjection.mjs'
+import {
+  loadMentionApproval,
+  notifyAttentionHour,
+  readPreviousHourProjection,
+} from '../scripts/lib/notification/attention-hour.mjs'
 import { adfToText } from '../../../lib/jira/adf.mjs'
 import liveRosterDoc from '../config/live-eligible-roster.json' with { type: 'json' }
 import operatorDoc from '../config/operator-directory.json' with { type: 'json' }
+import mentionDoc from '../config/teams-mention-directory.json' with { type: 'json' }
+
+export { notifyAttentionHour, readPreviousHourProjection }
 
 const OUTPUT_DIR = '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-triage'
 const WORKTREE = fileURLToPath(new URL('../../..', import.meta.url))
@@ -137,7 +145,9 @@ const hourRow = (ingested, bundle, now) => {
     comments,
     createdAt: fields.created ?? null,
     updatedAt: fields.updated ?? null,
-    lastMeaningfulProgressAt: ingested.sourceRevision ?? fields.updated ?? null,
+    lastMeaningfulProgressAt: ingested.lastMeaningfulProgressAt ?? ingested.sourceRevision ?? fields.updated ?? null,
+    labels: fields.labels ?? [],
+    unscheduledOverlayExcluded: ingested.membership?.unscheduledOverlayExcluded === true,
     now,
     command: null,
     receipts: [],
@@ -147,12 +157,14 @@ const hourRow = (ingested, bundle, now) => {
     noProgress14Days: ingested.noProgress14Days === true,
     stale14d: ingested.stale14d === true,
     issueFingerprint: ingested.fingerprint,
-    needsAttention: needsAttention({
-      escalated: ingested.membership?.escalated === true,
-      processedBy: ingested.processedBy ?? [],
-      comments,
-      latestComment,
-    }),
+    needsAttention: ingested.membership?.unscheduledOverlayExcluded === true
+      ? false
+      : needsAttention({
+        escalated: ingested.membership?.escalated === true,
+        processedBy: ingested.processedBy ?? [],
+        comments,
+        latestComment,
+      }),
   }
 }
 
@@ -269,6 +281,7 @@ const main = async () => {
   const state = JSON.parse(await readFile(join(OUTPUT_DIR, 'runs', runId, 'state.json'), 'utf8'))
   const ingested = state.ingestedIssues ?? []
   const hoursRoot = join(OUTPUT_DIR, 'runtime/hours')
+  const previousProjection = await readPreviousHourProjection(hoursRoot)
   const resolved = await resolveHourProjection({
     hoursRoot,
     captured,
@@ -285,6 +298,16 @@ const main = async () => {
       ranking: rankingSummary(projection),
       rebuild: rebuildSummary({ runId, now, ingested, projection }),
     })
+  await notifyAttentionHour({
+    previousProjection,
+    nextProjection: projection,
+    now,
+    mentionDirectory: mentionDoc,
+    mentionApproval: await loadMentionApproval(
+      join(OUTPUT_DIR, 'runtime/approvals/teams-mention-directory.json'),
+    ),
+    env: mergeConfig(process.env, loadDotenv()),
+  })
   process.stdout.write(`${JSON.stringify(refreshResultPayload({
     result, runId, state, captured, ingested, projection, projectionPath,
   }), null, 2)}\n`)

@@ -15,7 +15,10 @@ const dispatchRead = async (handlers, request) => {
   if (url.pathname === '/api/triage') return handlers.triage(handlers.parseTriageQuery(url.searchParams))
   if (url.pathname === '/api/summaries') return handlers.summaries()
   if (url.pathname === '/api/summary') {
-    return handlers.summary({ date: url.searchParams.get('date') || undefined })
+    return handlers.summary({
+      date: url.searchParams.get('date') || undefined,
+      quarter: url.searchParams.get('quarter') || undefined,
+    })
   }
   if (url.pathname === '/api/journal') return handlers.journal(handlers.parseJournalQuery(url.searchParams))
   return null

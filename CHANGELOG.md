@@ -1,3 +1,15 @@
+## [0.17.1.28] - 2026-08-27
+
+### Added
+
+- **Customer Defect Triage Attention Teams.** When a ticket enters Needs AI or human schedule, the hour posts a dashboard-parity Adaptive Card. Mentions CSS-lead (Shuai/Yaoli by CSS person) and ≥80% proposed QE by corp email from the committed mention directory. Loads `TEAMS_WEBHOOK_URL` from the primary `.env`.
+- **Live JQL overlay.** Open fetch includes Urgent Research and QA-Consumption (`QAC`). Listed Q3 labels leave the unscheduled overlay; unlabeled stay. Meaningful-progress clock ignores cosmetic Jira `updated`.
+- **Quarter End-of-day grids.** Default span is current Asia/Shanghai quarter → now, filterable to one day. QE processing table is above AI proposal, grouped by processor name, processor leftmost.
+
+### Changed
+
+- **Live ranker overlay.** Token-boundary domain matching (so “the reported bug” is not a report domain). Yaoli `filter`/`filters`. BCSA injects nwang only for Menglu CSS.
+
 ## [0.17.1.27] - 2026-08-27
 
 ### Fixed

@@ -352,17 +352,19 @@ describe('buildTriageViewModel', () => {
     expect(moved.originIssueKey).toBe('BCED-6813')
   })
 
-  it('exposes sourceProjects from the projection or the live six', () => {
+  it('exposes sourceProjects from the projection or the live seven', () => {
     const omitted = model(liveRows())
     expect(omitted.sourceProjects).toEqual([...LIVE_SOURCE_PROJECTS])
     expect(omitted.sourceProjects).toContain('BCSA')
+    expect(omitted.sourceProjects).toContain('QAC')
+    expect(omitted.sourceProjects).toHaveLength(7)
     expect(model(liveRows(), {}, { sourceProjects: [] }).sourceProjects)
       .toEqual([...LIVE_SOURCE_PROJECTS])
     const stamped = model(liveRows(), {}, {
-      sourceProjects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA'],
+      sourceProjects: ['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA', 'QAC'],
     })
-    expect(stamped.sourceProjects).toEqual(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA'])
-    expect(stamped.sourceProjects).toContain('BCSA')
+    expect(stamped.sourceProjects).toEqual(['BCFR', 'BCED', 'BCDA', 'BCVE', 'BCIN', 'BCSA', 'QAC'])
+    expect(stamped.sourceProjects).toContain('QAC')
     expect(Object.isFrozen(stamped.sourceProjects)).toBe(true)
   })
 
@@ -635,6 +637,60 @@ describe('buildTriageViewModel', () => {
     expect(view.rows[0].category).toBe('Unscheduled · Needs human review')
     expect(view.rows[0].assignmentPolicy.allowed).toBe(true)
     expect(view.summaries['Unscheduled · Needs human review'].issueKeys).toContain(row.issueKey)
+  })
+
+  it('keeps unlabeled Urgent Research on Live Attention and drops listed Q3 from the unscheduled overlay', () => {
+    const unlabeledUr = sourceRow({
+      issueKey: 'BCVE-9836',
+      project: { key: 'BCVE' },
+      unscheduled: true,
+      inTriage: true,
+      labels: [],
+    })
+    const q3 = sourceRow({
+      issueKey: 'BCDA-10854',
+      project: { key: 'BCDA' },
+      unscheduled: true,
+      inTriage: true,
+      labels: ['yaoli_Q3'],
+    })
+    const escalatedQ3 = sourceRow({
+      issueKey: 'BCFR-9001',
+      project: { key: 'BCFR' },
+      escalated: true,
+      unscheduled: true,
+      inTriage: true,
+      labels: ['yaoli_Q3'],
+      disposition: 'qe_poc_not_applicable_policy_exception',
+    })
+    const view = model([unlabeledUr, q3, escalatedQ3])
+    expect(view.rows.map((row) => row.issueKey)).toEqual(expect.arrayContaining([
+      'BCVE-9836', 'BCDA-10854', 'BCFR-9001',
+    ]))
+    expect(view.attentionRows.map((row) => row.issueKey)).toContain('BCVE-9836')
+    expect(view.attentionRows.map((row) => row.issueKey)).not.toContain('BCDA-10854')
+    expect(view.summaries['Unscheduled · Needs human review'].issueKeys).toContain('BCVE-9836')
+    expect(view.summaries['Unscheduled · Needs human review'].issueKeys).not.toContain('BCDA-10854')
+    expect(view.summaries['Unscheduled · AI proposed'].issueKeys).not.toContain('BCDA-10854')
+    expect(view.rows.find((row) => row.issueKey === 'BCDA-10854').category).toBe('Not active triage')
+    expect(view.summaries.Escalated.issueKeys).toContain('BCFR-9001')
+    expect(view.attentionRows.map((row) => row.issueKey)).not.toContain('BCFR-9001')
+  })
+
+  it('keeps 26.12 scheduled-stale on no-progress and off live triage', () => {
+    const scheduledStale = sourceRow({
+      issueKey: 'BCIN-2612',
+      project: { key: 'BCIN' },
+      inTriage: false,
+      unscheduled: false,
+      noProgress14Days: true,
+      stale14d: true,
+      labels: ['yaoli_Q3'],
+    })
+    const live = model([sourceRow(), scheduledStale])
+    expect(live.rows.map((row) => row.issueKey)).toEqual(['BCDA-1'])
+    const stale = model([sourceRow(), scheduledStale], { view: 'no-progress' })
+    expect(stale.rows.map((row) => row.issueKey)).toContain('BCIN-2612')
   })
 
   it('keeps accepted both-hit AI proposed when a human also commented', () => {

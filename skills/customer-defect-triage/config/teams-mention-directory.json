@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "customer-defect-triage/teams-mention-directory/v1",
+  "version": "28f7aefae23aab5ad63464d28f3a3b76a62f118880aeb795d03c30ab9a2af52b",
+  "entries": [
+    {
+      "accountId": "557058:94d57215-29f6-4706-b1be-6325e0f12fc0",
+      "displayName": "sxiong",
+      "corpEmail": "sxiong@microstrategy.com"
+    },
+    {
+      "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40",
+      "displayName": "yaolli",
+      "corpEmail": "yaolli@microstrategy.com"
+    },
+    {
+      "accountId": "557058:65fbcfd5-7a9a-49f4-998d-298bfa908a5b",
+      "displayName": "lizhu",
+      "corpEmail": "lizhu@microstrategy.com"
+    },
+    {
+      "accountId": "557058:68e32e34-94c8-4c62-8932-f4c221985b06",
+      "displayName": "pchen",
+      "corpEmail": "pchen@microstrategy.com"
+    },
+    {
+      "accountId": "5c6689ca27daf22edc5dc5be",
+      "displayName": "xuyin",
+      "corpEmail": "xuyin@microstrategy.com"
+    },
+    {
+      "accountId": "5c82655262a2f76817b7f689",
+      "displayName": "xuezhang",
+      "corpEmail": "xuezhang@microstrategy.com"
+    },
+    {
+      "accountId": "557058:dece6a53-d9c8-48f9-8f81-17a4b498d7a1",
+      "displayName": "bxu",
+      "corpEmail": "bxu@microstrategy.com"
+    },
+    {
+      "accountId": "61ba51a91baa2b0069e93f95",
+      "displayName": "yatong",
+      "corpEmail": "yatong@microstrategy.com"
+    },
+    {
+      "accountId": "5b72cdcee6230705b624d9c6",
+      "displayName": "yihu",
+      "corpEmail": "yihu@microstrategy.com"
+    },
+    {
+      "accountId": "557058:5adfb8b4-5972-4b2f-80cf-f8f9529b379f",
+      "displayName": "miyan",
+      "corpEmail": "miyan@microstrategy.com"
+    },
+    {
+      "accountId": "557058:335cdb7e-3bd0-45ab-95e5-0f7d506533ec",
+      "displayName": "bizhu",
+      "corpEmail": "bizhu@microstrategy.com"
+    },
+    {
+      "accountId": "5c6678e5bc6e9876e6842057",
+      "displayName": "shuanwang",
+      "corpEmail": "shuanwang@microstrategy.com"
+    },
+    {
+      "accountId": "5c044c2fd8fae3561c1966c0",
+      "displayName": "nwang",
+      "corpEmail": "nwang@microstrategy.com"
+    }
+  ]
+}

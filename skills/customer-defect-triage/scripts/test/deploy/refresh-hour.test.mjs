@@ -1,14 +1,18 @@
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { attachLiveSourceProjects } from '../../../deploy/refresh-hour.mjs'
+import mentionDirectory from '../../../config/teams-mention-directory.json' with { type: 'json' }
+import { buildAdaptiveCardPayload } from '../../../../../lib/teams/client.mjs'
+import { attachLiveSourceProjects, notifyAttentionHour } from '../../../deploy/refresh-hour.mjs'
 import { LIVE_SOURCE_PROJECTS } from '../../lib/source-scope.mjs'
 
 const deployDir = join(dirname(fileURLToPath(import.meta.url)), '../../../deploy')
 const source = readFileSync(join(deployDir, 'refresh-hour.mjs'), 'utf8')
 
-describe('refresh-hour live six ingest', () => {
+describe('refresh-hour live seven ingest', () => {
   it('ingests LIVE_SOURCE_PROJECTS instead of the sealed five', () => {
     expect(source).toContain('LIVE_SOURCE_PROJECTS')
     expect(source).toContain('projects: [...LIVE_SOURCE_PROJECTS]')
@@ -58,12 +62,13 @@ describe('refresh-hour live six ingest', () => {
     )
   })
 
-  it('stamps sourceProjects as the live six without mutating the input', () => {
+  it('stamps sourceProjects as the live seven without mutating the input', () => {
     const input = { runId: 'run-1', rows: [] }
     const stamped = attachLiveSourceProjects(input)
     expect(stamped.sourceProjects).toEqual([...LIVE_SOURCE_PROJECTS])
     expect(stamped.sourceProjects).toContain('BCSA')
-    expect(stamped.sourceProjects).toHaveLength(6)
+    expect(stamped.sourceProjects).toContain('QAC')
+    expect(stamped.sourceProjects).toHaveLength(7)
     expect(stamped).not.toBe(input)
     expect(stamped.sourceProjects).not.toBe(LIVE_SOURCE_PROJECTS)
     expect(input.sourceProjects).toBeUndefined()
@@ -71,4 +76,131 @@ describe('refresh-hour live six ingest', () => {
     expect(stamped.runId).toBe('run-1')
     expect(stamped.rows).toBe(input.rows)
   })
+
+  it('loads the previous hour projection before overwrite and notifies attention entries', () => {
+    expect(source).toContain('notifyAttentionHour')
+    expect(source).toContain('readPreviousHourProjection')
+    expect(source).toContain("runtime/approvals/teams-mention-directory.json")
+  })
+
+  it('merges primary-checkout dotenv into notifyAttentionHour env', () => {
+    expect(source).toContain('loadDotenv')
+    expect(source).toContain('mergeConfig')
+    expect(source).toMatch(/env:\s*mergeConfig\(process\.env,\s*loadDotenv\(\)\)/)
+    expect(source).toContain('getJiraConfig()')
+  })
 })
+
+const mentionApproval = { decision: 'approved', version: mentionDirectory.version }
+const NOW = '2026-08-27T03:00:00.000Z'
+const JIRA = 'https://strategyagile.atlassian.net'
+
+const attentionRow = (overrides = {}) => ({
+  issueKey: 'BCFR-6150',
+  summary: 'Library Applications crash on open',
+  inTriage: true,
+  unscheduled: true,
+  needsAttention: true,
+  currentAssignee: { accountId: 'css-1', displayName: 'Xiaoning Cui' },
+  ...overrides,
+})
+
+const projection = (rows, overrides = {}) => ({
+  jiraBaseUrl: JIRA,
+  rows,
+  health: { status: 'ok' },
+  ...overrides,
+})
+
+const captureCard = () => {
+  const posted = []
+  return {
+    posted,
+    clients: {
+      postAdaptiveCard: async (url, body, actions, mentions) => {
+        posted.push({
+          url, body, actions, mentions,
+          payload: buildAdaptiveCardPayload(body, actions, mentions),
+        })
+      },
+    },
+  }
+}
+
+const notify = (input) => notifyAttentionHour({
+  now: NOW,
+  mentionDirectory,
+  mentionApproval,
+  env: { TEAMS_WEBHOOK_URL: 'https://example.webhook.office.com/test' },
+  ...input,
+})
+
+describe('refresh-hour attention-entry delivery', () => {
+  it('posts one Adaptive Card for a new Attention row vs the previous hour', async () => {
+    const { posted, clients } = captureCard()
+    const result = await notify({
+      previousProjection: projection([attentionRow({ needsAttention: false })]),
+      nextProjection: projection([attentionRow()]),
+      clients,
+    })
+    expect(posted).toHaveLength(1)
+    expect(result.receipts).toHaveLength(1)
+    expect(result.receipts[0].sent).toBe(true)
+    expect(JSON.stringify(posted[0].payload.attachments[0].content.msteams.entities))
+      .toContain('yaolli@microstrategy.com')
+    expect(posted[0].actions).toEqual([])
+  })
+
+  it('does not send while a ticket stays in Attention', async () => {
+    const { posted, clients } = captureCard()
+    await notify({
+      previousProjection: projection([attentionRow()]),
+      nextProjection: projection([attentionRow()]),
+      clients,
+    })
+    expect(posted).toEqual([])
+  })
+
+  it('is silent on cutover when there is no previous projection', async () => {
+    const { posted, clients } = captureCard()
+    const result = await notify({
+      previousProjection: null,
+      nextProjection: projection([attentionRow()]),
+      clients,
+    })
+    expect(posted).toEqual([])
+    expect(result.skipped).toBe('no_previous_projection')
+  })
+
+  it('reads the previous hour from a temp hours root', async () => {
+    const hoursRoot = await mkdtemp(join(tmpdir(), 'cdt-attention-hour-'))
+    await mkdir(join(hoursRoot, 'run-2026-08-27T02'), { recursive: true })
+    await writeFile(
+      join(hoursRoot, 'run-2026-08-27T02', 'projection.json'),
+      `${JSON.stringify(projection([attentionRow({ needsAttention: false })]))}\n`,
+    )
+    const { posted, clients } = captureCard()
+    await notify({
+      hoursRoot,
+      nextProjection: projection([attentionRow()]),
+      clients,
+    })
+    expect(posted).toHaveLength(1)
+    expect(JSON.stringify(posted[0].payload)).toContain('yaolli@microstrategy.com')
+  })
+
+  it('skips a missing CSS-lead email and still posts', async () => {
+    const { posted, clients } = captureCard()
+    const entries = mentionDirectory.entries.filter((entry) => entry.displayName !== 'yaolli')
+    await notify({
+      previousProjection: projection([attentionRow({ needsAttention: false })]),
+      nextProjection: projection([attentionRow()]),
+      clients,
+      mentionDirectory: { ...mentionDirectory, entries },
+      mentionApproval: { decision: 'approved', version: mentionDirectory.version },
+    })
+    expect(posted).toHaveLength(1)
+    expect(JSON.stringify(posted[0].mentions ?? [])).not.toContain('yaolli@microstrategy.com')
+  })
+})
+

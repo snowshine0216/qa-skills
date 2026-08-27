@@ -136,4 +136,27 @@ describe('deriveMaterialDeltas', () => {
     expect(unchanged).toEqual([])
     expect(textOnly).toEqual([])
   })
+
+  it('emits attention-entry when needsAttention flips false to true', () => {
+    const sitting = row({ needsAttention: true })
+    const entered = deriveMaterialDeltas({
+      previous: snap([row({ needsAttention: false })]),
+      next: snap([sitting]),
+    })
+    const missingPrev = deriveMaterialDeltas({
+      previous: snap([]),
+      next: snap([sitting]),
+    })
+    const stayed = deriveMaterialDeltas({
+      previous: snap([sitting]),
+      next: snap([sitting]),
+    })
+    expect(kinds(entered)).toEqual(['attention-entry'])
+    expect(entered[0]).toMatchObject({
+      kind: 'attention-entry', issueKey: 'BCDA-3401', material: true,
+    })
+    expect(kinds(missingPrev)).toEqual(['membership', 'attention-entry'])
+    expect(kinds(stayed)).toEqual([])
+  })
 })
+

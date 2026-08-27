@@ -52,11 +52,17 @@ export const refreshRowFromIssue = (row, issue, snapshot) => {
 
 export const journalEventOf = (row, body, snapshot, result, at) => {
   const operator = operatorsOf(snapshot).find((item) => item.accountId === body.recordedOperatorAccountId)
+  const selected = rosterOf(snapshot).find((item) => item.accountId === body.selectedAccountId)
+    ?? operatorsOf(snapshot).find((item) => item.accountId === body.selectedAccountId)
   return {
     eventId: `journal:${body.commandId}`,
     issueKey: row.issueKey,
     eventType: 'assignment',
     recordedOperator: namedAccount(operator),
+    selectedAccountId: body.selectedAccountId ?? null,
+    selected: namedAccount(selected) ?? (body.selectedAccountId
+      ? { accountId: body.selectedAccountId, displayName: null }
+      : null),
     assignmentReason: body.assignmentReason,
     assignmentNote: assignNoteOf(body.assignmentNote),
     at,

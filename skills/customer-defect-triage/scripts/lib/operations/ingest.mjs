@@ -4,7 +4,6 @@ import { getJiraConfig } from '../../../../../lib/env.mjs'
 import commentAuthorPolicy from '../../../config/comment-author-policy.json' with { type: 'json' }
 import sourceDefaults from '../../../config/jira-source.json' with { type: 'json' }
 import { fetchCompleteIssues, fetchStaleIssues } from '../jira-source.mjs'
-import { isNoProgress14Days } from '../lifecycle/identity.mjs'
 import { buildIngestSummarySnapshot } from '../view/summary.mjs'
 import { buildCommentRows } from '../owner/commentRows.mjs'
 import { deriveProcessedBy } from '../owner/processedBy.mjs'
@@ -12,11 +11,12 @@ import { decideProposal } from '../proposal/decision.mjs'
 import { processorsOf } from '../proposal/generations.mjs'
 import { CUSTOMER_DEFECT_TRIAGE_OUTPUT_ROOT } from '../runtime/canonicalRoot.mjs'
 import { sha256 } from '../sha256.mjs'
-import { evaluateSourceMembership } from '../source-policy.mjs'
+import { evaluateSourceMembership, liveOverlayMembershipFields } from '../source-policy.mjs'
 import { normalizeSourceRecordV2 } from '../source-record.mjs'
 import { EXACT_SOURCE_PROJECTS, requireAllowedSourceScope } from '../source-scope.mjs'
 import { writeSourceRecord } from '../source-store.mjs'
 import { rosterPolicyFrom } from '../stage4/roster.mjs'
+import { tagIngestProgress } from './ingestProgress.mjs'
 import { issueKeyOf, pruneSourceRecords, unionIssuesByKey } from './pruneSourceRecords.mjs'
 
 export const DEFAULT_ROSTER_APPROVAL_PATH = join(
@@ -40,6 +40,7 @@ const membershipPolicyFrom = (sourceConfig) => ({
   affectedCustomersField: sourceConfig.requiredFields.affectedCustomers.fieldId,
   executiveEscalationField: sourceConfig.requiredFields.executiveEscalation?.fieldId,
   releaseField: sourceConfig.requiredFields.release.fieldId,
+  ...liveOverlayMembershipFields(sourceConfig.projects),
 })
 
 const processedByOf = ({ record, rosterPolicy, now, derive, buildRows }) => {
@@ -68,7 +69,8 @@ const processedByOf = ({ record, rosterPolicy, now, derive, buildRows }) => {
 
 export const decideIngestEligibility = ({ membership, processedBy }) => {
   const alreadyProcessed = processorsOf({ processedBy }).length > 0
-  const eligible = membership.unscheduled === true && membership.escalated !== true && alreadyProcessed !== true
+  const eligible = membership.unscheduled === true && membership.unscheduledOverlayExcluded !== true
+    && membership.escalated !== true && alreadyProcessed !== true
   return {
     alreadyProcessed,
     eligible,
@@ -118,12 +120,6 @@ const decisionRow = (row) => ({
   disposition: row.decision.disposition,
 })
 
-const tagIngestRow = (row, { sourceRevision, staleKeys, now }) => ({
-  ...row,
-  noProgress14Days: isNoProgress14Days({ lastMeaningfulProgressAt: sourceRevision, now }),
-  stale14d: staleKeys.has(row.issueKey),
-})
-
 export async function ingestJira({
   state, input = {}, fetchCompleteIssues: fetchIssues, fetchStaleIssues: fetchStale,
   writeSourceRecord: writeRecord = writeSourceRecord,
@@ -145,9 +141,9 @@ export async function ingestJira({
   const staged = unionIssuesByKey(fetched.issues, staleFetched.issues)
   const rows = await Promise.all(staged.map(async (bundle) => {
     const persisted = await persistOne(sourceDir, bundle, activeConfig, writeRecord)
-    return tagIngestRow(
+    return tagIngestProgress(
       decideOne({ bundle, ...persisted, sourceConfig: activeConfig, rosterPolicy, now: at, derive, buildRows }),
-      { sourceRevision: persisted.record.sourceRevision ?? bundle.issue?.fields?.updated, staleKeys, now: at },
+      { projects, record: persisted.record, bundle, staleKeys, now: at },
     )
   }))
   await pruneSourceRecords({
