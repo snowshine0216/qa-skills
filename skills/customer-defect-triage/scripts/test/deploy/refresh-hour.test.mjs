@@ -82,6 +82,13 @@ describe('refresh-hour live seven ingest', () => {
     expect(source).toContain('readPreviousHourProjection')
     expect(source).toContain("runtime/approvals/teams-mention-directory.json")
   })
+
+  it('merges primary-checkout dotenv into notifyAttentionHour env', () => {
+    expect(source).toContain('loadDotenv')
+    expect(source).toContain('mergeConfig')
+    expect(source).toMatch(/env:\s*mergeConfig\(process\.env,\s*loadDotenv\(\)\)/)
+    expect(source).toContain('getJiraConfig()')
+  })
 })
 
 const mentionApproval = { decision: 'approved', version: mentionDirectory.version }

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getJiraConfig } from '../../../lib/env.mjs'
+import { getJiraConfig, loadDotenv, mergeConfig } from '../../../lib/env.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { bindCompletenessRuntime } from '../scripts/lib/completeness/from-state.mjs'
 import { fetchCompleteIssues, fetchStaleIssues } from '../scripts/lib/jira-source.mjs'
@@ -306,7 +306,7 @@ const main = async () => {
     mentionApproval: await loadMentionApproval(
       join(OUTPUT_DIR, 'runtime/approvals/teams-mention-directory.json'),
     ),
-    env: process.env,
+    env: mergeConfig(process.env, loadDotenv()),
   })
   process.stdout.write(`${JSON.stringify(refreshResultPayload({
     result, runId, state, captured, ingested, projection, projectionPath,

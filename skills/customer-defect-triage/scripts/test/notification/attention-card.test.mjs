@@ -107,12 +107,24 @@ describe('buildAttentionCard', () => {
     ])
   })
 
-  it('still builds a card with no mention entities when approval is missing', () => {
-    const built = build({}, { approval: null })
-    expect(cardOf(built).type).toBe('AdaptiveCard')
-    expect(cardOf(built).msteams).toBeUndefined()
-    expect(blobOf(built)).toContain('BCFR-6150')
-    expect(blobOf(built)).not.toContain('<at>')
+  it('still mentions when approval is missing', () => {
+    const missing = build({}, { approval: null })
+    expect(cardOf(missing).type).toBe('AdaptiveCard')
+    expect(emailsOf(missing)).toEqual(['yaolli@microstrategy.com'])
+    expect(blobOf(missing)).toContain('<at>yaolli@microstrategy.com</at>')
+    const unset = buildAttentionCard({
+      row: row(), directory: mentionDirectory, jiraBaseUrl: JIRA,
+    })
+    expect(emailsOf(unset)).toEqual(['yaolli@microstrategy.com'])
+  })
+
+  it('sends a card without mentions when approval is rejected or version-mismatched', () => {
+    const rejected = build({}, { approval: { decision: 'rejected', version: mentionDirectory.version } })
+    expect(cardOf(rejected).type).toBe('AdaptiveCard')
+    expect(blobOf(rejected)).toContain('BCFR-6150')
+    expect(blobOf(rejected)).not.toContain('<at>')
+    const stale = build({}, { approval: { decision: 'approved', version: 'stale' } })
+    expect(blobOf(stale)).not.toContain('<at>')
   })
 
   it('returns a payload that matches buildAdaptiveCardPayload', () => {

@@ -3,6 +3,7 @@ import directory from '../../../config/operator-directory.json' with { type: 'js
 import mentionDirectory from '../../../config/teams-mention-directory.json' with { type: 'json' }
 import { cssLeadName } from '../../lib/notification/css-lead.mjs'
 import {
+  mentionApprovalMatches,
   mentionDirectoryVersion,
   resolveAttentionMentions,
   validateMentionDirectory,
@@ -116,12 +117,30 @@ describe('teams mention directory', () => {
     ])
   })
 
-  it('omits all mentions when approval is missing or mismatched', () => {
+  it('treats a missing approval as a match and rejects unapproved or stale versions', () => {
+    expect(mentionApprovalMatches(mentionDirectory, null)).toBe(true)
+    expect(mentionApprovalMatches(mentionDirectory, undefined)).toBe(true)
+    expect(mentionApprovalMatches(mentionDirectory, approval)).toBe(true)
+    expect(mentionApprovalMatches(mentionDirectory, {
+      decision: 'rejected', version: mentionDirectory.version,
+    })).toBe(false)
+    expect(mentionApprovalMatches(mentionDirectory, {
+      decision: 'approved', version: 'stale',
+    })).toBe(false)
+  })
+
+  it('mentions when approval is missing and omits them when rejected or mismatched', () => {
     const input = {
       row: row({ currentAssignee: { displayName: 'Xiaoning Cui' } }),
       directory: mentionDirectory,
     }
-    expect(resolveAttentionMentions({ ...input, approval: null })).toEqual([])
+    expect(emailsOf(resolveAttentionMentions({ ...input, approval: null })))
+      .toEqual(['yaolli@microstrategy.com'])
+    expect(emailsOf(resolveAttentionMentions({ ...input })))
+      .toEqual(['yaolli@microstrategy.com'])
+    expect(resolveAttentionMentions({
+      ...input, approval: { decision: 'rejected', version: mentionDirectory.version },
+    })).toEqual([])
     expect(resolveAttentionMentions({
       ...input, approval: { decision: 'approved', version: 'stale' },
     })).toEqual([])

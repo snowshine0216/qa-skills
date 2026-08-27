@@ -24,7 +24,8 @@ export const mentionDirectoryVersion = (entries) => sha256(canonicalJson(
 const entriesOf = (directory) => directory?.entries ?? []
 
 export const mentionApprovalMatches = (directory, approval) =>
-  approval?.decision === 'approved' && approval?.version === directory?.version
+  approval == null
+  || (approval.decision === 'approved' && approval.version === directory?.version)
 
 export const validateMentionDirectory = (document) => {
   const entries = document?.entries
