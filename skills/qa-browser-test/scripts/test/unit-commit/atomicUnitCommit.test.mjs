@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
+import { appendUnitEndEvent } from '../../lib/unit-commit/commitUnitEvents.mjs'
 import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
 import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
 
@@ -2039,29 +2040,36 @@ describe('commitUnit — run-scoped proven Pause absence', () => {
     })
   })
 
-  it('publishes a proof only after its terminal event and recovers on commit retry', async () => {
-    const id = 'scenario-terminal-proof'
-    const terminalFault = new Error('injected terminal append failure')
+  it('publishes the proof before its terminal event', async () => {
+    const id = 'scenario-proof-before-terminal'
+    seedPauseFailure(id, '2026-08-27T00:01:00.000Z')
+
+    await commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 1,
+      _appendUnitEndEvent: async (args) => {
+        expect(existsSync(join(runDir, 'known_absences.json'))).toBe(true)
+        await appendUnitEndEvent(args)
+      },
+    })
+
+    expect((await readEvents(runDir)).filter((event) => (
+      event.kind === 'scenario_end' && event.id === id
+    ))).toHaveLength(1)
+  })
+
+  it('does not publish a terminal event when proof registry publication fails', async () => {
+    const id = 'scenario-proof-write-failure'
+    const registryFault = new Error('injected registry write failure')
     seedPauseFailure(id, '2026-08-27T00:01:00.000Z')
 
     await expect(commitUnit({
       runDir, kind: 'scenario', unitId: id, attempt: 1,
-      _appendUnitEndEvent: async () => { throw terminalFault },
-    })).rejects.toBe(terminalFault)
+      _recordKnownAbsence: async () => { throw registryFault },
+    })).rejects.toBe(registryFault)
 
-    expect(existsSync(join(runDir, 'known_absences.json'))).toBe(false)
     expect((await readEvents(runDir)).some((event) => (
       event.kind === 'scenario_end' && event.id === id
     ))).toBe(false)
-
-    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
-
-    const events = await readEvents(runDir)
-    const registry = JSON.parse(readFileSync(join(runDir, 'known_absences.json'), 'utf8'))
-    expect(events.filter((event) => event.kind === 'scenario_end' && event.id === id)).toHaveLength(1)
-    expect(registry.absences).toEqual([
-      expect.objectContaining({ proving_unit: id, error_code: 'UI_CONTROL_ABSENT' }),
-    ])
   })
 
   it('classifies the exact generation-scoped dispatch when task.json is a lean progress projection', async () => {

@@ -59,12 +59,12 @@ function resolveAtomicRetryIdentity(attempt, generation) {
   return attempt ?? generation ?? 1
 }
 
-export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt, generation, parallel = false, outputPath, sessionOwnerDir = SESSION_OWNER_DIR, _appendUnitEndEvent = appendUnitEndEvent }) {
+export async function commitUnit({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed = false, attempt, generation, parallel = false, outputPath, sessionOwnerDir = SESSION_OWNER_DIR, _appendUnitEndEvent = appendUnitEndEvent, _recordKnownAbsence = recordKnownAbsence }) {
   const retry = resolveAtomicRetryIdentity(attempt, generation)
   return withCommitLock(runDir, () => commitUnitLocked({
     runDir, kind, unitId, agentName, agentRuntime, fallbackUsed,
     attempt: retry, generation: retry, parallel, outputPath, sessionOwnerDir,
-    appendTerminalEvent: _appendUnitEndEvent,
+    appendTerminalEvent: _appendUnitEndEvent, recordAbsence: _recordKnownAbsence,
   }))
 }
 
@@ -124,17 +124,18 @@ async function buildCommittedMeta({ runDir, containerDir, kind, unitId, attempt,
   })
 }
 
-async function recordCommittedProvenAbsence({ runDir, containerDir, kind, unitId, dispatchedScenario }) {
+async function recordCommittedProvenAbsence({ runDir, containerDir, kind, unitId, dispatchedScenario, recordAbsence }) {
   if (kind !== 'scenario') return
   const result = await readJson(unitResultPath(containerDir), null)
   const proof = provenPauseAbsenceProof(dispatchedScenario, result)
-  if (proof) await recordKnownAbsence(runDir, proof)
+  if (proof) await recordAbsence(runDir, proof)
 }
 
 // Fail closed on the run-scoped v2 manifest before any scenario or object write. The phases
-// are ordered: validate/promote, mirror object status, append the end, reconcile, then write
+// are ordered: validate/promote, mirror object status, publish proven absence, append the end,
+// reconcile, then write
 // meta and usage. No terminal event may describe state that its canonical store lacks.
-async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false, outputPath, sessionOwnerDir, appendTerminalEvent }) {
+async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, generation, parallel = false, outputPath, sessionOwnerDir, appendTerminalEvent, recordAbsence }) {
   await assertRunV2Manifest(runDir, { unitId })
   await assertAttemptOwnsLatestStart({ runDir, kind, unitId, attempt })
   const containerDir = unitContainerDir(runDir, kind, unitId)
@@ -161,12 +162,15 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   const { screenshotsCount, canonicalResultDigest } = await commitUnitScreenshots({
     sessionOwnerDir, runDir, kind, unitId, generation, admittedPath, parallel, projectedResult: finalResult,
   })
+  await recordCommittedProvenAbsence({
+    runDir, containerDir, kind, unitId,
+    dispatchedScenario: declarations.authoritative, recordAbsence,
+  })
   await appendTerminalEvent({
     runDir, kind, unitId, attempt, objectStatus, result: finalResult,
     completedAt: authoritativeCompletedAt,
     canonicalResultSha256: canonicalResultDigest,
   })
-  await recordCommittedProvenAbsence({ runDir, containerDir, kind, unitId, dispatchedScenario: declarations.authoritative })
   await reconcileFromDisk(runDir, { locked: true })
 
   const meta = await buildCommittedMeta({
