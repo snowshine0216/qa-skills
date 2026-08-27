@@ -6,15 +6,14 @@ import { buildStartEvent, buildEndEvent } from '../../../../../lib/cost-tracker/
 import { withCommitLock } from './commitLock.mjs'
 
 const EVENTS_FILE = 'events.jsonl'
-
 // Idempotency key. Optional `id` lets event kinds carrying their own identifier
 // (scenario_start, scenario_end, progress) key uniquely without colliding with
 // legacy stage-level events whose id is absent.
 function idempotencyKey(event) {
   const idPart = (event.id !== undefined && event.id !== null) ? `::${event.id}` : ''
-  return `${event.kind}::${event.stage}::${event.attempt}${idPart}`
+  const unitKindPart = event.unit_kind ? `::${event.unit_kind}` : ''
+  return `${event.kind}::${event.stage}::${event.attempt}${idPart}${unitKindPart}`
 }
-
 export async function readEvents(runDir, { strict = false } = {}) {
   let raw
   try {
@@ -33,7 +32,6 @@ export async function readEvents(runDir, { strict = false } = {}) {
     }
   })
 }
-
 const lifecycleKinds = (kind) => kind === 'object'
   ? { start: 'object_start', end: 'object_end', stalled: 'object_attempt_stalled' }
   : { start: 'scenario_start', end: 'scenario_end', stalled: 'scenario_attempt_stalled' }
@@ -54,7 +52,6 @@ export function resolveActiveUnitStart(events, { kind, unitId, attempt }) {
   const active = resolveLatestActiveUnitStart(events, { kind, unitId })
   return active?.attempt === attempt ? active : undefined
 }
-
 // Lockless body — read-modify-write. Only safe to call while the commit lock is held.
 async function appendEventLocked(runDir, event) {
   const existing = await readEvents(runDir)
@@ -62,13 +59,11 @@ async function appendEventLocked(runDir, event) {
   if (existing.some(e => idempotencyKey(e) === key)) return
   await appendFile(join(runDir, EVENTS_FILE), JSON.stringify(event) + '\n', 'utf8')
 }
-
 // Public: takes the shared commit lock unless the caller already holds it (locked:true).
 export async function appendEvent(runDir, event, { locked = false } = {}) {
   if (locked) return appendEventLocked(runDir, event)
   return withCommitLock(runDir, () => appendEventLocked(runDir, event))
 }
-
 export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }) {
   await appendEvent(runDir, buildStartEvent({ stage, attempt, timestamp }))
 }
@@ -76,14 +71,12 @@ export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }
 export async function appendEndEvent(runDir, { stage, attempt = 1, timestamp }) {
   await appendEvent(runDir, buildEndEvent({ stage, attempt, timestamp }))
 }
-
 export async function appendScenarioStartEvent(runDir, { stage, attempt = 1, scenario_id, timestamp, outputPath }) {
   await appendEvent(runDir, {
     kind: 'scenario_start', stage, attempt, id: scenario_id, scenario_id, timestamp,
     ...(outputPath !== undefined ? { output_path: outputPath } : {}),
   })
 }
-
 export async function appendScenarioEndEvent(runDir, { stage, attempt = 1, scenario_id, status, timestamp, canonicalResultSha256 }, opts = {}) {
   await appendEvent(runDir, {
     kind: 'scenario_end', stage, attempt, id: scenario_id, scenario_id, status, timestamp,
@@ -97,17 +90,24 @@ export async function appendProgressEvent(runDir, { stage, attempt = 1, resume_c
   })
 }
 
-export async function appendObjectStartEvent(runDir, { stage, attempt = 1, object_name, timestamp, session, outputPath }) {
+export async function appendObjectStartEvent(runDir, {
+  stage, attempt = 1, object_name, timestamp, session, outputPath, unitKind = 'object',
+}) {
   await appendEvent(runDir, {
     kind: 'object_start', stage, attempt, id: object_name, object_name, timestamp,
+    unit_kind: unitKind,
     ...(session ? { session } : {}),
     ...(outputPath !== undefined ? { output_path: outputPath } : {}),
   })
 }
 
-export async function appendObjectEndEvent(runDir, { stage, attempt = 1, object_name, status, timestamp, canonicalResultSha256 }, opts = {}) {
+export async function appendObjectEndEvent(runDir, {
+  stage, attempt = 1, object_name, status, timestamp, canonicalResultSha256,
+  unitKind = 'object',
+}, opts = {}) {
   await appendEvent(runDir, {
     kind: 'object_end', stage, attempt, id: object_name, object_name, status, timestamp,
+    unit_kind: unitKind,
     ...(canonicalResultSha256 !== undefined ? { canonical_result_sha256: canonicalResultSha256 } : {}),
   }, opts)
 }

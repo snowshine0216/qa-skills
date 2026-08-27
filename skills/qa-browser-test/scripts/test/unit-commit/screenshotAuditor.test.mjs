@@ -35,6 +35,17 @@ describe('auditScreenshots', () => {
     expect(moved).toContain('003-stray.png')
   })
 
+  it('leaves exact-basename hop copies in canonical storage and excludes them from moved count', async () => {
+    const screenshotsDir = join(runDir, 'objects/A/screenshots')
+    mkdirSync(screenshotsDir, { recursive: true })
+    makePng(join(screenshotsDir, '017-cited-hop-copy.png'))
+
+    const audit = await auditScreenshots(runDir, { kind: 'object', name: 'A' }, { parallel: true })
+
+    expect(readdirSync(screenshotsDir)).toEqual(['017-cited-hop-copy.png'])
+    expect(audit.moved).toBe(0)
+  })
+
   it('parks unattributable strays under _orphan_screenshots/<isoTimestamp>/ when no currentUnit', async () => {
     makePng(join(runDir, 'orphan-1.png'))
     await auditScreenshots(runDir, null)

@@ -69,7 +69,7 @@ For each step:
 }
 
 // Pure: the destination path for the `cat > ... <<'JSON'` heredoc + `--from-file` argument
-// shared by findingsCaptureBlock and staleCorrectionBlock. `scratchDir` (optional, Task 2/
+// used by findingsCaptureBlock. `scratchDir` (optional, Task 2/
 // checklist 3 A8) is the unit's private attempt-scoped scratch dir (attemptScratchDir,
 // unit-commit/unitContainer.mjs); concurrent units all writing `/tmp/finding.json` at once
 // is a real race — whichever write loses is silently dropped or corrupted. Omitting
@@ -105,53 +105,29 @@ JSON
 ${captureFindingCommand({ runDir: strategyTestRunDir, findingPath })}
 \`\`\`
 
-One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
-The \`grep\` line is not optional — see the Preflight block for what \`${CAPTURE_FAILURE_MARKER}\` obliges.
-
-Set \`finding_id\` yourself on EVERY finding, incrementing the trailing number
-(\`${scenarioId}:local:${generation}:1\`, \`${scenarioId}:local:${generation}:2\`, …). The
-capture command does not hand an id back, so this is the only way you can refer to one of
-your own earlier findings later in the run. Keep the \`${generation}\` segment exactly as
-shown — it is this attempt's generation, and it is what keeps your ids distinct from those
-a previous attempt at this same scenario already wrote to the shared findings store.
-Never reuse a number — two findings sharing an id become ambiguous and BOTH are dropped.`
+One Bash call per discovery; do not batch findings into scenario JSON. The command does not hand
+an id back, so assign \`finding_id\` yourself and increment its trailing number
+(\`${scenarioId}:local:${generation}:1\`, \`${scenarioId}:local:${generation}:2\`, …).
+Keep generation \`${generation}\` and never reuse a number; duplicate ids are both dropped.
+The \`grep\` is required; Preflight defines what \`${CAPTURE_FAILURE_MARKER}\` obliges.`
 }
 
 // Pure: the `stale` control-record protocol. Suppression is by explicit id ONLY, and
 // (since #374 I3) only within the executor's OWN unit — an id naming another unit's
 // finding is rejected at ingest, so the id shape below is not decoration.
-export function staleCorrectionBlock({ scenarioId, generation, strategyTestRunDir, scratchDir }) {
-  const findingPath = findingFilePath(scratchDir)
+export function staleCorrectionBlock({ scenarioId, generation }) {
   return `### Correcting an earlier finding of yours
 
-If something you observe LATER contradicts a finding you captured EARLIER in this run, do
-not just capture a new finding — the earlier, now-false claim would still be promoted into
-durable knowledge. Capture a \`stale\` correction that names the earlier finding_id:
+If a later observation makes your earlier finding no longer true, reuse the finding payload
+and capture command above, changing these fields:
 
-\`\`\`bash
-cat > ${findingPath} <<'JSON'
-{
-  "unit_id": "${scenarioId}",
-  "finding_id": "${scenarioId}:local:${generation}:<next number>",
-  "captured_at": "<ISO 8601 timestamp>",
-  "type": "stale",
-  "supersedes_finding_id": "${scenarioId}:local:${generation}:<the earlier number you are invalidating>",
-  "surface": "library | webstation | bi-web",
-  "proposed_destination": "domain-skills/<surface>/<topic>.md",
-  "evidence": "current contradictory observation",
-  "finding": "why the earlier claim is no longer true",
-  "snippet": "command or selector that shows the contradiction"
-}
-JSON
-${captureFindingCommand({ runDir: strategyTestRunDir, findingPath })}
-\`\`\`
+  "type": "stale"
+  "finding_id": "${scenarioId}:local:${generation}:<next number>"
+  "supersedes_finding_id": "${scenarioId}:local:${generation}:<the earlier number you are invalidating>"
 
-Rules: \`supersedes_finding_id\` is REQUIRED and must be the exact \`finding_id\` YOU assigned
-to ONE finding captured EARLIER in this run. Do not describe the earlier finding in prose
-and do not invent an id — an unnamed, unknown, or later id makes the correction
-review-only, and the false claim is then promoted anyway. Nothing is ever suppressed by
-matching wording, so naming the id correctly is the whole mechanism.
-A \`stale\` record is a control record: it is never itself written into a durable doc.`
+\`supersedes_finding_id\` is REQUIRED and must name the exact earlier finding_id you assigned;
+never invent or describe an id. Also replace evidence/finding/snippet with the contradictory
+observation. A stale record is a control record and is not written into durable knowledge.`
 }
 
 // Pure: the result-reporting contract (statuses, screenshot location, JSON summary shape).

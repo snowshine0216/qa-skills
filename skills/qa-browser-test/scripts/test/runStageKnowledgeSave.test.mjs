@@ -49,6 +49,7 @@ const REPO_RECIPE = {
   trees: [
     { from: 'skills/qa-browser-test/scripts', to: 'skills/qa-browser-test' },
     { from: 'skills/strategy-knowledge/scripts', to: 'skills/strategy-knowledge' },
+    { from: 'skills/strategy-object-inventory/scripts', to: 'skills/strategy-object-inventory' },
   ],
 }
 

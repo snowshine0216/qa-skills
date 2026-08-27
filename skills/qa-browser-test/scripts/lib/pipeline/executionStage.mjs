@@ -32,6 +32,8 @@ import {
   appendExecutionResumeEvent, maybeSpawnFindingsPrompt,
   completeExecutionWithNoSelection, dispatchSelectedBatch,
 } from './executionStageLifecycle.mjs'
+import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
+import { dispatchAggregateForClaim, underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
 
 /**
  * I/O: detect a frozen coverage-contract v3 manifest.
@@ -96,21 +98,21 @@ async function beginScopedLegacyExecution({ consumedTask, run, runDir, opts, sce
 // on run.capture's presence, so a resumed run reuses the decision its earlier prompts were
 // built against rather than re-deciding mid-run, and `capturedRun` replaces `stagedRun` on
 // BOTH exits so the saveState on either path persists the probe rather than clobbering it.
-export async function runExecution(state, opts) {
+async function runExecutionClaimed(state, opts) {
   const { task, run } = state
   const { runDir } = opts
-
   if (!(await shouldReopenCompletedExecution({ task, runDir }))) return state
-
+  const advance = opts.advanceDispatchFences ?? advanceAllDispatchLifecycles
+  const lifecycle = await dispatchAggregateForClaim(runDir, opts.dispatchAdvanceClaim,
+    opts.aggregateDispatchOutcome, () => advance({ runDir, sessionOwnerDir: opts.sessionOwnerDir }))
+  if ((lifecycle.termination_required ?? []).length > 0) return state
   const frozenV3Manifest = await readFrozenV3Manifest(runDir)
   if (frozenV3Manifest) {
     assertV3RolloutMode()
-    return runV3Execution(state, opts, frozenV3Manifest)
+    return runV3Execution(state, { ...opts, aggregateDispatchOutcome: lifecycle }, frozenV3Manifest)
   }
-
   const prepared = await prepareExecutionState({ task, runDir })
   const { scenarios, coverageManifest, hasStructuredScenarios, envInfo } = prepared
-
   // Consume any completed scenario results from prior subagent rounds. The progress
   // reconciler above has already projected every on-disk result into structured v1/v2
   // progress; this folds result detail into task.json and emits scenario_end.
@@ -143,5 +145,11 @@ export async function runExecution(state, opts) {
   return await dispatchSelectedBatch({
     state, runDir, task: scopedTask, run: capturedRun, stagedTask, stagedRun: capturedRun, batch,
     envInfo, scenarios, coverageManifest, env: process.env,
+    sessionOwnerDir: opts.sessionOwnerDir,
   })
+}
+
+export function runExecution(state, opts) {
+  return underDispatchAdvanceLock(opts.runDir, opts.dispatchAdvanceClaim, (claim) =>
+    runExecutionClaimed(state, { ...opts, dispatchAdvanceClaim: claim }))
 }

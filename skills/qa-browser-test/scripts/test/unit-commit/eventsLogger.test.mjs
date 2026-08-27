@@ -183,7 +183,7 @@ describe('eventsLogger — object_start / object_end / spawn (per-unit rework)',
     expect(events).toHaveLength(1)
     expect(events[0]).toEqual({
       kind: 'object_start', stage: 'object_creation', attempt: 1, id: 'QA-Foo',
-      object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z',
+      object_name: 'QA-Foo', timestamp: '2026-05-04T08:00:00.000Z', unit_kind: 'object',
     })
   })
 

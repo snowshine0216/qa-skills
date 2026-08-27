@@ -12,7 +12,7 @@ const obj = {
 
 describe('buildObjectCreatorRequest — credential contract', () => {
   it('declares the credentials its session bootstrap references', () => {
-    const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
+    const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st', sessionOwnerDir: '/checkout' })
     expect(req.dispatch.requires_env)
       .toEqual(expect.arrayContaining(['QA_LIBRARY_DEFAULT_USER', 'QA_LIBRARY_DEFAULT_PASS']))
   })
@@ -41,15 +41,31 @@ describe('buildObjectCreatorRequest — credential contract', () => {
 })
 
 describe('buildObjectCreatorRequest (per-unit rework)', () => {
+  const ownerOpts = { strategyTestRunDir: '/st', sessionOwnerDir: '/checkout' }
+  it('stamps the exact object attempt identity before spawn', () => {
+    const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { ...ownerOpts, generation: 2 })
+    expect(req.dispatch_identity).toMatchObject({
+      kind: 'object', unit_id: obj.name, generation: 2,
+    })
+  })
+  it('keeps the Stage 5 operational-finding capture obligation in the compact preflight', () => {
+    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
+    const preflight = prompt.slice(prompt.indexOf('## Preflight'), prompt.indexOf('## Browser session'))
+    expect(preflight).toMatch(/Stage 5.*capture operational findings/i)
+    expect(preflight).toMatch(/selectors?.*iframe.*input patterns?/i)
+  })
+
   it('writes generation 1 into its managed attempt container', () => {
     const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
     expect(req.dispatch.args.output_file).toBe('/runs/R/objects/QA-Foo-Dashboard/attempts/1/result.json')
   })
 
   it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID', () => {
-    const req = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' })
+    const req = buildObjectCreatorRequest(obj, '/runs/R', 0, {
+      strategyTestRunDir: '/st', sessionOwnerDir: '/checkout',
+    })
     expect(req.dispatch.env).toMatchObject({
-      QA_BROWSER_SCREENSHOT_DIR: '/runs/R/objects/QA-Foo-Dashboard/screenshots',
+      QA_BROWSER_SCREENSHOT_DIR: '/checkout/.playwright-cli/QA-Foo-Dashboard',
       QA_BROWSER_USAGE_PATH: '/runs/R/objects/QA-Foo-Dashboard/usage.json',
       QA_BROWSER_UNIT_ID: 'QA-Foo-Dashboard',
     })
@@ -60,10 +76,14 @@ describe('buildObjectCreatorRequest (per-unit rework)', () => {
   // that reaches the subagent. Pinning the prompt's path to the manifest's own env value
   // is what keeps the two descriptions of one directory from drifting.
   it('prompt names the literal screenshots dir the manifest pins, not the env var', () => {
-    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', { strategyTestRunDir: '/st' })
-    const { env } = buildObjectCreatorRequest(obj, '/runs/R', 0, { strategyTestRunDir: '/st' }).dispatch
+    const prompt = buildObjectCreatorPrompt(obj, '/runs/R', ownerOpts)
+    const { env } = buildObjectCreatorRequest(obj, '/runs/R', 0, ownerOpts).dispatch
     expect(prompt).toMatch(/## Screenshot Location/)
-    expect(prompt).toContain(`${env.QA_BROWSER_SCREENSHOT_DIR}/001-login.png`)
+    expect(prompt).toContain('/checkout/.playwright-cli/QA-Foo-Dashboard/001-login.png')
+    expect(prompt).toContain('objects/QA-Foo-Dashboard/screenshots/001-login.png')
+    expect(prompt).not.toContain('/runs/R/objects/QA-Foo-Dashboard/screenshots/001-login.png')
+    expect(prompt).not.toMatch(/mkdir -p|test -f|\bmv\b|outside allowed roots|audit sweep/i)
+    expect(env.QA_BROWSER_SCREENSHOT_DIR).toBe('/checkout/.playwright-cli/QA-Foo-Dashboard')
     expect(prompt).not.toMatch(/QA_BROWSER_SCREENSHOT_DIR/)
     expect(prompt).toMatch(/3-digit prefix/)
   })
@@ -238,13 +258,35 @@ const HERE_OCB = dirname(fileURLToPath(import.meta.url))
 const matrixModel = () => parseMatrix(JSON.parse(readFileSync(pjoin(HERE_OCB, '..', 'fixtures', 'subObjectV1', 'matrix.json'), 'utf8')))
 
 describe('buildPageBuilderRequest (matrix per-page build)', () => {
+  it('stamps a stable page-object dispatch identity', () => {
+    const model = matrixModel()
+    const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
+    const req = buildPageBuilderRequest(unit, model, '/run', 1, {
+      strategyTestRunDir: '/st', generation: 2,
+    })
+    expect(req.dispatch_identity).toMatchObject({
+      kind: 'object', unit_id: unit.pageId, generation: 2,
+    })
+  })
+  it('uses owner staging for writes and canonical object citations', () => {
+    const model = matrixModel()
+    const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
+    const req = buildPageBuilderRequest(unit, model, '/run', 1, {
+      strategyTestRunDir: '/st', sessionOwnerDir: '/checkout',
+    })
+    const task = req.dispatch.args.task
+    expect(req.dispatch.env.QA_BROWSER_SCREENSHOT_DIR).toBe('/checkout/.playwright-cli/1.2')
+    expect(task).toContain('--filename="/checkout/.playwright-cli/1.2/001-login.png"')
+    expect(task).toContain('objects/1.2/screenshots/001-login.png')
+    expect(task).not.toMatch(/mkdir -p[^\n]*screenshots|test -f|\bmv\b|outside allowed roots|audit sweep/i)
+  })
   it('targets qa-object-creator, page container dir, and lists objects in build order', () => {
     const model = matrixModel()
     const unit = pageBuildUnits(model).find(u => u.pageId === '1.2')
     const req = buildPageBuilderRequest(unit, model, '/run', 1, { strategyTestRunDir: '/st' })
     expect(req.dispatch.agentName).toBe('qa-object-creator')
     expect(req.dispatch.args.label).toContain('1.2')
-    expect(req.dispatch.args.output_file).toBe('/run/objects/1.2/result.json')
+    expect(req.dispatch.args.output_file).toBe('/run/objects/1.2/attempts/1/result.json')
     expect(req.dispatch.env.QA_BROWSER_UNIT_ID).toBe('1.2')
     // prompt names the dashboard, the page, build-order ids, parent containment, and save
     const task = req.dispatch.args.task

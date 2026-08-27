@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 import { buildV3Manifest } from '../../lib/coverage-contract/executionContractV3.mjs'
 import { runV3Execution } from '../../lib/coverage-contract/v3ExecutionDispatch.mjs'
@@ -22,6 +26,7 @@ const ENV_KEYS = [
 ]
 const savedEnv = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]))
 const roots = []
+const RUNSTAGE = resolve(dirname(fileURLToPath(import.meta.url)), '../../lib/pipeline/runStage.mjs')
 
 const campaign = (index) => ({
   id: `campaign_${String(index).padStart(8, '0')}`,
@@ -215,10 +220,12 @@ afterEach(() => {
 })
 
 describe('coverage-contract v3 staggered slot fill', () => {
-  it('emits a replacement on the unoccupied authenticated wN session beside an active lane', async () => {
+  it('emits a replacement with fresh staging on the unoccupied authenticated wN session', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'v3-'))
     roots.push(runDir)
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    const sessionOwnerDir = join(runDir, 'owner')
+    mkdirSync(sessionOwnerDir, { recursive: true })
     const manifest = buildV3Manifest({
       execution_contract_schema_version: 1,
       browser_coverage_contract_version: 3,
@@ -231,6 +238,8 @@ describe('coverage-contract v3 staggered slot fill', () => {
     const activeSession = deriveLaneSessionName(runDir, 1)
     const freeSession = deriveLaneSessionName(runDir, 2)
     const dispatchedAt = new Date().toISOString()
+    const stagingDir = join(sessionOwnerDir, '.playwright-cli', nextId)
+    expect(existsSync(stagingDir)).toBe(false)
 
     process.env.QA_APP_URL = 'https://app.example/MicroStrategyLibrary'
     process.env.QA_BROWSER_HEADLESS = 'true'
@@ -257,9 +266,15 @@ describe('coverage-contract v3 staggered slot fill', () => {
       stage: 'execution_v3', unit_kind: 'scenario', unit_id: activeId, generation: 1,
       output_path: join(runDir, 'scenarios', activeId, 'attempts', '1', 'result.json'),
       session: activeSession, account_username: 'lane-1', parallel: true,
+      session_owner_dir: sessionOwnerDir,
     }]))
 
-    const error = await runV3Execution(stateFor(runDir, manifest), { runDir }, manifest)
+    const clearStagedScreenshots = async () => {
+      throw new Error('v3 manifest emission must not clean screenshot staging')
+    }
+    const error = await runV3Execution(stateFor(runDir, manifest), {
+      runDir, sessionOwnerDir, clearStagedScreenshots,
+    }, manifest)
       .then(() => null, (caught) => caught)
     if (error?.type !== 'SpawnSignal') throw error
     const emitted = JSON.parse(readFileSync(error.manifestPath, 'utf8'))
@@ -270,6 +285,9 @@ describe('coverage-contract v3 staggered slot fill', () => {
     expect(emitted.lane_sessions).toEqual([freeSession])
     expect(dispatchOf(request).env.QA_BROWSER_PW_SESSION).toBe(freeSession)
     expect(dispatchOf(request).env.QA_BROWSER_PW_SESSION).not.toBe(deriveSessionName(runDir))
+    expect(existsSync(stagingDir)).toBe(true)
+    expect(dispatchOf(request).env.QA_BROWSER_SCREENSHOT_DIR).toBe(stagingDir)
+    expect(dispatchOf(request).args.task).toContain(`cd -- '${sessionOwnerDir}'`)
     expect(JSON.parse(readFileSync(join(runDir, 'lane_auth.json'), 'utf8')).lanes)
       .toEqual([expect.objectContaining({ lane: 2, session: freeSession, status: 'authed' })])
     const ledger = JSON.parse(readFileSync(join(runDir, 'dispatch', 'stage_pool_requests.json'), 'utf8'))
@@ -597,7 +615,7 @@ describe('coverage-contract v3 staggered slot fill', () => {
       ])
   })
 
-  it('keeps a true no-active one-unit dispatch on the serial base account and session', async () => {
+  it('keeps serial owner/session exact and defers one destructive cleanup to mark-scenario-dispatched', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'vs-'))
     roots.push(runDir)
     mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -611,6 +629,11 @@ describe('coverage-contract v3 staggered slot fill', () => {
     })
     const [unitId] = manifest.execution_units.map((unit) => unit.unit_id)
     const baseSession = deriveSessionName(runDir)
+    const sessionOwnerDir = join(realpathSync(runDir), 'serial owner')
+    const stagingDir = join(sessionOwnerDir, '.playwright-cli', unitId)
+    const stagedScreenshot = join(stagingDir, '001-survives-emission.png')
+    mkdirSync(stagingDir, { recursive: true })
+    writeFileSync(stagedScreenshot, 'staged-before-emission')
 
     process.env.QA_APP_URL = 'https://app.example/MicroStrategyLibrary'
     process.env.QA_BROWSER_HEADLESS = 'true'
@@ -621,7 +644,13 @@ describe('coverage-contract v3 staggered slot fill', () => {
       project: 'V3-SLOT-FILL', headless: true,
     }))
 
-    const error = await runV3Execution(stateFor(runDir, manifest), { runDir }, manifest)
+    const error = await runV3Execution(stateFor(runDir, manifest), {
+      runDir,
+      sessionOwnerDir,
+      clearStagedScreenshots: async () => {
+        throw new Error('v3 manifest emission must not clean screenshot staging')
+      },
+    }, manifest)
       .then(() => null, (caught) => caught)
     if (error?.type !== 'SpawnSignal') throw error
     const emitted = JSON.parse(readFileSync(error.manifestPath, 'utf8'))
@@ -633,10 +662,92 @@ describe('coverage-contract v3 staggered slot fill', () => {
       join(runDir, 'scenarios', unitId, 'attempts', '1', 'result.json'),
     )
     expect(dispatchOf(request).args.task).toContain(`Yours is \`${baseSession}\``)
+    expect(dispatchOf(request).args.task).toContain(`cd -- '${sessionOwnerDir}'`)
+    expect(existsSync(stagedScreenshot)).toBe(true)
+    expect(dispatchOf(request).env.QA_BROWSER_SCREENSHOT_DIR).toBe(stagingDir)
+
+    const markArgs = [
+      RUNSTAGE, 'mark-scenario-dispatched', runDir, unitId,
+      '--subagent', 'qa-scenario-executor', '--manifest-path', error.manifestPath,
+      '--attempt', '1',
+    ]
+    const firstMark = spawnResilient(process.execPath, markArgs, {
+      encoding: 'utf8', timeout: 10000, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
+    })
+    expect(firstMark.stderr).toBe('')
+    expect(firstMark.status).toBe(0)
+    expect(existsSync(stagedScreenshot)).toBe(false)
+
+    const afterBooking = join(stagingDir, '002-after-booking.png')
+    writeFileSync(afterBooking, 'late')
+    const secondMark = spawnResilient(process.execPath, markArgs, {
+      encoding: 'utf8', timeout: 10000, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
+    })
+    expect(secondMark.status).toBe(0)
+    expect(existsSync(afterBooking)).toBe(true)
+    const dispatchEvents = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(dispatchEvents.filter((event) => event.kind === 'scenario_start')).toHaveLength(1)
     expect(existsSync(join(runDir, 'lane_auth.json'))).toBe(false)
     expect(JSON.parse(readFileSync(join(runDir, 'dispatch', 'stage_pool_requests.json'), 'utf8')))
       .toEqual([expect.objectContaining({
         unit_id: unitId, session: baseSession, account_username: 'serial-user', parallel: false,
       })])
+  }, 45_000)
+
+  it('creates fresh serial screenshot staging so mark can clean and book the scenario', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'vf-'))
+    roots.push(runDir)
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    const manifest = buildV3Manifest({
+      execution_contract_schema_version: 1,
+      browser_coverage_contract_version: 3,
+      feature_id: 'V3-SLOT-FILL',
+      plan_sha256: 'fixture-plan-sha',
+      knowledge_feedback: [], manual_gates: [], deferred_coverage: [], id_migrations: [],
+      campaigns: [campaign(1)],
+    })
+    const [unitId] = manifest.execution_units.map((unit) => unit.unit_id)
+    const sessionOwnerDir = join(realpathSync(runDir), 'fresh owner')
+    const stagingDir = join(sessionOwnerDir, '.playwright-cli', unitId)
+    expect(existsSync(stagingDir)).toBe(false)
+
+    Object.assign(process.env, {
+      QA_APP_URL: 'https://app.example/MicroStrategyLibrary',
+      QA_BROWSER_HEADLESS: 'true', QA_BROWSER_LANES: '2',
+      QA_LIBRARY_DEFAULT_USER: 'serial-user', QA_LIBRARY_DEFAULT_PASS: 'serial-pass',
+    })
+    writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({
+      project: 'V3-SLOT-FILL', headless: true,
+    }))
+
+    const signal = await runV3Execution(stateFor(runDir, manifest), {
+      runDir, sessionOwnerDir,
+      clearStagedScreenshots: async () => {
+        throw new Error('v3 manifest emission must not clean screenshot staging')
+      },
+    }, manifest).then(() => null, (caught) => caught)
+    if (signal?.type !== 'SpawnSignal') throw signal
+    const emitted = JSON.parse(readFileSync(signal.manifestPath, 'utf8'))
+    expect(emitted.parallel).toBeUndefined()
+    expect(dispatchOf(emitted.requests[0]).env.QA_BROWSER_SCREENSHOT_DIR).toBe(stagingDir)
+    expect(existsSync(stagingDir)).toBe(true)
+
+    const stagedScreenshot = join(stagingDir, '001-cleaned-at-booking.png')
+    writeFileSync(stagedScreenshot, 'stale')
+    const mark = spawnResilient(process.execPath, [
+      RUNSTAGE, 'mark-scenario-dispatched', runDir, unitId,
+      '--subagent', 'qa-scenario-executor', '--manifest-path', signal.manifestPath,
+      '--attempt', '1',
+    ], {
+      encoding: 'utf8', timeout: 10000, env: { ...process.env, RUN_ID: 'V3-SLOT-FILL' },
+    })
+
+    expect(mark.stderr).toBe('')
+    expect(mark.status).toBe(0)
+    expect(existsSync(stagedScreenshot)).toBe(false)
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'scenario_start', id: unitId, attempt: 1 }),
+    ]))
   })
 })

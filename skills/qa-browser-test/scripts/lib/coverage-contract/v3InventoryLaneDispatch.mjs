@@ -51,6 +51,7 @@ export async function prepareV3InventoryLaneDispatch({
   repoRoot = resolveRepoRoot(),
   runtimeConfig = mergeConfig(process.env, loadDotenv()),
   authenticate,
+  sessionOwnerDir,
 }) {
   const dependencies = await loadLaneDependencies()
   const combinedEnv = { ...runtimeConfig, ...envInfo }
@@ -78,6 +79,7 @@ export async function prepareV3InventoryLaneDispatch({
     repoRoot,
     runnableUnits: selectedUnits,
     reservations,
+    sessionOwnerDir,
   })
   if (authentication.mode !== 'parallel') {
     if (onlyLanes) throw new Error('coverage-contract v3 lane authentication failed; refusing staggered shared-session fallback')

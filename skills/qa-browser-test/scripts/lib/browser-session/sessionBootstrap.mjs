@@ -4,6 +4,7 @@
 // shared browser via PLAYWRIGHT_CLI_SESSION.
 
 import { requireSessionName } from './sessionName.mjs'
+import { SESSION_OWNER_DIR, assertSessionOwnerDir, shellQuote } from './sessionOwnerDir.mjs'
 
 // The credentials every browser-driving unit needs. The list lives here because this is the
 // module every browser-driving prompt path already imports; the `${VAR:?}` guards that
@@ -57,8 +58,9 @@ export const BROWSER_UNIT_REQUIRED_ENV = Object.freeze([
 // deriveLaneSessionName, which are pure path helpers hundreds of fixtures hand long `mkdtemp`
 // names — a guard there turns 340 tests across 45 files red and refuses names that never
 // reach a browser at all. Over-budget is REFUSED, never truncated: see assertSessionNameFits.
-export function buildSessionBootstrapBlock({ headless = true, sessionName, configPath } = {}) {
+export function buildSessionBootstrapBlock({ headless = true, sessionName, configPath, sessionOwnerDir = SESSION_OWNER_DIR } = {}) {
   requireSessionName(sessionName, 'buildSessionBootstrapBlock')
+  assertSessionOwnerDir(sessionOwnerDir, 'buildSessionBootstrapBlock')
   const headedFlag = headless ? '' : ' --headed'
   const config = configPath || 'context/playwright.config.json'
   return `## Browser session
@@ -72,6 +74,7 @@ This run shares playwright-cli browser sessions across its scenario and object-c
 # 1. Ensure your session is alive (the first unit on it launches it; later units reuse it).
 #    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so a base name
 #    falsely matches inside a lane row (\`- qa-RUN-w1:\`). See sessionGuardLaneCollision.test.mjs.
+cd -- ${shellQuote(sessionOwnerDir)}
 if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+${sessionName}:"; then
   playwright-cli -s="${sessionName}" --config="${config}" open${headedFlag}
 fi

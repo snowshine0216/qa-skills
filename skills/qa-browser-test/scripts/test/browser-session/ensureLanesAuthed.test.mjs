@@ -96,8 +96,8 @@ function isPressEnter(args) {
 // runs), every fill/key/goto/open succeeds, and the final href per session comes from
 // `hrefBySession` (defaulting to the dashboard href — i.e. authed).
 function makeStubRunCli({ hrefBySession = {}, onCall } = {}) {
-  return async (args) => {
-    onCall?.(args)
+  return async (args, options) => {
+    onCall?.(args, options)
     if (args[0] === 'list') return { code: 0, stdout: '', stderr: '' }
     if (isLoginDetectEval(args)) return { code: 0, stdout: 'true\n', stderr: '' }
     if (isHrefEval(args)) {
@@ -168,6 +168,17 @@ describe('ensureLanesAuthed (I/O, stubbed runCli)', () => {
 
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ela-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('pins every playwright-cli call to the explicit session owner cwd', async () => {
+    const options = []
+    await authenticateOneSession({
+      target: { lane: 1, session: 'qa-owner', user: 'mstr1', passVar: 'QA_LIBRARY_DEFAULT_PASS' },
+      appUrl: APP_URL, envInfo: baseEnv(), headless: true, configPath: '/run/config.json',
+      sessionOwnerDir: '/checkout', runCli: makeStubRunCli({ onCall: (_args, opts) => options.push(opts) }),
+    })
+    expect(options.length).toBeGreaterThan(0)
+    expect(options.every((entry) => entry?.cwd === '/checkout')).toBe(true)
+  })
 
   it('success path: all lanes authed, with final origins on the app origin', async () => {
     const runCli = makeStubRunCli({})

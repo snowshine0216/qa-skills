@@ -4,6 +4,7 @@ import { buildScenarioPrompt } from './scenarioRunner.mjs'
 import { assignLanes } from '../browser-session/laneScheduler.mjs'
 import { unitSessionName } from '../browser-session/sessionName.mjs'
 import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
+import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
 
 // Task 6 (checklist 3, A5/A8): the ONE shared prompt/scratch/lane assembly path — extracted
 // from runExecution's inline `buildEntry` + lane-assignment block so the execution stage AND
@@ -34,6 +35,7 @@ export async function buildExecutionRequests({ run }, opts) {
   const {
     runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
     laneSessions = [], laneSessionFor, coverageManifest,
+    sessionOwnerDir = SESSION_OWNER_DIR,
   } = opts
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) {
@@ -54,8 +56,9 @@ export async function buildExecutionRequests({ run }, opts) {
     const promptSession = unitSessionName(runDir, laneSession)
     const prompt = buildScenarioPrompt(scenario, envInfo, '', envInfo.headless, runDir, {
       ...promptOpts, generation, scratchDir, briefingText, sessionName: promptSession,
+      sessionOwnerDir,
     })
-    return { scenario, prompt, promptOpts, generation, laneSession, promptSession, scratchDir }
+    return { scenario, prompt, promptOpts, generation, laneSession, promptSession, scratchDir, sessionOwnerDir }
   }
 
   // `laneSessionFor` overrides the round-robin with a per-unit lane the caller has already
@@ -69,6 +72,6 @@ export async function buildExecutionRequests({ run }, opts) {
       : parallel ? laneSessions[assignments[i].lane - 1] : undefined
     return buildEntry(scenario, generationFor(scenario.id), laneSession)
   })
-  await Promise.all(entries.map((e) => mkdir(e.scratchDir, { recursive: true })))
+  await Promise.all(entries.map((entry) => mkdir(entry.scratchDir, { recursive: true })))
   return { entries }
 }

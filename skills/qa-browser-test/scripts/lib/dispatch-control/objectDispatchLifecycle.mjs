@@ -3,7 +3,8 @@ import { dirname } from 'node:path'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { assessCommitResult } from '../unit-commit/commitResultValidation.mjs'
 import { appendEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
-import { updateEntryStatus, updateObjectStatus } from '../object-provisioning/objectsManifest.mjs'
+import { readObjectsManifest, updateEntryStatus, updateObjectStatus } from '../object-provisioning/objectsManifest.mjs'
+import { matrixExhaustedResult } from '../object-provisioning/matrixExhaustion.mjs'
 import { closeAndVerifyGone } from '../browser-session/laneRecovery.mjs'
 import { readStageDispatches } from './stageDispatchLedger.mjs'
 import { activeStageDispatchRecords, advanceRecordedStageLifecycle } from './recordedStageLifecycle.mjs'
@@ -43,6 +44,7 @@ async function finishStandalone({ runDir, record, status, completedAt, statusRea
   await appendEvent(runDir, {
     kind: 'object_end', stage: 'object_creation', id: record.unit_id,
     object_name: record.unit_id, attempt: record.generation, status,
+    unit_kind: 'standalone_file',
     ...(statusReason ? { status_reason: statusReason } : {}), timestamp: completedAt,
   })
 }
@@ -62,9 +64,11 @@ async function defaultCommit(input) {
 export async function advanceObjectDispatchLifecycle({
   runDir, observedAt = new Date().toISOString(), records, events,
   close = closeAndVerifyGone, commit = defaultCommit, updateStandalone = defaultStandaloneUpdate,
+  sessionOwnerDir, clearScreenshots,
 } = {}) {
   const sourceRecords = records ?? await readStageDispatches(runDir, 'object_creation')
   const sourceEvents = events ?? await readEvents(runDir)
+  const objectsManifest = await readObjectsManifest(runDir)
   const activeRecords = activeStageDispatchRecords(sourceRecords, sourceEvents)
   for (const record of activeRecords.filter((entry) => entry.unit_kind !== 'standalone')) {
     assertManagedRequestOutputPath(runDir, 'object', record)
@@ -76,20 +80,22 @@ export async function advanceObjectDispatchLifecycle({
     ? finishStandalone({ runDir, record, status: 'created', completedAt: observation.completedAt, updateStandalone })
     : commit({
       runDir, kind: 'object', unitId: record.unit_id, attempt: record.generation,
-      generation: record.generation, parallel: true, outputPath: record.output_path,
+      generation: record.generation, parallel: true, outputPath: record.output_path, sessionOwnerDir,
     })
   const onExhausted = async (record, _synthetic, completedAt) => {
     if (record.unit_kind === 'standalone') {
       return finishStandalone({ runDir, record, status: 'blocked', completedAt, statusReason: stalledReason(), updateStandalone })
     }
-    await writeSynthetic(record.output_path, objectExhaustedResult(record), completedAt)
+    const exhausted = matrixExhaustedResult(objectsManifest, record, completedAt)
+      ?? objectExhaustedResult(record)
+    await writeSynthetic(record.output_path, exhausted, completedAt)
     return commit({
       runDir, kind: 'object', unitId: record.unit_id, attempt: record.generation,
-      generation: record.generation, parallel: true, outputPath: record.output_path,
+      generation: record.generation, parallel: true, outputPath: record.output_path, sessionOwnerDir,
     })
   }
   return advanceRecordedStageLifecycle({
-    runDir, records: sourceRecords, events: sourceEvents, observedAt,
-    observationOptions, close, onValid, onExhausted,
+    runDir, records: sourceRecords, events: sourceEvents, observedAt, sessionOwnerDir,
+    observationOptions, close, onValid, onExhausted, clearScreenshots,
   })
 }

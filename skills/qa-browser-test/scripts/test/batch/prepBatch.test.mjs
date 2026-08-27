@@ -87,6 +87,16 @@ function setup(runDir, runId = 'PB-1') {
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
 }
 
+function writePreparedMarkManifest(runDir, requests) {
+  const manifestPath = join(runDir, 'spawn_manifest_exec_batch.json')
+  writeFileSync(manifestPath, JSON.stringify({ requests: requests.map((entry) => ({
+    generation: entry.generation,
+    dispatch: { agentName: 'qa-scenario-executor', args: { output_file: entry.output_path },
+      env: { QA_BROWSER_UNIT_ID: entry.unit_id } },
+  })) }))
+  return manifestPath
+}
+
 // Legacy-resume shape (no test_progress.md — task.scenarios carries everything directly),
 // mirroring runStageExecutionParallel.test.mjs's `setupMixedDependsOn`. Simpler to seed a
 // terminal/committed unit into directly.
@@ -303,6 +313,7 @@ describe('prepBatch — prepared_batch.json shape', () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '1'
     const { record, path } = await prepBatch({ runDir })
+    const manifestPath = writePreparedMarkManifest(runDir, record.requests)
     await markUnitDispatched({
       runDir,
       kind: 'scenario',
@@ -310,6 +321,7 @@ describe('prepBatch — prepared_batch.json shape', () => {
       subagent: 'qa-scenario-executor',
       attempt: record.requests[0].generation,
       outputPath: record.requests[0].output_path,
+      manifestPath,
     })
     const legacy = { ...record, layout_version: 1 }
     legacy.batch_hash = computeBatchHash(legacy)
@@ -623,6 +635,7 @@ describe('prepBatch — event-derived slot fill', () => {
   // does), then writes a genuine passing result at each request's own output_path — the
   // exact "finished but not yet committed" state the reviewer reproduced.
   async function dispatchAndFinish(record) {
+    writePreparedMarkManifest(runDir, record.requests)
     for (const r of record.requests) {
       await markUnitDispatched({
         runDir, kind: 'scenario', unitId: r.unit_id, subagent: 'qa-scenario-executor',
@@ -645,6 +658,7 @@ describe('prepBatch — event-derived slot fill', () => {
 
     const { record, path } = await prepBatch({ runDir })
     expect(record.requests).toHaveLength(2)
+    writePreparedMarkManifest(runDir, record.requests)
     await markUnitDispatched({
       runDir, kind: 'scenario', unitId: record.requests[0].unit_id, subagent: 'qa-scenario-executor',
       manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: record.requests[0].generation,
@@ -664,6 +678,7 @@ describe('prepBatch — event-derived slot fill', () => {
     process.env.QA_LANE_2_PASS = 'lane-2-password-sentinel'
 
     const { record } = await prepBatch({ runDir })
+    writePreparedMarkManifest(runDir, record.requests)
     await markUnitDispatched({
       runDir, kind: 'scenario', unitId: record.requests[0].unit_id, subagent: 'qa-scenario-executor',
       manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: record.requests[0].generation,
@@ -734,6 +749,22 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('forwards --session-owner-dir and pins the exact owner in prepared state', () => {
+    setup(runDir)
+    const sessionOwnerDir = join(runDir, 'pinned-owner')
+    mkdirSync(sessionOwnerDir)
+    const env = { ...process.env, RUN_ID: 'PB-OWNER', QA_BROWSER_LANES: '1' }
+
+    const r = spawnResilient(process.execPath, [
+      RUNSTAGE, 'prep-batch', runDir, '--session-owner-dir', sessionOwnerDir,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+
+    expect(r.status).toBe(0)
+    const record = JSON.parse(readFileSync(join(runDir, 'batches', 'prepared_batch.json'), 'utf8'))
+    expect(record.session_owner_dir).toBe(sessionOwnerDir)
+    expect(record.requests[0].prompt).toContain(`cd -- '${sessionOwnerDir}'`)
+  })
 
   it('exits 0 and writes prepared_batch.json, printing a summary WITHOUT the full prompt body', () => {
     setup(runDir)

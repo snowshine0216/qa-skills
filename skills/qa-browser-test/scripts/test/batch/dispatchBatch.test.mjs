@@ -89,6 +89,16 @@ function setup(runDir, runId = 'DB-1') {
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
 }
 
+function writePreparedMarkManifest(runDir, requests) {
+  const manifestPath = join(runDir, 'spawn_manifest_exec_batch.json')
+  writeFileSync(manifestPath, JSON.stringify({ requests: requests.map((entry) => ({
+    generation: entry.generation,
+    dispatch: { agentName: 'qa-scenario-executor', args: { output_file: entry.output_path },
+      env: { QA_BROWSER_UNIT_ID: entry.unit_id } },
+  })) }))
+  return manifestPath
+}
+
 // Legacy-resume shape (no test_progress.md) — simpler to seed a terminal/committed unit
 // into directly, mirrors prepBatch.test.mjs's setupNoProgress.
 function setupNoProgress(runDir, runId = 'DB-NOPROG') {
@@ -336,6 +346,61 @@ describe('dispatchBatch — happy path', () => {
     expect(manifest.requests[0].dispatch.args.output_file).toBe(record.requests[0].output_path)
     expect(manifest.requests[0].dispatch.env.QA_BROWSER_PW_SESSION).not.toMatch(/-w\d+$/)
   })
+
+  it('keeps the prepared owner exact and fences cleanup between auth and manifest handoff', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-pw'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-pw'
+    const sessionOwnerDir = join(runDir, 'exact owner')
+    const cleanup = vi.fn(async () => { throw new Error('prep must stay non-destructive') })
+    const { record } = await prepBatch({ runDir, sessionOwnerDir, clearStagedScreenshots: cleanup })
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(record.requests.every((request) => request.prompt.includes(`cd -- '${sessionOwnerDir}'`))).toBe(true)
+
+    const order = []
+    const ensureAuth = vi.fn(async (input) => {
+      order.push('auth')
+      expect(input.sessionOwnerDir).toBe(sessionOwnerDir)
+      return authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']])
+    })
+    const clearStagedScreenshots = vi.fn(async ({ writeDir }) => {
+      order.push(`clear:${writeDir}`)
+      expect(existsSync(join(runDir, 'spawn_manifest_exec_batch.json'))).toBe(false)
+      return { removed: 0, basenames: [] }
+    })
+    const markDispatched = vi.fn(async () => { order.push('dispatch') })
+    const result = await dispatchBatch({
+      runDir, sessionOwnerDir, ensureAuth, clearStagedScreenshots, markDispatched,
+    })
+    const manifest = JSON.parse(readFileSync(result.manifest_path, 'utf8'))
+    expect(order).toEqual([
+      'auth',
+      `clear:${join(sessionOwnerDir, '.playwright-cli', 'scenario-01')}`,
+      `clear:${join(sessionOwnerDir, '.playwright-cli', 'scenario-02')}`,
+      'dispatch', 'dispatch',
+    ])
+    for (const request of manifest.requests) {
+      const id = request.scenario_id
+      expect(request.dispatch.env.QA_BROWSER_SCREENSHOT_DIR)
+        .toBe(join(sessionOwnerDir, '.playwright-cli', id))
+      expect(request.dispatch.args.task).toContain(join(sessionOwnerDir, '.playwright-cli', id))
+    }
+  })
+
+  it('does not write or book the prepared batch when late cleanup fails', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    const sessionOwnerDir = join(runDir, 'owner')
+    await prepBatch({ runDir, sessionOwnerDir })
+    const markDispatched = vi.fn()
+    await expect(dispatchBatch({
+      runDir, sessionOwnerDir, markDispatched,
+      clearStagedScreenshots: async () => { throw new Error('visible cleanup error') },
+    })).rejects.toThrow('visible cleanup error')
+    expect(markDispatched).not.toHaveBeenCalled()
+    expect(existsSync(join(runDir, 'spawn_manifest_exec_scenario-01.json'))).toBe(false)
+  })
 })
 
 describe('dispatchBatch — v2 C2 prompt revalidation parity', () => {
@@ -546,6 +611,7 @@ describe('dispatchBatch — CRITICAL 1: stored lane is used verbatim, never reco
     expect(byUnit['scenario-03'].lane).toBe(w3)
 
     // Simulate a partial crash: scenario-01 (lane w1) already booked in an earlier round.
+    writePreparedMarkManifest(runDir, record.requests)
     await markUnitDispatched({
       runDir, kind: 'scenario', unitId: 'scenario-01', subagent: 'qa-scenario-executor',
       manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: byUnit['scenario-01'].generation,
@@ -702,6 +768,7 @@ describe('dispatchBatch — lane-auth scope: only the lanes THIS round is pendin
 
     // scenario-01 (lane 1) already dispatched in an earlier round; scenario-02/03 (lanes 2/3)
     // remain pending.
+    writePreparedMarkManifest(runDir, record.requests)
     await markUnitDispatched({
       runDir, kind: 'scenario', unitId: 'scenario-01', subagent: 'qa-scenario-executor',
       manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: byUnit['scenario-01'].generation,
@@ -938,6 +1005,26 @@ describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('forwards a conflicting --session-owner-dir and fails closed against the prepared owner', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
+    setup(runDir)
+    const pinnedOwner = join(runDir, 'pinned-owner')
+    const conflictingOwner = join(runDir, 'other-owner')
+    mkdirSync(pinnedOwner)
+    mkdirSync(conflictingOwner)
+    const env = { ...process.env, RUN_ID: 'DB-OWNER', QA_BROWSER_LANES: '1' }
+    expect(spawnResilient(process.execPath, [
+      RUNSTAGE, 'prep-batch', runDir, '--session-owner-dir', pinnedOwner,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }).status).toBe(0)
+
+    const r = spawnResilient(process.execPath, [
+      RUNSTAGE, 'dispatch-batch', runDir, '--session-owner-dir', conflictingOwner,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+
+    expect(r.status).toBe(2)
+    expect(r.stderr).toMatch(/SESSION_OWNER_CONFLICT/)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
 
   it('exits 0, books events, and prints dispatched/already_dispatched WITHOUT any prompt body', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     setup(runDir)

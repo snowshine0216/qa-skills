@@ -6,6 +6,7 @@
 import { join } from 'node:path'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
+import { stampDispatchAttempt } from '../dispatch-control/dispatchRequestIdentity.mjs'
 
 export function buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts = {}) {
   const { strategyTestRunDir } = opts
@@ -50,7 +51,8 @@ export function buildStandaloneFileCreatorRequest(fileEntry, runDir, index, opts
   const prompt = buildStandaloneFileCreatorPrompt(fileEntry, runDir, opts)
   const filePath = join(runDir, fileEntry.target_path)
   const usagePath = `${filePath}.usage.json`
-  return {
+  const generation = opts.generation ?? 1
+  const request = {
     ...buildDispatchRequest({
     agentName: 'qa-standalone-file-creator',
     args: {
@@ -64,6 +66,9 @@ export function buildStandaloneFileCreatorRequest(fileEntry, runDir, index, opts
       QA_BROWSER_UNIT_ID: fileEntry.name,
     },
     }),
-    generation: opts.generation ?? 1,
+    generation,
   }
+  return stampDispatchAttempt(request, {
+    kind: 'standalone', unitId: fileEntry.name, generation, runDir,
+  })
 }

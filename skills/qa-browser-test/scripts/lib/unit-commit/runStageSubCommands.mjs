@@ -10,10 +10,8 @@ import {
   OBJECT_RESULT_STATUS_CONFLICT,
   OBJECT_COMPONENT_EVIDENCE_INVALID,
 } from '../object-provisioning/objectsErrors.mjs'
-import { readEvents, resolveActiveUnitStart } from './eventsLogger.mjs'
 import { parseAttemptArg, resolveCommitRetry } from './retryIdentity.mjs'
 export { parseAttemptArg } from './retryIdentity.mjs'
-
 // All structural result rejections happen before writes and map to actionable exit 3.
 // Keep their codes together so new validation cannot silently become an unhandled crash.
 const COMMIT_REJECTION_EXIT_3_CODES = new Set([
@@ -81,7 +79,7 @@ export async function handleReconcile(opts) {
   }
   const { reconcileFromDiskWithAdmission } = await import('./reconcileOnEntry.mjs')
   try {
-    await reconcileFromDiskWithAdmission(opts.runDir)
+    await reconcileFromDiskWithAdmission(opts.runDir, { sessionOwnerDir: opts.sessionOwnerDir })
   } catch (err) {
     if (/^LEGACY_LAYOUT/.test(err.message)) {
       console.error(err.message)
@@ -145,24 +143,13 @@ export async function handleCommitUnit(opts) {
   // Both absent preserves serial generation 1; both present must agree.
   const retry = resolveCommitRetryOrExit(opts, opts.stage)
   const kind = opts.stage === 'write-object-meta' ? 'object' : 'scenario'
-  const activeStart = resolveActiveUnitStart(await readEvents(opts.runDir), {
-    kind, unitId: idArg, attempt: retry,
-  })
-  const { commitUnit } = await import('./atomicUnitCommit.mjs')
+  const { commitRunStageUnit } = await import('./runStageCommitBoundary.mjs')
   try {
-    await commitUnit({
-      runDir: opts.runDir,
-      kind,
-      unitId: idArg,
+    await commitRunStageUnit({ ...opts, kind, unitId: idArg,
       agentName: opts.agentName,
       agentRuntime: opts.agentRuntime,
       fallbackUsed: opts.fallbackUsed ?? false,
       attempt: retry,
-      // Plan-D parallel wiring: the orchestrator passes --generation/--parallel once lanes
-      // activate (parallel iff lanes>1). Default 1/false → serial promote (unchanged).
-      generation: retry,
-      parallel: opts.parallel ?? false,
-      outputPath: activeStart?.output_path,
     })
   } catch (err) {
     if (COMMIT_REJECTION_EXIT_3_CODES.has(err.code)) { console.error(err.message); process.exit(3) }

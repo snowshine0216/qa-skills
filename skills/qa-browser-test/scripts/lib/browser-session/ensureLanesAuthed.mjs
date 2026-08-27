@@ -18,6 +18,7 @@ import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { applyInventoryLaneDefaults, effectiveInventoryLaneCount } from './inventoryLaneDefaults.mjs'
 import { prepareSessionTransition } from './sessionTransition.mjs'
 import { runPlaywrightCli } from './playwrightCliRunner.mjs'
+import { SESSION_OWNER_DIR } from './sessionOwnerDir.mjs'
 
 // Ported selector/URL knowledge (no I/O here — pure string constants) from
 // lanePreflight.mjs's now-retired laneLoginStanza (buildLaneAuthBlock).
@@ -75,29 +76,30 @@ function assertSparseCredentialsAvailable(accounts, onlyLanes) {
 // stores raw runCli stdout/stderr in the returned entry — only the classified href.
 export async function authenticateOneSession({
   target, appUrl, envInfo, headless, configPath, runCli = runPlaywrightCli,
-  requireCredentialLogin = false,
+  requireCredentialLogin = false, sessionOwnerDir = SESSION_OWNER_DIR,
 }) {
   const { lane, session, user } = target
   const password = envInfo[target.passVar]
   if (isBlank(user) || isBlank(password)) {
     return authFailure(target, `missing credentials for lane ${lane} (user or ${target.passVar} is blank)`)
   }
+  const runOwnedCli = (args) => runCli(args, { cwd: sessionOwnerDir })
   const transition = await prepareSessionTransition({
-    session, configPath, headed: !headless, requireCredentialLogin, runCli,
+    session, configPath, headed: !headless, requireCredentialLogin, runCli: runOwnedCli,
   })
   if (!transition.ok) return authFailure(target, transition.reason)
-  const arrived = await runCli(['-s=' + session, 'goto', appUrl])
+  const arrived = await runOwnedCli(['-s=' + session, 'goto', appUrl])
   if (arrived.code !== 0) return authFailure(target, 'session navigation failed')
-  const detect = await runCli(['-s=' + session, '--raw', 'eval', LOGIN_DETECT_EXPR])
+  const detect = await runOwnedCli(['-s=' + session, '--raw', 'eval', LOGIN_DETECT_EXPR])
   const loginDetected = detect.code === 0 && String(detect.stdout || '').trim() === 'true'
   if (requireCredentialLogin && !loginDetected) return authFailure(target, 'credential login page was not observed')
   if (loginDetected) {
-    const filled = await fillCredentials(session, user, password, runCli)
+    const filled = await fillCredentials(session, user, password, runOwnedCli)
     if (!filled) return authFailure(target, 'credential fill or submit failed')
-    const revisited = await runCli(['-s=' + session, 'goto', appUrl])
+    const revisited = await runOwnedCli(['-s=' + session, 'goto', appUrl])
     if (revisited.code !== 0) return authFailure(target, 'post-login navigation failed')
   }
-  const hrefResult = await runCli(['-s=' + session, '--raw', 'eval', HREF_EXPR])
+  const hrefResult = await runOwnedCli(['-s=' + session, '--raw', 'eval', HREF_EXPR])
   if (hrefResult.code !== 0) return authFailure(target, 'final location check failed')
   const finalHref = unwrapEvalString(hrefResult.stdout)
   const classified = classifyLaneOrigin(finalHref, appUrl)
@@ -126,7 +128,7 @@ export async function authenticateOneSession({
  */
 export async function ensureLanesAuthed({
   runDir, envInfo, lanes, runCli = runPlaywrightCli, onlyLanes,
-  repoRoot = resolveRepoRoot(), runnableUnits, reservations,
+  repoRoot = resolveRepoRoot(), runnableUnits, reservations, sessionOwnerDir = SESSION_OWNER_DIR,
 } = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     throw new Error('ensureLanesAuthed: runDir must be a non-empty string')
@@ -163,7 +165,7 @@ export async function ensureLanesAuthed({
     // SERIALIZED — never Promise.all/concurrent (protects the lockout budget).
     laneResults.push(await authenticateOneSession({
       target, appUrl, envInfo: effectiveEnv, headless, configPath, runCli,
-      requireCredentialLogin: true,
+      requireCredentialLogin: true, sessionOwnerDir,
     }))
   }
 

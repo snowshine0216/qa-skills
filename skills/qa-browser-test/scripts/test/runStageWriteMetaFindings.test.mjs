@@ -53,6 +53,30 @@ describe('runStage write-meta — atomic per-unit commit (scenario)', () => {
     expect(existsSync(join(runDir, 'scenario_meta_scenario-01.json'))).toBe(false)
   })
 
+  it('defaults write-meta to the dispatch-ledger owner and copies its staged screenshot', () => {
+    seed(runDir)
+    const sessionOwnerDir = join(runDir, 'pinned-owner')
+    const stagingDir = join(sessionOwnerDir, '.playwright-cli', 'scenario-01')
+    mkdirSync(stagingDir, { recursive: true })
+    writeFileSync(join(stagingDir, '021-cli-proof.png'), 'proof')
+    mkdirSync(join(runDir, 'dispatch'), { recursive: true })
+    writeFileSync(join(runDir, 'dispatch', 'stage_pool_requests.json'), JSON.stringify([{
+      stage: 'execution', unit_kind: 'scenario', unit_id: 'scenario-01', generation: 1,
+      output_path: join(runDir, 'scenarios/scenario-01/result.json'), session: 'qa-R',
+      parallel: false, session_owner_dir: sessionOwnerDir,
+    }]))
+    const cli = makeFakeSyncFindings(runDir)
+
+    const result = run([
+      runDir, 'scenario-01', '--agent-name', 'qa-scenario-executor', '--generation', '1',
+    ], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+
+    expect(result.status).toBe(0)
+    expect(readFileSync(join(
+      runDir, 'scenarios/scenario-01/screenshots/021-cli-proof.png',
+    ), 'utf8')).toBe('proof')
+  })
+
   it('meta.json contains required fields: scenario_id, agent_name, fallback_used, result_path, usage_path', () => {
     seed(runDir)
     const cli = makeFakeSyncFindings(runDir)

@@ -25,16 +25,22 @@ function simulateObjectSubagent(runDir, name, { status = 'created', errors = [],
   writeFileSync(join(dir, 'result.json'), JSON.stringify({
     object_name: name, status, errors, started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:01:00Z',
   }))
-  writeFileSync(join(runDir, `spawn_manifest_objects_${name}.json`), JSON.stringify({
+  if (makeStrayPng) writeFileSync(join(runDir, `screenshot-stray-${name}.png`), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+}
+
+function writeObjectManifest(runDir, name) {
+  const path = join(runDir, `spawn_manifest_objects_${name}.json`)
+  writeFileSync(path, JSON.stringify({
     requests: [{
+      generation: 1,
       openclaw: {
         agentName: 'qa-object-creator',
-        args: { label: `create-object-1-${name}`, task: 'x'.repeat(40), output_file: join(dir, 'result.json') },
+        args: { label: `create-object-1-${name}`, task: 'x'.repeat(40), output_file: join(runDir, 'objects', name, 'result.json') },
         env: { QA_BROWSER_UNIT_ID: name },
       },
     }],
   }))
-  if (makeStrayPng) writeFileSync(join(runDir, `screenshot-stray-${name}.png`), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+  return path
 }
 
 function makeFakeStrategyTestCli(dir) {
@@ -84,7 +90,8 @@ describe('runStage end-to-end (per-unit rework)', () => {
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
   function dispatchAndCommitObject(name, result = {}) {
-    runCli(['mark-object-dispatched', runDir, name, '--subagent', 'qa-object-creator', '--manifest-path', '/m', '--attempt', '1'], { QA_STRATEGY_TEST_REPO_ROOT: repoRoot })
+    const manifestPath = writeObjectManifest(runDir, name)
+    runCli(['mark-object-dispatched', runDir, name, '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--attempt', '1'], { QA_STRATEGY_TEST_REPO_ROOT: repoRoot })
     simulateObjectSubagent(runDir, name, result)
     runCli(['write-object-meta', runDir, name, '--agent-name', 'qa-object-creator', '--agent-runtime', 'claude'], { QA_STRATEGY_TEST_REPO_ROOT: repoRoot })
   }

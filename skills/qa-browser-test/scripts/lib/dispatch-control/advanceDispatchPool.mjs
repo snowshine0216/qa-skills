@@ -32,12 +32,26 @@ function lifecycle(events) {
   return { ended, starts }
 }
 
-function classifyStarted(request, event, observation) {
-  if (observation?.kind === 'valid') return { bucket: 'commits', value: request }
+function classifyStarted(request, event, observation, termination) {
+  if (termination?.status && termination.status !== 'confirmed') {
+    return { bucket: 'termination_required', value: termination }
+  }
+  if (!termination && observation?.kind === 'valid') return { bucket: 'commits', value: request }
   const action = resolveStall({
-    observation, attempt: event.attempt, maxAttempts: 3,
+    observation: termination ? { kind: 'stalled' } : observation,
+    attempt: event.attempt, maxAttempts: 3,
     unit: request.unit ?? { id: request.unit_id },
   })
+  if ((action.kind === 'retry' || action.kind === 'exhausted') && !termination) {
+    return {
+      bucket: 'termination_required',
+      value: termination ?? {
+        status: 'termination_required', identity: request.dispatch_identity ?? {
+          kind: 'scenario', unit_id: request.unit_id, generation: event.attempt,
+        },
+      },
+    }
+  }
   if (action.kind === 'retry') {
     return { bucket: 'retries', value: { ...request, generation: action.nextGeneration } }
   }
@@ -47,28 +61,36 @@ function classifyStarted(request, event, observation) {
   return { bucket: 'active', value: request }
 }
 
-export function advanceDispatchPool({ requests, events, observations, laneLimit }) {
+export function advanceDispatchPool({ requests, events, observations, laneLimit, terminations = {} }) {
   const sourceRequests = Array.isArray(requests) ? requests : []
   const sourceEvents = Array.isArray(events) ? events : []
   const { ended, starts } = lifecycle(sourceEvents)
-  const initial = { commits: [], retries: [], exhausted: [], active: [] }
+  const initial = { commits: [], retries: [], exhausted: [], active: [], termination_required: [] }
   const state = sourceRequests.reduce((current, request) => {
     if (ended.has(request.unit_id)) return current
     const start = starts.get(request.unit_id)
     if (!start) return current
-    const classified = classifyStarted(request, start, observationFor(observations, request.unit_id))
+    const classified = classifyStarted(
+      request, start, observationFor(observations, request.unit_id), terminations[request.unit_id],
+    )
     return { ...current, [classified.bucket]: [...current[classified.bucket], classified.value] }
   }, initial)
 
   const retryIds = new Set(state.retries.map((request) => request.unit_id))
+  const requiredIds = new Set(state.termination_required.map((entry) => entry.identity.unit_id))
+  const active = [
+    ...state.active,
+    ...sourceRequests.filter((request) => requiredIds.has(request.unit_id)),
+  ]
   const pending = sourceRequests.filter((request) => (
     !ended.has(request.unit_id) && !starts.has(request.unit_id) && !retryIds.has(request.unit_id)
   ))
-  const available = Math.max(0, Math.floor(laneLimit) - state.active.length)
+  const available = Math.max(0, Math.floor(laneLimit) - active.length)
   const launchCandidates = [...state.retries, ...pending]
   return {
     ...state,
+    active,
     retries: state.retries.map((request) => ({ unit_id: request.unit_id, generation: request.generation })),
-    launches: launchCandidates.slice(0, available),
+    launches: state.termination_required.length > 0 ? [] : launchCandidates.slice(0, available),
   }
 }

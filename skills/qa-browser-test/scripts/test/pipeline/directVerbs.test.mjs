@@ -64,7 +64,7 @@ describe('table lookups do not see Object.prototype', () => {
 })
 
 describe('DIRECT_VERB_STAGES', () => {
-  it('is exactly the sixteen verbs both tables serve', () => {
+  it('is exactly the nineteen verbs both tables serve', () => {
     expect(DIRECT_VERB_STAGES).toEqual([
       'advance-dispatch-pool',
       'commit-batch',
@@ -75,7 +75,10 @@ describe('DIRECT_VERB_STAGES', () => {
       'prep-batch',
       'reconcile',
       'record-manual-gate',
+      'record-runtime-binding',
+      'record-runtime-termination',
       'reingest-unit',
+      'request-runtime-termination',
       'reset-dependency-classification',
       'update-meta',
       'waive-gate',

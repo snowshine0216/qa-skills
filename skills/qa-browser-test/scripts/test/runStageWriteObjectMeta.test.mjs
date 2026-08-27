@@ -67,6 +67,28 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(existsSync(join(runDir, 'object_meta_QA-Foo.json'))).toBe(false)
   })
 
+  it('forwards --session-owner-dir and rejects a conflict with the object dispatch ledger', async () => {
+    await seed(runDir)
+    const pinnedOwner = join(runDir, 'pinned-owner')
+    const conflictingOwner = join(runDir, 'other-owner')
+    mkdirSync(join(runDir, 'dispatch'), { recursive: true })
+    writeFileSync(join(runDir, 'dispatch', 'stage_pool_requests.json'), JSON.stringify([{
+      stage: 'object_creation', unit_kind: 'object', unit_id: 'QA-Foo', generation: 1,
+      output_path: join(runDir, 'objects/QA-Foo/result.json'), session: 'qa-R-o1',
+      parallel: false, session_owner_dir: pinnedOwner,
+    }]))
+    const cli = makeFakeSyncFindings(runDir)
+
+    const result = run([
+      runDir, 'QA-Foo', '--agent-name', 'qa-object-creator', '--attempt', '1',
+      '--session-owner-dir', conflictingOwner,
+    ], { QA_STRATEGY_TEST_REPO_ROOT: dirname(dirname(cli)) })
+
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toMatch(/SESSION_OWNER_CONFLICT/)
+    expect(existsSync(join(runDir, 'objects/QA-Foo/meta.json'))).toBe(false)
+  })
+
   it('mirrors errors[] from result.json into objects_to_create.json[]', async () => {
     await seed(runDir)
     writeFileSync(join(runDir, 'objects/QA-Foo/result.json'), JSON.stringify({

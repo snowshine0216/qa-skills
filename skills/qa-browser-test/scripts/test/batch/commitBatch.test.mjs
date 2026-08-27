@@ -26,6 +26,7 @@ import { prepBatch } from '../../lib/batch/prepBatch.mjs'
 import { dispatchBatch } from '../../lib/batch/dispatchBatch.mjs'
 import { commitBatch } from '../../lib/batch/commitBatch.mjs'
 import { computeBatchHash } from '../../lib/batch/preparedBatch.mjs'
+import { stampDispatchAttempt } from '../../lib/dispatch-control/dispatchRequestIdentity.mjs'
 import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { attemptResultPath, attemptScratchDir, scenarioContainerDir, unitMetaPath } from '../../lib/unit-commit/unitContainer.mjs'
 
@@ -125,6 +126,15 @@ function writePreparedBatch(runDir, record) {
   writeFileSync(join(runDir, 'batches', 'prepared_batch.json'), JSON.stringify(record))
 }
 
+function restampPreparedRequest(runDir, request) {
+  return stampDispatchAttempt(request, {
+    runDir,
+    kind: 'scenario',
+    unitId: request.unit_id,
+    generation: request.generation,
+  })
+}
+
 function writeResult(path, unitId, status, extra = {}) {
   writeFileSync(path, JSON.stringify({ scenario_id: unitId, status, steps_total: 1, steps_pass: status === 'pass' ? 1 : 0, ...extra }))
 }
@@ -185,12 +195,12 @@ async function seedFiveOutcomeBatch(runDir, runId = 'CB-MIX') {
     scenario_id: 'scenario-05', status: 'pass', steps_total: 1, steps_pass: 1,
   }))
   const eIndex = record.requests.findIndex((r) => r.unit_id === 'scenario-05')
-  record.requests[eIndex] = {
+  record.requests[eIndex] = restampPreparedRequest(runDir, {
     ...record.requests[eIndex],
     generation: 2,
     output_path: attemptResultPath(runDir, 'scenario', 'scenario-05', 2),
     scratch_dir: attemptScratchDir(runDir, 'scenario', 'scenario-05', 2),
-  }
+  })
   record.batch_hash = computeBatchHash(record)
   writePreparedBatch(runDir, record)
 
@@ -265,17 +275,19 @@ describe('commitBatch — serial (laneCount 1) end-to-end', () => {
   it('passes the prepared request output path to the injected commit boundary', async () => {
     setupN(runDir, 1, 'CB-SOURCE')
     process.env.QA_BROWSER_LANES = '1'
-    await prepBatch({ runDir })
+    const sessionOwnerDir = join(runDir, 'exact-batch-owner')
+    await prepBatch({ runDir, sessionOwnerDir })
     await dispatchBatch({ runDir })
     const [request] = readPreparedBatch(runDir).requests
     writeResult(request.output_path, request.unit_id, 'pass')
     const commit = vi.fn(async () => {})
 
-    const result = await commitBatch({ runDir, commit })
+    const result = await commitBatch({ runDir, commit, sessionOwnerDir })
 
     expect(result.outcomes).toEqual([{ unit_id: request.unit_id, outcome: 'committed' }])
     expect(commit).toHaveBeenCalledWith(expect.objectContaining({
       unitId: request.unit_id, generation: request.generation, outputPath: request.output_path,
+      sessionOwnerDir,
     }))
   })
 
@@ -288,10 +300,10 @@ describe('commitBatch — serial (laneCount 1) end-to-end', () => {
     const record = readPreparedBatch(runDir)
     const unitId = record.requests[0].unit_id
     const outputPath = attemptResultPath(runDir, 'scenario', unitId, 2)
-    record.requests[0] = {
+    record.requests[0] = restampPreparedRequest(runDir, {
       ...record.requests[0], generation: 2, output_path: outputPath,
       scratch_dir: attemptScratchDir(runDir, 'scenario', unitId, 2),
-    }
+    })
     record.batch_hash = computeBatchHash(record)
     writePreparedBatch(runDir, record)
     mkdirSync(dirname(outputPath), { recursive: true })
@@ -438,6 +450,31 @@ describe('runStage.mjs commit-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('forwards a conflicting --session-owner-dir and fails closed against the prepared owner', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
+    setupN(runDir, 1, 'CB-OWNER')
+    const pinnedOwner = join(runDir, 'pinned-owner')
+    const conflictingOwner = join(runDir, 'other-owner')
+    mkdirSync(pinnedOwner)
+    mkdirSync(conflictingOwner)
+    const env = { ...process.env, RUN_ID: 'CB-OWNER', QA_BROWSER_LANES: '2' }
+    expect(spawnResilient(process.execPath, [
+      RUNSTAGE, 'prep-batch', runDir, '--session-owner-dir', pinnedOwner,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }).status).toBe(0)
+    expect(spawnResilient(process.execPath, [
+      RUNSTAGE, 'dispatch-batch', runDir,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }).status).toBe(0)
+    const request = readPreparedBatch(runDir).requests[0]
+    writeResult(request.output_path, request.unit_id, 'pass')
+
+    const r = spawnResilient(process.execPath, [
+      RUNSTAGE, 'commit-batch', runDir, '--session-owner-dir', conflictingOwner,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+
+    expect(r.status).toBe(2)
+    expect(r.stderr).toMatch(/SESSION_OWNER_CONFLICT/)
+    expect(existsSync(unitMetaPath(scenarioContainerDir(runDir, request.unit_id)))).toBe(false)
+  })
 
   it('exits 0 and prints all-committed outcomes for a fully-resolved batch', { timeout: THREE_SPAWN_BUDGET_MS }, () => {
     setupN(runDir, 1, 'CB-CLI')

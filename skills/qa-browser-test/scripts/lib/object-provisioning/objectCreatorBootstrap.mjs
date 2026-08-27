@@ -8,11 +8,12 @@ export const resolvedCreatorOptions = (opts) => ({
   credentials: opts.credentials ?? resolveCredentialsEnvFile({ names: BROWSER_UNIT_REQUIRED_ENV }),
 })
 
-export const buildCreatorBootstrap = ({ runDir, headless, credentials, sessionName }) => [
+export const buildCreatorBootstrap = ({ runDir, headless, credentials, sessionName, sessionOwnerDir }) => [
   buildSessionBootstrapBlock({
     headless,
     sessionName: sessionName ?? deriveSessionName(runDir),
     configPath: join(runDir, 'context', 'playwright.config.json'),
+    sessionOwnerDir,
   }),
   buildCredentialsBlock({
     envFile: credentials?.path ?? null,

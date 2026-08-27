@@ -88,17 +88,7 @@ rewrite it, shorten it to the filename, or make it absolute.` : '')
 const cite = (prefix, name) => (prefix ? `${prefix}/${name}` : name)
 
 /** Pure: the `verification[]` entry example spliced into the result-shape JSON. */
-export const verificationShapeExample = (prefix) => `  "verification": [
-    {
-      "step": "Email Notification defaults ON for a Snapshot subscription",
-      "method": "dom_probe",
-      "expected": "button[role=switch] aria-checked='true'",
-      "observed": "aria-checked='true', class 'ant-switch ant-switch-checked'",
-      "status": "pass",
-      "evidence": "DELIVERY panel of the Edit Subscription dialog",
-      "screenshots": ["${cite(prefix, '006-reopened-notification-still-on.png')}"]
-    }
-  ],`
+export const verificationShapeExample = (prefix) => `  "verification": [{"step":"Email defaults ON","method":"dom_probe","expected":"aria-checked=true","observed":"aria-checked=true","status":"pass","evidence":"DELIVERY panel","screenshots":["${cite(prefix, '001-verification.png')}"]}],`
 
 /**
  * Pure: the `check_results[]` example.
@@ -107,14 +97,7 @@ export const verificationShapeExample = (prefix) => `  "verification": [
  * BCIN-8194's five unresolvable citations came from this field, which the contract
  * described nowhere while showing examples for the two beside it.
  */
-export const checkResultsShapeExample = (prefix) => `  "check_results": [
-    {
-      "check_id": "check_d72c3edb",
-      "status": "pass",
-      "evidence": "objectBrowserContainer stayed scrollable at 1024x500 (clientHeight 192 vs scrollHeight 335)",
-      "screenshots": ["${cite(prefix, '002-small-viewport-1024x768.png')}"]
-    }
-  ],`
+export const checkResultsShapeExample = (prefix) => `  "check_results": [{"check_id":"check_d72c3edb","status":"pass","evidence":"observed behavior","screenshots":["${cite(prefix, '002-check.png')}"]}],`
 
 /**
  * Pure: the fenced result.json SHAPE, every screenshot in it already prefixed.
@@ -130,40 +113,22 @@ export const resultShapeJson = (scenarioId, prefix, defectCandidates = false) =>
   "scenario_id": "${scenarioId}",
   "status": "pass|fail|blocked",
   "failure_kind": "product_assertion|fixture|reset|auth|environment|build_health|null",
-  "steps_total": <number>,
-  "steps_pass": <number>,
-  "knowledge_required": "what you needed to know",
-  "observations": ["observation 1"],
-${defectCandidates ? `${defectCandidateShapeExample()}\n` : ''}${verificationShapeExample(prefix)}
+  "steps_total": <number>, "steps_pass": <number>,
+  "knowledge_required": "what you needed to know", "observations": ["observation"],
+${defectCandidates ? `${defectCandidateShapeExample().replace(/\n\s*/g, ' ')}\n` : ''}${verificationShapeExample(prefix)}
 ${checkResultsShapeExample(prefix)}
-  "errors": [
-    {
-      "component": "step-3",
-      "code": "OPERATION_ABSENT",
-      "detail": "Move To menu absent on grouped visualization",
-      "message": "The Move To option was not present in the right-click context menu when a grouped viz was selected.",
-      "screenshot": "${cite(prefix, '047-step3-fail.png')}",
-      "captured_at": "<ISO-8601>"
-    }
-  ]
+  "errors": [{"component":"step-3","code":"OPERATION_ABSENT","detail":"exact symptom","message":"what failed","screenshot":"${cite(prefix, '003-error.png')}","captured_at":"<ISO-8601>"}]
 }
 \`\`\``
 
 export function scenarioOutputBlock({ scenarioId, outputDir, errorCodes, screenshotPathPrefix = '', defectCandidates = false }) {
   const prefix = screenshotPathPrefix || ''
-  // The absolute screenshot directory, DERIVED from the run dir and the same
-  // run-relative prefix the citations use, so the location the executor writes to and
-  // the location it cites cannot disagree. It previously read
-  // `<runDir>/screenshots/<scenarioId>/`, a directory that does not exist in this
-  // layout — while `$QA_BROWSER_SCREENSHOT_DIR` in screenshotBlock() named the real
-  // one. Two contradicting locations in one prompt, and only one of them true.
-  const dirNote = outputDir && prefix ? ` at \`${outputDir}/${prefix}/\`` : ''
   return `## Output
 
 Write your results as:
 1. A status for each step: PASS, FAIL, or BLOCKED.
 2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed).
-3. Screenshots saved to the screenshots directory${dirNote}.
+3. Screenshot citations use the canonical run-relative prefix \`${prefix}/\`; the Screenshot Location block owns the write path.
 ${outputDir ? `\nIMPORTANT: First run \`mkdir -p ${outputDir}\` via Bash to ensure the output directory exists. Write all output files to \`${outputDir}/\` using absolute paths.\n` : ''}
 Output a JSON summary:
 

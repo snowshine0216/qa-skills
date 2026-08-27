@@ -2,6 +2,7 @@ import { deriveSessionName, objectSessionName, objectSessionNames } from './sess
 import { join } from 'node:path'
 import { requireConfig } from '../../../../../lib/env.mjs'
 import { closeAndVerifyGone } from './laneRecovery.mjs'
+import { SESSION_OWNER_DIR } from './sessionOwnerDir.mjs'
 
 export function buildObjectAuthPlan(runDir, laneCount, envInfo, laneNumbers) {
   const explicitLanes = Array.isArray(laneNumbers) && laneNumbers.length > 0 ? laneNumbers : null
@@ -18,13 +19,18 @@ export function buildObjectAuthPlan(runDir, laneCount, envInfo, laneNumbers) {
   }))
 }
 
-export async function authenticateObjectSessions({ runDir, laneCount, laneNumbers, envInfo, authenticateSession }) {
+export async function authenticateObjectSessions({
+  runDir, laneCount, laneNumbers, envInfo, authenticateSession, runCli,
+  sessionOwnerDir = SESSION_OWNER_DIR,
+}) {
   const authenticate = authenticateSession ?? (async (target) => {
     const { authenticateOneSession } = await import('./ensureLanesAuthed.mjs')
     return authenticateOneSession({
       target, appUrl: requireConfig(envInfo, 'QA_APP_URL'), envInfo,
       headless: envInfo.QA_BROWSER_HEADLESS !== 'false',
       configPath: envInfo.QA_BROWSER_PLAYWRIGHT_CONFIG || join(runDir, 'context', 'playwright.config.json'),
+      sessionOwnerDir,
+      ...(runCli ? { runCli } : {}),
     })
   })
   const results = []
@@ -40,11 +46,14 @@ export async function authenticateObjectSessions({ runDir, laneCount, laneNumber
   return results
 }
 
-export async function closeObjectSessions({ runDir, laneCount, sessions: openedSessions, close = closeAndVerifyGone }) {
+export async function closeObjectSessions({
+  runDir, laneCount, sessions: openedSessions, close = closeAndVerifyGone,
+  sessionOwnerDir = SESSION_OWNER_DIR,
+}) {
   const results = []
   const sessions = openedSessions ?? (laneCount === 1 ? [deriveSessionName(runDir)] : objectSessionNames(runDir, laneCount))
   for (const session of sessions) {
-    const result = await close({ session })
+    const result = await close({ session, sessionOwnerDir })
     if (!result.ok || !result.gone) {
       const error = new Error(`SESSION_NOT_GONE: ${session} must be verified gone at Stage 5 completion`)
       error.code = 'SESSION_NOT_GONE'
@@ -56,9 +65,12 @@ export async function closeObjectSessions({ runDir, laneCount, sessions: openedS
   return results
 }
 
-export async function closeObjectSessionBeforeRetry({ runDir, laneNumber, laneCount = 1, session: priorSession, close = closeAndVerifyGone }) {
+export async function closeObjectSessionBeforeRetry({
+  runDir, laneNumber, laneCount = 1, session: priorSession, close = closeAndVerifyGone,
+  sessionOwnerDir = SESSION_OWNER_DIR,
+}) {
   const session = priorSession ?? (laneCount === 1 ? deriveSessionName(runDir) : objectSessionName(runDir, laneNumber))
-  const result = await close({ session })
+  const result = await close({ session, sessionOwnerDir })
   if (result.ok && result.gone) return result
   const error = new Error(`SESSION_NOT_GONE: ${session} must be verified gone before retry`)
   error.code = 'SESSION_NOT_GONE'

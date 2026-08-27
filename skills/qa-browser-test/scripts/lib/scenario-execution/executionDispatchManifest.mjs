@@ -17,6 +17,18 @@ import { buildScenarioManifest, buildScenarioBatchManifest, loadExecBriefing } f
 import { buildExecutionRequests } from './executionRequests.mjs'
 import { recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+import { ensureScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
+import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
+import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
+
+async function ensureScenarioScreenshotStages(ctx, entries) {
+  // Manifest preparation may create its declared route, but must never erase it:
+  // classic orchestration resets/authenticates first and cleans at the mark boundary.
+  await ensureScreenshotStages({
+    sessionOwnerDir: ctx.sessionOwnerDir, runDir: ctx.runDir, kind: 'scenario',
+    unitIds: entries.map((entry) => entry.scenario.id),
+  })
+}
 
 /**
  * Pure: Stage 1 must have bound a strategy-test run before any unit can dispatch —
@@ -65,7 +77,9 @@ async function buildParallelDispatch(ctx) {
     runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
     selected, generationFor: ctx.generationFor, parallel: true, laneSessions,
     coverageManifest: ctx.coverageManifest,
+    sessionOwnerDir: ctx.sessionOwnerDir,
   })
+  await ensureScenarioScreenshotStages(ctx, entries)
   const manifest = buildScenarioBatchManifest(runDir, entries, { laneCount: effectiveLanes, laneSessions })
   await debugAppend(runDir, formatDebugEntry(nowIso(), 'execution:select-batch', {
     scenarioIds: selected.map((s) => s.id),
@@ -86,11 +100,14 @@ async function buildSerialDispatch(ctx) {
     runDir, envInfo: ctx.envInfo, invariantsDoc: ctx.invariantsDoc, briefingText: ctx.briefingText,
     selected, generationFor: ctx.generationFor, parallel: false,
     coverageManifest: ctx.coverageManifest,
+    sessionOwnerDir: ctx.sessionOwnerDir,
   })
   const { scenario, prompt, promptOpts, generation } = entries[0]
+  await ensureScenarioScreenshotStages(ctx, entries)
   const manifest = buildScenarioManifest(runDir, scenario, prompt, {
     generation,
     attemptScoped: true,
+    sessionOwnerDir: entries[0].sessionOwnerDir,
   })
   await debugAppend(runDir, formatDebugEntry(nowIso(), 'execution:select', {
     scenarioId: scenario.id,
@@ -101,7 +118,7 @@ async function buildSerialDispatch(ctx) {
   return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
 }
 
-async function declareClassicDispatches(runDir, selected, manifest) {
+async function declareClassicDispatches(runDir, selected, manifest, manifestPath, sessionOwnerDir) {
   await recordStageDispatches(runDir, manifest.requests.map((request, index) => ({
     stage: 'execution',
     unit_kind: 'scenario',
@@ -112,6 +129,10 @@ async function declareClassicDispatches(runDir, selected, manifest) {
     parallel: request.parallel ?? manifest.parallel ?? false,
     lane_count: manifest.lane_count ?? 1,
     lane_session: request.lane_session ?? null,
+    session_owner_dir: sessionOwnerDir,
+    manifest_path: manifestPath,
+    request_index: index,
+    ...dispatchLedgerEvidence(runDir, request),
   })))
 }
 
@@ -141,27 +162,28 @@ async function declareClassicDispatches(runDir, selected, manifest) {
  * those credentials, so a missing one costs a lane, a browser and a login attempt per
  * unit to rediscover inside the subagent — and leaves lanes free to improvise instead.
  *
- * #374: writing this manifest emits NO scenario_start, because emitting a manifest is not
+ * #374: writing this manifest emits NO scenario_start and clears NO staged evidence,
+ * because emitting a manifest is not
  * a dispatch — the orchestrator may rebuild one (resume, reconcile, lane repack) without
  * ever spawning a subagent, and charging the retry budget for that let a scenario exhaust
  * its attempts having never run. The attempt is booked by `mark-scenario-dispatched
- * --attempt <request.generation>` after the spawn actually happens;
+ * --attempt <request.generation>` immediately before the spawn;
  * runStageMarkDispatched.mjs is the sole writer of scenario_start.
  */
 export async function prepareDispatchManifest({
   runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable, env,
-  coverageManifest,
+  coverageManifest, sessionOwnerDir = SESSION_OWNER_DIR,
 }) {
   const ctx = {
     runDir, run, envInfo, invariantsDoc, selected, generationFor, laneCount, testable,
-    briefingText: loadExecBriefing(), coverageManifest,
+    briefingText: loadExecBriefing(), coverageManifest, sessionOwnerDir,
   }
   const { manifest, manifestPath } = laneCount > 1
     ? await buildParallelDispatch(ctx)
     : await buildSerialDispatch(ctx)
 
   assertRequiredEnv(manifest, env)
-  await declareClassicDispatches(runDir, selected, manifest)
+  await declareClassicDispatches(runDir, selected, manifest, manifestPath, sessionOwnerDir)
   await writeJson(manifestPath, manifest)
   return manifestPath
 }

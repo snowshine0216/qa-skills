@@ -318,11 +318,6 @@
       "lines": 57
     },
     {
-      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitLock.mjs",
-      "name": "withCommitLock",
-      "lines": 54
-    },
-    {
       "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
       "name": "reconcileFromDisk",
       "lines": 200

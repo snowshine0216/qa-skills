@@ -49,13 +49,44 @@ export const KNOWN_PRODUCT_GAPS = Object.freeze([
   },
 ])
 
+const SEARCHABLE_ENTRY_FIELDS = Object.freeze([
+  'text',
+  'action',
+  'expected',
+  'expected_result',
+  'selector_hint',
+  'notes',
+])
+const GAP_2607_TOKEN = /\b(?:selectors?|filterbox|filter box|panel selector|am selector|parameter selector)\b/i
+
+const searchableEntryText = (entry) => {
+  if (typeof entry === 'string') return entry
+  if (!entry || typeof entry !== 'object') return ''
+  return SEARCHABLE_ENTRY_FIELDS.map((field) => entry[field]).filter((value) => typeof value === 'string').join('\n')
+}
+
+const searchableScenarioBody = (scenario) => {
+  if (!scenario || typeof scenario !== 'object') return ''
+  const topLevel = [scenario.title, scenario.operation]
+  const entries = ['steps', 'setup_steps', 'checks']
+    .flatMap((field) => Array.isArray(scenario[field]) ? scenario[field] : [])
+    .map(searchableEntryText)
+  return [...topLevel, ...entries].filter((value) => typeof value === 'string').join('\n')
+}
+
+/** Pure closed-vocabulary relevance gate for the GAP-2607 dossiers. */
+export function scenarioNeedsGap2607(scenario) {
+  return GAP_2607_TOKEN.test(searchableScenarioBody(scenario))
+}
+
 /**
  * Pure renderer: returns a compact markdown block instructing the executor to
  * check this list BEFORE exhaustively probing menu surfaces.
  *
  * @returns {string}
  */
-export function renderKnownGapsBlock() {
+export function renderKnownGapsBlock(scenario) {
+  if (!scenarioNeedsGap2607(scenario)) return ''
   const gapRows = KNOWN_PRODUCT_GAPS.map(gap => {
     const lines = [
       `### ${gap.id}`,

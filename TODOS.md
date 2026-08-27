@@ -102,3 +102,14 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Serialize concurrent stage-dispatch ledger writers.** Multiple controllers can still race while appending or replacing the shared stage dispatch projection.
 - [ ] **Broaden blocked-status compatibility deliberately.** The stricter managed lifecycle currently recognizes only the canonical blocked shapes covered by the generation-fence contract.
 - [ ] **Define Unicode normalization for reserved account aliases.** Current distinct-account validation uses the stored username spelling and does not collapse visually equivalent Unicode forms.
+
+## Followups — QBT executor and termination lifecycle (v0.17.1.24)
+
+- [ ] **Expire dead foreign-host and reused-PID named-lock holders.** Shared-filesystem runs currently require manual recovery when a foreign hostname remains encoded in a stale gate; add an age/lease rule without permitting live-holder theft.
+- [ ] **Recover cleanly when named-lock tombstone stamping fails.** EIO/ENOSPC after stale-gate rename must not leave a current-PID tombstone that blocks this process until exit.
+- [ ] **Make commit-lock release failures observable and recoverable.** A failed replacement restore must not be reduced to a warning while the canonical lock is absent or stranded under a release tombstone.
+- [ ] **Bound production Playwright subprocesses.** Lane recovery and Playwright CLI execution must time out so a hung child cannot hold dispatch advancement indefinitely.
+- [ ] **Reject malformed staged screenshot basenames explicitly.** A typo must not produce a successful commit with zero copied evidence and dangling canonical citations.
+- [ ] **Bound named-lock restore waits.** A replacement gate appearing during restore must remain subject to the caller's acquisition deadline.
+- [ ] **Treat transient commit-lock holder reads as indeterminate.** EACCES/EIO or a short read must not be interpreted as corrupt proof that permits unlinking a live holder.
+- [ ] **Repair or atomically frame partial event-journal tails.** A crash or ENOSPC during append must not let the next recovery marker concatenate onto and disappear with a malformed JSONL fragment.

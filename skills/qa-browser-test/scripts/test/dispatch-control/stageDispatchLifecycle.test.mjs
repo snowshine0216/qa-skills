@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { advanceObjectDispatchLifecycle } from '../../lib/dispatch-control/objectDispatchLifecycle.mjs'
@@ -7,10 +7,20 @@ import { recordStageDispatches } from '../../lib/dispatch-control/stageDispatchL
 import { advanceV3DispatchLifecycle } from '../../lib/dispatch-control/v3DispatchLifecycle.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 import { installObjectsManifest, readObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
+import { installTerminationEvidence, withDispatchIdentity } from './terminationLifecycleFixtures.mjs'
+import './stageDispatchLifecycleClassic.suite.mjs'
+import './executionDirectFence.suite.mjs'
+import './kindSeparatedLifecycle.suite.mjs'
+import './matrixExhaustion.suite.mjs'
+import './resumeAdmissionKind.suite.mjs'
+import './globalLaunchBoundaries.suite.mjs'
+import './launchBoundaryConcurrency.suite.mjs'
+import './markDispatchFence.suite.mjs'
+import './durableTransitionRecovery.suite.mjs'
 
 const dirs = []
 const makeRunDir = () => {
-  const runDir = mkdtempSync(join(tmpdir(), 'stage-pool-'))
+  const runDir = mkdtempSync(join(realpathSync(tmpdir()), 'stage-pool-'))
   dirs.push(runDir)
   return runDir
 }
@@ -42,14 +52,15 @@ describe('Stage 5 recorded output lifecycle', () => {
     }])
     const commit = vi.fn(async () => {})
 
+    const sessionOwnerDir = join(runDir, 'exact-object-owner')
     const result = await advanceObjectDispatchLifecycle({
-      runDir, observedAt: '2026-08-25T09:06:00Z', commit,
+      runDir, observedAt: '2026-08-25T09:06:00Z', commit, sessionOwnerDir,
     })
 
     expect(result.commits).toEqual(['Obj-A'])
     expect(commit).toHaveBeenCalledWith(expect.objectContaining({
       runDir, kind: 'object', unitId: 'Obj-A', attempt: 1, generation: 1,
-      parallel: true, outputPath,
+      parallel: true, outputPath, sessionOwnerDir,
     }))
   })
 
@@ -91,7 +102,7 @@ describe('Stage 5 recorded output lifecycle', () => {
       runDir, observedAt: '2026-08-25T09:06:00Z', close, commit,
     })
 
-    expect(result).toEqual({ commits: [], retries: [], exhausted: [], active: [] })
+    expect(result).toEqual({ commits: [], retries: [], exhausted: [], active: [], termination_required: [] })
     expect(close).not.toHaveBeenCalled()
     expect(commit).not.toHaveBeenCalled()
   })
@@ -148,7 +159,7 @@ describe('Stage 5 recorded output lifecycle', () => {
     expect(existsSync(join(runDir, 'objects', 'fixture.csv', 'meta.json'))).toBe(false)
   })
 
-  it('fences an older canonical object file and retries only after verified close', async () => {
+  it('keeps a stalled object active until exact termination evidence exists', async () => {
     const runDir = makeRunDir()
     const outputPath = join(runDir, 'objects', 'Obj-A', 'attempts', '1', 'result.json')
     mkdirSync(join(runDir, 'objects', 'Obj-A', 'attempts', '1'), { recursive: true })
@@ -166,11 +177,18 @@ describe('Stage 5 recorded output lifecycle', () => {
       runDir, observedAt: '2026-08-25T09:45:00Z', close, commit,
     })
 
-    expect(result.retries).toEqual(['Obj-A'])
-    expect(close).toHaveBeenCalledWith({ session: 'qa-R-o1' })
+    expect(result.retries).toEqual([])
+    expect(result.active).toEqual(['Obj-A'])
+    expect(result.termination_required).toEqual([
+      expect.objectContaining({
+        status: 'termination_required',
+        identity: { kind: 'object', unit_id: 'Obj-A', generation: 1 },
+      }),
+    ])
+    expect(close).not.toHaveBeenCalled()
     expect(commit).not.toHaveBeenCalled()
     expect((await readEvents(runDir)).some((event) =>
-      event.kind === 'object_attempt_stalled' && event.attempt === 1)).toBe(true)
+      event.kind === 'object_attempt_stalled' && event.attempt === 1)).toBe(false)
   })
 
   it('commits an exhausted strategy object but never writes JSON into a standalone target', async () => {
@@ -182,10 +200,15 @@ describe('Stage 5 recorded output lifecycle', () => {
       start('object_start', 'Obj-X', 3, '2026-08-25T09:00:00Z', 'qa-R-o1'),
       start('object_start', 'missing.csv', 3, '2026-08-25T09:00:00Z'),
     ])
-    await recordStageDispatches(runDir, [
-      { stage: 'object_creation', unit_kind: 'object', unit_id: 'Obj-X', generation: 3, output_path: objectPath, session: 'qa-R-o1', parallel: false },
-      { stage: 'object_creation', unit_kind: 'standalone', unit_id: 'missing.csv', generation: 3, output_path: filePath, session: null, parallel: true },
-    ])
+    const objectRecord = await installTerminationEvidence(runDir, withDispatchIdentity({
+      stage: 'object_creation', unit_kind: 'object', unit_id: 'Obj-X', generation: 3,
+      output_path: objectPath, session: 'qa-R-o1', parallel: false,
+    }))
+    const standaloneRecord = await installTerminationEvidence(runDir, withDispatchIdentity({
+      stage: 'object_creation', unit_kind: 'standalone', unit_id: 'missing.csv', generation: 3,
+      output_path: filePath, session: null, parallel: true,
+    }))
+    await recordStageDispatches(runDir, [objectRecord, standaloneRecord])
     const close = vi.fn(async () => ({ ok: true, gone: true }))
     const commit = vi.fn(async () => {})
     const updateStandalone = vi.fn(async () => {})
@@ -224,12 +247,13 @@ describe('v3 attempt-output ownership', () => {
     }])
     const commit = vi.fn(async () => {})
 
+    const sessionOwnerDir = join(runDir, 'exact-v3-owner')
     await advanceV3DispatchLifecycle({
-      runDir, observedAt: '2026-08-25T09:06:00Z', commit,
+      runDir, observedAt: '2026-08-25T09:06:00Z', commit, sessionOwnerDir,
     })
 
     expect(commit).toHaveBeenCalledWith(expect.objectContaining({
-      unitId: 'v3-serial', generation: 1, parallel: true, outputPath,
+      unitId: 'v3-serial', generation: 1, parallel: true, outputPath, sessionOwnerDir,
     }))
   })
 
@@ -271,7 +295,7 @@ describe('v3 attempt-output ownership', () => {
       runDir, observedAt: '2026-08-25T09:06:00Z', close, commit,
     })
 
-    expect(result).toEqual({ commits: [], retries: [], exhausted: [], active: [] })
+    expect(result).toEqual({ commits: [], retries: [], exhausted: [], active: [], termination_required: [] })
     expect(close).not.toHaveBeenCalled()
     expect(commit).not.toHaveBeenCalled()
   })
@@ -287,9 +311,13 @@ describe('v3 Stage 6 recorded output lifecycle', () => {
       start('scenario_start', 'shared-id', 1, '2026-08-25T09:00:00Z'),
       { kind: 'object_end', stage: 'object_creation', id: 'shared-id', object_name: 'shared-id', attempt: 1, timestamp: '2026-08-25T09:01:00Z' },
     ])
+    const scenarioRecord = await installTerminationEvidence(runDir, withDispatchIdentity({
+      stage: 'execution_v3', unit_kind: 'scenario', unit_id: 'shared-id', generation: 1,
+      output_path: scenarioPath, session: 'qa-R-w1', parallel: true,
+    }))
     await recordStageDispatches(runDir, [
       { stage: 'object_creation', unit_kind: 'object', unit_id: 'shared-id', generation: 1, output_path: objectPath, session: 'qa-R-o1', parallel: false },
-      { stage: 'execution_v3', unit_kind: 'scenario', unit_id: 'shared-id', generation: 1, output_path: scenarioPath, session: 'qa-R-w1', parallel: true },
+      scenarioRecord,
     ])
     const close = vi.fn(async () => ({ ok: true, gone: true }))
 
@@ -306,7 +334,7 @@ describe('v3 Stage 6 recorded output lifecycle', () => {
     expect(close).toHaveBeenCalledWith({ session: 'qa-R-w1' })
   })
 
-  it('closes and requeues a silent v3 child using its recorded wN session', async () => {
+  it('does not close or requeue a silent v3 child without exact termination evidence', async () => {
     const runDir = makeRunDir()
     const outputPath = join(runDir, 'scenarios', 'v3-a', 'attempts', '1', 'result.json')
     writeEvents(runDir, [start('scenario_start', 'v3-a', 1, '2026-08-25T09:00:00Z')])
@@ -320,20 +348,22 @@ describe('v3 Stage 6 recorded output lifecycle', () => {
       runDir, observedAt: '2026-08-25T09:45:00Z', close, commit: vi.fn(),
     })
 
-    expect(result.retries).toEqual(['v3-a'])
-    expect(close).toHaveBeenCalledWith({ session: 'qa-R-w1' })
+    expect(result.retries).toEqual([])
+    expect(result.termination_required).toHaveLength(1)
+    expect(close).not.toHaveBeenCalled()
     expect((await readEvents(runDir)).some((event) =>
-      event.kind === 'scenario_attempt_stalled' && event.attempt === 1)).toBe(true)
+      event.kind === 'scenario_attempt_stalled' && event.attempt === 1)).toBe(false)
   })
 
   it('writes and commits blocked RETRY_EXHAUSTED on v3 attempt 3', async () => {
     const runDir = makeRunDir()
     const outputPath = join(runDir, 'scenarios', 'v3-x', 'attempts', '3', 'result.json')
     writeEvents(runDir, [start('scenario_start', 'v3-x', 3, '2026-08-25T09:00:00Z')])
-    await recordStageDispatches(runDir, [{
+    const record = await installTerminationEvidence(runDir, withDispatchIdentity({
       stage: 'execution_v3', unit_kind: 'scenario', unit_id: 'v3-x', generation: 3,
       output_path: outputPath, session: 'qa-R-w2', parallel: true,
-    }])
+    }))
+    await recordStageDispatches(runDir, [record])
     const commit = vi.fn(async () => {})
 
     const result = await advanceV3DispatchLifecycle({

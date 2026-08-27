@@ -99,6 +99,7 @@ export async function completeExecutionWithNoSelection({
  */
 export async function dispatchSelectedBatch({
   state, runDir, task, run, stagedTask, stagedRun, batch, envInfo, scenarios, coverageManifest, env,
+  sessionOwnerDir,
 }) {
   const dispatchTask = clearStaleSchedulingBlocks(stagedTask, batch.selected, coverageManifest)
 
@@ -111,6 +112,7 @@ export async function dispatchSelectedBatch({
     runDir, run, envInfo, invariantsDoc,
     selected: batch.selected, generationFor: batch.generationFor,
     laneCount: batch.laneCount, testable: batch.testable, env, coverageManifest,
+    sessionOwnerDir,
   })
 
   // Emitting a manifest is not a dispatch and books no attempt — see #374 in

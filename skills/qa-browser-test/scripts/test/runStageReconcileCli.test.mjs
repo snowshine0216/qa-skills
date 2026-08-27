@@ -55,6 +55,37 @@ describe('runStage reconcile CLI', () => {
     expect(end.reconciled).toBe(true)
   })
 
+  it('defaults reconcile to the dispatch-ledger owner for screenshot recovery', async () => {
+    await seedRun(runDir)
+    const sessionOwnerDir = join(runDir, 'pinned-owner')
+    const stagingDir = join(sessionOwnerDir, '.playwright-cli', 'QA-Foo')
+    mkdirSync(stagingDir, { recursive: true })
+    writeFileSync(join(stagingDir, '022-reconcile-proof.png'), 'proof')
+    const outputPath = join(runDir, 'objects/QA-Foo/attempts/1/result.json')
+    mkdirSync(dirname(outputPath), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify({
+      object_name: 'QA-Foo', status: 'created',
+      started_at: '2026-05-04T00:00:00Z', completed_at: '2026-05-04T00:01:00Z',
+    }))
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'object_start', stage: 'object_creation', id: 'QA-Foo', object_name: 'QA-Foo',
+      attempt: 1, output_path: outputPath, timestamp: '2026-05-04T00:00:00Z',
+    }) + '\n')
+    mkdirSync(join(runDir, 'dispatch'), { recursive: true })
+    writeFileSync(join(runDir, 'dispatch', 'stage_pool_requests.json'), JSON.stringify([{
+      stage: 'object_creation', unit_kind: 'object', unit_id: 'QA-Foo', generation: 1,
+      output_path: outputPath, session: 'qa-R-o1',
+      parallel: false, session_owner_dir: sessionOwnerDir,
+    }]))
+
+    const result = run(['reconcile', runDir])
+
+    expect(result.status, result.stderr).toBe(0)
+    expect(readFileSync(join(
+      runDir, 'objects/QA-Foo/screenshots/022-reconcile-proof.png',
+    ), 'utf8')).toBe('proof')
+  })
+
   it('detects pre-2026-05 layout (object_result_*.json at root) and exits 2', async () => {
     await seedRun(runDir)
     writeFileSync(join(runDir, 'object_result_QA-Foo.json'),

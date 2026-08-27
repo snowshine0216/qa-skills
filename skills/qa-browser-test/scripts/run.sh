@@ -108,6 +108,18 @@ Lane auth:
                                    attempted lane is authed.
 
 Batch orchestration:
+  record-runtime-binding <runDir> --kind <kind> --unit-id <id> --attempt <n>
+                         --dispatch-id <id> --dispatch-digest <sha> --request-digest <sha>
+                         --manifest-path <json> --request-index <n>
+                         --runtime <name> --task-handle <id>
+                         --spawned-at <ISO> --bound-at <ISO>
+  request-runtime-termination <runDir> --kind <kind> --unit-id <id> --attempt <n>
+                              --dispatch-id <id> --dispatch-digest <sha> --request-digest <sha>
+                              --requested-at <ISO>
+  record-runtime-termination <runDir> --kind <kind> --unit-id <id> --attempt <n>
+                             --dispatch-id <id> --dispatch-digest <sha> --request-digest <sha>
+                             --runtime <name> --task-handle <id>
+                             --outcome terminated --terminated-at <ISO>
   advance-dispatch-pool <runDir>  Poll output paths, commit valid results, close stalled
                                    sessions, and fill newly free slots (no child wait).
   prep-batch <runDir>              Deterministically prepare the next dispatch batch's
@@ -409,7 +421,7 @@ load_node_runtime
 # sync with pipeline/directVerbs.mjs lets operators use the documented run.sh entrypoint
 # instead of reaching past the skill wrapper mid-pilot.
 case "${1:-}" in
-  update-meta|reconcile|mark-object-dispatched|mark-scenario-dispatched|write-object-meta|write-meta|write-standalone-usage)
+  update-meta|reconcile|mark-object-dispatched|mark-scenario-dispatched|write-object-meta|write-meta|write-standalone-usage|record-runtime-binding|request-runtime-termination|record-runtime-termination)
     node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" "$@"
     exit $?
     ;;

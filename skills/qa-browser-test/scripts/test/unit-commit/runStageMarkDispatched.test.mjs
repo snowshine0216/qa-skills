@@ -46,6 +46,16 @@ function request({ unitId, generation, outputPath, agentName = 'qa-scenario-exec
   }
 }
 
+function markManifest(runDir, {
+  unitId, agentName, generations = [1], outputPath,
+}) {
+  const path = join(runDir, `spawn_manifest_${agentName}.json`)
+  writeManifest(path, generations.map((generation) => request({
+    unitId, generation, outputPath, agentName,
+  })))
+  return path
+}
+
 describe('runStage mark-object-dispatched', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'mod-')) })
@@ -53,7 +63,8 @@ describe('runStage mark-object-dispatched', () => {
 
   it('appends object_start and spawn events, exits 0', () => {
     seedRun(runDir)
-    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', '1'])
+    const manifestPath = markManifest(runDir, { unitId: 'QA-Foo', agentName: 'qa-object-creator' })
+    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--attempt', '1'])
     expect(r.status).toBe(0)
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     expect(events.find(e => e.kind === 'object_start' && e.id === 'QA-Foo')).toBeDefined()
@@ -93,7 +104,8 @@ describe('runStage mark-object-dispatched', () => {
 
   it('creates the object screenshots directory before dispatch', () => {
     seedRun(runDir)
-    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', '1'])
+    const manifestPath = markManifest(runDir, { unitId: 'QA-Foo', agentName: 'qa-object-creator' })
+    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--attempt', '1'])
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'objects/QA-Foo/screenshots'))).toBe(true)
   })
@@ -103,7 +115,8 @@ describe('runStage mark-object-dispatched', () => {
     writeFileSync(join(stRunDir, 'findings.jsonl'),
       JSON.stringify({ captured_at: '1' }) + '\n' + JSON.stringify({ captured_at: '2' }) + '\n')
     seedRun(runDir, { strategyTestRunDir: stRunDir })
-    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', '1'])
+    const manifestPath = markManifest(runDir, { unitId: 'QA-Foo', agentName: 'qa-object-creator' })
+    const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--attempt', '1'])
     expect(r.status).toBe(0)
     expect(readFileSync(join(runDir, 'objects/QA-Foo/.findings_before'), 'utf8').trim()).toBe('2')
     rmSync(stRunDir, { recursive: true, force: true })
@@ -111,8 +124,9 @@ describe('runStage mark-object-dispatched', () => {
 
   it('is idempotent: a second call at the same attempt adds no new events', { timeout: 45000 }, () => {
     seedRun(runDir)
-    run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', '1'])
-    run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', '1'])
+    const manifestPath = markManifest(runDir, { unitId: 'QA-Foo', agentName: 'qa-object-creator' })
+    run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--attempt', '1'])
+    run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--attempt', '1'])
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     expect(events.filter(e => e.kind === 'object_start').length).toBe(1)
     expect(events.filter(e => e.kind === 'spawn').length).toBe(1)
@@ -153,7 +167,8 @@ describe('runStage mark-object-dispatched', () => {
 
     it('accepts --generation as an alias for --attempt', () => {
       seedRun(runDir)
-      const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--generation', '2'])
+      const manifestPath = markManifest(runDir, { unitId: 'QA-Foo', agentName: 'qa-object-creator', generations: [2] })
+      const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--generation', '2'])
       expect(r.status).toBe(0)
       const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
       expect(events.filter(e => e.kind === 'object_start').map(e => e.attempt)).toEqual([2])
@@ -163,7 +178,8 @@ describe('runStage mark-object-dispatched', () => {
   describe('per-generation idempotency (strategy objects)', () => {
     it('generation 2 books a NEW object_start (not deduped against attempt 1)', { timeout: 45000 }, () => {
       seedRun(runDir)
-      const at = (n) => ['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', '/abs/m.json', '--attempt', String(n)]
+      const manifestPath = markManifest(runDir, { unitId: 'QA-Foo', agentName: 'qa-object-creator', generations: [1, 2] })
+      const at = (n) => ['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-object-creator', '--manifest-path', manifestPath, '--attempt', String(n)]
       expect(run(at(1)).status).toBe(0)
       expect(run(at(2)).status).toBe(0)
       const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
@@ -179,7 +195,8 @@ describe('runStage mark-object-dispatched', () => {
   describe('standalone file dispatch (agentName qa-standalone-file-creator)', () => {
     it('does not require --attempt', () => {
       seedRun(runDir)
-      const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-standalone-file-creator', '--manifest-path', '/abs/m.json'])
+      const manifestPath = markManifest(runDir, { unitId: 'QA-Foo', agentName: 'qa-standalone-file-creator' })
+      const r = run(['mark-object-dispatched', runDir, 'QA-Foo', '--subagent', 'qa-standalone-file-creator', '--manifest-path', manifestPath])
       expect(r.status).toBe(0)
       const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
       expect(events.find(e => e.kind === 'object_start' && e.id === 'QA-Foo').attempt).toBe(1)
@@ -194,7 +211,8 @@ describe('runStage mark-scenario-dispatched', () => {
 
   it('appends scenario_start and spawn events idempotently', () => {
     seedRun(runDir)
-    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', '1'])
+    const manifestPath = markManifest(runDir, { unitId: 'scenario-01', agentName: 'qa-scenario-executor' })
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
     expect(r.status).toBe(0)
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
     expect(events.find(e => e.kind === 'scenario_start' && e.id === 'scenario-01')).toBeDefined()
@@ -304,10 +322,10 @@ describe('runStage mark-scenario-dispatched', () => {
     expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
   })
 
-  it('fails before start or spawn when an exact request lacks output_file', () => {
+  it('fails before start or spawn when an exact request carries an empty output_file', () => {
     seedRun(runDir)
     const manifestPath = join(runDir, 'spawn_manifest_exec_scenario-01.json')
-    writeManifest(manifestPath, [request({ unitId: 'scenario-01', generation: 1, outputPath: undefined })])
+    writeManifest(manifestPath, [request({ unitId: 'scenario-01', generation: 1, outputPath: '' })])
 
     const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
 
@@ -340,11 +358,11 @@ describe('runStage mark-scenario-dispatched', () => {
     expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
   })
 
-  it('keeps missing-manifest compatibility and books a start without output_path', () => {
+  it('keeps exact-request compatibility when the manifest intentionally omits output_file', () => {
     seedRun(runDir)
-    const missingPath = join(runDir, 'legacy-missing-manifest.json')
+    const manifestPath = markManifest(runDir, { unitId: 'scenario-01', agentName: 'qa-scenario-executor' })
 
-    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', missingPath, '--attempt', '1'])
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
 
     expect(r.status).toBe(0)
     const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
@@ -363,7 +381,8 @@ describe('runStage mark-scenario-dispatched', () => {
 
   it('creates the scenario screenshots directory before dispatch', () => {
     seedRun(runDir)
-    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', '1'])
+    const manifestPath = markManifest(runDir, { unitId: 'scenario-01', agentName: 'qa-scenario-executor' })
+    const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1'])
     expect(r.status).toBe(0)
     expect(existsSync(join(runDir, 'scenarios/scenario-01/screenshots'))).toBe(true)
   })
@@ -391,7 +410,8 @@ describe('runStage mark-scenario-dispatched', () => {
 
     it('accepts --generation as an alias for --attempt', () => {
       seedRun(runDir)
-      const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--generation', '2'])
+      const manifestPath = markManifest(runDir, { unitId: 'scenario-01', agentName: 'qa-scenario-executor', generations: [2] })
+      const r = run(['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--generation', '2'])
       expect(r.status).toBe(0)
       const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
       expect(events.filter(e => e.kind === 'scenario_start').map(e => e.attempt)).toEqual([2])
@@ -401,7 +421,8 @@ describe('runStage mark-scenario-dispatched', () => {
   describe('per-generation idempotency', () => {
     it('same scenario at the same generation twice yields ONE scenario_start', { timeout: 45000 }, () => {
       seedRun(runDir)
-      const args = ['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', '1']
+      const manifestPath = markManifest(runDir, { unitId: 'scenario-01', agentName: 'qa-scenario-executor' })
+      const args = ['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', '1']
       expect(run(args).status).toBe(0)
       expect(run(args).status).toBe(0)
       const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
@@ -411,7 +432,8 @@ describe('runStage mark-scenario-dispatched', () => {
 
     it('generation 2 produces a SECOND scenario_start event', { timeout: 45000 }, () => {
       seedRun(runDir)
-      const at = (n) => ['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', '/m.json', '--attempt', String(n)]
+      const manifestPath = markManifest(runDir, { unitId: 'scenario-01', agentName: 'qa-scenario-executor', generations: [1, 2] })
+      const at = (n) => ['mark-scenario-dispatched', runDir, 'scenario-01', '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath, '--attempt', String(n)]
       expect(run(at(1)).status).toBe(0)
       expect(run(at(2)).status).toBe(0)
       const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)

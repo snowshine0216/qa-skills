@@ -58,6 +58,7 @@ describe('advanceDispatchPool', () => {
       requests: [request('a', 2)],
       events: [start('a', 1), stalled('a', 1), start('a', 2), end('a', 1)],
       observations: { a: { kind: 'stalled' } },
+      terminations: { a: { status: 'confirmed' } },
       laneLimit: 1,
     })
 
@@ -85,22 +86,42 @@ describe('advanceDispatchPool', () => {
     expect(result.launches.map((entry) => entry.unit_id)).toEqual(['b'])
   })
 
-  it('requeues a stalled retry without retaining the old active slot', () => {
+  it('keeps a stalled retry active and suppresses launches until termination is confirmed', () => {
     const result = advanceDispatchPool({
       requests: [request('a')], events: [start('a', 1)],
       observations: { a: { kind: 'stalled' } }, laneLimit: 1,
     })
-    expect(result.active).toEqual([])
-    expect(result.retries).toEqual([{ unit_id: 'a', generation: 2 }])
-    expect(result.launches).toEqual([expect.objectContaining({ unit_id: 'a', generation: 2 })])
+    expect(result.active.map((entry) => entry.unit_id)).toEqual(['a'])
+    expect(result.retries).toEqual([])
+    expect(result.termination_required).toEqual([
+      expect.objectContaining({ identity: { kind: 'scenario', unit_id: 'a', generation: 1 } }),
+    ])
+    expect(result.launches).toEqual([])
   })
 
   it('returns exhausted work separately and never launches it again', () => {
     const result = advanceDispatchPool({
       requests: [request('a', 3)], events: [start('a', 3)],
-      observations: { a: { kind: 'stalled' } }, laneLimit: 1,
+      observations: { a: { kind: 'stalled' } },
+      terminations: { a: { status: 'confirmed' } }, laneLimit: 1,
     })
     expect(result.exhausted).toEqual([expect.objectContaining({ unit_id: 'a', syntheticResult: expect.objectContaining({ status: 'blocked' }) })])
+    expect(result.launches).toEqual([])
+  })
+
+  it('commits a valid sibling but launches no pending work while termination is outstanding', () => {
+    const result = advanceDispatchPool({
+      requests: [request('stalled'), request('done'), request('pending')],
+      events: [start('stalled'), start('done')],
+      observations: {
+        stalled: { kind: 'stalled' },
+        done: { kind: 'valid', completedAt: '2026-08-25T09:45:00.000Z' },
+      },
+      laneLimit: 3,
+    })
+
+    expect(result.commits.map((entry) => entry.unit_id)).toEqual(['done'])
+    expect(result.termination_required).toHaveLength(1)
     expect(result.launches).toEqual([])
   })
 })

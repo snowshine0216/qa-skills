@@ -57,6 +57,15 @@ describe('buildPreparedBatch — canonical record shape', () => {
     })
     expect(record.requests.map((r) => r.unit_id)).toEqual(['scenario-02', 'scenario-01'])
   })
+
+  it('preserves the stable scenario attempt identity in the prepared record', () => {
+    const first = buildPreparedBatch({ laneMode: 'serial', requests: [baseRequest()] })
+    const rebuilt = buildPreparedBatch({ laneMode: 'serial', requests: [baseRequest()] })
+    expect(first.requests[0].dispatch_identity).toEqual(rebuilt.requests[0].dispatch_identity)
+    expect(first.requests[0].dispatch_identity).toMatchObject({
+      kind: 'scenario', unit_id: 'scenario-01', generation: 1,
+    })
+  })
 })
 
 describe('computeBatchHash — stability + sensitivity', () => {

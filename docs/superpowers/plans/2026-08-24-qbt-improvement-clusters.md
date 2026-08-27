@@ -32,6 +32,7 @@ Implementation must start from clean `main` on `wayfinder/qbt-improvement-cluste
 | Stage 5 late-child fencing | Keep the spec's canonical Stage 5 output path and require `closeAndVerifyGone` before retry; do not invent a fenced Stage 5 path. | Change Stage 5 to generation-fenced output paths. | High: fencing later changes creator prompts, resume compatibility, and canonical promotion. |
 | Screenshot owner | Pin Playwright session opens to an explicit `sessionOwnerDir` equal to the executing checkout root, and pass that exact value into prompt routing and commit-time copy. | Infer the owner from the run directory or inspect Playwright state after opening. | Medium: every prompt/copy path uses this value, but it is isolated behind `screenshotHopPaths`. |
 | Screenshot copy semantics | Copy only strict `NNN-kebab.png` basenames from `<sessionOwnerDir>/.playwright-cli/<unitId>/` and preserve names exactly. | Feed files through the renumbering screenshot auditor. | Medium: changing later breaks citations already committed in `result.json`. |
+| Stalled-child retry fence (approved deviation, 2026-08-26) | Preserve the exact unit-scoped `<sessionOwnerDir>/.playwright-cli/<unitId>/` screenshot path. Give every external child attempt an immutable dispatch identity plus a parent-recorded post-spawn runtime binding, and require an exact parent-adapter-published terminated receipt before session close, stall bookkeeping, screenshot cleanup, retry, or exhaustion. | Change screenshots to generation-scoped staging paths. | High: runtime adapters, request ledgers, classic/manual dispatch, pool advancement, and retry fixtures all consume the identity/receipt protocol; reversal would also invalidate the approved citation-preserving path contract. |
 | Proven-absence registry | Versioned object with `schema_version: 1` and `absences[]`; the shipped key is `library.pause-consumption-controls`. First proof wins and records proving unit plus evidence pointer. | Key directly by error code, or store one ad-hoc Pause object. | Medium: later absence families will reuse this schema; key/schema changes would require compatibility reads. |
 | Mixed-unit transport | Carry the Pause-drop decision explicitly as `provenAbsence` in the execution request entry and write a per-attempt projection sidecar consumed by commit. | Hide another read inside `buildScenarioPrompt` or mutate canonical task scenarios. | Medium: explicit data flow adds one request field, while avoiding frozen-plan mutation and hidden I/O. |
 | Force-promotion comparison | Add a Git adapter that reads `HEAD:<destination>` and let only the three closed force classes bypass `not_non_obvious` when HEAD lacks the fingerprint. | Compare against the dirty working tree or bypass every promotion gate. | Low: the adapter is isolated; other durable/actionable/scoped/duplicate gates remain unchanged. |
@@ -356,6 +357,9 @@ objectSessionName(runDir, laneNumber)
 - Create `skills/qa-browser-test/scripts/lib/unit-commit/screenshotHop.mjs`
 - Create `skills/qa-browser-test/scripts/test/unit-commit/screenshotHop.test.mjs`
 - Modify Stage 5 object prompt builders and `atomicUnitCommit.mjs`
+- Create focused dispatch-identity, runtime-binding, and terminated-receipt modules/tests under the mirrored `dispatch-control/` subtrees
+- Modify the classic/manual prepared-pool, Stage 5 object, and Stage 6 v3 dispatch/lifecycle adapters so every external child attempt uses the same termination gate
+- Modify parent spawn glue so it records the runtime and cancellable task handle immediately after a successful spawn
 - Modify `skills/strategy-test/interaction-skills/screenshots.md`, QBT SKILL prose, and mirrored executor/object-creator agent cards.
 
 #### Task 3.1 — GAP-2607 gate and compact contracts
@@ -367,10 +371,10 @@ scenarioNeedsGap2607(scenario) -> boolean
 renderKnownGapsBlock(scenario) -> string
 ```
 
-- [ ] Add RED table tests for title, `operation`, step text, `setup_steps`, and check `action`/`expected`/`expected_result`/`selector_hint`/`notes` matching `selectors?`, FilterBox/filter box, Panel Selector, AM Selector, and Parameter Selector. Add no-match cases for Home description, SQL-view Save As, Export Options, `selection`, grid, report, and dashboard.
-- [ ] Implement a pure searchable-body projection and the closed token regex. A match renders all three dossiers; a miss returns `''`.
-- [ ] Add RED prompt tests that require exactly one finding heredoc, no duplicate preflight required-key list, a stale-correction stub with `supersedes_finding_id`, and an 8–12-line result skeleton retaining status, `failure_kind`, error enum, six verification methods, cite prefix, and gated `defect_candidates[]`.
-- [ ] Compact the preflight, finding/stale blocks, and output example without changing their behavior. Keep production `lessonsText` unused.
+- [x] Add RED table tests for title, `operation`, step text, `setup_steps`, and check `action`/`expected`/`expected_result`/`selector_hint`/`notes` matching `selectors?`, FilterBox/filter box, Panel Selector, AM Selector, and Parameter Selector. Add no-match cases for Home description, SQL-view Save As, Export Options, `selection`, grid, report, and dashboard.
+- [x] Implement a pure searchable-body projection and the closed token regex. A match renders all three dossiers; a miss returns `''`.
+- [x] Add RED prompt tests that require exactly one finding heredoc, no duplicate preflight required-key list, a stale-correction stub with `supersedes_finding_id`, and an 8–12-line result skeleton retaining status, `failure_kind`, error enum, six verification methods, cite prefix, and gated `defect_candidates[]`.
+- [x] Compact the preflight, finding/stale blocks, and output example without changing their behavior. Keep production `lessonsText` unused.
 
 ```bash
 npx vitest run \
@@ -393,36 +397,74 @@ copyStagedScreenshots({ writeDir, canonicalDir })
 // => { copied, basenames }
 ```
 
-- [ ] Write `screenshotHop.test.mjs` first for scenario/object routes, strict `NNN-kebab.png` filtering, exact-basename copy, stale/non-PNG exclusion, and immutable return values. Observe module-not-found RED.
-- [ ] Update screenshot prompt tests first: require `--filename="<owner>/.playwright-cli/<unitId>/NNN-slug.png"`, canonical run-relative citations, and absence of canonical write attempt, `test -f`, `mv`, allowed-root/exit-0 novel, or audit-sweep recovery. Observe RED.
-- [ ] Implement the routing/copy module with explicit `sessionOwnerDir`; create canonical storage and copy without renumbering.
-- [ ] Make Stage 6 and Stage 5 prompt builders use the same route. Pin lane/session opens to the same owner directory.
-- [ ] Call `copyStagedScreenshots` inside commit before the legacy auditor, then add both counts. Copy errors are visible commit errors; hop-copied files never enter renumbering.
-- [ ] Update screenshot docs and mirrored agent cards to teach staging-path write plus orchestrator-owned copy.
+- [x] Write `screenshotHop.test.mjs` first for scenario/object routes, strict `NNN-kebab.png` filtering, exact-basename copy, stale/non-PNG exclusion, and immutable return values. Observe module-not-found RED.
+- [x] Update screenshot prompt tests first: require `--filename="<owner>/.playwright-cli/<unitId>/NNN-slug.png"`, canonical run-relative citations, and absence of canonical write attempt, `test -f`, `mv`, allowed-root/exit-0 novel, or audit-sweep recovery. Observe RED.
+- [x] Implement the routing/copy module with explicit `sessionOwnerDir`; create canonical storage and copy without renumbering.
+- [x] Make Stage 6 and Stage 5 prompt builders use the same route. Pin lane/session opens to the same owner directory.
+- [x] Call `copyStagedScreenshots` inside commit before the legacy auditor, then add both counts. Copy errors are visible commit errors; hop-copied files never enter renumbering.
+- [x] Update screenshot docs and mirrored agent cards to teach staging-path write plus orchestrator-owned copy.
+
+#### Task 3.3 — Parent-adapter termination fence for stalled attempts (approved deviation, 2026-08-26)
+
+**Interfaces and durable records:**
+
+```js
+// Stable before spawn; immutable across repeated manifest reads for this exact attempt.
+dispatchIdentity({ kind, unitId, generation, requestDigest })
+// => { kind, unit_id, generation, dispatch_id, dispatch_digest, request_digest }
+
+// Parent records this only after spawn returns a cancellable handle.
+recordRuntimeBinding({ runDir, identity, runtime, taskHandle, spawnedAt, boundAt })
+// => <runDir>/dispatch/runtime-bindings/<kind>/<unitId>/attempt-<generation>.json
+
+terminationReceiptPath({ runDir, kind, unitId, generation })
+// => <runDir>/dispatch/termination-receipts/<kind>/<unitId>/attempt-<generation>.json
+```
+
+The parent runtime adapter publishes the terminated receipt create-only at that canonical path. Validation requires exact equality with the active attempt's `kind`, `unit_id`, `generation`, `dispatch_id`, `dispatch_digest`, `request_digest`, `runtime`, and `task_handle`, plus valid ordered timestamps for spawn/binding, termination request, and confirmed termination. A missing, malformed, stale-generation, mismatched, overwritten, nonconforming, or temporally impossible receipt is not proof of termination.
+
+`authored_by: parent` is a behavioral parent-orchestrator contract, matching `docs/reference/codex-subagent-dispatch.md`: lifecycle code exposes receipt publication only through the parent runtime-adapter API and children remain response-only. Record validation proves exact canonical content and provenance coordinates; it does not cryptographically prove authorship against a hostile child with the same filesystem/runtime authority. Runtime-signed attestations and parent-only storage are unavailable and outside Stage 3 scope.
+
+- [x] Write failing pure tests first for stable attempt identity, request/dispatch digest changes, immutable parent runtime binding, create-only receipt persistence, exact field matching, timestamp ordering, wrong unit/generation/handle/runtime/digest rejection, replay/overwrite rejection, and runtimes that return no cancellable task handle. Observe RED for the intended missing protocol.
+- [x] Write failing lifecycle tests before implementation for classic/manual Stage 6, v3 Stage 6, Stage 5 object, and standalone-file attempts. At the 45-minute stall boundary, advancement must emit/return `termination_required` for the exact active attempt and perform **none** of: `closeAndVerifyGone`, stalled-event append, screenshot cleanup, retry bookkeeping, retry spawn, synthetic exhaustion, or new work launch.
+- [x] Stamp every external child attempt with the stable dispatch identity before spawn. After spawn succeeds, require the parent/runtime adapter to record the runtime binding containing its cancellable task handle. A runtime without such a handle fails closed: the attempt stays active/termination-required and cannot be cleaned, retried, exhausted, or replaced.
+- [x] Accept only the exact parent-adapter-published terminated receipt for the active attempt. Once it validates, enforce the ordered transition `closeAndVerifyGone` -> append attempt-stalled event -> existing unit-scoped screenshot cleanup -> existing retry mark -> spawn next generation for attempts 1–2. The screenshot write path remains exactly `<sessionOwnerDir>/.playwright-cli/<unitId>/`; no generation component is introduced.
+- [x] Gate attempt 3 identically: request and confirm exact runtime termination, verify the Playwright session is gone, append the stall event, and clean the staging directory before writing/committing the existing synthetic exhausted result. Receipt validation never increases or resets the three-attempt budget.
+- [x] While any attempt has outstanding `termination_required`, continue admitting/committing valid outputs from already-running siblings, but suppress every new Stage 5/6 launch (including retry, slot-fill, stage resume, classic/manual dispatch, and unrelated pending work). Repeated advancement is idempotent and returns the same required identity until a valid receipt exists.
+- [x] Extend classic/manual execution to the same stall lifecycle rather than leaving its external child outside the termination fence. Keep legacy direct canonical commit compatibility only for already-completed outputs; it is not an exception for spawning or retrying a live child.
+- [x] Implement the smallest parent-only runtime-adapter seam needed to terminate by the recorded task handle and atomically publish the behavioral `authored_by: parent` receipt. The Node advancement layer validates evidence and computes/executes the gated lifecycle; it must not infer termination from elapsed time, output absence, process-name scans, session closure, or screenshot-directory state.
+- [x] Re-run the focused deviation suite and obtain implementation/spec reviews before the unchanged A1–A4 Stage 3 gates.
+
+Implementation, spec review, quality review, controller verification, and human E1 inspection are complete. Coverage and adversarial audit regressions now pin the compact C3 result skeleton and citation-prefix validation, `SESSION_NOT_GONE` enforcement, exact object-attempt fence correlation, commit/termination-request mutual exclusion, and atomic lock release. Final gates: A1 204/204, A2 53/53, A3 62/62, A3b 146/146, A4 docs 64/64, QBT ratchet clean, and full `npm test` green (1,972 passed + 1 skipped Vitest files; 22,870 passed + 12 skipped tests; isolation 12 suites; Bats 164; cleanup 13). Non-blocking pre-landing/adversarial P1 followups are recorded in `TODOS.md` under v0.17.1.24. Stage 3 remains in progress; closure, commit, and PR are still pending for `stage-done`.
 
 **Verification — automated (blocking)**
 
-| # | Check | Command | Pass criterion |
-|---|---|---|---|
-| A1 | GAP and compact prompt contract | `npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/knownProductGaps.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/scenarioRunner.test.mjs skills/qa-browser-test/scripts/test/browser-session/strategyTestPreamble.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/unitPromptBlocks.test.mjs skills/qa-browser-test/scripts/test/scenarioRunnerV2.test.mjs` | Exit 0; closed token gate and compact one-task contract pass. |
-| A2 | Prompt-side screenshot route | `npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/screenshotLocation.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/objectCreatorBuilder.test.mjs` | Exit 0; only staging write plus canonical citation remain. |
-| A3 | Commit-side exact copy | `npx vitest run skills/qa-browser-test/scripts/test/unit-commit/screenshotHop.test.mjs skills/qa-browser-test/scripts/test/unit-commit/screenshotAuditor.test.mjs skills/qa-browser-test/scripts/test/atomicUnitCommitParallel.test.mjs` | Exit 0; basenames preserved and counts include copied files. |
-| A4 | Docs/agent cards and regression | `npx vitest run skills/qa-browser-test/scripts/test/agentScenarioExecutorUsageClause.test.mjs skills/qa-browser-test/scripts/test/agentObjectCreatorUsageClause.test.mjs skills/qa-browser-test/scripts/test/skillMdContent.test.mjs && npm run ratchet:qbt && npm test` | Exit 0. |
+| # | Check | Command | Pass criterion | Result |
+|---|---|---|---|---|
+| A1 | GAP and compact prompt contract | `npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/knownProductGaps.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/scenarioRunner.test.mjs skills/qa-browser-test/scripts/test/browser-session/strategyTestPreamble.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/unitPromptBlocks.test.mjs skills/qa-browser-test/scripts/test/scenarioRunnerV2.test.mjs` | Exit 0; closed token gate and compact one-task contract pass. | ✅ 204/204 |
+| A2 | Prompt-side screenshot route | `npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/screenshotLocation.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/objectCreatorBuilder.test.mjs` | Exit 0; only staging write plus canonical citation remain. | ✅ 53/53 |
+| A3 | Commit-side exact copy | `npx vitest run skills/qa-browser-test/scripts/test/unit-commit/screenshotHop.test.mjs skills/qa-browser-test/scripts/test/unit-commit/screenshotAuditor.test.mjs skills/qa-browser-test/scripts/test/atomicUnitCommitParallel.test.mjs` | Exit 0; basenames preserved and counts include copied files. | ✅ 62/62 |
+| A3b | Approved-deviation termination fence | `npx vitest run skills/qa-browser-test/scripts/test/dispatch-control/runtimeTermination.test.mjs skills/qa-browser-test/scripts/test/dispatch-control/advanceDispatchPool.test.mjs skills/qa-browser-test/scripts/test/dispatch-control/advanceDispatchPoolCli.test.mjs skills/qa-browser-test/scripts/test/dispatch-control/stageDispatchLifecycle.test.mjs` | Exit 0; every external attempt has bound cancellable identity, all stall side effects and attempt-3 exhaustion wait for an exact create-only terminated receipt, siblings may commit but no new work launches while termination is outstanding, and classic/manual execution is covered. | ✅ 146/146 |
+| A4 | Docs/agent cards and regression | `npx vitest run skills/qa-browser-test/scripts/test/agentScenarioExecutorUsageClause.test.mjs skills/qa-browser-test/scripts/test/agentObjectCreatorUsageClause.test.mjs skills/qa-browser-test/scripts/test/skillMdContent.test.mjs && npm run ratchet:qbt && npm test` | Exit 0. | ✅ Docs 64/64; ratchet clean; full suite green |
 
 **Verification — eyeball (human, evidence pre-captured)**
 
-| # | What to look at | How to get there | What "good" looks like | Evidence artifact |
-|---|---|---|---|---|
-| E1 | Representative selector and non-selector prompts | Save one generated selector prompt and one Export Options prompt from tests | Both are one task; only selector prompt contains all GAP-2607 dossiers; neither contains child-side move prose; output skeleton remains understandable. | Stage SDD workspace prompt fixtures. |
+| # | What to look at | How to get there | What "good" looks like | Evidence artifact | Result |
+|---|---|---|---|---|---|
+| E1a | Representative selector and non-selector prompts | Save one generated selector prompt and one Export Options prompt from tests | Both are one task; only selector prompt contains all GAP-2607 dossiers; neither contains child-side move prose; output skeleton remains understandable. | Stage SDD workspace prompt fixtures. | ✅ Human-confirmed by direct inspection |
+| E1b | Stalled-child termination fixture | Run the Stage 3 termination integration fixture and inspect its decision trace, runtime binding, terminated receipt, events, screenshot staging directory, and next-generation manifest | Before the exact receipt: only `termination_required`, sibling commits are retained, and no close/stall/cleanup/exhaustion/launch occurs. After the receipt: close precedes stall and cleanup, then attempts 1–2 retry or attempt 3 exhausts; exact screenshot basenames cannot be contaminated by the terminated writer. | Stage SDD workspace termination fixture and test log. | ✅ Human-confirmed by direct inspection |
 
 **Coverage map**
 
 | Milestone claim | Proven by |
 |---|---|
-| One task remains complete but unrelated units omit GAP-2607 | A1, E1 |
-| Finding/output prose is compact and non-duplicated | A1, E1 |
+| One task remains complete but unrelated units omit GAP-2607 | A1, E1a |
+| Finding/output prose is compact and non-duplicated | A1, E1a |
 | Child writes only under the pinned owner and cites canonical path | A2 |
 | Orchestrator copies exact basenames and reports failures | A3 |
+| A live stalled child cannot contaminate the preserved unit-scoped screenshot path after retry | A3b, E1b |
+| Attempts 1–3, classic/manual execution, objects, and scenarios all fail closed until exact parent-adapter termination evidence | A3b, E1b |
+| Already-running siblings may commit, but no new work launches while termination is outstanding | A3b, E1b |
 
 ### Stage 4 — Proven-absence registry, capture-failure evidence, and real knowledge-save visibility
 

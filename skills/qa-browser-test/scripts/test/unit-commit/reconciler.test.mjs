@@ -72,15 +72,20 @@ describe('reconcileFromDisk', () => {
     await appendScenarioStartEvent(runDir, {
       stage: 'execution', attempt: 2, scenario_id: id, timestamp: '2026-08-25T09:00:00.000Z',
     })
+    const sessionOwnerDir = join(runDir, 'exact-resume-owner')
     await recordStageDispatches(runDir, [{
       stage: 'execution', unit_kind: 'scenario', unit_id: id, generation: 2,
-      output_path: attemptPath, session: 'qa-R', parallel: false,
+      output_path: attemptPath, session: 'qa-R', parallel: false, session_owner_dir: sessionOwnerDir,
     }])
+    const stagingDir = join(sessionOwnerDir, '.playwright-cli', id)
+    mkdirSync(stagingDir, { recursive: true })
+    writeFileSync(join(stagingDir, '017-resume-proof.png'), 'proof')
 
     await reconcileFromDiskWithAdmission(runDir)
 
     expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(true)
     expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(true)
+    expect(readFileSync(join(runDir, 'scenarios', id, 'screenshots', '017-resume-proof.png'), 'utf8')).toBe('proof')
     expect((await readEvents(runDir)).filter((event) => event.kind === 'scenario_end' && event.id === id)).toHaveLength(1)
   })
 

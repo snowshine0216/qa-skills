@@ -20,11 +20,11 @@ async function defaultCommit(input) {
   return commitUnit(input)
 }
 
-export async function advanceV3DispatchLifecycle({
+async function advanceScenarioDispatchLifecycle({
   runDir, observedAt = new Date().toISOString(), records, events,
-  close = closeAndVerifyGone, commit = defaultCommit,
+  close = closeAndVerifyGone, commit = defaultCommit, sessionOwnerDir, ledgerStage,
 } = {}) {
-  const sourceRecords = records ?? await readStageDispatches(runDir, 'execution_v3')
+  const sourceRecords = records ?? await readStageDispatches(runDir, ledgerStage)
   const sourceEvents = events ?? await readEvents(runDir)
   for (const record of activeStageDispatchRecords(sourceRecords, sourceEvents)) {
     assertManagedRequestOutputPath(runDir, 'scenario', record)
@@ -32,15 +32,23 @@ export async function advanceV3DispatchLifecycle({
   const onValid = (record) => commit({
     runDir, kind: 'scenario', unitId: record.unit_id,
     attempt: record.generation, generation: record.generation,
-    parallel: true, outputPath: record.output_path,
+    parallel: true, outputPath: record.output_path, sessionOwnerDir,
   })
   const onExhausted = async (record, syntheticResult, completedAt) => {
     await writeSynthetic(record.output_path, syntheticResult, completedAt)
     return onValid(record)
   }
   return advanceRecordedStageLifecycle({
-    runDir, records: sourceRecords, events: sourceEvents, observedAt,
+    runDir, records: sourceRecords, events: sourceEvents, observedAt, sessionOwnerDir,
     observationOptions: () => ({ validate: (result) => assessCommitResult(result, 'scenario') }),
     close, onValid, onExhausted,
   })
+}
+
+export function advanceV3DispatchLifecycle(input = {}) {
+  return advanceScenarioDispatchLifecycle({ ...input, ledgerStage: 'execution_v3' })
+}
+
+export function advanceClassicDispatchLifecycle(input = {}) {
+  return advanceScenarioDispatchLifecycle({ ...input, ledgerStage: 'execution' })
 }

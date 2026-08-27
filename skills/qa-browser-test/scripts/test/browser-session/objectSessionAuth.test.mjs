@@ -23,6 +23,24 @@ describe('buildObjectAuthPlan', () => {
 })
 
 describe('authenticateObjectSessions', () => {
+  it('threads the owner to the default authentication runner', async () => {
+    const seen = []
+    const runCli = async (args, options) => {
+      seen.push(options)
+      if (args.some((arg) => arg.includes('querySelector'))) return { code: 0, stdout: 'false\n', stderr: '' }
+      if (args.some((arg) => arg.includes('location.href'))) return { code: 0, stdout: '"https://example.test/app"\n', stderr: '' }
+      return { code: 0, stdout: '', stderr: '' }
+    }
+    await authenticateObjectSessions({
+      runDir: '/runs/R', laneCount: 1, sessionOwnerDir: '/checkout', runCli,
+      envInfo: {
+        QA_APP_URL: 'https://example.test/app', QA_LIBRARY_DEFAULT_USER: 'default-user',
+        QA_LIBRARY_DEFAULT_PASS: 'sentinel',
+      },
+    })
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen.every((options) => options?.cwd === '/checkout')).toBe(true)
+  })
   it('serially opens/authenticates oN sessions before creation work overlaps', async () => {
     let inFlight = 0
     let maximum = 0
@@ -58,6 +76,17 @@ describe('authenticateObjectSessions', () => {
 })
 
 describe('object session closure', () => {
+  it('threads the exact owner through completion and retry closure', async () => {
+    const seen = []
+    const close = async (input) => { seen.push(input); return { ok: true, gone: true } }
+    await closeObjectSessions({ runDir: '/runs/R', laneCount: 1, sessionOwnerDir: '/checkout', close })
+    await closeObjectSessionBeforeRetry({ runDir: '/runs/R', laneNumber: 1, sessionOwnerDir: '/checkout', close })
+    expect(seen).toEqual([
+      { session: 'qa-R', sessionOwnerDir: '/checkout' },
+      { session: 'qa-R', sessionOwnerDir: '/checkout' },
+    ])
+  })
+
   it('closes the shared base session in serial mode', async () => {
     const seen = []
     await closeObjectSessions({

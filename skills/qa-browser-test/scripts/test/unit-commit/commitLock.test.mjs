@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
-import { mkdtempSync, rmSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { staleLockDecision, withCommitLock, DEFAULT_MAX_AGE_MS, DEFAULT_TIMEOUT_MS } from '../../lib/unit-commit/commitLock.mjs'
@@ -138,6 +138,16 @@ describe('withCommitLock (shell, real fs)', () => {
     await withCommitLock(runDir, async () => { ran = true }, { retryMs: 5, timeoutMs: 5000 })
     expect(ran).toBe(true)
     expect(existsSync(join(runDir, '.commit.lock'))).toBe(false)
+  })
+
+  it('does not unlink a replacement lock when the original holder releases', async () => {
+    const lockPath = join(runDir, '.commit.lock')
+    const replacement = { pid: process.pid, hostname: hostname(), acquired_at: Date.now(), token: 'replacement' }
+    await withCommitLock(runDir, async () => {
+      writeFileSync(lockPath, JSON.stringify(replacement))
+    })
+
+    expect(JSON.parse(readFileSync(lockPath, 'utf8'))).toEqual(replacement)
   })
 
   // F1: if writeFile fails after open() succeeds, lock must not be stranded

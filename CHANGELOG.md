@@ -1,3 +1,19 @@
+## [0.17.1.24] - 2026-08-27
+
+### Added
+
+- **QBT stalled attempts require exact parent-adapter termination evidence.** Every external scenario, object, standalone-file, classic, and v3 attempt carries a stable dispatch identity, cancellable runtime binding, and create-only terminated receipt before cleanup, retry, exhaustion, or replacement can proceed.
+
+### Changed
+
+- **Executor prompts are compact and relevance-scoped.** Unrelated units omit GAP-2607, while selector-relevant units retain all three dossiers and one complete output/finding contract.
+- **Screenshots stage under the pinned Playwright owner.** Executors write only to their unit-scoped staging directory; orchestrator commit glue copies citation-preserving basenames into canonical scenario or object storage.
+
+### Fixed
+
+- **Outstanding termination fences suppress every new launch without blocking sibling commits.** Receipt validation, session-close verification, ordered stall recovery, and attempt-three exhaustion fail closed across all dispatch paths.
+- **Commit and dispatch locks publish and release atomically.** Crash recovery, stale reclaim, replacement-lock safety, and termination-request/commit mutual exclusion prevent concurrent writers and late attempts from contaminating preserved output.
+
 ## [0.17.1.23] - 2026-08-25
 
 ### Added

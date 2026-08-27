@@ -1,8 +1,10 @@
 // Single-writer inter-process lock for the run-dir commit path.
 // Pure core: staleLockDecision. Shell: withCommitLock (O_EXCL create + retry + reclaim).
-import { open, readFile, stat, unlink } from 'node:fs/promises'
+import { open, readFile, rename, stat, unlink } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { hostname as osHostname } from 'node:os'
 import { join } from 'node:path'
+import { withNamedLockGate } from './namedLockGate.mjs'
 
 const LOCK_FILE = '.commit.lock'
 
@@ -23,11 +25,17 @@ export const DEFAULT_TIMEOUT_MS = SYNC_FINDINGS_TIMEOUT_MS + IN_LOCK_SUBPROCESS_
 //                                                   are reclaimed immediately even when fresh]
 //   - age > maxAgeMs         → stale (expired)
 //   - otherwise              → held
-export function staleLockDecision({ holder, mtimeMs, now, hostname, isAlive, maxAgeMs = DEFAULT_MAX_AGE_MS }) {
+export function staleLockDecision({
+  holder, mtimeMs, now, hostname, isAlive, maxAgeMs = DEFAULT_MAX_AGE_MS,
+  preserveLiveOwner = false,
+}) {
   if (!holder || typeof holder.pid !== 'number') return { stale: true, reason: 'corrupt' }
   // F2: check same-host dead-pid BEFORE age so a genuinely dead same-host process is
   // reclaimed immediately regardless of mtime freshness (no stale-lock-denial window).
-  if (holder.hostname === hostname && !isAlive(holder.pid)) return { stale: true, reason: 'dead_pid' }
+  if (holder.hostname === hostname) {
+    if (!isAlive(holder.pid)) return { stale: true, reason: 'dead_pid' }
+    if (preserveLiveOwner) return { stale: false, reason: 'held' }
+  }
   if (now - mtimeMs > maxAgeMs) return { stale: true, reason: 'expired' }
   return { stale: false, reason: 'held' }
 }
@@ -44,7 +52,7 @@ async function readHolder(lockPath) {
 
 // F3: treat ENOENT as "gone" (benign — caller retries create); surface other errors
 // so EACCES/EIO/EROFS on shared-FS run dirs are visible instead of silently spinning.
-async function tryReclaim(lockPath, { maxAgeMs }) {
+async function tryReclaim(lockPath, { maxAgeMs, preserveLiveOwner, _afterStaleDecision }) {
   let info
   try {
     info = await stat(lockPath)
@@ -61,8 +69,10 @@ async function tryReclaim(lockPath, { maxAgeMs }) {
     hostname: osHostname(),
     isAlive: pidAlive,
     maxAgeMs,
+    preserveLiveOwner,
   })
   if (decision.stale) {
+    await _afterStaleDecision?.({ lockPath, holder, decision })
     try {
       await unlink(lockPath)
     } catch (err) {
@@ -79,57 +89,88 @@ async function tryReclaim(lockPath, { maxAgeMs }) {
 // Shell: acquire the lock, run fn, release on success AND on throw (try/finally).
 // Optional fault-injection for tests only: pass `_writeFileFault` (an Error) to simulate
 // a non-EEXIST writeFile failure after O_EXCL create succeeds (verifies F1 cleanup).
-export async function withCommitLock(runDir, fn, {
+async function acquireLock(lockPath, options) {
+  const { retryMs, timeoutMs, maxAgeMs, preserveLiveOwner, _writeFileFault, _afterStaleDecision } = options
+  const deadline = Date.now() + timeoutMs
+  while (true) {
+    const ownership = await withNamedLockGate(lockPath, async () => {
+      let acquiredFd = null
+      try {
+        acquiredFd = await open(lockPath, 'wx')
+        if (_writeFileFault) throw _writeFileFault
+        const token = randomUUID()
+        await acquiredFd.writeFile(JSON.stringify({
+          pid: process.pid, hostname: osHostname(), acquired_at: Date.now(), token,
+        }))
+        return { fh: acquiredFd, token }
+      } catch (err) {
+      // F1: if open() succeeded but writeFile() threw a non-EEXIST error, close + unlink
+      // the just-created lockfile before rethrowing — prevents a stranded lock.
+        if (acquiredFd !== null) {
+          try { await acquiredFd.close() } catch { /* best effort */ }
+          try { await unlink(lockPath) } catch { /* best effort */ }
+        }
+        if (err.code !== 'EEXIST') throw err
+        await tryReclaim(lockPath, { maxAgeMs, preserveLiveOwner, _afterStaleDecision })
+        return null
+      }
+    }, { retryMs, timeoutMs })
+    if (ownership) return ownership
+    if (Date.now() > deadline) {
+      const error = new Error(`LOCK_TIMEOUT: could not acquire ${lockPath} within ${timeoutMs}ms`)
+      error.code = 'LOCK_TIMEOUT'
+      throw error
+    }
+    await sleep(retryMs)
+  }
+}
+
+async function releaseLock(lockPath, { fh, token }, gateOptions) {
+  try {
+    await fh.close()
+  } catch (err) {
+    console.warn(`[commitLock] finally: fh.close() failed for ${lockPath} (${err.code ?? err.message})`)
+  }
+  await withNamedLockGate(lockPath, async () => {
+    const holder = await readHolder(lockPath)
+    if (holder?.token !== token) return
+    await gateOptions._afterReleaseOwnershipObserved?.({ lockPath, holder, token })
+    const movedPath = `${lockPath}.release-${randomUUID()}`
+    try {
+      await rename(lockPath, movedPath)
+      if ((await readHolder(movedPath))?.token !== token) {
+        await rename(movedPath, lockPath)
+        return
+      }
+      await unlink(movedPath)
+    } catch (err) {
+      console.warn(`[commitLock] finally: release failed for ${lockPath} (${err.code ?? err.message})`)
+    }
+  }, gateOptions)
+}
+
+export async function withNamedRunLock(runDir, lockFile, fn, {
   retryMs = DEFAULT_RETRY_MS,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   maxAgeMs = DEFAULT_MAX_AGE_MS,
-  _writeFileFault = null,  // test-only fault injection
+  preserveLiveOwner = false,
+  _writeFileFault = null,
+  _afterStaleDecision,
+  _afterReleaseOwnershipObserved,
 } = {}) {
-  const lockPath = join(runDir, LOCK_FILE)
-  const deadline = Date.now() + timeoutMs
-  let fh = null
-  while (fh === null) {
-    let acquiredFd = null
-    try {
-      acquiredFd = await open(lockPath, 'wx')
-      if (_writeFileFault) throw _writeFileFault  // fault injection (test-only)
-      await acquiredFd.writeFile(JSON.stringify({ pid: process.pid, hostname: osHostname(), acquired_at: Date.now() }))
-      fh = acquiredFd
-      acquiredFd = null  // ownership transferred to fh
-    } catch (err) {
-      // F1: if open() succeeded but writeFile() threw a non-EEXIST error, close + unlink
-      // the just-created lockfile before rethrowing — prevents a stranded lock.
-      if (acquiredFd !== null) {
-        try { await acquiredFd.close() } catch { /* best effort */ }
-        try { await unlink(lockPath) } catch { /* best effort */ }
-      }
-      if (err.code === 'EEXIST') {
-        if (Date.now() > deadline) {
-          const e = new Error(`LOCK_TIMEOUT: could not acquire ${lockPath} within ${timeoutMs}ms`)
-          e.code = 'LOCK_TIMEOUT'
-          throw e
-        }
-        await tryReclaim(lockPath, { maxAgeMs })
-        await sleep(retryMs)
-      } else {
-        throw err
-      }
-    }
-  }
+  const lockPath = join(runDir, lockFile)
+  const ownership = await acquireLock(lockPath, {
+    retryMs, timeoutMs, maxAgeMs, preserveLiveOwner, _writeFileFault, _afterStaleDecision,
+  })
   try {
     return await fn()
   } finally {
-    // F4: log close/unlink failures but do NOT rethrow from finally — releasing best-effort
-    // must not mask the real return value or the original thrown error.
-    try {
-      await fh.close()
-    } catch (err) {
-      console.warn(`[commitLock] finally: fh.close() failed for ${lockPath} (${err.code ?? err.message})`)
-    }
-    try {
-      await unlink(lockPath)
-    } catch (err) {
-      console.warn(`[commitLock] finally: unlink failed for ${lockPath} (${err.code ?? err.message})`)
-    }
+    await releaseLock(lockPath, ownership, {
+      retryMs, timeoutMs, _afterReleaseOwnershipObserved,
+    })
   }
+}
+
+export function withCommitLock(runDir, fn, options = {}) {
+  return withNamedRunLock(runDir, LOCK_FILE, fn, options)
 }

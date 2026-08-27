@@ -8,14 +8,21 @@ import { observeOutput } from './outputObservation.mjs'
 import { readJson } from '../../../../../lib/json-io.mjs'
 import { validatePreparedBatch } from '../batch/preparedBatch.mjs'
 import { readStageDispatches } from './stageDispatchLedger.mjs'
+import { resolveRecordedSessionOwnerDir } from '../browser-session/sessionOwnerDir.mjs'
+import { inspectExistingTerminationFence } from './terminationFence.mjs'
+import { underDispatchAdvanceLock } from './dispatchAdvanceLock.mjs'
 
 const terminalKind = (kind) => (kind === 'object' ? 'object_end' : 'scenario_end')
 const startKind = (kind) => (kind === 'object' ? 'object_start' : 'scenario_start')
 const unitIdOf = (event) => event.id ?? event.scenario_id ?? event.object_name
+const eventUnitKind = (event) => String(event.kind).startsWith('scenario_')
+  ? 'scenario'
+  : (event.unit_kind === 'standalone_file' ? 'standalone_file' : 'object')
 
 function activeStarts(events, kind) {
   const latest = new Map()
   for (const event of events) {
+    if (eventUnitKind(event) !== kind) continue
     const unitId = unitIdOf(event)
     if (!unitId) continue
     if (event.kind === startKind(kind)) latest.set(unitId, event)
@@ -79,7 +86,7 @@ function outputPathFor(runDir, kind, event, preparedRequests, managedRequests) {
   return unitResultPath(container)
 }
 
-async function admitStart(runDir, kind, event, outputPath, observedAt) {
+async function admitStart(runDir, kind, event, outputPath, observedAt, sessionOwnerDir) {
   const unitId = unitIdOf(event)
   const observed = await observeOutput({
     outputPath,
@@ -92,20 +99,24 @@ async function admitStart(runDir, kind, event, outputPath, observedAt) {
   const { commitUnit } = await import('../unit-commit/atomicUnitCommit.mjs')
   return commitUnit({
     runDir, kind, unitId, attempt: event.attempt, generation: event.attempt,
-    outputPath,
+    outputPath, sessionOwnerDir,
     parallel: isAttemptResultPath(outputPath, {
       runDir, kind, unitId, generation: event.attempt,
     }),
   })
 }
 
-export async function admitCurrentGenerationOutputs(runDir, {
+async function admitCurrentGenerationOutputsClaimed(runDir, {
   observedAt = new Date().toISOString(),
+  sessionOwnerDir,
 } = {}) {
   const events = await readEvents(runDir)
   const prepared = await readJson(`${runDir}/batches/prepared_batch.json`, null)
   const preparedRequests = Array.isArray(prepared?.requests)
-    ? prepared.requests.map((request) => ({ ...request, kind: 'scenario' }))
+    ? prepared.requests.map((request) => ({
+        ...request, kind: 'scenario', unit_kind: 'scenario',
+        session_owner_dir: prepared.session_owner_dir,
+      }))
     : []
   const managedRequests = await readManagedRequests(runDir)
   const starts = ['object', 'scenario'].flatMap((kind) => activeStarts(events, kind).map((event) => ({ kind, event })))
@@ -118,12 +129,31 @@ export async function admitCurrentGenerationOutputs(runDir, {
   // Resolve and validate every active booking before the first commit. A later malformed
   // start therefore cannot leave earlier units partially admitted on the same resume.
   const admissions = starts.map(({ kind, event }) => ({
-    kind, event, outputPath: outputPathFor(runDir, kind, event, preparedRequests, managedRequests),
+    kind, event,
+    outputPath: outputPathFor(runDir, kind, event, preparedRequests, managedRequests),
+    ownerRecord: matchingRequest(managedRequests, kind, event)
+      ?? matchingRequest(preparedRequests, kind, event),
   }))
+  const effectiveSessionOwnerDir = resolveRecordedSessionOwnerDir(
+    admissions.map(({ ownerRecord }) => ownerRecord).filter(Boolean),
+    sessionOwnerDir,
+    'resume output admission',
+  )
   const committed = []
-  for (const { kind, event, outputPath } of admissions) {
-    const result = await admitStart(runDir, kind, event, outputPath, observedAt)
+  for (const { kind, event, outputPath, ownerRecord } of admissions) {
+    const fenced = ownerRecord?.dispatch_identity
+      ? await inspectExistingTerminationFence({ runDir, record: ownerRecord, requestedAt: observedAt })
+      : null
+    if (fenced) continue
+    const result = await admitStart(
+      runDir, kind, event, outputPath, observedAt, effectiveSessionOwnerDir,
+    )
     if (result) committed.push({ kind, unitId: unitIdOf(event), attempt: event.attempt })
   }
   return committed
+}
+
+export function admitCurrentGenerationOutputs(runDir, options = {}) {
+  return underDispatchAdvanceLock(runDir, options.dispatchAdvanceClaim, (claim) =>
+    admitCurrentGenerationOutputsClaimed(runDir, { ...options, dispatchAdvanceClaim: claim }))
 }

@@ -41,7 +41,7 @@ export async function reconcileBeforeStage(opts, state, envs, env = process.env)
   if (!shouldReconcileOnEntry(opts.stage)) return state
   try {
     const { reconcileFromDiskWithAdmission } = await import('../unit-commit/reconcileOnEntry.mjs')
-    await reconcileFromDiskWithAdmission(opts.runDir)
+    await reconcileFromDiskWithAdmission(opts.runDir, { sessionOwnerDir: opts.sessionOwnerDir })
     return await loadState(opts.runDir, loadStateSeed(opts, env, envs, state.task.flags))
   } catch (err) {
     if (isLegacyLayoutError(err)) {

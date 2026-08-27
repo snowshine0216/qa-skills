@@ -6,11 +6,12 @@ const spawnFailure = (bin, error) => ({
   stderr: `${bin} spawn failed: ${error?.code || error?.name || 'unknown'}`,
 })
 
-export function runPlaywrightCli(args) {
+export function runPlaywrightCli(args, options = {}) {
   const bin = process.env.QA_BROWSER_PLAYWRIGHT_CLI_BIN || 'playwright-cli'
+  const { spawn = spawnSync, ...spawnOptions } = options
   let result
   try {
-    result = spawnSync(bin, args, { encoding: 'utf8' })
+    result = spawn(bin, args, { encoding: 'utf8', ...spawnOptions })
   } catch (error) {
     return Promise.resolve(spawnFailure(bin, error))
   }

@@ -11,7 +11,19 @@ const dependenciesOf = (item) => {
 const isRetry = (item) => item.retry === true || (Number.isInteger(item.attempt) && item.attempt > 1)
 
 const unitIdOf = (item) => item.id ?? item.name
-const poolRequest = (unit) => ({ unit_id: unitIdOf(unit), generation: unit.attempt ?? 1, unit })
+const unitKey = (item) => `${item.kind ?? 'strategy_object'}::${unitIdOf(item)}`
+const poolRequest = (unit) => ({ unit_id: unitKey(unit), generation: unit.attempt ?? 1, unit })
+const normalizedActiveKey = (value) => {
+  if (value && typeof value === 'object') return unitKey(value)
+  return String(value).includes('::') ? String(value) : `strategy_object::${value}`
+}
+const unitFromKey = (key) => {
+  const separator = key.indexOf('::')
+  return { kind: key.slice(0, separator), id: key.slice(separator + 2) }
+}
+const normalizeSessionKeys = (sessions) => Object.fromEntries(
+  Object.entries(sessions ?? {}).map(([key, session]) => [normalizedActiveKey(key), session]),
+)
 
 export const resolveObjectLaneLimit = (env) => env?.QA_BROWSER_PARALLEL === 'false'
   ? 1
@@ -23,7 +35,7 @@ function dependencyState(items, created, active) {
     return unmet.length > 0 ? [{ item, reason: 'DEPENDENCY_UNMET', unmet }] : []
   })
   const blockedIds = new Set(blocked.map(({ item }) => unitIdOf(item)))
-  const eligible = items.filter((item) => !active.has(unitIdOf(item)) && !blockedIds.has(unitIdOf(item)))
+  const eligible = items.filter((item) => !active.has(unitKey(item)) && !blockedIds.has(unitIdOf(item)))
   return { blocked, eligible }
 }
 
@@ -40,8 +52,8 @@ function planRetry(retry, eligible, dependencyBlocked, active, priorSessions) {
     serialMatrix: false,
     launches: pool.launches.map(({ unit }) => unit),
     blocked: [...dependencyBlocked, ...otherBlocked],
-    laneAssignments: objectLane(priorSessions?.[unitIdOf(retry)])
-      ? { [unitIdOf(retry)]: objectLane(priorSessions[unitIdOf(retry)]) }
+    laneAssignments: objectLane(priorSessions?.[unitKey(retry)])
+      ? { [unitIdOf(retry)]: objectLane(priorSessions[unitKey(retry)]) }
       : {},
   }
 }
@@ -51,9 +63,9 @@ const objectLane = (session) => Number(String(session ?? '').match(/-o([1-5])$/)
 function assignFreeLanes(launches, active, activeSessions, laneLimit) {
   const browserLaunches = launches.filter((unit) => unit.kind !== 'standalone_file')
   if (browserLaunches.length === 0 || laneLimit <= 1) return {}
-  const activeBrowser = [...active].filter((id) => Boolean(activeSessions?.[id]))
+  const activeBrowser = [...active].filter((key) => Boolean(activeSessions?.[key]))
   if (browserLaunches.length === 1 && active.size === 0 && launches.length === 1) return {}
-  const known = activeBrowser.map((id) => objectLane(activeSessions?.[id]))
+  const known = activeBrowser.map((key) => objectLane(activeSessions?.[key]))
   const occupied = known.some((lane) => lane === null)
     ? new Set(Array.from({ length: laneLimit }, (_, index) => index + 1))
     : new Set(known)
@@ -63,12 +75,12 @@ function assignFreeLanes(launches, active, activeSessions, laneLimit) {
 }
 
 function planIndependent(eligible, active, activeSessions, laneLimit, dependencyBlocked) {
-  const eligibleIds = new Set(eligible.map(unitIdOf))
+  const eligibleIds = new Set(eligible.map(unitKey))
   const activeRequests = [...active]
     .filter((id) => !eligibleIds.has(id))
-    .map((id) => poolRequest({ id }))
-  const events = [...active].map((id) => ({ kind: 'object_start', id, object_name: id, attempt: 1 }))
-  const observations = Object.fromEntries([...active].map((id) => [id, { kind: 'missing' }]))
+    .map((id) => poolRequest(unitFromKey(id)))
+  const events = [...active].map((key) => ({ kind: 'scenario_start', id: key, scenario_id: key, attempt: 1 }))
+  const observations = Object.fromEntries([...active].map((key) => [key, { kind: 'missing' }]))
   const pool = advanceDispatchPool({
     requests: [...activeRequests, ...eligible.map(poolRequest)], events, observations, laneLimit,
   })
@@ -92,10 +104,12 @@ export function planObjectDispatch({ pending, createdIds, activeIds, activeSessi
   }
 
   const created = new Set(createdIds || [])
-  const active = new Set(activeIds || [])
+  const active = new Set((activeIds || []).map(normalizedActiveKey))
+  const normalizedActiveSessions = normalizeSessionKeys(activeSessions)
+  const normalizedPriorSessions = normalizeSessionKeys(priorSessions)
   const { blocked, eligible } = dependencyState(items, created, active)
   const retry = eligible.find(isRetry)
   return retry
-    ? planRetry(retry, eligible, blocked, active, priorSessions)
-    : planIndependent(eligible, active, activeSessions, laneLimit, blocked)
+    ? planRetry(retry, eligible, blocked, active, normalizedPriorSessions)
+    : planIndependent(eligible, active, normalizedActiveSessions, laneLimit, blocked)
 }

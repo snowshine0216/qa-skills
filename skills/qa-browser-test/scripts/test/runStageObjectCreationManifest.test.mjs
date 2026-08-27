@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, realpathSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { runObjectCreation } from '../lib/object-provisioning/objectCreationStage.mjs'
@@ -9,6 +9,7 @@ import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 import { deriveSessionName } from '../lib/browser-session/sessionName.mjs'
 import { authenticateObjectSessions as authenticateObjectSessionsReal } from '../lib/browser-session/objectSessionAuth.mjs'
+import { installTerminationEvidence } from './dispatch-control/terminationLifecycleFixtures.mjs'
 
 function buildState(runDir, overrides = {}) {
   const task = defaultTask('R1', '/p.md', null, {})
@@ -57,7 +58,13 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
   })
 
   it('emits independent strategy objects on distinct oN sessions', async () => {
-    const authenticateObjectSessions = vi.fn(async () => [])
+    const order = []
+    const authenticateObjectSessions = vi.fn(async () => { order.push('auth'); return [] })
+    const clearStagedScreenshots = vi.fn(async ({ writeDir }) => {
+      order.push(`clear:${writeDir}`)
+      return { removed: 0, basenames: [] }
+    })
+    const sessionOwnerDir = join(runDir, 'checkout')
     writeFileSync(join(runDir, 'objects_to_create.json'), JSON.stringify({
       standalone_files: [],
       strategy_objects: [
@@ -66,7 +73,9 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
         { name: 'Obj-C', object_type: 'dashboard', creation_steps: 'C', scenarios: ['s3'], status: 'created', env_info: { role: 'library' } },
       ],
     }))
-    const manifestPath = await captureManifest(buildState(runDir), runDir, { authenticateObjectSessions })
+    const manifestPath = await captureManifest(buildState(runDir), runDir, {
+      authenticateObjectSessions, clearStagedScreenshots, sessionOwnerDir,
+    })
     expect(manifestPath).toContain('spawn_manifest_objects.json')
 
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -80,6 +89,18 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     ])
     expect(authenticateObjectSessions).toHaveBeenCalledOnce()
     expect(authenticateObjectSessions.mock.calls[0][0]).toMatchObject({ laneCount: 2 })
+    expect(clearStagedScreenshots.mock.calls.map(([arg]) => arg.writeDir)).toEqual([
+      join(sessionOwnerDir, '.playwright-cli', 'Obj-A'),
+      join(sessionOwnerDir, '.playwright-cli', 'Obj-B'),
+    ])
+    expect(order).toEqual([
+      'auth',
+      `clear:${join(sessionOwnerDir, '.playwright-cli', 'Obj-A')}`,
+      `clear:${join(sessionOwnerDir, '.playwright-cli', 'Obj-B')}`,
+    ])
+    expect(objectEntries.every((entry) => (
+      entry.dispatch.env.QA_BROWSER_SCREENSHOT_DIR.startsWith(`${sessionOwnerDir}/.playwright-cli/`)
+    ))).toBe(true)
     expect(objectEntries.map((entry) => entry.dispatch.args.output_file)).toEqual([
       join(runDir, 'objects', 'Obj-A', 'attempts', '1', 'result.json'),
       join(runDir, 'objects', 'Obj-B', 'attempts', '1', 'result.json'),
@@ -119,7 +140,7 @@ describe('Stage 5 (object_creation) — per-object manifest', () => {
     }))
     writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
       kind: 'object_start', stage: 'object_creation', id: 'fixture.csv', object_name: 'fixture.csv',
-      attempt: 1, timestamp: '2026-08-25T09:00:00.000Z',
+      unit_kind: 'standalone_file', attempt: 1, timestamp: '2026-08-25T09:00:00.000Z',
     }) + '\n')
     const authenticated = []
     const authenticateObjectSessions = (input) => authenticateObjectSessionsReal({
@@ -318,7 +339,7 @@ describe('Stage 5 — D2 re-entry status', () => {
 const MATRIX = new URL('./fixtures/subObjectV1/matrix.json', import.meta.url).pathname
 
 async function setupMatrixRunDir(matrixPath) {
-  const runDir = mkdtempSync(join(tmpdir(), 'mx-'))
+  const runDir = mkdtempSync(join(realpathSync(tmpdir()), 'mx-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
   writeFileSync(join(runDir, 'context', 'environment.json'), JSON.stringify({}))
   writeFileSync(join(runDir, 'task.json'), '{}')
@@ -343,6 +364,9 @@ describe('runObjectCreation — matrix per-page manifest', () => {
     const manifest = JSON.parse(readFileSync(join(runDir, 'spawn_manifest_objects.json'), 'utf8'))
     expect(manifest.requests.length).toBeGreaterThan(0)
     expect(manifest.requests.every(r => r.dispatch.agentName === 'qa-object-creator')).toBe(true)
+    expect(manifest.requests.every((request) => (
+      request.dispatch.args.output_file.includes(`/attempts/${request.generation}/result.json`)
+    ))).toBe(true)
     // page 1.1 has V1_1 created:true but S1_1 created:false → still pending → present
     expect(manifest.requests.some(r => r.dispatch.args.label.includes('1.1'))).toBe(true)
     // Boundary (Task 5): the manifest must never carry a bare bookkeeping path to the
@@ -367,6 +391,95 @@ describe('runObjectCreation — matrix per-page manifest', () => {
         attempt: 1,
       })),
     })
+  })
+
+  it('keeps a lone active matrix page fenced instead of treating object_start as retry permission', { timeout: 120000 }, async () => {
+    const setup = await setupMatrixRunDir(MATRIX)
+    runDir = setup.runDir
+    await expectSpawnManifest(runDir)
+    const firstManifest = readFileSync(join(runDir, 'spawn_manifest_objects.json'), 'utf8')
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'object_start', stage: 'object_creation', id: '1.1', object_name: '1.1', attempt: 1,
+      timestamp: '2026-08-25T09:00:00.000Z',
+    }) + '\n')
+
+    const result = await runObjectCreation(buildState(runDir), {
+      runDir, observedAt: '2026-08-25T09:30:00.000Z', authenticateObjectSessions: async () => [],
+    })
+
+    expect(result.task.stages.object_creation.status).toBe('in_progress')
+    expect(readFileSync(join(runDir, 'spawn_manifest_objects.json'), 'utf8')).toBe(firstManifest)
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map((line) => JSON.parse(line))
+    expect(events.filter((event) => event.kind === 'object_start')).toHaveLength(1)
+    expect(events.some((event) => event.kind === 'object_attempt_stalled')).toBe(false)
+  })
+
+  it('emits matrix generation 2 only after exact termination receipt and terminal stall event', { timeout: 120000 }, async () => {
+    const setup = await setupMatrixRunDir(MATRIX)
+    runDir = setup.runDir
+    await expectSpawnManifest(runDir)
+    const records = JSON.parse(readFileSync(join(runDir, 'dispatch', 'stage_pool_requests.json'), 'utf8'))
+    const record = records.find((entry) => entry.unit_id === '1.1')
+    await installTerminationEvidence(runDir, record)
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'object_start', stage: 'object_creation', id: '1.1', object_name: '1.1', attempt: 1,
+      timestamp: '2026-08-25T09:00:00.000Z',
+    }) + '\n')
+    const order = []
+
+    const manifestPath = await captureManifest(buildState(runDir), runDir, {
+      close: async () => { order.push('close'); return { ok: true, gone: true } },
+      clearStagedScreenshots: async () => { order.push('cleanup'); return { removed: 0, basenames: [] } },
+    })
+
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    const retry = manifest.requests.find((request) => request.dispatch.env.QA_BROWSER_UNIT_ID === '1.1')
+    expect(retry).toMatchObject({ generation: 2, dispatch_identity: { generation: 2 } })
+    expect(order.slice(0, 2)).toEqual(['close', 'cleanup'])
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+      .trim().split('\n').map((line) => JSON.parse(line))
+    expect(events.some((event) => event.kind === 'object_attempt_stalled' && event.attempt === 1)).toBe(true)
+    expect(events.filter((event) => event.kind === 'object_start')).toHaveLength(1)
+  })
+
+  it('authenticates before one late cleanup per page and keeps the exact owner in every request', { timeout: 120000 }, async () => {
+    const setup = await setupMatrixRunDir(MATRIX)
+    runDir = setup.runDir
+    const sessionOwnerDir = join(runDir, 'matrix owner')
+    const order = []
+    const authenticateObjectSessions = vi.fn(async (input) => {
+      order.push('auth')
+      expect(input).toMatchObject({ laneCount: 1, sessionOwnerDir })
+      return []
+    })
+    const clearStagedScreenshots = vi.fn(async ({ writeDir }) => {
+      order.push(`clear:${writeDir}`)
+      expect(existsSync(join(runDir, 'spawn_manifest_objects.json'))).toBe(false)
+      return { removed: 0, basenames: [] }
+    })
+    const manifestPath = await captureManifest(buildState(runDir), runDir, {
+      sessionOwnerDir, authenticateObjectSessions, clearStagedScreenshots,
+    })
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    expect(order[0]).toBe('auth')
+    expect(order.slice(1)).toEqual(manifest.requests.map((request) => (
+      `clear:${join(sessionOwnerDir, '.playwright-cli', request.dispatch.env.QA_BROWSER_UNIT_ID)}`
+    )))
+    for (const request of manifest.requests) {
+      expect(request.dispatch.env.QA_BROWSER_SCREENSHOT_DIR)
+        .toBe(join(sessionOwnerDir, '.playwright-cli', request.dispatch.env.QA_BROWSER_UNIT_ID))
+      expect(request.dispatch.args.task).toContain(`cd -- '${sessionOwnerDir}'`)
+    }
+  })
+
+  it('does not emit a matrix dispatch when late cleanup fails', { timeout: 120000 }, async () => {
+    const setup = await setupMatrixRunDir(MATRIX)
+    runDir = setup.runDir
+    await expect(captureManifest(buildState(runDir), runDir, {
+      clearStagedScreenshots: async () => { throw new Error('matrix cleanup failed') },
+    })).rejects.toThrow('matrix cleanup failed')
+    expect(existsSync(join(runDir, 'spawn_manifest_objects.json'))).toBe(false)
   })
 })
 
