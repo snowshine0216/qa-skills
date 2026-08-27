@@ -111,20 +111,22 @@ describe('findingsCaptureBlock — scratch-dir routing (Task 2, A8)', () => {
 describe('findings capture is asserted, not assumed', () => {
   const base = { scenarioId: 'scenario-01', generation: 1, strategyTestRunDir: '/runs/st' }
 
-  it.each([
-    ['findingsCaptureBlock', findingsCaptureBlock],
-    ['staleCorrectionBlock', staleCorrectionBlock],
-  ])('%s asserts the stored flag and shouts on failure', (_name, build) => {
-    const block = build(base)
-    expect(block).toContain(`grep -q '"stored":true' /tmp/finding.json.out`)
+  it('findingsCaptureBlock asserts the stored flag and shouts on failure', () => {
+    const block = findingsCaptureBlock(base)
+    expect(block).toContain(`grep -q '"stored":true' "$capture_output"`)
     expect(block).toContain(CAPTURE_FAILURE_MARKER)
   })
 
-  it.each([
-    ['findingsCaptureBlock', findingsCaptureBlock],
-    ['staleCorrectionBlock', staleCorrectionBlock],
-  ])('%s redirects rather than pipes, so the status stays the capture\'s own', (_name, build) => {
-    expect(build(base)).not.toMatch(/capture-finding[^\n]*\|/)
+  it('preserves a rejected payload beside the capture transcript for commit-time evidence', () => {
+    const block = findingsCaptureBlock({ ...base, scratchDir: '/x/scratch' })
+
+    expect(block).toContain('capture_rejected=/x/scratch/finding.json.capture-${capture_sequence}.rejected')
+    expect(block).toContain('cp /x/scratch/finding.json "$capture_rejected"')
+    expect(block).toContain('cat "$capture_output"')
+  })
+
+  it('findingsCaptureBlock redirects rather than pipes, so the status stays the capture\'s own', () => {
+    expect(findingsCaptureBlock(base)).not.toMatch(/capture-finding[^\n]*\|/)
   })
 
   // What the marker OBLIGES is stated once per prompt, by buildPreamble — which is
@@ -138,20 +140,21 @@ describe('findings capture is asserted, not assumed', () => {
   })
 })
 
-describe('staleCorrectionBlock — scratch-dir routing (Task 2, A8)', () => {
+describe('staleCorrectionBlock — compact correction delta', () => {
   const base = { scenarioId: 'scenario-01', generation: 1, strategyTestRunDir: '/runs/st' }
 
-  it('without scratchDir: keeps the legacy /tmp/finding.json path byte-stable', () => {
+  it('reuses the finding recipe instead of rendering a second heredoc or capture command', () => {
     const block = staleCorrectionBlock(base)
-    expect(block).toContain("cat > /tmp/finding.json <<'JSON'")
-    expect(block).toContain('--from-file /tmp/finding.json --json')
+    expect(block).not.toContain("<<'JSON'")
+    expect(block).not.toContain('capture-finding')
+    expect(block).toMatch(/reuse the finding payload\s+and capture command above/)
   })
 
-  it('with scratchDir: writes to <scratchDir>/finding.json and never mentions /tmp', () => {
-    const block = staleCorrectionBlock({ ...base, scratchDir: '/x/scratch' })
-    expect(block).toContain("cat > /x/scratch/finding.json <<'JSON'")
-    expect(block).not.toContain('/tmp/finding.json')
-    expect(block).not.toContain('/tmp')
+  it('keeps the generation-scoped stale and superseded finding ids as a compact stub', () => {
+    const block = staleCorrectionBlock(base)
+    expect(block).toContain('"type": "stale"')
+    expect(block).toContain('"finding_id": "scenario-01:local:1:<next number>"')
+    expect(block).toContain('"supersedes_finding_id": "scenario-01:local:1:<the earlier number you are invalidating>"')
   })
 })
 
@@ -215,6 +218,42 @@ describe('scenarioOutputBlock — the verification contract', () => {
     expect(text).toContain('"observations"')
     expect(text).toContain('"steps_total"')
     expect(text).toContain('OPERATION_ABSENT')
+  })
+
+  it('renders the result JSON as an 8–12-line skeleton', () => {
+    const text = block()
+    const skeleton = text.slice(text.lastIndexOf('```json') + 7, text.lastIndexOf('```')).trim()
+    expect(skeleton.split('\n').length).toBeGreaterThanOrEqual(8)
+    expect(skeleton.split('\n').length).toBeLessThanOrEqual(12)
+  })
+
+  it('gates defect_candidates on the same flag as the C3 loop', () => {
+    expect(block()).not.toContain('"defect_candidates"')
+    expect(scenarioOutputBlock({
+      scenarioId: 'campaign_a:master',
+      outputDir: '/abs/run/scenarios/campaign_a:master',
+      errorCodes: ['OPERATION_ABSENT'],
+      defectCandidates: true,
+    })).toContain('"defect_candidates"')
+  })
+
+  it('keeps the C3-enabled result skeleton compact without dropping required fields', () => {
+    const text = scenarioOutputBlock({
+      scenarioId: 'campaign_a:master',
+      outputDir: '/abs/run/scenarios/campaign_a:master',
+      errorCodes: ['OPERATION_ABSENT'],
+      screenshotPathPrefix: 'scenarios/campaign_a:master/screenshots',
+      defectCandidates: true,
+    })
+    const skeleton = text.slice(text.lastIndexOf('```json') + 7, text.lastIndexOf('```')).trim()
+
+    expect(skeleton.split('\n').length).toBeGreaterThanOrEqual(8)
+    expect(skeleton.split('\n').length).toBeLessThanOrEqual(12)
+    for (const field of [
+      '"status"', '"failure_kind"', '"steps_total"', '"knowledge_required"',
+      '"defect_candidates"', '"verification"', '"check_results"', '"errors"',
+    ]) expect(skeleton, field).toContain(field)
+    expect(skeleton).toContain('scenarios/campaign_a:master/screenshots/')
   })
 })
 

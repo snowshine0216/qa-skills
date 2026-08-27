@@ -50,7 +50,7 @@ const safeComponents = async (root, target) => {
 };
 const sameSafe = (current, previous, ambient) => sameInode(current, previous) && !current.isSymbolicLink()
   && (previous.isDirectory() ? safeDirectory(current) && current.mode === previous.mode && current.uid === previous.uid
-    && current.nlink === previous.nlink && (ambient || current.size === previous.size
+    && (ambient || current.nlink === previous.nlink && current.size === previous.size
       && current.mtimeMs === previous.mtimeMs && current.ctimeMs === previous.ctimeMs)
     : stableFile(current, previous));
 const stableComponents = async (prior) => {

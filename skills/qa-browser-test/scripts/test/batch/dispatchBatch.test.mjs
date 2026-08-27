@@ -89,6 +89,16 @@ function setup(runDir, runId = 'DB-1') {
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
 }
 
+function writePreparedMarkManifest(runDir, requests) {
+  const manifestPath = join(runDir, 'spawn_manifest_exec_batch.json')
+  writeFileSync(manifestPath, JSON.stringify({ requests: requests.map((entry) => ({
+    generation: entry.generation,
+    dispatch: { agentName: 'qa-scenario-executor', args: { output_file: entry.output_path },
+      env: { QA_BROWSER_UNIT_ID: entry.unit_id } },
+  })) }))
+  return manifestPath
+}
+
 // Legacy-resume shape (no test_progress.md) — simpler to seed a terminal/committed unit
 // into directly, mirrors prepBatch.test.mjs's setupNoProgress.
 function setupNoProgress(runDir, runId = 'DB-NOPROG') {
@@ -268,17 +278,21 @@ function authedLanes(pairs) {
   }
 }
 
-// Env isolation — dispatchBatch reads QA_BROWSER_LANES/QA_BROWSER_PARALLEL/QA_LANE_<k>_USER/
-// PASS straight from process.env (mirrors prepBatch.test.mjs's own isolation).
+// Env isolation — dispatchBatch merges process.env with loadDotenv(), so lane cleanup alone is
+// not enough. Each test owns an empty dotenv root as well as its lane variables.
 const ENV_KEYS = [
-  'QA_BROWSER_LANES', 'QA_BROWSER_PARALLEL',
+  'QA_SKILLS_MAIN_ROOT', 'QA_SKILLS_HOME', 'QA_BROWSER_LANES', 'QA_BROWSER_PARALLEL',
   ...[1, 2, 3, 4, 5].flatMap((k) => [`QA_LANE_${k}_USER`, `QA_LANE_${k}_PASS`]),
 ]
 let savedEnv
+let dotenvRoot
 
 beforeEach(() => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]))
   for (const k of ENV_KEYS) delete process.env[k]
+  dotenvRoot = mkdtempSync(join(tmpdir(), 'dotenv-'))
+  process.env.QA_SKILLS_MAIN_ROOT = dotenvRoot
+  process.env.QA_SKILLS_HOME = dotenvRoot
 })
 
 afterEach(() => {
@@ -286,6 +300,7 @@ afterEach(() => {
     if (savedEnv[k] === undefined) delete process.env[k]
     else process.env[k] = savedEnv[k]
   }
+  rmSync(dotenvRoot, { recursive: true, force: true })
 })
 
 describe('dispatchBatch — happy path', () => {
@@ -319,13 +334,72 @@ describe('dispatchBatch — happy path', () => {
   it('serial (QA_BROWSER_LANES=1): books one request, no lane auth call', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '1'
-    await prepBatch({ runDir })
+    const { record } = await prepBatch({ runDir })
     const ensureAuth = vi.fn(async () => { throw new Error('must not be called in serial mode') })
 
     const result = await dispatchBatch({ runDir, ensureAuth })
     expect(result.dispatched).toEqual(['scenario-01'])
     expect(ensureAuth).not.toHaveBeenCalled()
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
+    const manifest = JSON.parse(readFileSync(result.manifest_path, 'utf8'))
+    expect(manifest.parallel).toBeUndefined()
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(record.requests[0].output_path)
+    expect(manifest.requests[0].dispatch.env.QA_BROWSER_PW_SESSION).not.toMatch(/-w\d+$/)
+  })
+
+  it('keeps the prepared owner exact and fences cleanup between auth and manifest handoff', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '2'
+    process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-pw'
+    process.env.QA_LANE_2_USER = 'bob'; process.env.QA_LANE_2_PASS = 'bob-pw'
+    const sessionOwnerDir = join(runDir, 'exact owner')
+    const cleanup = vi.fn(async () => { throw new Error('prep must stay non-destructive') })
+    const { record } = await prepBatch({ runDir, sessionOwnerDir, clearStagedScreenshots: cleanup })
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(record.requests.every((request) => request.prompt.includes(`cd -- '${sessionOwnerDir}'`))).toBe(true)
+
+    const order = []
+    const ensureAuth = vi.fn(async (input) => {
+      order.push('auth')
+      expect(input.sessionOwnerDir).toBe(sessionOwnerDir)
+      return authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']])
+    })
+    const clearStagedScreenshots = vi.fn(async ({ writeDir }) => {
+      order.push(`clear:${writeDir}`)
+      expect(existsSync(join(runDir, 'spawn_manifest_exec_batch.json'))).toBe(false)
+      return { removed: 0, basenames: [] }
+    })
+    const markDispatched = vi.fn(async () => { order.push('dispatch') })
+    const result = await dispatchBatch({
+      runDir, sessionOwnerDir, ensureAuth, clearStagedScreenshots, markDispatched,
+    })
+    const manifest = JSON.parse(readFileSync(result.manifest_path, 'utf8'))
+    expect(order).toEqual([
+      'auth',
+      `clear:${join(sessionOwnerDir, '.playwright-cli', 'scenario-01')}`,
+      `clear:${join(sessionOwnerDir, '.playwright-cli', 'scenario-02')}`,
+      'dispatch', 'dispatch',
+    ])
+    for (const request of manifest.requests) {
+      const id = request.scenario_id
+      expect(request.dispatch.env.QA_BROWSER_SCREENSHOT_DIR)
+        .toBe(join(sessionOwnerDir, '.playwright-cli', id))
+      expect(request.dispatch.args.task).toContain(join(sessionOwnerDir, '.playwright-cli', id))
+    }
+  })
+
+  it('does not write or book the prepared batch when late cleanup fails', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    const sessionOwnerDir = join(runDir, 'owner')
+    await prepBatch({ runDir, sessionOwnerDir })
+    const markDispatched = vi.fn()
+    await expect(dispatchBatch({
+      runDir, sessionOwnerDir, markDispatched,
+      clearStagedScreenshots: async () => { throw new Error('visible cleanup error') },
+    })).rejects.toThrow('visible cleanup error')
+    expect(markDispatched).not.toHaveBeenCalled()
+    expect(existsSync(join(runDir, 'spawn_manifest_exec_scenario-01.json'))).toBe(false)
   })
 })
 
@@ -336,6 +410,7 @@ describe('dispatchBatch — v2 C2 prompt revalidation parity', () => {
 
   it('rebuilds a manifest-hydrated prepared prompt without false staleness', async () => {
     await setupV2WithCheck(runDir)
+    process.env.QA_BROWSER_LANES = '1'
     const { record } = await prepBatch({ runDir })
     expect(record.requests[0].prompt).toMatch(/Undo \/ redo/)
     expect(record.requests[0].prompt).toMatch(/Residual sweep/)
@@ -536,6 +611,7 @@ describe('dispatchBatch — CRITICAL 1: stored lane is used verbatim, never reco
     expect(byUnit['scenario-03'].lane).toBe(w3)
 
     // Simulate a partial crash: scenario-01 (lane w1) already booked in an earlier round.
+    writePreparedMarkManifest(runDir, record.requests)
     await markUnitDispatched({
       runDir, kind: 'scenario', unitId: 'scenario-01', subagent: 'qa-scenario-executor',
       manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: byUnit['scenario-01'].generation,
@@ -651,6 +727,9 @@ describe('dispatchBatch — CRITICAL 2: manifest is written BEFORE booking (reve
     const result = await dispatchBatch({ runDir, markDispatched })
 
     expect(markDispatched).toHaveBeenCalled()
+    expect(markDispatched.mock.calls[0][0].outputPath).toBe(
+      JSON.parse(readFileSync(join(runDir, 'batches', 'prepared_batch.json'), 'utf8')).requests[0].output_path,
+    )
     expect(manifestExistedAtFirstBooking).toBe(true)
     expect(result.dispatched).toEqual(['scenario-01'])
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 1, spawns: 1 })
@@ -689,6 +768,7 @@ describe('dispatchBatch — lane-auth scope: only the lanes THIS round is pendin
 
     // scenario-01 (lane 1) already dispatched in an earlier round; scenario-02/03 (lanes 2/3)
     // remain pending.
+    writePreparedMarkManifest(runDir, record.requests)
     await markUnitDispatched({
       runDir, kind: 'scenario', unitId: 'scenario-01', subagent: 'qa-scenario-executor',
       manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: byUnit['scenario-01'].generation,
@@ -754,8 +834,10 @@ describe('dispatchBatch — CRITICAL 1: a serial-fallback batch can never fan ou
     expect(record.lane_mode).toBe('serial-fallback')
     warnSpy.mockClear()
 
-    const result = await dispatchBatch({ runDir })
+    const ensureAuth = vi.fn(async () => { throw new Error('must not be called in serial-fallback mode') })
+    const result = await dispatchBatch({ runDir, ensureAuth })
     expect(result.dispatched).toEqual(['scenario-01'])
+    expect(ensureAuth).not.toHaveBeenCalled()
     expect(warnings()).toMatch(/\[LANE-ACCOUNTS\]/)
   })
 })
@@ -827,19 +909,15 @@ describe('dispatchBatch — IMPORTANT 3: a crash BETWEEN bookings never orphans 
   })
 })
 
-// CRITICAL 2 follow-through: prep-batch's BATCH_IN_FLIGHT guard reads the prepared batch on
-// disk, so it cannot see an in-flight attempt whose record has been deleted (or that predates
-// the guard). The systemic root cause the reviewer named — evaluateUnitEligibility has no
-// in-flight/uncommitted-dispatch guard, legacy path included — still stands upstream, so
-// dispatch adds its own last-line check: a unit with a finished-but-never-committed attempt at
-// a LOWER generation must not have a fresh, irreversible attempt booked on top of it. Scoped to
-// units with NO scenario_end at all, so a legitimate retry-after-commit is untouched.
-describe('dispatchBatch — CRITICAL 2 follow-through: never books over an uncommitted finished attempt', () => {
+// Resume/prep admission owns finished current-generation outputs. If a prepared record was
+// removed after workers finished, the next prep commits those outputs before selection, so
+// dispatch sees an empty batch and cannot spend another attempt.
+describe('dispatchBatch — resume admission harvests finished current-generation attempts', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'unco-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('refuses UNCOMMITTED_PRIOR_ATTEMPT and books zero new events', async () => {
+  it('admits finished outputs before booking and returns an empty dispatch', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '2'
     process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-password-sentinel'
@@ -855,17 +933,16 @@ describe('dispatchBatch — CRITICAL 2 follow-through: never books over an uncom
         scenario_id: r.unit_id, status: 'pass', steps_total: 2, steps_pass: 2,
       }))
     }
-    const eventsAfterFirstRound = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
-
-    // Bypass prep-batch's own BATCH_IN_FLIGHT guard the only way an operator can: the record
-    // it consults is gone.
+    // Simulate an interrupted operator flow in which the prepared record is absent on resume.
     rmSync(join(runDir, 'batches', 'prepared_batch.json'), { force: true })
     const { record: reprepped } = await prepBatch({ runDir })
-    expect(reprepped.requests.every((r) => r.generation === 2)).toBe(true)
+    expect(reprepped.requests).toEqual([])
 
-    await expect(dispatchBatch({ runDir, ensureAuth })).rejects.toMatchObject({ code: 'UNCOMMITTED_PRIOR_ATTEMPT' })
-    expect(readFileSync(join(runDir, 'events.jsonl'), 'utf8')).toBe(eventsAfterFirstRound)
+    await expect(dispatchBatch({ runDir, ensureAuth })).resolves.toMatchObject({
+      manifest_path: null, dispatched: [], already_dispatched: [],
+    })
     expect(startAndSpawnCounts(runDir)).toEqual({ starts: 2, spawns: 2 }) // still only round 1
+    expect(readEvents(runDir).filter((event) => event.kind === 'scenario_end')).toHaveLength(2)
   })
 })
 
@@ -908,6 +985,8 @@ describe('dispatch-batch — IMPORTANT 4: the same merged env as prep-batch and 
     const childEnv = { ...process.env, RUN_ID: 'DB-DOTENV' }
     delete childEnv.QA_BROWSER_LANES
     delete childEnv.QA_BROWSER_PARALLEL
+    childEnv.QA_SKILLS_MAIN_ROOT = envHome
+    childEnv.QA_SKILLS_HOME = envHome
     const opts = { cwd: envHome, env: childEnv, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }
 
     const prep = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], opts)
@@ -926,6 +1005,26 @@ describe('runStage.mjs dispatch-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('forwards a conflicting --session-owner-dir and fails closed against the prepared owner', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
+    setup(runDir)
+    const pinnedOwner = join(runDir, 'pinned-owner')
+    const conflictingOwner = join(runDir, 'other-owner')
+    mkdirSync(pinnedOwner)
+    mkdirSync(conflictingOwner)
+    const env = { ...process.env, RUN_ID: 'DB-OWNER', QA_BROWSER_LANES: '1' }
+    expect(spawnResilient(process.execPath, [
+      RUNSTAGE, 'prep-batch', runDir, '--session-owner-dir', pinnedOwner,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS }).status).toBe(0)
+
+    const r = spawnResilient(process.execPath, [
+      RUNSTAGE, 'dispatch-batch', runDir, '--session-owner-dir', conflictingOwner,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+
+    expect(r.status).toBe(2)
+    expect(r.stderr).toMatch(/SESSION_OWNER_CONFLICT/)
+    expect(existsSync(join(runDir, 'events.jsonl'))).toBe(false)
+  })
 
   it('exits 0, books events, and prints dispatched/already_dispatched WITHOUT any prompt body', { timeout: TWO_SPAWN_BUDGET_MS }, () => {
     setup(runDir)

@@ -40,14 +40,15 @@ describe('buildSuggesterPrompt', () => {
   })
 })
 
-it('prompt mentions the per-unit container layout (objects/<name>/result.json)', () => {
+it('prompt uses the admission-filtered final report instead of mutable per-unit results', () => {
   const prompt = buildSuggestionPrompt({ runDir: '/runs/R', costReportPath: '/cr.json' })
-  expect(prompt).toMatch(/objects\/<name>\/result\.json/)
-  expect(prompt).toMatch(/scenarios\/<id>\/result\.json/)
+  expect(prompt).toContain('/runs/R/final_report.md')
+  expect(prompt).not.toMatch(/objects\/<name>\/result\.json/)
+  expect(prompt).not.toMatch(/scenarios\/<id>\/result\.json/)
 })
 
 // Boundary (Task 5): the prompt must never point the subagent at the mutable root
-// objects_to_create.json — per-unit result.json files already carry status + errors[].
+// objects_to_create.json; the admission-filtered final report is its result source.
 it('prompt does not reference the mutable root objects_to_create.json', () => {
   const prompt = buildSuggestionPrompt({ runDir: '/runs/R', costReportPath: '/cr.json' })
   expect(prompt).not.toMatch(/objects_to_create\.json/)

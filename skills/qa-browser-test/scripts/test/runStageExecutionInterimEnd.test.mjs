@@ -43,25 +43,32 @@ describe('runExecution — D3 events', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'd3-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  function writeScenarioResult(runDir, scenarioId, body) {
-    mkdirSync(join(runDir, 'scenarios', scenarioId), { recursive: true })
-    writeFileSync(join(runDir, 'scenarios', scenarioId, 'result.json'), JSON.stringify(body))
+  function writeScenarioResult(runDir, scenarioId, body, outputPath = join(runDir, 'scenarios', scenarioId, 'result.json')) {
+    mkdirSync(dirname(outputPath), { recursive: true })
+    writeFileSync(outputPath, JSON.stringify(body))
   }
 
   // #374: manifest emission no longer writes scenario_start (attempts are charged at
   // dispatch), so the emitted manifest — not events.jsonl — is what tells us which scenario
   // was selected. Every request carries the unit id in its env block on both the serial and
   // parallel paths.
-  function dispatchedScenarioId(stdout) {
+  function emittedDispatch(stdout) {
     const manifestPath = stdout.match(/SPAWN_MANIFEST:\s*(\S+)/)[1]
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    return manifest.requests[0].dispatch.env.QA_BROWSER_UNIT_ID
+    const request = manifest.requests[0]
+    return {
+      manifestPath,
+      scenarioId: request.dispatch.env.QA_BROWSER_UNIT_ID,
+      outputPath: request.dispatch.args.output_file,
+    }
   }
 
-  function markDispatched(runDir, scenarioId, attempt = 1) {
+  function dispatchedScenarioId(stdout) { return emittedDispatch(stdout).scenarioId }
+
+  function markDispatched(runDir, scenarioId, manifestPath, attempt = 1) {
     return spawnResilient(process.execPath, [
       RUNSTAGE, 'mark-scenario-dispatched', runDir, scenarioId,
-      '--subagent', 'qa-scenario-executor', '--manifest-path', '/tmp/m.json',
+      '--subagent', 'qa-scenario-executor', '--manifest-path', manifestPath,
       '--attempt', String(attempt),
     ], { env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000 })
   }
@@ -73,7 +80,8 @@ describe('runExecution — D3 events', () => {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
     expect(r1.stdout).toMatch(/SPAWN_MANIFEST/)
-    const scenarioId = dispatchedScenarioId(r1.stdout)
+    const dispatch = emittedDispatch(r1.stdout)
+    const { scenarioId } = dispatch
     expect(scenarioId).toBeTruthy()
 
     // Emission alone charges nothing — the attempt is booked by mark-scenario-dispatched.
@@ -81,7 +89,7 @@ describe('runExecution — D3 events', () => {
       .trim().split('\n').map(l => JSON.parse(l))
     expect(events.find(e => e.kind === 'scenario_start')).toBeUndefined()
 
-    expect(markDispatched(runDir, scenarioId).status).toBe(0)
+    expect(markDispatched(runDir, scenarioId, dispatch.manifestPath).status).toBe(0)
     events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
       .trim().split('\n').map(l => JSON.parse(l))
     const startEv = events.find(e => e.kind === 'scenario_start')
@@ -90,7 +98,11 @@ describe('runExecution — D3 events', () => {
     expect(startEv.id).toBe(scenarioId)
 
     // Provide a scenario result (per-unit container) and re-resume — scenario_end should fire
-    writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 })
+    writeScenarioResult(
+      runDir, scenarioId,
+      { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 },
+      dispatch.outputPath,
+    )
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
@@ -155,12 +167,17 @@ describe('runExecution — D3 events', () => {
     const r1 = spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })
-    const scenarioId = dispatchedScenarioId(r1.stdout)
+    const dispatch = emittedDispatch(r1.stdout)
+    const { scenarioId } = dispatch
     expect(scenarioId).toBeTruthy()
     // resume_count counts REAL dispatches (#374), so the orchestrator's mark step must run —
     // a run that only rebuilt manifests genuinely has resumed zero times.
-    expect(markDispatched(runDir, scenarioId).status).toBe(0)
-    writeScenarioResult(runDir, scenarioId, { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 })
+    expect(markDispatched(runDir, scenarioId, dispatch.manifestPath).status).toBe(0)
+    writeScenarioResult(
+      runDir, scenarioId,
+      { scenario_id: scenarioId, status: 'pass', steps_total: 1, steps_pass: 1 },
+      dispatch.outputPath,
+    )
     spawnResilient(process.execPath, [RUNSTAGE, 'execution', runDir], {
       env: { ...process.env, RUN_ID: 'EX-1' }, encoding: 'utf8', timeout: 15000,
     })

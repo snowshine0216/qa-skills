@@ -55,6 +55,20 @@ describe('run.sh --help', () => {
     expect(result.status).toBe(0)
     expect(result.stdout).toContain('prep-batch <runDir>')
   })
+
+  it('lists all parent runtime-adapter verbs and their identity/handle flags', () => {
+    const result = spawnResilient('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('record-runtime-binding <runDir>')
+    expect(result.stdout).toContain('request-runtime-termination <runDir>')
+    expect(result.stdout).toContain('record-runtime-termination <runDir>')
+    for (const flag of [
+      '--kind', '--unit-id', '--attempt', '--dispatch-id', '--dispatch-digest',
+      '--request-digest', '--manifest-path', '--request-index', '--runtime',
+      '--task-handle', '--spawned-at', '--bound-at', '--requested-at',
+      '--outcome terminated', '--terminated-at',
+    ]) expect(result.stdout).toContain(flag)
+  })
 })
 
 describe('run.sh --dry-run', () => {

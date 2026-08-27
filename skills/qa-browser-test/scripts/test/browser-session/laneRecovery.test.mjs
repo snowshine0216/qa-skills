@@ -38,15 +38,15 @@ describe('classifyVerifyGone (pure)', () => {
 describe('closeAndVerifyGone (shell, injected exec)', () => {
   it('closes then lists, returns success when the session is gone', async () => {
     const calls = []
-    const exec = (cmd, args) => {
-      calls.push([cmd, args])
+    const exec = (cmd, args, options) => {
+      calls.push([cmd, args, options])
       if (args.includes('list')) return { status: 0, stdout: 'qa-r-w2\n', stderr: '' }
       return { status: 0, stdout: '', stderr: '' }
     }
-    const res = await closeAndVerifyGone({ session: 'qa-r-w1', exec })
+    const res = await closeAndVerifyGone({ session: 'qa-r-w1', sessionOwnerDir: '/checkout', exec })
     expect(res).toEqual({ ok: true, gone: true })
-    expect(calls[0]).toEqual(['playwright-cli', ['-s=qa-r-w1', 'close']])
-    expect(calls[1]).toEqual(['playwright-cli', ['list']])
+    expect(calls[0]).toEqual(['playwright-cli', ['-s=qa-r-w1', 'close'], { cwd: '/checkout' }])
+    expect(calls[1]).toEqual(['playwright-cli', ['list'], { cwd: '/checkout' }])
   })
 
   it('NEVER calls kill-all (even when close fails)', async () => {

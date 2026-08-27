@@ -4,7 +4,6 @@
 //
 // Both appends pass `{ locked: true }` — commitUnitLocked already holds commitUnit's
 // withCommitLock, and the lock is not reentrant.
-import { nowIso } from '../../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { appendObjectEndEvent, appendScenarioEndEvent } from './eventsLogger.mjs'
 import { maybeRecordToInventory } from '../object-provisioning/inventorySyncHook.mjs'
@@ -48,14 +47,20 @@ export async function recordToInventoryTraced({ runDir, unitId, result, sync = n
  * time (`objectStatus`, which for a component-aware result is derived from the components
  * rather than read off the document); a scenario reports `result.status` directly.
  */
-export async function appendUnitEndEvent({ runDir, kind, unitId, attempt, objectStatus, result }) {
-  const timestamp = nowIso()
+export async function appendUnitEndEvent({ runDir, kind, unitId, attempt, objectStatus, result, completedAt, canonicalResultSha256 }) {
+  const timestamp = completedAt
   if (kind !== 'object') {
     await appendScenarioEndEvent(
-      runDir, { stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp }, { locked: true })
+      runDir, {
+        stage: 'execution', attempt, scenario_id: unitId, status: result.status, timestamp,
+        canonicalResultSha256,
+      }, { locked: true })
     return
   }
   await appendObjectEndEvent(
-    runDir, { stage: 'object_creation', attempt, object_name: unitId, status: objectStatus, timestamp }, { locked: true })
+    runDir, {
+      stage: 'object_creation', attempt, object_name: unitId, status: objectStatus, timestamp,
+      canonicalResultSha256,
+    }, { locked: true })
   await recordToInventoryTraced({ runDir, unitId, result })
 }

@@ -42,6 +42,22 @@ describe('resolvePlannedScenarios', () => {
 })
 
 describe('buildFinalReportPrompt', () => {
+  it('limits scenario authority to named result fields and Product Defects detail to survivors', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
+      scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
+    })
+
+    expect(prompt).toContain('status, step counts/details, errors[], observations[], and lessons')
+    expect(prompt).toContain('product_defects.jsonl')
+    expect(prompt).toContain('defect_candidates_triage.json')
+    expect(prompt).toContain('counts and triage failures only')
+    expect(prompt).toContain('must never read or treat defect_candidates[] as authoritative')
+    expect(prompt).toContain('The admission-filtered `Per-scenario raw input` embedded below')
+    expect(prompt).toContain('do not re-read mutable `scenarios/<scenario-id>/result.json` files')
+    expect(prompt).toContain('Admission-filtered per-scenario raw input (use as ground truth)')
+  })
+
   it('renders the frozen execution scope and keeps excluded cases distinct from blocked', () => {
     const prompt = buildFinalReportPrompt({
       runId: 'BCIN-8194', runDir: '/abs/run',
@@ -139,6 +155,43 @@ describe('buildFinalReportPrompt', () => {
     })
     expect(prompt).not.toContain('Knowledge Capture')
   })
+
+  it('adds one knowledge-save line with skipped count and reasons when findings were skipped', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-2681',
+      runDir: '/abs/run',
+      summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+      scenarioResults: sampleResults,
+      outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+      promotionSummary: {
+        promoted_count: 3,
+        skipped_count: 2,
+        skipped_by_reason: { not_non_obvious: ['f-4'], not_durable: ['f-5'] },
+        force_promoted: [],
+      },
+    })
+    const lines = prompt.split('\n').filter((line) => line.includes('Knowledge save skipped'))
+    expect(lines).toEqual([
+      '- Knowledge save skipped 2 findings (not_durable: 1; not_non_obvious: 1).',
+    ])
+  })
+
+  it.each([undefined, null, { skipped_count: 0, skipped_by_reason: {} }])(
+    'omits the knowledge-save skip line when the summary is %j',
+    (promotionSummary) => {
+      const prompt = buildFinalReportPrompt({
+        runId: 'BCIN-2681',
+        runDir: '/abs/run',
+        summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+        scenarioResults: sampleResults,
+        outputFile: '/abs/run/final_report.md',
+        strategyTestRunDir: '/runs/strategy/abc',
+        promotionSummary,
+      })
+      expect(prompt).not.toContain('Knowledge save skipped')
+    },
+  )
 
   it('treats an omitted gateWaivers argument as no waivers', () => {
     const prompt = buildFinalReportPrompt({
@@ -289,12 +342,13 @@ it('points the report agent at scenarios/<id>/result.json paths', () => {
   expect(prompt).not.toMatch(/scenario_result_/)
 })
 
-it('points the report agent at objects/<name>/result.json paths', () => {
+it('does not let the report agent bypass the committed object snapshot', () => {
   const prompt = buildFinalReportPrompt({
     runId: 'R', runDir: '/runs/R', summary: { total: 0, pass: 0, fail: 0, blocked: 0 },
     scenarioResults: [], outputFile: '/runs/R/final_report.md', strategyTestRunDir: '/st',
   })
-  expect(prompt).toMatch(/objects\/<name>\/result\.json/)
+  expect(prompt).not.toMatch(/^- .*objects\/<name>\/result\.json/m)
+  expect(prompt).toContain('do not infer object outcomes from mutable per-unit files')
 })
 
 it('asks the agent to emit a Per-Object Outcomes section listing partial/failed objects', () => {

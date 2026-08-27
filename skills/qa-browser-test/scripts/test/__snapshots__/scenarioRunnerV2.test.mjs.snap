@@ -14,18 +14,23 @@ exports[`buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTex
 4. When you discover a durable finding, save it via Bash — and CHECK that it stored:
 
 \`\`\`bash
-bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file <finding.json> --json > <finding.json>.out 2>&1
-grep -q '"stored":true' <finding.json>.out || { echo "FINDING NOT STORED"; cat <finding.json>.out; }
+capture_sequence_file=<finding.json>.capture-sequence
+capture_sequence=$(( $(cat "$capture_sequence_file" 2>/dev/null || echo 0) + 1 ))
+printf '%s\\n' "$capture_sequence" > "$capture_sequence_file"
+capture_output=<finding.json>.capture-\${capture_sequence}.out
+capture_rejected=<finding.json>.capture-\${capture_sequence}.rejected
+bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file <finding.json> --json > "$capture_output" 2>&1
+grep -q '"stored":true' "$capture_output" || { cp <finding.json> "$capture_rejected"; echo "FINDING NOT STORED"; cat "$capture_output"; }
 \`\`\`
 
-   The finding JSON must satisfy \`lib/strategy-test/findingSchema.mjs\` (required keys:
-   captured_at, type, surface, proposed_destination, evidence, finding, snippet, why).
-   Stage 6 is the primary capture point for test findings. Stage 5 (object creation)
-   should still capture operational findings — new form selectors, iframe quirks, React
-   input patterns — that improve the strategy-test skill for future runs.
+Stage 5 must capture operational findings (new selectors, iframe quirks, input patterns)
+that improve future runs; Stage 6 is the primary capture point for test findings.
 
-\`FINDING NOT STORED\` means the finding was DROPPED — it is nowhere on disk, and
-your scenario status says nothing about it. When it fires:
+\`FINDING NOT STORED\` means the finding was REJECTED — it did not enter the durable findings store,
+and your scenario status says nothing about it. The command preserves the rejected payload and
+CLI transcript for commit-time capture evidence as an append-only
+\`finding.json.capture-<sequence>.rejected/.out\` pair. Those files
+do not replace the unit result. When the marker fires:
 
 - **Do not retry the capture**, and **do NOT run \`strategy-test-run begin\`.** The run you
   capture into is opened once by Stage 1 before any unit is dispatched. Beginning one here
@@ -33,8 +38,8 @@ your scenario status says nothing about it. When it fires:
   broken cannot heal it — the repair is the orchestrator's \`strategy-test-run rebind\`.
 - **Say so in your result.** Add the finding's own \`finding\` and \`why\` text to
   \`observations[]\`, plus one entry reading \`FINDING NOT STORED: <the error_code you saw>\`.
-  \`observations[]\` is committed with your result, so that is the only place the observation
-  survives at all — a unit that stays quiet reports success having recorded nothing.
+  \`observations[]\` is committed with your result and remains the required user-facing account
+  of the rejected observation — a unit that stays quiet reports success having recorded nothing.
 - **Keep testing.** A capture failure is an instrumentation problem, not a test result: it
   never changes a step's PASS/FAIL and never blocks the scenario.
 
@@ -55,6 +60,7 @@ This run shares playwright-cli browser sessions across its scenario and object-c
 # 1. Ensure your session is alive (the first unit on it launches it; later units reuse it).
 #    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so a base name
 #    falsely matches inside a lane row (\`- qa-RUN-w1:\`). See sessionGuardLaneCollision.test.mjs.
+cd -- '/Users/xuyin/Documents/Repository/qa-skills/.worktrees/qbt-improvement-clusters'
 if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+qa-default:"; then
   playwright-cli -s="qa-default" --config="context/playwright.config.json" open
 fi
@@ -96,39 +102,6 @@ Never \`echo\`, \`cat\`, \`printenv\` or otherwise print these values, and never
    Selector hint: #login
    Expected: Page loads
    Blocking: true
-
-## Known Product Gaps — 26.07
-
-**IMPORTANT: BEFORE exhaustively probing every menu surface (Context Menu, body right-click, LAYERS node, kebab, menubar), check the list below.**
-
-If this scenario's target widget + operation matches a catalogued gap:
-1. Run ONLY the single \`confirm_hint\` check for that gap.
-2. Capture ONE confirming screenshot.
-3. Record \`status: blocked\`, \`errors[].code: "PRODUCT_GAP"\`, and \`detail\` set to the exact gap id, e.g. \`"GAP-2607-SELECTOR-FORMAT-UI"\` (NOT the literal text \`"<gap id>"\`) — then **STOP**. Do not sweep every menu surface.
-4. **Exception — do not auto-block a fixed gap:** If the confirm check shows the control NOW EXISTS (e.g. the Format pane now shows font controls, or Copy to now appears), the gap may be fixed in this build. Proceed to test it normally — a fixed gap is a real signal and must not be masked.
-5. **Respect each gap's scope note.** A gap matches ONLY the widget subtypes named in its entry; if your scenario's widget is excluded by the note (e.g. an AM/Parameter selector under the Format-UI gap), do NOT block — test it normally.
-
-### GAP-2607-SELECTOR-FORMAT-UI
-- **Widget:** E/V FilterBox or Panel Selector
-- **Operation:** format font/colour/border/fill
-- **Summary:** E/V FilterBox and Panel Selector expose no per-control visual Format UI — their Format pane shows only Style and selection options, never font/colour/border/fill controls.
-- **Confirm hint:** Right-click the selector → Format (or use FORMAT menubar → Format Selected Container). Snapshot the left pane and run: document.querySelectorAll('[class*="font"],[class*="color"],[class*="border"],[class*="fill"]').length — a result of 0 confirms the gap.
-- **Applies only to / Note:** Applies ONLY to E/V FilterBox and Panel Selector subtypes. AM Selectors and Parameter Selectors DO expose per-node Text-and-Form formatting — do NOT block those; test them normally.
-- **Ref:** \`skills/strategy-test/domain-skills/library/known-product-gaps.md\`
-
-### GAP-2607-AM-SELECTOR-MOVE-TO
-- **Widget:** AM Selector inside a Selector Panel
-- **Operation:** copy to / move to
-- **Summary:** An AM Selector inside a Selector Panel has no "Copy to" / "Move to" — only in-place Duplicate is offered; the operation exists at page level on the sibling grid kebab, so this is missing widget-level wiring.
-- **Confirm hint:** Right-click the AM selector inside its Selector Panel and inspect the context menu. If neither "Copy to" nor "Move to" appears (only Duplicate), the gap is confirmed.
-- **Ref:** \`skills/strategy-test/domain-skills/library/known-product-gaps.md\`
-
-### GAP-2607-GROUP-MOVE-TO
-- **Widget:** freeform user group containing a selector
-- **Operation:** move to (whole group)
-- **Summary:** Whole-group "Move to" is absent for with-selector freeform groups — the group edge-click menu shows Duplicate and Copy to but no Move to when a selector is a member.
-- **Confirm hint:** Select the group (not an individual member) by clicking its edge/border. Open the group context menu and verify it contains Duplicate and Copy to but no "Move to" entry.
-- **Ref:** \`skills/strategy-test/domain-skills/library/known-product-gaps.md\`
 
 ## Transient errors — over-drive / back-pressure symptoms
 
@@ -186,59 +159,40 @@ cat > /tmp/finding.json <<'JSON'
   "why": "why this matters for future runs"
 }
 JSON
-bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json > /tmp/finding.json.out 2>&1
-grep -q '"stored":true' /tmp/finding.json.out || { echo "FINDING NOT STORED"; cat /tmp/finding.json.out; }
+capture_sequence_file=/tmp/finding.json.capture-sequence
+capture_sequence=$(( $(cat "$capture_sequence_file" 2>/dev/null || echo 0) + 1 ))
+printf '%s\\n' "$capture_sequence" > "$capture_sequence_file"
+capture_output=/tmp/finding.json.capture-\${capture_sequence}.out
+capture_rejected=/tmp/finding.json.capture-\${capture_sequence}.rejected
+bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json > "$capture_output" 2>&1
+grep -q '"stored":true' "$capture_output" || { cp /tmp/finding.json "$capture_rejected"; echo "FINDING NOT STORED"; cat "$capture_output"; }
 \`\`\`
 
-One Bash call per finding. The strategy-test runner persists each one to the run dir; do NOT batch them in scenario JSON output.
-The \`grep\` line is not optional — see the Preflight block for what \`FINDING NOT STORED\` obliges.
-
-Set \`finding_id\` yourself on EVERY finding, incrementing the trailing number
-(\`scenario-01:local:1:1\`, \`scenario-01:local:1:2\`, …). The
-capture command does not hand an id back, so this is the only way you can refer to one of
-your own earlier findings later in the run. Keep the \`1\` segment exactly as
-shown — it is this attempt's generation, and it is what keeps your ids distinct from those
-a previous attempt at this same scenario already wrote to the shared findings store.
-Never reuse a number — two findings sharing an id become ambiguous and BOTH are dropped.
+One Bash call per discovery; do not batch findings into scenario JSON. The command does not hand
+an id back, so assign \`finding_id\` yourself and increment its trailing number
+(\`scenario-01:local:1:1\`, \`scenario-01:local:1:2\`, …).
+Keep generation \`1\` and never reuse a number; duplicate ids are both dropped.
+The \`grep\` is required; Preflight defines what \`FINDING NOT STORED\` obliges.
 
 ### Correcting an earlier finding of yours
 
-If something you observe LATER contradicts a finding you captured EARLIER in this run, do
-not just capture a new finding — the earlier, now-false claim would still be promoted into
-durable knowledge. Capture a \`stale\` correction that names the earlier finding_id:
+If a later observation makes your earlier finding no longer true, reuse the finding payload
+and capture command above, changing these fields:
 
-\`\`\`bash
-cat > /tmp/finding.json <<'JSON'
-{
-  "unit_id": "scenario-01",
-  "finding_id": "scenario-01:local:1:<next number>",
-  "captured_at": "<ISO 8601 timestamp>",
-  "type": "stale",
-  "supersedes_finding_id": "scenario-01:local:1:<the earlier number you are invalidating>",
-  "surface": "library | webstation | bi-web",
-  "proposed_destination": "domain-skills/<surface>/<topic>.md",
-  "evidence": "current contradictory observation",
-  "finding": "why the earlier claim is no longer true",
-  "snippet": "command or selector that shows the contradiction"
-}
-JSON
-bin/strategy-test-run capture-finding "/runs/strategy/default" --from-file /tmp/finding.json --json > /tmp/finding.json.out 2>&1
-grep -q '"stored":true' /tmp/finding.json.out || { echo "FINDING NOT STORED"; cat /tmp/finding.json.out; }
-\`\`\`
+  "type": "stale"
+  "finding_id": "scenario-01:local:1:<next number>"
+  "supersedes_finding_id": "scenario-01:local:1:<the earlier number you are invalidating>"
 
-Rules: \`supersedes_finding_id\` is REQUIRED and must be the exact \`finding_id\` YOU assigned
-to ONE finding captured EARLIER in this run. Do not describe the earlier finding in prose
-and do not invent an id — an unnamed, unknown, or later id makes the correction
-review-only, and the false claim is then promoted anyway. Nothing is ever suppressed by
-matching wording, so naming the id correctly is the whole mechanism.
-A \`stale\` record is a control record: it is never itself written into a durable doc.
+\`supersedes_finding_id\` is REQUIRED and must name the exact earlier finding_id you assigned;
+never invent or describe an id. Also replace evidence/finding/snippet with the contradictory
+observation. A stale record is a control record and is not written into durable knowledge.
 
 ## Output
 
 Write your results as:
 1. A status for each step: PASS, FAIL, or BLOCKED.
 2. An overall scenario status: PASS (all steps pass), FAIL (any non-blocking step failed), BLOCKED (a blocking step failed).
-3. Screenshots saved to the screenshots directory.
+3. Screenshot citations use the canonical run-relative prefix \`scenarios/scenario-01/screenshots/\`; the Screenshot Location block owns the write path.
 
 Output a JSON summary:
 
@@ -281,39 +235,11 @@ infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
   "scenario_id": "scenario-01",
   "status": "pass|fail|blocked",
   "failure_kind": "product_assertion|fixture|reset|auth|environment|build_health|null",
-  "steps_total": <number>,
-  "steps_pass": <number>,
-  "knowledge_required": "what you needed to know",
-  "observations": ["observation 1"],
-  "verification": [
-    {
-      "step": "Email Notification defaults ON for a Snapshot subscription",
-      "method": "dom_probe",
-      "expected": "button[role=switch] aria-checked='true'",
-      "observed": "aria-checked='true', class 'ant-switch ant-switch-checked'",
-      "status": "pass",
-      "evidence": "DELIVERY panel of the Edit Subscription dialog",
-      "screenshots": ["scenarios/scenario-01/screenshots/006-reopened-notification-still-on.png"]
-    }
-  ],
-  "check_results": [
-    {
-      "check_id": "check_d72c3edb",
-      "status": "pass",
-      "evidence": "objectBrowserContainer stayed scrollable at 1024x500 (clientHeight 192 vs scrollHeight 335)",
-      "screenshots": ["scenarios/scenario-01/screenshots/002-small-viewport-1024x768.png"]
-    }
-  ],
-  "errors": [
-    {
-      "component": "step-3",
-      "code": "OPERATION_ABSENT",
-      "detail": "Move To menu absent on grouped visualization",
-      "message": "The Move To option was not present in the right-click context menu when a grouped viz was selected.",
-      "screenshot": "scenarios/scenario-01/screenshots/047-step3-fail.png",
-      "captured_at": "<ISO-8601>"
-    }
-  ]
+  "steps_total": <number>, "steps_pass": <number>,
+  "knowledge_required": "what you needed to know", "observations": ["observation"],
+  "verification": [{"step":"Email defaults ON","method":"dom_probe","expected":"aria-checked=true","observed":"aria-checked=true","status":"pass","evidence":"DELIVERY panel","screenshots":["scenarios/scenario-01/screenshots/001-verification.png"]}],
+  "check_results": [{"check_id":"check_d72c3edb","status":"pass","evidence":"observed behavior","screenshots":["scenarios/scenario-01/screenshots/002-check.png"]}],
+  "errors": [{"component":"step-3","code":"OPERATION_ABSENT","detail":"exact symptom","message":"what failed","screenshot":"scenarios/scenario-01/screenshots/003-error.png","captured_at":"<ISO-8601>"}]
 }
 \`\`\`
 "

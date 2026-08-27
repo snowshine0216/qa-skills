@@ -180,6 +180,19 @@ describe('parseArgs — value coercion', () => {
     expect(parseArgs(['write-object-meta', '/run', '--object-result-path', '/p.json']).objectResultPath)
       .toBe('/p.json')
   })
+
+  it('parses the parent runtime-adapter coordinates without coercing handles or timestamps', () => {
+    const opts = parseArgs(['record-runtime-binding', '/run',
+      '--manifest-path', '/run/spawn.json', '--request-index', '0',
+      '--runtime', 'codex', '--task-handle', 'task:opaque/1',
+      '--spawned-at', '2026-08-26T00:00:01.000Z', '--bound-at', '2026-08-26T00:00:02.000Z',
+    ])
+    expect(opts).toMatchObject({
+      manifestPath: '/run/spawn.json', requestIndex: '0', runtime: 'codex',
+      taskHandle: 'task:opaque/1', spawnedAt: '2026-08-26T00:00:01.000Z',
+      boundAt: '2026-08-26T00:00:02.000Z',
+    })
+  })
 })
 
 describe('parseArgs — environment fallback', () => {

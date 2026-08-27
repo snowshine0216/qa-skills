@@ -47,6 +47,12 @@ describe('strategyTestPreamble.buildPreamble', () => {
     expect(out).toContain('--json')
   })
 
+  it('does not duplicate the finding payload required-key list', () => {
+    const out = buildPreamble({ runDir: RUN_DIR })
+    expect(out).not.toMatch(/required keys:/i)
+    expect(out).not.toContain('captured_at, type, surface, proposed_destination')
+  })
+
   // Seventh pass. The block used to hand every unit a BARE capture-finding call: a unit
   // whose findings all failed to store reported success and lost every one of them.
   it('asserts the capture landed instead of teaching a bare call', () => {

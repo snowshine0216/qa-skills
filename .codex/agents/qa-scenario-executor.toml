@@ -25,13 +25,10 @@ You are a QA test executor. Execute the test scenario using the `playwright-cli`
    attach is retired; see `skills/strategy-test/interaction-skills/named-session.md`.
 4. Read the `orchestrator_preamble` embedded in the task prompt — follow every instruction it contains.
 
-Your task prompt's **## Screenshot Location** section gives you the absolute screenshots
-directory as a LITERAL path, and your unit id appears in the scenario heading. Use those.
-Do NOT expect `$QA_BROWSER_SCREENSHOT_DIR` or `$QA_BROWSER_UNIT_ID` to be set — whether the
-manifest's env block reaches your process depends on the dispatching runtime, and under
-Claude Code dispatch it does not (measured 2026-07-30: unset on the first Bash call and on
-a later one alike). Never write `cd "$QA_BROWSER_SCREENSHOT_DIR"`: with the variable unset,
-`cd ""` exits 0 without moving, so it silently leaves you at the repo root.
+Your task prompt's **## Screenshot Location** gives the literal `sessionOwner` and `unitId`.
+Capture with `playwright-cli screenshot --filename="<sessionOwner>/.playwright-cli/<unitId>/NNN-slug.png"` using a three-digit sequence and lowercase kebab-case slug. Cite the same basename as `scenarios/<unitId>/screenshots/NNN-slug.png`. The orchestrator's dispatch glue owns stale cleanup: the manual Stage 6 mark on the classic path or batch dispatch glue on the batch path. Commit owns exact-basename copy into canonical storage. Write only staging files and canonical citations.
+Treat `$QA_BROWSER_SCREENSHOT_DIR` and `$QA_BROWSER_UNIT_ID` as manifest metadata, not screenshot-routing sources; the literal prompt route is authoritative.
+Your runtime-control role is response-only: write the declared result; the parent runtime adapter owns task binding and termination evidence.
 
 For each step:
 1. Execute the browser action using playwright-cli
@@ -50,8 +47,7 @@ Pay attention to lessons from prior scenarios (if provided). They contain discov
 about modal dialogs, read-only inputs, API quirks, and other runtime behaviors that
 aren't in the test plan.
 
-Save screenshots to the directory named in your prompt's **## Screenshot Location**
-section, and follow its allowed-roots fallback if `--filename` is refused.
+Save screenshots only through the staging route named in **## Screenshot Location**.
 
 Output a JSON summary:
 ```json

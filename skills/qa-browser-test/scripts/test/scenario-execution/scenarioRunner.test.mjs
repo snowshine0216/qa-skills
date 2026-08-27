@@ -211,10 +211,11 @@ describe('scenarioRunner', () => {
       expect(prompt).toContain('playwright-cli')
     })
 
-    it('includes lessons when provided', () => {
+    it('keeps the legacy lessonsText argument unused in production prompts', () => {
       const lessons = '## Lessons\n- Save button needs double click'
       const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, lessons, true, '', OPTS)
-      expect(prompt).toContain('Save button needs double click')
+      expect(prompt).not.toContain('Save button needs double click')
+      expect(prompt).not.toContain('## Lessons from Prior Scenarios')
     })
 
     it('includes step details', () => {
@@ -233,9 +234,13 @@ describe('scenarioRunner', () => {
     // exist in this layout. The real one is `<runDir>/scenarios/<id>/screenshots`,
     // which is what `$QA_BROWSER_SCREENSHOT_DIR` has always pointed at, so the
     // prompt carried two contradicting locations and only one of them true.
-    it('names the REAL screenshots directory when outputDir provided', () => {
-      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '/abs/out/BCIN-2681', OPTS)
-      expect(prompt).toContain('/abs/out/BCIN-2681/scenarios/scenario-01/screenshots/')
+    it('separates the owner staging write path from canonical citations', () => {
+      const prompt = buildScenarioPrompt(SCENARIOS[0], ENV_INFO, '', true, '/abs/out/BCIN-2681', {
+        ...OPTS, sessionOwnerDir: '/checkout',
+      })
+      expect(prompt).toContain('/checkout/.playwright-cli/scenario-01/001-login.png')
+      expect(prompt).toContain('scenarios/scenario-01/screenshots/001-login.png')
+      expect(prompt).not.toContain('/abs/out/BCIN-2681/scenarios/scenario-01/screenshots/')
       expect(prompt).not.toContain('/abs/out/BCIN-2681/screenshots/scenario-01/')
     })
 
@@ -258,6 +263,7 @@ describe('scenarioRunner', () => {
         // asserted by the loop like any other.
         for (const cited of prompt.match(/"[^"]*\.png"/g) ?? []) {
           if (cited.includes('<')) continue
+          if (cited.includes('/.playwright-cli/')) continue
           expect(cited, outputDir).toContain('scenarios/scenario-01/screenshots/')
         }
       }
@@ -499,13 +505,13 @@ const sc = { id: 'scenario-01', title: 'login flow', priority: 'P1', steps: [{ a
 
 describe('buildScenarioManifest (per-unit rework)', () => {
   it('writes result.json into scenarios/<id>/', () => {
-    const m = buildScenarioManifest('/runs/R', sc, 'prompt')
+    const m = buildScenarioManifest('/runs/R', sc, 'prompt', { sessionOwnerDir: '/checkout' })
     expect(m.requests[0].dispatch.args.output_file).toBe('/runs/R/scenarios/scenario-01/result.json')
   })
   it('emits env block with QA_BROWSER_SCREENSHOT_DIR / QA_BROWSER_USAGE_PATH / QA_BROWSER_UNIT_ID / QA_BROWSER_PW_SESSION', () => {
-    const m = buildScenarioManifest('/runs/R', sc, 'prompt')
+    const m = buildScenarioManifest('/runs/R', sc, 'prompt', { sessionOwnerDir: '/checkout' })
     expect(m.requests[0].dispatch.env).toMatchObject({
-      QA_BROWSER_SCREENSHOT_DIR: '/runs/R/scenarios/scenario-01/screenshots',
+      QA_BROWSER_SCREENSHOT_DIR: '/checkout/.playwright-cli/scenario-01',
       QA_BROWSER_USAGE_PATH: '/runs/R/scenarios/scenario-01/usage.json',
       QA_BROWSER_UNIT_ID: 'scenario-01',
       QA_BROWSER_PW_SESSION: 'qa-R',
@@ -514,8 +520,14 @@ describe('buildScenarioManifest (per-unit rework)', () => {
 })
 
 describe('buildScenarioPrompt (per-unit rework)', () => {
+  const selectorScenario = {
+    ...sc,
+    title: 'Format Panel Selector',
+    steps: [{ action: 'Open selector formatting', expected_result: 'Format pane opens' }],
+  }
+
   it('includes Known Product Gaps block with all three 26.07 gap ids', () => {
-    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    const prompt = buildScenarioPrompt(selectorScenario, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     expect(prompt).toContain('## Known Product Gaps')
     expect(prompt).toContain('GAP-2607-SELECTOR-FORMAT-UI')
     expect(prompt).toContain('GAP-2607-AM-SELECTOR-MOVE-TO')
@@ -523,7 +535,7 @@ describe('buildScenarioPrompt (per-unit rework)', () => {
   })
 
   it('Known Product Gaps block appears before the Instructions section', () => {
-    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    const prompt = buildScenarioPrompt(selectorScenario, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     const gapsIdx = prompt.indexOf('## Known Product Gaps')
     const instructionsIdx = prompt.indexOf('## Instructions')
     expect(gapsIdx).toBeGreaterThan(-1)
@@ -532,14 +544,24 @@ describe('buildScenarioPrompt (per-unit rework)', () => {
   })
 
   it('Known Product Gaps block contains the PRODUCT_GAP error code and blocked status instruction', () => {
-    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    const prompt = buildScenarioPrompt(selectorScenario, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     expect(prompt).toContain('PRODUCT_GAP')
     expect(prompt).toMatch(/status.*blocked|blocked.*status/i)
   })
 
   it('Known Product Gaps block contains the do-not-mask-fixed-gap instruction', () => {
-    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    const prompt = buildScenarioPrompt(selectorScenario, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
     expect(prompt).toMatch(/fix(ed)?.*proceed|now exists.*proceed|control.*now.*proceed|no longer.*gap/i)
+  })
+
+  it('omits GAP-2607 from an unrelated complete task', () => {
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', {
+      strategyTestRunDir: '/st', sessionOwnerDir: '/checkout',
+    })
+    expect(prompt).toContain('## Scenario: scenario-01')
+    expect(prompt).toContain('## Instructions')
+    expect(prompt).not.toContain('## Known Product Gaps')
+    expect(prompt).not.toContain('GAP-2607')
   })
 
   // The block used to be asserted by the env var it named. It now names the literal
@@ -548,10 +570,13 @@ describe('buildScenarioPrompt (per-unit rework)', () => {
   // verbatim and the Agent tool takes no env), measured absent on a real executor's first
   // Bash call and a later one alike. Asserting its ABSENCE is the point of the test now.
   it('includes Screenshot Location block naming the literal dir, not the env var', () => {
-    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', { strategyTestRunDir: '/st' })
+    const prompt = buildScenarioPrompt(sc, { url: '/x' }, '', true, '/runs/R', {
+      strategyTestRunDir: '/st', sessionOwnerDir: '/checkout',
+    })
     expect(prompt).toMatch(/## Screenshot Location/)
     expect(prompt).not.toMatch(/## Usage Sidecar/)
-    expect(prompt).toContain('/runs/R/scenarios/scenario-01/screenshots/001-login.png')
+    expect(prompt).toContain('/checkout/.playwright-cli/scenario-01/001-login.png')
+    expect(prompt).toContain('scenarios/scenario-01/screenshots/001-login.png')
     expect(prompt).not.toMatch(/QA_BROWSER_SCREENSHOT_DIR/)
   })
   it('result example uses errors[] shape with screenshot field', () => {
@@ -584,11 +609,11 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
   const scenario = { id: 'scenario-01', title: 'one', priority: 'P1' }
 
   it('default (no lane opts): writes to the canonical container + shared session (back-compat)', () => {
-    const m = buildScenarioManifest('/runs/r', scenario)
+    const m = buildScenarioManifest('/runs/r', scenario, undefined, { sessionOwnerDir: '/checkout' })
     const req = m.requests[0].dispatch
     expect(req.args.output_file).toBe('/runs/r/scenarios/scenario-01/result.json')
     expect(req.env.QA_BROWSER_PW_SESSION).toBe('qa-r')
-    expect(req.env.QA_BROWSER_SCREENSHOT_DIR).toBe('/runs/r/scenarios/scenario-01/screenshots')
+    expect(req.env.QA_BROWSER_SCREENSHOT_DIR).toBe('/checkout/.playwright-cli/scenario-01')
   })
 
   // #374 Task 3: the orchestrator reads `request.generation` to pass back to
@@ -602,6 +627,34 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
   it('passes an explicit generation through to the request without recomputing it', () => {
     const m = buildScenarioManifest('/runs/r', scenario, 'prompt', { generation: 4 })
     expect(m.requests[0].generation).toBe(4)
+  })
+
+  it('stamps a stable scenario dispatch identity and changes it for a retry', () => {
+    const first = buildScenarioManifest('/runs/r', scenario, 'prompt', { generation: 1 })
+    const rebuilt = buildScenarioManifest('/runs/r', scenario, 'prompt', { generation: 1 })
+    const retry = buildScenarioManifest('/runs/r', scenario, 'prompt', { generation: 2 })
+    expect(first.requests[0].dispatch_identity).toEqual(rebuilt.requests[0].dispatch_identity)
+    expect(first.requests[0].dispatch_identity).toMatchObject({
+      kind: 'scenario', unit_id: 'scenario-01', generation: 1,
+    })
+    expect(retry.requests[0].dispatch_identity.dispatch_id)
+      .not.toBe(first.requests[0].dispatch_identity.dispatch_id)
+  })
+
+  it('attemptScoped writes to the generation path while retaining the base serial session', () => {
+    const manifest = buildScenarioManifest('/runs/r', scenario, 'prompt', {
+      generation: 2,
+      attemptScoped: true,
+    })
+    const request = manifest.requests[0]
+    expect(request.dispatch.args.output_file).toBe(
+      attemptResultPath('/runs/r', 'scenario', 'scenario-01', 2),
+    )
+    expect(request.dispatch.env.QA_BROWSER_USAGE_PATH).toBe(
+      '/runs/r/scenarios/scenario-01/attempts/2/usage.json',
+    )
+    expect(request.dispatch.env.QA_BROWSER_PW_SESSION).toBe('qa-r')
+    expect(request.parallel).toBe(false)
   })
 
   it('with { laneSession, generation }: writes to attempts/<gen>/ and pins the lane session', () => {
@@ -619,14 +672,15 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
   // promotes or cites, while the prompt rendered the canonical one literally. A unit that
   // honoured the env would have lost every screenshot silently at commit.
   it('names the SAME screenshots directory in both branches — the one the prompt renders', () => {
-    const canonical = unitScreenshotsDir(scenarioContainerDir('/runs/r', 'scenario-01'))
-    const serial = buildScenarioManifest('/runs/r', scenario, undefined)
+    const staging = '/checkout/.playwright-cli/scenario-01'
+    const serial = buildScenarioManifest('/runs/r', scenario, undefined, { sessionOwnerDir: '/checkout' })
     const parallel = buildScenarioManifest('/runs/r', scenario, undefined, {
       laneSession: deriveLaneSessionName('/runs/r', 2),
       generation: 3,
+      sessionOwnerDir: '/checkout',
     })
-    expect(serial.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
-    expect(parallel.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR).toBe(canonical)
+    expect(serial.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR).toBe(staging)
+    expect(parallel.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR).toBe(staging)
   })
 
   // The env and the prompt are two channels to one unit; they disagreeing is the defect
@@ -636,14 +690,16 @@ describe('buildScenarioManifest — per-lane fenced redispatch (Plan C)', () => 
     const m = buildScenarioManifest('/runs/r', scenario, undefined, {
       laneSession: deriveLaneSessionName('/runs/r', 2),
       generation: 3,
+      sessionOwnerDir: '/checkout',
     })
     const prompt = buildScenarioPrompt(scenario, { url: 'https://h', user: 'u' }, '', true, '/runs/r', {
       strategyTestRunDir: '/runs/st',
       sessionName: 'qa-r-w2',
       generation: 3,
       credentials: { path: '/fixture/.env', defines: true },
+      sessionOwnerDir: '/checkout',
     })
-    expect(prompt).toContain(`mkdir -p "${m.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR}"`)
+    expect(prompt).toContain(`--filename="${m.requests[0].dispatch.env.QA_BROWSER_SCREENSHOT_DIR}/001-login.png"`)
   })
 })
 

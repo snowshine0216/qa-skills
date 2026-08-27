@@ -80,8 +80,8 @@ try {
     checkId: opts.checkId,
     status: opts.status,
     checkKind: opts.checkKind ?? 'value',
-    attempt: opts.attempt ?? 1,
-    generation: opts.generation ?? 1,
+    attempt: opts.attempt,
+    generation: opts.generation,
     evidence: opts.evidence ?? null,
   })
   console.log(`[mark-check] committed ${opts.checkId} (${opts.status}) for ${opts.unitId}; unit_blocked=${outcome.unit_blocked}`)

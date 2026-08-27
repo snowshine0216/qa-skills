@@ -173,7 +173,7 @@ it("requires xuyin to approve the v2 amendment before its seal is written", () =
 
 it("collects every no-rename path changed anywhere in the reviewed first-parent range", async () => {
   const fs = createStageTrustFs(process.cwd());
-  const paths = await fs.changedPathsRange("117b13667a04d65ee06c3a62071716fd9c5bcca8", await fs.currentHead());
+  const paths = await fs.changedPathsRange("117b13667a04d65ee06c3a62071716fd9c5bcca8", "1b6f2ff0d0420abf0061438cc8c510715d1529c3");
   expect(paths).toEqual(expect.arrayContaining([
     "skills/customer-defect-triage/scripts/test/stage2-public.test.mjs",
     "skills/customer-defect-triage/scripts/test/stage2/publicEvidence.test.mjs",

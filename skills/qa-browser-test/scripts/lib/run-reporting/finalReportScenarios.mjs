@@ -13,6 +13,8 @@ import { resolveScenarioStatus, SCENARIO_RESULT_STATUSES } from '../scenario-exe
 import { isSchedulingBlocked } from '../coverage-contract/unitScheduling.mjs'
 import { assertScenarioResultShape } from './scenarioResultShape.mjs'
 import { resolvePlannedScenarios } from './plannedScenarios.mjs'
+import { readEvents } from '../unit-commit/eventsLogger.mjs'
+import { filterCurrentGenerationResults } from '../unit-commit/currentGenerationFence.mjs'
 
 // I/O: every unit's committed result.json, in sorted unit-directory order. Per-unit
 // rework: results live under scenarios/<id>/result.json. A unit directory that produced
@@ -22,12 +24,21 @@ import { resolvePlannedScenarios } from './plannedScenarios.mjs'
 // Each result is shape-checked as it is read (issue #473). This is the earliest point that
 // knows BOTH the bytes and the unit they came from, which is exactly what the bare
 // `TypeError: (r.observations || []).map is not a function` that killed Stage 8 could not say.
-export async function readUnitScenarioResults(runDir) {
-  const ids = (await listUnitDirNames(runDir)).sort()
-  const results = await Promise.all(ids.map(async (id) => assertScenarioResultShape(
-    await readJson(unitResultPath(scenarioContainerDir(runDir, id)), null), id,
-  )))
-  return results.filter(Boolean)
+export async function readUnitScenarioResults(runDir, { unitIds = null } = {}) {
+  const selectedIds = unitIds === null ? null : new Set(unitIds)
+  const ids = (await listUnitDirNames(runDir))
+    .filter((id) => selectedIds === null || selectedIds.has(id))
+    .sort()
+  const candidates = await Promise.all(ids.map(async (id) => ({
+    id,
+    result: await readJson(unitResultPath(scenarioContainerDir(runDir, id)), null),
+  })))
+  const admitted = await filterCurrentGenerationResults({
+    kind: 'scenario', results: candidates, events: await readEvents(runDir),
+  })
+  return admitted
+    .map(({ id, result }) => assertScenarioResultShape(result, id))
+    .filter(Boolean)
 }
 
 // Pure (#470): the canaries that correctly NEVER RAN — declared `conditional` in the frozen
@@ -129,6 +140,15 @@ export function countScenarioStatuses(scenarioResults) {
   }, seeded)
 }
 
+// Pure: capture failures are instrumentation evidence, never scenario outcomes. Count only
+// the committed arrays on real results; synthesized missing-result entries contribute zero.
+export function countCaptureFailures(scenarioResults) {
+  return scenarioResults.reduce(
+    (count, result) => count + (Array.isArray(result.capture_failures) ? result.capture_failures.length : 0),
+    0,
+  )
+}
+
 // I/O: the report's whole scenario picture — the results actually on disk, the planned set
 // they are measured against, and the tally over both.
 //
@@ -153,5 +173,10 @@ export async function collectScenarioTally({ runDir, taskScenarios, coverageMani
     ...scenarioResults,
     ...synthesizeMissingResults({ plannedScenarios, resultIds, dormantCanaries }),
   ]
-  return { scenarioResults, allScenarioResults, counts: countScenarioStatuses(allScenarioResults) }
+  return {
+    scenarioResults,
+    allScenarioResults,
+    counts: countScenarioStatuses(allScenarioResults),
+    captureFailureCount: countCaptureFailures(scenarioResults),
+  }
 }

@@ -23,6 +23,7 @@ export function buildFinalReportPromptInput({
     runDir,
     // D3: total counts every planned scenario, including those with no result.json.
     summary: { total: tally.allScenarioResults.length, ...tally.counts },
+    capture_failure_count: tally.captureFailureCount ?? 0,
     progressSnapshotPath: snapshots.progressSnapshotPath,
     objectsSnapshotPath: snapshots.objectsSnapshotPath,
     reviewSnapshotPath: snapshots.reviewSnapshotPath,
@@ -35,6 +36,7 @@ export function buildFinalReportPromptInput({
     checkResults: coverage.checkResults,
     gateWaivers: coverage.gateWaivers,
     knowledgeSaveSkipped: deriveKnowledgeSaveSkipped(task),
+    promotionSummary: task.stages?.knowledge_save?.promotion_summary ?? null,
     executionScope,
   }
 }

@@ -2,9 +2,14 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { KNOWN_PRODUCT_GAPS, renderKnownGapsBlock } from '../../lib/scenario-execution/knownProductGaps.mjs'
+import {
+  KNOWN_PRODUCT_GAPS,
+  renderKnownGapsBlock as renderGatedKnownGapsBlock,
+  scenarioNeedsGap2607,
+} from '../../lib/scenario-execution/knownProductGaps.mjs'
 
 const __testDir = dirname(fileURLToPath(import.meta.url))
+const renderKnownGapsBlock = (scenario = { title: 'Selector formatting' }) => renderGatedKnownGapsBlock(scenario)
 
 // ── Shape & catalog constraints ──────────────────────────────────────────────
 
@@ -108,6 +113,41 @@ describe('known-product-gaps.md drift guard', () => {
 
 // ── Block renderer ────────────────────────────────────────────────────────────
 
+describe('scenarioNeedsGap2607', () => {
+  it.each([
+    ['title', { title: 'Format selectors' }],
+    ['operation', { operation: 'configure FilterBox' }],
+    ['step text', { steps: ['Open the filter box'] }],
+    ['step object text', { steps: [{ text: 'Open Panel Selector' }] }],
+    ['step action', { steps: [{ action: 'Open the Panel Selector' }] }],
+    ['step expected', { steps: [{ expected: 'AM Selector is visible' }] }],
+    ['step expected_result', { steps: [{ expected_result: 'Parameter Selector is visible' }] }],
+    ['step selector_hint', { steps: [{ selector_hint: '[data-widget="selector"]' }] }],
+    ['step notes', { steps: [{ notes: 'Use the panel selector menu' }] }],
+    ['setup_steps text', { setup_steps: ['Add an AM Selector'] }],
+    ['setup_steps action', { setup_steps: [{ action: 'Add a Parameter Selector' }] }],
+    ['check action', { checks: [{ action: 'Inspect selector formatting' }] }],
+    ['check expected', { checks: [{ expected: 'FilterBox remains selected' }] }],
+    ['check expected_result', { checks: [{ expected_result: 'filter box remains selected' }] }],
+    ['check selector_hint', { checks: [{ selector_hint: '.panel-selector' }] }],
+    ['check notes', { checks: [{ notes: 'AM Selector limitation' }] }],
+  ])('matches the closed token vocabulary in %s', (_label, scenario) => {
+    expect(scenarioNeedsGap2607(scenario)).toBe(true)
+  })
+
+  it.each([
+    ['Home description', { title: 'Verify Library Home description' }],
+    ['SQL-view Save As', { operation: 'SQL-view Save As' }],
+    ['Export Options', { steps: [{ action: 'Open Export Options' }] }],
+    ['selection', { checks: [{ notes: 'Keep the current selection' }] }],
+    ['grid', { title: 'Sort grid rows' }],
+    ['report', { title: 'Run report' }],
+    ['dashboard', { title: 'Open dashboard' }],
+  ])('does not match unrelated %s text', (_label, scenario) => {
+    expect(scenarioNeedsGap2607(scenario)).toBe(false)
+  })
+})
+
 describe('renderKnownGapsBlock', () => {
   it('is a pure function returning a string', () => {
     const result = renderKnownGapsBlock()
@@ -183,5 +223,9 @@ describe('renderKnownGapsBlock', () => {
     expect(block).toContain('GAP-2607-SELECTOR-FORMAT-UI')
     expect(block).toMatch(/exact gap id/i)
     expect(block).toMatch(/not the literal/i)
+  })
+
+  it('returns an empty block for an unrelated scenario', () => {
+    expect(renderKnownGapsBlock({ title: 'Verify Library Home description' })).toBe('')
   })
 })

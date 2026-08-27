@@ -62,6 +62,19 @@ function readLaneAccounts(env, laneNumbers) {
   })
 }
 
+function parallelLaneDecision(env, laneNumbers) {
+  const missing = collectMissingVars(env, laneNumbers)
+  if (missing.length > 0) {
+    return { mode: 'serial-fallback', reason: { code: 'LANE_ACCOUNTS_MISSING', detail: missing } }
+  }
+  const laneAccounts = readLaneAccounts(env, laneNumbers)
+  const duplicates = findDuplicateUsers(laneAccounts)
+  if (duplicates.length > 0) {
+    return { mode: 'serial-fallback', reason: { code: 'LANE_ACCOUNTS_DUPLICATE', detail: duplicates } }
+  }
+  return { mode: 'parallel', lanes: laneAccounts }
+}
+
 // Pure: group resolved lane accounts by NORMALIZED username (trim + lowercase), returning
 // only the users that collide across 2+ lanes, each as { user, lanes: [lane, ...] }
 // ordered by first occurrence.
@@ -112,23 +125,18 @@ export function resolveLaneAccounts(envLike, laneCount) {
 
   const env = envLike ?? {}
   const laneNumbers = Array.from({ length: laneCount }, (_, i) => i + 1)
+  return parallelLaneDecision(env, laneNumbers)
+}
 
-  // Contract: MISSING is checked before DUPLICATE, intentionally — an incomplete lane
-  // (blank/unset user or pass) can't be meaningfully compared for duplicates, so
-  // completeness must be established first; this ordering is a stable precedence, not
-  // an implementation accident.
-  const missing = collectMissingVars(env, laneNumbers)
-  if (missing.length > 0) {
-    return { mode: 'serial-fallback', reason: { code: 'LANE_ACCOUNTS_MISSING', detail: missing } }
+export function resolveSparseLaneAccounts(envLike, laneNumbers) {
+  if (!Array.isArray(laneNumbers) || laneNumbers.length === 0) {
+    throw new Error('resolveSparseLaneAccounts: at least one lane is required')
   }
-
-  const laneAccounts = readLaneAccounts(env, laneNumbers)
-  const duplicates = findDuplicateUsers(laneAccounts)
-  if (duplicates.length > 0) {
-    return { mode: 'serial-fallback', reason: { code: 'LANE_ACCOUNTS_DUPLICATE', detail: duplicates } }
+  for (const lane of laneNumbers) assertValidLaneCount(lane)
+  if (new Set(laneNumbers).size !== laneNumbers.length) {
+    throw new Error('resolveSparseLaneAccounts: lane numbers must be unique')
   }
-
-  return { mode: 'parallel', lanes: laneAccounts }
+  return parallelLaneDecision(envLike ?? {}, laneNumbers)
 }
 
 /**

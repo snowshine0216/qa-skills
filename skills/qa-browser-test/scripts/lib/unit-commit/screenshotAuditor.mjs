@@ -98,20 +98,32 @@ async function sweepRepoRootStrays(repoRoot, runDir, screenshotsDir) {
   return swept
 }
 
-async function rewriteErrorScreenshots(runDir, unitDir, moves) {
-  if (moves.size === 0 || !unitDir) return
+async function rewriteErrorScreenshots(runDir, unitDir, moves, admittedResult) {
+  if (!unitDir) return null
   const resultPath = join(unitDir, 'result.json')
-  let raw
-  try { raw = await readFile(resultPath, 'utf8') } catch { return }
-  let parsed
-  try { parsed = JSON.parse(raw) } catch { return }
-  if (!Array.isArray(parsed.errors)) return
-  const updated = parsed.errors.map((err) => {
+  let parsed = admittedResult
+  if (parsed === undefined) {
+    let raw
+    try {
+      raw = await readFile(resultPath, 'utf8')
+    } catch (error) {
+      // A sweep may run before a unit has a result; every other read failure is actionable.
+      if (error.code === 'ENOENT') return null
+      throw error
+    }
+    parsed = JSON.parse(raw)
+  }
+  const updatedErrors = Array.isArray(parsed.errors) ? parsed.errors.map((err) => {
     if (!err?.screenshot) return err
     const moved = moves.get(basename(err.screenshot)) || moves.get(err.screenshot)
     return moved ? { ...err, screenshot: moved } : err
-  })
-  await writeJsonAtomic(resultPath, { ...parsed, errors: updated })
+  }) : null
+  const updatedResult = updatedErrors ? { ...parsed, errors: updatedErrors } : parsed
+  const screenshotsChanged = updatedErrors && JSON.stringify(updatedErrors) !== JSON.stringify(parsed.errors)
+  if (admittedResult !== undefined || screenshotsChanged) {
+    await writeJsonAtomic(resultPath, updatedResult)
+  }
+  return updatedResult
 }
 
 export async function auditScreenshots(runDir, currentUnit, opts = {}) {
@@ -151,6 +163,6 @@ export async function auditScreenshots(runDir, currentUnit, opts = {}) {
     const repoRoot = resolveRepoRoot()
     swept = await sweepRepoRootStrays(repoRoot, runDir, screenshotsDir)
   }
-  await rewriteErrorScreenshots(runDir, unitDir, moves)
-  return { moved: strays.length + swept, orphaned: 0 }
+  const result = await rewriteErrorScreenshots(runDir, unitDir, moves, opts.admittedResult)
+  return { moved: strays.length + swept, orphaned: 0, result }
 }

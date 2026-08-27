@@ -35,6 +35,17 @@ describe('auditScreenshots', () => {
     expect(moved).toContain('003-stray.png')
   })
 
+  it('leaves exact-basename hop copies in canonical storage and excludes them from moved count', async () => {
+    const screenshotsDir = join(runDir, 'objects/A/screenshots')
+    mkdirSync(screenshotsDir, { recursive: true })
+    makePng(join(screenshotsDir, '017-cited-hop-copy.png'))
+
+    const audit = await auditScreenshots(runDir, { kind: 'object', name: 'A' }, { parallel: true })
+
+    expect(readdirSync(screenshotsDir)).toEqual(['017-cited-hop-copy.png'])
+    expect(audit.moved).toBe(0)
+  })
+
   it('parks unattributable strays under _orphan_screenshots/<isoTimestamp>/ when no currentUnit', async () => {
     makePng(join(runDir, 'orphan-1.png'))
     await auditScreenshots(runDir, null)
@@ -59,10 +70,42 @@ describe('auditScreenshots', () => {
     expect(result.errors[0].screenshot).toMatch(/^objects\/A\/screenshots\/\d{3}-/)
   })
 
+  it('rewrites screenshots from caller-admitted result bytes instead of stale canonical bytes', async () => {
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    makePng(join(runDir, 'screenshot-error.png'))
+    await writeJson(join(runDir, 'objects/A/result.json'), {
+      object_name: 'A', status: 'failed', observations: ['abandoned-generation-1'],
+      errors: [{ code: 'E', message: 'stale', screenshot: 'screenshot-error.png' }],
+    })
+    const admittedResult = {
+      object_name: 'A', status: 'ready', observations: ['generation-2'],
+      errors: [{ code: 'E', message: 'current', screenshot: 'screenshot-error.png' }],
+    }
+
+    const audit = await auditScreenshots(
+      runDir,
+      { kind: 'object', name: 'A' },
+      { parallel: true, admittedResult },
+    )
+
+    expect(audit.result.observations).toEqual(['generation-2'])
+    expect(audit.result.errors[0]).toMatchObject({
+      message: 'current', screenshot: expect.stringMatching(/^objects\/A\/screenshots\/\d{3}-/),
+    })
+  })
+
   it('is a no-op when no strays exist', async () => {
     mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
     await auditScreenshots(runDir, { kind: 'object', name: 'A' })
     expect(existsSync(join(runDir, '_orphan_screenshots'))).toBe(false)
+  })
+
+  it('propagates malformed result JSON instead of silently discarding the rewrite failure', async () => {
+    mkdirSync(join(runDir, 'objects/A/screenshots'), { recursive: true })
+    writeFileSync(join(runDir, 'objects/A/result.json'), '{invalid')
+
+    await expect(auditScreenshots(runDir, { kind: 'object', name: 'A' }))
+      .rejects.toThrow(SyntaxError)
   })
 })
 

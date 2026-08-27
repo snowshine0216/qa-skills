@@ -1,11 +1,12 @@
 // skills/qa-browser-test/scripts/test/browser-session/ensureLanesAuthed.test.mjs
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, chmodSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ensureLanesAuthed } from '../../lib/browser-session/ensureLanesAuthed.mjs'
+import { authenticateOneSession, ensureLanesAuthed } from '../../lib/browser-session/ensureLanesAuthed.mjs'
 import { classifyLaneOrigin, buildAuthPlan } from '../../lib/browser-session/ensureLanesAuthedPlan.mjs'
 import { deriveLaneSessionName, deriveSessionName } from '../../lib/browser-session/sessionName.mjs'
+import { recordVerb } from '../../../../strategy-object-inventory/scripts/lib/verbs.mjs'
 
 const APP_URL = 'https://tec.labs/MicroStrategyLibrary'
 const DASHBOARD_HREF = `${APP_URL}/#/dashboards`
@@ -95,8 +96,8 @@ function isPressEnter(args) {
 // runs), every fill/key/goto/open succeeds, and the final href per session comes from
 // `hrefBySession` (defaulting to the dashboard href — i.e. authed).
 function makeStubRunCli({ hrefBySession = {}, onCall } = {}) {
-  return async (args) => {
-    onCall?.(args)
+  return async (args, options) => {
+    onCall?.(args, options)
     if (args[0] === 'list') return { code: 0, stdout: '', stderr: '' }
     if (isLoginDetectEval(args)) return { code: 0, stdout: 'true\n', stderr: '' }
     if (isHrefEval(args)) {
@@ -167,6 +168,17 @@ describe('ensureLanesAuthed (I/O, stubbed runCli)', () => {
 
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'ela-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('pins every playwright-cli call to the explicit session owner cwd', async () => {
+    const options = []
+    await authenticateOneSession({
+      target: { lane: 1, session: 'qa-owner', user: 'mstr1', passVar: 'QA_LIBRARY_DEFAULT_PASS' },
+      appUrl: APP_URL, envInfo: baseEnv(), headless: true, configPath: '/run/config.json',
+      sessionOwnerDir: '/checkout', runCli: makeStubRunCli({ onCall: (_args, opts) => options.push(opts) }),
+    })
+    expect(options.length).toBeGreaterThan(0)
+    expect(options.every((entry) => entry?.cwd === '/checkout')).toBe(true)
+  })
 
   it('success path: all lanes authed, with final origins on the app origin', async () => {
     const runCli = makeStubRunCli({})
@@ -252,6 +264,188 @@ describe('ensureLanesAuthed (I/O, stubbed runCli)', () => {
     expect(loginDetectCallsBySession[s2]).toBe(1)
   })
 
+  it('authenticates a sparse lane from the caller lane-aligned inventory units', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'ela-inventory-'))
+    const appUrl = 'https://v3-exact-lane.example/MicroStrategyLibrary'
+    const lane1 = deriveLaneSessionName(runDir, 1)
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    try {
+      for (const [name, capability] of [
+        ['active-user', 'active-only'], ['replacement-user', 'replacement-only'],
+      ]) {
+        await recordVerb({
+          repoRoot, envId: 'v3-exact-lane', scannedAt: '2026-08-25T00:00:00Z',
+          object: {
+            name, username: name, object_type: 'user', object_id: `${name}-id`,
+            capabilities: ['login', capability, ...(name === 'active-user' ? ['replacement-only'] : [])],
+            source: 'scanned', password: `${name}-password`,
+          },
+        })
+      }
+      const result = await ensureLanesAuthed({
+        runDir,
+        repoRoot,
+        runnableUnits: [
+          { id: 'replacement', required_user_capabilities: ['replacement-only'] },
+          { id: 'active', required_user_capabilities: ['active-only'] },
+        ],
+        reservations: [{ lane: 2, unit_id: 'active', username: 'active-user' }],
+        envInfo: {
+          QA_APP_URL: appUrl,
+          QA_LANE_1_USER: 'active-user', QA_LANE_1_PASS: 'lane-1-pass',
+          QA_LANE_2_USER: 'replacement-user', QA_LANE_2_PASS: 'lane-2-pass',
+        },
+        lanes: 2,
+        onlyLanes: [1],
+        runCli: makeStubRunCli({ hrefBySession: { [lane1]: `${appUrl}/#/dashboards` } }),
+      })
+
+      expect(result.lanes).toEqual([
+        expect.objectContaining({ lane: 1, user: 'replacement-user', status: 'authed' }),
+      ])
+    } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('authenticates free w1 while preserving an active w5 reservation and empty middle lanes', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'ela-lane-five-'))
+    const appUrl = 'https://v3-lane-five.example/MicroStrategyLibrary'
+    const lane1 = deriveLaneSessionName(runDir, 1)
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    try {
+      for (const name of ['replacement-user', 'active-user']) {
+        await recordVerb({
+          repoRoot, envId: 'v3-lane-five', scannedAt: '2026-08-25T00:00:00Z',
+          object: {
+            name, username: name, object_type: 'user', object_id: `${name}-id`,
+            capabilities: ['login'], source: 'scanned',
+          },
+        })
+      }
+      const result = await ensureLanesAuthed({
+        runDir,
+        repoRoot,
+        runnableUnits: [{ id: 'replacement' }, null, null, null, { id: 'active' }],
+        reservations: [{ lane: 5, unit_id: 'active', username: 'active-user' }],
+        envInfo: {
+          QA_APP_URL: appUrl,
+          QA_LANE_1_USER: 'replacement-user', QA_LANE_1_PASS: 'replacement-password',
+          QA_LANE_5_USER: 'active-user', QA_LANE_5_PASS: 'active-password',
+        },
+        lanes: 5,
+        onlyLanes: [1],
+        runCli: makeStubRunCli({ hrefBySession: { [lane1]: `${appUrl}/#/dashboards` } }),
+      })
+
+      expect(result).toMatchObject({ mode: 'parallel' })
+      expect(result.lanes).toEqual([
+        expect.objectContaining({ lane: 1, user: 'replacement-user', status: 'authed' }),
+      ])
+    } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects a sparse selected username with no credential before any password browser call', async () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'ela-missing-credential-'))
+    const appUrl = 'https://v3-missing-credential.example/MicroStrategyLibrary'
+    const calls = []
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    try {
+      await recordVerb({
+        repoRoot, envId: 'v3-missing-credential', scannedAt: '2026-08-25T00:00:00Z',
+        object: {
+          name: 'u2', username: 'u2', object_type: 'user', object_id: 'u2-id',
+          capabilities: ['login', 'active-only'], source: 'scanned',
+        },
+      })
+      await recordVerb({
+        repoRoot, envId: 'v3-missing-credential', scannedAt: '2026-08-25T00:00:00Z',
+        object: {
+          name: 'u3', username: 'u3', object_type: 'user', object_id: 'u3-id',
+          capabilities: ['login', 'replacement-only'], source: 'scanned',
+        },
+      })
+
+      await expect(ensureLanesAuthed({
+        runDir,
+        repoRoot,
+        runnableUnits: [
+          { id: 'replacement', required_user_capabilities: ['replacement-only'] },
+          { id: 'active', required_user_capabilities: ['active-only'] },
+        ],
+        reservations: [{ lane: 2, unit_id: 'active', username: 'u2' }],
+        envInfo: {
+          QA_APP_URL: appUrl,
+          QA_LIBRARY_DEFAULT_USER: 'default-user', QA_LIBRARY_DEFAULT_PASS: 'default-password',
+          QA_LANE_1_USER: 'u1', QA_LANE_1_PASS: 'old-u1-password',
+          QA_LANE_2_USER: 'u2', QA_LANE_2_PASS: 'u2-password',
+        },
+        lanes: 2,
+        onlyLanes: [1],
+        runCli: makeStubRunCli({ onCall: (args) => calls.push(args) }),
+      })).rejects.toThrow(/sparse lane credentials.*QA_LANE_1_PASS/i)
+
+      expect(calls.some((args) => isFillCall(args, PASSWORD_SELECTOR))).toBe(false)
+    } finally {
+      rmSync(repoRoot, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects before browser I/O when a free lane reuses an active reserved account', async () => {
+    const calls = []
+    const runCli = async (args) => {
+      calls.push(args)
+      return { code: 0, stdout: '', stderr: '' }
+    }
+
+    await expect(ensureLanesAuthed({
+      runDir,
+      envInfo: parallelEnv({ QA_LANE_1_USER: 'active-user', QA_LANE_2_USER: 'other-user' }),
+      lanes: 2,
+      onlyLanes: [1],
+      runnableUnits: [{ id: 'replacement' }, { id: 'active' }],
+      reservations: [{ lane: 2, unit_id: 'active', username: 'active-user' }],
+      runCli,
+    })).rejects.toThrow(/reserved active account/i)
+    expect(calls).toEqual([])
+  })
+
+  it.each([
+    ['out-of-range lane', [{ lane: 3, unit_id: 'ghost', username: 'ghost' }]],
+    ['wrong unit binding', [{ lane: 2, unit_id: 'wrong', username: 'bob' }]],
+    ['blank username', [{ lane: 2, unit_id: 'active', username: '  ' }]],
+    ['duplicate lane', [
+      { lane: 2, unit_id: 'active', username: 'bob' },
+      { lane: 2, unit_id: 'other', username: 'carol' },
+    ]],
+    ['duplicate unit', [
+      { lane: 1, unit_id: 'active', username: 'alice' },
+      { lane: 2, unit_id: 'active', username: 'bob' },
+    ]],
+    ['normalized duplicate username', [
+      { lane: 1, unit_id: 'replacement', username: ' Alice ' },
+      { lane: 2, unit_id: 'active', username: 'alice' },
+    ]],
+  ])('rejects a malformed no-inventory reservation before browser I/O: %s', async (_label, reservations) => {
+    const calls = []
+    const runCli = async (args) => {
+      calls.push(args)
+      return { code: 0, stdout: '', stderr: '' }
+    }
+
+    await expect(ensureLanesAuthed({
+      runDir,
+      envInfo: parallelEnv(),
+      lanes: 2,
+      runnableUnits: [{ id: 'replacement' }, { id: 'active' }],
+      reservations,
+      runCli,
+    })).rejects.toThrow(/reservation/i)
+    expect(calls).toEqual([])
+  })
+
   it('serializes lane auth — never runs two lanes concurrently (call order proves it)', async () => {
     const s1 = deriveLaneSessionName(runDir, 1)
     const s2 = deriveLaneSessionName(runDir, 2)
@@ -324,6 +518,37 @@ describe('fillCredentials DOM-resilience fallbacks (I/O, stubbed runCli)', () =>
   // every lane session would half-fail against a real playwright-cli.
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'elf-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('stops before password fill or submit when both username selectors fail', async () => {
+    const calls = []
+    const runCli = async (args) => {
+      calls.push(args)
+      if (args[0] === 'list') return { code: 0, stdout: '', stderr: '' }
+      if (isLoginDetectEval(args)) return { code: 0, stdout: 'true\n', stderr: '' }
+      if (isFillCall(args, USERNAME_SELECTOR) || isFillCall(args, USERNAME_FALLBACK_SELECTOR)) {
+        return { code: 1, stdout: '', stderr: 'username control unavailable' }
+      }
+      return { code: 0, stdout: '', stderr: '' }
+    }
+
+    const result = await authenticateOneSession({
+      target: { lane: 1, session: 'qa-username-w1', user: 'alice', passVar: 'QA_LANE_1_PASS' },
+      appUrl: APP_URL,
+      envInfo: { QA_LANE_1_PASS: 'alice-password' },
+      headless: true,
+      configPath: join(runDir, 'playwright.config.json'),
+      runCli,
+      requireCredentialLogin: true,
+    })
+
+    expect(result).toMatchObject({ lane: 1, user: null, status: 'failed' })
+    expect(result.error).toMatch(/credential fill or submit failed/i)
+    expect(calls.filter((args) => isFillCall(args, USERNAME_SELECTOR))).toHaveLength(1)
+    expect(calls.filter((args) => isFillCall(args, USERNAME_FALLBACK_SELECTOR))).toHaveLength(1)
+    expect(calls.some((args) => isFillCall(args, PASSWORD_SELECTOR))).toBe(false)
+    expect(calls.some((args) => args.includes('alice-password'))).toBe(false)
+    expect(calls.some((args) => args[1] === 'press')).toBe(false)
+  })
 
   it('username selector fallback: primary selector fails -> fallback fill(input[type=text]) is invoked, lane still reaches origin verification, sentinel never leaks', async () => {
     const SENTINEL = 'S3ntinel-UsernameFallback!!'

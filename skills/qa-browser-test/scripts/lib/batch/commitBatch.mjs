@@ -1,25 +1,14 @@
-// Task 8 (checklist 3, batch orchestration ergonomics, fix A7) — I/O layer for
-// `commit-batch`, the THIRD verb in prep-batch -> dispatch-batch -> commit-batch. Folds a
-// DISPATCHED batch's per-unit results back into canonical state, BEST-EFFORT: every
-// request is attempted INDEPENDENTLY, and one unit's failure never stops or rolls back any
-// other — the opposite of dispatch-batch's validate-all-then-book (booking spends an
-// irreversible retry-budget attempt, so ONE bad request aborts the whole round; committing
-// an already-finished result has no such all-or-nothing reason to wait on a sibling).
-//
 // Five typed per-unit outcomes, decided by INSPECTING on-disk state (never guessed), in
 // this fixed precedence:
 //
-//   1. already_committed — a prior `scenario_end` event already exists for this unit_id.
+//   1. already_committed — a prior `scenario_end` exists for this unit and prepared
+//      generation.
 //      Checked FIRST, before touching commitUnit (or even the filesystem), so a re-run
 //      never re-commits — or re-writes meta.json/events.jsonl for — a unit that finished
-//      earlier. A committed scenario is terminal (coverage-contract/eligibility.mjs's
-//      TERMINAL_STATE gate refuses to ever redispatch it), so — unlike dispatch's own
-//      idempotency check, which must match the exact recorded generation because the SAME
-//      unit CAN be redispatched at a new generation — a commit is once-ever: matching on
-//      unit_id alone is sufficient.
-//   2. missing_result / stale_generation — checked BEFORE calling commitUnit, by first
-//      testing the recorded generation's own `output_path` (the exact file
-//      commitCanonicalResult.mjs's promote-or-fallback logic would read — requestOutputPath
+//      earlier. Matching the generation is essential: a delayed end from an abandoned
+//      attempt must not suppress the currently-booked result.
+//   2. missing_result / stale_generation — checked before commitUnit using `output_path`
+//      (the exact file commitCanonicalResult.mjs's promote-or-fallback logic would read — requestOutputPath
 //      in prepBatch.mjs/dispatchBatch.mjs). If absent, the unit's `attempts/` dir is
 //      inspected via the SAME `selectPromotableAttempt` predicate the commit boundary uses
 //      internally — but ONLY generations with an actual `result.json` count as "present" (a
@@ -46,14 +35,19 @@ import { join } from 'node:path'
 import { readJson } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { commitUnit } from '../unit-commit/atomicUnitCommit.mjs'
-import { scenarioContainerDir, attemptResultPath, selectPromotableAttempt } from '../unit-commit/unitContainer.mjs'
+import {
+  scenarioContainerDir, attemptResultPath, assertManagedRequestOutputPath, selectPromotableAttempt,
+} from '../unit-commit/unitContainer.mjs'
 import { validatePreparedBatch } from './preparedBatch.mjs'
+import { resolvePinnedSessionOwnerDir } from '../browser-session/sessionOwnerDir.mjs'
 import {
   OBJECT_RESULT_COMPONENTS_EMPTY,
   OBJECT_COMPONENT_STATUS_CONFLICT,
   OBJECT_RESULT_STATUS_CONFLICT,
   OBJECT_COMPONENT_EVIDENCE_INVALID,
 } from '../object-provisioning/objectsErrors.mjs'
+import { underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
+import { inspectCommitAttemptFence } from '../dispatch-control/commitAttemptFence.mjs'
 
 // The identical Set runStageSubCommands.mjs's handleCommitUnit maps to its own exit 3 —
 // every code commitUnit can raise for a structurally-rejected result, always pre-write.
@@ -66,7 +60,6 @@ const INVALID_RESULT_CODES = new Set([
 ])
 
 const TERMINAL_OUTCOMES = new Set(['committed', 'already_committed'])
-
 function staleError(reason) {
   const err = new Error(`PREPARED_BATCH_STALE: ${reason}`)
   err.code = 'PREPARED_BATCH_STALE'
@@ -85,6 +78,7 @@ async function loadPreparedBatchOrThrow(runDir) {
   }
   try {
     validatePreparedBatch(record)
+    for (const request of record.requests) assertManagedRequestOutputPath(runDir, 'scenario', request)
   } catch (err) {
     if (err.code === 'INVALID_PREPARED_BATCH') throw staleError(`tampered/invalid prepared batch — ${err.message}`)
     throw err
@@ -100,11 +94,11 @@ function isDispatched(events, request) {
     e.attempt === request.generation && e.scenario_id === request.unit_id)
 }
 
-// Pure: has this unit already been committed? Terminal (coverage-contract/eligibility.mjs's
-// TERMINAL_STATE gate never redispatches it), so at most one `scenario_end` ever exists —
-// matching on unit_id alone (not generation) is the robust check.
-function isCommitted(events, unitId) {
-  return events.some((e) => e.kind === 'scenario_end' && e.stage === 'execution' && e.scenario_id === unitId)
+// Pure: has this prepared request's exact generation committed? A late terminal from an
+// older attempt must not suppress the currently-booked generation's result.
+function isCommitted(events, request) {
+  return events.some((event) => event.kind === 'scenario_end' && event.stage === 'execution'
+    && event.scenario_id === request.unit_id && event.attempt === request.generation)
 }
 
 // I/O (one readdir): stale vs missing, via the EXACT SAME selectPromotableAttempt
@@ -122,27 +116,25 @@ async function classifyUnpromoted(runDir, unitId, generation) {
 
 // Best-effort commit of ONE request. Only an UNTYPED error (not in INVALID_RESULT_CODES)
 // ever propagates from here — every typed rejection becomes a typed outcome instead (see
-// module header for the full precedence).
-async function commitOneRequest({ runDir, laneMode, events, request }) {
+// module header for precedence).
+async function commitOneRequest({ runDir, events, request, commit, sessionOwnerDir }) {
   const { unit_id: unitId, generation } = request
 
-  if (isCommitted(events, unitId)) {
+  if (isCommitted(events, request)) {
     return { unit_id: unitId, outcome: 'already_committed' }
   }
   if (!existsSync(request.output_path)) {
     const outcome = await classifyUnpromoted(runDir, unitId, generation)
     return { unit_id: unitId, outcome }
   }
+  const termination = await inspectCommitAttemptFence({
+    runDir, record: { ...request, stage: 'execution', unit_kind: 'scenario' },
+  })
+  if (termination) return { unit_id: unitId, outcome: 'termination_required' }
   try {
-    await commitUnit({
+    await commit({
       runDir, kind: 'scenario', unitId, attempt: generation, generation,
-      // CRITICAL 1 follow-through: only `parallel` uses the attempt-path layout. A
-      // 'serial-fallback' batch is now narrowed by prep-batch to ONE laneless request on the
-      // shared default account with serial-shaped paths (it used to keep the attempt layout
-      // AND fan out across lanes — the same-account concurrency this whole chain forbids), so
-      // it must be committed as serial or commitUnit would look for a result that will never
-      // be at attempts/<gen>/result.json.
-      parallel: laneMode === 'parallel',
+      parallel: true, outputPath: request.output_path, sessionOwnerDir,
     })
     return { unit_id: unitId, outcome: 'committed' }
   } catch (err) {
@@ -153,14 +145,14 @@ async function commitOneRequest({ runDir, laneMode, events, request }) {
   }
 }
 
-// I/O: fold a DISPATCHED `<runDir>/batches/prepared_batch.json` back into canonical state,
-// best-effort. See module header for the five typed outcomes and their precedence.
-// @returns {Promise<{ batch_hash: string, outcomes: Array<{unit_id:string, outcome:string, detail?:string}> }>}
-export async function commitBatch({ runDir }) {
+// Fold a dispatched prepared batch back into canonical state, best-effort.
+async function commitBatchClaimed({ runDir, commit = commitUnit, sessionOwnerDir }) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     throw new Error('commitBatch: runDir must be a non-empty string')
   }
   const record = await loadPreparedBatchOrThrow(runDir)
+  const effectiveSessionOwnerDir = resolvePinnedSessionOwnerDir({ persistedSessionOwnerDir: record.session_owner_dir,
+    suppliedSessionOwnerDir: sessionOwnerDir, caller: 'commitBatch prepared batch' })
   const events = await readEvents(runDir)
 
   const anyDispatched = record.requests.some((r) => isDispatched(events, r))
@@ -172,17 +164,23 @@ export async function commitBatch({ runDir }) {
 
   const outcomes = []
   for (const request of record.requests) {
-    outcomes.push(await commitOneRequest({ runDir, laneMode: record.lane_mode, events, request }))
+    outcomes.push(await commitOneRequest({ runDir, events, request, commit,
+      sessionOwnerDir: effectiveSessionOwnerDir }))
   }
 
   return { batch_hash: record.batch_hash, outcomes }
+}
+
+export function commitBatch(input) {
+  return underDispatchAdvanceLock(input.runDir, input.dispatchAdvanceClaim,
+    () => commitBatchClaimed(input))
 }
 
 // CLI adapter for runStage.mjs's `commit-batch <runDir>` sub-verb. Prints
 // `{ batch_hash, outcomes }` — never a prompt/result body. Exit 0 iff every outcome is
 // committed/already_committed; 1 if some unit is still unresolved (retry-safe, re-run once
 // fixed); 2 on a typed/thrown batch-level failure (no prepared batch, never dispatched).
-export async function runCommitBatchCli({ runDir } = {}) {
+export async function runCommitBatchCli({ runDir, sessionOwnerDir } = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     console.error('Usage: runStage.mjs commit-batch <runDir>')
     process.exit(1)
@@ -190,7 +188,7 @@ export async function runCommitBatchCli({ runDir } = {}) {
   }
   let result
   try {
-    result = await commitBatch({ runDir })
+    result = await commitBatch({ runDir, sessionOwnerDir })
   } catch (err) {
     console.error(`commit-batch: ${err.message}`)
     process.exit(2)

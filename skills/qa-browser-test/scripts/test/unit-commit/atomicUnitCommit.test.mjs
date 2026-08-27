@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync, readdirSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodSync, statSync, readdirSync, symlinkSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { commitUnit } from '../../lib/unit-commit/atomicUnitCommit.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
+import { appendUnitEndEvent } from '../../lib/unit-commit/commitUnitEvents.mjs'
 import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
+import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
 
 const VALID_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
 
@@ -198,6 +200,26 @@ describe('commitUnit — object', () => {
     writeFileSync(join(runDir, 'objects/QA-CrossStatus/result.json'), JSON.stringify({ object_name: 'QA-CrossStatus', status: 'pass' }))
     const err = await commitUnit({ runDir, kind: 'object', unitId: 'QA-CrossStatus', attempt: 1 }).catch(e => e)
     expect(err.code).toBe('RESULT_INVALID')
+  })
+
+  it('commits the orchestrator-owned blocked RETRY_EXHAUSTED object shape', async () => {
+    await seedObject(runDir, 'QA-Exhausted')
+    writeFileSync(join(runDir, 'objects/QA-Exhausted/result.json'), JSON.stringify({
+      object_name: 'QA-Exhausted', status: 'blocked',
+      status_reason: {
+        code: 'RETRY_EXHAUSTED',
+        detail: 'No valid output_path update for 45 minutes across 3 attempts',
+      },
+      observations: ['Executor exhausted after a Silent-child stall.'], errors: [],
+    }))
+
+    await commitUnit({ runDir, kind: 'object', unitId: 'QA-Exhausted', attempt: 3, generation: 3 })
+
+    const events = await readEvents(runDir)
+    const manifest = await repoReadObjectsManifest(runDir)
+    expect(events.find((event) => event.kind === 'object_end' && event.id === 'QA-Exhausted'))
+      .toMatchObject({ status: 'blocked', attempt: 3 })
+    expect(manifest.strategy_objects[0]).toMatchObject({ status: 'blocked', attempts: 3 })
   })
 
   it('is idempotent — two commitUnit calls produce exactly one object_end event', async () => {
@@ -917,6 +939,155 @@ describe('commitUnit — fenced promote (C1)', () => {
     await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-01', generation: 2, attempt: 2 })
     const canonical = JSON.parse(readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8'))
     expect(canonical.status).toBe('pass')
+  })
+
+  it('rejects split retry identity before promoting an older generation', async () => {
+    const id = 'scenario-split-retry-identity'
+    seedScenarioAttempt(runDir, id, 1, 'pass')
+    const generationOnePath = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 2,
+    }) + '\n')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id,
+      attempt: 2, generation: 1, outputPath: generationOnePath,
+    })).rejects.toMatchObject({ code: 'RETRY_IDENTITY_MISMATCH' })
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+    expect((await readEvents(runDir)).filter((event) => (
+      event.kind === 'scenario_end' && event.id === id
+    ))).toHaveLength(0)
+  })
+
+  it('records provenance for the final canonical result after screenshot auditing', async () => {
+    const id = 'scenario-audited-attempt'
+    seedScenarioAttempt(runDir, id, 2, 'pass')
+    const attemptPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    const attempt = JSON.parse(readFileSync(attemptPath, 'utf8'))
+    writeFileSync(attemptPath, JSON.stringify({
+      ...attempt,
+      errors: [{ code: 'PRODUCT_GAP', message: 'visible issue', screenshot: 'screenshot-root.png' }],
+    }))
+    writeFileSync(join(runDir, 'screenshot-root.png'), VALID_PNG)
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, generation: 2, attempt: 2 })
+
+    const canonical = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'result.json'), 'utf8'))
+    const terminal = (await readEvents(runDir)).find((event) => (
+      event.kind === 'scenario_end' && event.id === id && event.attempt === 2
+    ))
+    expect(terminal.canonical_result_sha256).toBe(canonicalResultSha256(canonical))
+  })
+
+  it('rejects a stale attempt commit while a newer generation owns the active start', async () => {
+    const id = 'scenario-stale-commit'
+    seedScenarioAttempt(runDir, id, 1, 'pass')
+    const outputPath = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 1 },
+      { kind: 'scenario_attempt_stalled', stage: 'execution', id, scenario_id: id, attempt: 1 },
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 2 },
+    ].map(JSON.stringify).join('\n') + '\n')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 1, generation: 1, outputPath,
+    })).rejects.toMatchObject({ code: 'ATTEMPT_NOT_ACTIVE' })
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+    const events = await readEvents(runDir)
+    expect(events.filter((event) => event.kind === 'scenario_end' && event.id === id)).toHaveLength(0)
+  })
+
+  it('rejects a stale attempt commit after the newer generation has terminally completed', async () => {
+    const id = 'scenario-stale-after-terminal'
+    seedScenarioAttempt(runDir, id, 1, 'pass')
+    const outputPath = join(runDir, 'scenarios', id, 'attempts', '1', 'result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 1 },
+      { kind: 'scenario_attempt_stalled', stage: 'execution', id, scenario_id: id, attempt: 1 },
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 2 },
+      { kind: 'scenario_end', stage: 'execution', id, scenario_id: id, attempt: 2, status: 'pass' },
+    ].map(JSON.stringify).join('\n') + '\n')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 1, generation: 1, outputPath,
+    })).rejects.toMatchObject({ code: 'ATTEMPT_NOT_ACTIVE' })
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'result.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(false)
+  })
+
+  it('allows same-generation recovery after that generation terminally completed', async () => {
+    const id = 'scenario-same-generation-recovery'
+    seedScenarioAttempt(runDir, id, 2, 'pass')
+    const outputPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, scenario_id: id, attempt: 2 },
+      { kind: 'scenario_end', stage: 'execution', id, scenario_id: id, attempt: 2, status: 'pass' },
+    ].map(JSON.stringify).join('\n') + '\n')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 2, generation: 2, outputPath,
+    })).resolves.toBeDefined()
+
+    expect(existsSync(join(runDir, 'scenarios', id, 'meta.json'))).toBe(true)
+    expect((await readEvents(runDir)).filter((event) => (
+      event.kind === 'scenario_end' && event.id === id && event.attempt === 2
+    ))).toHaveLength(1)
+  })
+
+  it('timestamps fallback end/meta/usage from the admitted attempt mtime, not late commit time', async () => {
+    const id = 'scenario-output-time'
+    const admittedAt = new Date('2026-08-25T09:17:30.000Z')
+    seedScenarioAttempt(runDir, id, 2, 'pass')
+    const attemptPath = join(runDir, 'scenarios', id, 'attempts', '2', 'result.json')
+    const result = JSON.parse(readFileSync(attemptPath, 'utf8'))
+    writeFileSync(attemptPath, JSON.stringify({ ...result, started_at: undefined, completed_at: undefined }))
+    utimesSync(attemptPath, admittedAt, admittedAt)
+    await readEvents(runDir)
+    writeFileSync(join(runDir, 'events.jsonl'), JSON.stringify({
+      kind: 'scenario_start', stage: 'execution', attempt: 2, id, scenario_id: id,
+      timestamp: '2026-08-25T09:00:00.000Z',
+    }) + '\n')
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, generation: 2, attempt: 2, parallel: true })
+
+    const events = await readEvents(runDir)
+    expect(events.find((event) => event.kind === 'scenario_end' && event.id === id)?.timestamp).toBe(admittedAt.toISOString())
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'meta.json'), 'utf8'))
+    expect(meta.completed_at).toBe(admittedAt.toISOString())
+    expect(meta.orchestrator_completed_at).toBe(admittedAt.toISOString())
+    const usage = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'usage.json'), 'utf8'))
+    expect(usage.duration_ms).toBe(17.5 * 60_000)
+  })
+
+  it('uses one executor completion timestamp for terminal event, meta, and usage', async () => {
+    const id = 'scenario-executor-time'
+    const executorCompletedAt = '2026-08-25T09:10:00.000Z'
+    const lateMtime = new Date('2026-08-25T09:17:30.000Z')
+    await seedScenario(runDir, id)
+    const resultPath = join(runDir, 'scenarios', id, 'result.json')
+    const result = JSON.parse(readFileSync(resultPath, 'utf8'))
+    writeFileSync(resultPath, JSON.stringify({
+      ...result,
+      started_at: '2026-08-25T09:00:00.000Z',
+      completed_at: executorCompletedAt,
+    }))
+    utimesSync(resultPath, lateMtime, lateMtime)
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1, generation: 1 })
+
+    const events = await readEvents(runDir)
+    const meta = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'meta.json'), 'utf8'))
+    const usage = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'usage.json'), 'utf8'))
+    expect(events.find((event) => event.kind === 'scenario_end' && event.id === id)?.timestamp)
+      .toBe(executorCompletedAt)
+    expect(meta.completed_at).toBe(executorCompletedAt)
+    expect(meta.orchestrator_completed_at).toBe(executorCompletedAt)
+    expect(usage.duration_ms).toBe(10 * 60_000)
   })
 
   it('does NOT promote a stale-generation attempt (zombie from gen 1) when current is gen 2', async () => {
@@ -1808,5 +1979,195 @@ describe('commitUnit — findingsSync failure logging', () => {
       rmSync(stRunDir, { recursive: true, force: true })
       rmSync(fakeRepoRoot, { recursive: true, force: true })
     }
+  })
+})
+
+describe('commitUnit — run-scoped proven Pause absence', () => {
+  let runDir
+  beforeEach(() => { runDir = makeRunDir() })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  const seedPauseFailure = (id, completedAt, screenshot = null) => {
+    seedScenario(runDir, id, 'fail')
+    const declaration = {
+      id,
+      title: 'Pause controls in consumption mode',
+      steps: [{ action: 'Open More and inspect Pause' }],
+    }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      scenarios: [declaration],
+    }))
+    const scratchDir = join(runDir, 'scenarios', id, 'attempts/1/scratch')
+    mkdirSync(scratchDir, { recursive: true })
+    writeFileSync(join(scratchDir, 'dispatched_scenario.json'), JSON.stringify(declaration))
+    writeFileSync(join(runDir, 'scenarios', id, 'result.json'), JSON.stringify({
+      scenario_id: id,
+      status: 'fail',
+      failure_kind: 'product_assertion',
+      started_at: '2026-08-27T00:00:00.000Z',
+      completed_at: completedAt,
+      steps_total: 1,
+      steps_pass: 0,
+      errors: [{ code: 'UI_CONTROL_ABSENT', detail: 'Pause is absent', screenshot }],
+    }))
+  }
+
+  it('does not stamp the registry from task.json when the generation-scoped dispatch is absent', async () => {
+    seedPauseFailure('scenario-missing-dispatch', '2026-08-27T00:01:00.000Z')
+    rmSync(join(
+      runDir, 'scenarios/scenario-missing-dispatch/attempts/1/scratch/dispatched_scenario.json',
+    ))
+
+    await commitUnit({
+      runDir, kind: 'scenario', unitId: 'scenario-missing-dispatch', attempt: 1, generation: 1,
+    })
+
+    expect(existsSync(join(runDir, 'known_absences.json'))).toBe(false)
+  })
+
+  it('records the first committed consumption Pause failure with its result evidence pointer', async () => {
+    seedPauseFailure('scenario-02', '2026-08-27T00:01:00.000Z')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-02', attempt: 1 })
+
+    expect(JSON.parse(readFileSync(join(runDir, 'known_absences.json'), 'utf8'))).toMatchObject({
+      schema_version: 1,
+      absences: [{
+        key: 'library.pause-consumption-controls',
+        error_code: 'UI_CONTROL_ABSENT',
+        proving_unit: 'scenario-02',
+        evidence: { result_path: 'scenarios/scenario-02/result.json', screenshot: null },
+      }],
+    })
+  })
+
+  it('publishes the proof before its terminal event', async () => {
+    const id = 'scenario-proof-before-terminal'
+    seedPauseFailure(id, '2026-08-27T00:01:00.000Z')
+
+    await commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 1,
+      _appendUnitEndEvent: async (args) => {
+        expect(existsSync(join(runDir, 'known_absences.json'))).toBe(true)
+        await appendUnitEndEvent(args)
+      },
+    })
+
+    expect((await readEvents(runDir)).filter((event) => (
+      event.kind === 'scenario_end' && event.id === id
+    ))).toHaveLength(1)
+  })
+
+  it('does not publish a terminal event when proof registry publication fails', async () => {
+    const id = 'scenario-proof-write-failure'
+    const registryFault = new Error('injected registry write failure')
+    seedPauseFailure(id, '2026-08-27T00:01:00.000Z')
+
+    await expect(commitUnit({
+      runDir, kind: 'scenario', unitId: id, attempt: 1,
+      _recordKnownAbsence: async () => { throw registryFault },
+    })).rejects.toBe(registryFault)
+
+    expect((await readEvents(runDir)).some((event) => (
+      event.kind === 'scenario_end' && event.id === id
+    ))).toBe(false)
+  })
+
+  it('classifies the exact generation-scoped dispatch when task.json is a lean progress projection', async () => {
+    const id = 'scenario-lean-task'
+    seedPauseFailure(id, '2026-08-27T00:01:00.000Z')
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      scenarios: [{ id, title: 'Scenario progress row', status: 'in_progress', testable: false }],
+    }))
+    const scratchDir = join(runDir, 'scenarios', id, 'attempts/1/scratch')
+    mkdirSync(scratchDir, { recursive: true })
+    writeFileSync(join(scratchDir, 'dispatched_scenario.json'), JSON.stringify({
+      id,
+      title: 'Scenario progress row',
+      operation: 'Inspect Pause controls in consumption mode',
+      setup_steps: [{ action: 'Open the dossier in consumption mode' }],
+      checks: [{ check_id: 'pause-control', expected: 'Pause is absent from the More menu' }],
+    }))
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1, generation: 1 })
+
+    expect(JSON.parse(readFileSync(join(runDir, 'known_absences.json'), 'utf8'))).toMatchObject({
+      absences: [{ proving_unit: id, error_code: 'UI_CONTROL_ABSENT' }],
+    })
+  })
+
+  it('keeps the first proof when a later Pause unit commits the same absence', async () => {
+    seedPauseFailure('scenario-02', '2026-08-27T00:01:00.000Z')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-02', attempt: 1 })
+    seedPauseFailure('scenario-16', '2026-08-27T00:02:00.000Z', 'scenarios/scenario-16/screenshots/pause.png')
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-16', attempt: 1 })
+
+    const registry = JSON.parse(readFileSync(join(runDir, 'known_absences.json'), 'utf8'))
+    expect(registry.absences).toHaveLength(1)
+    expect(registry.absences[0].proving_unit).toBe('scenario-02')
+  })
+
+  it('records the canonical screenshot citation after screenshot staging rewrites the result', async () => {
+    seedPauseFailure('scenario-shot', '2026-08-27T00:01:00.000Z', 'pause.png')
+    writeFileSync(join(runDir, 'pause.png'), VALID_PNG)
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-shot', attempt: 1 })
+
+    const registry = JSON.parse(readFileSync(join(runDir, 'known_absences.json'), 'utf8'))
+    expect(registry.absences[0].evidence.screenshot)
+      .toBe('scenarios/scenario-shot/screenshots/001-pause.png')
+  })
+
+  it('does not stamp pass results or editor /edit Pause failures', async () => {
+    seedScenario(runDir, 'scenario-pass', 'pass')
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{
+      id: 'scenario-pass', title: 'Pause controls in consumption mode', steps: [],
+    }] }))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-pass', attempt: 1 })
+
+    seedPauseFailure('scenario-edit', '2026-08-27T00:03:00.000Z')
+    const editorDeclaration = {
+      id: 'scenario-edit', title: 'Pause controls', steps: [{ action: 'Open /Library/app/edit/ABC' }],
+    }
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [editorDeclaration] }))
+    writeFileSync(join(
+      runDir, 'scenarios/scenario-edit/attempts/1/scratch/dispatched_scenario.json',
+    ), JSON.stringify(editorDeclaration))
+    await commitUnit({ runDir, kind: 'scenario', unitId: 'scenario-edit', attempt: 1 })
+
+    expect(existsSync(join(runDir, 'known_absences.json'))).toBe(false)
+  })
+
+  it('merges a mixed-unit projection into the committed result so the dropped Pause edge remains fail', async () => {
+    const id = 'scenario-16'
+    seedScenario(runDir, id, 'pass')
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [{
+      id, title: 'Pause and export in consumption mode',
+      checks: [{ check_id: 'export', expected: 'Export succeeds' }],
+    }] }))
+    const citation = {
+      key: 'library.pause-consumption-controls', error_code: 'UI_CONTROL_ABSENT', proving_unit: 'scenario-02',
+      evidence: { result_path: 'scenarios/scenario-02/result.json', screenshot: null },
+      recorded_at: '2026-08-27T00:00:00.000Z',
+    }
+    writeFileSync(join(runDir, 'known_absences.json'), JSON.stringify({ schema_version: 1, absences: [citation] }))
+    const scratchDir = join(runDir, 'scenarios', id, 'attempts/1/scratch')
+    mkdirSync(scratchDir, { recursive: true })
+    writeFileSync(join(scratchDir, 'proven_absence_projection.json'), JSON.stringify({
+      schema_version: 1,
+      dropped_checks: [{ field: 'checks', index: 0, check_id: 'pause', expected: 'Pause is absent' }],
+      citation,
+    }))
+
+    await commitUnit({ runDir, kind: 'scenario', unitId: id, attempt: 1 })
+
+    const result = JSON.parse(readFileSync(join(runDir, 'scenarios', id, 'result.json'), 'utf8'))
+    expect(result).toMatchObject({
+      status: 'fail',
+      failure_kind: 'product_assertion',
+      errors: [{
+        code: 'UI_CONTROL_ABSENT', proving_unit: 'scenario-02',
+        evidence: citation.evidence, dropped_checks: [{ check_id: 'pause' }],
+      }],
+    })
   })
 })

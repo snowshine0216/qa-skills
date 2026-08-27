@@ -1,6 +1,14 @@
 {
   "source_path": "output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json",
+  "immutable_source_path": "skills/qa-plan-orchestrator/benchmarks/static-streamlined-v6/campaigns/presentation-statistics-v1/frozen-inputs/BCIN-8194/s4-repeat-r3-3/source/semantic_comparison.json",
   "source_sha256": "0cb7d94f16467abd03a4f8c379d483c1e47d5933bf842c69602d21d1c59e6da3",
+  "receipt_path": "skills/qa-plan-orchestrator/benchmarks/static-streamlined-v6/campaigns/presentation-statistics-v1/frozen-inputs/BCIN-8194/s4-repeat-r3-3/ledger/semantic_comparison_receipt.json",
+  "receipt_sha256": "1ed6a85100b9e40807f3cb71a73b93b32df16043f25f526bf840acad39308e81",
+  "projection": {
+    "id": "reference_id",
+    "expected": "evaluator_1",
+    "observed": "evaluator_2"
+  },
   "pairs": [
     { "id": "REF-001", "expected": "full", "observed": "full" },
     { "id": "REF-002", "expected": "full", "observed": "full" },

@@ -31,6 +31,13 @@ export const SUB_COMMAND_VERBS = Object.freeze({
 })
 
 const LAZY_VERBS = Object.freeze({
+  'record-runtime-binding': runtimeAdapterVerb,
+  'request-runtime-termination': runtimeAdapterVerb,
+  'record-runtime-termination': runtimeAdapterVerb,
+  'advance-dispatch-pool': async (opts) => {
+    const { runAdvanceDispatchPoolCli } = await import('../dispatch-control/advanceDispatchPoolCli.mjs')
+    await runAdvanceDispatchPoolCli(opts)
+  },
   // Standalone lane-auth diagnostic verb (Checklist 3 Task 5, A6) — bypasses the
   // task.json/run.json state machine entirely (like the sub-command verbs above), since
   // it only needs a runDir to write lane_auth.json into. Task 7's dispatch also
@@ -98,6 +105,11 @@ const LAZY_VERBS = Object.freeze({
     await runResetDependencyClassificationCli(opts)
   },
 })
+
+async function runtimeAdapterVerb(opts) {
+  const { runRuntimeTerminationAdapterCli } = await import('../dispatch-control/runtimeTerminationAdapterCli.mjs')
+  await runRuntimeTerminationAdapterCli(opts)
+}
 
 /**
  * Pure. Every stage string dispatchDirectVerb handles — equivalently, every stage

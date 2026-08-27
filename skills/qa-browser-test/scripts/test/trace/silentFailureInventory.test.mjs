@@ -41,6 +41,13 @@ const ACCEPTED = Object.freeze({
   'unit-commit/commitLock.mjs:CONSOLE_ONLY': 2,
   'unit-commit/commitLock.mjs:RETURN_NULL': 1,
 
+  // parseCliFailure is a pure validation boundary: arbitrary malformed or
+  // non-JSON command output is not a verified capture-failure artifact, so null
+  // means "no complete evidence pair" and readCapturePair drops it. A rejected
+  // MALFORMED_JSON finding is still retained because the CLI describes that
+  // rejection with valid JSON (`ok: false` plus a string `error_code`).
+  'unit-commit/captureFailureCommit.mjs:RETURN_NULL': 1,
+
   // credentialsSource is answering "can a unit source its credentials from this file?",
   // and for that question an unreadable candidate and a candidate that does not define the
   // names are THE SAME ANSWER: not a source. The false is the measurement, not a swallowed

@@ -3,12 +3,23 @@
 // runExecution decomposition follow-up). Owns Stage 6's scenario selection:
 // which units this dispatch round runs, how wide the fan-out is, and the
 // scope-fallback rules that keep an `--only`-style filter from wedging a resume.
-import { updateScenarioStatus } from '../run-context/workflowState.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
-import { isSchedulingBlocked } from '../coverage-contract/unitScheduling.mjs'
 import { buildEligibilityInputs } from '../coverage-contract/eligibilityInputs.mjs'
 import { buildExecutionPlan, filterByIds } from './scenarioRunner.mjs'
+import { readKnownAbsences } from '../run-context/knownAbsenceStore.mjs'
+import {
+  applyProvenAbsenceSelection as applyAbsenceDisposition,
+  clearStaleSchedulingBlocks as clearAbsenceSchedulingBlocks,
+} from './provenAbsenceDisposition.mjs'
+
+export function applyProvenAbsenceSelection(input) {
+  return applyAbsenceDisposition(input)
+}
+
+export function clearStaleSchedulingBlocks(task, selected, coverageManifest) {
+  return clearAbsenceSchedulingBlocks(task, selected, coverageManifest)
+}
 
 /**
  * Pure: the candidate list this round selects from. An explicit scenario filter
@@ -42,29 +53,21 @@ export async function selectExecutionBatch({ runDir, task, scenarios, coverageMa
 
   const scope = resolveTestableScope({ allTestable, requestedTestable, statusById, scenarioFilter })
 
-  const selectFrom = (candidates) =>
-    selectEligibleUnits({ candidates, evaluate, limit: laneCount > 1 ? laneCount : 1 })
-
   const testable = scope.testable
-  const selectResult = selectFrom(testable)
+  const selectResult = selectEligibleUnits({
+    candidates: testable, evaluate, limit: Math.max(1, testable.length),
+  })
+  const registry = await readKnownAbsences(runDir)
+  const absenceSelection = await applyProvenAbsenceSelection({
+    runDir, task, eligible: selectResult.selected, registry,
+    laneCount: laneCount > 1 ? laneCount : 1, generationFor,
+  })
 
-  return { selected: selectResult.selected, blocked: selectResult.blocked, testable, laneCount, generationFor }
-}
-
-/**
- * Pure-ish: clear a PRIOR round's scheduling-blocked status from any unit about to
- * dispatch this round.
- *
- * Fix A2 (Task 5) re-entry: a run whose progress store already rebuilt task.scenarios
- * fresh this resume has nothing left to clear here, so this is a no-op for that case.
- * Otherwise the stale 'blocked' status and its structured status_reason would linger
- * under a unit that is, this very round, actually being dispatched.
- */
-export function clearStaleSchedulingBlocks(task, selected, coverageManifest) {
-  return selected.reduce((acc, s) => {
-    const current = (acc.scenarios || []).find((sc) => sc.id === s.id)
-    if (!current || !isSchedulingBlocked(current)) return acc
-    return updateScenarioStatus(acc, s.id, 'pending', { status_reason: undefined },
-      coverageManifest ? { manifest: coverageManifest } : {})
-  }, task)
+  return {
+    ...absenceSelection,
+    blocked: selectResult.blocked,
+    testable,
+    laneCount,
+    generationFor,
+  }
 }

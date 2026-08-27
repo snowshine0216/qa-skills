@@ -61,6 +61,12 @@ describe('frozen fixture acceptance', () => {
     expect(result.siblingPlans).toEqual({ enabled: false, outcome: 'disabled' })
     expect(result.githubCatalog.map((entry) => entry.id)).toEqual(['PR-10'])
     expect(result.githubExcludedLedger.map((entry) => entry.id)).toEqual(['PR-11', 'PR-12'])
+    expect(result.sideEffects.wikiCompileStamp)
+      .toBe(join(input.knowledgeDir, 'raw', 'qa-plan-orchestrator', 'BCVE-6124', '.compiled_from.json'))
+    expect(existsSync(result.sideEffects.wikiCompileStamp)).toBe(true)
+    expect(existsSync(join(
+      input.runDir, '.staging', 'wiki', 'qa-plan-orchestrator', 'BCVE-6124', '.compiled_from.json',
+    ))).toBe(false)
     expect(liveNetwork).not.toHaveBeenCalled()
     expect(exit).not.toHaveBeenCalled()
     const stdoutText = stdout.mock.calls.flat().join('')

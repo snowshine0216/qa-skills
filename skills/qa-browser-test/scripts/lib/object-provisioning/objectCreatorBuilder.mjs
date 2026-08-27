@@ -1,5 +1,5 @@
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
-import { objectContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir } from '../unit-commit/unitContainer.mjs'
+import { attemptResultPath, objectContainerDir, unitResultPath, unitUsagePath } from '../unit-commit/unitContainer.mjs'
 import { screenshotBlock } from '../scenario-execution/screenshotLocation.mjs'
 import { deriveSessionName } from '../browser-session/sessionName.mjs'
 import { BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
@@ -7,15 +7,10 @@ import { buildCreatorBootstrap, resolvedCreatorOptions } from './objectCreatorBo
 import { ERROR_CODES } from '../defect-detection/errorCodes.mjs'
 import { hasFailedComponent } from './componentReadiness.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
-// Pure: shared retry-scope computation for an objects_to_create entry — checklist 2, Task 6
-// (fix A4). `obj.components` is only ever populated once a prior commit has run
-// (atomicUnitCommit.mjs / objectsManifest.mjs's updateEntryStatus), so its presence, with at
-// least one 'failed' entry, IS "this object is a retry candidate" — the same signal
-// objectPendingSelection.mjs's legacy pending filter uses. Returns `null` for a fresh (non-retry) object;
-// otherwise `{ readyList, failedList }` — comma/semicolon-joined human-readable strings, never
-// used for control flow, only for prompt text. Shared by the single-object prompt
-// (buildObjectCreatorPrompt) and the matrix per-page prompt (buildPageBuilderPrompt) so "what a
-// retry looks like" is decided in exactly one place.
+import { stampDispatchAttempt } from '../dispatch-control/dispatchRequestIdentity.mjs'
+import { screenshotHopPaths } from '../unit-commit/screenshotHop.mjs'
+import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
+// Shared retry scope for both single-object and matrix-page prompts.
 function retryScopeLists(obj) {
   if (!hasFailedComponent(obj)) return null
   const components = obj.components
@@ -30,7 +25,6 @@ function retryScopeLists(obj) {
   const readyList = readyIds.length > 0 ? readyIds.join(', ') : '(none)'
   return { readyList, failedList }
 }
-
 // Pure: the full retry-scope markdown section for the single-object prompt. '' when `obj`
 // is not a retry (no failed components) — every existing (non-retry) prompt is byte-identical
 // to before this fix.
@@ -49,7 +43,6 @@ commit step preserves their prior verification VERBATIM. Report \`components[]\`
 component(s) you actually re-verify this attempt.
 `
 }
-
 // Condensed retry-scope note for one object inside a matrix per-page prompt — page granularity is retained (the whole page still
 // redispatches), but each retryable object on the page names its own ready/failed scope.
 function componentRetryScopeLine(obj) {
@@ -57,22 +50,21 @@ function componentRetryScopeLine(obj) {
   if (!scope) return ''
   return `RETRY — components already verified ready, DO NOT recreate: ${scope.readyList}. Re-create and re-verify ONLY: ${scope.failedList}.`
 }
-
 export function buildObjectCreatorPrompt(obj, runDir, opts = {}) {
-  const { strategyTestRunDir, headless = true } = opts
+  const { strategyTestRunDir, headless = true, sessionOwnerDir = SESSION_OWNER_DIR } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildObjectCreatorPrompt: strategyTestRunDir is required')
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
   const containerDir = objectContainerDir(runDir, obj.name)
-  const outputFile = unitResultPath(containerDir)
+  const outputFile = opts.outputFile ?? unitResultPath(containerDir)
   const envJson = JSON.stringify(obj.env_info || {}, null, 2)
 
   return `You are a test object creator. Create the object described below in the target application and write the result to the specified output file.
 
 ${preamble}
 
-${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials })}
+${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials, sessionName: opts.sessionName, sessionOwnerDir })}
 ## Object to Create
 
 **Name:** ${obj.name}
@@ -97,7 +89,7 @@ ${envJson}
 
 - Output file (write your result here): ${outputFile}
 
-${screenshotBlock(unitScreenshotsDir(containerDir))}
+${screenshotBlock(screenshotHopPaths({ sessionOwnerDir, runDir, kind: 'object', unitId: obj.name }))}
 
 ## Component Verification (live evidence required)
 
@@ -198,8 +190,6 @@ On failure, use \`"status": "failed"\` with the same \`errors[]\` shape.
 }
 
 export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
-  const requestOptions = resolvedCreatorOptions(opts)
-  const prompt = buildObjectCreatorPrompt(obj, runDir, requestOptions)
   const containerDir = objectContainerDir(runDir, obj.name)
   // Checklist 2 / Task 6 (fix A4): the dispatch generation this request represents — mirrors
   // scenarioRunner.mjs's buildScenarioManifest, whose `generation` field the orchestrator reads
@@ -210,38 +200,43 @@ export function buildObjectCreatorRequest(obj, runDir, index, opts = {}) {
   // or the 3-attempt exhaustion budget (objectPendingSelection.mjs's isRetryableComponentFailure) can never
   // actually exhaust. Defaults to 1 (unchanged for a first/only dispatch).
   const generation = opts.generation ?? 1
-  return {
+  const outputFile = attemptResultPath(runDir, 'object', obj.name, generation)
+  const sessionOwnerDir = opts.sessionOwnerDir ?? SESSION_OWNER_DIR
+  const screenshotRoute = screenshotHopPaths({ sessionOwnerDir, runDir, kind: 'object', unitId: obj.name })
+  const prompt = buildObjectCreatorPrompt(obj, runDir, resolvedCreatorOptions({ ...opts, outputFile, sessionOwnerDir }))
+  const request = {
     ...buildDispatchRequest({
       agentName: 'qa-object-creator',
       args: {
         label: `create-object-${index + 1}-${obj.name}`,
         task: prompt,
-        output_file: unitResultPath(containerDir),
+        output_file: outputFile,
         output_format: 'json',
       },
       env: {
-        QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
+        QA_BROWSER_SCREENSHOT_DIR: screenshotRoute.writeDir,
         QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
         QA_BROWSER_UNIT_ID: obj.name,
-        QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
+        QA_BROWSER_PW_SESSION: opts.sessionName ?? deriveSessionName(runDir),
       },
       requires_env: BROWSER_UNIT_REQUIRED_ENV,
     }),
     generation,
   }
+  return stampDispatchAttempt(request, { kind: 'object', unitId: obj.name, generation, runDir })
 }
 
 // Pure: build a "build one page into DB1" prompt for the matrix (sub-object-v1) path.
 // Multi-object, containment-ordered, single shared DB1 authoring session. Distinct from
 // the legacy per-object buildObjectCreatorPrompt, which is unchanged.
 export function buildPageBuilderPrompt(pageUnit, model, runDir, opts = {}) {
-  const { strategyTestRunDir, headless = true } = opts
+  const { strategyTestRunDir, headless = true, sessionOwnerDir = SESSION_OWNER_DIR } = opts
   if (typeof strategyTestRunDir !== 'string' || !strategyTestRunDir) {
     throw new Error('buildPageBuilderPrompt: strategyTestRunDir is required')
   }
   const preamble = buildPreamble({ runDir: strategyTestRunDir })
   const containerDir = objectContainerDir(runDir, pageUnit.pageId)
-  const outputFile = unitResultPath(containerDir)
+  const outputFile = opts.outputFile ?? unitResultPath(containerDir)
   const dash = model.dashboard
   const objectLines = pageUnit.objects.map((o, i) => {
     const parent = o.parent ? `parent=${o.parent}` : 'parent=(page root)'
@@ -259,7 +254,7 @@ export function buildPageBuilderPrompt(pageUnit, model, runDir, opts = {}) {
 
 ${preamble}
 
-${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials })}
+${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials, sessionName: opts.sessionName, sessionOwnerDir })}
 ## Dashboard (shared session)
 
 **Name:** ${dash.name} (id ${dash.id})
@@ -287,7 +282,7 @@ After all objects on this page are built, SAVE the dashboard.
 
 - Output file (write your result here): ${outputFile}
 
-${screenshotBlock(unitScreenshotsDir(containerDir))}
+${screenshotBlock(screenshotHopPaths({ sessionOwnerDir, runDir, kind: 'object', unitId: pageUnit.pageId }))}
 
 ## Component Verification (live evidence required, per object)
 
@@ -340,22 +335,28 @@ Mark the page \`partial\` if any object failed; record per-object errors with th
 }
 
 export function buildPageBuilderRequest(pageUnit, model, runDir, index, opts = {}) {
-  const prompt = buildPageBuilderPrompt(pageUnit, model, runDir, resolvedCreatorOptions(opts))
+  const sessionOwnerDir = opts.sessionOwnerDir ?? SESSION_OWNER_DIR
+  const generation = opts.generation ?? 1
+  const screenshotRoute = screenshotHopPaths({ sessionOwnerDir, runDir,
+    kind: 'object', unitId: pageUnit.pageId })
   const containerDir = objectContainerDir(runDir, pageUnit.pageId)
-  return buildDispatchRequest({
+  const outputFile = attemptResultPath(runDir, 'object', pageUnit.pageId, generation)
+  const prompt = buildPageBuilderPrompt(pageUnit, model, runDir,
+    resolvedCreatorOptions({ ...opts, sessionOwnerDir, outputFile }))
+  return stampDispatchAttempt({ ...buildDispatchRequest({
     agentName: 'qa-object-creator',
     args: {
       label: `build-page-${index + 1}-${pageUnit.pageId}`,
       task: prompt,
-      output_file: unitResultPath(containerDir),
+      output_file: outputFile,
       output_format: 'json',
     },
     env: {
-      QA_BROWSER_SCREENSHOT_DIR: unitScreenshotsDir(containerDir),
+      QA_BROWSER_SCREENSHOT_DIR: screenshotRoute.writeDir,
       QA_BROWSER_USAGE_PATH: unitUsagePath(containerDir),
       QA_BROWSER_UNIT_ID: pageUnit.pageId,
       QA_BROWSER_PW_SESSION: deriveSessionName(runDir),
     },
     requires_env: BROWSER_UNIT_REQUIRED_ENV,
-  })
+  }), generation }, { kind: 'object', unitId: pageUnit.pageId, generation, runDir })
 }
