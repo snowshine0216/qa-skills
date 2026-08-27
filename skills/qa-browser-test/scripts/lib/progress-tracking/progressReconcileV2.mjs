@@ -11,22 +11,31 @@ import {
 } from './progressMdWriter.mjs'
 import { readProgress, writeLegacyProgress } from './progressRepository.mjs'
 import { mutateProgressUnit } from './progressStore.mjs'
+import { filterCurrentGenerationResults } from '../unit-commit/currentGenerationFence.mjs'
 
 async function loadUnitProjections(runDir, units) {
   const events = await readEvents(runDir, { strict: true })
   const dispatched = new Set(events
     .filter((event) => event.kind === 'scenario_start' && event.stage === 'execution')
     .map((event) => event.scenario_id))
-  const entries = await Promise.all(units.map(async (unit) => {
+  const candidates = await Promise.all(units.map(async (unit) => {
     const containerDir = scenarioContainerDir(runDir, unit.id)
     const result = await readJson(unitResultPath(containerDir), null)
+    return { id: unit.id, unit, result }
+  }))
+  const admitted = await filterCurrentGenerationResults({
+    kind: 'scenario', results: candidates.filter(({ result }) => result), events,
+  })
+  const resultByUnitId = new Map(admitted.map(({ id, result }) => [id, result]))
+  const entries = candidates.map(({ unit }) => {
+    const result = resultByUnitId.get(unit.id)
     if (!result && dispatched.has(unit.id)) return [unit.id, noResultProjection()]
     if (!result && !['pending', 'skipped', 'reference'].includes(unit.status)) {
       return [unit.id, pendingProjection()]
     }
     if (!result) return null
     return [unit.id, projectResult(result)]
-  }))
+  })
   return new Map(entries.filter(Boolean))
 }
 

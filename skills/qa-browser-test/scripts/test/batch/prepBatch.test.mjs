@@ -13,11 +13,11 @@ import { fileURLToPath } from 'node:url'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
-import { attemptScratchDir } from '../../lib/unit-commit/unitContainer.mjs'
+import { attemptResultPath, attemptScratchDir } from '../../lib/unit-commit/unitContainer.mjs'
 import { markUnitDispatched } from '../../lib/unit-commit/runStageMarkDispatched.mjs'
 import { initializeProgressStore } from '../../lib/progress-tracking/progressStore.mjs'
 import { prepBatch } from '../../lib/batch/prepBatch.mjs'
-import { validatePreparedBatch } from '../../lib/batch/preparedBatch.mjs'
+import { computeBatchHash, validatePreparedBatch } from '../../lib/batch/preparedBatch.mjs'
 
 // Every subprocess below goes through spawnResilient rather than raw spawnSync.
 //
@@ -85,6 +85,16 @@ function setup(runDir, runId = 'PB-1') {
   writeFileSync(join(runDir, 'test_progress.md'), TEST_PROGRESS)
   writeFileSync(join(runDir, 'objects_to_create.json'),
     JSON.stringify({ standalone_files: [], strategy_objects: [] }))
+}
+
+function writePreparedMarkManifest(runDir, requests) {
+  const manifestPath = join(runDir, 'spawn_manifest_exec_batch.json')
+  writeFileSync(manifestPath, JSON.stringify({ requests: requests.map((entry) => ({
+    generation: entry.generation,
+    dispatch: { agentName: 'qa-scenario-executor', args: { output_file: entry.output_path },
+      env: { QA_BROWSER_UNIT_ID: entry.unit_id } },
+  })) }))
+  return manifestPath
 }
 
 // Legacy-resume shape (no test_progress.md — task.scenarios carries everything directly),
@@ -204,21 +214,23 @@ function parallelLaneEnv(count = 2) {
   return { QA_BROWSER_LANES: String(count), ...Object.fromEntries(pairs) }
 }
 
-// Env isolation: prepBatch reads QA_BROWSER_LANES/QA_BROWSER_PARALLEL/QA_LANE_<k>_USER/PASS
-// straight from process.env (in-process, no subprocess) — save/restore around each test so
-// no test leaks lane config into the next, and so an ambient .env (loaded via lib/env.mjs's
-// loadDotenv inside prepBatch) never makes a test's lane_mode assertion flaky. QA_LANE_<k>_*
+// Env isolation: prepBatch merges process.env with loadDotenv(), so lane cleanup alone is not
+// enough. Each test owns an empty dotenv root as well as its lane variables. QA_LANE_<k>_*
 // (k=1..5, MAX_LANES) are explicitly cleared for every test; a test that wants them sets its
 // own.
 const ENV_KEYS = [
-  'QA_BROWSER_LANES', 'QA_BROWSER_PARALLEL',
+  'QA_SKILLS_MAIN_ROOT', 'QA_SKILLS_HOME', 'QA_BROWSER_LANES', 'QA_BROWSER_PARALLEL',
   ...[1, 2, 3, 4, 5].flatMap((k) => [`QA_LANE_${k}_USER`, `QA_LANE_${k}_PASS`]),
 ]
 let savedEnv
+let dotenvRoot
 
 beforeEach(() => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]))
   for (const k of ENV_KEYS) delete process.env[k]
+  dotenvRoot = mkdtempSync(join(tmpdir(), 'dotenv-'))
+  process.env.QA_SKILLS_MAIN_ROOT = dotenvRoot
+  process.env.QA_SKILLS_HOME = dotenvRoot
 })
 
 afterEach(() => {
@@ -226,6 +238,7 @@ afterEach(() => {
     if (savedEnv[k] === undefined) delete process.env[k]
     else process.env[k] = savedEnv[k]
   }
+  rmSync(dotenvRoot, { recursive: true, force: true })
 })
 
 describe('prepBatch — prepared_batch.json shape', () => {
@@ -239,7 +252,7 @@ describe('prepBatch — prepared_batch.json shape', () => {
     expect(path).toBe(join(runDir, 'batches', 'prepared_batch.json'))
     expect(existsSync(path)).toBe(true)
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(record)
-    expect(record.layout_version).toBe(1)
+    expect(record.layout_version).toBe(2)
     expect(record.manifest_content_hash).toBeNull() // v1 run, no frozen manifest
     expect(typeof record.lane_mode).toBe('string')
     expect(record.batch_hash).toMatch(/^[0-9a-f]{64}$/)
@@ -268,6 +281,9 @@ describe('prepBatch — prepared_batch.json shape', () => {
     expect(record.lane_mode).toBe('serial')
     expect(record.requests).toHaveLength(1)
     expect(record.requests[0].lane).toBeNull()
+    expect(record.requests[0].output_path).toBe(
+      attemptResultPath(runDir, 'scenario', 'scenario-01', 1),
+    )
   })
 
   it('reports lane_mode "serial-fallback" (never silently "parallel") when lane accounts are missing', async () => {
@@ -291,6 +307,28 @@ describe('prepBatch — prepared_batch.json shape', () => {
     process.env.QA_LANE_2_PASS = 'pw-two'
     const { record } = await prepBatch({ runDir })
     expect(record.lane_mode).toBe('parallel')
+  })
+
+  it('fails closed instead of migrating an active v1 prepared batch', async () => {
+    setup(runDir)
+    process.env.QA_BROWSER_LANES = '1'
+    const { record, path } = await prepBatch({ runDir })
+    const manifestPath = writePreparedMarkManifest(runDir, record.requests)
+    await markUnitDispatched({
+      runDir,
+      kind: 'scenario',
+      unitId: record.requests[0].unit_id,
+      subagent: 'qa-scenario-executor',
+      attempt: record.requests[0].generation,
+      outputPath: record.requests[0].output_path,
+      manifestPath,
+    })
+    const legacy = { ...record, layout_version: 1 }
+    legacy.batch_hash = computeBatchHash(legacy)
+    writeFileSync(path, JSON.stringify(legacy))
+
+    await expect(prepBatch({ runDir })).rejects.toMatchObject({ code: 'INVALID_PREPARED_BATCH' })
+    expect(JSON.parse(readFileSync(path, 'utf8')).layout_version).toBe(1)
   })
 })
 
@@ -581,7 +619,7 @@ describe('prepBatch — CRITICAL 1: a serial-fallback never fans out across lane
 // dispatch-batch re-book a second irreversible attempt (and a second real login) for units
 // that had already produced a passing result. Re-prep must refuse while any request in the
 // existing record is dispatched-but-uncommitted.
-describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared batch', () => {
+describe('prepBatch — event-derived slot fill', () => {
   let runDir
   let warnSpy
   beforeEach(() => {
@@ -597,6 +635,7 @@ describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared b
   // does), then writes a genuine passing result at each request's own output_path — the
   // exact "finished but not yet committed" state the reviewer reproduced.
   async function dispatchAndFinish(record) {
+    writePreparedMarkManifest(runDir, record.requests)
     for (const r of record.requests) {
       await markUnitDispatched({
         runDir, kind: 'scenario', unitId: r.unit_id, subagent: 'qa-scenario-executor',
@@ -609,7 +648,7 @@ describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared b
     }
   }
 
-  it('throws BATCH_IN_FLIGHT and leaves prepared_batch.json byte-identical', async () => {
+  it('prepares the next eligible request while another request remains active', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '2'
     process.env.QA_LANE_1_USER = 'user-one'
@@ -619,14 +658,18 @@ describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared b
 
     const { record, path } = await prepBatch({ runDir })
     expect(record.requests).toHaveLength(2)
-    await dispatchAndFinish(record)
-    const before = readFileSync(path, 'utf8')
+    writePreparedMarkManifest(runDir, record.requests)
+    await markUnitDispatched({
+      runDir, kind: 'scenario', unitId: record.requests[0].unit_id, subagent: 'qa-scenario-executor',
+      manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: record.requests[0].generation,
+    })
 
-    await expect(prepBatch({ runDir })).rejects.toMatchObject({ code: 'BATCH_IN_FLIGHT' })
-    expect(readFileSync(path, 'utf8')).toBe(before)
+    const next = await prepBatch({ runDir })
+    expect(next.path).toBe(path)
+    expect(next.record.requests.map((request) => request.unit_id)).toEqual(['scenario-01', 'scenario-02'])
   })
 
-  it('the explicit QA_BROWSER_PREP_BATCH_FORCE override re-preps anyway, loudly', async () => {
+  it('does not retarget the generation of an active request', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '2'
     process.env.QA_LANE_1_USER = 'user-one'
@@ -635,16 +678,16 @@ describe('prepBatch — CRITICAL 2: refuses to overwrite an in-flight prepared b
     process.env.QA_LANE_2_PASS = 'lane-2-password-sentinel'
 
     const { record } = await prepBatch({ runDir })
-    await dispatchAndFinish(record)
+    writePreparedMarkManifest(runDir, record.requests)
+    await markUnitDispatched({
+      runDir, kind: 'scenario', unitId: record.requests[0].unit_id, subagent: 'qa-scenario-executor',
+      manifestPath: join(runDir, 'spawn_manifest_exec_batch.json'), attempt: record.requests[0].generation,
+    })
 
-    process.env.QA_BROWSER_PREP_BATCH_FORCE = '1'
-    try {
-      const { record: forced } = await prepBatch({ runDir })
-      expect(forced.requests.every((r) => r.generation === 2)).toBe(true)
-    } finally {
-      delete process.env.QA_BROWSER_PREP_BATCH_FORCE
-    }
-    expect(warnSpy.mock.calls.map((a) => a.join(' ')).join('\n')).toMatch(/BATCH_IN_FLIGHT/)
+    const { record: next } = await prepBatch({ runDir })
+    expect(next.requests.find((request) => request.unit_id === record.requests[0].unit_id)?.generation)
+      .toBe(record.requests[0].generation)
+    expect(warnSpy).not.toHaveBeenCalled()
   })
 
   it('re-prep is still a clean no-op once every dispatched request has committed', async () => {
@@ -688,6 +731,8 @@ describe('prep-batch — IMPORTANT 4: lane count comes from the SAME merged env 
     const childEnv = { ...process.env, RUN_ID: 'PB-DOTENV' }
     delete childEnv.QA_BROWSER_LANES
     delete childEnv.QA_BROWSER_PARALLEL
+    childEnv.QA_SKILLS_MAIN_ROOT = envHome
+    childEnv.QA_SKILLS_HOME = envHome
 
     const r = spawnResilient(process.execPath, [RUNSTAGE, 'prep-batch', runDir], {
       cwd: envHome, env: childEnv, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS,
@@ -704,6 +749,22 @@ describe('runStage.mjs prep-batch <runDir> (subprocess CLI wiring)', () => {
   let runDir
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'cli-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('forwards --session-owner-dir and pins the exact owner in prepared state', () => {
+    setup(runDir)
+    const sessionOwnerDir = join(runDir, 'pinned-owner')
+    mkdirSync(sessionOwnerDir)
+    const env = { ...process.env, RUN_ID: 'PB-OWNER', QA_BROWSER_LANES: '1' }
+
+    const r = spawnResilient(process.execPath, [
+      RUNSTAGE, 'prep-batch', runDir, '--session-owner-dir', sessionOwnerDir,
+    ], { env, encoding: 'utf8', timeout: SPAWN_TIMEOUT_MS })
+
+    expect(r.status).toBe(0)
+    const record = JSON.parse(readFileSync(join(runDir, 'batches', 'prepared_batch.json'), 'utf8'))
+    expect(record.session_owner_dir).toBe(sessionOwnerDir)
+    expect(record.requests[0].prompt).toContain(`cd -- '${sessionOwnerDir}'`)
+  })
 
   it('exits 0 and writes prepared_batch.json, printing a summary WITHOUT the full prompt body', () => {
     setup(runDir)

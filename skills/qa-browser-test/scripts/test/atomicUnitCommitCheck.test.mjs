@@ -153,11 +153,46 @@ describe('commitCheck — atomic mark-check commit boundary', () => {
     try {
       seedScenarioResult(runDir, UNIT_ID)
       seedManifest(runDir)
-      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 1, generation: 3 })
+      await commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending', attempt: 3, generation: 3 })
       const before = readJournal(runDir, UNIT_ID)
       await expect(commitCheck({ runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pass', attempt: 1, generation: 1, evidence: EVIDENCE }))
         .rejects.toThrow(/stale/i)
       expect(readJournal(runDir, UNIT_ID)).toEqual(before)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('rejects an old attempt after a newer start acquires lifecycle ownership without writing a journal', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
+      writeFileSync(join(runDir, 'events.jsonl'), [
+        { kind: 'scenario_start', stage: 'execution', id: UNIT_ID, scenario_id: UNIT_ID, attempt: 1 },
+        { kind: 'scenario_attempt_stalled', stage: 'execution', id: UNIT_ID, scenario_id: UNIT_ID, attempt: 1 },
+        { kind: 'scenario_start', stage: 'execution', id: UNIT_ID, scenario_id: UNIT_ID, attempt: 2 },
+      ].map(JSON.stringify).join('\n') + '\n')
+
+      await expect(commitCheck({
+        runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending',
+        attempt: 1, generation: 1,
+      })).rejects.toMatchObject({ code: 'ATTEMPT_NOT_ACTIVE' })
+
+      expect(existsSync(join(runDir, 'scenarios', UNIT_ID, 'check_journal.json'))).toBe(false)
+    } finally { rmSync(runDir, { recursive: true, force: true }) }
+  })
+
+  it('rejects split retry identity before writing a journal', async () => {
+    const runDir = makeRunDir()
+    try {
+      seedScenarioResult(runDir, UNIT_ID)
+      seedManifest(runDir)
+
+      await expect(commitCheck({
+        runDir, unitId: UNIT_ID, checkId: 'check-date', status: 'pending',
+        attempt: 1, generation: 2,
+      })).rejects.toMatchObject({ code: 'RETRY_IDENTITY_MISMATCH' })
+
+      expect(existsSync(join(runDir, 'scenarios', UNIT_ID, 'check_journal.json'))).toBe(false)
     } finally { rmSync(runDir, { recursive: true, force: true }) }
   })
 

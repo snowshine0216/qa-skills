@@ -11,6 +11,7 @@ import { DEFECT_CANDIDATE_FIELD, readDefectCandidates } from '../../lib/defect-d
 
 const ERROR_CODES = ['PRODUCT_GAP', 'OTHER']
 const PREFIX = 'scenarios/scenario-01/screenshots'
+const SESSION_OWNER_DIR = '/runs/R/session-owner'
 
 const promptOpts = (extra = {}) => ({
   strategyTestRunDir: '/st/run',
@@ -61,8 +62,13 @@ describe('the flag reaches the contract from buildScenarioPrompt', () => {
   const env = { url: 'https://env', user: 'mstr1' }
 
   it('threads c3Enabled through outputAndScreenshotBlocks', () => {
-    const off = outputAndScreenshotBlocks({ scenarioId: 'scenario-01', outputDir: '/runs/R' })
-    const on = outputAndScreenshotBlocks({ scenarioId: 'scenario-01', outputDir: '/runs/R', c3Enabled: true })
+    const off = outputAndScreenshotBlocks({
+      scenarioId: 'scenario-01', outputDir: '/runs/R', sessionOwnerDir: SESSION_OWNER_DIR,
+    })
+    const on = outputAndScreenshotBlocks({
+      scenarioId: 'scenario-01', outputDir: '/runs/R', sessionOwnerDir: SESSION_OWNER_DIR,
+      c3Enabled: true,
+    })
     expect(off).not.toContain(DEFECT_CANDIDATE_FIELD)
     expect(on).toContain(DEFECT_CANDIDATE_FIELD)
   })

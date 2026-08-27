@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { reconcileProgress } from '../../lib/progress-tracking/progressReconciler.mjs'
+import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
 
 const PASS_ID = 'scenario-01--Library-Report--authoring'
 const BLOCKED_ID = 'scenario-02--Library-Report--authoring'
@@ -88,6 +89,36 @@ function writeManifest(runDir) {
 }
 
 describe('reconcileProgress — v2 legacy monolith ground truth', () => {
+  it('does not project a late stale canonical verdict after a newer generation committed', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'reconcile-v2-generation-fence-'))
+    try {
+      const committed = { scenario_id: PASS_ID, status: 'pass', observations: ['attempt 2'] }
+      writeFileSync(join(runDir, 'test_progress.md'), progressDocument())
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+        scenarios: [PASS_ID, BLOCKED_ID, NO_RESULT_ID, PENDING_ID].map((id) => ({ id })),
+      }))
+      writeManifest(runDir)
+      writeResult(runDir, PASS_ID, {
+        status: 'fail', failure_kind: 'assertion', observations: ['late attempt 1'],
+      })
+      writeFileSync(join(runDir, 'events.jsonl'), [
+        { kind: 'scenario_start', stage: 'execution', id: PASS_ID, scenario_id: PASS_ID, attempt: 2 },
+        {
+          kind: 'scenario_end', stage: 'execution', id: PASS_ID, scenario_id: PASS_ID, attempt: 2,
+          status: 'pass', canonical_result_sha256: canonicalResultSha256(committed),
+        },
+      ].map(JSON.stringify).join('\n') + '\n')
+
+      const summary = await reconcileProgress(runDir)
+      const markdown = readFileSync(join(runDir, 'test_progress.md'), 'utf8')
+
+      expect(summary.counts.failed).toBe(0)
+      expect(markdown).toMatch(new RegExp(`${PASS_ID}[\\s\\S]*?\\*\\*Status:\\*\\* ⚪ No Result`))
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
   it('updates unit sections in place, removes appended stubs, and counts dispatched no-result separately', async () => {
     const runDir = mkdtempSync(join(tmpdir(), 'reconcile-v2-monolith-'))
     try {

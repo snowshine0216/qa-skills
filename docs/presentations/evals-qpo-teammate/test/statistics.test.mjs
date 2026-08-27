@@ -12,16 +12,36 @@ const fixture = JSON.parse(await readFile(
   new URL('./fixtures/s4-repeat-r3-3-pairs.json', import.meta.url),
 ));
 const { pairs } = fixture;
+const immutableSourcePath = 'skills/qa-plan-orchestrator/benchmarks/static-streamlined-v6/campaigns/presentation-statistics-v1/frozen-inputs/BCIN-8194/s4-repeat-r3-3/source/semantic_comparison.json';
+const receiptPath = 'skills/qa-plan-orchestrator/benchmarks/static-streamlined-v6/campaigns/presentation-statistics-v1/frozen-inputs/BCIN-8194/s4-repeat-r3-3/ledger/semantic_comparison_receipt.json';
 
 describe('derived judge statistics', () => {
   it('uses the complete, hash-verified source projection', async () => {
-    const source = await readFile(new URL(
-      '../../../../output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json',
-      import.meta.url,
-    ));
+    const [source, receipt] = await Promise.all([
+      readFile(new URL(`../../../../${immutableSourcePath}`, import.meta.url)),
+      readFile(new URL(`../../../../${receiptPath}`, import.meta.url)),
+    ]);
+    const comparison = JSON.parse(source);
+    const comparisonReceipt = JSON.parse(receipt);
+    const projectedRows = comparison.rows.map((row) => ({
+      id: row.reference_id,
+      expected: row.evaluator_1,
+      observed: row.evaluator_2,
+    }));
 
     expect(pairs).toHaveLength(53);
+    expect(fixture.source_path).toBe('output/qa-plan-orchestrator-static-streamlined-v6/BCIN-8194/runs/s4-repeat-r3-3/semantic_comparison.json');
+    expect(fixture.immutable_source_path).toBe(immutableSourcePath);
+    expect(fixture.receipt_path).toBe(receiptPath);
+    expect(fixture.projection).toEqual({
+      id: 'reference_id',
+      expected: 'evaluator_1',
+      observed: 'evaluator_2',
+    });
     expect(createHash('sha256').update(source).digest('hex')).toBe(fixture.source_sha256);
+    expect(createHash('sha256').update(receipt).digest('hex')).toBe(fixture.receipt_sha256);
+    expect(comparisonReceipt.comparison_sha256).toBe(fixture.source_sha256);
+    expect(pairs).toEqual(projectedRows);
   });
 
   it('calculates the fixture agreement and Wilson interval', () => {

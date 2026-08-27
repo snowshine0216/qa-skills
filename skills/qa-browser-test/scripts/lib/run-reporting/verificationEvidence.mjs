@@ -145,7 +145,7 @@ export function formatVerificationEvidence(scenarioResults = [], checkResults = 
 export const VERIFICATION_SECTION_SPEC = `
 ## Verification Detail
 (One subsection per scenario, in the matrix's order, rendered from "Verification evidence
-per scenario" below — GROUND TRUTH computed from each result.json. Keep its columns and
+per scenario" below — GROUND TRUTH computed from the admission-filtered result projection. Keep its columns and
 every row; cite screenshots as relative paths. State the METHOD exactly as recorded, and
 where it reads "${NO_METHOD}" say so — never infer that a check was automated or manual
 from how it is worded. A scenario whose block carries a sentence instead of a table gets

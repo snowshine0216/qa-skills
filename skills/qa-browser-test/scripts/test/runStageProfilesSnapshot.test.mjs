@@ -8,6 +8,13 @@ import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { installObjectsManifest, replaceObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
 
+const stageOpts = (runDir) => ({
+  runDir,
+  authenticateObjectSessions: async () => [],
+  closeObjectSessionBeforeRetry: async () => ({ ok: true, gone: true }),
+  closeObjectSessions: async () => [],
+})
+
 let tmpDir
 beforeEach(() => {
   tmpDir = mkdtempSync(join(tmpdir(), 'runS-'))
@@ -55,7 +62,7 @@ describe('runObjectCreation — snapshot merge', () => {
     const state = makeState(task, run)
     await saveState(state)
 
-    await expect(runObjectCreation(state, { runDir: tmpDir }))
+    await expect(runObjectCreation(state, stageOpts(tmpDir)))
       .rejects.toMatchObject({ type: 'SpawnSignal' })
 
     const updatedObjects = await repoReadObjectsManifest(tmpDir)
@@ -98,7 +105,7 @@ describe('runObjectCreation — snapshot merge', () => {
     const state = makeState(task, run)
     await saveState(state)
 
-    await expect(runObjectCreation(state, { runDir: tmpDir }))
+    await expect(runObjectCreation(state, stageOpts(tmpDir)))
       .rejects.toMatchObject({ type: 'SpawnSignal' })
 
     const updated = await repoReadObjectsManifest(tmpDir)
@@ -141,7 +148,7 @@ describe('runObjectCreation — snapshot merge', () => {
     const state = makeState(task, run)
     await saveState(state)
 
-    await expect(runObjectCreation(state, { runDir: tmpDir }))
+    await expect(runObjectCreation(state, stageOpts(tmpDir)))
       .rejects.toMatchObject({ type: 'SpawnSignal' })
 
     expect(existsSync(join(tmpDir, 'objects_to_create.json'))).toBe(false) // never wrote a legacy monolith
@@ -175,7 +182,7 @@ describe('runObjectCreation — snapshot merge', () => {
     const state = makeState(task, run)
     await saveState(state)
 
-    await expect(runObjectCreation(state, { runDir: tmpDir }))
+    await expect(runObjectCreation(state, stageOpts(tmpDir)))
       .rejects.toMatchObject({ type: 'SpawnSignal' }) // reaches dispatch, not blocked by the merge
 
     expect(readFileSync(join(tmpDir, 'objects_to_create.json'), 'utf8')).toBe(beforeBytes) // untouched
@@ -215,7 +222,7 @@ describe('runObjectCreation — snapshot merge', () => {
     const state = makeState(task, run)
     await saveState(state)
 
-    await expect(runObjectCreation(state, { runDir: tmpDir }))
+    await expect(runObjectCreation(state, stageOpts(tmpDir)))
       .rejects.toMatchObject({ code: 'OBJECTS_MIGRATION_REQUIRED' })
 
     expect(readFileSync(join(tmpDir, 'objects_to_create.json'), 'utf8')).toBe(beforeBytes) // untouched

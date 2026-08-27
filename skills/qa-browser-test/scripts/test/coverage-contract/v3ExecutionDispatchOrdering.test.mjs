@@ -16,15 +16,18 @@
 // made it unreachable".
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, appendFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runV3Execution } from '../../lib/coverage-contract/v3ExecutionDispatch.mjs'
+import {
+  applyV3ProvenAbsences, runV3Execution, v3DispatchEntries,
+} from '../../lib/coverage-contract/v3ExecutionDispatch.mjs'
 import { buildV3Manifest } from '../../lib/coverage-contract/executionContractV3.mjs'
-import { V3_JOURNAL_FILENAME } from '../../lib/coverage-contract/v3ExecutionRuntime.mjs'
+import { loadV3Runtime, V3_JOURNAL_FILENAME } from '../../lib/coverage-contract/v3ExecutionRuntime.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../../lib/pipeline/stageLimits.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
+import { projectV3Scenarios } from '../../lib/coverage-contract/v3DispatchProjection.mjs'
 
 const PLAN_TEXT = '# v3 ordering fixture\n'
 const UNIT_ID = 'campaign_00000001:master'
@@ -65,11 +68,7 @@ function makeState() {
   const base = defaultTask('ORD', '', null, {})
   const task = {
     ...base,
-    scenarios: manifest.execution_units.map((u) => ({
-      id: u.unit_id, title: u.display_id, priority: u.priority, status: u.initial_status,
-      testable: true, steps: [], depends_on: [],
-      v3: { campaign_id: u.campaign_id, role: u.role, canary_kind: u.canary_kind, surface: u.surface, mode: u.mode, fixture: u.fixture, check_ids: [...u.check_ids] },
-    })),
+    scenarios: projectV3Scenarios(manifest),
   }
   const taskPath = join(runDir, 'task.json')
   const runPath = join(runDir, 'run.json')
@@ -170,5 +169,91 @@ describe('runV3Execution — guard order (characterization)', () => {
 
     await expect(runV3Execution(makeState(), { runDir }, manifest))
       .rejects.toThrow(new RegExp(`none are runnable and none are in flight.*${UNIT_ID}`))
+  })
+})
+
+describe('runV3Execution — proven-absence disposition', () => {
+  it('terminally journals a Pause-only unit without checking the executor binding or spawning', async () => {
+    const pauseContract = contract()
+    pauseContract.campaigns[0].master.mode = 'consumption'
+    pauseContract.campaigns[0].checks[0] = {
+      ...pauseContract.campaigns[0].checks[0],
+      action: 'Open the More menu and inspect the Pause control',
+      oracle: 'Pause is absent in consumption mode',
+    }
+    manifest = buildV3Manifest(pauseContract)
+    writeJournal({ events: [], paused: false })
+    writeFileSync(join(runDir, 'known_absences.json'), JSON.stringify({
+      schema_version: 1,
+      absences: [{
+        key: 'library.pause-consumption-controls', error_code: 'UI_CONTROL_ABSENT',
+        proving_unit: 'scenario-02', recorded_at: '2026-08-27T00:00:00.000Z',
+        evidence: { result_path: 'scenarios/scenario-02/result.json', screenshot: null },
+      }],
+    }))
+
+    const result = await runV3Execution(makeState(), { runDir }, manifest)
+
+    const canonical = JSON.parse(readFileSync(join(runDir, 'scenarios', UNIT_ID, 'result.json'), 'utf8'))
+    const journal = JSON.parse(readFileSync(join(runDir, V3_JOURNAL_FILENAME), 'utf8'))
+    expect(result.task.scenarios[0]).toMatchObject({ status: 'fail', testable: false })
+    expect(canonical).toMatchObject({
+      status: 'fail', failure_kind: 'product_assertion',
+      status_reason: { code: 'PROVEN_ABSENCE', proving_unit: 'scenario-02' },
+    })
+    expect(journal.events).toEqual([
+      expect.objectContaining({ unit_id: UNIT_ID, status: 'fail', attempt: 1 }),
+    ])
+    expect(existsSync(join(runDir, `spawn_manifest_exec_${UNIT_ID}.json`))).toBe(false)
+  })
+
+  it('projects mixed work and persists the generation-scoped dispatch/citation sidecars', async () => {
+    const mixedContract = contract()
+    mixedContract.campaigns[0].master.mode = 'consumption'
+    mixedContract.campaigns[0].checks = [
+      {
+        ...mixedContract.campaigns[0].checks[0], id: 'check_pause',
+        action: 'Inspect the Pause control', oracle: 'Pause is absent in consumption mode',
+      },
+      {
+        ...mixedContract.campaigns[0].checks[0], id: 'check_export',
+        action: 'Export the dossier to PDF', oracle: 'The PDF download succeeds',
+      },
+    ]
+    manifest = buildV3Manifest(mixedContract)
+    writeJournal({ events: [], paused: false })
+    writeFileSync(join(runDir, 'known_absences.json'), JSON.stringify({
+      schema_version: 1,
+      absences: [{
+        key: 'library.pause-consumption-controls', error_code: 'UI_CONTROL_ABSENT',
+        proving_unit: 'scenario-02', recorded_at: '2026-08-27T00:00:00.000Z',
+        evidence: { result_path: 'scenarios/scenario-02/result.json', screenshot: null },
+      }],
+    }))
+    const state = makeState()
+
+    const disposition = await applyV3ProvenAbsences({
+      runDir, task: state.task, runnable: state.task.scenarios,
+      runtime: await loadV3Runtime(runDir, manifest), events: [],
+    })
+
+    const projected = disposition.runnable[0]
+    const scratchDir = join(runDir, 'scenarios', UNIT_ID, 'attempts/1/scratch')
+    expect(projected.steps).toEqual([
+      expect.objectContaining({ action: 'Export the dossier to PDF', check_id: 'check_export' }),
+    ])
+    expect(projected.proven_absence_projection).toMatchObject({
+      dropped_checks: [expect.objectContaining({ check_id: 'check_pause' })],
+      citation: { proving_unit: 'scenario-02' },
+    })
+    expect(JSON.parse(readFileSync(join(scratchDir, 'dispatched_scenario.json'), 'utf8'))).toEqual(projected)
+    expect(JSON.parse(readFileSync(join(scratchDir, 'proven_absence_projection.json'), 'utf8')))
+      .toEqual(projected.proven_absence_projection)
+    const [entry] = v3DispatchEntries(
+      [projected], { url: 'https://example.test' },
+      { strategy_test_run_dir: '/strategy-run' }, { runDir: '/tmp/v3x' }, [], null,
+    )
+    expect(entry.prompt).not.toMatch(/Inspect the Pause control/)
+    expect(entry.prompt.match(/scenarios\/scenario-02\/result\.json/g)).toHaveLength(1)
   })
 })

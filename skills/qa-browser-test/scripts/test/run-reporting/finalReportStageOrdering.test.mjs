@@ -150,25 +150,35 @@ describe('runFinalReport — guard ordering', () => {
   // is where the C3 block promises the executor that triage happens, so this is where it
   // is called, and it must sit in the same band as the usage aggregation: after the
   // completed short-circuit, before the resume one.
-  it('C3 candidate triage runs BEFORE the resume short-circuit, and writes the defect store', () => withRunDir(async (runDir) => {
+  it('C3 candidate triage filters the lifetime allowlist, preserves raw bytes, and writes only survivors', () => withRunDir(async (runDir) => {
     writeFileSync(join(runDir, 'final_report.md'), '# report\n')
     mkdirSync(join(runDir, 'scenarios', 'scenario-01'), { recursive: true })
     writeFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), JSON.stringify({
       scenario_id: 'scenario-01',
       status: 'pass',
-      defect_candidates: [{
-        channel: 'network', level: 'error', status: 404, ts: 5,
-        url: 'https://env/static/mstr-vi-react-105.js', message: 'Not Found',
-      }],
+      defect_candidates: [
+        {
+          channel: 'network', level: 'error', status: 404, ts: 5,
+          url: 'https://env/static/mstr-vi-react-105.js', message: 'Not Found',
+        },
+        {
+          channel: 'network', level: 'error', status: 404, ts: 6,
+          url: 'https://docs.google.com/spreadsheets/d/1', message: 'Not Found',
+        },
+      ],
     }))
+    const rawResult = readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8')
     const state = makeState(runDir, { stageStatus: 'in_progress' })
     const { error } = await capture(state, { runDir })
     expect(error).toBeNull()
     const store = readFileSync(join(runDir, 'product_defects.jsonl'), 'utf8').trim().split('\n')
     expect(store.length).toBe(1)
     expect(JSON.parse(store[0]).source).toBe('network')
+    expect(JSON.parse(store[0]).evidence.url).toContain('docs.google.com/spreadsheets')
     const triage = JSON.parse(readFileSync(join(runDir, 'defect_candidates_triage.json'), 'utf8'))
     expect(triage.counts.surviving_product_defect_candidates).toBe(1)
+    expect(triage.counts.allowlisted_candidates).toBe(1)
+    expect(readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8')).toBe(rawResult)
   }))
 
   it('C3 candidate triage runs AFTER the completed short-circuit', () => withRunDir(async (runDir) => {

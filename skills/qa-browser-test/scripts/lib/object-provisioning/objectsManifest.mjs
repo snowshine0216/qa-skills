@@ -8,12 +8,12 @@ import {
   resolveQualifiedObject,
 } from './objectsRepository.mjs'
 
-export const STATUSES = ['pending', 'in_progress', 'created', 'partial', 'failed', 'out_of_scope']
+export const STATUSES = ['pending', 'in_progress', 'created', 'partial', 'failed', 'blocked', 'out_of_scope']
 
 // The set of statuses that mean an object has been handled (success, partial, definitively
 // failed, or descoped-as-stale by the v3 reconcile). Anything NOT in this set is considered
 // non-terminal at handoff.
-const HANDOFF_TERMINAL = new Set(['created', 'partial', 'failed', 'out_of_scope'])
+const HANDOFF_TERMINAL = new Set(['created', 'partial', 'failed', 'blocked', 'out_of_scope'])
 
 export function isValidStatus(status) {
   return STATUSES.includes(status)
@@ -72,7 +72,7 @@ export function updateObjectStatus(runDir, transform) {
   return applyObjectStatusUpdate(updateObjectsManifest, runDir, transform)
 }
 
-const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed'])
+const RUNTIME_TERMINAL = new Set(['in_progress', 'created', 'partial', 'failed', 'blocked'])
 
 // Pure: merge policy for a retry commit's components[] against the entry's PRIOR
 // components[] — checklist 2 / Task 6, binding requirement 2. A retry's creator prompt
@@ -211,7 +211,7 @@ export function summarizeStatus(manifest) {
     // reconcileObjectsToCreate only ever maps strategy_objects[]/standalone_files[]) —
     // but keeping this branch's output shape identical to the legacy branch's costs
     // nothing and guards against the same NaN class of bug if that ever changes.
-    const counts = { total: manifest.objects.length, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0, out_of_scope: 0 }
+    const counts = { total: manifest.objects.length, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0, blocked: 0, out_of_scope: 0 }
     for (const o of manifest.objects) {
       const s = RUNTIME_TERMINAL.has(o.status) ? o.status : 'pending'
       counts[s] += 1
@@ -222,7 +222,7 @@ export function summarizeStatus(manifest) {
     ...(manifest.strategy_objects || []),
     ...(manifest.standalone_files || []),
   ]
-  const counts = { total: all.length, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0, out_of_scope: 0 }
+  const counts = { total: all.length, pending: 0, in_progress: 0, created: 0, partial: 0, failed: 0, blocked: 0, out_of_scope: 0 }
   for (const entry of all) {
     const s = isValidStatus(entry.status) ? entry.status : 'pending'
     counts[s] += 1

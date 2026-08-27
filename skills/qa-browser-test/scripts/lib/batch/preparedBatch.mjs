@@ -10,14 +10,18 @@
 // coverage-contract/manifestFreeze.mjs uses for `content_hash` — a fresh hash is always
 // recomputed from current content, never patched in place.
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
+import { resolveSessionOwnerInput } from '../browser-session/sessionOwnerDir.mjs'
+import { stampDispatchAttempt } from '../dispatch-control/dispatchRequestIdentity.mjs'
+import { validateDispatchIdentity } from '../dispatch-control/dispatchAttemptIdentity.mjs'
 
-export const PREPARED_BATCH_LAYOUT_VERSION = 1
+export const PREPARED_BATCH_LAYOUT_VERSION = 2
 
 // Pure: shape one caller-supplied request into the canonical on-disk shape. `prompt_sha256`
 // is always recomputed here from `prompt` — never trusted from the caller — so the record
 // can never carry a prompt/hash pair that disagree.
-function buildRequest(request) {
-  return {
+function buildRequest(request, runDir) {
+  const projection = {
+    agent_name: 'qa-scenario-executor',
     unit_id: request.unit_id,
     generation: request.generation,
     lane: request.lane ?? null,
@@ -25,6 +29,16 @@ function buildRequest(request) {
     prompt_sha256: sha256Bytes(request.prompt ?? ''),
     output_path: request.output_path,
     scratch_dir: request.scratch_dir,
+  }
+  if (!request.dispatch_identity) {
+    return stampDispatchAttempt(projection, {
+      kind: 'scenario', unitId: request.unit_id, generation: request.generation, runDir,
+    })
+  }
+  return {
+    ...projection,
+    dispatch_identity: validateDispatchIdentity(request.dispatch_identity),
+    ...(request.dispatch_evidence ? { dispatch_evidence: { ...request.dispatch_evidence } } : {}),
   }
 }
 
@@ -40,12 +54,13 @@ export function computeBatchHash(record) {
 // Pure: build the canonical prepared-batch record. `requests` must already be ordered by
 // manifest/testable unit order — this function preserves array order (order is semantic,
 // per canonical-json.mjs's contract) and only normalizes each request's own shape.
-export function buildPreparedBatch({ manifestContentHash = null, laneMode, requests = [] }) {
+export function buildPreparedBatch({ runDir, manifestContentHash = null, laneMode, requests = [], sessionOwnerDir }) {
   const record = {
     layout_version: PREPARED_BATCH_LAYOUT_VERSION,
     manifest_content_hash: manifestContentHash ?? null,
     lane_mode: laneMode,
-    requests: requests.map(buildRequest),
+    session_owner_dir: resolveSessionOwnerInput(sessionOwnerDir, 'buildPreparedBatch'),
+    requests: requests.map((request) => buildRequest(request, runDir)),
   }
   return { ...record, batch_hash: computeBatchHash(record) }
 }
@@ -77,6 +92,15 @@ function validateRequest(request, index, errors) {
   if (request.prompt_sha256 !== sha256Bytes(request.prompt ?? '')) {
     fail(errors, `requests[${index}].prompt_sha256 does not match sha256(prompt)`)
   }
+  try {
+    const exact = validateDispatchIdentity(request.dispatch_identity)
+    if (exact.kind !== 'scenario' || exact.unit_id !== request.unit_id
+        || exact.generation !== request.generation) {
+      fail(errors, `requests[${index}].dispatch_identity does not match its attempt coordinates`)
+    }
+  } catch (error) {
+    fail(errors, `requests[${index}].dispatch_identity is invalid: ${error.message}`)
+  }
   return request.unit_id ?? null
 }
 
@@ -99,6 +123,13 @@ export function validatePreparedBatch(record) {
   }
   if (record.layout_version !== PREPARED_BATCH_LAYOUT_VERSION) {
     fail(errors, `layout_version must be ${PREPARED_BATCH_LAYOUT_VERSION}`)
+  }
+  if (record.session_owner_dir !== undefined) {
+    try {
+      resolveSessionOwnerInput(record.session_owner_dir, 'prepared batch session_owner_dir')
+    } catch (error) {
+      fail(errors, error.message)
+    }
   }
   if (!Array.isArray(record.requests)) {
     fail(errors, 'requests must be an array')

@@ -5,9 +5,11 @@ import { join } from 'node:path'
 import {
   synthesizeMissingResults,
   countScenarioStatuses,
+  countCaptureFailures,
   readUnitScenarioResults,
   collectScenarioTally,
 } from '../../lib/run-reporting/finalReportScenarios.mjs'
+import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
 
 async function withRunDir(fn) {
   const runDir = mkdtempSync(join(tmpdir(), 'fr-scenarios-'))
@@ -130,6 +132,29 @@ describe('countScenarioStatuses (pure)', () => {
   })
 })
 
+describe('countCaptureFailures (pure)', () => {
+  it('sums committed capture_failures arrays without changing status tally inputs', () => {
+    const results = [
+      { status: 'pass', capture_failures: [{ error_code: 'MALFORMED_JSON' }] },
+      { status: 'fail', capture_failures: [{ error_code: 'RUN_NOT_ACTIVE' }, { error_code: 'MALFORMED_JSON' }] },
+      { status: 'blocked' },
+    ]
+    const snapshot = structuredClone(results)
+
+    expect(countCaptureFailures(results)).toBe(3)
+    expect(countScenarioStatuses(results)).toMatchObject({ pass: 1, fail: 1, blocked: 1 })
+    expect(results).toEqual(snapshot)
+  })
+
+  it('ignores malformed capture_failures fields instead of inflating the count', () => {
+    expect(countCaptureFailures([
+      { capture_failures: 'MALFORMED_JSON' },
+      { capture_failures: null },
+      {},
+    ])).toBe(0)
+  })
+})
+
 describe('readUnitScenarioResults (I/O)', () => {
   it('reads each unit result.json in sorted unit-directory order', () => withRunDir((runDir) => {
     writeUnitResult(runDir, 'scenario-02', { scenario_id: 'scenario-02', status: 'fail' })
@@ -146,8 +171,38 @@ describe('readUnitScenarioResults (I/O)', () => {
     return expect(readUnitScenarioResults(runDir)).resolves.toEqual([{ scenario_id: 'scenario-01', status: 'pass' }])
   }))
 
+  it('can restrict admission to the report consumer\'s selected units', () => withRunDir((runDir) => {
+    writeUnitResult(runDir, 'scenario-01', { scenario_id: 'scenario-01', status: 'fail' })
+    writeUnitResult(runDir, 'scenario-02', { scenario_id: 'scenario-02', status: 'pass', observations: 'malformed' })
+    return expect(readUnitScenarioResults(runDir, { unitIds: ['scenario-01'] })).resolves.toEqual([
+      { scenario_id: 'scenario-01', status: 'fail' },
+    ])
+  }))
+
   it('returns nothing when the run has no scenarios directory at all', () => withRunDir((runDir) =>
     expect(readUnitScenarioResults(runDir)).resolves.toEqual([])))
+
+  it('rejects a late stale canonical result after a newer generation committed', () => withRunDir(async (runDir) => {
+    const id = 'scenario-01'
+    const committed = { scenario_id: id, status: 'pass', observations: ['generation 2'] }
+    writeUnitResult(runDir, id, { scenario_id: id, status: 'fail', observations: ['late generation 1'] })
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, attempt: 2 },
+      {
+        kind: 'scenario_end', stage: 'execution', id, attempt: 2,
+        canonical_result_sha256: canonicalResultSha256(committed),
+      },
+    ].map((event) => JSON.stringify(event)).join('\n') + '\n')
+
+    expect(await readUnitScenarioResults(runDir)).toEqual([])
+    const tally = await collectScenarioTally({
+      runDir, taskScenarios: [{ id, status: 'fail' }], coverageManifest: null,
+    })
+    expect(tally.counts).toMatchObject({ pass: 0, fail: 0, blocked: 1 })
+    expect(tally.allScenarioResults[0]).toMatchObject({
+      scenario_id: id, status: 'blocked', result_absent: true,
+    })
+  }))
 })
 
 describe('collectScenarioTally (I/O composition)', () => {
@@ -162,6 +217,7 @@ describe('collectScenarioTally (I/O composition)', () => {
     expect(tally.allScenarioResults).toHaveLength(2)
     expect(tally.allScenarioResults[1].scenario_id).toBe('scenario-02')
     expect(tally.counts).toEqual({ pass: 1, fail: 0, blocked: 1, unsupported: 0, conditional: 0, out_of_scope: 0 })
+    expect(tally.captureFailureCount).toBe(0)
   }))
 
   it('appends the synthesized blocked entries AFTER the real results', () => withRunDir(async (runDir) => {

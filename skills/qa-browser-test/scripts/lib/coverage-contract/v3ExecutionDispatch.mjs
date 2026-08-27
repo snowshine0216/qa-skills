@@ -1,23 +1,3 @@
-// skills/qa-browser-test/scripts/lib/coverage-contract/v3ExecutionDispatch.mjs
-// Slice 7a (Task 12a) of the runStage.mjs decomposition (see
-// docs/2026-07-27-qa-browser-test-runstage-decomposition/) relocated six
-// symbols here verbatim from runStage.mjs. Slice 7b (Task 12b) then split
-// this module at its v2/v3 seam: isUnitEligibleInRun,
-// emitExpansionForTerminalFailures, and applyV2SchedulerSideEffects moved
-// out to coverage-contract/v2SchedulerSideEffects.mjs — zero call edges
-// crossed that split, so the two halves never called each other. What
-// remains here is the v3 execution-dispatch trio runExecution depends on:
-// v3DispatchEntries, emitV3ExecutionManifest, and runV3Execution.
-// runExecution itself (565 AST lines) moved to pipeline/executionStage.mjs
-// in the same slice.
-//
-// runV3Execution has since been decomposed on its own terms under the size
-// ratchet, across v3AttemptCounter (the per-unit attempt count, previously
-// written out twice here), v3RunnableSelection (who may run and who is out of
-// budget) and v3CompletionGates (what a run must satisfy to finish). What is
-// left is the order those are applied, characterized by
-// test/coverage-contract/v3ExecutionDispatchOrdering.test.mjs.
-
 import { join } from 'node:path'
 import { readJson, writeJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
@@ -30,7 +10,6 @@ import {
   v3Completion,
   appliedGateWaivers,
 } from './v3ExecutionRuntime.mjs'
-import { scenarioAttemptCounter } from './v3AttemptCounter.mjs'
 import { selectV3Runnable, exhaustedUnitMessage } from './v3RunnableSelection.mjs'
 import { assertV3RunMayComplete, formatAppliedWaiver } from './v3CompletionGates.mjs'
 import { classifyIdleDispatch, deadlockMessage, awaitingInflightMessage } from './v3IdleDispatch.mjs'
@@ -39,9 +18,8 @@ import { readGateWaiver } from './gateWaiver.mjs'
 import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { buildFeedbackResults, writeFeedbackResults } from './feedbackRecorder.mjs'
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
-import { buildScenarioPrompt, buildScenarioManifest, buildScenarioBatchManifest } from '../scenario-execution/scenarioRunner.mjs'
-import { resolveLaneCount } from '../environment/envParser.mjs'
-import { laneSessionNames, unitSessionName } from '../browser-session/sessionName.mjs'
+import { buildScenarioManifest, buildScenarioBatchManifest } from '../scenario-execution/scenarioRunner.mjs'
+import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { saveState, beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { recordGateOutcome } from '../trace/gateTrace.mjs'
@@ -50,49 +28,75 @@ import {
   projectScenariosToScope, resolveExecutionScope, resolveFrozenScenarioExpression, scopeV3Runtime,
 } from '../scenario-execution/executionScope.mjs'
 import { prepareV3InventoryLaneDispatch } from './v3InventoryLaneDispatch.mjs'
-
-// `laneSessions` must arrive already resolved (null for a serial round): the prompt names its
-// playwright-cli session as a LITERAL, since a dispatched subagent inherits no env, so the lane
-// has to be known before the prompt is built rather than stapled on after. Each entry carries
-// the session its prompt was rendered for, which buildScenarioBatchManifest re-checks.
-function v3DispatchEntries(selected, envInfo, run, opts, events, laneSessions) {
-  const attemptCount = scenarioAttemptCounter(events)
-  return selected.map((scenario, index) => {
-    const generation = attemptCount(scenario.id) + 1
-    const laneSession = laneSessions ? laneSessions[index] : undefined
-    const promptSession = unitSessionName(opts.runDir, laneSession)
-    const prompt = buildScenarioPrompt(
-      scenario,
-      envInfo,
-      '',
-      envInfo.headless,
-      opts.runDir,
-      { strategyTestRunDir: run.strategy_test_run_dir, generation, sessionName: promptSession },
-    )
-    return { scenario, prompt, generation, laneSession, promptSession }
-  })
+import { planV3PoolLaunches, resolveV3LaneLimit } from './v3PoolSelection.mjs'
+import { readStageDispatches, recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
+import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
+import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
+import { ensureScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
+import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
+import { dispatchAggregateForClaim, underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
+import { v3DispatchEntries } from './v3DispatchEntries.mjs'
+import { applyV3ProvenAbsences } from './v3ProvenAbsenceDisposition.mjs'
+export { resolveV3LaneLimit, selectV3PoolLaunches } from './v3PoolSelection.mjs'
+export { v3DispatchEntries, applyV3ProvenAbsences }
+function accountForEntry(entry, lanePreparation) {
+  const username = entry.laneSession
+    ? lanePreparation.authentication?.lanes?.find((lane) => lane.session === entry.laneSession)?.user
+    : lanePreparation.envInfo.QA_LIBRARY_DEFAULT_USER
+  if (typeof username !== 'string' || username.trim() === '') {
+    throw new Error(`coverage-contract v3 dispatch ${entry.scenario.id} is missing authenticated account identity`)
+  }
+  return username
 }
-
+async function recordV3Dispatches(runDir, entries, manifest, manifestPath, parallel, lanePreparation) {
+  await recordStageDispatches(runDir, manifest.requests.map((request, index) => ({
+    stage: 'execution_v3', unit_kind: 'scenario', unit_id: entries[index].scenario.id,
+    generation: entries[index].generation, output_path: dispatchOf(request).args.output_file,
+    session: dispatchOf(request).env.QA_BROWSER_PW_SESSION,
+    account_username: accountForEntry(entries[index], lanePreparation), parallel,
+    session_owner_dir: entries[index].sessionOwnerDir, manifest_path: manifestPath,
+    request_index: index, ...dispatchLedgerEvidence(runDir, request),
+  })))
+}
 async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events) {
-  const requestedLanes = resolveLaneCount(process.env)
+  const requestedLanes = resolveV3LaneLimit(process.env)
+  const dispatches = await readStageDispatches(opts.runDir, 'execution_v3')
+  const pool = planV3PoolLaunches({
+    runDir: opts.runDir, selected, scenarios: task.scenarios, events, dispatches, laneLimit: requestedLanes,
+  })
+  if (pool.launches.length === 0) return { ...state, task, run }
   const lanePreparation = await prepareV3InventoryLaneDispatch({
     runDir: opts.runDir,
     envInfo,
     requestedLanes,
-    selectedUnits: selected,
+    selectedUnits: pool.inventoryUnits,
+    reservations: pool.reservations,
+    ...(pool.laneNumbers ? { onlyLanes: pool.laneNumbers } : {}),
+    sessionOwnerDir: opts.sessionOwnerDir ?? SESSION_OWNER_DIR,
   })
   const laneCount = lanePreparation.laneCount
-  const batch = selected.slice(0, laneCount)
-  const parallel = batch.length > 1
-  const laneSessions = parallel ? laneSessionNames(opts.runDir, batch.length) : null
+  const batch = pool.launches.slice(0, laneCount)
+  const parallel = pool.laneSessions !== null || batch.length > 1
+  const laneSessions = parallel
+    ? (pool.laneSessions ?? laneSessionNames(opts.runDir, batch.length)).slice(0, batch.length)
+    : null
+  const sessionOwnerDir = opts.sessionOwnerDir ?? SESSION_OWNER_DIR
   const entries = v3DispatchEntries(batch, lanePreparation.envInfo, run, opts, events, laneSessions)
   const manifest = parallel
     ? buildScenarioBatchManifest(opts.runDir, entries, { laneCount: entries.length, laneSessions })
-    : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, { generation: entries[0].generation })
+    : buildScenarioManifest(opts.runDir, entries[0].scenario, entries[0].prompt, {
+      generation: entries[0].generation,
+      attemptScoped: true,
+      sessionOwnerDir,
+    })
   const manifestPath = parallel
     ? join(opts.runDir, 'spawn_manifest_exec_batch.json')
     : join(opts.runDir, `spawn_manifest_exec_${entries[0].scenario.id}.json`)
   assertRequiredEnv(manifest, process.env)
+  await ensureScreenshotStages({ sessionOwnerDir, runDir: opts.runDir, kind: 'scenario',
+    unitIds: entries.map((entry) => entry.scenario.id) })
+  await recordV3Dispatches(opts.runDir, entries, manifest, manifestPath, parallel, lanePreparation)
   await writeJson(manifestPath, manifest)
   await saveState({ ...state, task, run })
   throw spawnSignal(manifestPath)
@@ -136,30 +140,39 @@ async function completeV3Execution({ state, opts, frozenManifest, runtime, stage
   return { ...state, task: completed.task, run: completed.run }
 }
 
-export async function runV3Execution(state, opts, frozenManifest) {
+async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   const { run } = state
+  const advance = opts.advanceDispatchFences ?? advanceAllDispatchLifecycles
+  const lifecycle = await dispatchAggregateForClaim(opts.runDir, opts.dispatchAdvanceClaim,
+    opts.aggregateDispatchOutcome, () => advance({ runDir: opts.runDir, sessionOwnerDir: opts.sessionOwnerDir }))
+  if ((lifecycle.termination_required ?? []).length > 0) return state
   let runtime = await loadV3Runtime(opts.runDir, frozenManifest)
   const prepared = await prepareScopedRuntime({ state, opts, frozenManifest, runtime })
   runtime = prepared.runtime
   const { scope, scenarios } = prepared
   const updatedTask = { ...state.task, scenarios }
   const scopedRun = { ...run, execution_scope: scope }
-  const { task: stagedTask, run: stagedRun } = await beginStageWithEvent(updatedTask, scopedRun, 'execution', { runDir: opts.runDir })
+  const started = await beginStageWithEvent(updatedTask, scopedRun, 'execution', { runDir: opts.runDir })
+  let { task: stagedTask, run: stagedRun } = started
   if (runtime.document.paused) throw new Error('coverage-contract v3 execution is paused by an auth/environment/build-health failure')
-
   const events = await readEvents(opts.runDir)
-  const { runnable, exhausted } = selectV3Runnable(scenarios, runtime, { ...opts, scenarioFilter: null }, events)
+  const selected = selectV3Runnable(scenarios, runtime, { ...opts, scenarioFilter: null }, events)
+  let { runnable } = selected
+  const { exhausted } = selected
+  if (runnable.length > 0) {
+    const disposition = await applyV3ProvenAbsences({
+      runDir: opts.runDir, task: stagedTask, runnable, runtime, events,
+    })
+    runtime = disposition.runtime
+    stagedTask = disposition.task
+    runnable = disposition.runnable
+  }
   if (runnable.length > 0) {
     await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'execution' })
     const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
     return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events)
   }
   if (exhausted.length > 0) throw new Error(exhaustedUnitMessage(exhausted))
-
-  // #472: nothing runnable is TWO different situations. Units still in flight in their
-  // subagents means "wait" — return with the stage left open so the orchestrator re-enters,
-  // exactly the recovery it already performed, minus the `lifecycle: "fail"` that made a
-  // normal poll tick indistinguishable from a stuck dependency graph in trace.jsonl.
   const idle = classifyIdleDispatch(
     runtime.view,
     deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events)),
@@ -169,6 +182,9 @@ export async function runV3Execution(state, opts, frozenManifest) {
     return { ...state, task: stagedTask, run: stagedRun }
   }
   if (idle.kind === 'deadlock') throw new Error(deadlockMessage(idle.units))
-
   return completeV3Execution({ state, opts, frozenManifest, runtime, stagedTask, stagedRun })
+}
+export function runV3Execution(state, opts, frozenManifest) {
+  return underDispatchAdvanceLock(opts.runDir, opts.dispatchAdvanceClaim, (claim) =>
+    runV3ExecutionClaimed(state, { ...opts, dispatchAdvanceClaim: claim }, frozenManifest))
 }

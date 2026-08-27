@@ -5,11 +5,12 @@
 // shared five mutable locals across sixty lines.
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeFileAtomic } from '../../../../../lib/json-io.mjs'
+import { writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { runFindingsSync } from './findingsSyncRunner.mjs'
 import { countFindings, readFindingsBeforeCache, readSharedFindingsForUnit } from './findingsTracker.mjs'
 import { parseFindingsLines, stampFindingIds, serializeFindingsLines } from './findingsRecords.mjs'
+import { collectCaptureFailure } from './captureFailureCommit.mjs'
 
 const NO_SYNC = { findingsBefore: 0, findingsAfter: 0, findingsSynced: [] }
 
@@ -61,17 +62,26 @@ async function syncSharedStore({ containerDir, stRunDir, unitId }) {
   }
 }
 
+async function persistCaptureFailure({ containerDir, generation, result }) {
+  if (result === undefined) return result
+  const scratchDir = join(containerDir, 'attempts', String(generation), 'scratch')
+  const collected = await collectCaptureFailure({ scratchDir, result })
+  if (collected !== result) await writeJsonAtomic(join(containerDir, 'result.json'), collected)
+  return collected
+}
+
 /**
  * Runs all three findings steps for one unit. `stRunDir` is the run's shared strategy-test
  * directory (`run.json`'s `strategy_test_run_dir`); when it is absent the run captured no
  * findings centrally, so hydration and sync are both skipped and only the per-unit file — if
  * some other writer left one — is stamped and counted.
  */
-export async function commitFindings({ containerDir, stRunDir, unitId, generation }) {
+export async function commitFindings({ containerDir, stRunDir, unitId, generation, result }) {
   const perUnitFindingsPath = join(containerDir, 'findings.jsonl')
   if (stRunDir) await hydrateFromSharedStore({ perUnitFindingsPath, stRunDir, unitId })
 
   const findingsCaptured = await stampAndCount({ perUnitFindingsPath, unitId, generation })
   const sync = stRunDir ? await syncSharedStore({ containerDir, stRunDir, unitId }) : NO_SYNC
-  return { ...sync, findingsCaptured }
+  const committedResult = await persistCaptureFailure({ containerDir, generation, result })
+  return { ...sync, findingsCaptured, result: committedResult }
 }

@@ -39,11 +39,11 @@
 export const CAPTURE_FAILURE_MARKER = 'FINDING NOT STORED'
 
 /**
- * Pure: the two bash lines that capture a finding and prove it landed.
+ * Pure: the bash recipe that captures a finding and proves it landed.
  *
- * `<findingPath>.out` rather than a fixed name: `findingPath` is already the unit's private
- * attempt scratch dir under parallel lanes (unitPromptBlocks.findingFilePath), so deriving
- * the transcript from it keeps concurrent units off each other's files for free.
+ * A per-scratch monotonic sequence gives every call an append-only artifact pair. The
+ * finding path is already private to one unit attempt, so the small counter has one writer
+ * while repeated discoveries cannot overwrite an earlier rejected payload or transcript.
  */
 export function captureFindingCommand({ runDir, findingPath } = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
@@ -52,8 +52,13 @@ export function captureFindingCommand({ runDir, findingPath } = {}) {
   if (typeof findingPath !== 'string' || findingPath.length === 0) {
     throw new Error('captureFindingCommand: findingPath must be a non-empty string')
   }
-  return `bin/strategy-test-run capture-finding "${runDir}" --from-file ${findingPath} --json > ${findingPath}.out 2>&1
-grep -q '"stored":true' ${findingPath}.out || { echo "${CAPTURE_FAILURE_MARKER}"; cat ${findingPath}.out; }`
+  return `capture_sequence_file=${findingPath}.capture-sequence
+capture_sequence=$(( $(cat "$capture_sequence_file" 2>/dev/null || echo 0) + 1 ))
+printf '%s\\n' "$capture_sequence" > "$capture_sequence_file"
+capture_output=${findingPath}.capture-\${capture_sequence}.out
+capture_rejected=${findingPath}.capture-\${capture_sequence}.rejected
+bin/strategy-test-run capture-finding "${runDir}" --from-file ${findingPath} --json > "$capture_output" 2>&1
+grep -q '"stored":true' "$capture_output" || { cp ${findingPath} "$capture_rejected"; echo "${CAPTURE_FAILURE_MARKER}"; cat "$capture_output"; }`
 }
 
 /**
@@ -64,8 +69,11 @@ grep -q '"stored":true' ${findingPath}.out || { echo "${CAPTURE_FAILURE_MARKER}"
  * bulk that teaches nothing new.
  */
 export function captureFindingContract() {
-  return `\`${CAPTURE_FAILURE_MARKER}\` means the finding was DROPPED — it is nowhere on disk, and
-your scenario status says nothing about it. When it fires:
+  return `\`${CAPTURE_FAILURE_MARKER}\` means the finding was REJECTED — it did not enter the durable findings store,
+and your scenario status says nothing about it. The command preserves the rejected payload and
+CLI transcript for commit-time capture evidence as an append-only
+\`finding.json.capture-<sequence>.rejected/.out\` pair. Those files
+do not replace the unit result. When the marker fires:
 
 - **Do not retry the capture**, and **do NOT run \`strategy-test-run begin\`.** The run you
   capture into is opened once by Stage 1 before any unit is dispatched. Beginning one here
@@ -73,8 +81,8 @@ your scenario status says nothing about it. When it fires:
   broken cannot heal it — the repair is the orchestrator's \`strategy-test-run rebind\`.
 - **Say so in your result.** Add the finding's own \`finding\` and \`why\` text to
   \`observations[]\`, plus one entry reading \`${CAPTURE_FAILURE_MARKER}: <the error_code you saw>\`.
-  \`observations[]\` is committed with your result, so that is the only place the observation
-  survives at all — a unit that stays quiet reports success having recorded nothing.
+  \`observations[]\` is committed with your result and remains the required user-facing account
+  of the rejected observation — a unit that stays quiet reports success having recorded nothing.
 - **Keep testing.** A capture failure is an instrumentation problem, not a test result: it
   never changes a step's PASS/FAIL and never blocks the scenario.`
 }

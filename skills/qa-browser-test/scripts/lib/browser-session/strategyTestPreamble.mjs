@@ -36,11 +36,8 @@ export function buildPreamble({ runDir } = {}) {
 ${captureFindingCommand({ runDir, findingPath: '<finding.json>' })}
 \`\`\`
 
-   The finding JSON must satisfy \`lib/strategy-test/findingSchema.mjs\` (required keys:
-   captured_at, type, surface, proposed_destination, evidence, finding, snippet, why).
-   Stage 6 is the primary capture point for test findings. Stage 5 (object creation)
-   should still capture operational findings — new form selectors, iframe quirks, React
-   input patterns — that improve the strategy-test skill for future runs.
+Stage 5 must capture operational findings (new selectors, iframe quirks, input patterns)
+that improve future runs; Stage 6 is the primary capture point for test findings.
 
 ${captureFindingContract()}
 `

@@ -99,6 +99,18 @@ Alternative to the per-unit `mark-scenario-dispatched` → spawn → `write-meta
 | `dispatch-batch <runDir>` | Revalidate the prepared batch (manifest hash, prompt hashes, paths, eligibility, lane auth via `ensure-lanes-authed` above) and, only if every request passes, book `scenario_start`/`spawn` events and write the launch manifest. Idempotent — a repeated call on an already-dispatched batch books zero new events. One failing request aborts the whole round (validate-all-then-book). |
 | `commit-batch <runDir>` | Fold every DISPATCHED request's result back into canonical state, best-effort and independently — one unit's bad/missing result never blocks or rolls back another. Prints `{ batch_hash, outcomes: [{ unit_id, outcome, detail? }] }` where `outcome` is one of `committed`, `already_committed`, `missing_result`, `invalid_result`, `stale_generation`. Requires the batch to have been dispatched at least once (a prepared-but-never-dispatched batch is a typed error). Exit `0` iff every outcome is `committed`/`already_committed`; `1` if some unit is still unresolved (retry-safe — re-run once fixed); `2` on a batch-level failure. |
 
+## Parent Runtime Termination Adapter
+
+Use this parent-only procedure for every Stage 5/6 child attempt:
+
+1. Capture the request's pre-spawn dispatch identity, spawn that exact manifest request, then immediately call `record-runtime-binding` with the manifest path/index, captured identity, runtime, cancellable task handle, and spawn/bind timestamps. A runtime that returns no cancellable handle must fail closed; the attempt stays active and no cleanup, retry, exhaustion, or replacement launch is allowed.
+2. Run `advance-dispatch-pool <runDir>`. When it returns `termination_required`, terminate the exact native task named by its durable binding. Publish the canonical request and receipt only through the parent verbs: `request-runtime-termination`, then `record-runtime-termination` after the runtime confirms that exact handle terminated.
+3. Re-run `advance-dispatch-pool`. Only after the exact receipt validates may the lifecycle close the browser session, append the stall event, clear the unit's screenshot staging directory, and return a retry/exhaustion or replacement manifest. Apply the existing mark-before-spawn contract, then launch each returned replacement under the global launch fence. An outstanding `termination_required` may coexist with sibling commits, but suppresses every new Stage 5/6 launch.
+
+The complete flag spellings are emitted by `bash skills/qa-browser-test/scripts/run.sh --help` under **Batch orchestration**. Children are response-only for runtime control: they write their declared result, never call these parent verbs, and never author a receipt or manual JSON in `dispatch/`.
+
+`authored_by: parent` is a behavioral parent-orchestrator contract. Canonical records validate exact identity, binding, handle, digest, and timestamp coordinates; they are not same-authority cryptographic proof. Cryptographic proof against a child with the same filesystem/runtime authority is out of scope until the runtime supplies signed attestations or parent-only storage.
+
 ## Operator Recovery Verbs
 
 Explicit, attributed repairs for a run that would otherwise be stuck or silently wrong. Each replaces a hand-edit of a run artifact. All take a literal run-dir path.

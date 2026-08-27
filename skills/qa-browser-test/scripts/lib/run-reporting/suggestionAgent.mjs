@@ -16,9 +16,7 @@ export function buildSuggestionPrompt({ runDir, costReportPath }) {
 ## Inputs (read before writing suggestions)
 
 - \`${costReportPath}\` — per-stage durations + token counts (JSON)
-- \`${runDir}/final_report.md\` — human-readable run report
-- \`${runDir}/objects/<name>/result.json\` — Stage 5 per-object outcome files (status + errors[] per entry)
-- \`${runDir}/scenarios/<id>/result.json\` — per-scenario result files
+- \`${runDir}/final_report.md\` — admission-filtered human-readable run report; do not re-read mutable per-unit result files
 
 ## Required output
 

@@ -116,14 +116,17 @@ describe('runExecution — parallel lane batching (default 5)', () => {
     expect(manifest.requests[0].dispatch.args.output_file).toMatch(/scenarios\/scenario-01\/attempts\/1\/result\.json$/)
   })
 
-  it('QA_BROWSER_LANES=1: byte-identical serial path — one request, canonical session + container', () => {
+  it('QA_BROWSER_LANES=1: one base session with generation-scoped output', () => {
     setup(runDir)
     const { manifestPath, manifest } = runExec(runDir, { QA_BROWSER_LANES: '1' })
     expect(basename(manifestPath)).toBe('spawn_manifest_exec_scenario-01.json')
     expect(manifest.parallel).toBeUndefined()
     expect(manifest.requests).toHaveLength(1)
     expect(manifest.requests[0].dispatch.env.QA_BROWSER_PW_SESSION).toBe(deriveSessionName(runDir))
-    expect(manifest.requests[0].dispatch.args.output_file).toBe(join(runDir, 'scenarios', 'scenario-01', 'result.json'))
+    expect(manifest.requests[0].parallel).toBe(false)
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(
+      join(runDir, 'scenarios', 'scenario-01', 'attempts', '1', 'result.json'),
+    )
   })
 
   it('QA_BROWSER_PARALLEL=false overrides lanes → serial single dispatch', () => {

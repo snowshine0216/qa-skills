@@ -115,6 +115,14 @@ describe('buildStandaloneFileCreatorPrompt', () => {
 })
 
 describe('buildStandaloneFileCreatorRequest', () => {
+  it('normalizes and stamps the standalone-file attempt identity before spawn', () => {
+    const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
+      strategyTestRunDir: '/runs/strategy/abc', generation: 2,
+    })
+    expect(req.dispatch_identity).toMatchObject({
+      kind: 'standalone_file', unit_id: CSV_FILE_ENTRY.name, generation: 2,
+    })
+  })
   it('returns a dispatch request object', () => {
     const req = buildStandaloneFileCreatorRequest(CSV_FILE_ENTRY, '/run/dir', 0, {
       strategyTestRunDir: '/runs/strategy/abc',

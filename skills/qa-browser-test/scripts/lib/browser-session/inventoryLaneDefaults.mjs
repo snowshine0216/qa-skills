@@ -7,6 +7,7 @@ import { emptyInventory } from '../../../../strategy-object-inventory/scripts/li
 import { readInventory } from '../../../../strategy-object-inventory/scripts/lib/inventoryRepository.mjs'
 import { pickEnvUrl } from '../object-provisioning/inventoryQuery.mjs'
 import { selectInventoryLaneAccounts } from './inventoryLaneSelection.mjs'
+import { assertValidLaneReservations } from './laneReservationValidation.mjs'
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const blank = (value) => value === undefined || value === null || String(value).trim() === ''
@@ -38,14 +39,17 @@ async function manifestRunnableUnits(runDir) {
   }
 }
 
-const selectedRunnableUnits = (units) => values(units).map((unit) => ({
+const selectedRunnableUnits = (units) => values(units).map((unit) => unit && ({
   id: unit.id ?? unit.unit_id,
   requiredCapabilities: requiredUserCapabilities(unit),
 }))
 
 const runtimeCredential = (envInfo, inventoryUser, username, lane) => {
+  const laneUsername = envInfo[`QA_LANE_${lane}_USER`]
   const laneValue = envInfo[`QA_LANE_${lane}_PASS`]
-  if (!blank(laneValue)) return { password: laneValue, source: 'runtime-env' }
+  if (normalized(laneUsername) === normalized(username) && !blank(laneValue)) {
+    return { password: laneValue, source: 'runtime-env' }
+  }
   const userSlots = Object.values(envInfo?.envs?.library?.users ?? {})
   const match = userSlots.find((slot) => String(slot?.user).trim().toLowerCase() === String(username).trim().toLowerCase())
   if (match && !blank(envInfo[match.pass_env])) {
@@ -59,6 +63,23 @@ const runtimeCredential = (envInfo, inventoryUser, username, lane) => {
 
 const normalized = (value) => String(value).trim().toLowerCase()
 
+function assertReservedAccountsNotReused(envInfo, reservations = [], lanes) {
+  const reservedLanes = new Set(reservations.map((row) => row.lane))
+  const reservedUsers = new Set(reservations.map((row) => normalized(row.username)))
+  for (let lane = 1; lane <= lanes; lane += 1) {
+    if (reservedLanes.has(lane)) continue
+    const username = envInfo[`QA_LANE_${lane}_USER`]
+    if (!blank(username) && reservedUsers.has(normalized(username))) {
+      throw new Error(`inventory lane ${lane} reuses a reserved active account`)
+    }
+  }
+}
+
+const withoutInventory = (envInfo, reservations, lanes) => {
+  assertReservedAccountsNotReused(envInfo, reservations, lanes)
+  return { envInfo, selection: null }
+}
+
 const selectionCredentials = (envInfo, inventoryUsers, assignments) => assignments.map((row) => ({
   ...row,
   ...runtimeCredential(
@@ -69,11 +90,20 @@ const selectionCredentials = (envInfo, inventoryUsers, assignments) => assignmen
   ),
 }))
 
-const withLaneCredentials = (envInfo, credentials) => credentials.reduce((current, row) => ({
-  ...current,
-  [`QA_LANE_${row.lane}_USER`]: row.username,
-  ...(blank(row.password) ? {} : { [`QA_LANE_${row.lane}_PASS`]: row.password }),
-}), { ...envInfo })
+const withLaneCredential = (envInfo, row) => {
+  const passVar = `QA_LANE_${row.lane}_PASS`
+  const { [passVar]: _stalePassword, ...withoutStalePassword } = envInfo
+  return {
+    ...withoutStalePassword,
+    [`QA_LANE_${row.lane}_USER`]: row.username,
+    ...(blank(row.password) ? {} : { [passVar]: row.password }),
+  }
+}
+
+const withLaneCredentials = (envInfo, credentials) => credentials.reduce(
+  (current, row) => withLaneCredential(current, row),
+  { ...envInfo },
+)
 
 const persistedSelection = ({ envId, storePath, metadataPath, metadataBytes, lanes, selection, credentials }) => {
   const missing = credentials.filter((row) => blank(row.password)).map((row) => row.lane)
@@ -93,20 +123,25 @@ const persistedSelection = ({ envId, storePath, metadataPath, metadataBytes, lan
   }
 }
 
-export async function applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoRoot, runnableUnits }) {
+export async function applyInventoryLaneDefaults({
+  runDir, envInfo, lanes, repoRoot, runnableUnits, reservations,
+}) {
   const envUrl = pickEnvUrl(envInfo)
   const envId = envUrl ? envIdFromUrl(envUrl) : null
   const storePath = envId ? join(repoRoot, 'environments', envId, 'inventory') : null
   const units = runnableUnits === undefined
     ? await manifestRunnableUnits(runDir)
     : selectedRunnableUnits(runnableUnits)
-  if (!envId || units.length === 0) return { envInfo, selection: null }
+  assertValidLaneReservations({ reservations, runnableUnits: units, maxLanes: lanes })
+  if (!envId || units.length === 0) return withoutInventory(envInfo, reservations, lanes)
   const metadataPath = join(storePath, 'metadata.json')
   let metadataBytes
   try {
     metadataBytes = await readFile(metadataPath)
   } catch (error) {
-    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return { envInfo, selection: null }
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') {
+      return withoutInventory(envInfo, reservations, lanes)
+    }
     throw error
   }
   const inventory = await readInventory(repoRoot, envId, emptyInventory({ id: envId }))
@@ -114,6 +149,7 @@ export async function applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoR
   const selection = selectInventoryLaneAccounts({
     users: inventoryUsers,
     runnableUnits: units,
+    reservations,
     maxLanes: lanes,
   })
   const credentials = selectionCredentials(envInfo, inventoryUsers, selection.assignments)

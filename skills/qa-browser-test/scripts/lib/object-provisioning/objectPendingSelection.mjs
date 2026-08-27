@@ -11,7 +11,7 @@ import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 // Per-unit rework: status enum is the source of truth. Treat the legacy
 // boolean `created: true` as equivalent to status='created' for backward compat
 // with fixtures and runs that pre-date the manifest status migration.
-export const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed', 'out_of_scope'])
+export const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed', 'blocked', 'out_of_scope'])
 
 /**
  * Pure: per-object attempt count and next generation, from events.jsonl
@@ -30,8 +30,11 @@ export const TERMINAL_STATUSES = new Set(['created', 'partial', 'failed', 'out_o
  */
 export function buildAttemptCounter(events) {
   const dispatches = events.filter((e) => e.kind === 'object_start' && e.stage === 'object_creation')
-  const attemptCount = (name) => dispatches.filter((e) => e.object_name === name).length
-  return { attemptCount, generationFor: (name) => attemptCount(name) + 1 }
+  const eventKind = (event) => event.unit_kind === 'standalone_file'
+    ? 'standalone_file' : 'strategy_object'
+  const attemptCount = (name, kind = 'strategy_object') => dispatches
+    .filter((event) => event.object_name === name && eventKind(event) === kind).length
+  return { attemptCount, generationFor: (name, kind) => attemptCount(name, kind) + 1 }
 }
 
 /**
@@ -85,9 +88,13 @@ export function anyItemTerminal(items) {
 
 /** Pure: the pending standalone files and strategy objects, each in manifest order. */
 export function splitPendingItems(objectsToCreate, attemptCount) {
-  const isPending = (entry) => isPendingObject(entry, attemptCount)
+  const pendingFor = (entry, kind) => isPendingObject(
+    entry, (name) => attemptCount(name, kind),
+  )
   return {
-    standaloneFiles: (objectsToCreate.standalone_files || []).filter(isPending),
-    strategyObjects: (objectsToCreate.strategy_objects || []).filter(isPending),
+    standaloneFiles: (objectsToCreate.standalone_files || [])
+      .filter((entry) => pendingFor(entry, 'standalone_file')),
+    strategyObjects: (objectsToCreate.strategy_objects || [])
+      .filter((entry) => pendingFor(entry, 'strategy_object')),
   }
 }

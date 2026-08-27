@@ -16,18 +16,21 @@ import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
-import { scenarioContainerDir, unitResultPath, unitUsagePath, unitScreenshotsDir, attemptResultPath, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
-import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock } from './unitPromptBlocks.mjs'
+import { scenarioContainerDir, unitResultPath, unitUsagePath, attemptResultPath, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
+import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock, provenAbsenceCitationBlock } from './unitPromptBlocks.mjs'
 import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderInvariantAssertionsBlock } from './executorProbes.mjs'
 import { deriveSessionName, unitSessionName, assertPromptSessionMatches } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
+import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
+import { screenshotHopPaths } from '../unit-commit/screenshotHop.mjs'
 import { isScenarioUnblocked, scenariosFromMatrix } from '../test-plan/subObjectV1.mjs'
 import { canCarryForwardCheck } from '../coverage-contract/checkResult.mjs'
 import { buildPlaywrightSkillRef, renderEnvBlock } from './browserEnvBlocks.mjs'
 import { resolveCredentialsEnvFile } from '../browser-session/credentialsSource.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
+import { stampDispatchAttempt } from '../dispatch-control/dispatchRequestIdentity.mjs'
 import { librarySubscriptionNavigationBlock } from './librarySubscriptionNavigation.mjs'
 
 // Pure: topological sort of scenarios by depends_on, throws on circular deps
@@ -265,8 +268,8 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
     throw new Error('buildScenarioPrompt: opts.strategyTestRunDir is required')
   }
   const sessionName = opts.sessionName ?? (outputDir ? deriveSessionName(outputDir) : undefined)
+  const sessionOwnerDir = opts.sessionOwnerDir ?? SESSION_OWNER_DIR
   const credentials = opts.credentials ?? resolveCredentialsEnvFile({ names: BROWSER_UNIT_REQUIRED_ENV })
-  const lessonsSection = lessonsText ? `\n## Lessons from Prior Scenarios\n\n${lessonsText}\n` : ''
   const findingsArgs = { scenarioId: scenario.id, generation, strategyTestRunDir, scratchDir }
 
   // Task 2 (checklist 3, A8): only splice the briefing when the caller supplies BOTH the
@@ -284,14 +287,13 @@ export function buildScenarioPrompt(scenario, envInfo, lessonsText, headless, ou
 
 ${buildPreamble({ runDir: strategyTestRunDir })}
 
-${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless, sessionName, configPath: join(outputDir, 'context', 'playwright.config.json') })}
+${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless, sessionName, sessionOwnerDir, configPath: join(outputDir, 'context', 'playwright.config.json') })}
 ## Browser environment
 
 ${buildPlaywrightSkillRef(envInfo, headless, credentials)}
 ${execBriefingSection}
-${appendScenarioSpecificBlocks(renderScenarioSection(scenario, envInfo, outputDir, generation), scenario)}
-${lessonsSection}
-${renderKnownGapsBlock()}
+${appendScenarioSpecificBlocks(renderScenarioSection(scenario, envInfo, outputDir, generation), scenario)}${provenAbsenceCitationBlock(opts.provenAbsenceProjection)}
+${renderKnownGapsBlock(scenario)}
 ${renderProbeSections({ c3Enabled, c2Probes, boundInvariants })}${transientErrorsBlock()}
 
 ${executionInstructionsBlock()}
@@ -300,13 +302,13 @@ ${findingsCaptureBlock(findingsArgs)}
 
 ${staleCorrectionBlock(findingsArgs)}
 
-${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir, c3Enabled })}`
+${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir, sessionOwnerDir, c3Enabled })}`
 }
 
 // Pure: build spawn manifest for one scenario.
-// Plan C: when opts.laneSession is set, route this (re)dispatch to a per-lane session and
-// write only to scenarios/<id>/attempts/<gen>/ (Plan-B fenced container). Default (no opts)
-// keeps the canonical container + shared session — byte-identical to the serial path.
+// A lane session controls browser concurrency; `attemptScoped` controls output ownership.
+// Either option fences result/usage under attempts/<gen>, while only laneSession changes the
+// base playwright session. Callers with neither option retain the legacy canonical layout.
 //
 // SCREENSHOTS ARE NOT FENCED, and that is the fix rather than an oversight. The parallel
 // branch used to pin QA_BROWSER_SCREENSHOT_DIR to attempts/<gen>/screenshots while the
@@ -325,15 +327,15 @@ ${outputAndScreenshotBlocks({ scenarioId: scenario.id, outputDir, c3Enabled })}`
 // and scratch; a screenshot is evidence, and redispatch runs closeAndVerifyGone first, so
 // the zombie has no browser left to capture with.
 export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
-  const { laneSession, generation } = opts
+  const { laneSession, generation, attemptScoped = false } = opts
   const parallel = typeof laneSession === 'string' && laneSession.length > 0
+  const fenced = parallel || attemptScoped === true
   const containerDir = scenarioContainerDir(runDir, scenario.id)
   const gen = generation ?? 1
-  const outputFile = parallel
+  const outputFile = fenced
     ? attemptResultPath(runDir, 'scenario', scenario.id, gen)
     : unitResultPath(containerDir)
-  const screenshotDir = unitScreenshotsDir(containerDir)
-  const usagePath = parallel
+  const usagePath = fenced
     ? join(attemptDir(runDir, 'scenario', scenario.id, gen), 'usage.json')
     : unitUsagePath(containerDir)
   // Task 3 (checklist 3, A8): the attempt scratch dir is unit-generic (attemptScratchDir
@@ -345,9 +347,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
   // run-scoped scratch path against the 104-byte `sun_path` cap — so every unit's session
   // open failed silently, whatever the session name. See scenarioRunnerTmpdirSocketCap.test.mjs.
   const scratchDir = attemptScratchDir(runDir, 'scenario', scenario.id, gen)
-  return {
-    requests: [
-      {
+  const request = {
         ...buildDispatchRequest({
           agentName: 'qa-scenario-executor',
           args: {
@@ -357,7 +357,7 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
             output_format: 'json',
           },
           env: {
-            QA_BROWSER_SCREENSHOT_DIR: screenshotDir,
+            QA_BROWSER_SCREENSHOT_DIR: screenshotHopPaths({ sessionOwnerDir: opts.sessionOwnerDir ?? SESSION_OWNER_DIR, runDir, kind: 'scenario', unitId: scenario.id }).writeDir,
             QA_BROWSER_USAGE_PATH: usagePath,
             QA_BROWSER_UNIT_ID: scenario.id,
             QA_BROWSER_PW_SESSION: unitSessionName(runDir, laneSession),
@@ -377,9 +377,11 @@ export function buildScenarioManifest(runDir, scenario, prompt, opts = {}) {
         // destructuring default in the prompt fired only on `undefined`, so at `null` the
         // prompt taught `<id>:local:null:1` while this said 1.
         generation: gen,
-      },
-    ],
+        ...(attemptScoped ? { parallel: false } : {}),
   }
+  return { requests: [stampDispatchAttempt(request, {
+    kind: 'scenario', unitId: scenario.id, generation: gen, runDir,
+  })] }
 }
 
 // Pure: which lane session should this entry dispatch on? Task 7 (coverage-contract v2,
@@ -420,7 +422,9 @@ export function buildScenarioBatchManifest(runDir, entries, opts = {}) {
     assertPromptSessionMatches(e.scenario.id, e.promptSession, laneSession)
     // Pass the caller's generation straight through — buildScenarioManifest is the single
     // defaulting site (#374), so this builder must not recompute or re-default it.
-    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, { laneSession, generation: e.generation })
+    const single = buildScenarioManifest(runDir, e.scenario, e.prompt, {
+      laneSession, generation: e.generation, sessionOwnerDir: e.sessionOwnerDir ?? opts.sessionOwnerDir,
+    })
     return {
       ...single.requests[0],
       scenario_id: e.scenario.id,

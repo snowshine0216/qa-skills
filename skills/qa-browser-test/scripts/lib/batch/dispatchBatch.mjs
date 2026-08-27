@@ -25,8 +25,6 @@
 // staleness, it is simply already-done work) — and never re-booked (eventsLogger's own
 // `kind::stage::attempt::id` dedupe is the second line of defense, this is the first).
 //
-// CRITICAL fix (post-928312ce review): two invariants that used to be violated here.
-//
 //   Lane is FROZEN at prep, dispatch consumes it verbatim. Every pending request's lane
 //   session was already decided by prep-batch (buildExecutionRequests's round-robin over
 //   the lanes selected AT THAT TIME) and stored as `r.lane`. dispatch must never recompute
@@ -48,32 +46,10 @@
 //   lockout budget. Reversible-first means a crash in the gap between the two leaves, at
 //   worst, a manifest with nothing booked yet — trivially safe to re-derive on retry —
 //   never a booked attempt with no manifest on disk to actually launch it.
-//
 // Lane auth (assertLanesAuthedIfParallel) is scoped to the DISTINCT lanes `pending` is
 // actually about to dispatch on this round, never the full configured laneCount — a partial
 // replay must not re-spend a real login attempt against every lane's account when only a
 // subset is still pending.
-//
-// POST-REVIEW FIXES (three more invariants that were violated here).
-//
-//   CRITICAL 1 — a non-parallel batch may hold at most ONE request. `serial` and
-//   `serial-fallback` both dispatch on the single shared QA_LIBRARY_DEFAULT_USER account, so
-//   a wider record would run N concurrent logins against one account. prep-batch narrows the
-//   selection; assertNoNonParallelFanout below refuses anything wider that still reaches
-//   here, and warnOnLaneFallback makes the fallback audible from this verb (it never was —
-//   formatLaneFallbackWarning's only caller lived inside the function this verb skips for a
-//   non-parallel batch).
-//
-//   IMPORTANT 3 — a crash BETWEEN bookings. Manifest-first only protects a crash before the
-//   FIRST booking; a crash between bookings leaves a unit booked, and the retry rewrites the
-//   manifest with the narrower still-pending set, erasing that unit's only launch request.
-//   Each booking is therefore recorded in the sibling ledger (bookingLedger.mjs) BEFORE it is
-//   booked, and `booked_not_launched` reports any booked attempt the current manifest no
-//   longer carries — the distinction `already_dispatched` alone cannot make.
-//
-//   IMPORTANT 4 — one merged env. The lane COUNT is read from mergeConfig(process.env,
-//   loadDotenv()), the same source the lane credentials come from; it used to read
-//   process.env, which run.sh's batch verbs never populate from `.env`.
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
@@ -93,7 +69,7 @@ import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { markUnitDispatched } from '../unit-commit/runStageMarkDispatched.mjs'
 import {
-  attemptResultPath, attemptScratchDir, unitResultPath, scenarioContainerDir,
+  attemptResultPath, attemptScratchDir,
 } from '../unit-commit/unitContainer.mjs'
 import { hasV2Signal, assertV2ManifestPresence } from '../coverage-contract/v2ManifestGuard.mjs'
 import { buildEligibilityInputs } from '../coverage-contract/eligibilityInputs.mjs'
@@ -103,7 +79,11 @@ import { validatePreparedBatch } from './preparedBatch.mjs'
 import {
   recordBooking, readBookingLedger, bookedNotLaunched, manifestUnitIds, manifestRequestFor,
 } from './bookingLedger.mjs'
-
+import { prepareScreenshotStages } from '../unit-commit/screenshotDispatchPrep.mjs'
+import { resolvePinnedSessionOwnerDir } from '../browser-session/sessionOwnerDir.mjs'
+import { dispatchLedgerEvidence } from '../dispatch-control/dispatchRequestIdentity.mjs'
+import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
+import { dispatchAggregateForClaim, underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
 // Duplicated from prepBatch.mjs's identical private helpers — Task 7's file list does not
 // include modifying prepBatch.mjs (staging discipline), so these small pure functions are
 // kept in lockstep by hand rather than exported across an otherwise-untouched module.
@@ -115,19 +95,14 @@ function deriveScenarios({ task, testProgressText }) {
   const { executable } = partitionExecutableScenarios(parsed.scenarios)
   return executable.map((s) => ({ ...s, testable: true }))
 }
-
-function requestOutputPath(runDir, unitId, generation, parallel) {
-  return parallel
-    ? attemptResultPath(runDir, 'scenario', unitId, generation)
-    : unitResultPath(scenarioContainerDir(runDir, unitId))
+function requestOutputPath(runDir, unitId, generation) {
+  return attemptResultPath(runDir, 'scenario', unitId, generation)
 }
-
 function staleError(reason) {
   const err = new Error(`PREPARED_BATCH_STALE: ${reason}`)
   err.code = 'PREPARED_BATCH_STALE'
   return err
 }
-
 function isAlreadyDispatched(events, request) {
   return events.some((e) => e.kind === 'scenario_start' && e.stage === 'execution' &&
     e.attempt === request.generation && e.scenario_id === request.unit_id)
@@ -136,7 +111,6 @@ function isAlreadyDispatched(events, request) {
 function isCommitted(events, unitId) {
   return events.some((e) => e.kind === 'scenario_end' && e.stage === 'execution' && e.scenario_id === unitId)
 }
-
 /**
  * Pure: CRITICAL 1 — a non-parallel batch may hold AT MOST ONE request.
  *
@@ -201,9 +175,9 @@ async function loadPreparedBatchOrThrow(runDir) {
 // dir as part of its normal contract, so checking existence AFTER that call would always
 // vacuously pass — this would silently paper over a scratch dir a GC (or an operator)
 // removed between prep and dispatch instead of treating it as staleness.
-function assertPathsAttemptCorrect(runDir, pending, parallel) {
+function assertPathsAttemptCorrect(runDir, pending) {
   for (const r of pending) {
-    if (requestOutputPath(runDir, r.unit_id, r.generation, parallel) !== r.output_path) {
+    if (requestOutputPath(runDir, r.unit_id, r.generation) !== r.output_path) {
       throw staleError(`output_path is not attempt-correct for ${r.unit_id} at generation ${r.generation}`)
     }
     if (attemptScratchDir(runDir, 'scenario', r.unit_id, r.generation) !== r.scratch_dir) {
@@ -226,7 +200,7 @@ function assertPathsAttemptCorrect(runDir, pending, parallel) {
 // partial replay. Supplying it BEFORE the rebuild is load-bearing now that the lane is named
 // inside the prompt TEXT: the wrong one hash-mismatches prep's frozen prompt_sha256.
 async function revalidatePrompts({
-  runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, coverageManifest,
+  runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, coverageManifest, sessionOwnerDir,
 }) {
   const selected = pending.map((r) => {
     const scenario = scenarios.find((s) => s.id === r.unit_id)
@@ -236,7 +210,7 @@ async function revalidatePrompts({
   const briefingText = loadExecBriefing()
   const { entries } = await buildExecutionRequests({ run }, {
     runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
-    laneSessionFor: (_unitId, i) => pending[i].lane ?? undefined, coverageManifest,
+    laneSessionFor: (_unitId, i) => pending[i].lane ?? undefined, coverageManifest, sessionOwnerDir,
   })
   pending.forEach((r, i) => {
     const entry = entries[i]
@@ -353,15 +327,12 @@ function assertPendingLanesConsistent(runDir, laneCount, pending, parallel) {
 // warnOnLaneFallback has already announced the fallback), so there is no per-lane credential
 // set to check here.
 //
-// Lane-auth scope fix: only the lanes THIS ROUND is actually about to dispatch on
-// (`pendingLaneSessions`) are authenticated — never the full configured laneCount. A
-// partial replay (most units already booked in an earlier round) must not burn a fresh
-// real login attempt against every configured lane's account when only a subset is still
-// pending; each login attempt spends against the ~5-failed-login MSTR lockout budget.
-async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions, envConfig }) {
+// Only lanes pending this round are authenticated; partial replay must not spend a login
+// attempt against idle lanes because each attempt spends the shared lockout budget.
+async function assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions, envConfig, sessionOwnerDir }) {
   if (record.lane_mode !== 'parallel') return
   const onlyLanes = laneNumbersForSessions(runDir, laneCount, pendingLaneSessions)
-  const result = await ensureAuth({ runDir, envInfo: envConfig, lanes: laneCount, onlyLanes })
+  const result = await ensureAuth({ runDir, envInfo: envConfig, lanes: laneCount, onlyLanes, sessionOwnerDir })
   const failed = (result.lanes || []).filter((l) => l.status !== 'authed')
   if (failed.length === 0) return
   const detail = failed.map((l) => `lane ${l.lane}${l.session ? ` (${l.session})` : ''}: ${l.error ?? l.status}`).join('; ')
@@ -383,7 +354,7 @@ function buildLaunchManifest(runDir, entries, { parallel, laneSessions }) {
     return { manifest, manifestPath: join(runDir, 'spawn_manifest_exec_batch.json') }
   }
   const { scenario, prompt, generation } = entries[0]
-  const manifest = buildScenarioManifest(runDir, scenario, prompt, { generation })
+  const manifest = buildScenarioManifest(runDir, scenario, prompt, { generation, attemptScoped: true, sessionOwnerDir: entries[0].sessionOwnerDir })
   return { manifest, manifestPath: join(runDir, `spawn_manifest_exec_${scenario.id}.json`) }
 }
 
@@ -407,23 +378,26 @@ async function readLaunchedUnitIds(runDir, requests, parallel) {
  * FIRST so a crash inside markUnitDispatched can never leave a spent attempt with no
  * launchable artifact on disk (see bookingLedger.mjs for why the order is not reversed).
  */
-async function bookPendingRequests({ runDir, pending, manifest, manifestPath, batchHash, markDispatched }) {
+async function bookPendingRequests({
+  runDir, pending, manifest, manifestPath, batchHash, markDispatched,
+  dispatchAdvanceClaim, aggregateDispatchOutcome,
+}) {
   for (const r of pending) {
     await recordBooking(runDir, {
-      unit_id: r.unit_id,
-      generation: r.generation,
-      lane: r.lane ?? null,
+      unit_id: r.unit_id, generation: r.generation, lane: r.lane ?? null,
       batch_hash: batchHash,
       manifest_path: manifestPath,
       launch_request: manifestRequestFor(manifest, r.unit_id),
+      request_index: manifest.requests.indexOf(manifestRequestFor(manifest, r.unit_id)),
+      ...dispatchLedgerEvidence(runDir, manifestRequestFor(manifest, r.unit_id)),
     })
     await markDispatched({
       runDir, kind: 'scenario', unitId: r.unit_id,
       subagent: 'qa-scenario-executor', manifestPath, attempt: r.generation,
+      outputPath: r.output_path, dispatchAdvanceClaim, aggregateDispatchOutcome,
     })
   }
 }
-
 /**
  * I/O: booked attempts with no launch request in the manifest currently on disk and no
  * commit — "booked, never launched", which `already_dispatched` alone cannot distinguish
@@ -435,7 +409,28 @@ async function resolveBookedNotLaunched({ runDir, events, launchedUnitIds }) {
   const committedUnitIds = new Set(entries.map((e) => e.unit_id).filter((id) => isCommitted(events, id)))
   return bookedNotLaunched(entries, { launchedUnitIds, committedUnitIds })
 }
-
+async function enterDispatchBoundary(input) {
+  const { runDir } = input
+  if (typeof runDir !== 'string' || runDir.length === 0) {
+    throw new Error('dispatchBatch: runDir must be a non-empty string')
+  }
+  let lockHeld = false
+  const claimed = await underDispatchAdvanceLock(runDir, input.dispatchAdvanceClaim, (claim) => {
+    if (input.dispatchAdvanceClaim !== claim) {
+      return dispatchBatch({ ...input, dispatchAdvanceClaim: claim })
+    }
+    lockHeld = true
+  })
+  if (!lockHeld) return { proceed: false, result: claimed }
+  const advance = input.advanceDispatchFences ?? advanceAllDispatchLifecycles
+  const aggregate = await dispatchAggregateForClaim(runDir, input.dispatchAdvanceClaim,
+    input.aggregateDispatchOutcome, () => advance({ runDir, sessionOwnerDir: input.sessionOwnerDir }))
+  if ((aggregate.termination_required ?? []).length === 0) return { proceed: true, aggregate }
+  return { proceed: false, result: {
+    manifest_path: null, dispatched: [], already_dispatched: [],
+    termination_required: aggregate.termination_required,
+  } }
+}
 /**
  * I/O: revalidate `<runDir>/batches/prepared_batch.json` end-to-end and, only if every
  * request passes every check, book scenario_start+spawn (markUnitDispatched, attempt =
@@ -448,12 +443,17 @@ async function resolveBookedNotLaunched({ runDir, events, launchedUnitIds }) {
  * @param {typeof markUnitDispatched} [input.markDispatched] - injectable for tests.
  * @returns {Promise<{ batch_hash: string, manifest_path: string|null, dispatched: string[], already_dispatched: string[] }>}
  */
-export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, markDispatched = markUnitDispatched } = {}) {
-  if (typeof runDir !== 'string' || runDir.length === 0) {
-    throw new Error('dispatchBatch: runDir must be a non-empty string')
-  }
+export async function dispatchBatch(input = {}) {
+  const boundary = await enterDispatchBoundary(input)
+  if (!boundary.proceed) return boundary.result
+  const {
+    runDir,
+    ensureAuth = ensureLanesAuthed, markDispatched = markUnitDispatched,
+    sessionOwnerDir, clearStagedScreenshots,
+  } = input
   const { record } = await loadPreparedBatchOrThrow(runDir)
-
+  const effectiveSessionOwnerDir = resolvePinnedSessionOwnerDir({ persistedSessionOwnerDir: record.session_owner_dir,
+    suppliedSessionOwnerDir: sessionOwnerDir, caller: 'dispatchBatch prepared batch' })
   // ONE merged env (env + .env, env wins) for the lane count, the lane-account decision, and
   // lane auth — IMPORTANT 4: the lane COUNT used to come from process.env while the
   // credentials came from the merged config, and run.sh's batch verbs exit before sourcing
@@ -464,19 +464,16 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   // BEFORE any staleness check so an operator sees the real cause, not a derived symptom.
   warnOnLaneFallback(envConfig, laneCount)
   assertNoNonParallelFanout(record)
-
   await reconcileFromDisk(runDir)
   const state = await loadState(runDir, { runId: process.env.RUN_ID || 'unknown', qaPlanPath: '', envs: null })
   const { task, run } = state
   const coverageManifest = await readJson(join(runDir, 'coverage_execution_manifest.json'), null)
   const envInfo = await readJson(join(runDir, 'context', 'environment.json'), {})
   const invariantsDoc = await readJson(join(runDir, 'invariants.json'), null)
-
   // (1) frozen manifest identity.
   if ((coverageManifest?.content_hash ?? null) !== record.manifest_content_hash) {
     throw staleError('coverage_execution_manifest.json content_hash no longer matches the prepared batch')
   }
-
   // SAME reconcile sequence prep/runExecution run (CRITICAL PARITY FACT) — a byte-identical
   // rebuild below depends on this running in the identical order.
   const progressBeforeReconcile = await readProgressTextOrNull(runDir)
@@ -490,7 +487,6 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   if (progressBeforeReconcile !== null) await reconcileProgress(runDir)
   const testProgressText = await readProgressTextOrNull(runDir)
   const scenarios = deriveScenarios({ task, testProgressText })
-
   const events = await readEvents(runDir)
   const pending = record.requests.filter((r) => !isAlreadyDispatched(events, r))
   const alreadyDispatched = record.requests.filter((r) => isAlreadyDispatched(events, r))
@@ -516,7 +512,7 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
 
   // (3) BEFORE (2): path attempt-correctness + existence must be checked before any
   // rebuild, since the rebuild itself would silently recreate a missing scratch dir.
-  assertPathsAttemptCorrect(runDir, pending, parallel)
+  assertPathsAttemptCorrect(runDir, pending)
   // CRITICAL-1 defense-in-depth: the stored lanes must still be internally consistent
   // (valid + distinct-per-concurrent-slot) before any of them is trusted below.
   assertPendingLanesConsistent(runDir, laneCount, pending, parallel)
@@ -524,6 +520,7 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   // request's own stored `r.lane`, never a fresh round-robin — see revalidatePrompts's header.
   const entries = await revalidatePrompts({
     runDir, run, envInfo, invariantsDoc, scenarios, pending, generationFor, parallel, coverageManifest,
+    sessionOwnerDir: effectiveSessionOwnerDir,
   })
   // (4): eligibility — the check that catches an already-committed/regressed unit even
   // when its rebuilt prompt happened to hash-match.
@@ -538,10 +535,11 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   // lane/account — restating what the rebuild got; a divergence is loud (buildLaunchManifest).
   const dispatchEntries = entries.map((entry, i) => ({ ...entry, laneSession: pending[i].lane ?? undefined }))
   const pendingLaneSessions = parallel ? distinctLaneSessions(pending) : []
-
   // (5): lane auth, parallel mode only — scoped to the lanes actually pending this round.
-  await assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions, envConfig })
-
+  await assertLanesAuthedIfParallel({ record, runDir, laneCount, ensureAuth, pendingLaneSessions,
+    envConfig, sessionOwnerDir: effectiveSessionOwnerDir })
+  await prepareScreenshotStages({ sessionOwnerDir: effectiveSessionOwnerDir, runDir, kind: 'scenario',
+    unitIds: dispatchEntries.map((entry) => entry.scenario.id), clearScreenshots: clearStagedScreenshots })
   // ALL validations passed — this is the only place scenario_start/spawn get booked.
   const { manifest, manifestPath } = buildLaunchManifest(runDir, dispatchEntries, {
     parallel, laneSessions: pendingLaneSessions,
@@ -567,6 +565,8 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
   await writeJson(manifestPath, manifest)
   await bookPendingRequests({
     runDir, pending, manifest, manifestPath, batchHash: record.batch_hash, markDispatched,
+    dispatchAdvanceClaim: input.dispatchAdvanceClaim,
+    aggregateDispatchOutcome: boundary.aggregate,
   })
 
   return {
@@ -585,7 +585,7 @@ export async function dispatchBatch({ runDir, ensureAuth = ensureLanesAuthed, ma
  * summary — never a prompt body. Exits 0 on a successful dispatch (including an
  * all-already-dispatched idempotent replay), 2 on any typed/thrown failure.
  */
-export async function runDispatchBatchCli({ runDir } = {}) {
+export async function runDispatchBatchCli({ runDir, sessionOwnerDir } = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     console.error('Usage: runStage.mjs dispatch-batch <runDir>')
     process.exit(1)
@@ -593,7 +593,7 @@ export async function runDispatchBatchCli({ runDir } = {}) {
   }
   let result
   try {
-    result = await dispatchBatch({ runDir })
+    result = await dispatchBatch({ runDir, sessionOwnerDir })
   } catch (err) {
     console.error(`dispatch-batch: ${err.message}`)
     process.exit(2)

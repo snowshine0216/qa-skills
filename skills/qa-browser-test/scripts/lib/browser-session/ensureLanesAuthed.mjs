@@ -1,18 +1,14 @@
 // skills/qa-browser-test/scripts/lib/browser-session/ensureLanesAuthed.mjs
 //
-// Checklist 3 / Task 5 (A6): a DIRECT, serialized I/O verb that authenticates every Stage-6
-// lane BEFORE dispatch, replacing the prompt-text bash blocks that used to live in
-// lanePreflight.mjs (buildLaneAuthBlock / buildEnsureLanesAuthedBlock, retired in Task 9
-// once this verb fully superseded them) that an Agent-tool subagent cannot reliably execute
-// (it does not inherit the orchestrator's shell env).
+// Checklist 3 / Task 5 (A6): serialized Stage-6 lane authentication before dispatch,
+// replacing the prompt-text lanePreflight blocks that subagents could not execute reliably.
 //
 // Serialized per lane to protect the ~5-failed-login lockout budget. Password values are
 // read only during authentication, never persisted, and evidence is always redacted.
 
-import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { classifyLaneOrigin, buildAuthPlan, unwrapEvalString } from './ensureLanesAuthedPlan.mjs'
-import { resolveLaneAccounts, formatLaneFallbackWarning } from './laneAuth.mjs'
+import { resolveLaneAccounts, resolveSparseLaneAccounts, formatLaneFallbackWarning } from './laneAuth.mjs'
 import { applyFixtureVisibility, formatFixtureVisibilityWarning } from './laneFixtureVisibility.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { mergeConfig, loadDotenv, requireConfig } from '../../../../../lib/env.mjs'
@@ -20,7 +16,9 @@ import { redactEvidenceObject } from '../../../../../lib/redaction.mjs'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { applyInventoryLaneDefaults, effectiveInventoryLaneCount } from './inventoryLaneDefaults.mjs'
-import { openArgsWithConfig } from './browserLaunchConfig.mjs'
+import { prepareSessionTransition } from './sessionTransition.mjs'
+import { runPlaywrightCli } from './playwrightCliRunner.mjs'
+import { SESSION_OWNER_DIR } from './sessionOwnerDir.mjs'
 
 // Ported selector/URL knowledge (no I/O here — pure string constants) from
 // lanePreflight.mjs's now-retired laneLoginStanza (buildLaneAuthBlock).
@@ -40,34 +38,6 @@ function isBlank(value) {
   return value === undefined || value === null || String(value).trim() === ''
 }
 
-// Pure: the code-only failure shape every spawn failure collapses to. Carries the error CODE
-// and never the argv, so a password argument can never leak through it.
-function spawnFailure(bin, err) {
-  return { code: 1, stdout: '', stderr: `${bin} spawn failed: ${err?.code || err?.name || 'unknown'}` }
-}
-
-// I/O: default runCli — spawns the real playwright-cli. Overridable via
-// QA_BROWSER_PLAYWRIGHT_CLI_BIN (a fake-executable path) for subprocess smoke tests that
-// cannot inject a JS stub across a process boundary. Never echoes argv into stderr/stdout
-// on spawn failure — only the error CODE — so a password argument can never leak here.
-//
-// spawnSync RETURNS `.error` for ENOENT but THROWS ERR_INVALID_ARG_VALUE for an argument
-// containing a NUL byte, and that message QUOTES the offending argument — i.e. the password.
-// Uncaught, it propagated all the way to runDispatchBatchCli's `console.error(err.message)`.
-// Reachable from a `.env` carrying a raw NUL byte, so the throw is folded into the same
-// code-only shape rather than left to escape.
-function defaultRunCli(args) {
-  const bin = process.env.QA_BROWSER_PLAYWRIGHT_CLI_BIN || 'playwright-cli'
-  let result
-  try {
-    result = spawnSync(bin, args, { encoding: 'utf8' })
-  } catch (err) {
-    return Promise.resolve(spawnFailure(bin, err))
-  }
-  if (result.error) return Promise.resolve(spawnFailure(bin, result.error))
-  return Promise.resolve({ code: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' })
-}
-
 // I/O: fill the lane's own credentials exactly ONCE. The username-selector fallback and
 // the password submit-mechanism fallback (--submit, else fill+Enter) are DOM-resilience
 // retries of the SAME attempt — never a second attempt with different credentials (the
@@ -79,46 +49,61 @@ function defaultRunCli(args) {
 // Also `press`, not `key`: `key` is no command (exit 1), so this fallback never submitted.
 async function fillCredentials(session, user, password, runCli) {
   const primary = await runCli(['-s=' + session, 'fill', USERNAME_SELECTOR, user])
-  if (primary.code !== 0) await runCli(['-s=' + session, 'fill', USERNAME_FALLBACK_SELECTOR, user])
+  const usernameFilled = primary.code === 0
+    || (await runCli(['-s=' + session, 'fill', USERNAME_FALLBACK_SELECTOR, user])).code === 0
+  if (!usernameFilled) return false
 
   const submitted = await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password, '--submit', '--raw'])
-  if (submitted.code !== 0) {
-    await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password, '--raw'])
-    await runCli(['-s=' + session, 'press', 'Enter'])
-  }
+  if (submitted.code === 0) return usernameFilled
+  const passwordFilled = await runCli(['-s=' + session, 'fill', PASSWORD_SELECTOR, password, '--raw'])
+  const pressed = passwordFilled.code === 0 && await runCli(['-s=' + session, 'press', 'Enter'])
+  return usernameFilled && pressed?.code === 0
+}
+
+const authFailure = ({ lane, session }, error) => ({
+  lane, session, user: null, status: 'failed', final_origin: null, error,
+})
+
+function assertSparseCredentialsAvailable(accounts, onlyLanes) {
+  if (!onlyLanes || accounts.mode === 'parallel') return
+  const missing = accounts.reason?.detail
+  const detail = Array.isArray(missing) ? missing.join(', ') : accounts.reason?.code ?? 'unknown reason'
+  throw new Error(`ensureLanesAuthed: sparse lane credentials unavailable: ${detail}`)
 }
 
 // I/O: authenticate ONE lane — open/attach its session, land on appUrl, fill its own
 // account if a login page is detected, then re-read location.href and classify. Never
 // stores raw runCli stdout/stderr in the returned entry — only the classified href.
-async function authenticateLane(target, appUrl, envInfo, headless, configPath, runCli) {
+export async function authenticateOneSession({
+  target, appUrl, envInfo, headless, configPath, runCli = runPlaywrightCli,
+  requireCredentialLogin = false, sessionOwnerDir = SESSION_OWNER_DIR,
+}) {
   const { lane, session, user } = target
   const password = envInfo[target.passVar]
   if (isBlank(user) || isBlank(password)) {
-    return {
-      lane, session, user: user ?? null, status: 'failed', final_origin: null,
-      error: `missing credentials for lane ${lane} (user or ${target.passVar} is blank)`,
-    }
+    return authFailure(target, `missing credentials for lane ${lane} (user or ${target.passVar} is blank)`)
   }
-
-  const listResult = await runCli(['list'])
-  if (!(listResult.stdout || '').includes(session)) {
-    // `--headed`, not `--no-headless`: the latter is not a playwright-cli option at all — it
-    // prints `Unknown option: --headless`, opens NOTHING, and exits 0, so a headed lane-auth
-    // run silently opened no browser and every later call answered "is not open".
-    await runCli(openArgsWithConfig({ session, configPath, headed: !headless }))
+  const runOwnedCli = (args) => runCli(args, { cwd: sessionOwnerDir })
+  const transition = await prepareSessionTransition({
+    session, configPath, headed: !headless, requireCredentialLogin, runCli: runOwnedCli,
+  })
+  if (!transition.ok) return authFailure(target, transition.reason)
+  const arrived = await runOwnedCli(['-s=' + session, 'goto', appUrl])
+  if (arrived.code !== 0) return authFailure(target, 'session navigation failed')
+  const detect = await runOwnedCli(['-s=' + session, '--raw', 'eval', LOGIN_DETECT_EXPR])
+  const loginDetected = detect.code === 0 && String(detect.stdout || '').trim() === 'true'
+  if (requireCredentialLogin && !loginDetected) return authFailure(target, 'credential login page was not observed')
+  if (loginDetected) {
+    const filled = await fillCredentials(session, user, password, runOwnedCli)
+    if (!filled) return authFailure(target, 'credential fill or submit failed')
+    const revisited = await runOwnedCli(['-s=' + session, 'goto', appUrl])
+    if (revisited.code !== 0) return authFailure(target, 'post-login navigation failed')
   }
-  await runCli(['-s=' + session, 'goto', appUrl])
-
-  const detect = await runCli(['-s=' + session, '--raw', 'eval', LOGIN_DETECT_EXPR])
-  if (String(detect.stdout || '').trim() === 'true') {
-    await fillCredentials(session, user, password, runCli)
-    await runCli(['-s=' + session, 'goto', appUrl])
-  }
-
-  const hrefResult = await runCli(['-s=' + session, '--raw', 'eval', HREF_EXPR])
+  const hrefResult = await runOwnedCli(['-s=' + session, '--raw', 'eval', HREF_EXPR])
+  if (hrefResult.code !== 0) return authFailure(target, 'final location check failed')
   const finalHref = unwrapEvalString(hrefResult.stdout)
-  return { lane, session, user, ...classifyLaneOrigin(finalHref, appUrl) }
+  const classified = classifyLaneOrigin(finalHref, appUrl)
+  return { lane, session, user: classified.status === 'authed' ? user : null, ...classified }
 }
 
 /**
@@ -134,11 +119,17 @@ async function authenticateLane(target, appUrl, envInfo, headless, configPath, r
  *   authentication to (parallel mode only) — omit to authenticate every lane in [1, lanes],
  *   the pre-existing default. Used by dispatch-batch to scope real login attempts to only
  *   the lanes a partial replay is actually about to dispatch on.
+ * @param {string} [input.repoRoot] - inventory root override for explicit callers.
+ * @param {Array<object>} [input.runnableUnits] - lane-aligned units for inventory selection.
+ * @param {Array<object>} [input.reservations] - active lane account identities to preserve.
  * @param {(args: string[]) => Promise<{code:number, stdout:string, stderr:string}>} [input.runCli]
  *   - injectable playwright-cli runner; defaults to a real spawn.
  * @returns {Promise<{checked_at:number, mode:string, lanes:Array}>}
  */
-export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defaultRunCli, onlyLanes } = {}) {
+export async function ensureLanesAuthed({
+  runDir, envInfo, lanes, runCli = runPlaywrightCli, onlyLanes,
+  repoRoot = resolveRepoRoot(), runnableUnits, reservations, sessionOwnerDir = SESSION_OWNER_DIR,
+} = {}) {
   if (typeof runDir !== 'string' || runDir.length === 0) {
     throw new Error('ensureLanesAuthed: runDir must be a non-empty string')
   }
@@ -149,12 +140,18 @@ export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defau
     throw new Error('ensureLanesAuthed: lanes must be an integer lane count (see resolveLaneCount)')
   }
 
-  const inventoryDefaults = await applyInventoryLaneDefaults({ runDir, envInfo, lanes, repoRoot: resolveRepoRoot() })
+  const inventoryDefaults = await applyInventoryLaneDefaults({
+    runDir, envInfo, lanes, repoRoot, runnableUnits, reservations,
+  })
   const effectiveEnv = inventoryDefaults.envInfo
   const effectiveLanes = effectiveInventoryLaneCount(lanes, inventoryDefaults.selection)
   const appUrl = requireConfig(effectiveEnv, 'QA_APP_URL')
   const headless = effectiveEnv.QA_BROWSER_HEADLESS !== 'false'
-  const decision = await applyFixtureVisibility(runDir, resolveLaneAccounts(effectiveEnv, effectiveLanes), effectiveEnv)
+  const accounts = onlyLanes
+    ? resolveSparseLaneAccounts(effectiveEnv, onlyLanes)
+    : resolveLaneAccounts(effectiveEnv, effectiveLanes)
+  assertSparseCredentialsAvailable(accounts, onlyLanes)
+  const decision = await applyFixtureVisibility(runDir, accounts, effectiveEnv)
   if (decision.mode === 'serial-fallback') {
     console.warn(decision.reason?.code === 'LANE_ACCOUNTS_CANNOT_SEE_FIXTURES'
       ? formatFixtureVisibilityWarning(decision.reason)
@@ -166,7 +163,10 @@ export async function ensureLanesAuthed({ runDir, envInfo, lanes, runCli = defau
   const laneResults = []
   for (const target of plan) {
     // SERIALIZED — never Promise.all/concurrent (protects the lockout budget).
-    laneResults.push(await authenticateLane(target, appUrl, effectiveEnv, headless, configPath, runCli))
+    laneResults.push(await authenticateOneSession({
+      target, appUrl, envInfo: effectiveEnv, headless, configPath, runCli,
+      requireCredentialLogin: true, sessionOwnerDir,
+    }))
   }
 
   const redacted = redactEvidenceObject({ checked_at: Date.now(), mode: decision.mode, lanes: laneResults })

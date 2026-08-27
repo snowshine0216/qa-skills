@@ -9,8 +9,11 @@ execution contract, request-fulfillment state, and Phase 7 knowledge hook.
 The cached files replace only agent responses. They do not implement phase
 transitions. The test fails if `fetch` or `process.exit` is called, if a
 `SPAWN_MANIFEST`/`.orch-*` receipt appears, or if the 14 production stage-close
-records are not in exact order. A seeded current wiki article and compile stamp
-exercise the real `article_already_current` no-dispatch branch.
+records are not in exact order. A seeded current wiki article and durable
+compile stamp under `knowledge/raw/qa-plan-orchestrator/BCVE-6124/` exercise
+the real `article_already_current` no-dispatch branch. The run-staged
+`.staging/wiki/` directory holds collected raw evidence only; it intentionally
+does not contain a compile stamp.
 
 `/fixture-root` is a normalized archive marker. The executable test copies this
 directory to a temporary absolute root and rewrites only the manifest's own

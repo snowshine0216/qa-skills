@@ -12,6 +12,8 @@ import { loadState, saveState } from '../../lib/workflowState/runStateIO.mjs'
 import { runPhaseCli } from '../../lib/runPhase.mjs'
 import { stageCachedPhase } from './fixtureCorpus.mjs'
 import { seedFinalWikiSkip } from './fixtureWikiSeed.mjs'
+import { compileStampDir } from '../../../../strategy-knowledge/scripts/lib/compile/compileStamp.mjs'
+import { COMPILE_STAMP_BASENAME } from '../../../../strategy-knowledge/scripts/lib/compile/compileSkipContract.mjs'
 import {
   ensureTrialKnowledgeClone, snapshotKnowledge, writeTrialKnowledgeDiff,
 } from './fixtureKnowledgeDiff.mjs'
@@ -68,7 +70,7 @@ async function configureBoundRun({ featureId, runDir }) {
   await saveState(state)
 }
 
-function phaseSideEffects(runDir, featureId) {
+function phaseSideEffects(runDir, featureId, knowledgeDir) {
   return {
     phase0KnowledgeDiff: join(runDir, 'context', 'knowledge_diff_phase0.json'),
     spine: join(runDir, 'coverage_spine.json'),
@@ -87,9 +89,9 @@ function phaseSideEffects(runDir, featureId) {
     xmindmark: join(runDir, 'qa_plan_final.xmindmark'),
     refineManifest: join(runDir, 'refine_evidence_manifest.json'),
     parityMap: join(process.env.FQPO_PARITY_MAP_DIR, `${featureId}.json`),
-    wikiCompileStamp: join(
-      runDir, '.staging', 'wiki', 'qa-plan-orchestrator', featureId, '.compiled_from.json',
-    ),
+    wikiCompileStamp: join(compileStampDir({
+      knowledgeDir, source: 'qa-plan-orchestrator', runKey: featureId,
+    }), COMPILE_STAMP_BASENAME),
     phase7KnowledgeDiff: join(runDir, 'context', 'knowledge_diff_phase7.json'),
   }
 }
@@ -132,7 +134,7 @@ export async function runFrozenFixtureAcceptance({
     githubCatalog: githubResponse.catalog,
     githubExcludedLedger: githubResponse.excludedLedger,
     siblingPlans: Object.freeze({ enabled: false, outcome: runtime?.families?.sibling ? 'unexpected' : 'disabled' }),
-    sideEffects: phaseSideEffects(runDir, featureId),
+    sideEffects: phaseSideEffects(runDir, featureId, knowledgeDir),
     relativeRunDir: relative(dirname(runDir), runDir),
     evalFixturesDir: process.env.EVAL_FIXTURES_DIR ?? null,
   })

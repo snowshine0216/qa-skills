@@ -8,6 +8,7 @@ import {
   resolveUses, buildJoinRecord, buildSidecar, parseStepNumber,
 } from '../../lib/run-reporting/reproReportBuilder.mjs'
 import { buildReproManifest, runReproReport } from '../../lib/run-reporting/reproReportBuilder.mjs'
+import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
 
 describe('selectFailedBlocked', () => {
   it('keeps fail and blocked, drops pass/skipped/pending, preserves order', () => {
@@ -444,6 +445,27 @@ describe('runReproReport (edge I/O)', () => {
     const sidecar = JSON.parse(await readFile(join(runDir, 'reverification_data.json'), 'utf8'))
     expect(sidecar.scenarios.map(s => s.scenario_id)).toEqual(['scenario-11']) // pass excluded
     expect(sidecar.scenarios[0].evidence.key.length).toBeGreaterThan(0)
+  })
+
+  it('does not emit a late stale failure after a newer generation committed', async () => {
+    const id = 'scenario-11'
+    const runDir = makeRunDirFixture(dir, {
+      runId: 'BCIN-8099', scenarios: [{ id, status: 'fail' }],
+    })
+    const committed = { scenario_id: id, status: 'pass', observations: ['generation 2'] }
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id, attempt: 2 },
+      {
+        kind: 'scenario_end', stage: 'execution', id, attempt: 2,
+        canonical_result_sha256: canonicalResultSha256(committed),
+      },
+    ].map((event) => JSON.stringify(event)).join('\n') + '\n')
+
+    await runReproReport({ runId: 'BCIN-8099', runDir })
+    const sidecar = JSON.parse(await readFile(join(runDir, 'reverification_data.json'), 'utf8'))
+    expect(sidecar.counts).toEqual({ failed: 0, blocked: 1 })
+    expect(sidecar.scenarios[0]).toMatchObject({ scenario_id: id, status: 'blocked' })
+    expect(sidecar.scenarios[0].observations.join(' ')).not.toContain('flat attrs')
   })
 
   it('short-circuits with a one-line report and NO manifest when zero fail/blocked', async () => {

@@ -147,6 +147,25 @@ describe('SKILL.md Stage 6 parallel dispatch — dispatch is marked before spawn
       .toBeLessThan(parallelSection.indexOf('write-meta'))
   })
 
+  it('states reset/auth -> mark (cleanup + booking) -> spawn for classic and parallel Stage 6', () => {
+    const classicSection = md.slice(
+      md.indexOf('### Post-Dispatch Verification (Stage 6)'),
+      md.indexOf('### Stage 5 Execution Loop'),
+    )
+    expect(classicSection).toMatch(/reset.{0,80}auth.{0,300}mark-scenario-dispatched.{0,300}Spawn/is)
+    expect(classicSection).toMatch(/manual Stage 6 mark.{0,120}(clean|stale).{0,120}book/is)
+    expect(parallelSection).toMatch(/auth.{0,400}mark-scenario-dispatched.{0,200}spawn/is)
+  })
+
+  it('does not assign Stage 5 or batch screenshot cleanup to the manual Stage 6 mark', () => {
+    const hygiene = md.slice(md.indexOf('## Screenshot Hygiene'))
+    expect(hygiene).toMatch(/manual Stage 6 mark/i)
+    expect(hygiene).toMatch(/dispatch glue.{0,80}owns stale cleanup/is)
+    expect(hygiene).toMatch(/batch dispatch/i)
+    expect(hygiene).toMatch(/Stage 5 dispatch/i)
+    expect(hygiene).not.toMatch(/orchestrator's mark step owns stale cleanup/i)
+  })
+
   // Without the rationale on the page the next editor reads the booking step and the commit
   // step as an arbitrary ordering and moves it back. Bind the test to the causal chain itself.
   it('says WHY the mark precedes the spawn, so the order is not re-sorted as cosmetic', () => {
@@ -337,5 +356,71 @@ describe('SKILL.md source citations resolve', () => {
         .test(readFileSync(abs, 'utf8'))
     })
     expect(wrong).toEqual([])
+  })
+})
+
+describe('screenshot staging and canonical-copy documentation', () => {
+  const md = skillMd()
+  const screenshotTopic = readFileSync(resolve(
+    process.cwd(), 'skills/strategy-test/interaction-skills/screenshots.md',
+  ), 'utf8')
+
+  it.each([
+    ['SKILL.md', md],
+    ['strategy-test screenshot topic', screenshotTopic],
+  ])('%s teaches only the pinned-owner write and orchestrator-owned exact copy', (_name, text) => {
+    expect(text).toContain('--filename="<sessionOwner>/.playwright-cli/<unitId>/NNN-slug.png"')
+    expect(text).toMatch(/canonical.{0,120}(scenario|object).{0,120}NNN-slug\.png/is)
+    expect(text).toMatch(/orchestrator.{0,160}(mark|commit).{0,160}(clear|cleanup).{0,160}cop/is)
+    expect(text).toMatch(/exact[- ]basename/i)
+    expect(text).not.toMatch(/move it yourself|stage-then-`?mv|allowed-roots fallback|audit[- ]sweep recovery/i)
+  })
+
+  it.each([
+    ['SKILL.md', md],
+    ['strategy-test screenshot topic', screenshotTopic],
+  ])('%s assigns stale cleanup to the three dispatch-glue paths', (_name, text) => {
+    expect(text).toMatch(/dispatch glue.{0,80}owns stale cleanup/is)
+    expect(text).toMatch(/manual Stage 6 mark/i)
+    expect(text).toMatch(/batch dispatch/i)
+    expect(text).toMatch(/Stage 5 dispatch/i)
+    expect(text).not.toMatch(/batch preparation/i)
+  })
+
+  it('keeps SKILL.md within the Stage 3 ratchet', () => {
+    expect(md.trimEnd().split('\n').length).toBeLessThanOrEqual(620)
+  })
+})
+
+describe('parent runtime termination procedure documentation', () => {
+  const md = skillMd()
+  const cliReference = readFileSync(resolve(
+    process.cwd(), 'skills/qa-browser-test/reference/cli-flags.md',
+  ), 'utf8')
+
+  it('keeps SKILL.md as a compact pointer to one authoritative procedure', () => {
+    expect(md).toContain('[Parent Runtime Termination Adapter](reference/cli-flags.md#parent-runtime-termination-adapter)')
+    expect((md.match(/record-runtime-binding/g) ?? [])).toHaveLength(0)
+    expect((md.match(/record-runtime-termination/g) ?? [])).toHaveLength(0)
+  })
+
+  it('documents the exact parent adapter sequence and global launch fence once', () => {
+    const section = cliReference.slice(cliReference.indexOf('## Parent Runtime Termination Adapter'))
+    expect(section).toMatch(/spawn.{0,160}exact manifest request.{0,240}record-runtime-binding/is)
+    expect(section).toMatch(/pre-spawn dispatch identity.{0,220}cancellable.{0,80}(task )?handle/is)
+    expect(section).toMatch(/termination_required.{0,220}terminate.{0,160}exact native task/is)
+    expect(section).toMatch(/request-runtime-termination.{0,240}record-runtime-termination/is)
+    expect(section).toMatch(/re-run `?advance-dispatch-pool`?.{0,240}mark.{0,100}launch/is)
+    expect(section).toMatch(/global (launch )?fence/is)
+    expect(section).toMatch(/no cancellable.{0,100}fail closed/is)
+  })
+
+  it('states the behavioral trust boundary and child authorship prohibition', () => {
+    const section = cliReference.slice(cliReference.indexOf('## Parent Runtime Termination Adapter'))
+    expect(section).toMatch(/authored_by.{0,80}parent.{0,160}behavioral/is)
+    expect(section).toMatch(/same-authority.{0,160}cryptographic proof.{0,100}out of scope/is)
+    expect(section).toMatch(/children.{0,80}response-only/is)
+    expect(section).toMatch(/parent verbs/is)
+    expect(section).toMatch(/manual JSON/i)
   })
 })

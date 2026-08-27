@@ -18,6 +18,8 @@ import { resolveProgressPath } from '../progress-tracking/progressRead.mjs'
 import { projectLegacyProgress } from '../progress-tracking/legacyProgressProjection.mjs'
 import { resolveScenarioStatus } from './scenarioStatus.mjs'
 import { applyV2SchedulerSideEffects } from '../coverage-contract/v2SchedulerSideEffects.mjs'
+import { readEvents } from '../unit-commit/eventsLogger.mjs'
+import { filterCurrentGenerationResults } from '../unit-commit/currentGenerationFence.mjs'
 
 /**
  * Pure: the status one unit's result resolves to, plus the structured reason.
@@ -52,6 +54,16 @@ function warnDegradedUnit(scenarioId, meta) {
   )
 }
 
+async function readAdmittedResult(runDir, scenarioId, events) {
+  const containerDir = scenarioContainerDir(runDir, scenarioId)
+  const result = await readJson(unitResultPath(containerDir), null)
+  if (!result) return { containerDir, result: null }
+  const admitted = await filterCurrentGenerationResults({
+    kind: 'scenario', results: [{ id: scenarioId, result }], events,
+  })
+  return { containerDir, result: admitted[0]?.result ?? null }
+}
+
 /**
  * I/O: fold ONE unit's on-disk result into `task` and emit its trail. Returns
  * `task` untouched when the unit has produced no result.json yet.
@@ -63,10 +75,9 @@ function warnDegradedUnit(scenarioId, meta) {
  * (coverageManifest === null) passes no manifest and is byte-identical.
  */
 async function consumeOneUnitResult({
-  runDir, task, scenario, coverageManifest, hasStructuredScenarios, progressPath,
+  runDir, task, scenario, coverageManifest, hasStructuredScenarios, progressPath, events,
 }) {
-  const containerDir = scenarioContainerDir(runDir, scenario.id)
-  const result = await readJson(unitResultPath(containerDir), null)
+  const { containerDir, result } = await readAdmittedResult(runDir, scenario.id, events)
   if (!result) return task
 
   // Post-dispatch verification: meta.json records silent-fallback usage. Absent on a
@@ -129,10 +140,11 @@ async function consumeOneUnitResult({
  */
 export async function consumeScenarioResults({ runDir, task, coverageManifest, hasStructuredScenarios }) {
   const progressPath = await resolveProgressPath(runDir)
+  const events = await readEvents(runDir)
   let consumed = task
   for (const scenario of task.scenarios) {
     consumed = await consumeOneUnitResult({
-      runDir, task: consumed, scenario, coverageManifest, hasStructuredScenarios, progressPath,
+      runDir, task: consumed, scenario, coverageManifest, hasStructuredScenarios, progressPath, events,
     })
   }
   return consumed

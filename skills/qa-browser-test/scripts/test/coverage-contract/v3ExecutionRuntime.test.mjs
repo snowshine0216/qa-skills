@@ -17,11 +17,13 @@ import { freezeManifest } from '../../lib/coverage-contract/manifestFreeze.mjs'
 import {
   loadV3Runtime,
   ingestV3Results,
+  collectV3FeedbackAttempts,
   syncV3TaskScenarios,
   runnableV3Scenarios,
 } from '../../lib/coverage-contract/v3ExecutionRuntime.mjs'
 import { projectV3Scenarios } from '../../lib/coverage-contract/v3DispatchProjection.mjs'
 import { scenarioContainerDir, unitResultPath, unitMetaPath } from '../../lib/unit-commit/unitContainer.mjs'
+import { canonicalResultSha256 } from '../../lib/unit-commit/currentGenerationFence.mjs'
 
 // The real BCIN-8194 shape, reduced to the units that matter: one Android master (the
 // failing origin), one Android sibling, one Library sibling, one iOS canary whose own
@@ -196,6 +198,61 @@ describe('ingestV3Results — re-ingestion of a superseded unit (Phase 1b)', () 
     // The corrective pass appends no NEW fixture blocks; the sibling's earlier block stands
     // as journaled history until it is itself re-ingested.
     expect(blockedFixtureUnits(readJournal().events)).toEqual(['campaign_f5977cf6:master'])
+  })
+})
+
+describe('v3 canonical result generation provenance', () => {
+  const SOLO = [campaign('campaign_f07c2e0a', SURFACES.android, 'P1')]
+
+  function writeAttemptTwoFence(committed) {
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      { kind: 'scenario_start', stage: 'execution', id: ORIGIN, scenario_id: ORIGIN, attempt: 2 },
+      {
+        kind: 'scenario_end', stage: 'execution', id: ORIGIN, scenario_id: ORIGIN, attempt: 2,
+        status: 'pass', canonical_result_sha256: canonicalResultSha256(committed),
+      },
+    ].map(JSON.stringify).join('\n') + '\n')
+  }
+
+  it('does not journal stale canonical blocked bytes as meta attempt 2', async () => {
+    const manifest = buildManifest(SOLO)
+    const committed = { scenario_id: ORIGIN, status: 'pass', observations: ['attempt 2'] }
+    writeResult(ORIGIN, {
+      scenario_id: ORIGIN, status: 'blocked', failure_kind: 'fixture', observations: ['late attempt 1'],
+    }, { scenario_id: ORIGIN, attempt: 2 })
+    writeAttemptTwoFence(committed)
+
+    const runtime = await ingestV3Results(runDir, await loadV3Runtime(runDir, manifest))
+
+    expect(runtime.document.events).toEqual([])
+  })
+
+  it('does not collect feedback attempts from stale canonical bytes', async () => {
+    const manifest = buildManifest(SOLO)
+    const committed = { scenario_id: ORIGIN, status: 'pass', observations: ['attempt 2'] }
+    writeResult(ORIGIN, {
+      scenario_id: ORIGIN,
+      status: 'fail',
+      observations: ['late attempt 1'],
+      knowledge_feedback_attempts: [{ probe_id: 'probe-1', result: 'stale' }],
+    }, { scenario_id: ORIGIN, attempt: 2 })
+    writeAttemptTwoFence(committed)
+    const runtime = await loadV3Runtime(runDir, manifest)
+
+    expect(await collectV3FeedbackAttempts(runDir, runtime.view)).toEqual({})
+  })
+
+  it('keeps canonical feedback compatible when no lifecycle fence exists', async () => {
+    const manifest = buildManifest(SOLO)
+    const feedback = { probe_id: 'probe-legacy', result: 'accepted' }
+    writeResult(ORIGIN, {
+      scenario_id: ORIGIN, status: 'pass', knowledge_feedback_attempts: [feedback],
+    })
+    const runtime = await loadV3Runtime(runDir, manifest)
+
+    expect(await collectV3FeedbackAttempts(runDir, runtime.view)).toEqual({
+      'probe-legacy': [feedback],
+    })
   })
 })
 

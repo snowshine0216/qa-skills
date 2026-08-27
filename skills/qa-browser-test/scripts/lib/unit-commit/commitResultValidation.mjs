@@ -35,9 +35,11 @@ function hasComponentAwareEvidence(result) {
 // (checkComponentAwareResult validates that evidence).
 export function assessCommitResult(result, kind) {
   const hasComponents = kind === 'object' && hasComponentAwareEvidence(result)
+  const exhaustedObject = result?.status === 'blocked'
+    && result?.status_reason?.code === 'RETRY_EXHAUSTED'
   const isValid = !!result && (
     kind === 'object'
-      ? (isValidStatus(result.status) || hasComponents)
+      ? ((isValidStatus(result.status) && result.status !== 'blocked') || exhaustedObject || hasComponents)
       : SCENARIO_STATUSES.includes(result.status)
   )
   return { hasComponents, isValid }

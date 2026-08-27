@@ -9,6 +9,13 @@ import { buildSessionPreflightBlock } from '../../lib/browser-session/sessionPre
 const SESSION = 'qa-BCIN-2681'
 
 describe('buildSessionBootstrapBlock', () => {
+  it('enters the explicit owner before listing and conditionally opening the session', () => {
+    const md = buildSessionBootstrapBlock({ sessionName: SESSION, sessionOwnerDir: "/checkout/owner's tree" })
+    const cd = `cd -- '/checkout/owner'\"'\"'s tree'`
+    expect(md.indexOf(cd)).toBeLessThan(md.indexOf('playwright-cli list 2>/dev/null'))
+    expect(md.indexOf(cd)).toBeLessThan(md.indexOf(`playwright-cli -s="${SESSION}"`))
+    expect(md.split(cd)).toHaveLength(2)
+  })
   it('includes the ensure-session bash snippet', () => {
     const md = buildSessionBootstrapBlock({ headless: true, sessionName: SESSION })
     expect(md).toMatch(/playwright-cli list/)

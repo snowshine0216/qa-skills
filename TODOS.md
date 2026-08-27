@@ -12,7 +12,7 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
-## Followups — customer-defect-triage ops (v0.17.1.27)
+## Followups — customer-defect-triage ops (v0.17.1.28)
 
 - [ ] **Retry Attention Teams when the webhook fails.** Failed `postAdaptiveCard` is not persisted; the next hour sees `needsAttention` already true and never resends.
 - [ ] **Day-filter metric cards.** Processing/proposal grids honor `?date=`; Tickets processed / QE processing / AI proposals correct still count the live stock.
@@ -95,6 +95,43 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 - [ ] **Unreadable `trace.jsonl` still attributes wiki clones as `out`.** Capture WARNs on non-ENOENT reads but copy exclusion is off for that close.
 - [ ] **`includes('/sources/')` matches any checkout named `sources`.** Staging detection should be path-prefix from the run root, not a substring.
 - [ ] **`HALT_COLLAPSE_UNCONFIRMED` can append `asked` after an `answered` stamp.** Phase 2.5 stamps routing then may halt on collapse; the chain should stay asked-then-answered.
+
+## Followups — QBT Lifetime filtering (v0.17.1.22)
+
+- [ ] **Make Product Defects store replacement atomic.** `writeDefects` writes `product_defects.jsonl` directly; a crash, ENOSPC, or partial write can leave malformed survivor state that the reader skips. Write a sibling temporary file, fsync as appropriate, then rename.
+- [ ] **Evaluate status/channel constraints for future Lifetime allowlist revisions.** The resolved C3 contract deliberately uses substring rules, so a matching real 4xx/5xx can be suppressed. Preserve the shipped twelve-rule contract until replacement signatures have reviewed evidence and regression coverage.
+
+## Followups — QBT pool ownership and account reservations (v0.17.1.23)
+
+- [ ] **Bind object usage accounting to the booked generation path.** Canonical object usage fallbacks can attribute tokens to the wrong attempt after a delayed writer.
+- [ ] **Give standalone file creators durable generation ownership.** Presence-only target reuse cannot prove that a late standalone child did not author the observed file.
+- [ ] **Make pool exhaustion publication crash-atomic.** A crash between terminal observation and exhaustion persistence can require operator recovery.
+- [ ] **Serialize concurrent stage-dispatch ledger writers.** Multiple controllers can still race while appending or replacing the shared stage dispatch projection.
+- [ ] **Broaden blocked-status compatibility deliberately.** The stricter managed lifecycle currently recognizes only the canonical blocked shapes covered by the generation-fence contract.
+- [ ] **Define Unicode normalization for reserved account aliases.** Current distinct-account validation uses the stored username spelling and does not collapse visually equivalent Unicode forms.
+
+## Followups — QBT executor and termination lifecycle (v0.17.1.24)
+
+- [ ] **Expire dead foreign-host and reused-PID named-lock holders.** Shared-filesystem runs currently require manual recovery when a foreign hostname remains encoded in a stale gate; add an age/lease rule without permitting live-holder theft.
+- [ ] **Recover cleanly when named-lock tombstone stamping fails.** EIO/ENOSPC after stale-gate rename must not leave a current-PID tombstone that blocks this process until exit.
+- [ ] **Make commit-lock release failures observable and recoverable.** A failed replacement restore must not be reduced to a warning while the canonical lock is absent or stranded under a release tombstone.
+- [ ] **Bound production Playwright subprocesses.** Lane recovery and Playwright CLI execution must time out so a hung child cannot hold dispatch advancement indefinitely.
+- [ ] **Reject malformed staged screenshot basenames explicitly.** A typo must not produce a successful commit with zero copied evidence and dangling canonical citations.
+- [ ] **Bound named-lock restore waits.** A replacement gate appearing during restore must remain subject to the caller's acquisition deadline.
+- [ ] **Treat transient commit-lock holder reads as indeterminate.** EACCES/EIO or a short read must not be interpreted as corrupt proof that permits unlinking a live holder.
+- [ ] **Repair or atomically frame partial event-journal tails.** A crash or ENOSPC during append must not let the next recovery marker concatenate onto and disappear with a malformed JSONL fragment.
+
+## Followups — QBT proven absence and knowledge visibility (v0.17.1.25)
+
+- [ ] **Bound capture-evidence fan-in.** Limit matching artifact count, per-file and aggregate bytes, and read concurrency so a runaway executor cannot exhaust descriptors or memory while committing instrumentation evidence.
+- [ ] **Allocate capture artifact identities atomically.** Replace unlocked sequence read/increment/write with exclusive-create or collision-resistant names so concurrent finding captures cannot overwrite one another.
+- [ ] **Clear stale mixed-unit projection sidecars.** A same-generation rebuild without a proven-absence projection must atomically remove an older sidecar so commit cannot reapply a dropped check that was not dispatched.
+- [x] **Preserve force-promotion history when the prior sync report is unreadable.** Permissions, transient I/O, and parse failures now fail closed before repository or report writes; only a missing report starts with empty history.
+- [ ] **Quarantine corrupt known-absence registries before reset.** The shipped missing/corrupt compatibility read returns an empty registry; preserve damaged bytes before a later proof atomically replaces the file so prior evidence remains diagnosable.
+- [ ] **Correlate proven Pause absence to the exact failing check.** A mixed scenario with a generic `UI_CONTROL_ABSENT` error must not prove Pause absent when another control was the one missing; carry a structured check or matrix-edge identity into the proof.
+- [ ] **Reconcile absence proofs against terminal lifecycle state.** If registry publication succeeds but terminal append fails, resume must not trust the orphan proof until its proving unit has a matching terminal event and canonical digest.
+- [ ] **Validate prior sync-report structure before reuse.** Reject malformed `force_promoted` entries, invalid closed classes or destinations, negative counts, and non-ID reason lists even when the report is valid JSON.
+- [ ] **Expose unreadable capture artifacts as instrumentation evidence.** Missing pairs remain non-fatal, but permission, parse, and partial-read failures should be distinguishable from “no capture evidence” without changing the scenario verdict.
 
 ## Followups — QA Summary PR discovery (v0.17.1.22)
 

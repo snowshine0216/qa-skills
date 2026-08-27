@@ -57,6 +57,15 @@ describe('buildPreparedBatch — canonical record shape', () => {
     })
     expect(record.requests.map((r) => r.unit_id)).toEqual(['scenario-02', 'scenario-01'])
   })
+
+  it('preserves the stable scenario attempt identity in the prepared record', () => {
+    const first = buildPreparedBatch({ laneMode: 'serial', requests: [baseRequest()] })
+    const rebuilt = buildPreparedBatch({ laneMode: 'serial', requests: [baseRequest()] })
+    expect(first.requests[0].dispatch_identity).toEqual(rebuilt.requests[0].dispatch_identity)
+    expect(first.requests[0].dispatch_identity).toMatchObject({
+      kind: 'scenario', unit_id: 'scenario-01', generation: 1,
+    })
+  })
 })
 
 describe('computeBatchHash — stability + sensitivity', () => {
@@ -189,8 +198,8 @@ describe('validatePreparedBatch — rejects structurally invalid records', () =>
 
   it('rejects a wrong layout_version', () => {
     const record = buildPreparedBatch({ laneMode: 'serial', requests: [baseRequest()] })
-    record.layout_version = 2
-    // Recompute would still mismatch too, but the layout_version message must appear.
+    record.layout_version = 1
+    record.batch_hash = computeBatchHash(record)
     expect(() => validatePreparedBatch(record)).toThrow(/layout_version/)
   })
 
