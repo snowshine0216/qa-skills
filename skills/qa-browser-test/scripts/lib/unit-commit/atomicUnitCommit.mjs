@@ -131,6 +131,19 @@ async function recordCommittedProvenAbsence({ runDir, containerDir, kind, unitId
   if (proof) await recordAbsence(runDir, proof)
 }
 
+async function publishTerminalState({
+  runDir, containerDir, kind, unitId, attempt, objectStatus, result,
+  completedAt, canonicalResultSha256, dispatchedScenario, appendTerminalEvent, recordAbsence,
+}) {
+  await recordCommittedProvenAbsence({
+    runDir, containerDir, kind, unitId, dispatchedScenario, recordAbsence,
+  })
+  await appendTerminalEvent({
+    runDir, kind, unitId, attempt, objectStatus, result, completedAt, canonicalResultSha256,
+  })
+  await reconcileFromDisk(runDir, { locked: true })
+}
+
 // Fail closed on the run-scoped v2 manifest before any scenario or object write. The phases
 // are ordered: validate/promote, mirror object status, publish proven absence, append the end,
 // reconcile, then write
@@ -162,16 +175,11 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   const { screenshotsCount, canonicalResultDigest } = await commitUnitScreenshots({
     sessionOwnerDir, runDir, kind, unitId, generation, admittedPath, parallel, projectedResult: finalResult,
   })
-  await recordCommittedProvenAbsence({
-    runDir, containerDir, kind, unitId,
-    dispatchedScenario: declarations.authoritative, recordAbsence,
+  await publishTerminalState({
+    runDir, containerDir, kind, unitId, attempt, objectStatus, result: finalResult,
+    completedAt: authoritativeCompletedAt, canonicalResultSha256: canonicalResultDigest,
+    dispatchedScenario: declarations.authoritative, appendTerminalEvent, recordAbsence,
   })
-  await appendTerminalEvent({
-    runDir, kind, unitId, attempt, objectStatus, result: finalResult,
-    completedAt: authoritativeCompletedAt,
-    canonicalResultSha256: canonicalResultDigest,
-  })
-  await reconcileFromDisk(runDir, { locked: true })
 
   const meta = await buildCommittedMeta({
     runDir, containerDir, kind, unitId, attempt, agentName, agentRuntime, fallbackUsed,
