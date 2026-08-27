@@ -215,4 +215,5 @@ see SKILL.md's **Coverage Contract v2**).
 ## Breaking Changes (v1 → v2)
 
 - `--env-url`, `QA_BROWSER_TEST_USER`, `QA_BROWSER_TEST_PASS`, `--credentials` **removed**
+- `--object-result-path` **removed** (exit 2). Object result path is deterministic (`objects/<name>/result.json`).
 - `environment.json` schema changed: `{ url, user, project, headless }` → `{ envs: { library, webstation, bi_web }, project, headless }`. Old runs cannot be resumed.

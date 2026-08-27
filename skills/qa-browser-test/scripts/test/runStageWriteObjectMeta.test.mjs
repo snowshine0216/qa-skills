@@ -224,6 +224,14 @@ describe('runStage write-object-meta (atomic commit)', () => {
     expect(r.stderr).toMatch(/--findings-count/)
   })
 
+  it('exits 2 with deprecation message when --object-result-path is passed', async () => {
+    await seed(runDir)
+    const r = run([runDir, 'QA-Foo', '--object-result-path', '/p.json'])
+    expect(r.status).toBe(2)
+    expect(r.stderr).toMatch(/--object-result-path/)
+    expect(r.stderr).toMatch(/removed/)
+  })
+
   it('uses the object booking when a scenario with the same id has another output path', async () => {
     await seed(runDir)
     const bookedObjectPath = join(runDir, 'objects/QA-Foo/attempts/1/result.json')
