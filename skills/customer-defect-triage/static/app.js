@@ -37,7 +37,7 @@ const paintMain = () => {
   if (!main) return
   if (state.query.view === 'summary') {
     main.innerHTML = renderSummary(state.summary, {
-      dates: state.summaryDates, date: state.query.date,
+      dates: state.summaryDates, date: state.query.date, quarter: state.query.quarter,
     })
   }
   else if (state.query.view === 'journal') main.innerHTML = renderJournal({ journal: state.journal, filters: state.query })
@@ -74,7 +74,7 @@ const loadView = async ({ generation }) => {
   if (state.query.view === 'summary') {
     state.summaryDates = (await loadSummaries()).body?.dates ?? []
     if (!refresh.isCurrent(generation)) return
-    state.summary = (await loadSummary(state.query.date)).body ?? {}
+    state.summary = (await loadSummary(state.query.date, state.query.quarter)).body ?? {}
   }
   else if (state.query.view === 'journal') state.journal = (await loadJournal(state.query)).body ?? { entries: [] }
   else if (state.query.view === 'live' || state.query.view === 'no-progress') {

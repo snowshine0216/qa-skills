@@ -46,7 +46,7 @@ export const journalQuery = (filters = {}) => query({
 export const loadOperators = () => getJson('/api/operators')
 export const loadTriage = (filters) => getJson(`/api/triage${query(filters)}`)
 export const loadSummaries = () => getJson('/api/summaries')
-export const loadSummary = (date) => getJson(`/api/summary${query({ date })}`)
+export const loadSummary = (date, quarter) => getJson(`/api/summary${query({ date, quarter })}`)
 export const loadJournal = (filters) => getJson(`/api/journal${journalQuery(filters)}`)
 
 export const assignIssue = (issueKey, body) => postJson(`/api/issues/${encodeURIComponent(issueKey)}/assign`, body)

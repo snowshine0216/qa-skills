@@ -2,7 +2,7 @@ import { validateOperatorDirectory } from '../operator/directory.mjs'
 import { parseJournalQuery, buildJournalViewModel } from '../view/journal.mjs'
 import { parseTriageQuery } from '../view/query.mjs'
 import { buildSummaryViewModel } from '../view/summary.mjs'
-import { listSummaryDates, readSummaryDate } from '../view/summaryArchive.mjs'
+import { isSummaryDate, listSummaryDates, readSummaryDate } from '../view/summaryArchive.mjs'
 import { buildTriageViewModel } from '../view/triage.mjs'
 import { primaryWindow } from '../view/window.mjs'
 
@@ -40,12 +40,14 @@ export const createReadHandlers = (readProjection) => {
       const snap = await load()
       const today = primaryWindow(filters?.now).date
       if (filters?.date) {
+        if (!isSummaryDate(filters.date)) return { error: 'not_found', date: filters.date }
         const archived = readSummaryDate(snap.summaryArchive, filters.date, today)
-        if (archived) return archived
-        if (filters.date === today) return buildSummaryViewModel({ projection: snap, now: filters?.now })
-        return { error: 'not_found', date: filters.date }
+        if (archived?.cards != null && Array.isArray(archived.processingGrid)) return archived
+        return buildSummaryViewModel({ projection: snap, now: filters?.now, date: filters.date })
       }
-      return buildSummaryViewModel({ projection: snap, now: filters?.now })
+      return buildSummaryViewModel({
+        projection: snap, now: filters?.now, quarter: filters?.quarter,
+      })
     },
     summaries: async (filters) => {
       const snap = await load()

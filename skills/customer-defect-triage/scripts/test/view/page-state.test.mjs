@@ -661,6 +661,58 @@ describe('page assignment and journal state', () => {
     expect(cell).not.toMatch(/Ada|Bo|yaolli/)
   })
 
+  it('renders QE processing above AI proposal with processor as the first column', () => {
+    const html = renderSummary({
+      window: { label: '2026 Q3 · Jul 1 → now', date: '2026-08-13', quarter: '2026-Q3' },
+      quarters: [
+        { value: '2026-Q3', label: '2026 Q3 · Jul 1 → now' },
+        { value: '2026-Q2', label: '2026 Q2 · Apr 1 → Jun 30' },
+      ],
+      cards: {},
+      processingGrid: [{
+        processor: { accountId: 'qe-a', displayName: 'Ada' },
+        issueKey: 'BCDA-1',
+        summary: 'Outage',
+        shortReview: 'Assign to Ada.',
+        firstProcessedAt: '2026-08-13T04:00:00.000Z',
+        lastProcessedAt: '2026-08-13T05:00:00.000Z',
+      }],
+      proposalGrid: [{
+        issueKey: 'BCDA-1',
+        proposed: { accountId: 'qe-a', displayName: 'Ada' },
+        confidence: 0.82,
+        why: 'both',
+        disposition: 'accepted',
+        vsProcessedBy: 'correct',
+        vsAssignTo: 'same',
+      }],
+    })
+    const processingAt = html.indexOf('class="processing-grid"')
+    const proposalAt = html.indexOf('class="proposal-grid"')
+    expect(processingAt).toBeGreaterThan(-1)
+    expect(proposalAt).toBeGreaterThan(processingAt)
+    expect(html).toContain('<h2>QE processing</h2>')
+    expect(html).toContain('<h2>AI proposal</h2>')
+    const processingSection = html.match(/<section class="processing-grid"[\s\S]*?<\/section>/)?.[0] ?? ''
+    expect(processingSection.indexOf('Processor')).toBeLessThan(processingSection.indexOf('Issue'))
+    expect(processingSection).toContain('Ada')
+    expect(html).toMatch(/<select name="quarter"/)
+    expect(html).toMatch(/<select name="date"/)
+    expect(html).toContain('All days in span')
+    expect(html).not.toMatch(/data-action="assign"/)
+  })
+
+  it('parses summary quarter and date query keys', () => {
+    expect(parseView('?view=summary&date=2026-08-13')).toMatchObject({
+      view: 'summary', date: '2026-08-13',
+    })
+    expect(parseView('?view=summary&quarter=2026-Q2')).toMatchObject({
+      view: 'summary', quarter: '2026-Q2',
+    })
+    expect(toSearch({ view: 'summary', date: '2026-08-13' })).toBe('?view=summary&date=2026-08-13')
+    expect(toSearch({ view: 'summary', quarter: '2026-Q2' })).toBe('?view=summary&quarter=2026-Q2')
+  })
+
   it('uses IBM Plex Sans display tokens without condensed Avenir', () => {
     const theme = readFileSync(
       resolve(dirname(fileURLToPath(import.meta.url)), '../../../static/theme.css'),

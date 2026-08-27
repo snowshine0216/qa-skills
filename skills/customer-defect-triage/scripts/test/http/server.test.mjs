@@ -148,11 +148,14 @@ describe('triage HTTP server', () => {
     const older = shift(-10)
     const tooOld = shift(-91)
     const missingDate = shift(-2)
+    const complete = (date, source) => ({
+      view: 'End-of-day summary', source, date, cards: {}, processingGrid: [],
+    })
     const archive = {
       [today]: { view: 'End-of-day summary', source: 'archive-today', date: today },
-      [recent]: { view: 'End-of-day summary', source: 'archive-recent', date: recent },
-      [older]: { view: 'End-of-day summary', source: 'archive-older', date: older },
-      [tooOld]: { view: 'End-of-day summary', source: 'archive-old', date: tooOld },
+      [recent]: complete(recent, 'archive-recent'),
+      [older]: complete(older, 'archive-older'),
+      [tooOld]: complete(tooOld, 'archive-old'),
     }
     const { base } = await listen({
       ...trackingReader(snapshot({ summaryArchive: archive })),
@@ -166,19 +169,25 @@ describe('triage HTTP server', () => {
 
     expect(live.response.status).toBe(200)
     expect(live.body.view).toBe('End-of-day summary')
+    expect(live.body.window.kind).toBe('quarter')
     expect(live.body.window.date).toBe(today)
     expect(live.body.source).toBeUndefined()
     expect(dated.response.status).toBe(200)
     expect(dated.body).toEqual(archive[recent])
     expect(listed.response.status).toBe(200)
     expect(listed.body.dates).toEqual([today, recent, older])
-    expect(stale.response.status).toBe(404)
-    expect(stale.body).toMatchObject({ error: 'not_found' })
-    expect(absent.response.status).toBe(404)
-    expect(absent.body).toMatchObject({ error: 'not_found' })
+    expect(stale.response.status).toBe(200)
+    expect(stale.body.window).toMatchObject({ kind: 'day', date: tooOld })
+    expect(stale.body.source).toBeUndefined()
+    expect(absent.response.status).toBe(200)
+    expect(absent.body.window).toMatchObject({ kind: 'day', date: missingDate })
     const datedToday = await json(base, `/api/summary?date=${today}`)
     expect(datedToday.response.status).toBe(200)
-    expect(datedToday.body).toEqual(archive[today])
+    expect(datedToday.body.window).toMatchObject({ kind: 'day', date: today })
+    expect(datedToday.body.source).toBeUndefined()
+    const invalid = await json(base, '/api/summary?date=not-a-date')
+    expect(invalid.response.status).toBe(404)
+    expect(invalid.body).toMatchObject({ error: 'not_found' })
   })
 
   it('lists today and falls back to the live windowed summary when the archive misses today', async () => {
