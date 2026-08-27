@@ -14,12 +14,13 @@ root-cause, or causation-PR conclusions.
 - Implemented: Stage 3 focused old-vs-new evaluation and static review artifacts.
 - qa-skills branch: `codex/causal-rca-hardening-s1`
 - global agents branch: `codex/causal-diagnosis-hardening-s2`
-- PRs: none; all changes remain uncommitted and unpushed.
+- qa-skills commit: `9eccaab84`; PR: https://github.com/xuyin_mstr/qa-skills/pull/789
+- global agents commit: `4182ffe`; PR: https://github.com/snowshine0216/agents-config/pull/2
 
 ## Done (with evidence)
 
 - [x] Customer skill uses independent `scopeDomain`, `changeStatus`, and aligned causal
-  status values — evidence: 101 focused tests passing.
+  status values — evidence: 205 customer tests and 2,721 pre-push tests passing.
 - [x] Current internal reproduction alone leaves product-code versus unsupported
   capability unresolved — evidence: classification regression tests and refined eval.
 - [x] Established cause requires supported-vs-falsified discriminating evidence and an
@@ -40,7 +41,7 @@ root-cause, or causation-PR conclusions.
 ## Remaining
 
 - [x] Human review of the two static eval viewers.
-- [ ] Commit/ship each repository separately; do not include evaluation
+- [x] Commit/ship each repository separately; do not include evaluation
   workspaces or unrelated untracked files unless explicitly desired.
 - [x] Retain the deprecated qa-skills RCA workflows unchanged; removal is outside this
   work.
@@ -76,8 +77,7 @@ root-cause, or causation-PR conclusions.
 - Do not reintroduce `upgrade-regression` or `product-regression` as combined classes;
   scope and history are intentionally independent.
 
-## Next command to run
+## Next action
 
-```bash
-npx vitest run skills/customer-defect-analysis/scripts/test
-```
+Review the linked PRs and preserve the evidence gates when extending either diagnosis
+workflow.
