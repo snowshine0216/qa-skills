@@ -146,6 +146,7 @@ Plan-milestone ingest gates landed. The two open items below need a design decis
 
 ## Followups — qa-wdio-author generic-v2 (v0.17.1.26)
 
+- [ ] **`gh pr edit` on PR reuse is allowFail.** `openPullRequest` can stamp pr completed while the GitHub body stays stale if edit fails or the worktree is not on `identity.head`.
 - [ ] **Concurrent `--resume` / `--supersede-run` has no worktree lock.** Two processes can interleave `task.json` / git / Jenkins on the shared `QA_WDIO_WORKTREE`.
 - [ ] **Jenkins poll has no deadline.** `confirmCiRun` `spawnSync` + `for (;;)` can hang if `jenkins.mjs` never returns a terminal result.
 - [ ] **Author TC presence is substring.** `evaluateAuthorCompletion` uses `specText.includes(id)`, so `TC81200_1` matches `TC81200_10`.
