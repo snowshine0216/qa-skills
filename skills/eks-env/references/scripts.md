@@ -237,6 +237,38 @@ The script preflights `metadata.managedFields`. If stale `kubectl-patch` or
 
 ---
 
+## set-strategy-license.sh — rotate the Strategy license safely
+
+```bash
+bash skills/eks-env/scripts/set-strategy-license.sh <alias> [--dry-run] [--verify-only] [--allow-status-override]
+```
+
+Reads `STRATEGY_LIC` from the environment or the primary checkout's `.env`; the
+environment value wins. The value is never printed or passed in a command
+argument. The script creates a user-owned content-addressed Secret named
+`strategy-license-<sha256-prefix>`, with data key `license`, then sets
+`spec.licenseSecret` to that name and clears `spec.license`. It never changes a
+controller-owned `mstr-env-*-license` Secret.
+
+`--dry-run` prints the resolved CR and a redacted plan without mutations.
+`--verify-only` performs the complete read-only generation, StatefulSet-volume,
+rollout, and mounted-fingerprint verification; it does not require the CR to be
+`RUNNING`. A normal apply requires `RUNNING`. With `--allow-status-override`,
+the spec and transient `RUNNING` status are submitted in one merge patch, which
+avoids the webhook status/spec race. A failed rollout verification restores the
+prior `spec.licenseSecret` and `spec.license` through stdin-only patch data.
+
+The operator copies the source key into its controller-owned runtime Secret's
+`licensekey`; the iserver StatefulSet continues to mount that runtime Secret.
+The apply waits for installed generation convergence, the unique iserver
+runtime Secret fingerprint, rollout success, and the mounted license
+fingerprint. It does not require the whole environment to become `RUNNING`
+afterward. On **u6btx**,
+run `bash skills/eks-env/scripts/restore-sap-bw.sh u6btx` after the iserver
+rollout because the SAP BW image-filesystem components are recreated.
+
+---
+
 ## resolve-ns.sh — resolve alias to namespace, and namespace to CR name
 
 Sourced, not executed. Provides two functions used by every other script.
