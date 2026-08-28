@@ -72,7 +72,8 @@ Bounded retry, then halt `analysis-unconfirmed`.
 Done when `--approve-plan` matches the contract digest of
 `ledger/automation_contract.json`.
 
-Writes the human projection `work/automation_plan.md`. Halt `plan-unconfirmed`
+Writes the human projection `work/automation_plan.md`. Plan table and PR coverage
+come from contract `purpose` and named `objects`. Halt `plan-unconfirmed`
 until that digest matches. Attestation is the contract digest, not the markdown
 bytes. Mutating the contract JSON invalidates a previous approval.
 

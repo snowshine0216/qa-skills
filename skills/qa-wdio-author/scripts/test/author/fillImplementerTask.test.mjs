@@ -70,6 +70,10 @@ describe('fillImplementerTask', () => {
     expect(filled).toContain(CONTRACT.config_path)
     expect(filled).toContain(CONTRACT.spec_paths[0])
     expect(filled).toContain(CONTRACT.selected_cases[0].id)
+    expect(filled).toContain(CONTRACT.selected_cases[0].purpose)
+    expect(filled).toContain(
+      `${CONTRACT.selected_cases[0].id} | ${CONTRACT.selected_cases[0].purpose} | none | ${CONTRACT.selected_cases[0].spec_path}`,
+    )
     expect(filled).toContain(CONTRACT.user_roles[0].role)
     expect(filled).not.toMatch(/\{\{[A-Z_]+\}\}/)
     expect(filled).not.toContain(LIVE_WEB_DOSSIER)

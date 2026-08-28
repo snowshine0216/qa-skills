@@ -9,7 +9,9 @@
   "selected_cases": [
     {
       "id": "TC90001_1",
-      "spec_path": "tests/wdio/specs/regression/filters/FolderFilter.spec.js"
+      "spec_path": "tests/wdio/specs/regression/filters/FolderFilter.spec.js",
+      "purpose": "add folder-filter suite",
+      "objects": ["target folder", "folder path"]
     }
   ],
   "spec_paths": [

@@ -11,7 +11,7 @@ The planner writes `ledger/automation_contract.draft.json` as a JSON object with
 - `mode` — `refactor` when editing an existing suite, `create` when adding files
 - `suite_slug` — kebab-case
 - `config_path` — repo-relative WDIO XML under `tests/wdio/`
-- `selected_cases` — non-empty `{ id, spec_path }` rows
+- `selected_cases` — non-empty `{ id, spec_path, purpose, objects }` rows; `purpose` is a non-empty string; `objects` is named objects (never 32-char hex GUIDs; empty array allowed)
 - `spec_paths` — unique repo-relative spec files under `tests/wdio/`
 - `declared_changes` — `{ path, action }` rows (`create`, `modify`, or `delete`) under `tests/wdio/`; empty when the suite already exists
 - `user_roles` — non-empty `{ role, username }` rows; one role is `primary`

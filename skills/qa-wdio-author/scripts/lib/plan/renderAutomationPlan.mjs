@@ -45,14 +45,26 @@ function renderEnvironment({ task, contract }) {
   ].join('\n')
 }
 
+function objectsCell(objects) {
+  const names = Array.isArray(objects)
+    ? objects.map((name) => String(name).trim()).filter(Boolean)
+    : []
+  return names.length === 0 ? 'none' : names.join(', ')
+}
+
 function renderSelectedCases(contract) {
   const cases = Array.isArray(contract.selected_cases) ? contract.selected_cases : []
-  const rows = cases.map((item) => pipeRow([`\`${item.id}\``, `\`${item.spec_path}\``]))
+  const rows = cases.map((item) => pipeRow([
+    `\`${item.id}\``,
+    present(item.purpose),
+    objectsCell(item.objects),
+    `\`${item.spec_path}\``,
+  ]))
   return [
     '## Selected cases',
     '',
-    '| id | spec_path |',
-    '|---|---|',
+    '| id | purpose | objects | spec_path |',
+    '|---|---|---|---|',
     ...rows,
   ].join('\n')
 }

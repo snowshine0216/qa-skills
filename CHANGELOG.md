@@ -1,3 +1,9 @@
+## [0.17.1.29] - 2026-08-28
+
+### Changed
+
+- **qa-wdio-author plan and PR coverage are granular.** `selected_cases` require `purpose` and named `objects` (no GUIDs). The automation plan table and GitHub PR body list id, purpose, and objects. Reusing an existing PR updates the body.
+
 ## [0.17.1.28] - 2026-08-27
 
 ### Added

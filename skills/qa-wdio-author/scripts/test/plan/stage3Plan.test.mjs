@@ -186,7 +186,7 @@ describe('Stage 2 digest-bound plan approval (A2)', () => {
     expect(second.exitCode).toBe(0)
     expect(second.stdout).toContain('SPAWN_MANIFEST:')
     expect(digestLine(readFileSync(join(first.runDir, 'halt_plan.md'), 'utf8'))).toBe(TC_DIGEST)
-    expect(readFileSync(planPath)).toEqual(flipped)
+    expect(readFileSync(planPath)).toEqual(original)
 
     const task = readJson(join(first.runDir, 'task.json'))
     expect(task.plan_digest).toBe(TC_DIGEST)

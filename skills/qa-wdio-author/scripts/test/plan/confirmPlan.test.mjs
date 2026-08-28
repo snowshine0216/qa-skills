@@ -96,19 +96,19 @@ describe('confirmPlan', () => {
     expect(result.digest).toBe(digest)
   })
 
-  it('does not change the digest when markdown is flipped, and --approve-plan still attests the contract', async () => {
+  it('rewrites stale markdown from the contract; --approve-plan still attests the contract digest', async () => {
     seedContract(runDir, contract)
     const flipped = '# flipped projection\n'
     seedMarkdown(runDir, flipped)
-    const halted = await confirmPlan({
-      runDir,
-      parsed: parsedFor(),
-      task: taskFor(),
-    })
-    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe(flipped)
+    const task = taskFor()
+    const parsed = parsedFor()
+    const expected = renderAutomationPlan({ contract, task, parsed })
+    const halted = await confirmPlan({ runDir, parsed, task })
+    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe(expected)
     expect(halted.status).toBe('halt')
     expect(halted.digest).toBe(digest)
-    expect(halted.planMarkdown).toBe(flipped)
+    expect(halted.planMarkdown).toBe(expected)
+    expect(halted.digest).not.toBe(planDigest(expected))
 
     const approved = await confirmPlan({
       runDir,
@@ -122,7 +122,7 @@ describe('confirmPlan', () => {
       digest,
       approved_at: approved.task.plan_approval.approved_at,
     })
-    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe(flipped)
+    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe(expected)
   })
 
   it('clears approval and re-halts when a contract field mutates', async () => {
@@ -151,26 +151,25 @@ describe('confirmPlan', () => {
     expect(result.task.plan_approval).toBeNull()
   })
 
-  it('keeps frozen approval when contract bytes are unchanged even if markdown was flipped', async () => {
+  it('keeps frozen approval when contract bytes are unchanged and rewrites stale markdown', async () => {
     seedContract(runDir, contract)
     seedMarkdown(runDir, '# flipped projection\n')
-    const result = await confirmPlan({
-      runDir,
-      parsed: parsedFor(),
-      task: taskFor({
-        plan_digest: digest,
-        plan_approval: {
-          approved: true,
-          digest,
-          approved_at: '2026-08-26T00:00:00.000Z',
-        },
-      }),
+    const task = taskFor({
+      plan_digest: digest,
+      plan_approval: {
+        approved: true,
+        digest,
+        approved_at: '2026-08-26T00:00:00.000Z',
+      },
     })
+    const parsed = parsedFor()
+    const expected = renderAutomationPlan({ contract, task, parsed })
+    const result = await confirmPlan({ runDir, parsed, task })
     expect(result.status).toBe('frozen')
     expect(result.digest).toBe(digest)
     expect(result.task.plan_approval.approved).toBe(true)
     expect(result.task.plan_approval.digest).toBe(digest)
-    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe('# flipped projection\n')
+    expect(readFileSync(automationPlanPath(runDir), 'utf8')).toBe(expected)
   })
 
   it('returns invalid when the contract JSON no longer validates', async () => {

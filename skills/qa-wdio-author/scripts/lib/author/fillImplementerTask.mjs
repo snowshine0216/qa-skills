@@ -22,7 +22,14 @@ function formatPermittedPaths(contract) {
 
 function formatSelectedCases(contract) {
   return listed(contract?.selected_cases)
-    .map((item) => `${item?.id ?? ''} ${item?.spec_path ?? ''}`.trim())
+    .map((item) => {
+      const objects = Array.isArray(item?.objects) && item.objects.length > 0
+        ? item.objects.join(', ')
+        : 'none'
+      return [item?.id, item?.purpose, objects, item?.spec_path]
+        .map((part) => String(part ?? '').trim())
+        .join(' | ')
+    })
     .join('\n')
 }
 

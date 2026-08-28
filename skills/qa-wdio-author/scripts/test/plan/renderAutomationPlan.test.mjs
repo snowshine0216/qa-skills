@@ -85,6 +85,25 @@ describe('renderAutomationPlan tc-shape projection', () => {
     expect(markdown).toMatch(/\*\*none\*\*/)
   })
 
+  it('projects selected cases as id, purpose, objects, spec_path', () => {
+    const section = markdown.split('## Selected cases')[1].split('## Bindings')[0]
+    expect(section).toContain('| id | purpose | objects | spec_path |')
+    expect(section).toContain('TC81200_1')
+    expect(section).toContain('keep report SQL View coverage')
+    expect(section).toContain('SQL View report')
+  })
+
+  it('renders none when a case has no named objects', () => {
+    const contract = {
+      ...TC_CONTRACT,
+      selected_cases: TC_CONTRACT.selected_cases.map((item) => ({ ...item, objects: [] })),
+    }
+    const section = renderAutomationPlan({ ...TC_INPUT, contract })
+      .split('## Selected cases')[1]
+      .split('## Bindings')[0]
+    expect(section).toMatch(/\| none \|/)
+  })
+
   it('does not contain item-description, BCED, or Home/Folder bind checklist copy', () => {
     expect(markdown).not.toMatch(/item-description/i)
     expect(markdown).not.toMatch(/ItemInfo/)
@@ -107,6 +126,8 @@ describe('renderAutomationPlan prose-shape projection', () => {
     expect(markdown).toContain('`object_id_name`')
     expect(markdown).toContain('`string_array`')
     expect(markdown).toContain('TC90001_1')
+    expect(markdown).toContain('add folder-filter suite')
+    expect(markdown).toContain('target folder, folder path')
     expect(markdown).toContain('FolderFilter.config.xml')
     expect(markdown).toContain('tests/wdio/specs/regression/filters/objects.js')
     expect(markdown).not.toMatch(/\*\*none\*\*/)
