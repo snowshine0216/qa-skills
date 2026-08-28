@@ -59,6 +59,7 @@ eks-update()       { bash $EKS_SCRIPTS/update-env.sh "$@"; }
 eks-migrate()      { bash $EKS_SCRIPTS/migrate-from-tanzu.sh "$@"; }
 eks-aiconfig()     { bash $EKS_SCRIPTS/set-aiconfig.sh "$@"; }
 eks-aiconfig-v2()  { bash $EKS_SCRIPTS/set-aiconfig-v2.sh "$@"; }
+set-strategy-license() { bash $EKS_SCRIPTS/set-strategy-license.sh "$@"; }
 eks-sap()          { bash $EKS_SCRIPTS/restore-sap-bw.sh "$@"; }
 eks-msireg()       { bash $EKS_SCRIPTS/repair-msireg.sh "$@"; }
 eks-backup()       { bash $EKS_SCRIPTS/backup-to-s3.sh "$@"; }
@@ -122,6 +123,7 @@ eks-msireg u6btx                               # diagnose corrupt MSIReg.reg (is
 eks-msireg u6btx --fix                         # repair: drop truncated [HKEY_ headers from PV + workdir copies
 eks-aiconfig v85h4 /tmp/aiconfig.json  # legacy: update aiConfig.json in operator-owned AI secret (pre-26.05)
 eks-aiconfig-v2 v85h4 /tmp/aiConfig.json /tmp/llm_cloud_config.json  # 26.05+: user-owned secret + spec.aiConfigSecret
+set-strategy-license u6btx --dry-run               # preview a redacted Strategy-license rotation
 eks-jfrog u6btx --branch m2605                 # pin to the latest container build from creation branch m2605
 eks-jfrog u6btx --build 11.6.0600.0420         # pin to an exact container build version
 eks-jfrog u6btx --branch m2605 --no-apply      # patch YAML only (no kubectl apply)
