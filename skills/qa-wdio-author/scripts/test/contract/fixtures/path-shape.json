@@ -9,7 +9,9 @@
   "selected_cases": [
     {
       "id": "TC81200_1",
-      "spec_path": "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js"
+      "spec_path": "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js",
+      "purpose": "keep report SQL View spec",
+      "objects": ["SQL View report"]
     }
   ],
   "spec_paths": [

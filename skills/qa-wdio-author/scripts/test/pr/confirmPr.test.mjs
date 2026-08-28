@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { confirmPr } from '../../lib/pr/confirmPr.mjs'
 import { PrError } from '../../lib/pr/prError.mjs'
+import { prIdentity, renderPrBody } from '../../lib/pr/prIdentity.mjs'
 import { localRunSuites } from '../local-run/fixtures/suites.mjs'
 import { readSpy, STUB_PR_URL, writeStage5Stubs } from '../local-run/fixtures/stubBinaries.mjs'
 
@@ -95,7 +96,7 @@ describe('confirmPr', () => {
     expect(flagValue(create.argv, '--base')).toBe(identity.base)
     expect(flagValue(create.argv, '--head')).toBe(identity.head)
     expect(flagValue(create.argv, '--title')).toBe(identity.title)
-    expect(flagValue(create.argv, '--body')).toBe(`${identity.title}\n`)
+    expect(flagValue(create.argv, '--body')).toBe(renderPrBody(contract))
     expect(create.argv).not.toContain('--assignee')
     expect(create.argv.join(' ')).not.toContain('bohu_mstr')
     expect(create.argv.join(' ')).not.toMatch(/auto-merge/i)
@@ -133,8 +134,26 @@ describe('confirmPr', () => {
     await runConfirm(stubs, { QA_WDIO_GH_LIST: '' })
     const gh = readSpy(stubs.ghSpy)
     const list = gh.find((entry) => entry.argv.includes('list'))
+    const edit = gh.find((entry) => entry.argv.includes('edit'))
     expect(flagValue(list.argv, '--repo')).toBe(identity.repository)
     expect(flagValue(list.argv, '--head')).toBe(identity.head)
+    expect(flagValue(edit.argv, '--repo')).toBe(identity.repository)
+    expect(flagValue(edit.argv, '--body')).toBe(renderPrBody(contract))
     expect(gh.some((entry) => entry.argv.includes('create'))).toBe(false)
+  })
+})
+
+describe('renderPrBody', () => {
+  it('is the PR title plus an automation coverage table from purpose and objects', () => {
+    const body = renderPrBody(contract)
+    const row = contract.selected_cases[0]
+    expect(prIdentity(contract).body).toBe(body)
+    expect(body.startsWith(`${contract.pr.title}\n`)).toBe(true)
+    expect(body).toContain('## Automation coverage')
+    expect(body).toContain('| id | purpose | objects |')
+    expect(body).toContain(row.id)
+    expect(body).toContain(row.purpose)
+    expect(body).toContain(row.objects.join(', '))
+    expect(body).not.toContain(row.spec_path)
   })
 })

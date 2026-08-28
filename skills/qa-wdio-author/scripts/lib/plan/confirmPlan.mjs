@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises'
-import { fileExists, nowIso, readJson, writeFileAtomic } from '../../../../../lib/json-io.mjs'
+import { nowIso, readJson, writeFileAtomic } from '../../../../../lib/json-io.mjs'
 import { validateContract } from '../contract/validate.mjs'
 import { automationPlanPath, contractDigest, contractPath } from '../contract/paths.mjs'
 import { renderAutomationPlan } from './renderAutomationPlan.mjs'
@@ -22,7 +21,6 @@ function withHaltDigest(task, digest) {
 
 async function loadOrWritePlan({ runDir, contract, task, parsed }) {
   const path = automationPlanPath(runDir)
-  if (await fileExists(path)) return readFile(path, 'utf8')
   const markdown = renderAutomationPlan({ contract, task, parsed })
   await writeFileAtomic(path, markdown)
   return markdown
@@ -34,7 +32,7 @@ async function loadContract(runDir) {
   return json
 }
 
-/** Load the contract, project markdown once, freeze/approve/halt by contract digest. */
+/** Load the contract, rewrite the plan projection, freeze/approve/halt by contract digest. */
 export async function confirmPlan({ runDir, parsed = {}, task = {} } = {}) {
   const json = await loadContract(runDir)
   const validated = validateContract(json, { feature: parsed.feature })

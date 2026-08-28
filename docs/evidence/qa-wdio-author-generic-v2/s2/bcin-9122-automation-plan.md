@@ -16,9 +16,9 @@ Status: awaiting `--approve-plan`
 
 ## Selected cases
 
-| id | spec_path |
-|---|---|
-| `TC81200_1` | `tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js` |
+| id | purpose | objects | spec_path |
+|---|---|---|---|
+| `TC81200_1` | keep report SQL View coverage | SQL View report | `tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js` |
 
 ## Bindings
 

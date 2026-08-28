@@ -4,14 +4,32 @@ import { exactKeyErrors } from './validateKeys.mjs'
 import { declaredPathError, wdioPathError } from './validatePaths.mjs'
 
 const CHANGE_ACTIONS = Object.freeze(['create', 'modify', 'delete'])
+const CASE_KEYS = Object.freeze(['id', 'spec_path', 'purpose', 'objects'])
+const GUID_NAME = /^[0-9A-Fa-f]{32}$/
+
+function objectNameErrors(objects, prefix) {
+  if (!Array.isArray(objects)) return [`${prefix}.objects must be an array`]
+  return objects.flatMap((name, index) => {
+    const field = `${prefix}.objects[${index}]`
+    if (typeof name !== 'string' || name.trim() === '') {
+      return [`${field} must be a non-empty string`]
+    }
+    if (GUID_NAME.test(name.trim())) return [`${field} must not be a GUID`]
+    return []
+  })
+}
 
 function caseItemErrors(item, index, specSet) {
   const prefix = `selected_cases[${index}]`
   if (!isPlainObject(item)) return [`${prefix} must be an object`]
-  const errors = exactKeyErrors(item, ['id', 'spec_path'], prefix)
+  const errors = exactKeyErrors(item, CASE_KEYS, prefix)
   if (typeof item.id !== 'string' || item.id.trim() === '') {
     errors.push(`${prefix}.id must be a non-empty string`)
   }
+  if (typeof item.purpose !== 'string' || item.purpose.trim() === '') {
+    errors.push(`${prefix}.purpose must be a non-empty string`)
+  }
+  errors.push(...objectNameErrors(item.objects, prefix))
   const pathError = wdioPathError(item.spec_path, `${prefix}.spec_path`)
   if (pathError) return [...errors, pathError]
   if (!specSet.has(item.spec_path)) {

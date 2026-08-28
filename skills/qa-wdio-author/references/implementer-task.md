@@ -18,6 +18,8 @@ Work only on this exact permitted path set. Forbid edits outside it.
 
 ## Selected cases
 
+Each listing includes id, purpose, objects, and spec_path.
+
 {{SELECTED_CASES}}
 
 ## User roles

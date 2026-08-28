@@ -28,3 +28,5 @@ Write JSON only at the two paths below. The orchestrator materializes them from 
 Match schema {{CONTRACT_SCHEMA_VERSION}}. ALL contract paths including `declared_changes` stay under `tests/wdio/`. Leave `binding_requirements` as `[]` when existing constants already identify the target.
 
 The draft is the automation contract: repository, base, head, mode (`refactor` or `create`), suite slug, config path, selected cases, spec paths, declared file changes, user roles, binding requirements, local command identity, PR metadata, and CI identity.
+
+Each `selected_cases` row has `id`, `spec_path`, a non-empty `purpose`, and `objects` (named objects, never GUIDs; empty array allowed). The planner writes `purpose` and `objects`.

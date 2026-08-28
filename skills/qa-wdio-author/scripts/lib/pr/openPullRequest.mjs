@@ -27,9 +27,20 @@ function createPrUrl(env, cwd, identity) {
   return ''
 }
 
+function editPrBody(env, cwd, identity) {
+  runGh(env, cwd, [
+    'pr', 'edit',
+    '--repo', identity.repository,
+    '--body', identity.body,
+  ], { allowFail: true })
+}
+
 export function openPullRequest(env, worktreePath, identity) {
   const listed = listPrUrl(env, worktreePath, identity)
-  if (listed) return listed
+  if (listed) {
+    editPrBody(env, worktreePath, identity)
+    return listed
+  }
   const created = createPrUrl(env, worktreePath, identity)
   if (created) return created
   const again = listPrUrl(env, worktreePath, identity)

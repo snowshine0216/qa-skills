@@ -94,10 +94,61 @@ describe('validateContract failures', () => {
     input.selected_cases = [{
       id: 'TC81200_1',
       spec_path: 'tests/wdio/specs/regression/other/Other.spec.js',
+      purpose: 'keep report SQL View coverage',
+      objects: ['SQL View report'],
     }]
     const result = validateContract(input)
     expect(result.ok).toBe(false)
     expect(result.errors).toContain('selected_cases[0].spec_path is not listed in spec_paths')
+  })
+
+  it('rejects selected_cases missing purpose or objects', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    const { purpose: _purpose, objects: _objects, ...rest } = input.selected_cases[0]
+    input.selected_cases = [rest]
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain(
+      'selected_cases[0] must have exact keys id, spec_path, purpose, objects',
+    )
+  })
+
+  it('rejects an empty purpose', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.selected_cases = [{ ...input.selected_cases[0], purpose: '   ' }]
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain('selected_cases[0].purpose must be a non-empty string')
+  })
+
+  it('rejects GUID object names', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.selected_cases = [{
+      ...input.selected_cases[0],
+      objects: ['0123456789ABCDEF0123456789ABCDEF'],
+    }]
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain('selected_cases[0].objects[0] must not be a GUID')
+  })
+
+  it('accepts purpose with named objects and with an empty objects array', () => {
+    const named = cloneJson(loadContractFixture('tc-shape'))
+    named.selected_cases = [{
+      ...named.selected_cases[0],
+      purpose: 'keep report SQL View coverage',
+      objects: ['SQL View report'],
+    }]
+    const namedResult = validateContract(named, { feature: 'BCIN-9122' })
+    expect(namedResult.ok).toBe(true)
+    expect(namedResult.value.selected_cases[0].purpose).toBe('keep report SQL View coverage')
+    expect(namedResult.value.selected_cases[0].objects).toEqual(['SQL View report'])
+
+    const empty = cloneJson(named)
+    empty.selected_cases = [{ ...empty.selected_cases[0], objects: [] }]
+    const emptyResult = validateContract(empty, { feature: 'BCIN-9122' })
+    expect(emptyResult.ok).toBe(true)
+    expect(emptyResult.value.selected_cases[0].objects).toEqual([])
   })
 
   it('rejects a path outside tests/wdio that is not a declared change', () => {

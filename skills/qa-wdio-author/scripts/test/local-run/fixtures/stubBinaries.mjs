@@ -93,6 +93,9 @@ if (args.includes('list')) {
   process.stdout.write(args.includes('--jq') ? url + '\\n' : JSON.stringify([{ url }]) + '\\n')
   process.exit(0)
 }
+if (args.includes('edit')) {
+  process.exit(0)
+}
 process.exit(0)
 `
 }

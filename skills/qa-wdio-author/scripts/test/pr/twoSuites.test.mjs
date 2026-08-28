@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { confirmPr } from '../../lib/pr/confirmPr.mjs'
-import { prIdentity } from '../../lib/pr/prIdentity.mjs'
+import { prIdentity, renderPrBody } from '../../lib/pr/prIdentity.mjs'
 import { localRunSuites } from '../local-run/fixtures/suites.mjs'
 import { readSpy, writeStage5Stubs } from '../local-run/fixtures/stubBinaries.mjs'
 
@@ -66,14 +66,18 @@ describe('two-suite PR identity', () => {
       head: 'codex/bcin-9122-report-sql-view',
       title: 'BCIN-9122; keep report SQL View coverage',
     })
-    expect(sql.body).toBe(`${sqlView.contract.pr.title}\n`)
+    expect(sql.body).toBe(renderPrBody(sqlView.contract))
+    expect(sql.body).toContain('keep report SQL View coverage')
+    expect(sql.body).toContain('SQL View report')
     expect(syn).toMatchObject({
       repository: 'mstr-kiai/web-dossier',
       base: 'release',
       head: 'codex/feat-syn-folder-filter',
       title: 'FEAT-SYN; add folder-filter suite',
     })
-    expect(syn.body).toBe(`${synthetic.contract.pr.title}\n`)
+    expect(syn.body).toBe(renderPrBody(synthetic.contract))
+    expect(syn.body).toContain('add folder-filter suite')
+    expect(syn.body).toMatch(/\| none \|/)
     expect(sql.base).not.toBe(syn.base)
     expect(sql.head).not.toBe(syn.head)
     expect(sql.title).not.toBe(syn.title)
@@ -94,7 +98,7 @@ describe('two-suite PR identity', () => {
       expect(flagValue(createArgv, '--base')).toBe(base)
       expect(flagValue(createArgv, '--head')).toBe(suite.head)
       expect(flagValue(createArgv, '--title')).toBe(title)
-      expect(flagValue(createArgv, '--body')).toBe(`${title}\n`)
+      expect(flagValue(createArgv, '--body')).toBe(renderPrBody(suite.contract))
       expect(receipt).toMatchObject({
         title, base, head: suite.head, repository, branch: suite.head, assignee: null,
       })
