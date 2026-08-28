@@ -1,3 +1,9 @@
+## [0.17.1.30] - 2026-08-28
+
+### Added
+
+- **EKS Strategy license refresh.** The `eks-env` skill can load `STRATEGY_LIC` without exposing it, update a content-addressed source Secret and `MstrEnvironment` reference, verify operator propagation through every iServer replica, and restore the prior reference when verification fails.
+
 ## [0.17.1.29] - 2026-08-28
 
 ### Changed

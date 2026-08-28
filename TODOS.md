@@ -12,6 +12,14 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — EKS Strategy license refresh (v0.17.1.30)
+
+- [ ] **Fence the initial CR patch with `resourceVersion`.** Refuse to overwrite a license rotation that races between the initial CR read and mutation.
+- [ ] **Verify rollback through the controller runtime Secret and every iServer mount.** Restoring only the CR fields and generation can leave workloads on bytes from the failed rotation.
+- [ ] **Preserve operator-owned status across override and rollback.** Do not leave fabricated `RUNNING` fields or cleared `serviceStatuses` after an opt-in recovery attempt.
+- [ ] **Bound and retry Kubernetes reads.** Add request timeouts and consume the configured retry budget on transient API, Secret, and pod-exec failures before rolling back.
+- [ ] **Handle interrupted rotations and verify the source Secret.** SIGINT/SIGTERM must leave diagnosable state, and `--verify-only` must prove the content-addressed source Secret has the expected `license` bytes.
+
 ## Followups — customer-defect-triage ops (v0.17.1.28)
 
 - [ ] **Retry Attention Teams when the webhook fails.** Failed `postAdaptiveCard` is not persisted; the next hour sees `needsAttention` already true and never resends.
