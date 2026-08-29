@@ -89,7 +89,9 @@ describe('renderAutomationPlan tc-shape projection', () => {
     const section = markdown.split('## Selected cases')[1].split('## Bindings')[0]
     expect(section).toContain('| id | purpose | objects | spec_path |')
     expect(section).toContain('TC81200_1')
-    expect(section).toContain('keep report SQL View coverage')
+    expect(section).toContain(
+      'Library-Report [consumption]: keep report SQL View coverage. Oracle: SQL View result. Sentinel: SQL View rows persist.',
+    )
     expect(section).toContain('SQL View report')
   })
 
@@ -127,10 +129,29 @@ describe('renderAutomationPlan prose-shape projection', () => {
     expect(markdown).toContain('`string_array`')
     expect(markdown).toContain('TC90001_1')
     expect(markdown).toContain('add folder-filter suite')
-    expect(markdown).toContain('target folder, folder path')
+    expect(markdown).toContain('target-folder')
+    expect(markdown).not.toContain('target folder, folder path')
     expect(markdown).toContain('FolderFilter.config.xml')
     expect(markdown).toContain('tests/wdio/specs/regression/filters/objects.js')
     expect(markdown).not.toMatch(/\*\*none\*\*/)
+  })
+})
+
+describe('renderAutomationPlan Skips', () => {
+  const skips = Object.freeze([{
+    change_id: 'PR-13466',
+    surface: 'iServer',
+    reason: 'iServer is not Library; qa-wdio-author authors Library WDIO only',
+  }])
+
+  it('places ## Skips after Selected cases and omits the heading when empty', () => {
+    const withSkips = renderAutomationPlan({ ...TC_INPUT, skips })
+    const names = headingNames(withSkips)
+    expect(names.indexOf('Skips')).toBe(names.indexOf('Selected cases') + 1)
+    expect(withSkips).toContain(
+      '`PR-13466` `iServer`: iServer is not Library; qa-wdio-author authors Library WDIO only',
+    )
+    expect(headingNames(renderAutomationPlan(TC_INPUT))).not.toContain('Skips')
   })
 })
 

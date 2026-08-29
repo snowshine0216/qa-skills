@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { pauseStage } from '../pipeline/stageLifecycle.mjs'
-import { contractDraftPath, sourceInventoryPath } from '../contract/paths.mjs'
+import { contractDraftPath, e2eSuggestionsExtractPath, sourceInventoryPath } from '../contract/paths.mjs'
 import { classifyRequest } from './classifyRequest.mjs'
 import { fillPlannerTask } from './fillPlannerTask.mjs'
 import {
@@ -53,6 +53,7 @@ function plannerTaskText({ runDir, parsed, task, checkoutRoot, outputFile }) {
     requestKind: classified.kind,
     requestValue: classified.value,
     qaPlanPath: qaPlanPathOf(parsed, task),
+    extractPath: e2eSuggestionsExtractPath(runDir),
     checkoutRoot: checkoutRootOf(checkoutRoot),
     inventoryPath: sourceInventoryPath(runDir),
     draftPath: outputFile,

@@ -6,6 +6,7 @@ import {
   automationPlanPath,
   headBranch,
   sourceInventoryPath,
+  e2eSuggestionsExtractPath,
   bindRequirementsPath,
   canonicalContractJson,
   contractDigest,
@@ -33,6 +34,7 @@ describe('contract paths', () => {
   it('resolves source inventory and bind-requirements paths', () => {
     const runDir = '/tmp/runs/20260826T000000Z-abcd1234'
     expect(sourceInventoryPath(runDir)).toBe(`${runDir}/context/source_inventory.json`)
+    expect(e2eSuggestionsExtractPath(runDir)).toBe(`${runDir}/context/e2e_coverage_suggestions.json`)
     expect(bindRequirementsPath(runDir)).toBe(`${runDir}/ledger/bind_requirements.json`)
   })
 

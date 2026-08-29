@@ -12,7 +12,14 @@
 // scenarioBlockBounds, findScenarioBlock, removeScenarioBlock, computeBaseIndent were
 // MOVED (pure move, no behaviour change) to ../scenarioOps/scenarioBlockEngine.mjs,
 // shared with phase 4c's applyCompressGroups.
-import { removeScenarioBlock, computeBaseIndent } from '../scenarioOps/scenarioBlockEngine.mjs'
+import {
+  BULLET_RE,
+  computeBaseIndent,
+  findScenarioBlock,
+  isSameTitleSupersede,
+  removeScenarioBlock,
+  replaceScenarioBody,
+} from '../scenarioOps/scenarioBlockEngine.mjs'
 import { parseSectionTree, locateSection, detectMarkerByDepth } from '../scenarioOps/sectionLocator.mjs'
 
 function indentStr(n) {
@@ -99,14 +106,51 @@ function insertAddBlock(lines, d, baseIndent) {
   return [...lines, ...buildAddBlock(d, baseIndent, detectMarkerByDepth(lines))]
 }
 
-// Pure: applies `rows` to the baseline markdown lines — removes merge-into/supersede
-// blocks, then places add blocks (reusing an existing matching section or appending a
-// new one, both relative to the baseline's own indent). no-change rows are inert.
+function firstChildIndent(lines, block) {
+  const titleIndent = lines[block.start].match(BULLET_RE)[1].length
+  for (let i = block.start + 1; i < block.end; i += 1) {
+    const match = lines[i].match(BULLET_RE)
+    if (match) return match[1].length
+  }
+  return titleIndent + 4
+}
+
+function buildReplacementBody(d, childIndent) {
+  const stepIndent = indentStr(childIndent)
+  const expectedIndent = indentStr(childIndent + 4)
+  const matrixLine = Array.isArray(d.new_matrix) && d.new_matrix.length
+    ? [`${stepIndent}- Applies to: ${d.new_matrix.join('; ')}`]
+    : []
+  const steps = (d.steps || []).flatMap(({ action, expected }) => [
+    `${stepIndent}- ${action}`,
+    `${expectedIndent}- ${expected}`,
+  ])
+  return [...matrixLine, ...steps]
+}
+
+function replaceSameTitleBody(lines, d) {
+  if (!Array.isArray(d.steps) || d.steps.length === 0) {
+    throw new Error(`REFINE_APPLY_STEPS_REQUIRED: same-title supersede of "${d.scenario_title}" needs a non-empty steps array`)
+  }
+  const block = findScenarioBlock(lines, d.scenario_title)
+  if (!block) {
+    throw new Error(`REFINE_APPLY_NO_MATCH: scenario_title "${d.scenario_title}" (${d.disposition}) matched no baseline scenario block`)
+  }
+  return replaceScenarioBody(lines, d.scenario_title, buildReplacementBody(d, firstChildIndent(lines, block)))
+}
+
+function isRemoval(d) {
+  return d.disposition === 'merge-into' || (d.disposition === 'supersede' && !isSameTitleSupersede(d))
+}
+
+// Pure: applies `rows` to the baseline markdown lines — same-title supersede replaces
+// the nested body in place, other merge-into/supersede blocks are removed, then add
+// blocks are placed. no-change rows are inert.
 export function editScenarioBlocks(baseline, rows) {
   const baseLines = baseline.split('\n')
   const baseIndent = computeBaseIndent(baseLines)
-  const toRemove = rows.filter((d) => d.disposition === 'merge-into' || d.disposition === 'supersede')
-  const afterRemoval = toRemove.reduce((acc, d) => removeScenarioBlock(acc, d), baseLines)
+  const afterSameTitle = rows.filter(isSameTitleSupersede).reduce(replaceSameTitleBody, baseLines)
+  const afterRemoval = rows.filter(isRemoval).reduce((acc, d) => removeScenarioBlock(acc, d), afterSameTitle)
   const toAdd = rows.filter((d) => d.disposition === 'add')
   const finalLines = toAdd.reduce((acc, d) => insertAddBlock(acc, d, baseIndent), afterRemoval)
   return finalLines.join('\n')

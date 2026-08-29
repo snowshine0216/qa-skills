@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { isOperatorAskHalt } from '../../../../../lib/run-trace/operatorHalt.mjs'
+import { E2E_ZERO_LIBRARY } from '../../lib/inputs/e2eSuggestions.mjs'
 import { missingInputFields } from '../../lib/inputs/missingFields.mjs'
 import { formatInputsHalt, resumeCommand } from '../../lib/halt/inputsHalt.mjs'
 
@@ -89,6 +90,20 @@ describe('resumeCommand ineligible and qa-plan hint', () => {
     })
     expect(supplied).toContain('--qa-plan /tmp/wrong/qa_plan.md')
     expect(supplied).not.toContain(hint)
+  })
+
+  it('packs zero-Library copy without inlining skip bullets or passwords', () => {
+    const halt = formatInputsHalt({
+      ...base,
+      missing: [E2E_ZERO_LIBRARY],
+    })
+    expect(halt).toContain('HALT_REASON: inputs-unconfirmed')
+    expect(halt).toContain('0 Library-authorable E2e-coverage suggestions')
+    expect(halt).toContain('qa_plan_final.md')
+    expect(halt).toContain('### E2e-coverage suggestions')
+    expect(halt).not.toMatch(/`PR-/)
+    expect(halt).not.toMatch(/password/i)
+    expect(halt).not.toMatch(/--ineligible-user/)
   })
 
   it('never mentions password', () => {

@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest'
-import { buildQaPlanFeishuCard } from '../../lib/notify/buildQaPlanFeishuCard.mjs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { renderFindings } from '../../lib/changeImpact/renderFindings.mjs'
+import { buildQaPlanFeishuCard, buildQaPlanFeishuCardFromRunDir } from '../../lib/notify/buildQaPlanFeishuCard.mjs'
 
 const baseParams = {
   issueKey: 'BCIN-7289',
@@ -137,5 +141,122 @@ describe('buildQaPlanFeishuCard', () => {
       expect(note.tag).toBe('note')
       expect(JSON.stringify(note)).not.toContain('UNREVIEWED draft')
     })
+  })
+
+  const WARN_ATOMS = [
+    { change_id: 'PR-9999', kind: 'named-coordinate-drop', subject: 'Library-Report/authoring' },
+    { change_id: 'PR-9999', kind: 'unexercised-fallback', subject: 'pause mode still returns before that branch' },
+  ]
+  const WARN_COPY = [
+    '⚠️ **Change-impact findings**: 2 unmet on open PRs. See ## Change-impact findings.',
+    '',
+    '- PR-9999 · named-coordinate-drop · Library-Report/authoring',
+    '- PR-9999 · unexercised-fallback · pause mode still returns before that branch',
+  ].join('\n')
+
+  describe('Change-impact findings warn element', () => {
+    it('keeps the green QA Plan Complete header', () => {
+      const card = buildQaPlanFeishuCard({ ...baseParams, warnFindings: WARN_ATOMS })
+      expect(card.header.template).toBe('green')
+      expect(card.header.title.content).toBe('QA Plan Complete — BCIN-7289')
+      expect(card.elements[0].text.content).toContain('✅ All 7 phases done')
+    })
+
+    it('places ⚠️ after Coverage, before pending-review, and before the footer note', () => {
+      const PENDING = { slug: 'capability-matrix-advanced-sort-a1b2c3d4', path: 'knowledge/domain/capability-matrix-advanced-sort-a1b2c3d4.md' }
+      const card = buildQaPlanFeishuCard({ ...baseParams, warnFindings: WARN_ATOMS, pendingReview: PENDING })
+      const order = card.elements.map((el) => JSON.stringify(el)).join('\n')
+      expect(order.indexOf('EndToEnd')).toBeLessThan(order.indexOf('⚠️ **Change-impact findings**'))
+      expect(order.indexOf('⚠️ **Change-impact findings**')).toBeLessThan(order.indexOf('UNREVIEWED draft'))
+      expect(order.indexOf('UNREVIEWED draft')).toBeLessThan(order.indexOf('~42 scenarios'))
+    })
+
+    it('renders ticket-19 heading and bullets in one packed ⚠️ div', () => {
+      const card = buildQaPlanFeishuCard({ ...baseParams, warnFindings: WARN_ATOMS })
+      const warnDivs = card.elements.filter((el) => el.tag === 'div' && JSON.stringify(el).includes('Change-impact findings'))
+      expect(warnDivs).toHaveLength(1)
+      expect(warnDivs[0].text.content).toBe(WARN_COPY)
+    })
+
+    it('omits the ⚠️ element when warnFindings is empty and does not contain 0 unmet', () => {
+      const card = buildQaPlanFeishuCard(baseParams)
+      const content = JSON.stringify(card.elements)
+      expect(content).not.toContain('⚠️ **Change-impact findings**')
+      expect(content).not.toContain('0 unmet')
+    })
+  })
+})
+
+function warnRow(overrides = {}) {
+  return {
+    change_id: 'PR-9999',
+    kind: 'named-coordinate-drop',
+    subject: 'Library-Report/authoring',
+    mint: 'surfaces',
+    state: 'open',
+    status: 'warn',
+    covers: '—',
+    reason: 'unmet',
+    ...overrides,
+  }
+}
+
+describe('buildQaPlanFeishuCardFromRunDir', () => {
+  let runDir
+
+  afterEach(() => {
+    if (runDir) rmSync(runDir, { recursive: true, force: true })
+  })
+
+  function seedRun({ planText, generator, runGenerator } = {}) {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-feishu-from-run-'))
+    if (planText !== undefined) writeFileSync(join(runDir, 'qa_plan_final.md'), planText)
+    if (generator !== undefined) {
+      writeFileSync(join(runDir, 'task.json'), JSON.stringify({ generator }))
+    }
+    if (runGenerator !== undefined) {
+      writeFileSync(join(runDir, 'run.json'), JSON.stringify({ generator: runGenerator }))
+    }
+    return runDir
+  }
+
+  it('includes warn bullets from a parseable simplified promoted table', async () => {
+    const planText = renderFindings([
+      warnRow(),
+      warnRow({
+        kind: 'unexercised-fallback',
+        subject: 'pause mode still returns before that branch',
+        mint: 'fallbacks',
+      }),
+    ])
+    seedRun({ planText, generator: 'simplified' })
+    const card = await buildQaPlanFeishuCardFromRunDir('BCIN-7289', runDir)
+    const content = JSON.stringify(card)
+    expect(content).toContain('PR-9999 · named-coordinate-drop · Library-Report/authoring')
+    expect(content).toContain('PR-9999 · unexercised-fallback · pause mode still returns before that branch')
+    expect(content).toContain('2 unmet on open PRs')
+  })
+
+  it('throws when the promoted table is unparseable on a simplified run', async () => {
+    seedRun({
+      planText: '## Change-impact findings\n\n| nope |\n',
+      generator: 'simplified',
+    })
+    await expect(buildQaPlanFeishuCardFromRunDir('BCIN-7289', runDir))
+      .rejects.toThrow('Change-impact findings table missing or unparseable after promote')
+  })
+
+  it('sends without ⚠️ when generator is comprehensive and the heading is missing', async () => {
+    seedRun({ planText: '# leftover comprehensive\n', generator: 'comprehensive' })
+    const card = await buildQaPlanFeishuCardFromRunDir('BCIN-7289', runDir)
+    const content = JSON.stringify(card)
+    expect(content).not.toContain('⚠️ **Change-impact findings**')
+    expect(card.header.template).toBe('green')
+  })
+
+  it('falls back to run.generator when task has no stamp', async () => {
+    seedRun({ planText: '# leftover comprehensive\n', runGenerator: 'comprehensive' })
+    const card = await buildQaPlanFeishuCardFromRunDir('BCIN-7289', runDir)
+    expect(JSON.stringify(card)).not.toContain('⚠️ **Change-impact findings**')
   })
 })

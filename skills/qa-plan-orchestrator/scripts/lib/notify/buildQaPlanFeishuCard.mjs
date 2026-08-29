@@ -1,6 +1,8 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { readJson } from '../../../../../lib/json-io.mjs'
 import { buildQaPlanFeishuCard, describeArtifact, isPrimarySourceArtifact } from './qaPlanFeishuCardBuilder.mjs'
+import { extractPromotedWarnFindings } from './promotedWarnFindings.mjs'
 
 // Re-exported for backward compatibility — the pure card builder now lives
 // in qaPlanFeishuCardBuilder.mjs (module decomposition batch 1b).
@@ -101,17 +103,39 @@ export async function extractScenarioCount(runDir, featureId) {
   return 0
 }
 
+async function readPlanText(runDir) {
+  try {
+    return await readFile(join(runDir, 'qa_plan_final.md'), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+async function readRunGenerator(runDir) {
+  const task = await readJson(join(runDir, 'task.json'), {})
+  if (task?.generator) return task.generator
+  const run = await readJson(join(runDir, 'run.json'), {})
+  return run?.generator ?? null
+}
+
+export async function loadPromotedWarnFindings(runDir) {
+  const planText = await readPlanText(runDir)
+  const generator = await readRunGenerator(runDir)
+  return extractPromotedWarnFindings({ planText, generator })
+}
+
 // I/O: orchestrate extraction and build full card for a completed run.
 // Item 5.5: `pendingReview` is passed through unchanged — the caller (phase 7
 // / notify.mjs) reads it once from task.json and threads it explicitly, this
 // never re-derives it.
 export async function buildQaPlanFeishuCardFromRunDir(issueKey, runDir, pendingReview = null) {
-  const [featureTitle, parentKey, artifacts, coverageAreas, scenarioCount] = await Promise.all([
+  const [featureTitle, parentKey, artifacts, coverageAreas, scenarioCount, warnFindings] = await Promise.all([
     extractFeatureTitle(runDir, issueKey),
     extractParentKey(runDir, issueKey),
     extractArtifacts(runDir, issueKey),
     extractCoverageAreas(runDir),
     extractScenarioCount(runDir, issueKey),
+    loadPromotedWarnFindings(runDir),
   ])
 
   const topLevelCount = coverageAreas.length
@@ -126,5 +150,6 @@ export async function buildQaPlanFeishuCardFromRunDir(issueKey, runDir, pendingR
     topLevelCount,
     phasesTotal: 7,
     pendingReview,
+    warnFindings,
   })
 }

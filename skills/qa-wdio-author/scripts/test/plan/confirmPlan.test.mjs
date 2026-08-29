@@ -14,6 +14,7 @@ import {
   contractDigest,
   contractPath,
 } from '../../lib/contract/paths.mjs'
+import { writeExtract } from '../analyze/writeExtract.mjs'
 import { confirmPlan } from '../../lib/plan/confirmPlan.mjs'
 import { planDigest } from '../../lib/plan/planDigest.mjs'
 import { renderAutomationPlan } from '../../lib/plan/renderAutomationPlan.mjs'
@@ -192,6 +193,26 @@ describe('confirmPlan', () => {
       parsed: parsedFor(),
       task: taskFor(),
     })).rejects.toThrow(/automation contract is required/)
+  })
+
+  it('projects extract skips into work/automation_plan.md without changing the digest', async () => {
+    seedContract(runDir, contract)
+    const skips = [{
+      change_id: 'PR-13466',
+      surface: 'iServer',
+      reason: 'iServer is not Library; qa-wdio-author authors Library WDIO only',
+    }]
+    await writeExtract(runDir, contract, skips)
+    const task = taskFor()
+    const parsed = parsedFor()
+    const result = await confirmPlan({ runDir, parsed, task })
+    const written = readFileSync(automationPlanPath(runDir), 'utf8')
+    expect(written).toContain(
+      '`PR-13466` `iServer`: iServer is not Library; qa-wdio-author authors Library WDIO only',
+    )
+    expect(written).toContain('## Skips')
+    expect(result.digest).toBe(digest)
+    expect(result.digest).not.toBe(planDigest(written))
   })
 
   it('does not read bind_map.json', async () => {

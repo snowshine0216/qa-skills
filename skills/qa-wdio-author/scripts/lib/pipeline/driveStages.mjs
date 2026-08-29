@@ -32,7 +32,7 @@ export async function haltOpen({ runDir, runId, stage, task, haltText, write }) 
 
 export async function driveInputs({ runDir, runId, mainRoot, parsed, task, save }) {
   const confirmed = await confirmInputs({
-    task, parsed, mainRoot, feature: parsed.feature,
+    task, parsed, mainRoot, feature: parsed.feature, runDir,
   })
   await save(confirmed.task)
   if (confirmed.missing.length === 0) {

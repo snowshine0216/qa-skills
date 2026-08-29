@@ -23,6 +23,8 @@ import { resolveRefineSpine } from './resolveRefineSpine.mjs'
 import { buildRefineSpineStaleMessage } from './buildRefineSpineStaleMessage.mjs'
 import { validateRefineDispositionsShape, buildRefineDiffPrompt, loadExistingDispositionsOrThrow } from './refineDispositions.mjs'
 import { applyRefine } from './applyRefine.mjs'
+import { deriveAutomationSuggestionsForRun } from './deriveAutomationSuggestions.mjs'
+import { deriveChangeImpactForRun } from './deriveChangeImpact.mjs'
 import { lintRefinedPlan } from './lintRefinedPlan.mjs'
 
 // I/O (no try/catch around runSingleAgent — see SIGNAL PROTOCOL above): load
@@ -39,6 +41,19 @@ async function obtainRefineDispositions({ featureId, finalPath, runDir, disposit
   // Under orchestrator dispatch this throws OrchestratorSpawnSignal; control
   // returns here only after --resume, once the agent has written dispositionsPath.
   return loadExistingDispositionsOrThrow(dispositionsPath)
+}
+
+function throwValidationFailed(failures, finalPath) {
+  throw new Error(`REFINE_VALIDATION_FAILED: ${failures.join('; ')}\nBaseline left untouched at ${finalPath}.`)
+}
+
+function validateAppliedPlan({ applied, baseline, auditSidecar, finalPath }) {
+  const outputLint = lintRefinedPlan(applied)
+  if (!outputLint.ok) throwValidationFailed(outputLint.failures, finalPath)
+  const preservation = validateDraftCoveragePreservation(baseline, applied, { auditSidecar })
+  if (!preservation.ok) throwValidationFailed(preservation.failures, finalPath)
+  const journeyPreservation = validateJourneySynthesisTablePreservation(baseline, applied, { auditSidecar })
+  if (!journeyPreservation.ok) throwValidationFailed(journeyPreservation.failures, finalPath)
 }
 
 export async function assembleRefinedPlan({ featureId, runDir, finalPath, baseline, decisionContext }) {
@@ -60,28 +75,16 @@ export async function assembleRefinedPlan({ featureId, runDir, finalPath, baseli
 
   // applyRefine throws REFINE_APPLY_{NO_MATCH,AMBIGUOUS_TITLE,UNKNOWN_DISPOSITION}
   // (binding handoff item 2) — propagates unchanged, baseline untouched.
-  const { plan, auditSidecar } = applyRefine({ baseline, dispositions })
-
-  const outputLint = lintRefinedPlan(plan)
-  if (!outputLint.ok) {
-    throw new Error(`REFINE_VALIDATION_FAILED: ${outputLint.failures.join('; ')}\nBaseline left untouched at ${finalPath}.`)
-  }
-
-  const preservation = validateDraftCoveragePreservation(baseline, plan, { auditSidecar })
-  if (!preservation.ok) {
-    throw new Error(`REFINE_VALIDATION_FAILED: ${preservation.failures.join('; ')}\nBaseline left untouched at ${finalPath}.`)
-  }
-  // Spec §4 pairs validateDraftCoveragePreservation with validateJourneySynthesisTablePreservation
-  // — editScenarioBlocks never touches the "## Journey Synthesis Table" section text
-  // itself, so a merge-into/supersede on a scenario a journey chain references verbatim
-  // would otherwise leave a stale chain reference on disk with nothing to catch it.
-  const journeyPreservation = validateJourneySynthesisTablePreservation(baseline, plan, { auditSidecar })
-  if (!journeyPreservation.ok) {
-    throw new Error(`REFINE_VALIDATION_FAILED: ${journeyPreservation.failures.join('; ')}\nBaseline left untouched at ${finalPath}.`)
-  }
+  const { plan: applied, auditSidecar } = applyRefine({ baseline, dispositions })
+  // Preserve/lint the applied Coverage Draft *before* derived CIF/Automation
+  // headings. parseDraftScenarioEntries folds later ## lines into the last
+  // scenario block, which would false-fail merge-into as a silent regression.
+  validateAppliedPlan({ applied, baseline, auditSidecar, finalPath })
+  const withCif = await deriveChangeImpactForRun({ plan: applied, runDir, featureId })
+  const plan = await deriveAutomationSuggestionsForRun({ plan: withCif, runDir, featureId })
   // Duplicate gate (spec §5 step 4): hints only — reported, never blocking, since
   // --refine has no reviewer round.
-  const dupCandidates = findDuplicateCandidates(parseDraftScenarioEntries(plan))
+  const dupCandidates = findDuplicateCandidates(parseDraftScenarioEntries(applied))
   if (dupCandidates.length > 0) {
     console.log(`REFINE_DUPLICATE_CANDIDATES: ${dupCandidates.map((p) => `"${p.a}" ~ "${p.b}" (${p.ratio.toFixed(2)})`).join('; ')} — hints only, review before the next refine`)
   }

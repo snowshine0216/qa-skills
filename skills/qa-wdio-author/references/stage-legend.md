@@ -21,7 +21,7 @@ Historical runs without `workflow.profile` keep the legacy-v1 ten-row pipeline
 | Stage | Label | Post-completion | What it does |
 |---|---|---|---|
 | `init` | A1 | no | Mints a run directory under output/qa-wdio-author/<FEATURE>/runs/, writes run.json and task.json with the minted run id, and captures operator_request. The feature key is already a CLI argument. |
-| `inputs` | A2 | no | Resolves a Library environment (alias or validated --env-url), the primary automation user, optional role users, and required qa_plan_final.md. Halts as inputs-unconfirmed until those flags are confirmed. Env does not halt. test_progress.md is optional and never a halt. |
+| `inputs` | A2 | no | Resolves a Library environment (alias or validated --env-url), the primary automation user, optional role users, and required qa_plan_final.md. Halts as inputs-unconfirmed until those flags are confirmed, and when ### E2e-coverage suggestions is missing, unparseable, or has zero Library skip: — rows. Env does not halt. test_progress.md is optional and never a halt. |
 | `analyze` | A3 | no | Repository-aware analysis that drafts the automation contract. May halt as analysis-unconfirmed when the draft cannot be validated. |
 | `plan` | A4 | no | Promotes a validated contract and writes the human automation plan. Halts as plan-unconfirmed until --approve-plan matches the digest of the canonical contract. |
 | `bind` | A5 | no | Closes only the bindings the approved contract declares. Never creates objects. Halts as bind-unconfirmed until a valid map is transcribed when bindings are required; otherwise closes as not-applicable. |

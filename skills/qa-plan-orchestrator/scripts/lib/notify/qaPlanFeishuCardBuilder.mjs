@@ -1,4 +1,5 @@
 import { buildCapabilityPendingReviewNoticeText } from '../capability/capabilityPendingReviewNotice.mjs'
+import { formatWarnFindingsCardText } from './promotedWarnFindings.mjs'
 
 const ARTIFACT_DESCRIPTIONS = {
   jira_issue: 'Full Jira detail + child issues',
@@ -50,6 +51,14 @@ function buildPendingReviewElements(pendingReview, issueKey) {
   ]
 }
 
+function buildWarnFindingsElements(warnFindings) {
+  if (!Array.isArray(warnFindings) || warnFindings.length === 0) return []
+  return [
+    { tag: 'hr' },
+    { tag: 'div', text: { tag: 'lark_md', content: formatWarnFindingsCardText(warnFindings) } },
+  ]
+}
+
 function buildArtifactRows(artifacts) {
   return artifacts.map(({ path, description }) => ({
     tag: 'div',
@@ -70,7 +79,7 @@ function buildCoverageRows(coverageAreas) {
   }))
 }
 
-function buildCardElements({ issueKey, featureTitle, parentKey, artifactRows, coverageRows, pendingReview, scenarioCount, topLevelCount, phasesTotal }) {
+function buildCardElements({ issueKey, featureTitle, parentKey, artifactRows, coverageRows, warnFindings, pendingReview, scenarioCount, topLevelCount, phasesTotal }) {
   return [
     { tag: 'div', text: { tag: 'lark_md', content: `✅ All ${phasesTotal} phases done. Here's the summary:` } },
     { tag: 'hr' },
@@ -95,6 +104,7 @@ function buildCardElements({ issueKey, featureTitle, parentKey, artifactRows, co
       { is_short: true, text: { tag: 'lark_md', content: '**Priority**' } },
     ]},
     ...coverageRows,
+    ...buildWarnFindingsElements(warnFindings),
     ...buildPendingReviewElements(pendingReview, issueKey),
     { tag: 'note', elements: [{ tag: 'plain_text', content: `~${scenarioCount} scenarios across ${topLevelCount} top-level categories` }] },
   ]
@@ -111,6 +121,7 @@ export function buildQaPlanFeishuCard({
   topLevelCount,
   phasesTotal = 7,
   pendingReview = null,
+  warnFindings = [],
 }) {
   return {
     header: {
@@ -123,6 +134,7 @@ export function buildQaPlanFeishuCard({
       parentKey,
       artifactRows: buildArtifactRows(artifacts),
       coverageRows: buildCoverageRows(coverageAreas),
+      warnFindings,
       pendingReview,
       scenarioCount,
       topLevelCount,

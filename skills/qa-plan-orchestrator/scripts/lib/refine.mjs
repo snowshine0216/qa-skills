@@ -10,6 +10,7 @@ import { isMainModule } from '../../../../lib/isMainModule.mjs'
 import { parseLintBaseline, formatHaltRefineParse } from './refine/parseLintBaseline.mjs'
 import { loadRefineRoundState } from './refine/loadRefineRoundState.mjs'
 import { redispatchStaleSourceEvidence } from './refine/redispatchStaleSourceEvidence.mjs'
+import { clearRefineRecaptureRound } from './refine/refineRecaptureRound.mjs'
 import { resolveRefineRoundDecision } from './refine/resolveRefineRoundDecision.mjs'
 import { assembleRefinedPlan } from './refine/assembleRefinedPlan.mjs'
 import { commitRefinedRound } from './refine/commitRefinedRound.mjs'
@@ -85,20 +86,22 @@ export async function runRefine(featureId, runDir) {
   if (roundState.halt) { haltRound(roundState); return }
   const { state, prevManifest, captureArrived } = roundState
 
-  // Fix round 1, Finding 1 (plan-constraints.md: "--refine retries both nonterminal
-  // states"): re-dispatch any jira/github evidence source recorded as unavailable or
-  // pre_implementation, strictly BEFORE the no-op gate below so a refreshed artifact's
-  // new hash is what resolveRefineRoundDecision's manifest compares. No try/catch — under
-  // orchestrator dispatch this throws OrchestratorSpawnSignal (relayed as
-  // SPAWN_MANIFEST), propagating unchanged exactly like every other dispatch in this leg.
+  // Live simplified recapture (Jira then GitHub) runs before the no-op gate so a
+  // refreshed artifact's hash is what resolveRefineRoundDecision compares. Spawn
+  // signals propagate unchanged; the recapture sidecar is cleared only after this
+  // session terminates without OrchestratorSpawnSignal (noop, halt, or commit+wiki).
   await redispatchStaleSourceEvidence({ featureId, runDir, task: state.task, run: state.run })
 
   // Decision + capability evidence + no-op check (revision 25: BOTH resolve before the
   // no-op return, so an undecided plan is always asked and a promotion/demotion/article
   // edit is never swallowed as "no evidence changed").
   const decision = await resolveRefineRoundDecision({ featureId, runDir, state, prevManifest, buildRefineEvidenceManifest })
-  if (decision.halt) { haltRound(decision); return }
-  if (decision.noop) { await finishPendingWikiCompile(featureId, runDir, state); return }
+  if (decision.halt) { await clearRefineRecaptureRound(runDir, featureId); haltRound(decision); return }
+  if (decision.noop) {
+    await finishPendingWikiCompile(featureId, runDir, state)
+    await clearRefineRecaptureRound(runDir, featureId)
+    return
+  }
   const { decisionContext, pendingReview, lifecycleHashes } = decision
 
   // Spine refresh + dispositions dispatch/validate + apply + §4 preservation checks +
@@ -120,6 +123,7 @@ export async function runRefine(featureId, runDir) {
   // said so. Strictly after the commit, matching phase7's ordering, and
   // non-fatal by contract: a committed plan is not undone by the hook.
   await runWikiInjectionHook({ featureId, runDir, state, phaseId: 'phase7' })
+  await clearRefineRecaptureRound(runDir, featureId)
 }
 
 if (isMainModule(import.meta.url)) {

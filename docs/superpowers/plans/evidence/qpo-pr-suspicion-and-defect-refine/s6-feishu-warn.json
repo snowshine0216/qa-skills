@@ -1,0 +1,215 @@
+{
+  "header": {
+    "title": {
+      "tag": "plain_text",
+      "content": "QA Plan Complete — BCIN-7289"
+    },
+    "template": "green"
+  },
+  "elements": [
+    {
+      "tag": "div",
+      "text": {
+        "tag": "lark_md",
+        "content": "✅ All 7 phases done. Here's the summary:"
+      }
+    },
+    {
+      "tag": "hr"
+    },
+    {
+      "tag": "div",
+      "fields": [
+        {
+          "is_short": false,
+          "text": {
+            "tag": "lark_md",
+            "content": "**Feature**: Report Editor Feature"
+          }
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "fields": [
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "**Jira**: BCIN-7289"
+          }
+        },
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "**Parent**: BCIN-7000"
+          }
+        }
+      ]
+    },
+    {
+      "tag": "hr"
+    },
+    {
+      "tag": "div",
+      "text": {
+        "tag": "lark_md",
+        "content": "📁 **Artifacts saved**:"
+      }
+    },
+    {
+      "tag": "div",
+      "fields": [
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "**File**"
+          }
+        },
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "**Description**"
+          }
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "fields": [
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "context/jira_issue_BCIN-7289.md"
+          }
+        },
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "Full Jira detail + child issues"
+          }
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "fields": [
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "context/confluence_design_BCIN-7289.md"
+          }
+        },
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "Confluence design specification"
+          }
+        }
+      ]
+    },
+    {
+      "tag": "hr"
+    },
+    {
+      "tag": "div",
+      "text": {
+        "tag": "lark_md",
+        "content": "📋 **QA Plan Coverage**:"
+      }
+    },
+    {
+      "tag": "div",
+      "fields": [
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "**Area**"
+          }
+        },
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "**Priority**"
+          }
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "fields": [
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "EndToEnd"
+          }
+        },
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "P1"
+          }
+        }
+      ]
+    },
+    {
+      "tag": "div",
+      "fields": [
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "Accessibility"
+          }
+        },
+        {
+          "is_short": true,
+          "text": {
+            "tag": "lark_md",
+            "content": "P2"
+          }
+        }
+      ]
+    },
+    {
+      "tag": "hr"
+    },
+    {
+      "tag": "div",
+      "text": {
+        "tag": "lark_md",
+        "content": "⚠️ **Change-impact findings**: 2 unmet on open PRs. See ## Change-impact findings.\n\n- PR-9999 · named-coordinate-drop · Library-Report/authoring\n- PR-9999 · unexercised-fallback · pause mode still returns before that branch"
+      }
+    },
+    {
+      "tag": "hr"
+    },
+    {
+      "tag": "div",
+      "text": {
+        "tag": "lark_md",
+        "content": "⚠️ **Pending Capability Review**: Capability article capability-matrix-advanced-sort-a1b2c3d4 is an UNREVIEWED draft (status: draft). Review knowledge/domain/capability-matrix-advanced-sort-a1b2c3d4.md. Promote: node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs promote --feature BCIN-7289 --slug capability-matrix-advanced-sort-a1b2c3d4. Demote: node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs demote --feature BCIN-7289 --slug capability-matrix-advanced-sort-a1b2c3d4."
+      }
+    },
+    {
+      "tag": "note",
+      "elements": [
+        {
+          "tag": "plain_text",
+          "content": "~42 scenarios across 2 top-level categories"
+        }
+      ]
+    }
+  ]
+}

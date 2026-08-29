@@ -66,7 +66,7 @@ describe('run.sh --generator', () => {
     expect(`${result.stdout}${result.stderr}`).not.toMatch(/Unknown option/)
   })
 
-  it('refine accepts --generator comprehensive and one-shot stamps an unstamped final', { timeout: 70_000 }, () => {
+  it('refine --generator comprehensive refuses an unstamped final', { timeout: 70_000 }, () => {
     const runDir = tempRunDir('fqpo-refine-generator-')
     writeFileSync(join(runDir, 'qa_plan_final.md'), FINALIZED_PLAN)
     writeJson(runDir, 'task.json', {
@@ -74,16 +74,35 @@ describe('run.sh --generator', () => {
       current_phase: 'phase_7_finalization',
     })
     writeJson(runDir, 'run.json', { run_key: 'refine-gen' })
+    const beforeTask = readFileSync(join(runDir, 'task.json'), 'utf8')
 
     const result = runSh(
       ['--refine', 'BCIN-REFINE-GEN', '--generator', 'comprehensive'],
       { FQPO_RUN_DIR: runDir },
     )
     expect(`${result.stdout}${result.stderr}`).not.toMatch(/Unknown option/)
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1)
+    expect(`${result.stdout}${result.stderr}`).toMatch(/--generator comprehensive/)
+    expect(readFileSync(join(runDir, 'task.json'), 'utf8')).toBe(beforeTask)
+  })
+
+  it('refine omit infers simplified on an unstamped final', { timeout: 70_000 }, () => {
+    const runDir = tempRunDir('fqpo-refine-infer-')
+    writeFileSync(join(runDir, 'qa_plan_final.md'), FINALIZED_PLAN)
+    writeJson(runDir, 'task.json', {
+      feature_id: 'BCIN-REFINE-INFER',
+      current_phase: 'phase_7_finalization',
+    })
+    writeJson(runDir, 'run.json', { run_key: 'refine-infer' })
+
+    const result = runSh(
+      ['--refine', 'BCIN-REFINE-INFER'],
+      { FQPO_RUN_DIR: runDir },
+    )
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
-    expect(task.generator).toBe('comprehensive')
-    expect(run.generator).toBe('comprehensive')
+    expect(task.generator).toBe('simplified')
+    expect(run.generator).toBe('simplified')
     expect(result.status, `${result.stdout}\n${result.stderr}`).not.toBe(0)
   })
 })
@@ -103,7 +122,7 @@ describe('run.sh leftover FQPO_GENERATOR_CLI', () => {
     expectUnstampedRefuse(result, runDir, beforeTask, beforeRun)
   })
 
-  it('refine omit does not one-shot-stamp unstamped final via leftover CLI', { timeout: 70_000 }, () => {
+  it('refine omit does not one-shot-stamp comprehensive via leftover CLI env', { timeout: 70_000 }, () => {
     const runDir = tempRunDir('fqpo-refine-leftover-cli-')
     writeFileSync(join(runDir, 'qa_plan_final.md'), FINALIZED_PLAN)
     writeJson(runDir, 'task.json', {
@@ -111,10 +130,12 @@ describe('run.sh leftover FQPO_GENERATOR_CLI', () => {
       current_phase: 'phase_7_finalization',
     })
     writeJson(runDir, 'run.json', { run_key: 'refine-leftover' })
-    const beforeTask = readFileSync(join(runDir, 'task.json'), 'utf8')
-    const beforeRun = readFileSync(join(runDir, 'run.json'), 'utf8')
 
     const result = runSh(['--refine', 'BCIN-REFINE-LEFTOVER'], leftoverCliEnv(runDir))
-    expectUnstampedRefuse(result, runDir, beforeTask, beforeRun)
+    const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
+    const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+    expect(task.generator).toBe('simplified')
+    expect(run.generator).toBe('simplified')
+    expect(result.status, `${result.stdout}\n${result.stderr}`).not.toBe(0)
   })
 })

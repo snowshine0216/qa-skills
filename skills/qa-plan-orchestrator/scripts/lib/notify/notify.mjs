@@ -3,14 +3,14 @@ import { getTeamsConfig, getFeishuConfig, mergeConfig, loadDotenv } from '../../
 import { postAdaptiveCard } from '../../../../../lib/teams/client.mjs'
 import { createFeishuClient, sendInteractiveCard } from '../../../../../lib/feishu/client.mjs'
 import { buildQaPlanCard } from './buildQaPlanCard.mjs'
-import { buildQaPlanFeishuCardFromRunDir } from './buildQaPlanFeishuCard.mjs'
+import { buildQaPlanFeishuCardFromRunDir, loadPromotedWarnFindings } from './buildQaPlanFeishuCard.mjs'
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 
 // I/O: notify Teams about a completed QA plan; non-throwing when dryRun=true.
 // Item 5.5: `pendingReview` is read ONCE by the caller (phase 7, from
 // task.json) and passed through explicitly — this never re-derives it, and
 // forwards it into buildQaPlanCard's own dedicated warning element.
-export async function notifyTeams(issueKey, summaryFile, planUrl = '', dryRun = false, pendingReview = null) {
+export async function notifyTeams(issueKey, summaryFile, planUrl = '', dryRun = false, pendingReview = null, runDir = null) {
   let summaryContent = ''
   try {
     summaryContent = await readFile(summaryFile, 'utf8')
@@ -23,8 +23,11 @@ export async function notifyTeams(issueKey, summaryFile, planUrl = '', dryRun = 
     return
   }
 
+  const warnFindings = runDir ? await loadPromotedWarnFindings(runDir) : []
   const { webhookUrl } = getTeamsConfig(mergeConfig(process.env, loadDotenv()))
-  const { body, actions, mentionEntities } = buildQaPlanCard({ issueKey, summaryContent, planUrl: planUrl || '', pendingReview })
+  const { body, actions, mentionEntities } = buildQaPlanCard({
+    issueKey, summaryContent, planUrl: planUrl || '', pendingReview, warnFindings,
+  })
   await postAdaptiveCard(webhookUrl, body, actions, mentionEntities)
 }
 

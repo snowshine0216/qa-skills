@@ -109,6 +109,13 @@ describe('SKILL.md documents every option run.sh prints', () => {
     expect(undescribed).toEqual([])
   })
 
+  it('does not advertise --generator comprehensive as unstamped once-recovery', () => {
+    expect(HELP).not.toMatch(/pass --generator comprehensive once/i)
+    expect(HELP).not.toMatch(/until --generator comprehensive once/i)
+    expect(SKILL_MD).not.toMatch(/pass `--generator comprehensive` once/)
+    expect(SKILL_MD).not.toMatch(/until `--generator comprehensive` once/)
+  })
+
 })
 
 function orchestratorLoopSection(markdown) {

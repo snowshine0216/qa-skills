@@ -1,6 +1,6 @@
 import { nowIso, readJson, writeFileAtomic } from '../../../../../lib/json-io.mjs'
 import { validateContract } from '../contract/validate.mjs'
-import { automationPlanPath, contractDigest, contractPath } from '../contract/paths.mjs'
+import { automationPlanPath, contractDigest, contractPath, e2eSuggestionsExtractPath } from '../contract/paths.mjs'
 import { renderAutomationPlan } from './renderAutomationPlan.mjs'
 
 function isFrozenApproval(task, digest) {
@@ -19,9 +19,16 @@ function withHaltDigest(task, digest) {
   return { ...task, plan_digest: digest, plan_approval: null }
 }
 
+async function loadSkips(runDir) {
+  const extract = await readJson(e2eSuggestionsExtractPath(runDir), null)
+  return Array.isArray(extract?.skips) ? extract.skips : []
+}
+
 async function loadOrWritePlan({ runDir, contract, task, parsed }) {
   const path = automationPlanPath(runDir)
-  const markdown = renderAutomationPlan({ contract, task, parsed })
+  const markdown = renderAutomationPlan({
+    contract, task, parsed, skips: await loadSkips(runDir),
+  })
   await writeFileAtomic(path, markdown)
   return markdown
 }

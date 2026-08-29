@@ -40,4 +40,22 @@ describe('planDigest', () => {
     })
     expect(contractDigest(contract)).not.toBe(planDigest(markdown))
   })
+
+  it('does not change the contract digest when skip bullets are rendered', () => {
+    const contract = loadContractFixture('tc-shape')
+    const skips = [{
+      change_id: 'PR-13466',
+      surface: 'iServer',
+      reason: 'iServer is not Library; qa-wdio-author authors Library WDIO only',
+    }]
+    const withSkips = renderAutomationPlan({
+      contract,
+      parsed: { feature: 'BCIN-9122' },
+      task: { env: 'pq2sm', env_url: ENV_URLS.pq2sm, automation_user: 'tqmsuser' },
+      skips,
+    })
+    expect(withSkips).toContain('## Skips')
+    expect(contractDigest(contract)).toBe(contractDigest(loadContractFixture('tc-shape')))
+    expect(contractDigest(contract)).not.toBe(planDigest(withSkips))
+  })
 })

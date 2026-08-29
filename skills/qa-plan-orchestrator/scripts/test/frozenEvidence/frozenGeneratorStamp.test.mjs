@@ -57,7 +57,20 @@ describe('frozen bind then generator stamp', () => {
     expect(task.current_phase).toBeNull()
   })
 
-  it('stamps comprehensive after bind when CLI asks for Current QPO', async () => {
+  it('refuses first-entry comprehensive after bind when CLI has no campaign receipt', async () => {
+    const input = fixture()
+    await bindFrozenEvidence({
+      featureId: FEATURE_ID, runDir: input.runDir, manifestPath: input.manifestPath, asOf: input.manifest.as_of,
+    })
+
+    await expect(applyGeneratorStamp({
+      featureId: FEATURE_ID,
+      runDir: input.runDir,
+      env: { FQPO_GENERATOR: 'comprehensive', FQPO_GENERATOR_CLI: '1' },
+    })).rejects.toThrow(/PLAN_QUALITY_ORCHESTRATOR_RECEIPT/)
+  })
+
+  it('stamps comprehensive after bind when CLI asks for Current QPO with a campaign receipt', async () => {
     const input = fixture()
     await bindFrozenEvidence({
       featureId: FEATURE_ID, runDir: input.runDir, manifestPath: input.manifestPath, asOf: input.manifest.as_of,
@@ -66,7 +79,11 @@ describe('frozen bind then generator stamp', () => {
     await applyGeneratorStamp({
       featureId: FEATURE_ID,
       runDir: input.runDir,
-      env: { FQPO_GENERATOR: 'comprehensive', FQPO_GENERATOR_CLI: '1' },
+      env: {
+        FQPO_GENERATOR: 'comprehensive',
+        FQPO_GENERATOR_CLI: '1',
+        PLAN_QUALITY_ORCHESTRATOR_RECEIPT: '/tmp/orchestrator-receipt.json',
+      },
     })
 
     const { task, run } = readBoundState(input.runDir)

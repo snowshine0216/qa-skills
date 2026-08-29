@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--generator <simplified|comprehensive>] [--confirm-collapse <dimension:class>=<accept|reject>]...
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--generator <simplified|comprehensive>] [--extra-key <JIRA-KEY>]... [--confirm-collapse <dimension:class>=<accept|reject>]...
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -89,11 +89,20 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          by default.
   --generator <simplified|comprehensive>
                          Plan generator for this run. simplified (default) is Dynamic-template-v5;
-                         comprehensive is the Current QPO pipeline. A fresh run uses CLI if present,
-                         else FQPO_GENERATOR, else simplified, and stamps generator on task.json and
-                         run.json. --resume / --refine continue that stamp; omit is fine; a
-                         disagreeing CLI or env is refused. An unstamped in-flight or finalized run
-                         is refused until --generator comprehensive once.
+                         comprehensive is the Current QPO pipeline. A fresh run stamps CLI if present,
+                         else FQPO_GENERATOR, else simplified — except first-entry comprehensive,
+                         which needs CLI --generator comprehensive and a non-empty
+                         PLAN_QUALITY_ORCHESTRATOR_RECEIPT. Env-only FQPO_GENERATOR=comprehensive
+                         is refused. --resume / --refine continue a present stamp; omit is fine;
+                         a disagreeing CLI or env is refused. Unstamped --resume in the shared
+                         prefix (phase_0 … phase_2_5) infers simplified. Unstamped --resume after
+                         2.5 refuses; start a new run. Unstamped finalized --refine infers simplified.
+  --extra-key <JIRA-KEY> Operator-only. Repeatable and comma-separated. Unions well-formed Jira keys
+                         onto task.operator_extra_keys (add-only) so they join the live Phase 1
+                         inventory with provenance operator_extra. Membership bypasses --as-of,
+                         --exclude-defects, tree membership, and Jira 404. A frozen-bound generate
+                         or --refine with a new extra key is refused. No agent may pass this flag.
+                         --request-file does not feed this list.
   --allow-provisional-ux Finalize a PROVISIONAL plan when Figma access fails at phase 0.5 (escape hatch).
   --force-wiki-compile   Recompile this feature's wiki article at phase 7 even when the existing
                          one already covers the collected raw content unchanged. Phase 7 skips
@@ -142,14 +151,22 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --defer-risk 
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux]
                                                        [--feature-type <decl>]
                                                        [--generator <simplified|comprehensive>]
+                                                       [--extra-key <JIRA-KEY>]
 
   --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
+                         Live simplified re-dispatches Jira then GitHub every invocation (including
+                         available / legitimately_empty). A failed look restores previous context/
+                         artifacts and halts with no new qa_plan_final.md. Frozen-bound recaptures
+                         neither; mixing live GitHub or a new extra key is refused.
   --allow-provisional-ux Proceed past the refine UX-evidence gate when Figma is still unreachable (marker retained).
   --feature-type <decl>  Correct/supply this feature's decision before the refine resolves its spine
                          (same declaration grammar as the phase pipeline — see above).
   --generator <simplified|comprehensive>
                          Same stamp contract as the phase pipeline (see above). --refine continues
-                         the run's generator stamp and does not change a present one.
+                         the run's generator stamp and does not change a present one. An unstamped
+                         finalized plan infers simplified.
+  --extra-key <JIRA-KEY> Same Operator extra key stamp as the phase pipeline (see above). Add-only
+                         union onto the existing stamp; omit keeps every already-stamped key.
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
@@ -171,6 +188,10 @@ unset FQPO_EXECUTION_GATE_ASSIGNMENTS_FILE
 # like --generator and one-shot-stamp an unstamped in-flight key. Do not
 # unset FQPO_GENERATOR — inherited env is a supported default channel.
 unset FQPO_GENERATOR_CLI
+# Operator extra keys are CLI-only. A leftover export must not stamp; inherited
+# FQPO_EXTRA_KEYS is not a default channel.
+unset FQPO_EXTRA_KEYS_CLI
+unset FQPO_EXTRA_KEYS
 
 is_truthy() {
   case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
@@ -189,6 +210,7 @@ load_node_runtime
 if [[ "${1:-}" == "--refine" ]]; then
   shift  # drop --refine; scan the rest for the issue key + optional flags (any order)
   REFINE_KEY=""
+  EXTRA_KEYS=()
   while [[ $# -gt 0 ]]; do
     case "${1}" in
       --allow-provisional-ux) export FQPO_ALLOW_PROVISIONAL_UX="true" ;;
@@ -209,12 +231,26 @@ if [[ "${1:-}" == "--refine" ]]; then
         export FQPO_GENERATOR="${1}"
         export FQPO_GENERATOR_CLI=1
         ;;
+      --extra-key)
+        shift
+        if [[ -z "${1:-}" || "${1}" == --* ]]; then
+          printf 'Error: --extra-key requires a value (Jira key, repeatable or comma-separated)\n\n' >&2
+          usage >&2
+          exit 1
+        fi
+        EXTRA_KEYS+=("${1}")
+        ;;
       --*) printf 'Unknown option: %s\n\n' "${1}" >&2; usage >&2; exit 1 ;;
       *) if [[ -z "${REFINE_KEY}" ]]; then REFINE_KEY="${1}"; fi ;;
     esac
     shift
   done
   if [[ -z "${REFINE_KEY}" ]]; then printf 'Error: --refine requires an ISSUE_KEY\n\n' >&2; usage >&2; exit 1; fi
+  if [[ ${#EXTRA_KEYS[@]} -gt 0 ]]; then
+    export FQPO_EXTRA_KEYS="$(printf '%s\n' "${EXTRA_KEYS[@]}")"
+    export FQPO_EXTRA_KEYS_CLI=1
+    node "${SCRIPT_DIR}/lib/evidence/operatorExtraKeys.mjs" --validate
+  fi
   # --refine operates on a plan that already finalized, so it takes the READ
   # path: the `latest` pointer, never a freshly minted run.
   if [[ -n "${FQPO_RUN_DIR:-}" ]]; then
@@ -293,6 +329,7 @@ WITH_SIBLING_PLANS=""
 # `set -Eeuo pipefail` on bash 3.2 (this repo's default macOS bash) raises
 # "unbound variable" even though the array was explicitly declared.
 CONFIRM_COLLAPSE=()
+EXTRA_KEYS=()
 ORIGINAL_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
@@ -425,6 +462,15 @@ while [[ $# -gt 0 ]]; do
       export FQPO_GENERATOR="${1}"
       export FQPO_GENERATOR_CLI=1
       ;;
+    --extra-key)
+      shift
+      if [[ -z "${1:-}" || "${1}" == --* ]]; then
+        printf 'Error: --extra-key requires a value (Jira key, repeatable or comma-separated)\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      EXTRA_KEYS+=("${1}")
+      ;;
     --confirm-collapse)
       shift
       if [[ -z "${1:-}" ]]; then
@@ -452,6 +498,12 @@ if [[ -z "${ISSUE_KEY}" ]]; then
   printf 'Error: ISSUE_KEY is required\n\n' >&2
   usage >&2
   exit 1
+fi
+
+if [[ ${#EXTRA_KEYS[@]} -gt 0 ]]; then
+  export FQPO_EXTRA_KEYS="$(printf '%s\n' "${EXTRA_KEYS[@]}")"
+  export FQPO_EXTRA_KEYS_CLI=1
+  node "${SCRIPT_DIR}/lib/evidence/operatorExtraKeys.mjs" --validate
 fi
 
 if [[ -n "${FROZEN_EVIDENCE_MANIFEST}" ]]; then
@@ -584,7 +636,13 @@ elif [[ -n "${FROZEN_EVIDENCE_MANIFEST}" ]]; then
 fi
 # Front-door stamp: Phase 0 is skipped on --resume, so this must run after
 # resolve + frozen bind. Do not export-wipe FQPO_GENERATOR when CLI is omitted.
-node "${SCRIPT_DIR}/lib/generator/applyGeneratorStamp.mjs" "${ISSUE_KEY}" "${RUN_DIR}"
+if [[ -n "${RESUME}" ]]; then
+  STAMP_VERB=resume
+else
+  STAMP_VERB=generate
+fi
+node "${SCRIPT_DIR}/lib/generator/applyGeneratorStamp.mjs" "${ISSUE_KEY}" "${RUN_DIR}" "${STAMP_VERB}"
+node "${SCRIPT_DIR}/lib/evidence/applyOperatorExtraKeys.mjs" "${ISSUE_KEY}" "${RUN_DIR}"
 # Phase 0 needs flag names for provenance, but the external assignment source
 # path must not cross the ingestion boundary. Keep the flag name and remove its
 # following value from the downstream argv snapshot.

@@ -6,6 +6,7 @@
 // rather than failing deep inside the apply loop. Moved verbatim out of
 // refine.mjs (batch-7, step 6: disposition validation).
 import { readFile } from 'node:fs/promises'
+import { isSameTitleSupersede } from '../scenarioOps/scenarioBlockEngine.mjs'
 
 // The known disposition vocabulary — shared with applyRefine's own internal
 // guard (lib/refine/applyRefine.mjs's validateDispositions), which is
@@ -39,19 +40,26 @@ function validateDispositionRowShape(d, i) {
   if (d.disposition === 'add') {
     if (!String(d.category || '').trim()) errors.push(`${where}.category is required for disposition "add"`)
     if (!String(d.subcategory || '').trim()) errors.push(`${where}.subcategory is required for disposition "add"`)
-    if (!Array.isArray(d.steps) || d.steps.length === 0) {
-      errors.push(`${where}.steps must contain at least one { action, expected } entry for disposition "add"`)
-    } else {
-      d.steps.forEach((step, stepIndex) => {
-        if (!step || typeof step !== 'object' || !String(step.action || '').trim() || !String(step.expected || '').trim()) {
-          errors.push(`${where}.steps[${stepIndex}] must contain non-empty action and expected values`)
-        } else if (/[\r\n]/.test(step.action) || /[\r\n]/.test(step.expected)) {
-          errors.push(`${where}.steps[${stepIndex}] action and expected must not contain line breaks`)
-        }
-      })
-    }
+  }
+  if (d.disposition === 'add' || isSameTitleSupersede(d)) {
+    errors.push(...validateStepsShape(d, where))
   }
   return errors
+}
+
+function validateStepsShape(d, where) {
+  if (!Array.isArray(d.steps) || d.steps.length === 0) {
+    return [`${where}.steps must contain at least one { action, expected } entry for disposition "${d.disposition}"`]
+  }
+  return d.steps.flatMap((step, stepIndex) => {
+    if (!step || typeof step !== 'object' || !String(step.action || '').trim() || !String(step.expected || '').trim()) {
+      return [`${where}.steps[${stepIndex}] must contain non-empty action and expected values`]
+    }
+    if (/[\r\n]/.test(step.action) || /[\r\n]/.test(step.expected)) {
+      return [`${where}.steps[${stepIndex}] action and expected must not contain line breaks`]
+    }
+    return []
+  })
 }
 
 // Pure: the spine-input annotation, keyed off the ACTUAL refresh outcome for this round

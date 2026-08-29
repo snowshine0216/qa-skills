@@ -26,10 +26,13 @@ bash skills/qa-plan-orchestrator/scripts/run.sh BCIN-1234 --resume
 
 `--generator simplified|comprehensive` (env: `FQPO_GENERATOR`) selects the plan
 generator. Unset means `simplified` (Dynamic-template-v5). `comprehensive` is
-the Current QPO pipeline. A fresh run uses CLI if present, else env, else
-`simplified`, and stamps `generator` on `task.json` and `run.json`. `--resume`
-and `--refine` keep that stamp; omit is fine; a disagreeing flag is refused.
-An unstamped in-flight or finalized run needs `--generator comprehensive` once.
+the Current QPO pipeline. A fresh run stamps CLI if present, else env, else
+`simplified`, except first-entry `comprehensive` which needs CLI
+`--generator comprehensive` and a non-empty `PLAN_QUALITY_ORCHESTRATOR_RECEIPT`.
+Env-only `FQPO_GENERATOR=comprehensive` is refused. `--resume` and `--refine`
+keep a present stamp; omit is fine; a disagreeing flag is refused. Unstamped
+`--resume` in the shared prefix infers `simplified`; later-phase unstamped
+`--resume` needs a new run. Unstamped finalized `--refine` infers `simplified`.
 
 Needs `jira` on PATH (`jira-run.sh`) for Phase 1, plus this repo’s `.env`
 (`JIRA_BASE_URL`, `JIRA_API_TOKEN`, `JIRA_EMAIL`). See the root README Jira

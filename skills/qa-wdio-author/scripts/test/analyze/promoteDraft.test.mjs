@@ -7,6 +7,7 @@ import { contractDraftPath, contractPath } from '../../lib/contract/paths.mjs'
 import { promoteDraft } from '../../lib/analyze/promoteDraft.mjs'
 import { loadContractFixture } from '../contract/loadFixture.mjs'
 import { writeDraft } from './writeDraft.mjs'
+import { writeExtract } from './writeExtract.mjs'
 
 const FEATURES = Object.freeze({
   'tc-shape': 'BCIN-9122',
@@ -27,6 +28,7 @@ describe('promoteDraft', () => {
       runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-promote-'))
       const fixture = loadContractFixture(name)
       await writeDraft(runDir, fixture)
+      await writeExtract(runDir, fixture)
       const result = await promoteDraft({ runDir, feature: FEATURES[name] })
       expect(result.ok).toBe(true)
       expect(result.value.version).toBe(fixture.version)
@@ -50,6 +52,28 @@ describe('promoteDraft', () => {
     const result = await promoteDraft({ runDir, feature: 'BCIN-9122' })
     expect(result.ok).toBe(false)
     expect(result.errors).toContain('spec_paths[1] must stay under tests/wdio/')
+    expect(existsSync(contractPath(runDir))).toBe(false)
+  })
+
+  it('does not promote a schema-valid draft that disagrees 1:1 with the extract', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-promote-mismatch-'))
+    const fixture = loadContractFixture('tc-shape')
+    await writeDraft(runDir, fixture)
+    await writeExtract(runDir, {
+      selected_cases: [{ purpose: 'other purpose', objects: ['SQL View report'] }],
+    })
+    const result = await promoteDraft({ runDir, feature: 'BCIN-9122' })
+    expect(result.ok).toBe(false)
+    expect(result.errors.join('\n')).toMatch(/purpose does not match extract/)
+    expect(existsSync(contractPath(runDir))).toBe(false)
+  })
+
+  it('does not promote when the extract is missing', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-promote-no-extract-'))
+    await writeDraft(runDir, loadContractFixture('tc-shape'))
+    const result = await promoteDraft({ runDir, feature: 'BCIN-9122' })
+    expect(result.ok).toBe(false)
+    expect(result.errors.join('\n')).toMatch(/extract is missing/i)
     expect(existsSync(contractPath(runDir))).toBe(false)
   })
 })

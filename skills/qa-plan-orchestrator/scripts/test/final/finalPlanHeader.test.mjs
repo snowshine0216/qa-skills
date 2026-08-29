@@ -82,6 +82,31 @@ describe('buildFinalPlanHeader', () => {
       '| Frozen Evidence | cutoff_clean trial 2; manifest `/fixtures/BCDA-9155/frozen-evidence-manifest.json`; sha256 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa |',
     )
   })
+
+  it('renders Operator extra keys from a non-empty stamp', () => {
+    const inputs = {
+      ...FULL_INPUTS,
+      task: { ...FULL_INPUTS.task, operator_extra_keys: ['BCIN-9707'] },
+    }
+    expect(buildFinalPlanHeader(inputs)).toContain('| Operator extra keys | BCIN-9707 |')
+  })
+
+  it('joins two extra keys in stamp order with comma-space', () => {
+    const inputs = {
+      ...FULL_INPUTS,
+      task: { ...FULL_INPUTS.task, operator_extra_keys: ['BCIN-9707', 'BCIN-1234'] },
+    }
+    expect(buildFinalPlanHeader(inputs)).toContain('| Operator extra keys | BCIN-9707, BCIN-1234 |')
+  })
+
+  it('omits the Operator extra keys row when the stamp is empty or missing', () => {
+    expect(buildFinalPlanHeader(FULL_INPUTS)).not.toContain('Operator extra keys')
+    const empty = {
+      ...FULL_INPUTS,
+      task: { ...FULL_INPUTS.task, operator_extra_keys: [] },
+    }
+    expect(buildFinalPlanHeader(empty)).not.toContain('Operator extra keys')
+  })
 })
 
 describe('provisional banner', () => {

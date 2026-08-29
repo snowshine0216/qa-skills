@@ -23,6 +23,13 @@ function frozenEvidenceRow(task) {
   return [['Frozen Evidence', value]]
 }
 
+function operatorExtraKeysRow(task) {
+  if (!Array.isArray(task?.operator_extra_keys)) return []
+  const keys = task.operator_extra_keys.map((key) => String(key).trim().toUpperCase()).filter(Boolean)
+  if (keys.length === 0) return []
+  return [['Operator extra keys', escapePipes(keys.join(', '))]]
+}
+
 /**
  * Build the deterministic metadata header markdown that is prepended to qa_plan_final.md.
  *
@@ -56,6 +63,7 @@ export function buildFinalPlanHeader({ featureId, task, run, jiraBaseUrl, jiraIs
 
   rows.push(...designDocumentRow(task))
   rows.push(...frozenEvidenceRow(task))
+  rows.push(...operatorExtraKeysRow(task))
 
   const figmaPending = hasFigmaPendingMarker(task)
 

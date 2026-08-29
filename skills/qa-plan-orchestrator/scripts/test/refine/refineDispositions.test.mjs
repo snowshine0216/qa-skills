@@ -97,6 +97,25 @@ describe('validateRefineDispositionsShape', () => {
     ]))
   })
 
+  it('rejects same-title supersede without steps and still accepts different-title supersede without steps', () => {
+    const sameTitle = validateRefineDispositionsShape({
+      dispositions: [{
+        scenario_title: '<P1> Truthy Last Updated renders locale-formatted time beside row and column counts',
+        disposition: 'supersede',
+        target_title: 'Truthy Last Updated renders locale-formatted time beside row and column counts',
+        reason: 'bind the oracle',
+      }],
+    })
+    expect(sameTitle.ok).toBe(false)
+    expect(sameTitle.errors).toEqual(expect.arrayContaining([
+      expect.stringMatching(/steps.*at least one/i),
+    ]))
+    const renamed = validateRefineDispositionsShape({
+      dispositions: [{ scenario_title: 'B <P1>', disposition: 'supersede', target_title: 'A <P1>', reason: 'differently scoped now' }],
+    })
+    expect(renamed).toEqual({ ok: true, errors: [] })
+  })
+
   it('rejects a row missing scenario_title or reason', () => {
     const r = validateRefineDispositionsShape({ dispositions: [{ disposition: 'no-change' }] })
     expect(r.ok).toBe(false)

@@ -18,6 +18,10 @@ export function sourceInventoryPath(runDir) {
   return join(runDir, 'context', 'source_inventory.json')
 }
 
+export function e2eSuggestionsExtractPath(runDir) {
+  return join(runDir, 'context', 'e2e_coverage_suggestions.json')
+}
+
 export function bindRequirementsPath(runDir) {
   return join(runDir, 'ledger', 'bind_requirements.json')
 }

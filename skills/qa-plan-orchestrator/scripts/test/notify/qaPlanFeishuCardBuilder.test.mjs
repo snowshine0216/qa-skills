@@ -43,4 +43,52 @@ describe('buildQaPlanFeishuCard (leaf module)', () => {
     expect(warningElement).toBeTruthy()
     expect(JSON.stringify(warningElement)).toContain(PENDING.slug)
   })
+
+  const WARN_ATOMS = [
+    { change_id: 'PR-9999', kind: 'named-coordinate-drop', subject: 'Library-Report/authoring' },
+    { change_id: 'PR-9999', kind: 'unexercised-fallback', subject: 'pause mode still returns before that branch' },
+  ]
+  const WARN_COPY = [
+    '⚠️ **Change-impact findings**: 2 unmet on open PRs. See ## Change-impact findings.',
+    '',
+    '- PR-9999 · named-coordinate-drop · Library-Report/authoring',
+    '- PR-9999 · unexercised-fallback · pause mode still returns before that branch',
+  ].join('\n')
+
+  it('keeps the green QA Plan Complete header when warn findings are present', () => {
+    const card = buildQaPlanFeishuCard({ ...baseParams, warnFindings: WARN_ATOMS })
+    expect(card.header.template).toBe('green')
+    expect(card.header.title.content).toBe('QA Plan Complete — BCIN-7289')
+    expect(card.elements[0].text.content).toContain('✅ All 7 phases done')
+  })
+
+  it('places the packed ⚠️ after Coverage, before pending-review, and before the footer note', () => {
+    const PENDING = { slug: 'capability-matrix-a1b2c3d4', path: 'knowledge/domain/capability-matrix-a1b2c3d4.md' }
+    const card = buildQaPlanFeishuCard({ ...baseParams, warnFindings: WARN_ATOMS, pendingReview: PENDING })
+    const order = card.elements.map((el) => JSON.stringify(el)).join('\n')
+    const coverageAt = order.indexOf('EndToEnd')
+    const warnAt = order.indexOf('⚠️ **Change-impact findings**')
+    const pendingAt = order.indexOf('UNREVIEWED draft')
+    const noteAt = order.indexOf('~42 scenarios')
+    expect(coverageAt).toBeGreaterThan(-1)
+    expect(warnAt).toBeGreaterThan(coverageAt)
+    expect(pendingAt).toBeGreaterThan(warnAt)
+    expect(noteAt).toBeGreaterThan(pendingAt)
+  })
+
+  it('renders ticket-19 heading and bullets in one packed ⚠️ div', () => {
+    const card = buildQaPlanFeishuCard({ ...baseParams, warnFindings: WARN_ATOMS })
+    const warnDivs = card.elements.filter((el) => el.tag === 'div' && JSON.stringify(el).includes('Change-impact findings'))
+    expect(warnDivs).toHaveLength(1)
+    expect(warnDivs[0].text.content).toBe(WARN_COPY)
+    expect(warnDivs[0].text.content).not.toContain('status: warn')
+    expect(JSON.stringify(card)).not.toContain('Automation suggestions')
+  })
+
+  it('omits the ⚠️ element and its hr when warnFindings is empty', () => {
+    const card = buildQaPlanFeishuCard(baseParams)
+    const content = JSON.stringify(card.elements)
+    expect(content).not.toContain('⚠️ **Change-impact findings**')
+    expect(content).not.toContain('0 unmet')
+  })
 })

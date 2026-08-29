@@ -65,4 +65,43 @@ describe('buildQaPlanCard', () => {
       expect(warningBlock.text).toContain('node skills/qa-plan-orchestrator/scripts/capability-draft-admin.mjs promote --feature BCIN-8337 --slug ' + PENDING.slug)
     })
   })
+
+  const WARN_ATOMS = [
+    { change_id: 'PR-9999', kind: 'named-coordinate-drop', subject: 'Library-Report/authoring' },
+    { change_id: 'PR-9999', kind: 'unexercised-fallback', subject: 'pause mode still returns before that branch' },
+  ]
+
+  describe('Change-impact findings warn TextBlock', () => {
+    it('keeps the QA Plan Ready heading', () => {
+      const result = buildQaPlanCard({ issueKey: 'X-1', summaryContent: 'ok', planUrl: '', warnFindings: WARN_ATOMS })
+      expect(JSON.stringify(result.body[0])).toContain('QA Plan Ready — X-1')
+    })
+
+    it('renders a dedicated warning TextBlock with the same atoms before pending-review', () => {
+      const PENDING = { slug: 'capability-matrix-advanced-sort-a1b2c3d4', path: 'knowledge/domain/capability-matrix-advanced-sort-a1b2c3d4.md' }
+      const result = buildQaPlanCard({
+        issueKey: 'BCIN-8337',
+        summaryContent: 'ok',
+        planUrl: '',
+        pendingReview: PENDING,
+        warnFindings: WARN_ATOMS,
+      })
+      expect(result.body).toHaveLength(5)
+      const warnBlock = result.body[3]
+      const pendingBlock = result.body[4]
+      expect(warnBlock.type).toBe('TextBlock')
+      expect(warnBlock.color).toBe('Warning')
+      expect(warnBlock.text).toContain('2 unmet on open PRs')
+      expect(warnBlock.text).toContain('PR-9999 · named-coordinate-drop · Library-Report/authoring')
+      expect(warnBlock.text).toContain('PR-9999 · unexercised-fallback · pause mode still returns before that branch')
+      expect(pendingBlock.text).toContain('UNREVIEWED draft')
+    })
+
+    it('omits the warn TextBlock when warnFindings is empty', () => {
+      const result = buildQaPlanCard({ issueKey: 'X-1', summaryContent: 'ok', planUrl: '' })
+      expect(result.body).toHaveLength(3)
+      expect(JSON.stringify(result.body)).not.toContain('0 unmet')
+      expect(JSON.stringify(result.body)).not.toContain('Change-impact findings')
+    })
+  })
 })

@@ -9,13 +9,16 @@ export const SQL_VIEW_CHECKOUT = join(HERE, '..', 'analyze', 'fixtures', 'sql-vi
 export const QA_PLAN_WITHOUT_26 = join(
   HERE, '..', 'inputs', 'fixtures', 'qa_plan_without_scenario-26.md',
 )
+export const QA_PLAN_FOLDER_FILTER = join(
+  HERE, '..', 'inputs', 'fixtures', 'qa_plan_folder_filter.md',
+)
 export const DECLARED_BIND_MAP = join(HERE, '..', 'bind', 'fixtures', 'declared-bind-map.json')
 
 const PQ2SM_URL = 'https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/'
 
-export function copyQaPlan(dir) {
+export function copyQaPlan(dir, source = QA_PLAN_WITHOUT_26) {
   const dest = join(dir, 'qa_plan_final.md')
-  copyFileSync(QA_PLAN_WITHOUT_26, dest)
+  copyFileSync(source, dest)
   return dest
 }
 
@@ -41,7 +44,7 @@ export function proseArgv(mainRoot, extras = []) {
     'FEAT-SYN',
     '--env', 'pq2sm',
     '--automation-user', 'tqmsuser',
-    '--qa-plan', copyQaPlan(mainRoot),
+    '--qa-plan', copyQaPlan(mainRoot, QA_PLAN_FOLDER_FILTER),
     '--request-file', writeRequestFile(
       mainRoot,
       'add a folder-filter suite that creates a new spec',

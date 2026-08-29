@@ -37,7 +37,7 @@ const PLACEHOLDERS = new Set(['', '—', '-', 'n/a', 'na', 'none', 'null'])
 const tableCells = (line) => line.match(TABLE_ROW_RE)?.[1].split('|').map((cell) => cell.trim()) ?? null
 const meaningful = (value) => !PLACEHOLDERS.has(String(value ?? '').trim().toLowerCase())
 
-function exactTraceabilityTable(text) {
+export function exactTraceabilityTable(text) {
   const rows = String(text ?? '').split('\n').map(tableCells).filter(Boolean)
   const headerIndex = rows.findIndex((cells) => cells.includes('change_id'))
   if (headerIndex < 0) return null

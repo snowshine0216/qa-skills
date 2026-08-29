@@ -19,6 +19,7 @@ import { drivePlan } from '../../lib/pipeline/driveStages.mjs'
 import { defaultTask, saveState } from '../../lib/pipeline/runState.mjs'
 import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
 import { writeDraft } from '../analyze/writeDraft.mjs'
+import { writeExtract } from '../analyze/writeExtract.mjs'
 import { createGitOrigin, git } from '../author/fixtures/gitOrigin.mjs'
 import { authorClosed } from '../local-run/fixtures/pipeline.mjs'
 import { localRunSuites } from '../local-run/fixtures/suites.mjs'
@@ -75,6 +76,7 @@ describe('contract_validation via driveAnalyze', () => {
 
   it('records pass when a valid draft is promoted', async () => {
     await writeDraft(runDir, loadContractFixture('tc-shape'))
+    await writeExtract(runDir, loadContractFixture('tc-shape'))
     const result = await driveAnalyze({
       runDir,
       runId: RUN_ID,

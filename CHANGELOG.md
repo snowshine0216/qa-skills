@@ -1,3 +1,15 @@
+## [0.17.2.0] - 2026-08-29
+
+### Added
+
+- **Live QPO Change-impact findings and Automation suggestions.** Simplified generate and live `--refine` derive `## Change-impact findings` and `## Automation suggestions` (unit then e2e) from generator-visible GitHub. Merged unmet CIF is `block`; open unmet is `warn` on the Phase 7 Feishu/Teams card. `qa-wdio-author` consumes `### E2e-coverage suggestions` 1:1 into `selected_cases`; leftover comprehensive plans fail closed.
+- **`--extra-key`.** Operator-only add-on Jira keys join live Phase 1 inventory (provenance `operator_extra`) and bypass `--as-of` / `--exclude-defects`. Frozen-bound new extra keys refuse.
+
+### Changed
+
+- **New live `comprehensive` is refuse** unless CLI `--generator comprehensive` and a non-empty `PLAN_QUALITY_ORCHESTRATOR_RECEIPT`. Leftover stamps keep; unstamped prefix `--resume` and finalized `--refine` infer `simplified`.
+- **Live `--refine` re-dispatches Jira then GitHub** every invocation, fail-closed (restore on a failed look). Same-title `supersede` replaces the scenario body in place.
+
 ## [0.17.1.30] - 2026-08-28
 
 ### Added

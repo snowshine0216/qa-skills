@@ -59,6 +59,19 @@ export function findScenarioBlock(lines, title) {
   return scenarioBlockBounds(lines, matches[0])
 }
 
+export function isSameTitleSupersede(d) {
+  if (!d || d.disposition !== 'supersede') return false
+  return stripPriorityTag(d.target_title) === stripPriorityTag(d.scenario_title)
+}
+
+export function replaceScenarioBody(lines, title, bodyLines) {
+  const block = findScenarioBlock(lines, title)
+  if (!block) {
+    throw new Error(`REFINE_APPLY_NO_MATCH: scenario_title "${title}" (supersede) matched no baseline scenario block`)
+  }
+  return [...lines.slice(0, block.start + 1), ...bodyLines, ...lines.slice(block.end)]
+}
+
 // Pure: removes one merge-into/supersede scenario's block. A scenario_title matching no
 // baseline block is a fatal error, never a silent no-op.
 export function removeScenarioBlock(lines, d) {

@@ -10,7 +10,7 @@
     {
       "id": "TC81200_1",
       "spec_path": "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js",
-      "purpose": "keep report SQL View spec",
+      "purpose": "Library-Report [consumption]: keep report SQL View coverage. Oracle: SQL View result. Sentinel: SQL View rows persist.",
       "objects": ["SQL View report"]
     }
   ],

@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runSkill } from '../../lib/pipeline/runDriver.mjs'
 import { COST_EVENTS_FILENAME } from '../../../../../lib/run-trace/reportIo.mjs'
+import { automationPlanPath, e2eSuggestionsExtractPath } from '../../lib/contract/paths.mjs'
+import { E2E_MISSING_HEADING } from '../../lib/inputs/e2eSuggestions.mjs'
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -64,6 +66,24 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
     expect(task.automation_user).toBe('eligible')
     expect(task.env).toBe('u6btx')
     expect(JSON.stringify(task)).not.toMatch(/password/i)
+  })
+
+  it('leftover comprehensive without Automation suggestions is inputs-unconfirmed', async () => {
+    const qaPlan = copyPlan(mainRoot, 'qa_plan_no_automation.md')
+    const result = await runSkill({
+      argv: [
+        'BCED-5250',
+        '--qa-plan', qaPlan,
+        '--automation-user', 'eligible',
+      ],
+      env: envFor(),
+    })
+    expect(result.exitCode).toBe(5)
+    expect(result.haltText).toContain('HALT_REASON: inputs-unconfirmed')
+    expect(result.haltText).toContain(E2E_MISSING_HEADING)
+    expect(result.stdout).not.toContain('SPAWN_MANIFEST:')
+    expect(existsSync(e2eSuggestionsExtractPath(result.runDir))).toBe(false)
+    expect(existsSync(automationPlanPath(result.runDir))).toBe(false)
   })
 
   it('A5: without-scenario-26 + users complete skips ineligible and spawns analyze', async () => {

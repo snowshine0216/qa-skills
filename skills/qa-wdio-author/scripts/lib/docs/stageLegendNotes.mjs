@@ -17,7 +17,7 @@ export const STAGE_LEGEND_NOTES = frozen({
   },
   inputs: {
     label: 'A2',
-    note: 'Resolves a Library environment (alias or validated --env-url), the primary automation user, optional role users, and required qa_plan_final.md. Halts as inputs-unconfirmed until those flags are confirmed. Env does not halt. test_progress.md is optional and never a halt.',
+    note: 'Resolves a Library environment (alias or validated --env-url), the primary automation user, optional role users, and required qa_plan_final.md. Halts as inputs-unconfirmed until those flags are confirmed, and when ### E2e-coverage suggestions is missing, unparseable, or has zero Library skip: — rows. Env does not halt. test_progress.md is optional and never a halt.',
   },
   analyze: {
     label: 'A3',

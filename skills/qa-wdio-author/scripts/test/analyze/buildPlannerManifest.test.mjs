@@ -11,7 +11,7 @@ import {
   plannerPromptSidecarPath,
 } from '../../lib/analyze/buildPlannerManifest.mjs'
 import { fillPlannerTask } from '../../lib/analyze/fillPlannerTask.mjs'
-import { contractDraftPath, sourceInventoryPath } from '../../lib/contract/paths.mjs'
+import { contractDraftPath, e2eSuggestionsExtractPath, sourceInventoryPath } from '../../lib/contract/paths.mjs'
 import { CONTRACT_SCHEMA_VERSION } from '../../lib/contract/schema.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -31,12 +31,14 @@ describe('buildPlannerManifest', () => {
   const runDir = '/tmp/qa-wdio-analyze-run'
   const outputFile = contractDraftPath(runDir)
   const inventoryPath = sourceInventoryPath(runDir)
+  const extractPath = e2eSuggestionsExtractPath(runDir)
   const taskText = fillPlannerTask({
     feature: 'FEAT-SYN',
     requestText: 'add a folder-filter suite',
     requestKind: 'prose',
     requestValue: 'add a folder-filter suite',
     qaPlanPath: '/tmp/qa_plan_final.md',
+    extractPath,
     checkoutRoot: CHECKOUT,
     inventoryPath,
     draftPath: outputFile,
@@ -70,6 +72,8 @@ describe('buildPlannerManifest', () => {
     const paths = requiredOutputPaths(taskText)
     expect(paths).toEqual([inventoryPath, outputFile])
     expect(taskText).toContain(CHECKOUT)
+    expect(taskText).toContain(extractPath)
+    expect(taskText).toMatch(/case source/i)
     expect(taskText).toContain(CONTRACT_SCHEMA_VERSION)
     expect(taskText).toContain('add a folder-filter suite')
     expect(taskText).not.toContain(LIVE_WEB_DOSSIER)
@@ -94,6 +98,7 @@ describe('references/planner-task.md and automation-contract.md', () => {
     '{{REQUEST_KIND}}',
     '{{REQUEST_VALUE}}',
     '{{QA_PLAN_PATH}}',
+    '{{EXTRACT_PATH}}',
     '{{CHECKOUT_ROOT}}',
     '{{INVENTORY_PATH}}',
     '{{DRAFT_PATH}}',

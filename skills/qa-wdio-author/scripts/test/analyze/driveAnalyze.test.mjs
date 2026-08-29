@@ -9,6 +9,7 @@ import { defaultTask } from '../../lib/pipeline/runState.mjs'
 import {
   contractDraftPath,
   contractPath,
+  e2eSuggestionsExtractPath,
   sourceInventoryPath,
 } from '../../lib/contract/paths.mjs'
 import { contractValidationPath } from '../../lib/analyze/persistValidation.mjs'
@@ -16,6 +17,7 @@ import { plannerManifestPath, plannerPromptSidecarPath } from '../../lib/analyze
 import { driveAnalyze } from '../../lib/analyze/driveAnalyze.mjs'
 import { loadContractFixture } from '../contract/loadFixture.mjs'
 import { writeDraft } from './writeDraft.mjs'
+import { writeExtract } from './writeExtract.mjs'
 
 const CHECKOUT = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -94,6 +96,8 @@ describe('driveAnalyze', () => {
     )
     expect(prompt).toContain(CHECKOUT)
     expect(prompt).toContain(sourceInventoryPath(run.runDir))
+    expect(prompt).toContain(e2eSuggestionsExtractPath(run.runDir))
+    expect(prompt).toMatch(/case source/i)
     expect(prompt).toContain('TC81200_1')
     expect(prompt).not.toContain(LIVE_WEB_DOSSIER)
     expect(existsSync(contractPath(run.runDir))).toBe(false)
@@ -103,6 +107,7 @@ describe('driveAnalyze', () => {
     const run = makeRun('qa-wdio-analyze-promote-')
     runDir = run.runDir
     await writeDraft(run.runDir, loadContractFixture('tc-shape'))
+    await writeExtract(run.runDir, loadContractFixture('tc-shape'))
     const result = await run.drive()
     expect(result.spawn).toBeUndefined()
     expect(result.halt).toBeUndefined()
@@ -150,5 +155,28 @@ describe('driveAnalyze', () => {
     const feedback = await readJson(contractValidationPath(run.runDir))
     expect(feedback.attempt).toBe(2)
     expect(feedback.errors).toEqual(['unknown contract keys: notes'])
+  })
+
+  it('retries then halts analysis-unconfirmed on 1:1 extract disagreement', async () => {
+    const run = makeRun('qa-wdio-analyze-mismatch-')
+    runDir = run.runDir
+    const first = await run.drive()
+    expect(first.task.analyze_attempt).toBe(1)
+    const fixture = loadContractFixture('tc-shape')
+    await writeDraft(run.runDir, fixture)
+    await writeExtract(run.runDir, {
+      selected_cases: [{ purpose: 'other purpose', objects: ['SQL View report'] }],
+    })
+    const retry = await run.drive(first.task)
+    expect(retry.spawn.manifestPath).toBe(plannerManifestPath(run.runDir))
+    expect(retry.task.analyze_attempt).toBe(2)
+    await writeDraft(run.runDir, fixture)
+    const halted = await run.drive(retry.task)
+    expect(halted.spawn).toBeUndefined()
+    expect(halted.halt).toContain('HALT_REASON: analysis-unconfirmed')
+    expect(halted.halt).toMatch(/purpose does not match extract/)
+    expect(isOperatorAskHalt(halted.halt)).toBe(true)
+    expect(halted.task.stages.analyze.status).toBe('halted')
+    expect(existsSync(contractPath(run.runDir))).toBe(false)
   })
 })

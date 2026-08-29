@@ -184,7 +184,7 @@ A finalized plan carrying a non-empty `provisional` array in `task.json`. Set at
 _Avoid_: Draft (overloaded with phase drafts and `status: draft` articles), incomplete plan (it is complete on ticket evidence), blocking state.
 
 **Refine** (`--refine` verb):
-The idempotent diff-then-merge QPO verb that absorbs late-arriving evidence into a finalized plan. Baseline = the current `qa_plan_final.md` **including hand-edits** (never the drafts). Step 0 is a **parse-lint gate**: the baseline is parsed with the same scenario-entry parser the validators use; unparseable regions → `HALT_REFINE_PARSE` with per-region line numbers, resumable — hand-edits are never reformatted. No-op detection is by **evidence-hash manifest** (`refine_evidence_manifest.json`: content hashes of `context/` files, figma captures, spine inputs — written at phase 7 and each refine); an identical hash set exits 0 with a `REFINE_NOOP` marker. Hand-edits to the baseline are explicitly not evidence. On new evidence, `--refine` also re-resolves `coverage_spine.json` via the same `qa-spine-resolver` dispatch/resume machinery as phase 2.5 (Task 5.5b), merging `operator_overrides` forward; a spine failure degrades to a `REFINE_SPINE_STALE` warning and never blocks the round. Dispositions (`add | merge-into | supersede | no-change`) apply under the §4 validators; the pre-refine plan archives as `qa_plan_final_pre-refine_<ts>.md`. A merge-into/supersede on a scenario a Journey Synthesis Table chain references verbatim hard-fails (`REFINE_VALIDATION_FAILED`, baseline left untouched) — refine has no refactor agent to update the JST itself, so the operator must hand-edit the stale chain reference in `qa_plan_final.md`'s Journey Synthesis Table before re-running `--refine`.
+The idempotent diff-then-merge QPO verb that absorbs late-arriving evidence into a finalized plan. On a live run, that includes a fresh Jira tree and a fresh [[GitHub change impact]] search over the tree plus [[Operator extra key]]s, not only files already in `context/`. It does not consume `defects-analysis` output — in-tree defect PRs are [[GitHub change impact]]; plan-vs-defects learning stays with [[Gap-miner]]. A frozen-bound Refine does not recapture Jira or GitHub ([[Frozen evidence]]); a new Operator extra key on a frozen-bound run is refuse. Baseline = the current `qa_plan_final.md` **including hand-edits** (never the drafts). Step 0 is a **parse-lint gate**: the baseline is parsed with the same scenario-entry parser the validators use; unparseable regions → `HALT_REFINE_PARSE` with per-region line numbers, resumable — hand-edits are never reformatted. No-op detection is by **evidence-hash manifest** (`refine_evidence_manifest.json`: content hashes of `context/` files, figma captures, spine inputs — written at phase 7 and each refine); an identical hash set exits 0 with a `REFINE_NOOP` marker. Hand-edits to the baseline are explicitly not evidence. On new evidence, `--refine` also re-resolves `coverage_spine.json` via the same `qa-spine-resolver` dispatch/resume machinery as phase 2.5 (Task 5.5b), merging `operator_overrides` forward; a spine failure degrades to a `REFINE_SPINE_STALE` warning and never blocks the round. Dispositions (`add | merge-into | supersede | no-change`) apply under the §4 validators; the pre-refine plan archives as `qa_plan_final_pre-refine_<ts>.md`. A merge-into/supersede on a scenario a Journey Synthesis Table chain references verbatim hard-fails (`REFINE_VALIDATION_FAILED`, baseline left untouched) — refine has no refactor agent to update the JST itself, so the operator must hand-edit the stale chain reference in `qa_plan_final.md`'s Journey Synthesis Table before re-running `--refine`.
 _Avoid_: Regenerate (refine never rebuilds from drafts), update round (overloaded with 5a rounds).
 
 **Refine UX-evidence gate**:
@@ -617,6 +617,38 @@ _Avoid_: Control (ambiguous with the BCIN-8194 ablation control), current workfl
 Hash-bound intake already captured and locked for a case. Replay reads it; it does not recapture Jira, Confluence, GitHub, Figma, wiki, or XF.
 _Avoid_: Snapshot (overloaded with wiki snapshot articles and v5 source snapshots), captured evidence (vague about lock/hash identity).
 
+**GitHub change impact**:
+The product pull requests, and their diffs, that belong to this feature's change set for plan generation.
+_Avoid_: GitHub evidence (ambiguous with filing product issues), PR search.
+
+**Operator extra key**:
+A well-formed Jira key the operator stamps onto a live QPO run (`--extra-key`, one or many) so it joins the GitHub search set without Jira tree membership. Live membership checks do not apply to it; a frozen-bound run that receives a new extra key is refuse.
+_Avoid_: supporting issue, extraKeys, include-key, second hop, extra-defect-key (type is not checked).
+
+**Generator-visible**:
+[[GitHub change impact]] the plan generator is allowed to read. On a live run, searched keys are the Jira tree plus [[Operator extra key]]s. Search may find more than this; citability (whether a change may prove collapse or shipped equivalence) may be narrower still.
+_Avoid_: included (frozen disposition name), searched, matched.
+
+**Change-impact finding**:
+A planner-surfaced, evidence-backed obligation taken from [[Generator-visible]] [[GitHub change impact]] that the promoted plan must carry as distinct coverage. Closed kinds: named-coordinate drop, collapsed transition, unbound oracle, unexercised fallback.
+_Avoid_: suspicious part, suspicion, risk vector, change_id.
+
+**Change-impact findings**:
+The dedicated `## Change-impact findings` section of the promoted plan: an index table of [[Change-impact finding]]s plus pointers to covering scenarios, not a Coverage Draft layer, not [[Automation suggestions]], and not a second heading on the Phase 7 completion card (open-unmet rows are listed there as a nag).
+_Avoid_: suspicion section, GitHub change impact (the evidence family), Change Impact Inventory (Current QPO Phase 3), warn section, open-PR findings heading.
+
+**Automation suggestions**:
+The dedicated `## Automation suggestions` section of the promoted plan: always-present `### Unit-coverage suggestions` ([[Unit-coverage suggestion]] rows) and `### E2e-coverage suggestions` ([[E2e-coverage suggestion]] rows), not a Coverage Draft layer, not `EndToEnd`, and not [[Change-impact findings]].
+_Avoid_: Automation plan, Automation section, EndToEnd as this heading.
+
+**Unit-coverage suggestion**:
+A planner-surfaced reminder that a [[Generator-visible]] production-logic change shipped with no paired unit-test path. A row of `### Unit-coverage suggestions` under [[Automation suggestions]]; not a Coverage Draft scenario and not a [[Change-impact finding]].
+_Avoid_: missing-test finding, unit test (the product test QPO does not author), PR added no test file (the mint, not a heading).
+
+**E2e-coverage suggestion**:
+A planner-surfaced suggestion that `qa-wdio-author` should author a Library WDIO case (`skip` is `—`, meaning will author; consume is 1:1 with `selected_cases`) or skip a GitHub-named non-Library coordinate with a non-empty skip reason. A row of `### E2e-coverage suggestions` under [[Automation suggestions]]; not a Coverage Draft scenario, not `EndToEnd`, and not a [[Change-impact finding]].
+_Avoid_: selected_cases, WDIO spec, EndToEnd as this row, Automation section, skip-with-reason as a third heading, skip: — as skipped.
+
 **Plan-quality score**:
 The golden-backtest exact-before-semantic evaluation: Golden recall, P0/P1 recall, post-cutoff defect recall, unsupported rate, contamination, judge disagreement, and trial variance. This is the comparison instrument for a v5 replay against existing measured trials.
 _Avoid_: Analyst retention (the v5-vs-control gap-miner score on BCIN-8194), unofficial score, quality (unqualified), unqualified official (Replay campaign scores are official only on that campaign).
@@ -626,11 +658,11 @@ A later production change that would run Dynamic-template-v5 in place of the Cur
 _Avoid_: Replace QPO (unscoped), production replacement (implies shipping in the measurement effort).
 
 **Production generator substitution**:
-The product change that makes Dynamic-template-v5 the default plan generator on a live `qa-plan-orchestrator` run, while the Current QPO pipeline remains selectable by a [[Generator token]].
-_Avoid_: Frozen-evidence substitute (frozen-intake only), replace QPO (unscoped), dynamic workflow.
+The product change that makes Dynamic-template-v5 the live `qa-plan-orchestrator` generator (`simplified`, unset default). New live runs refuse `comprehensive`. Current QPO remains in-tree for leftover `comprehensive` stamps and golden-backtest-v1.
+_Avoid_: Frozen-evidence substitute (frozen-intake only), replace QPO (unscoped), deleting Current QPO, selectable comprehensive (live new-run), dynamic workflow.
 
 **Generator token**:
-The closed enum `simplified` | `comprehensive` on `FQPO_GENERATOR`, `--generator`, and the run stamp `generator`. `simplified` is Dynamic-template-v5 (unset default). `comprehensive` is the Current QPO pipeline.
+The closed enum `simplified` | `comprehensive` on `FQPO_GENERATOR`, `--generator`, and the run stamp `generator`. `simplified` is Dynamic-template-v5 (unset default). `comprehensive` is Current QPO: leftover stamp continuation, or campaign-pinned first-entry, not a live new-run choice.
 _Avoid_: current-qpo, dynamic-template-v5 (as flag values), legacy, `--comprehensive` (no alias).
 
 **Similarity bar**:
@@ -684,8 +716,8 @@ _Avoid_: Placeholder (an XF template substitution slot), absence witness, family
 ### WDIO authoring
 
 **qa-wdio-author**:
-The skill that authors Library WebdriverIO automation from a QA plan into `web-dossier/tests/wdio`. It does not execute product tests the way qa-browser-test does; it authors specs, page objects, config XML, and a CI job checklist, then gates on local and CI green.
-_Avoid_: qa-wdio, wdio-author (as the skill id), qa-browser-test (sibling; executes Playwright against a plan).
+The skill that authors Library WebdriverIO automation from Library [[E2e-coverage suggestion]] rows on `qa_plan_final.md` into `web-dossier/tests/wdio`. It does not execute product tests the way qa-browser-test does; it authors specs, page objects, config XML, and a CI job checklist, then gates on local and CI green.
+_Avoid_: qa-wdio, wdio-author (as the skill id), qa-browser-test (sibling; executes Playwright against a plan), whole-plan inference as the case source.
 
 **Automation environment**:
 The Library URL WDIO runs against. Distinct from the [[Feature test environment]]. Printed default is `u6btx` (`https://mci-u6btx-dev.hypernow.microstrategy.com/MicroStrategyLibrary/`). Alternate listed choice is `pq2sm` (`https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/`). See [ADR 0030](docs/adr/0030-automation-environment-is-not-feature-test-environment.md).
@@ -712,8 +744,8 @@ Returning a bound object's description to the text it had when the mutating TC s
 _Avoid_: restoring through the item-info UI under test, dossier snapshot restore, leaving the mutated description.
 
 **Automation plan**:
-The first-class markdown artifact (`automation_plan.md`) that names which WDIO TCs to author, why, grouped skips, and tradeoffs. It cites [[Bind map]] roles and display names, not GUIDs. Authoring does not start until the operator approves those bytes; a rewrite needs a new approval.
-_Avoid_: QA plan (that is `qa_plan_final.md`), test progress, JSON sidecar, bind GUIDs in the plan.
+The human markdown projection (`work/automation_plan.md`) of the Automation contract: selected TCs, why, one Skips bullet per non-Library [[E2e-coverage suggestion]], and tradeoffs. It cites [[Bind map]] roles and display names, not GUIDs; `--approve-plan` attests the contract digest, not these bytes.
+_Avoid_: QA plan (that is `qa_plan_final.md`), [[Automation suggestions]] (a section of that plan), test progress, JSON sidecar, bind GUIDs in the plan.
 
 **Tracer suite**:
 The BCED-5250 proving-run slice this map's exit gate requires: one feature folder, two specs (eligible + privilege), getters on existing page objects (no new POM class), one config XML, one [[CI job destination]], five TCs — not the full Library-applicable plan.

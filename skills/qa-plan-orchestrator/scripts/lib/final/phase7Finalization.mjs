@@ -145,7 +145,7 @@ async function sendPhase7Notifications({ featureId, runDir, state, dryRun, pendi
   if (process.env.NOTIFY_TEAMS === 'true') {
     const summaryFile = join(runDir, 'context', `final_plan_summary_${featureId}.md`)
     try {
-      await notifyTeams(featureId, summaryFile, '', dryRun, pendingReview)
+      await notifyTeams(featureId, summaryFile, '', dryRun, pendingReview, runDir)
     } catch (error) {
       console.log(`TEAMS_NOTIFY_FAILED: ${error.message}`)
       await recordFailedStep(runDir, { phaseId: 'phase7', name: TEAMS_NOTIFY_STEP, error })

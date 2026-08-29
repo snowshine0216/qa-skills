@@ -18,7 +18,7 @@ Status: awaiting `--approve-plan`
 
 | id | purpose | objects | spec_path |
 |---|---|---|---|
-| `TC81200_1` | keep report SQL View coverage | SQL View report | `tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js` |
+| `TC81200_1` | Library-Report [consumption]: keep report SQL View coverage. Oracle: SQL View result. Sentinel: SQL View rows persist. | SQL View report | `tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js` |
 
 ## Bindings
 

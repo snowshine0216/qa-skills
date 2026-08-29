@@ -62,6 +62,12 @@ Do not copy that table here.
 
 Done when `ledger/automation_contract.draft.json` validates and is promoted.
 
+Extract `### E2e-coverage suggestions` into
+`context/e2e_coverage_suggestions.json` before the planner spawns. Missing,
+unparseable, or zero Library `skip: —` rows halt `inputs-unconfirmed`. A leftover
+comprehensive plan is not a silent fallback. 1:1 disagreement on `purpose` /
+`objects` after draft is `analysis-unconfirmed`.
+
 May print `SPAWN_MANIFEST:` for `qa-wdio-planner` and exit 0 with cost open.
 The planner writes `context/source_inventory.json` and
 `ledger/automation_contract.draft.json`. Agent label is `analyze-wdio-r${round}`.
@@ -105,7 +111,8 @@ until `--ci-job` names a matching leaf. Local-red / CI-red are exit **3**
 (no `HALT_REASON:`). Password env is a name on `task.role_env`.
 
 Inputs halt `inputs-unconfirmed` until `--qa-plan` and `--automation-user`
-(and `--ineligible-user` when the plan requires it) are confirmed.
+(and `--ineligible-user` when the plan requires it) are confirmed, and until
+`### E2e-coverage suggestions` parses with at least one Library row.
 
 ## Halt / resume
 

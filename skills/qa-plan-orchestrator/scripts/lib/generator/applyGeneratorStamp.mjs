@@ -1,5 +1,5 @@
 // I/O edge: load task/run, apply the pure generator stamp rules, write both
-// files when a first-entry or one-shot comprehensive stamp is required.
+// files when a first-entry or leftover unstamped stamp is required.
 import { isMainModule } from '../../../../../lib/isMainModule.mjs'
 import { loadState, saveState } from '../workflowState/runStateIO.mjs'
 import {
@@ -8,9 +8,16 @@ import {
   withGeneratorStamp,
 } from './generatorEnv.mjs'
 
-export async function applyGeneratorStamp({ featureId, runDir, env = process.env }) {
+const STAMP_VERBS = new Set(['generate', 'resume', 'refine'])
+
+export async function applyGeneratorStamp({
+  featureId,
+  runDir,
+  env = process.env,
+  verb = 'generate',
+}) {
   const state = await loadState(featureId, runDir)
-  const decision = decideGeneratorStamp({ task: state.task, env })
+  const decision = decideGeneratorStamp({ task: state.task, env, verb })
   if (decision.action === 'refuse') {
     throw new Error(decision.error)
   }
@@ -33,12 +40,12 @@ export async function applyGeneratorStamp({ featureId, runDir, env = process.env
 }
 
 if (isMainModule(import.meta.url)) {
-  const [featureId, runDir] = process.argv.slice(2)
-  if (!featureId || !runDir) {
-    console.error('Usage: node applyGeneratorStamp.mjs <ISSUE_KEY> <RUN_DIR>')
+  const [featureId, runDir, verb] = process.argv.slice(2)
+  if (!featureId || !runDir || !STAMP_VERBS.has(verb)) {
+    console.error('Usage: node applyGeneratorStamp.mjs <ISSUE_KEY> <RUN_DIR> <generate|resume|refine>')
     process.exit(1)
   }
-  applyGeneratorStamp({ featureId, runDir }).catch((error) => {
+  applyGeneratorStamp({ featureId, runDir, verb }).catch((error) => {
     console.error(error.message)
     process.exit(1)
   })

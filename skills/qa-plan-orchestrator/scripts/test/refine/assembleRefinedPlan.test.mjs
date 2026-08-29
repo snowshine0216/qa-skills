@@ -8,6 +8,11 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import {
+  insertAutomationSuggestionsSection,
+  renderAutomationSuggestions,
+} from '../../lib/automationSuggestions/renderAutomationSuggestions.mjs'
+import { insertChangeImpactSection, renderFindings } from '../../lib/changeImpact/renderFindings.mjs'
 import { assembleRefinedPlan } from '../../lib/refine/assembleRefinedPlan.mjs'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
 
@@ -78,9 +83,58 @@ describe('assembleRefinedPlan', () => {
       featureId: FEATURE_ID, runDir, finalPath, baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
     })
 
-    expect(result.plan).toBe(BASELINE_PLAN)
+    expect(result.plan).toContain('## Change-impact findings')
+    expect(result.plan).toContain('## Automation suggestions')
+    expect(result.plan).toContain('### Unit-coverage suggestions')
+    expect(result.plan).toContain('### E2e-coverage suggestions')
+    expect(result.plan).toBe(insertAutomationSuggestionsSection(
+      insertChangeImpactSection(BASELINE_PLAN, renderFindings([])),
+      renderAutomationSuggestions({ unitRows: [], e2eRows: [] }),
+    ))
     expect(result.auditSidecar.removed).toEqual([])
     expect(result.dispositionsPath).toBe(dispositionsPath)
+  })
+
+  it('merge-into still inserts CIF/Automation and does not false-fail coverage preservation', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-merge-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FEATURE_ID }, null, 2))
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [
+        { scenario_title: '<P1> Existing scenario A', disposition: 'no-change', reason: 'untouched' },
+        {
+          scenario_title: '<P2> Existing scenario B',
+          disposition: 'merge-into',
+          target_title: '<P1> Existing scenario A',
+          reason: 'late figma capture shows B folded into A',
+        },
+      ],
+    }, null, 2))
+    const mergeBaseline = [
+      'Plan',
+      '- Cat',
+      '    - Sub',
+      '        - <P1> Existing scenario A',
+      '            - step one',
+      '        - <P2> Existing scenario B',
+      '            - step one',
+    ].join('\n')
+
+    const result = await assembleRefinedPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      finalPath: join(runDir, 'qa_plan_final.md'),
+      baseline: mergeBaseline,
+      decisionContext: DECISION_CONTEXT,
+    })
+    expect(result.plan).toContain('<P1> Existing scenario A')
+    expect(result.plan).not.toContain('<P2> Existing scenario B')
+    expect(result.plan).toContain('## Change-impact findings')
+    expect(result.plan).toContain('## Automation suggestions')
+    expect(result.auditSidecar.removed).toEqual([expect.objectContaining({
+      removed_title: '<P2> Existing scenario B',
+      disposition: 'merged-into',
+    })])
   })
 
   it('rejects assembled output that duplicates a top-level section before preservation gates', async () => {

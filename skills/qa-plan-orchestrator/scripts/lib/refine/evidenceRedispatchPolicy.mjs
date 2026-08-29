@@ -1,24 +1,45 @@
-// Fix round 1, Finding 1: pure selection of which recorded evidence sources
-// (context/evidence_state_<KEY>.json) must be re-dispatched this --refine round. Wires
-// risk/evidenceStateContract.mjs's shouldRetryEvidenceOnRefine (dead code before this
-// fix) into the refine flow — a nonterminal source (unavailable/pre_implementation) is
-// ALWAYS retried; a terminal source is retried only when a fresh update marker is
-// supplied and shows the artifact fingerprint predates it. No live jira/github "last
-// updated" marker source is wired into this repo yet, so freshUpdateMarkers defaults to
-// {} — today only the nonterminal branch fires in practice; the parameter exists so a
-// future live-marker source can plug straight into shouldRetryEvidenceOnRefine's
-// existing freshness branch without another wiring pass (see task-2-report.md, Fix
-// round 1, Finding 1 note).
+// Pure selection of which recorded evidence sources (context/evidence_state_<KEY>.json)
+// must be re-dispatched this --refine round.
+//
+// Live simplified: always jira then github (including available / legitimately_empty).
+// Frozen-bound: recapture neither jira nor github; other families keep nonterminal retry.
+// Leftover comprehensive: shouldRetryEvidenceOnRefine for every family.
 import { shouldRetryEvidenceOnRefine } from '../risk/evidenceStateContract.mjs'
 
-export function selectEvidenceSourcesToRedispatch(evidenceState, freshUpdateMarkers = {}) {
-  const sources = (evidenceState && evidenceState.sources) || {}
-  return Object.keys(sources).filter((sourceFamily) => {
-    const entry = sources[sourceFamily] || {}
-    return shouldRetryEvidenceOnRefine({
-      status: entry.status,
-      artifactGeneratedAt: entry.update_marker ?? null,
-      updateMarker: freshUpdateMarkers[sourceFamily] ?? null,
-    })
+export const LIVE_ALWAYS_RECAPTURE_FAMILIES = Object.freeze(['jira', 'github'])
+
+function isEmptyEvidenceState(evidenceState) {
+  if (!evidenceState || typeof evidenceState !== 'object') return true
+  const sources = evidenceState.sources
+  if (!sources || typeof sources !== 'object') return true
+  return Object.keys(sources).length === 0
+}
+
+function familyNeedsNonterminalRetry(sourceFamily, entry, freshUpdateMarkers) {
+  return shouldRetryEvidenceOnRefine({
+    status: entry?.status,
+    artifactGeneratedAt: entry?.update_marker ?? null,
+    updateMarker: freshUpdateMarkers[sourceFamily] ?? null,
   })
+}
+
+function otherFamiliesToRetry(sources, freshUpdateMarkers) {
+  return Object.keys(sources).filter((sourceFamily) => {
+    if (LIVE_ALWAYS_RECAPTURE_FAMILIES.includes(sourceFamily)) return false
+    return familyNeedsNonterminalRetry(sourceFamily, sources[sourceFamily] || {}, freshUpdateMarkers)
+  })
+}
+
+export function selectEvidenceSourcesToRedispatch(evidenceState, freshUpdateMarkers = {}, options = {}) {
+  if (isEmptyEvidenceState(evidenceState)) return []
+  const sources = evidenceState.sources
+  if (options.frozenBound === true) {
+    return otherFamiliesToRetry(sources, freshUpdateMarkers)
+  }
+  if (options.generator === 'comprehensive') {
+    return Object.keys(sources).filter((sourceFamily) => (
+      familyNeedsNonterminalRetry(sourceFamily, sources[sourceFamily] || {}, freshUpdateMarkers)
+    ))
+  }
+  return [...LIVE_ALWAYS_RECAPTURE_FAMILIES, ...otherFamiliesToRetry(sources, freshUpdateMarkers)]
 }

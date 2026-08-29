@@ -4,6 +4,7 @@ import { classifyTreeByCutoff, parseAsOf } from './backtestCutoff.mjs'
 import { resolveBacktestMode } from './backtestCutoffEnv.mjs'
 import { writeBacktestCutoffArtifact } from './backtestCutoffIO.mjs'
 import { extractExplicitJiraKeys } from './explicitJiraKeys.mjs'
+import { isFrozenBoundTask, operatorExtraKeySet, readOperatorExtraKeys } from './operatorExtraKeys.mjs'
 import { normalizeIssueKeys } from '../workflowState/runtimeInputNormalization.mjs'
 import { partitionBacktestEvidence } from './backtestEvidenceCutoff.mjs'
 
@@ -17,6 +18,7 @@ function seedProvenance(featureId, task) {
     ...normalizeIssueKeys(task?.supporting_issue_keys)
       .filter((key) => key !== normalizeKey(featureId))
       .map((key) => [key, 'supporting_issue']),
+    ...readOperatorExtraKeys(task).map((key) => [key, 'operator_extra']),
   ]
   return entries.reduce((map, [key, source]) => {
     if (!key) return map
@@ -40,14 +42,25 @@ function mergeMembers(members, seeds) {
   ]
 }
 
+function withExtraKeyRetention(classified, extras) {
+  if (extras.size === 0) return classified
+  const rows = classified.rows.map((row) => (
+    extras.has(row.key) ? { ...row, excluded: false, reason: null, note: null } : row
+  ))
+  const unresolved = classified.unresolved.filter((key) => !extras.has(key))
+  const status = classified.status === 'partial' && unresolved.length === 0 ? 'ok' : classified.status
+  return { ...classified, rows, unresolved, status }
+}
+
 function classifyRows(rows, task, featureId) {
+  const extras = operatorExtraKeySet(task)
   const mode = resolveBacktestMode(task)
   if (!mode.enabled) {
     return { mode, status: 'ok', rows: rows.map((row) => ({ ...row, excluded: false, reason: null, note: null })), unresolved: [] }
   }
-  const classified = classifyTreeByCutoff({
+  const classified = withExtraKeyRetention(classifyTreeByCutoff({
     members: rows, cutoff: parseAsOf(mode.asOf), featureId, excludeDefects: mode.excludeDefects,
-  })
+  }), extras)
   const sourceByKey = new Map(rows.map((row) => [row.key, row.provenance]))
   return {
     mode,
@@ -88,6 +101,11 @@ function partitionEvidence(rows, mode) {
 }
 
 export async function preparePhase1KeyInventory({ featureId, runDir, task = {}, fetchTree }) {
+  if (isFrozenBoundTask(task) && operatorExtraKeySet(task).size > 0) {
+    throw new Error(
+      'This run is bound to frozen evidence; refusing Operator extra keys. Replay the lock.',
+    )
+  }
   const seeds = seedProvenance(featureId, task)
   const extraKeys = [...seeds.keys()].filter((key) => key !== normalizeKey(featureId))
   const result = typeof fetchTree === 'function'
@@ -96,7 +114,10 @@ export async function preparePhase1KeyInventory({ featureId, runDir, task = {}, 
   const failures = Array.isArray(result?.failures) ? result.failures : []
   const rows = mergeMembers(Array.isArray(result?.members) ? result.members : [], seeds)
   const classified = classifyRows(rows, task, featureId)
-  const missingSeeds = rows.filter((row) => row.provenance.includes('jira_tree') === false).map(({ key }) => key)
+  const missingSeeds = rows
+    .filter((row) => row.provenance.includes('jira_tree') === false)
+    .filter((row) => row.provenance.includes('operator_extra') === false)
+    .map(({ key }) => key)
   const gaps = [
     ...failures.map(({ reason }) => reason),
     ...(result?.members?.length === 0 && failures.length === 0 ? ['jira tree resolved no members'] : []),

@@ -212,3 +212,102 @@ describe('applyRefine — add reuses an existing matching section (item 5 / revi
     expect(added).toMatchObject({ topLayer: 'New Layer', subcategory: 'New Sub' })
   })
 })
+
+const LAST_UPDATED_TITLE_LINE = '        * <P1> Truthy Last Updated renders locale-formatted time beside row and column counts'
+const LAST_UPDATED_BASELINE = [
+  '- Core Functional Flows',
+  '    - Footer presence contract',
+  LAST_UPDATED_TITLE_LINE,
+  '            - Applies to: Library-Report/consumption',
+  '            - Follow CS-1 on the normal grid report when last-update time is present and non-zero.',
+  '                - The footer uses a formatted date and time beside row and column counts.',
+].join('\n')
+const LAST_UPDATED_STEPS = [{
+  action: 'Follow CS-1 on the normal grid report when last-update time is present and non-zero.',
+  expected: 'The footer uses moment.unix(executionTime) formatted as locale L LTS beside row and column counts.',
+}]
+
+describe('applyRefine — same-title supersede replaces the body in place', () => {
+  it('keeps the title line byte-identical and replaces nested expected when tagged titles match', () => {
+    expect(LAST_UPDATED_BASELINE).not.toContain('executionTime')
+    expect(LAST_UPDATED_BASELINE).not.toContain('L LTS')
+    const { plan, auditSidecar } = applyRefine({
+      baseline: LAST_UPDATED_BASELINE,
+      dispositions: { dispositions: [{
+        scenario_title: '<P1> Truthy Last Updated renders locale-formatted time beside row and column counts',
+        disposition: 'supersede',
+        target_title: '<P1> Truthy Last Updated renders locale-formatted time beside row and column counts',
+        reason: 'bind the footer oracle to executionTime / L LTS',
+        new_matrix: ['Library-Report/consumption'],
+        steps: LAST_UPDATED_STEPS,
+      }] },
+    })
+    expect(plan).toContain(LAST_UPDATED_TITLE_LINE)
+    expect(plan.split(LAST_UPDATED_TITLE_LINE)).toHaveLength(2)
+    expect(plan).toContain('executionTime')
+    expect(plan).toContain('L LTS')
+    expect(auditSidecar.removed.map((row) => row.removed_title).join('\n'))
+      .not.toContain('Truthy Last Updated renders locale-formatted time beside row and column counts')
+  })
+
+  it('treats a tagged scenario_title and tag-stripped target_title as the same title', () => {
+    const { plan, auditSidecar } = applyRefine({
+      baseline: LAST_UPDATED_BASELINE,
+      dispositions: { dispositions: [{
+        scenario_title: '<P1> Truthy Last Updated renders locale-formatted time beside row and column counts',
+        disposition: 'supersede',
+        target_title: 'Truthy Last Updated renders locale-formatted time beside row and column counts',
+        reason: 'bind the footer oracle to executionTime / L LTS',
+        new_matrix: ['Library-Report/consumption'],
+        steps: LAST_UPDATED_STEPS,
+      }] },
+    })
+    expect(plan).toContain(LAST_UPDATED_TITLE_LINE)
+    expect(plan.split(LAST_UPDATED_TITLE_LINE)).toHaveLength(2)
+    expect(plan).toContain('executionTime')
+    expect(plan).toContain('L LTS')
+    expect(auditSidecar.removed).toEqual([])
+  })
+
+  it('throws REFINE_APPLY_AMBIGUOUS_TITLE for same-title supersede when two scenario lines already share that title', () => {
+    const AMBIGUOUS = ['Plan', '    - Cat', '        - Sub', '            - X <P1>', '                - s', '            - X <P2>', '                - s'].join('\n')
+    expect(() => applyRefine({
+      baseline: AMBIGUOUS,
+      dispositions: { dispositions: [{
+        scenario_title: 'X',
+        disposition: 'supersede',
+        target_title: 'X',
+        reason: 'strengthen in place',
+        steps: [{ action: 'Do the thing', expected: 'It works' }],
+      }] },
+    })).toThrow(/REFINE_APPLY_AMBIGUOUS_TITLE/)
+    try {
+      applyRefine({
+        baseline: AMBIGUOUS,
+        dispositions: { dispositions: [{
+          scenario_title: 'X',
+          disposition: 'supersede',
+          target_title: 'X',
+          reason: 'strengthen in place',
+          steps: [{ action: 'Do the thing', expected: 'It works' }],
+        }] },
+      })
+      expect.unreachable('applyRefine should have thrown')
+    } catch (err) {
+      expect(err.message).toContain('"X"')
+      expect(err.message).toMatch(/lines? 4.*6|lines? 4, ?6/)
+    }
+  })
+
+  it('throws a visible apply error when same-title supersede has no steps', () => {
+    expect(() => applyRefine({
+      baseline: LAST_UPDATED_BASELINE,
+      dispositions: { dispositions: [{
+        scenario_title: '<P1> Truthy Last Updated renders locale-formatted time beside row and column counts',
+        disposition: 'supersede',
+        target_title: '<P1> Truthy Last Updated renders locale-formatted time beside row and column counts',
+        reason: 'would wipe the body',
+      }] },
+    })).toThrow(/REFINE_APPLY_STEPS_REQUIRED/)
+  })
+})

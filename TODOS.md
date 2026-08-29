@@ -12,6 +12,14 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — QPO GitHub suspicion and defect refine (v0.17.2.0)
+
+- [ ] **Single-flight `--refine` per runDir.** Two concurrent Refine (or generate+refine) can clobber second-resolution snapshots, recapture sidecars, and `qa_plan_final.md`.
+- [ ] **Atomic recapture JSON.** Truncated `evidence_state_*.json` / recapture sidecar / key inventory crash-loop Refine (`readJson` throws; `haltFailedLook` never runs).
+- [ ] **Sanitize GitHub cells in CIF / Automation / Feishu warn.** Unescaped `|` shifts columns; markdown/HTML in cells can poison tables and Lark `lark_md`.
+- [ ] **Re-run Phase-1 traceability column contract on Refine recapture.** Shuffled headers still mint; empty CIF can promote.
+- [ ] **Merged+unmet CIF after review complete.** `completeAction('review')` does not re-run `livePlanContract`; Phase 7 notify omits `block` rows.
+
 ## Followups — EKS Strategy license refresh (v0.17.1.30)
 
 - [ ] **Fence the initial CR patch with `resourceVersion`.** Refuse to overwrite a license rotation that races between the initial CR read and mutation.

@@ -52,6 +52,16 @@ function objectsCell(objects) {
   return names.length === 0 ? 'none' : names.join(', ')
 }
 
+function renderSkipBullet(item) {
+  return `- \`${present(item.change_id)}\` \`${present(item.surface)}\`: ${present(item.reason)}`
+}
+
+function renderSkips(skips) {
+  const rows = Array.isArray(skips) ? skips : []
+  if (rows.length === 0) return null
+  return ['## Skips', '', ...rows.map(renderSkipBullet)].join('\n')
+}
+
 function renderSelectedCases(contract) {
   const cases = Array.isArray(contract.selected_cases) ? contract.selected_cases : []
   const rows = cases.map((item) => pipeRow([
@@ -143,16 +153,17 @@ function renderOutOfScope() {
 /**
  * Pure: automation_plan.md markdown projected from the validated contract.
  *
- * @param {{ contract: object, task?: object, parsed?: object }} input
+ * @param {{ contract: object, task?: object, parsed?: object, skips?: object[] }} input
  * @returns {string}
  */
-export function renderAutomationPlan({ contract = {}, task = {}, parsed = {} } = {}) {
+export function renderAutomationPlan({ contract = {}, task = {}, parsed = {}, skips = [] } = {}) {
   const feature = featureName({ parsed, task })
   const input = { feature, contract, task }
   return [
     renderTitle(input),
     renderEnvironment(input),
     renderSelectedCases(contract),
+    renderSkips(skips),
     renderBindings(contract),
     renderDeclaredChanges(contract),
     renderSpecPaths(contract),
@@ -160,5 +171,5 @@ export function renderAutomationPlan({ contract = {}, task = {}, parsed = {} } =
     renderLocalCommand(contract),
     renderPrCi(contract),
     renderOutOfScope(),
-  ].join('\n\n') + '\n'
+  ].filter(Boolean).join('\n\n') + '\n'
 }
