@@ -37,13 +37,21 @@ export function liveChangeImpactGaps(planText, platformMatrix = []) {
   return parsed.rows.flatMap((row) => extraFromRow(row, platformMatrix))
 }
 
+const GITHUB_FAMILY_GAP = 'missing source traceability: github'
+
+function withGithubPrFamilyAlias(text, gaps) {
+  if (!gaps.includes(GITHUB_FAMILY_GAP)) return gaps
+  if (!/^\|\s*GitHub\/PR\s*\|/m.test(text)) return gaps
+  return gaps.filter((gap) => gap !== GITHUB_FAMILY_GAP)
+}
+
 export function livePlanContract(text, recordedOptions = {}, liveOptions = {}) {
   const recorded = validateDynamicPlan(text, recordedOptions)
   const extra = [
     ...liveChangeImpactGaps(text, liveOptions.platformMatrix ?? []),
     ...liveAutomationGaps(text),
   ]
-  const blocking_gaps = [...new Set([...recorded.blocking_gaps, ...extra])]
+  const blocking_gaps = withGithubPrFamilyAlias(text, [...new Set([...recorded.blocking_gaps, ...extra])])
   return {
     ...recorded,
     blocking_gaps,

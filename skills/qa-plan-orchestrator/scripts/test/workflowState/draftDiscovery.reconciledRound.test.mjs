@@ -8,6 +8,29 @@ import {
 } from '../../lib/workflowState/draftDiscovery.mjs'
 
 describe('updateLatestDraftMetadata — reconciled round lineage', () => {
+  it('stamps phase4b_round for a real 4b draft', () => {
+    const task = { phase4b_round: 0 }
+    updateLatestDraftMetadata(task, 'drafts/qa_plan_phase4b_r1.md', 'phase4b')
+    expect(task).toMatchObject({
+      latest_draft_path: 'drafts/qa_plan_phase4b_r1.md',
+      latest_draft_phase: 'phase4b',
+      phase4b_round: 1,
+    })
+  })
+
+  it('does not stamp round when stampRound is false', () => {
+    const task = { phase4b_round: 0 }
+    updateLatestDraftMetadata(
+      task,
+      'drafts/qa_plan_phase4b_r1.md',
+      'phase4b',
+      { stampRound: false },
+    )
+    expect(task.latest_draft_path).toBe('drafts/qa_plan_phase4b_r1.md')
+    expect(task.latest_draft_phase).toBe('phase4b')
+    expect(task.phase4b_round).toBe(0)
+  })
+
   it('recognizes a refactor-only repair as its reviewer round', () => {
     const task = { phase5b_round: 0 }
     const repaired = 'drafts/qa_plan_phase5b_r2_repair_a1.md'

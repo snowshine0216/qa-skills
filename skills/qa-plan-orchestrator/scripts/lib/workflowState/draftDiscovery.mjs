@@ -7,7 +7,7 @@ import { basename, join } from 'node:path'
 import { fileExists, readJson } from '../../../../../lib/json-io.mjs'
 import { ROUND_TRACKED_PHASES } from './phaseOrder.mjs'
 
-export function updateLatestDraftMetadata(task, filename, phaseId = null) {
+export function updateLatestDraftMetadata(task, filename, phaseId = null, options = {}) {
   const basenameValue = basename(filename)
   const versionMatch = basenameValue.match(/^qa_plan_v(\d+)\.md$/)
   if (versionMatch) {
@@ -19,7 +19,9 @@ export function updateLatestDraftMetadata(task, filename, phaseId = null) {
     const normalizedPhase = phaseId || phaseMatch[1]
     task.latest_draft_phase = normalizedPhase
     task.latest_draft_path = filename
-    task[`${normalizedPhase}_round`] = Number(phaseMatch[2])
+    if (options.stampRound !== false) {
+      task[`${normalizedPhase}_round`] = Number(phaseMatch[2])
+    }
     return
   }
 

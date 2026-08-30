@@ -6,10 +6,10 @@ import { buildCatalog } from '../../lib/catalog/catalogBuilder.mjs'
 import { writeCatalogAndIndex } from '../../lib/catalog/catalogWriter.mjs'
 import { runPromotePass } from '../../lib/promote/promote.mjs'
 
-function writeArticle(dir, type, slug, status, tags) {
+function writeArticle(dir, type, slug, status, tags, title = slug) {
   mkdirSync(join(dir, type), { recursive: true })
   writeFileSync(join(dir, type, `${slug}.md`),
-    `---\ntitle: ${slug}\ntype: ${type}\ntags: [${tags.join(', ')}]\nsource: qa/${slug}\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: ${status}\n---\n\n${slug} body.\n`)
+    `---\ntitle: ${title}\ntype: ${type}\ntags: [${tags.join(', ')}]\nsource: qa/${slug}\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: ${status}\n---\n\n${slug} body.\n`)
 }
 
 async function reindex(dir) {
@@ -20,8 +20,8 @@ async function reindex(dir) {
 describe('runPromotePass', () => {
   it('flips novel drafts to reviewed and surfaces the first draft-with-target as pending', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'promote-pass-'))
-    writeArticle(dir, 'operational', 'base', 'reviewed', ['grid'])
-    writeArticle(dir, 'operational', 'mergeable', 'draft', ['grid', 'sort'])  // has target → base
+    writeArticle(dir, 'operational', 'base', 'reviewed', ['grid', 'sort'], 'Grid sort behavior')
+    writeArticle(dir, 'operational', 'mergeable', 'draft', ['grid', 'sort'], 'Grid sort patterns')  // has target → base
     writeArticle(dir, 'operational', 'novel', 'draft', ['unique-topic'])       // no target → flip
     await reindex(dir)
 

@@ -12,6 +12,14 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — BCIN-9016 QPO improvement clusters (v0.17.2.1)
+
+- [ ] **Grok `tools: []` capability lanes.** Pin is a doc/test grep; Node still emits `SPAWN_MANIFEST` for `qa-capability-summarizer` / `qa-capability-draft-resolver`. Unconstrained Grok children remain possible.
+- [ ] **Feishu token 400 without `tenant_access_token` in the message** still classifies as `SEND_FAILURE`.
+- [ ] **v5 all-zero `*.usage.json` fallback** estimates the sidecar JSON bytes, not the plan/brief artifact.
+- [ ] **Promote `featureKeysConflict`** is a no-op unless both entries have a key; keyless drafts can still fuse into a keyed article.
+- [ ] **phase2_5** is still unmapped in `buildStageFileMap`.
+
 ## Followups — QPO GitHub suspicion and defect refine (v0.17.2.0)
 
 - [ ] **Single-flight `--refine` per runDir.** Two concurrent Refine (or generate+refine) can clobber second-resolution snapshots, recapture sidecars, and `qa_plan_final.md`.

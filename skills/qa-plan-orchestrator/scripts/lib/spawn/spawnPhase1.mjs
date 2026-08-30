@@ -18,6 +18,7 @@ import { backfillAndRetrieveSiblings } from './siblingBackfill.mjs'
 import { getJiraConfig } from '../../../../../lib/env.mjs'
 import { fetchTreeMembers } from '../evidence/backtestCutoffIO.mjs'
 import { preparePhase1KeyInventory } from '../evidence/phase1KeyInventory.mjs'
+import { reconcileRuntimeSetupFromEvidence } from '../runtimeSetup/reconcileRuntimeSetupFromEvidence.mjs'
 
 function jiraConfigOrNull() {
   try {
@@ -96,6 +97,7 @@ export async function finalizePhase1State(featureId, runDir, freshState, request
   }
 
   await saveState(freshState)
+  await reconcileRuntimeSetupFromEvidence({ featureId, runDir })
 }
 
 export async function finalizeFrozenPhase1(featureId, runDir, state, runtime) {

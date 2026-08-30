@@ -239,7 +239,7 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
     expect(replacement.output_tokens).toBeGreaterThan(0)
   })
 
-  it('does not add undeclared usage sidecars to non-Phase-4a fan-outs', async () => {
+  it('adds usage sidecars to non-Phase-4a fan-outs on completion', async () => {
     const outputFile = join(tmpDir, 'phase1.md')
     await writeFile(outputFile, 'completed evidence output\n', 'utf8')
 
@@ -247,7 +247,9 @@ describe('runSourceFamilyAgents — orchestrator mode', () => {
       { agentId: 'agent-phase1', agentName: 'qa-evidence-jira', prompt: 'Prompt', outputFile },
     ], { phaseId: 'phase1' })
 
-    await expect(readFile(`${outputFile}.usage.json`, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    const usage = JSON.parse(await readFile(`${outputFile}.usage.json`, 'utf8'))
+    expect(usage).toMatchObject({ schema_version: 1, source: 'estimated' })
+    expect(usage.output_tokens).toBeGreaterThan(0)
   })
 
   it('dispatches only missing outputs when clean siblings are already cached', async () => {

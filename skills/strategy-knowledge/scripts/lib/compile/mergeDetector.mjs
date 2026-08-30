@@ -5,12 +5,12 @@ const STOP_WORDS = new Set([
   'to', 'with', 'at', 'by', 'from', 'is', 'are', 'be', 'as',
 ])
 
-function tokenize(title) {
+export function tokenize(title) {
   const matches = String(title || '').toLowerCase().match(/\w+/g) || []
   return matches.filter(t => !STOP_WORDS.has(t))
 }
 
-function jaccard(a, b) {
+export function jaccard(a, b) {
   const setA = new Set(a)
   const setB = new Set(b)
   if (setA.size === 0 && setB.size === 0) return 0

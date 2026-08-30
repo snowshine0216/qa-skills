@@ -4,15 +4,97 @@ import { buildStageFileMap, completedRounds } from '../../lib/cost/costHookBridg
 const featureId = 'BCIN-7289'
 
 describe('buildStageFileMap', () => {
-  it('maps single-round phases (phase0, phase2, phase7) to their primary artifact or null', () => {
+  it('maps single-round phases (phase0, phase2) as unmapped and phase7 to LLM artifacts', () => {
     const map = buildStageFileMap({
       featureId,
       task: { requested_source_families: [], deep_research_topics: [] },
     })
-    // Phase 0/2/7 are orchestrator-only; no agent file → no usage mapping
+    // Phase 0/2 are orchestrator-only; no agent file → no usage mapping
     expect(map.phase0).toBeUndefined()
     expect(map.phase2).toBeUndefined()
     expect(map.phase7).toBeUndefined()
+    expect(map['phase7::classifier']).toEqual({
+      stage: 'phase7::classifier',
+      attempt: 1,
+      candidates: [
+        { path: 'objects_classifier_output.md.usage.json', estimate: false },
+        { path: 'objects_classifier_output.md', estimate: true },
+      ],
+    })
+    expect(map['phase7::wiki']).toEqual({
+      stage: 'phase7::wiki',
+      attempt: 1,
+      candidates: [
+        { path: `context/wiki_article_${featureId}.md.usage.json`, estimate: false },
+        { path: `context/wiki_article_${featureId}.md`, estimate: true },
+      ],
+    })
+  })
+
+  it('maps simplified v5 stages to usage sidecars and skips nested plus unrun Current-QPO phases', () => {
+    const map = buildStageFileMap({
+      featureId,
+      task: {
+        generator: 'simplified',
+        requested_source_families: ['jira'],
+        deep_research_topics: [],
+        phase4a_shards: ['grid'],
+        phase4a_round: 1,
+        phase4b_round: 1,
+        phase5a_round: 1,
+        phase5b_round: 2,
+        phase6_round: 1,
+      },
+    })
+
+    expect(map.phase_v5_analyze).toEqual({
+      stage: 'phase_v5_analyze',
+      attempt: 1,
+      path: 'coverage_brief.json.usage.json',
+    })
+    expect(map.phase_v5_draft).toEqual({
+      stage: 'phase_v5_draft',
+      attempt: 1,
+      path: 'qa_plan_final.md.usage.json',
+    })
+    expect(map.phase_v5_review).toEqual({
+      stage: 'phase_v5_review',
+      attempt: 1,
+      path: 'review_findings.md.usage.json',
+    })
+    expect(map.phase_v5_refactor).toEqual({
+      stage: 'phase_v5_refactor',
+      attempt: 1,
+      path: 'qa_plan_refactored.md.usage.json',
+    })
+
+    expect(map.evidence_analysis).toBeUndefined()
+    expect(map.plan_generation).toBeUndefined()
+    expect(map.conditional_review).toBeUndefined()
+    expect(map['phase4a::attempt::1']).toBeUndefined()
+    expect(map['phase4b::attempt::1']).toBeUndefined()
+    expect(map['phase5a::attempt::1']).toBeUndefined()
+    expect(map['phase6::attempt::1']).toBeUndefined()
+    expect(map['phase4a::shard::grid::attempt::1']).toBeUndefined()
+
+    expect(map.phase4_5).toBeDefined()
+    expect(map['phase5b::attempt::1']).toMatchObject({ stage: 'phase5b', attempt: 1 })
+    expect(map['phase5b::attempt::2']).toMatchObject({ stage: 'phase5b', attempt: 2 })
+    expect(map['phase1::jira']).toBeDefined()
+    expect(map['phase7::classifier']).toBeDefined()
+    expect(map['phase7::wiki']).toBeDefined()
+  })
+
+  it('keeps Current-QPO mappings when generator is unset', () => {
+    const map = buildStageFileMap({
+      featureId,
+      task: { requested_source_families: [], deep_research_topics: [] },
+    })
+    expect(map['phase4a::attempt::1']).toMatchObject({ stage: 'phase4a', attempt: 1 })
+    expect(map.phase_v5_analyze).toBeUndefined()
+    expect(map.phase_v5_draft).toBeUndefined()
+    expect(map.phase_v5_review).toBeUndefined()
+    expect(map.phase_v5_refactor).toBeUndefined()
   })
 
   it('maps phase4_5 (xf-audit) to its JSON deliverable with estimate fallback (BCIN-8324 #5 / BCVE-8234 #3)', () => {

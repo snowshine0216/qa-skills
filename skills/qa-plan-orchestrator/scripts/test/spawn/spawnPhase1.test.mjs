@@ -14,11 +14,11 @@
 // (network/Jira dependent, already covered independently by
 // scripts/test/spawn/siblingBackfill.test.mjs).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadState, saveState } from '../../lib/workflowState/runStateIO.mjs'
-import { finalizeFrozenPhase1, spawnPhase1Agents } from '../../lib/spawn/spawnPhase1.mjs'
+import { finalizeFrozenPhase1, finalizePhase1State, spawnPhase1Agents } from '../../lib/spawn/spawnPhase1.mjs'
 
 vi.mock('../../lib/spawnAgents.mjs', async (importOriginal) => {
   const actual = await importOriginal()
@@ -132,5 +132,35 @@ describe('spawnPhase1Agents', () => {
     expect(saved.spawn_history[0]).toMatchObject({ source_family: 'jira', status: 'completed' })
     expect(saved.frozen_evidence).toEqual(frozenEvidence)
     expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).frozen_evidence).toEqual(frozenEvidence)
+  })
+
+  it('rewrites a blocked confluence runtime-setup row after a successful design artifact', async () => {
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'context', `confluence_design_${FEATURE_ID}.md`), '# Design\n')
+    writeFileSync(join(runDir, 'context', `runtime_setup_${FEATURE_ID}.json`), `${JSON.stringify({
+      ok: false,
+      feature_id: FEATURE_ID,
+      setup_entries: [{
+        source_family: 'confluence',
+        approved_skill: 'confluence',
+        availability_validation: 'confluence spaces',
+        auth_validation: 'failed',
+        status: 'blocked',
+        route_approved: false,
+        blockers: 'command failed',
+        reference_classifications: ['primary'],
+      }],
+      has_supporting_artifacts: false,
+      warnings: [],
+      failures: ['Runtime setup for confluence must have pass status.'],
+    }, null, 2)}\n`)
+    const state = await loadState(FEATURE_ID, runDir)
+    await finalizePhase1State(FEATURE_ID, runDir, state, ['confluence'])
+    const saved = JSON.parse(readFileSync(join(runDir, 'context', `runtime_setup_${FEATURE_ID}.json`), 'utf8'))
+    expect(saved.setup_entries[0]).toMatchObject({
+      status: 'pass',
+      route_approved: true,
+      blockers: '—',
+    })
   })
 })

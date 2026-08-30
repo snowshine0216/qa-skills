@@ -8,6 +8,13 @@ import { join } from 'node:path'
 import { exportPageMarkdown } from '../../../../../lib/confluence/read-client.mjs'
 import { makeAttempt, artifactRelativePath } from './capabilityFetchHelpers.mjs'
 
+// Pure: whitespace-only markdown is not grounding. Distinct from
+// 'export-empty' (CLI exited 0 but produced no file) — here the file exists
+// and its on-disk hash is preserved; the body is simply not usable evidence.
+export function isBlankConfluenceBody(body) {
+  return body == null || String(body).trim() === ''
+}
+
 // Pure: the export leg's failure reason. Unlike the HTTP leg — which gets a
 // structured code from a closed enum — exportPageMarkdown only ever throws a
 // plain Error, so exactly one discrimination is safely available:
@@ -36,13 +43,15 @@ export async function exportConfluencePage({ pageId, tool, execFile, confluenceB
     const finished = now()
     let body = null
     try { body = await readFile(result.outputPath, 'utf8') } catch { body = null }
+    const blank = isBlankConfluenceBody(body)
     return {
       attempt: makeAttempt({
         attempt_id: attemptId, tool, argv: exportArgv, started_at: started, finished_at: finished,
-        exit_code: 0, status: 'ok', query_or_url: String(pageId),
+        exit_code: 0, status: blank ? 'empty' : 'ok', reason: blank ? 'export-blank' : null,
+        query_or_url: String(pageId),
         artifact_id: attemptId, artifact: artifactRelativePath(fetchRoot, result.outputPath), artifact_sha256: result.sha256,
       }),
-      title: result.title, body,
+      title: result.title, body: blank ? null : body,
     }
   } catch (error) {
     const finished = now()

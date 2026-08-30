@@ -138,6 +138,26 @@ describe('buildRuntimeSetup — supporting-source classification', () => {
   })
 })
 
+describe('buildRuntimeSetup — confluence seed page probe', () => {
+  it('runs confluence read of the seed page id when seedConfluenceUrl is provided', async () => {
+    const script = makeScript('confluence-ok.sh', 'exit 0')
+    withEnv({ CONFLUENCE_BIN: script })
+    const result = await buildRuntimeSetup('BCIN-1007', ['confluence'], outputDir, {
+      seedConfluenceUrl: 'https://example.atlassian.net/wiki/spaces/BEC/pages/6580633818',
+    })
+    expect(result.setup_entries[0].availability_validation).toBe(`${script} read 6580633818`)
+    expect(result.setup_entries[0].availability_validation).not.toMatch(/\bspaces\b/)
+    expect(result.setup_entries[0].status).toBe('pass')
+  })
+
+  it('keeps the spaces probe when no seed page id can be extracted', async () => {
+    const script = makeScript('confluence-ok.sh', 'exit 0')
+    withEnv({ CONFLUENCE_BIN: script })
+    const result = await buildRuntimeSetup('BCIN-1008', ['confluence'], outputDir)
+    expect(result.setup_entries[0].availability_validation).toBe(`${script} spaces`)
+  })
+})
+
 describe('buildRuntimeSetup — on-disk artifacts', () => {
   it('writes runtime_setup_<featureId>.json and .md with the same setup_entries', async () => {
     const result = await buildRuntimeSetup('BCIN-1006', ['figma'], outputDir, {

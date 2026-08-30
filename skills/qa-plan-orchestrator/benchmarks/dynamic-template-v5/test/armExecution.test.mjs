@@ -53,6 +53,30 @@ const validPlan = (templateSha) => [
 
 const loadSubject = async () => import('../lib/armExecution.mjs').catch(() => ({ completeAction: () => ({ action: 'missing' }) }))
 
+async function readJsonl(runDir, name) {
+  try {
+    const raw = await readFile(join(runDir, name), 'utf8')
+    return raw.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+  } catch (error) {
+    if (error.code === 'ENOENT') return []
+    throw error
+  }
+}
+
+async function readCostEvents(runDir) {
+  return readJsonl(runDir, 'cost_events.jsonl')
+}
+
+async function readTrace(runDir) {
+  return readJsonl(runDir, 'trace.jsonl')
+}
+
+function isCodexDefaultAnalyzeRow(row) {
+  return row.runtime === 'codex'
+    || row.agent_name === 'default'
+    || row.call_id === 'dynamic-template-v5:analyze'
+}
+
 describe('completeAction', () => {
   it('records analyzed output, estimated token source, and the next route', async () => {
     const { completeAction } = await loadSubject()
@@ -101,7 +125,13 @@ describe('completeAction', () => {
     expect(pending.action).toBe('analyze')
     expect(pending.manifest_path).toMatch(/analyze\.manifest\.json$/)
     expect(run.experiment.subagent_calls_used).toBe(1)
-    expect(trace).toContainEqual(expect.objectContaining({ kind: 'llm', lifecycle: 'dispatched', call_id: 'dynamic-template-v5:analyze' }))
+    expect(trace).toContainEqual(expect.objectContaining({
+      kind: 'llm',
+      lifecycle: 'dispatched',
+      call_id: 'dynamic-template-v5:analyze',
+      runtime: 'codex',
+      agent_name: 'default',
+    }))
     expect(JSON.parse(await readFile(join(runDir, 'task.json'), 'utf8')).pending_action.budget_reserved).toBe(1)
   })
 
@@ -136,6 +166,9 @@ describe('completeAction', () => {
 
     await dispatchNext(runDir, { skipReportRefresh: true, requiredFamilies: ['jira', 'github'] })
     await expect(readFile(join(runDir, 'run_report.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    const costEvents = await readCostEvents(runDir)
+    expect(costEvents.filter((event) => event.stage === 'evidence_analysis')).toEqual([])
+    expect((await readTrace(runDir)).filter(isCodexDefaultAnalyzeRow)).toEqual([])
     const prompt = await readFile(join(runDir, 'analyze.prompt.md'), 'utf8')
     expect(prompt).toContain("'jira' | 'github'")
     expect(prompt).not.toContain("'xf'")
@@ -163,5 +196,8 @@ describe('completeAction', () => {
       skipReportRefresh: true,
     })
     expect(next.action).toBe('draft')
+    const costEvents = await readCostEvents(runDir)
+    expect(costEvents.filter((event) => event.stage === 'evidence_analysis')).toEqual([])
+    expect((await readTrace(runDir)).filter(isCodexDefaultAnalyzeRow)).toEqual([])
   })
 })
