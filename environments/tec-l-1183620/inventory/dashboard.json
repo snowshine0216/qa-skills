@@ -1743,6 +1743,30 @@
         "last_seen_at": "2026-07-16T17:21:29.205Z",
         "deep": true
       }
+    },
+    {
+      "position": 272,
+      "object": {
+        "name": "QA-BCDA11425-HTML-Container",
+        "object_type": "dashboard",
+        "object_id": "6B5FD9875449DC8203994F88FB6EB428",
+        "folder_path": "Shared Reports/BCDA-11425",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "html-container",
+          "html-text"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6B5FD9875449DC8203994F88FB6EB428",
+        "source": "created",
+        "created_by_run": "customer-defect-analysis/BCDA-11425",
+        "feature_tags": [
+          "BCDA-11425"
+        ],
+        "captured_at": "2026-08-28T02:21:06Z",
+        "last_seen_at": "2026-08-28T02:21:06.649Z",
+        "deep": true
+      }
     }
   ]
 }
