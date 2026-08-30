@@ -53,6 +53,8 @@ describe('simplified phase5b prompt inputs', () => {
     const refactor = await buildReviewRefactorAgent('phase5b', FEATURE_ID, runDir, task)
     expect(refactor.inputDraftPath).toBe(draft45)
     expect(refactor.prompt).toContain(`current_draft_path: ${draft45}`)
+    expect(refactor.prompt).toContain('Write `## Usage` only in output_file (the refactor summary).')
+    expect(refactor.prompt).toContain('output_draft_path must not contain `## Usage`')
   })
 
   it('falls back to the 4.5 r1 draft when latest_draft_path is empty', () => {

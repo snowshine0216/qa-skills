@@ -33,10 +33,10 @@ export const SOURCE_COMMANDS = {
   },
   confluence: {
     approvedSkill: 'confluence',
-    resolveCommand: () => {
-      const envPath = process.env.CONFLUENCE_BIN
-      if (envPath) return { command: envPath, args: ['spaces'] }
-      return { command: 'confluence', args: ['spaces'] }
+    resolveCommand: ({ seedPageId } = {}) => {
+      const command = process.env.CONFLUENCE_BIN || 'confluence'
+      const args = seedPageId ? ['read', String(seedPageId)] : ['spaces']
+      return { command, args }
     },
   },
   github: {
@@ -68,12 +68,24 @@ function runCommand(command, args) {
   })
 }
 
-function blockedEntry(sourceFamily, blockers, classifications, approvedSkill = SOURCE_COMMANDS[sourceFamily]?.approvedSkill || 'unknown', resolved = null) {
+export function extractConfluencePageId(url) {
+  const match = String(url || '').match(/\/pages\/(\d+)/)
+  return match ? match[1] : null
+}
+
+const isMissingBinary = result => result.error?.code === 'ENOENT'
+
+function describeCommandFailure(result) {
+  if (isMissingBinary(result)) return 'binary not found'
+  return (result.stderr || result.stdout || 'command failed').trim() || 'command failed'
+}
+
+function blockedEntry({ sourceFamily, blockers, classifications, approvedSkill, resolved = null, authValidation = 'failed' }) {
   return {
     source_family: sourceFamily,
-    approved_skill: approvedSkill,
+    approved_skill: approvedSkill || SOURCE_COMMANDS[sourceFamily]?.approvedSkill || 'unknown',
     availability_validation: resolved ? `${resolved.command} ${resolved.args.join(' ')}`.trim() : 'not resolved',
-    auth_validation: 'failed',
+    auth_validation: authValidation,
     status: 'blocked',
     route_approved: false,
     blockers,
@@ -81,41 +93,47 @@ function blockedEntry(sourceFamily, blockers, classifications, approvedSkill = S
   }
 }
 
-export function checkSourceFamily(sourceFamily, repoRoot, classifications) {
-  const contract = SOURCE_COMMANDS[sourceFamily]
-  if (!contract) {
-    return blockedEntry(sourceFamily, 'unknown source family', classifications)
-  }
-
-  const resolved = contract.resolveCommand({ repoRoot })
-  if (!resolved) {
-    return {
-      source_family: sourceFamily,
-      approved_skill: contract.approvedSkill,
-      availability_validation: 'manual browser exploration',
-      auth_validation: 'manual browser exploration',
-      status: 'pass',
-      route_approved: true,
-      blockers: '—',
-      reference_classifications: classifications,
-    }
-  }
-
-  const result = runCommand(resolved.command, resolved.args)
-
-  if (result.status !== 0) {
-    const message = (result.stderr || result.stdout || 'command failed').trim()
-    return blockedEntry(sourceFamily, message, classifications, contract.approvedSkill, resolved)
-  }
-
+function passedEntry(sourceFamily, approvedSkill, classifications, availability, auth) {
   return {
     source_family: sourceFamily,
-    approved_skill: contract.approvedSkill,
-    availability_validation: `${resolved.command} ${resolved.args.join(' ')}`.trim(),
-    auth_validation: `${resolved.command} returned success`,
+    approved_skill: approvedSkill,
+    availability_validation: availability,
+    auth_validation: auth,
     status: 'pass',
     route_approved: true,
     blockers: '—',
     reference_classifications: classifications,
   }
+}
+
+export function checkSourceFamily(sourceFamily, repoRoot, classifications, { seedPageId } = {}) {
+  const contract = SOURCE_COMMANDS[sourceFamily]
+  if (!contract) {
+    return blockedEntry({ sourceFamily, blockers: 'unknown source family', classifications })
+  }
+
+  const resolved = contract.resolveCommand({ repoRoot, seedPageId })
+  if (!resolved) {
+    return passedEntry(sourceFamily, contract.approvedSkill, classifications, 'manual browser exploration', 'manual browser exploration')
+  }
+
+  const result = runCommand(resolved.command, resolved.args)
+  if (result.status !== 0) {
+    return blockedEntry({
+      sourceFamily,
+      blockers: describeCommandFailure(result),
+      classifications,
+      approvedSkill: contract.approvedSkill,
+      resolved,
+      authValidation: isMissingBinary(result) ? 'binary not found' : 'failed',
+    })
+  }
+
+  return passedEntry(
+    sourceFamily,
+    contract.approvedSkill,
+    classifications,
+    `${resolved.command} ${resolved.args.join(' ')}`.trim(),
+    `${resolved.command} returned success`,
+  )
 }

@@ -109,8 +109,8 @@ export async function dispatchNext(runDir, options = {}) {
   }
   await writeFile(promptPath, `${prompt}\n`, 'utf8')
   await writeJson(manifestPath, { schema_version: '1.0.0', agent: 'default', ...pending })
-  await openStage(runDir, stageFor(decision.action), decision.reason)
-  await appendTrace(runDir, llmRecord(run, pending, decision.action, 'dispatched'))
+  if (!options.skipReportRefresh) await openStage(runDir, stageFor(decision.action), decision.reason)
+  if (!options.skipReportRefresh) await appendTrace(runDir, llmRecord(run, pending, decision.action, 'dispatched'))
   const committed = await commitPendingDispatch({ runDir, run, task, pending, used, writeJson })
   if (!options.skipReportRefresh) await refreshReport(runDir)
   return committed
@@ -145,13 +145,13 @@ export async function completeAction(runDir, action, { runtimeUsage, requiredFam
   const stateBeforeCompletion = { ...task.dynamic_state, ...evaluation.statePatch }
   const dynamicState = recordCompletion(stateBeforeCompletion, { action, output_path: pending.output_path })
   await recordSuccessfulBoundary(runDir, { run, pending, action, usage, evaluation, elapsedMs: Date.now() - startedAt })
-  await appendTrace(runDir, llmRecord(run, pending, action, 'completed', {
+  if (!skipReportRefresh) await appendTrace(runDir, llmRecord(run, pending, action, 'completed', {
     model: runtimeUsage?.model,
     tokens: usage.classification.tokens,
     tokenSource: usage.classification.tokenSource,
     verdict: 'completed',
   }))
-  await closeStage(runDir, stageFor(action), `${action} output and validators observed`)
+  if (!skipReportRefresh) await closeStage(runDir, stageFor(action), `${action} output and validators observed`)
   await writeJson(taskPath, { ...task, pending_action: null, dynamic_state: dynamicState })
   const next = nextAction(dynamicState)
   await appendTrace(runDir, buildStepRecord({

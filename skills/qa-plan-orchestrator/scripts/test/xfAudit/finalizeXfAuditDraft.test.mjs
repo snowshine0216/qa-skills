@@ -56,6 +56,19 @@ describe('finalizeXfAuditDraft', () => {
     expect(existsSync(join(runDir, 'invariants.json'))).toBe(true)
   })
 
+  it('strips a trailing ## Usage section from the written draft', async () => {
+    const runDir = tempDir('finalize-run-')
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    const result = await finalizeXfAuditDraft({
+      runDir, auditJson: AUDIT_JSON, projectedReservoir: RESERVOIR,
+      draftMarkdown: '# Plan\n\n## Core Functional Flows\n- existing\n\n## Usage\n\n- input_tokens: 0\n',
+      priorXfAuditRaw: null, startedAt: Date.now(), task: {},
+    })
+    const draft = readFileSync(result.draftOutPath, 'utf8')
+    expect(draft).toContain('# Plan')
+    expect(draft).not.toMatch(/^##\s+Usage\s*$/m)
+  })
+
   it('rounds the draft path from task.phase4_5_round', async () => {
     const runDir = tempDir('finalize-run-')
     mkdirSync(join(runDir, 'drafts'), { recursive: true })

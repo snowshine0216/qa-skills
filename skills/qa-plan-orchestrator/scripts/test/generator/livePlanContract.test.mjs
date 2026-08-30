@@ -103,6 +103,21 @@ describe('livePlanContract', () => {
     expect(result.blocking_gaps.some((gap) => gap.includes('invented spine token') && gap.includes('Fake-Surface/authoring'))).toBe(true)
   })
 
+  it('treats GitHub/PR as satisfying family github', () => {
+    const plan = withSection([
+      '## Source Traceability Audit',
+      '| source_family | disposition | scenario_or_exclusion_refs |',
+      '|---|---|---|',
+      '| GitHub/PR | used | Snapshot happy path |',
+    ].join('\n'))
+    const result = livePlanContract(
+      plan,
+      { featureId: 'WRAP-X', requiredFamilies: ['github'] },
+      { platformMatrix: MATRIX },
+    )
+    expect(result.blocking_gaps).not.toContain('missing source traceability: github')
+  })
+
   it('does not treat oos as a blocking_gap', () => {
     const result = livePlanContract(
       withSection(renderFindings([{

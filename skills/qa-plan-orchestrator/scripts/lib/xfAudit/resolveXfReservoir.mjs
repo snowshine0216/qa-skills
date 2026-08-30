@@ -9,6 +9,7 @@ import { writeJsonAtomic, writeFileAtomic } from '../../../../../lib/json-io.mjs
 import { recordNonLlmUsage } from '../../../../../lib/cost-tracker/recordNonLlmUsage.mjs'
 import { projectXfReservoirArticles } from '../../../../strategy-knowledge/scripts/lib/xf-reservoir/xfReservoirProjection.mjs'
 import { partitionReservoirProjection } from './reservoirPartition.mjs'
+import { stripTrailingUsageSection } from '../generator/stripTrailingUsageSection.mjs'
 import { applyXfAudit, summarizeAudit } from './xfAuditTransformer.mjs'
 import { emitInvariantsJson } from './xfInvariants.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
@@ -127,11 +128,17 @@ async function emitEmptyReservoir({ featureId, runDir, draftMarkdown, state, PHA
     ...(reservoirStatus === 'failed' && reservoirFailure ? { reservoir_failure: reservoirFailure } : {}),
   }
   await writeJsonAtomic(join(runDir, 'xf_audit.json'), auditJson)
-  const transformed = applyXfAudit({ auditJson, reservoir: [], draftMarkdown, priorAuditJson: null, now: new Date() })
+  const transformed = applyXfAudit({
+    auditJson,
+    reservoir: [],
+    draftMarkdown: stripTrailingUsageSection(draftMarkdown),
+    priorAuditJson: null,
+    now: new Date(),
+  })
   const round = getNextPhaseRound(state.task, 'phase4_5') || 1
   const draftOutPath = join(runDir, 'drafts', `qa_plan_phase4_5_r${round}.md`)
   await mkdir(join(runDir, 'drafts'), { recursive: true })
-  await writeFileAtomic(draftOutPath, transformed.appendsToDraft[0].content)
+  await writeFileAtomic(draftOutPath, stripTrailingUsageSection(transformed.appendsToDraft[0].content))
   const summary = summarizeAudit(auditJson, { wallClockMs: Date.now() - startedAt, driftCount: 0 })
   await writeJsonAtomic(join(runDir, 'xf_audit_summary.json'), summary)
   // AC#3: always emit invariants.json (empty set) so downstream consumers can rely on it.

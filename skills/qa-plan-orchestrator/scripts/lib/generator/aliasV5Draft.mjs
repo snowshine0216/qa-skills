@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { writeFileAtomic } from '../../../../../lib/json-io.mjs'
 import { updateLatestDraftMetadata } from '../workflowState/draftDiscovery.mjs'
 import { loadState, saveState } from '../workflowState/runStateIO.mjs'
+import { stripTrailingUsageSection } from './stripTrailingUsageSection.mjs'
 
 export const V5_PHASE4B_ALIAS = 'drafts/qa_plan_phase4b_r1.md'
 
@@ -22,19 +23,19 @@ async function v5PlanSource(runDir) {
 
 async function stampAliasMetadata({ featureId, runDir }) {
   const state = await loadState(featureId, runDir)
-  updateLatestDraftMetadata(state.task, V5_PHASE4B_ALIAS, 'phase4b')
+  updateLatestDraftMetadata(state.task, V5_PHASE4B_ALIAS, 'phase4b', { stampRound: false })
   await saveState(state)
 }
 
 async function copySourceOntoAlias(source, dest) {
-  const sourceBytes = await readFile(source)
-  await writeFileAtomic(dest, sourceBytes)
-  return sourceBytes
+  const destText = stripTrailingUsageSection(await readFile(source, 'utf8'))
+  await writeFileAtomic(dest, destText)
+  return destText
 }
 
-async function destMatchesSource(dest, sourceBytes) {
+async function destMatchesText(dest, text) {
   if (!(await exists(dest))) return false
-  return Buffer.compare(await readFile(dest), sourceBytes) === 0
+  return (await readFile(dest, 'utf8')) === text
 }
 
 export async function aliasV5Draft({ featureId, runDir }) {
@@ -47,8 +48,8 @@ export async function aliasV5Draft({ featureId, runDir }) {
     }
     throw new Error('missing v5 plan to alias for Phase 4.5')
   }
-  const sourceBytes = await copySourceOntoAlias(source, dest)
+  const destText = await copySourceOntoAlias(source, dest)
   const final = join(runDir, 'qa_plan_final.md')
-  if (await exists(final) && await destMatchesSource(dest, sourceBytes)) await unlink(final)
+  if (await exists(final) && await destMatchesText(dest, destText)) await unlink(final)
   await stampAliasMetadata({ featureId, runDir })
 }

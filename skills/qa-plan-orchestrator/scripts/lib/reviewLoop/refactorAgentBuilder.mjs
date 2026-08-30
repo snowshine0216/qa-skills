@@ -16,6 +16,7 @@ import { resolveCertifiedPhase5aDraftPath } from '../reviewContracts/foundationa
 import { isSimplifiedGenerator } from '../generator/simplifiedSkip.mjs'
 
 const SUPPORTED_PHASES = new Set(['phase5a', 'phase5b'])
+const DRAFT_USAGE_RULE = 'Write `## Usage` only in output_file (the refactor summary). output_draft_path must not contain `## Usage`.'
 
 function buildRefactorPrompt({ phaseId, inputDraftPath, outputDraftPath, paths, readable, repairBlock }) {
   return `Role: ${phaseId} qa-refactor (edit-only).
@@ -33,7 +34,9 @@ Apply every reviewer rewrite request without re-judging it. Never modify the inp
 
 ${repairBlock}
 
-${USAGE_REPORTING_INSTRUCTION}`
+${USAGE_REPORTING_INSTRUCTION}
+
+${DRAFT_USAGE_RULE}`
 }
 
 async function buildRepairBlock(phaseId, runDir, round) {

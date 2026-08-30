@@ -1,8 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseXMindMarkToXMindFile } from '@markxmind/markxmind-core'
 import { hydrateAttachment, toArtifactRow, hydrationFailure } from '../../lib/sibling/attachmentHydration.mjs'
 import { convertXMindToMarkdown } from '../../lib/sibling/xmindConvert.mjs'
@@ -26,6 +27,17 @@ async function validXmindBytes() {
   const arrayBuffer = await parseXMindMarkToXMindFile(xmindMark)
   return Buffer.from(arrayBuffer)
 }
+
+describe('attachmentHydration module graph', () => {
+  it('imports DEFAULT_XMIND_LIMITS from limits.mjs, not archive.mjs', () => {
+    const source = readFileSync(
+      fileURLToPath(new URL('../../lib/sibling/attachmentHydration.mjs', import.meta.url)),
+      'utf8',
+    )
+    expect(source).not.toMatch(/from ['"][^'"]*lib\/xmind\/archive\.mjs['"]/)
+    expect(source).toMatch(/from ['"][^'"]*lib\/xmind\/limits\.mjs['"]/)
+  })
+})
 
 describe('hydrationFailure', () => {
   it('shapes a typed hydration failure with stage fixed to "hydration"', () => {

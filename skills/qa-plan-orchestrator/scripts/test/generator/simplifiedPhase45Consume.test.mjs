@@ -62,5 +62,14 @@ describe('simplified Phase 4.5 consumes a v5-aliased draft', () => {
     expect(draft).toContain('## Journey Synthesis Table')
     expect(draft).toContain('* <P2> Snapshot happy path')
     expect(draft).toContain('Patterns evaluated: 0')
+    expect(draft).not.toMatch(/^##\s+Usage\s*$/m)
+  })
+
+  it('strips a trailing ## Usage section from the aliased v5 draft it writes', async () => {
+    writeFileSync(join(runDir, V5_PHASE4B_ALIAS), `${V5_ALIASED_DRAFT}\n\n## Usage\n\n- input_tokens: 0\n`)
+    await runPhase4_5(FEATURE_ID, runDir)
+    const draft = readFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), 'utf8')
+    expect(draft).toContain('Feature QA Plan (BCIN-8194)')
+    expect(draft).not.toMatch(/^##\s+Usage\s*$/m)
   })
 })

@@ -1,3 +1,14 @@
+## [0.17.2.1] - 2026-08-30
+
+### Fixed
+
+- **QPO cost report on simplified + retry.** Last fail/close window wins for the same `(stage, attempt)`; simplified maps `phase_v5_*` to `*.usage.json`; live v5 skips nested cost stages; alias no longer stamps `phase4b_round`; phase 7 classifier and wiki usage are separate rows.
+- **Grok worktree phase 0.** `jszip` is loaded only when an XMind archive is inspected. Confluence preflight probes the seed page (`confluence read <id>`) and a successful phase-1 design artifact rewrites a blocked setup row.
+- **Wiki promote fuse.** Different issue keys no longer merge; remaining pairing matches compile-time merge (two shared tags and title Jaccard ≥ 0.4).
+- **Empty capability Confluence pages.** Whitespace-only exports are `export-blank` and never reach SUMMARIZE.
+- **v5 draft lint.** Executable-steps and leftover `## Usage` fail at draft evaluate; alias and phase 4.5 strip trailing Usage.
+- **Feishu notify.** Missing `tenant_access_token` is `AUTH_FAILURE` on `notification_pending`; the plan still finalizes. Live v5 no longer dual-writes Codex `agent_name: default` LLM rows.
+
 ## [0.17.2.0] - 2026-08-29
 
 ### Added

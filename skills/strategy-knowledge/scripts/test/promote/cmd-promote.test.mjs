@@ -11,10 +11,10 @@ import { main } from '../../lib/promote/cmd-promote.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'lib', 'promote', 'cmd-promote.mjs')
 
-function writeArticle(dir, type, slug, status, tags) {
+function writeArticle(dir, type, slug, status, tags, title = slug) {
   mkdirSync(join(dir, type), { recursive: true })
   writeFileSync(join(dir, type, `${slug}.md`),
-    `---\ntitle: ${slug}\ntype: ${type}\ntags: [${tags.join(', ')}]\nsource: qa/${slug}\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: ${status}\n---\n\n${slug} body.\n`)
+    `---\ntitle: ${title}\ntype: ${type}\ntags: [${tags.join(', ')}]\nsource: qa/${slug}\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: ${status}\n---\n\n${slug} body.\n`)
 }
 async function reindex(dir) {
   const { catalog } = await buildCatalog(dir)
@@ -24,8 +24,8 @@ async function reindex(dir) {
 describe('cmd-promote main()', () => {
   it('emit: flips novel drafts and writes a promote manifest for the mergeable draft', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cmd-promote-'))
-    writeArticle(dir, 'operational', 'base', 'reviewed', ['grid'])
-    writeArticle(dir, 'operational', 'mergeable', 'draft', ['grid', 'sort'])
+    writeArticle(dir, 'operational', 'base', 'reviewed', ['grid', 'sort'], 'Grid sort behavior')
+    writeArticle(dir, 'operational', 'mergeable', 'draft', ['grid', 'sort'], 'Grid sort patterns')
     writeArticle(dir, 'operational', 'novel', 'draft', ['unique-topic'])
     await reindex(dir)
 
@@ -42,8 +42,8 @@ describe('cmd-promote main()', () => {
 
   it('apply: merges the LLM output into the reviewed base and archives the draft', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cmd-promote-'))
-    writeArticle(dir, 'operational', 'base', 'reviewed', ['grid'])
-    writeArticle(dir, 'operational', 'mergeable', 'draft', ['grid', 'sort'])
+    writeArticle(dir, 'operational', 'base', 'reviewed', ['grid', 'sort'], 'Grid sort behavior')
+    writeArticle(dir, 'operational', 'mergeable', 'draft', ['grid', 'sort'], 'Grid sort patterns')
     await reindex(dir)
     await main([dir]) // emit to produce the manifest
 

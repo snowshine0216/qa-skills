@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { resolveDefaultRunDir } from '../workflowState/runStateIO.mjs'
 import { normalizeRequestedSourceFamilies } from '../workflowState/runtimeInputNormalization.mjs'
 import { evaluateRuntimeSetup } from '../context/contextRuntimeSetupContract.mjs'
-import { checkSourceFamily, SOURCE_COMMANDS } from './sourceCommandRegistry.mjs'
+import { checkSourceFamily, extractConfluencePageId, SOURCE_COMMANDS } from './sourceCommandRegistry.mjs'
 import { buildRuntimeSetupMarkdown } from './runtimeSetupReport.mjs'
 import { findRepoRoot } from './repoRootDiscovery.mjs'
 
@@ -26,10 +26,11 @@ export function resolveRequestedSources({ requested } = {}) {
   return base.includes('github') ? base : [...base, 'github']
 }
 
-function buildSetupEntries(requestedSources, repoRoot) {
+function buildSetupEntries(requestedSources, repoRoot, { seedConfluenceUrl } = {}) {
   const supportingSources = new Set(
     normalizeRequestedSourceFamilies(process.env.FQPO_SUPPORTING_SOURCES || '')
   )
+  const seedPageId = extractConfluencePageId(seedConfluenceUrl)
   return requestedSources.map((sourceFamily, index) => {
     const classifications = supportingSources.has(sourceFamily)
       ? ['primary', 'supporting']
@@ -37,7 +38,7 @@ function buildSetupEntries(requestedSources, repoRoot) {
     if (index === 0 && classifications.length === 0) {
       classifications.push('primary')
     }
-    return checkSourceFamily(sourceFamily, repoRoot, classifications)
+    return checkSourceFamily(sourceFamily, repoRoot, classifications, { seedPageId })
   })
 }
 
@@ -64,7 +65,9 @@ async function writeRuntimeSetupArtifacts({ outputDir, featureId, output, reques
 export async function buildRuntimeSetup(featureId, requestedSources, outputDir, options = {}) {
   const repoRoot = await findRepoRoot(options.cwd || process.cwd())
   await mkdir(outputDir, { recursive: true })
-  const setupEntries = buildSetupEntries(requestedSources, repoRoot)
+  const setupEntries = buildSetupEntries(requestedSources, repoRoot, {
+    seedConfluenceUrl: options.seedConfluenceUrl,
+  })
 
   const evaluation = evaluateRuntimeSetup({
     requestedSourceFamilies: requestedSources,

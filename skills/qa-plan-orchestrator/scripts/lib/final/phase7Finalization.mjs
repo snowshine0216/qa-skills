@@ -136,6 +136,7 @@ async function sendPhase7Notifications({ featureId, runDir, state, dryRun, pendi
     state.run.notification_pending = {
       feature_id: featureId,
       channel: 'feishu',
+      type: error.type ?? null,
       error: sanitizePersistedError(error),
       queued_at: new Date().toISOString(),
     }

@@ -178,6 +178,90 @@ describe('runConfluenceAdapter — ambiguous + summarizer flow (Step 3; ADR 0025
     await expect(runConfluenceAdapter({ ...baseArgs(), fetchImpl: makeConfluenceSearchFetch(hits), summarize }))
       .rejects.toBeInstanceOf(OrchestratorSpawnSignal)
   })
+
+  it('does not pass empty or whitespace-only selected bodies to summarize.summarize', async () => {
+    const hits = [confluenceRow('empty', 'Empty BI Web'), confluenceRow('blank', 'Whitespace BI Web')]
+    const blankExecFile = (command, args) => {
+      if (command === 'confluence' && args[0] === 'export') {
+        const destDir = args[args.indexOf('--dest') + 1]
+        const filename = args[args.indexOf('--file') + 1]
+        const pageId = args[1]
+        mkdirSync(destDir, { recursive: true })
+        writeFileSync(join(destDir, filename), pageId === 'empty' ? '' : '  \n\n')
+        return { status: 0, stdout: '', stderr: '' }
+      }
+      throw new Error(`unexpected: ${command} ${args.join(' ')}`)
+    }
+    let summarizeCalled = false
+    const summarize = {
+      select: async () => ({ selectedIds: ['empty', 'blank'] }),
+      summarize: async () => {
+        summarizeCalled = true
+        return { summaryMarkdown: '# S\n\nmust not be used\n' }
+      },
+    }
+    const attempts = await runConfluenceAdapter({
+      ...baseArgs(), execFile: blankExecFile,
+      fetchImpl: makeConfluenceSearchFetch(hits), summarize,
+    })
+    expect(summarizeCalled).toBe(false)
+    expect(attempts.some((a) => a.tool === 'confluence-summary')).toBe(false)
+    const candidates = attempts.filter((a) => a.tool === 'confluence-candidate')
+    expect(candidates).toHaveLength(2)
+    expect(candidates.every((a) => a.status !== 'ok' && a.reason === 'export-blank')).toBe(true)
+  })
+
+  it('summarizes only the non-blank selected bodies when a mix is exported', async () => {
+    const hits = [confluenceRow('empty', 'Empty'), confluenceRow('real', 'Real')]
+    const mixedExecFile = (command, args) => {
+      if (command === 'confluence' && args[0] === 'export') {
+        const destDir = args[args.indexOf('--dest') + 1]
+        const filename = args[args.indexOf('--file') + 1]
+        const pageId = args[1]
+        mkdirSync(destDir, { recursive: true })
+        writeFileSync(join(destDir, filename), pageId === 'empty' ? '' : `# Page ${pageId}\n\nBody.\n`)
+        return { status: 0, stdout: '', stderr: '' }
+      }
+      throw new Error(`unexpected: ${command} ${args.join(' ')}`)
+    }
+    const seenPages = []
+    const summarize = {
+      select: async () => ({ selectedIds: ['empty', 'real'] }),
+      summarize: async ({ pages }) => {
+        seenPages.push(pages.map((p) => p.id))
+        return { summaryMarkdown: '# S\n\nfrom real\n' }
+      },
+    }
+    const attempts = await runConfluenceAdapter({
+      ...baseArgs(), execFile: mixedExecFile,
+      fetchImpl: makeConfluenceSearchFetch(hits), summarize,
+    })
+    expect(seenPages).toEqual([['real']])
+    expect(attempts.find((a) => a.tool === 'confluence-summary')?.status).toBe('ok')
+  })
+})
+
+describe('runConfluenceAdapter — blank single-hit export is not grounding', () => {
+  it('records export-blank instead of an ok confluence-export when the page body is empty', async () => {
+    const emptyExecFile = (command, args) => {
+      if (command === 'confluence' && args[0] === 'export') {
+        const destDir = args[args.indexOf('--dest') + 1]
+        const filename = args[args.indexOf('--file') + 1]
+        mkdirSync(destDir, { recursive: true })
+        writeFileSync(join(destDir, filename), '')
+        return { status: 0, stdout: '', stderr: '' }
+      }
+      throw new Error(`unexpected: ${command} ${args.join(' ')}`)
+    }
+    const attempts = await runConfluenceAdapter({
+      ...baseArgs(), execFile: emptyExecFile,
+      fetchImpl: makeConfluenceSearchFetch([confluenceRow('424242', 'BI Web')]),
+    })
+    const exportAttempt = attempts.find((a) => a.tool === 'confluence-export')
+    expect(exportAttempt.status).not.toBe('ok')
+    expect(exportAttempt.reason).toBe('export-blank')
+    expect(exportAttempt.artifact_sha256).toBe(createHash('sha256').update('', 'utf8').digest('hex'))
+  })
 })
 
 describe('runConfluenceAdapter — search failure discrimination', () => {

@@ -52,6 +52,7 @@ describe('aliasV5Draft', () => {
     const task = readJson(join(runDir, 'task.json'))
     expect(task.latest_draft_path).toBe('drafts/qa_plan_phase4b_r1.md')
     expect(task.latest_draft_phase).toBe('phase4b')
+    expect(task.phase4b_round).toBe(0)
   })
 
   it('keeps a complete dest when the root final is already gone', async () => {
@@ -64,11 +65,27 @@ describe('aliasV5Draft', () => {
     const task = readJson(join(runDir, 'task.json'))
     expect(task.latest_draft_path).toBe('drafts/qa_plan_phase4b_r1.md')
     expect(task.latest_draft_phase).toBe('phase4b')
+    expect(task.phase4b_round).toBe(0)
   })
 
   it('throws when both the v5 source and dest are missing', async () => {
     const runDir = tempDir()
     await expect(aliasV5Draft({ featureId: 'ALIAS-MISSING', runDir }))
       .rejects.toThrow('missing v5 plan to alias for Phase 4.5')
+  })
+
+  it('strips a trailing ## Usage section from the dest and still unlinks the root final', async () => {
+    const runDir = tempDir()
+    const withUsage = `${INTACT}\n## Usage\n\n- input_tokens: 0\n`
+    write(join(runDir, 'qa_plan_final.md'), withUsage)
+
+    await aliasV5Draft({ featureId: 'ALIAS-USAGE', runDir })
+
+    const dest = readFileSync(join(runDir, V5_PHASE4B_ALIAS), 'utf8')
+    expect(dest).toBe(INTACT)
+    expect(dest).not.toMatch(/^##\s+Usage\s*$/m)
+    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    const task = readJson(join(runDir, 'task.json'))
+    expect(task.phase4b_round).toBe(0)
   })
 })

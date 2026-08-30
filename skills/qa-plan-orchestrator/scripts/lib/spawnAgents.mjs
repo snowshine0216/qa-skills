@@ -85,7 +85,7 @@ async function onDispatch({ runDir, phaseId, manifestPath }, agents, manifestDig
 // disk. It re-derives the same manifest path and the same call_id the
 // dispatching process used — that identity is what makes the two rows one call.
 async function onCompletion({ runDir, phaseId, manifestPath }, entries) {
-  if (phaseId === 'phase4a') await ensureUsageSidecars(entries)
+  await ensureUsageSidecars(entries)
   if (!runDir) return
   for (const entry of entries) {
     await recordLlmCompletion(runDir, { phaseId, manifestPath, ...entry })

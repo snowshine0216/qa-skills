@@ -13,7 +13,7 @@ import { writeFileAtomic } from '../../../../../lib/json-io.mjs'
 import { OrchestratorSpawnSignal } from '../spawnAgents.mjs'
 import { clampSelectedHitIds } from './capabilityConfluenceQuery.mjs'
 import { makeAttempt, artifactRelativePath } from './capabilityFetchHelpers.mjs'
-import { exportConfluencePage } from './capabilityConfluencePageExport.mjs'
+import { exportConfluencePage, isBlankConfluenceBody } from './capabilityConfluencePageExport.mjs'
 
 // Pure (modulo the OrchestratorSpawnSignal passthrough): asks the summarizer
 // which of the ambiguous hits to select, clamped against the actual hit set.
@@ -42,7 +42,9 @@ async function exportSelectedCandidates({ selectedIds, execFile, confluenceBin, 
       pageId, tool: 'confluence-candidate', execFile, confluenceBin, fetchRoot, timeoutMs, now, nextAttemptId,
     })
     candidateAttempts.push(exportResult.attempt)
-    if (exportResult.body != null) pages.push({ id: pageId, title: exportResult.title, markdown: exportResult.body })
+    if (!isBlankConfluenceBody(exportResult.body)) {
+      pages.push({ id: pageId, title: exportResult.title, markdown: exportResult.body })
+    }
   }
   return { candidateAttempts, pages }
 }

@@ -1214,6 +1214,43 @@ describe('runCapabilityFetch — Confluence multi-hit summarizer flow (Step 3)',
     expect(manifest.attempts.find((a) => a.tool === 'confluence-summary').status).toBe('ok')
   })
 
+  it('empty and whitespace-only selected bodies never reach summarize.summarize', async () => {
+    const hits = [confluenceRow('empty', 'Empty BI Web'), confluenceRow('blank', 'Whitespace BI Web')]
+    const blankExecFile = (command, args) => {
+      if (command === 'node') return { status: 0, stdout: '## Sources\n\n', stderr: '' }
+      if (command === 'confluence' && args[0] === 'export') {
+        const destDir = args[args.indexOf('--dest') + 1]
+        const filename = args[args.indexOf('--file') + 1]
+        const pageId = args[1]
+        mkdirSync(destDir, { recursive: true })
+        writeFileSync(join(destDir, filename), pageId === 'empty' ? '' : '\n  \n')
+        return { status: 0, stdout: '', stderr: '' }
+      }
+      throw new Error(`unexpected: ${command} ${args.join(' ')}`)
+    }
+    let summarizeCalled = false
+    const summarize = {
+      select: async () => ({ selectedIds: ['empty', 'blank'] }),
+      summarize: async () => {
+        summarizeCalled = true
+        return { summaryMarkdown: '# S\n\nmust not be used\n' }
+      },
+    }
+    const { manifest, fetchRoot } = await runCapabilityFetch({
+      reference: 'bi web', runDir: runDir(), featureId: 'BCIN-9016', execFile: blankExecFile,
+      now: makeClock(), confluenceConfig: TEST_CONFLUENCE_CONFIG, fetchImpl: makeConfluenceSearchFetch(hits), summarize,
+    })
+    expect(summarizeCalled).toBe(false)
+    expect(manifest.attempts.some((a) => a.tool === 'confluence-summary')).toBe(false)
+    expect(manifest.attempts.filter((a) => a.tool === 'confluence-candidate')).toHaveLength(2)
+    const rendered = await renderCapabilityDraftPrompt({
+      manifest, fetchRoot, slug: 'capability-matrix-bi-web',
+      decision: { feature_type: 'parity-port', legacy_reference: 'bi web', capability_applicability: 'required' },
+    })
+    expect(rendered.ok).toBe(false)
+    expect(rendered.code).toBe('CAPABILITY_FETCH_NO_GROUNDING_EVIDENCE')
+  })
+
   it('a summarizer selecting nothing degrades to an audit-only ambiguous receipt (no candidates, no summary)', async () => {
     const hits = [confluenceRow('a', 'A', 'ea'), confluenceRow('b', 'B', 'eb')]
     const summarize = {

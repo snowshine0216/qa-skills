@@ -167,6 +167,7 @@ async function finalizeRuntimeSetup({ featureId, runDir, state, requestedSources
     supportingIssuePolicy: task.supporting_issue_policy,
     deepResearchPolicy: task.deep_research_policy,
     supportingIssueKeys: task.supporting_issue_keys,
+    seedConfluenceUrl: task.seed_confluence_url,
     ...(frozenRuntime ? { runtime: frozenRuntime } : {}),
   })
   task.has_supporting_artifacts = Boolean(runtimeSetup.has_supporting_artifacts)

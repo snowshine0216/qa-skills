@@ -116,6 +116,9 @@ async function withRunDir(options, fn) {
 
 afterEach(() => {
   vi.clearAllMocks()
+  sendInteractiveCard.mockResolvedValue({ ok: true })
+  postAdaptiveCard.mockResolvedValue({ ok: true })
+  createFeishuClient.mockReturnValue({})
   vi.unstubAllEnvs()
 })
 
@@ -126,8 +129,37 @@ describe('Phase 7 Change-impact findings warn notify', () => {
       expect(sendInteractiveCard).not.toHaveBeenCalled()
       const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
       expect(run.notification_pending).toMatchObject({ channel: 'feishu' })
+      expect(run.notification_pending).toHaveProperty('type')
       expect(typeof run.notification_pending.error).toBe('string')
       expect(run.notification_pending.error).toMatch(/missing or unparseable/)
+      expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
+    })
+  })
+
+  it('persists AUTH_FAILURE on notification_pending when Feishu token mint fails and still finalizes', async () => {
+    sendInteractiveCard.mockRejectedValue(Object.assign(
+      new Error("Cannot destructure property 'tenant_access_token' of 'undefined' as it is undefined."),
+      { type: 'AUTH_FAILURE' },
+    ))
+    await withRunDir({ planSuffix: renderFindings(WARN_ROWS) }, async (runDir) => {
+      await expect(runPhase7(FEATURE_ID, runDir, false)).resolves.toBeUndefined()
+      expect(sendInteractiveCard).toHaveBeenCalled()
+      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+      expect(run.notification_pending).toMatchObject({ channel: 'feishu', type: 'AUTH_FAILURE' })
+      expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
+    })
+  })
+
+  it('persists SEND_FAILURE on notification_pending when Feishu card send fails and still finalizes', async () => {
+    sendInteractiveCard.mockRejectedValue(Object.assign(
+      new Error('Request failed with status code 400'),
+      { type: 'SEND_FAILURE' },
+    ))
+    await withRunDir({ planSuffix: renderFindings(WARN_ROWS) }, async (runDir) => {
+      await expect(runPhase7(FEATURE_ID, runDir, false)).resolves.toBeUndefined()
+      expect(sendInteractiveCard).toHaveBeenCalled()
+      const run = JSON.parse(readFileSync(join(runDir, 'run.json'), 'utf8'))
+      expect(run.notification_pending).toMatchObject({ channel: 'feishu', type: 'SEND_FAILURE' })
       expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
     })
   })

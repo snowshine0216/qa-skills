@@ -5,6 +5,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJsonAtomic, writeFileAtomic } from '../../../../../lib/json-io.mjs'
+import { stripTrailingUsageSection } from '../generator/stripTrailingUsageSection.mjs'
 import { getNextPhaseRound } from '../workflowState/phaseOrder.mjs'
 import { applyXfAudit, summarizeAudit, countVerdictDrift } from './xfAuditTransformer.mjs'
 import { emitInvariantsJson } from './xfInvariants.mjs'
@@ -13,7 +14,11 @@ export async function finalizeXfAuditDraft({ runDir, auditJson, projectedReservo
   const priorAuditJson = priorXfAuditRaw ? safeJsonParse(priorXfAuditRaw) : null
   const drift = countVerdictDrift(auditJson, priorAuditJson)
   const transformed = applyXfAudit({
-    auditJson, reservoir: projectedReservoir, draftMarkdown, priorAuditJson, now: new Date(),
+    auditJson,
+    reservoir: projectedReservoir,
+    draftMarkdown: stripTrailingUsageSection(draftMarkdown),
+    priorAuditJson,
+    now: new Date(),
   })
   // D3 (discovered-defects.md): this throw is unreachable through the real
   // entrypoint — the only error source that could produce
@@ -30,7 +35,7 @@ export async function finalizeXfAuditDraft({ runDir, auditJson, projectedReservo
   const round = getNextPhaseRound(task, 'phase4_5') || 1
   const draftOutPath = join(runDir, 'drafts', `qa_plan_phase4_5_r${round}.md`)
   await mkdir(join(runDir, 'drafts'), { recursive: true })
-  await writeFileAtomic(draftOutPath, transformed.appendsToDraft[0].content)
+  await writeFileAtomic(draftOutPath, stripTrailingUsageSection(transformed.appendsToDraft[0].content))
 
   // Write telemetry summary.
   const wallClockMs = Date.now() - startedAt

@@ -11,10 +11,10 @@ let knowledgeDir
 let runDir
 const saved = {}
 
-function writeArticle(type, slug, status, tags) {
+function writeArticle(type, slug, status, tags, title = slug) {
   mkdirSync(join(knowledgeDir, type), { recursive: true })
   writeFileSync(join(knowledgeDir, type, `${slug}.md`),
-    `---\ntitle: ${slug}\ntype: ${type}\ntags: [${tags.join(', ')}]\nsource: qa/${slug}\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: ${status}\n---\n\n${slug} body.\n`)
+    `---\ntitle: ${title}\ntype: ${type}\ntags: [${tags.join(', ')}]\nsource: qa/${slug}\ncreated_at: 2026-04-18T00:00:00Z\nupdated_at: 2026-04-18T00:00:00Z\nstatus: ${status}\n---\n\n${slug} body.\n`)
 }
 
 beforeEach(() => {
@@ -55,8 +55,8 @@ describe('refreshAndPromoteKnowledge', () => {
   })
 
   it('throws OrchestratorSpawnSignal for a mergeable draft (flips novel first)', async () => {
-    writeArticle('operational', 'base', 'reviewed', ['grid'])
-    writeArticle('operational', 'mergeable', 'draft', ['grid', 'sort'])
+    writeArticle('operational', 'base', 'reviewed', ['grid', 'sort'], 'Grid sort behavior')
+    writeArticle('operational', 'mergeable', 'draft', ['grid', 'sort'], 'Grid sort patterns')
     writeArticle('operational', 'novel', 'draft', ['unique-topic'])
     await expect(refreshAndPromoteKnowledge('FEAT-1', runDir)).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
     // novel flipped before the spawn fired
