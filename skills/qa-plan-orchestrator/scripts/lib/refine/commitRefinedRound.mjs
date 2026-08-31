@@ -7,8 +7,11 @@
 //                            pending-review notice (always) -> final text
 //   archiveRoundArtifacts    rename dispositions (unconditional) + spine
 //                            resolution (conditional on fileExists)
+//   commitPlanAndSidecars    execution-contract prepare + always-on
+//                            automation-requirements prepare, then plan
+//                            commit, then both sidecars
 //   commitRefinedRound       top orchestrator: ts -> figma-pending-clear
-//                            derivation -> commit text -> commitRefinedPlan
+//                            derivation -> commit text -> commitPlanAndSidecars
 //                            -> archive -> state save -> xmindmark -> manifest
 //                            rewrite -> REFINE_APPLIED log
 //
@@ -37,6 +40,10 @@ import { commitRefinedPlan } from './commitRefinedPlan.mjs'
 import { SPINE_RESOLUTION_FILENAME } from './resolveRefineSpine.mjs'
 import { recordRelocation } from '../trace/relocationTrace.mjs'
 import { writeExecutionContractSidecar } from '../execution/executionContractEmission.mjs'
+import {
+  prepareAutomationRequirements,
+  writeAutomationRequirementsSidecar,
+} from '../automationRequirements/emission.mjs'
 
 // I/O: figma-header re-render (conditional on willClearFigmaPending) + the
 // pending-review notice re-derivation (always) — the two things that can
@@ -115,27 +122,14 @@ async function prepareCommitContract({ prepareExecutionContractFn, runDir, featu
   return { candidatePath, executionContract }
 }
 
-// Edge (I/O): the --refine commit/archive transaction. `ts` is computed once
-// here and reused for every archive this round (plan, dispositions,
-// xmindmark/xmind).
-export async function commitRefinedRound({
-  runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state,
-  captureArrived, pendingReview, lifecycleHashes, manifestPath,
-  buildRefineEvidenceManifest, writeXmindmarkCompanion, recordRelocationFn = recordRelocation,
-  prepareExecutionContractFn = null, writeExecutionContractSidecarFn = writeExecutionContractSidecar,
+async function commitPlanAndSidecars({
+  runDir, featureId, finalPath, plannedCommit, ts, state,
+  prepareExecutionContractFn, writeExecutionContractSidecarFn, writeAutomationRequirementsSidecarFn,
 }) {
-  const ts = nowCompactTimestamp()
-
-  const { willClearFigmaPending, taskWithMarker, taskAfterClear } = deriveFigmaPendingClear(state.task, captureArrived)
-  const plannedCommit = await buildCommitPlanText({
-    runDir, featureId, plan, willClearFigmaPending, taskWithMarker, taskAfterClear, run: state.run, pendingReview,
-  })
   const { candidatePath, executionContract } = await prepareCommitContract({
     prepareExecutionContractFn, runDir, featureId, plannedCommit, state,
   })
-
-  // P0-1: commitRefinedPlan (write-temp -> copy-archive -> atomic-rename) — finalPath
-  // is never absent at any prefix (see its own doc comment).
+  const automationRequirements = prepareAutomationRequirements({ featureId, planText: plannedCommit })
   await commitRefinedPlan({
     finalPath,
     archivePath: join(runDir, `qa_plan_final_pre-refine_${ts}.md`),
@@ -144,26 +138,40 @@ export async function commitRefinedRound({
     fsOps: { writeFile, copyFile, rename },
   })
   if (executionContract) await writeExecutionContractSidecarFn(runDir, executionContract)
+  await writeAutomationRequirementsSidecarFn(runDir, automationRequirements)
   if (candidatePath) await unlink(candidatePath).catch(() => undefined)
+}
+
+// Edge (I/O): the --refine commit/archive transaction. `ts` is computed once
+// here and reused for every archive this round (plan, dispositions,
+// xmindmark/xmind).
+export async function commitRefinedRound({
+  runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state,
+  captureArrived, pendingReview, lifecycleHashes, manifestPath,
+  buildRefineEvidenceManifest, writeXmindmarkCompanion, recordRelocationFn = recordRelocation,
+  prepareExecutionContractFn = null, writeExecutionContractSidecarFn = writeExecutionContractSidecar,
+  writeAutomationRequirementsSidecarFn = writeAutomationRequirementsSidecar,
+}) {
+  const ts = nowCompactTimestamp()
+  const { willClearFigmaPending, taskWithMarker, taskAfterClear } = deriveFigmaPendingClear(state.task, captureArrived)
+  const plannedCommit = await buildCommitPlanText({
+    runDir, featureId, plan, willClearFigmaPending, taskWithMarker, taskAfterClear, run: state.run, pendingReview,
+  })
+  await commitPlanAndSidecars({
+    runDir, featureId, finalPath, plannedCommit, ts, state,
+    prepareExecutionContractFn, writeExecutionContractSidecarFn, writeAutomationRequirementsSidecarFn,
+  })
   const relocations = await archiveRoundArtifacts({ runDir, ts, dispositionsPath })
   for (const [from, to] of relocations) await recordRelocationFn(runDir, 'refine', from, to)
-
-  // Item 5.5: mirror the SAME pendingReview onto task.json that just rode
-  // through resolveRefineSpine -> finalizeSpineContract onto the spine, and
-  // into the committed plan text above — one value, three surfaces.
   state.task = withPendingReviewMirrored(taskAfterClear, pendingReview)
   await saveState(state)
-
-  const xmindmarkPath = join(runDir, 'qa_plan_final.xmindmark')
-  const finalizationRecordPath = join(runDir, 'context', `finalization_record_${featureId}.md`)
-  await writeXmindmarkCompanion(xmindmarkPath, finalPath, finalizationRecordPath, ts, runDir)
-
-  // Recomputed fresh (not a pre-spine-resolve snapshot) — resolveRefineSpine may have
-  // overwritten coverage_spine.json in place, and buildRefineEvidenceManifest hashes
-  // that file too. The lifecycle key is re-stamped here (same hash set as the no-op
-  // compare), so the NEXT refine recognizes an unchanged lifecycle instead of treating
-  // the missing key as a change.
+  await writeXmindmarkCompanion(
+    join(runDir, 'qa_plan_final.xmindmark'),
+    finalPath,
+    join(runDir, 'context', `finalization_record_${featureId}.md`),
+    ts,
+    runDir,
+  )
   await writeJson(manifestPath, await buildRefineEvidenceManifest(runDir, lifecycleHashes))
-
   console.log(`REFINE_APPLIED: ${featureId} — ${auditSidecar.removed.length} scenario(s) merged/superseded, qa_plan_final.md updated`)
 }

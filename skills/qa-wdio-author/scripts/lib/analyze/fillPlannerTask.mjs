@@ -21,7 +21,34 @@ const TOKENS = Object.freeze([
   ['{{INVENTORY_PATH}}', 'inventoryPath'],
   ['{{DRAFT_PATH}}', 'draftPath'],
   ['{{CONTRACT_SCHEMA_VERSION}}', 'schemaVersion'],
+  ['{{AUTOMATION_REQUIREMENTS_PATH}}', 'requirementsPath'],
+  ['{{REVISION_INPUTS}}', 'revisionInputs'],
 ])
+
+function revisionInputsText({
+  requirementsPath,
+  priorContractPath,
+  priorPlanPath,
+  planFeedbackPath,
+} = {}) {
+  if (!priorContractPath && !planFeedbackPath) return ''
+  return [
+    '## Plan revision',
+    '',
+    'Operator feedback revises the plan; it does not approve it.',
+    'The operator or feedback MAY add a requirement. Do not silently drop persisted source requirement ids.',
+    '',
+    'Read these revision inputs:',
+    '',
+    `- Current requirements at \`${requirementsPath ?? ''}\``,
+    `- Prior contract at \`${priorContractPath ?? ''}\``,
+    `- Prior projection at \`${priorPlanPath ?? ''}\``,
+    `- Verbatim feedback at \`${planFeedbackPath ?? ''}\``,
+    '',
+    'Do not paste secrets. Do not add a password value.',
+    '',
+  ].join('\n')
+}
 
 export function fillPlannerTask({
   feature,
@@ -33,6 +60,10 @@ export function fillPlannerTask({
   checkoutRoot,
   inventoryPath,
   draftPath,
+  requirementsPath,
+  priorContractPath,
+  priorPlanPath,
+  planFeedbackPath,
   template = PLANNER_TASK_TEMPLATE,
 } = {}) {
   const values = {
@@ -46,6 +77,13 @@ export function fillPlannerTask({
     inventoryPath,
     draftPath,
     schemaVersion: CONTRACT_SCHEMA_VERSION,
+    requirementsPath,
+    revisionInputs: revisionInputsText({
+      requirementsPath,
+      priorContractPath,
+      priorPlanPath,
+      planFeedbackPath,
+    }),
   }
   return TOKENS.reduce(
     (text, [token, key]) => text.replaceAll(token, String(values[key] ?? '')),

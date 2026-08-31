@@ -1,14 +1,39 @@
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { contractDraftPath, contractPath, e2eSuggestionsExtractPath } from '../contract/paths.mjs'
+import {
+  automationRequirementsPath,
+  contractDraftPath,
+  contractPath,
+  e2eSuggestionsExtractPath,
+} from '../contract/paths.mjs'
+import { CONTRACT_SCHEMA_VERSION_V1 } from '../contract/schema.mjs'
 import { matchSelectedCases } from '../inputs/e2eSuggestions.mjs'
+import { retainedSourceRequirements } from '../inputs/automationRequirements.mjs'
+import { reconcileCoverage } from '../coverage/reconcileCoverage.mjs'
 import { validateContract } from '../contract/validate.mjs'
+
+async function v1Promotion(runDir, contract) {
+  const extract = await readJson(e2eSuggestionsExtractPath(runDir), null)
+  return matchSelectedCases(extract, contract.selected_cases)
+}
+
+async function v2Promotion(runDir, contract) {
+  const source = await readJson(automationRequirementsPath(runDir), null)
+  const retained = retainedSourceRequirements(source, contract.requirements)
+  if (!retained.ok) return retained
+  return reconcileCoverage({
+    requirements: contract.requirements,
+    coverage_map: contract.coverage_map,
+    selected_cases: contract.selected_cases,
+  })
+}
 
 export async function promoteDraft({ runDir, feature }) {
   const draft = await readJson(contractDraftPath(runDir), null)
   const result = validateContract(draft, { feature })
   if (!result.ok) return result
-  const extract = await readJson(e2eSuggestionsExtractPath(runDir), null)
-  const matched = matchSelectedCases(extract, result.value.selected_cases)
+  const matched = result.value.version === CONTRACT_SCHEMA_VERSION_V1
+    ? await v1Promotion(runDir, result.value)
+    : await v2Promotion(runDir, result.value)
   if (!matched.ok) return matched
   await writeJsonAtomic(contractPath(runDir), result.value)
   return result

@@ -15,6 +15,8 @@ import {
 import { insertChangeImpactSection, renderFindings } from '../../lib/changeImpact/renderFindings.mjs'
 import { assembleRefinedPlan } from '../../lib/refine/assembleRefinedPlan.mjs'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
+import { prepareAutomationRequirements } from '../../lib/automationRequirements/emission.mjs'
+import { planSha256 } from '../../lib/automationRequirements/schema.mjs'
 
 const FEATURE_ID = 'BCIN-ASSEMBLE1'
 const BASELINE_PLAN = [
@@ -155,5 +157,38 @@ describe('assembleRefinedPlan', () => {
       featureId: FEATURE_ID, runDir, finalPath: join(runDir, 'qa_plan_final.md'),
       baseline: duplicateBaseline, decisionContext: DECISION_CONTEXT,
     })).rejects.toThrow(/REFINE_VALIDATION_FAILED: Duplicate top-level section/)
+  })
+
+  it('assembled Library paired plan projects a sidecar digest matching planSha256(result.plan)', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-auto-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'refine_dispositions.json'), JSON.stringify({
+      dispositions: [{
+        scenario_title: '<P1> First-open consumption shows a stamp',
+        disposition: 'no-change',
+        reason: 'unchanged',
+      }],
+    }, null, 2))
+    const libraryBaseline = [
+      'Plan',
+      '- Cat',
+      '    - Sub',
+      '        - <P1> First-open consumption shows a stamp',
+      '            - Applies to: Library-Report/consumption',
+      '                - Open the catalog item the first time',
+      '                    - The stamp is a valid timestamp',
+    ].join('\n')
+
+    const result = await assembleRefinedPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      finalPath: join(runDir, 'qa_plan_final.md'),
+      baseline: libraryBaseline,
+      decisionContext: DECISION_CONTEXT,
+    })
+    const sidecar = prepareAutomationRequirements({ featureId: FEATURE_ID, planText: result.plan })
+    expect(sidecar.plan_sha256).toBe(planSha256(result.plan))
+    expect(sidecar.requirements.map((row) => row.source.title))
+      .toEqual(['First-open consumption shows a stamp'])
   })
 })

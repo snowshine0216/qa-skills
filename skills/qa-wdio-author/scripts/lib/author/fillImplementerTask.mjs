@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CONTRACT_SCHEMA_VERSION_V2 } from '../contract/schema.mjs'
 import { approvedPathAllowlist } from './approvedPaths.mjs'
 
 const TEMPLATE_PATH = join(
@@ -21,6 +22,12 @@ function formatPermittedPaths(contract) {
 }
 
 function formatSelectedCases(contract) {
+  if (contract?.version === CONTRACT_SCHEMA_VERSION_V2) {
+    return JSON.stringify({
+      selected_cases: listed(contract.selected_cases),
+      coverage_map: listed(contract.coverage_map),
+    }, null, 2)
+  }
   return listed(contract?.selected_cases)
     .map((item) => {
       const objects = Array.isArray(item?.objects) && item.objects.length > 0
@@ -51,6 +58,7 @@ const TOKENS = Object.freeze([
   ['{{SELECTED_CASES}}', 'selectedCases'],
   ['{{USER_ROLES}}', 'userRoles'],
   ['{{RECEIPT_PATH}}', 'receiptPath'],
+  ['{{COVERAGE_RECEIPT_PATH}}', 'coverageReceiptPath'],
   ['{{BIND_MAP_PATH}}', 'bindMapPath'],
 ])
 
@@ -62,6 +70,7 @@ export function fillImplementerTask({
   inventoryPath,
   contractPath,
   receiptPath,
+  coverageReceiptPath,
   bindMapPath,
   template = IMPLEMENTER_TASK_TEMPLATE,
 } = {}) {
@@ -77,6 +86,7 @@ export function fillImplementerTask({
     selectedCases: formatSelectedCases(contract),
     userRoles: formatUserRoles(contract),
     receiptPath,
+    coverageReceiptPath,
     bindMapPath,
   }
   return TOKENS.reduce(

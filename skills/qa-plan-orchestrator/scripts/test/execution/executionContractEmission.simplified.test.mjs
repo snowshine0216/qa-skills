@@ -1,11 +1,17 @@
 // Stage 4: simplified runs do not emit qa_execution_contract.json, even when
 // a coverage ledger carries risk_vectors[]. Comprehensive emission is unchanged.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { prepareExecutionContract } from '../../lib/execution/executionContractEmission.mjs'
+import { promoteAndWriteFinalPlan } from '../../lib/final/phase7PlanPromotion.mjs'
 import { riskVectorSemanticId } from '../../lib/risk/semanticId.mjs'
+import {
+  AUTOMATION_REQUIREMENTS_FILENAME,
+  planSha256,
+} from '../../lib/automationRequirements/schema.mjs'
+import { validateAutomationRequirements } from '../../lib/automationRequirements/validate.mjs'
 
 const FEATURE_ID = 'TEST-1'
 const RISK = {
@@ -107,5 +113,29 @@ describe('prepareExecutionContract — simplified generator skip', () => {
       featureId: FEATURE_ID, runDir, planText: PLAN, sourcePath: draftPath, classifyFn,
     })
     expect(contract).toBeNull()
+  })
+})
+
+describe('promoteAndWriteFinalPlan — simplified still emits automation requirements', () => {
+  const dirs = []
+  afterEach(() => { while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true }) })
+
+  it('writes qa_automation_requirements.json and still omits qa_execution_contract.json', async () => {
+    const { runDir } = makeRiskRunDir({ generator: 'simplified' })
+    dirs.push(runDir)
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      state: { task: { generator: 'simplified', latest_draft_path: null }, run: {} },
+      pendingReview: null,
+      classifyFn,
+    })
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    const planText = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
+    const sidecar = JSON.parse(readFileSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME), 'utf8'))
+    expect(sidecar.plan_sha256).toBe(planSha256(planText))
+    expect(validateAutomationRequirements(sidecar, { planText, featureId: FEATURE_ID }))
+      .toEqual({ ok: true, failures: [] })
+    expect(sidecar.requirements).toHaveLength(1)
   })
 })

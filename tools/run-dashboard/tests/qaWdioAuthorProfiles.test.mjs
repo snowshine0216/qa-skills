@@ -31,4 +31,11 @@ describe('qa-wdio-author pipelineForRun', () => {
     expect(profile.phaseNotes.analyze.label).toMatch(/\S/)
     expect(profile.phaseNotes.analyze.note).toMatch(/\S/)
   })
+
+  it('documents plan-feedback revision and the QPO sidecar default on reserved notes', () => {
+    expect(profile.phaseNotes.plan.note).toMatch(/--plan-feedback/)
+    expect(profile.phaseNotes.plan.note).toMatch(/never approves/)
+    expect(profile.phaseNotes.inputs.note).toMatch(/QPO sidecar|qa_automation_requirements\.json/)
+    expect(profile.phaseNotes.inputs.note).toMatch(/fallback|falls back/)
+  })
 })

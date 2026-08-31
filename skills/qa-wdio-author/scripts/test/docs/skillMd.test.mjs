@@ -28,6 +28,7 @@ const AUTHOR_WORK_ARTIFACTS = [
   'spawn_manifest_author.json',
   'author.prompt.txt',
   'author_spawn_receipt.json',
+  'author_coverage_receipt.json',
   'author-diff.txt',
   'author-validation.json',
 ]
@@ -66,6 +67,7 @@ describe('qa-wdio-author SKILL.md generic contract', () => {
     expect(USAGE).toContain('--password-env')
     expect(USAGE).toContain('--supersede-run')
     expect(USAGE).toContain('--approve-plan')
+    expect(USAGE).toContain('--plan-feedback FEEDBACK_FILE')
     expect(USAGE).toContain('--resume')
     expect(USAGE).toContain('--run-id')
     expect(skill).toContain('--env <alias>')
@@ -74,6 +76,7 @@ describe('qa-wdio-author SKILL.md generic contract', () => {
     expect(skill).toContain('--password-env')
     expect(skill).toContain('--supersede-run')
     expect(skill).toContain('--approve-plan')
+    expect(skill).toContain('--plan-feedback FEEDBACK_FILE')
     expect(skill).toContain('--resume')
     expect(skill).toContain('--run-id')
     expect(skill).toContain('<FEATURE>')
@@ -138,6 +141,19 @@ describe('qa-wdio-author SKILL.md generic contract', () => {
     for (const needle of FORBIDDEN) {
       expect(skill, needle).not.toContain(needle)
     }
+  })
+
+  it('routes v2 schema and feedback to references and names the QPO sidecar default', () => {
+    expect(skill).toContain('wdio-author-contract/v2')
+    expect(skill).toMatch(/never upgraded in place|never upgrade in place/)
+    expect(skill).toContain('qa_automation_requirements.json')
+    expect(skill).toContain('context/automation_requirements.json')
+    expect(skill).toContain('author_coverage_receipt.json')
+    expect(skill).toMatch(/--plan-feedback FEEDBACK_FILE/)
+    expect(skill).toMatch(/never approves/)
+    expect(skill).not.toMatch(/sole case source/)
+    expect(skill).not.toMatch(/1:1 copy/)
+    expect(skill).not.toMatch(/preserve that extract 1:1/)
   })
 
   it('keeps every contract path including declared_changes under tests/wdio/', () => {

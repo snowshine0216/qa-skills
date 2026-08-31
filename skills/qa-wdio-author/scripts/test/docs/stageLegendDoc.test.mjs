@@ -48,6 +48,18 @@ describe('STAGE_LEGEND_NOTES', () => {
       expect(mentionsHalt, `${entry.stage} halt mention`).toBe(HALT_STAGES.has(entry.stage))
     }
   })
+
+  it('says --plan-feedback revises and never approves', () => {
+    expect(STAGE_LEGEND_NOTES.plan.note).toMatch(/--plan-feedback/)
+    expect(STAGE_LEGEND_NOTES.plan.note).toMatch(/revises/)
+    expect(STAGE_LEGEND_NOTES.plan.note).toMatch(/never approves/)
+  })
+
+  it('prefers the QPO sidecar and falls back to the E2E table', () => {
+    expect(STAGE_LEGEND_NOTES.inputs.note).toMatch(/QPO sidecar|qa_automation_requirements\.json/)
+    expect(STAGE_LEGEND_NOTES.inputs.note).toMatch(/fallback|falls back/)
+    expect(STAGE_LEGEND_NOTES.inputs.note).toMatch(/E2e-coverage suggestions|E2E-table|E2E table/)
+  })
 })
 
 describe('buildStageLegendRows / renderStageLegendBlock', () => {

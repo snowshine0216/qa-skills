@@ -225,4 +225,20 @@ describe('confirmPlan', () => {
     expect(result.status).toBe('halt')
     expect(() => readFileSync(join(runDir, 'bind_map.json'), 'utf8')).toThrow()
   })
+
+  it('does not approve when --plan-feedback is set even with a matching digest', async () => {
+    seedContract(runDir, contract)
+    const result = await confirmPlan({
+      runDir,
+      parsed: parsedFor({
+        approvePlan: true,
+        planFeedback: '/tmp/feedback.md',
+      }),
+      task: taskFor({ plan_digest: digest }),
+    })
+    expect(result.status).toBe('halt')
+    expect(result.digest).toBe(digest)
+    expect(result.task.plan_approval).toBeNull()
+    expect(result.task.plan_digest).toBe(digest)
+  })
 })

@@ -33,6 +33,7 @@ export function defaultTask(feature, parsed = {}, { runId, profile } = {}) {
     bind_map: null,
     plan_digest: null,
     plan_approval: null,
+    plan_feedback_round: null,
     ci_job: null,
     pr_url: null,
     request_file: parsed.requestFile || null,

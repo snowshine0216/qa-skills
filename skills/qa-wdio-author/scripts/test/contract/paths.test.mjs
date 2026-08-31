@@ -7,7 +7,14 @@ import {
   headBranch,
   sourceInventoryPath,
   e2eSuggestionsExtractPath,
+  automationRequirementsPath,
   bindRequirementsPath,
+  planFeedbackDir,
+  planFeedbackMarkdownPath,
+  planFeedbackMetaPath,
+  historyDir,
+  historyContractPath,
+  historyPlanPath,
   canonicalContractJson,
   contractDigest,
 } from '../../lib/contract/paths.mjs'
@@ -35,7 +42,18 @@ describe('contract paths', () => {
     const runDir = '/tmp/runs/20260826T000000Z-abcd1234'
     expect(sourceInventoryPath(runDir)).toBe(`${runDir}/context/source_inventory.json`)
     expect(e2eSuggestionsExtractPath(runDir)).toBe(`${runDir}/context/e2e_coverage_suggestions.json`)
+    expect(automationRequirementsPath(runDir)).toBe(`${runDir}/context/automation_requirements.json`)
     expect(bindRequirementsPath(runDir)).toBe(`${runDir}/ledger/bind_requirements.json`)
+    expect(planFeedbackDir(runDir)).toBe(`${runDir}/context/plan_feedback`)
+    expect(planFeedbackMarkdownPath(runDir, 1)).toBe(`${runDir}/context/plan_feedback/r1.md`)
+    expect(planFeedbackMetaPath(runDir, 2)).toBe(`${runDir}/context/plan_feedback/r2.json`)
+    expect(historyDir(runDir, 1)).toBe(`${runDir}/ledger/history/r1`)
+    expect(historyContractPath(runDir, 1)).toBe(
+      `${runDir}/ledger/history/r1/automation_contract.json`,
+    )
+    expect(historyPlanPath(runDir, 2)).toBe(
+      `${runDir}/ledger/history/r2/automation_plan.md`,
+    )
   })
 
   it('builds a head only when a suite slug is supplied', () => {

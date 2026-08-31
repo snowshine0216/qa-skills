@@ -1,6 +1,10 @@
 // PURE: human projection of ledger/automation_contract.json. No I/O, no hashing,
 // no GUIDs, no password values. Approval attests the contract digest, not these bytes.
 import { posix } from 'node:path'
+import {
+  renderCoverageReconciliation,
+  renderSelectedCases,
+} from './renderSelectedCases.mjs'
 
 const present = (value) => String(value ?? '').trim()
 
@@ -45,13 +49,6 @@ function renderEnvironment({ task, contract }) {
   ].join('\n')
 }
 
-function objectsCell(objects) {
-  const names = Array.isArray(objects)
-    ? objects.map((name) => String(name).trim()).filter(Boolean)
-    : []
-  return names.length === 0 ? 'none' : names.join(', ')
-}
-
 function renderSkipBullet(item) {
   return `- \`${present(item.change_id)}\` \`${present(item.surface)}\`: ${present(item.reason)}`
 }
@@ -60,23 +57,6 @@ function renderSkips(skips) {
   const rows = Array.isArray(skips) ? skips : []
   if (rows.length === 0) return null
   return ['## Skips', '', ...rows.map(renderSkipBullet)].join('\n')
-}
-
-function renderSelectedCases(contract) {
-  const cases = Array.isArray(contract.selected_cases) ? contract.selected_cases : []
-  const rows = cases.map((item) => pipeRow([
-    `\`${item.id}\``,
-    present(item.purpose),
-    objectsCell(item.objects),
-    `\`${item.spec_path}\``,
-  ]))
-  return [
-    '## Selected cases',
-    '',
-    '| id | purpose | objects | spec_path |',
-    '|---|---|---|---|',
-    ...rows,
-  ].join('\n')
 }
 
 function renderBindings(contract) {
@@ -163,6 +143,7 @@ export function renderAutomationPlan({ contract = {}, task = {}, parsed = {}, sk
     renderTitle(input),
     renderEnvironment(input),
     renderSelectedCases(contract),
+    renderCoverageReconciliation(contract),
     renderSkips(skips),
     renderBindings(contract),
     renderDeclaredChanges(contract),

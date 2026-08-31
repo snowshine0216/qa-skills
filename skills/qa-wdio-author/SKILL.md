@@ -37,7 +37,7 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
   --qa-plan <path> --automation-user <name> [--ineligible-user <name>] \
   [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \
   [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \
-  [--resume] [--run-id <id>] [--approve-plan]
+  [--resume] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]
 ```
 
 - `FEATURE` is required (usage exit **1** if missing).
@@ -45,7 +45,9 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
 - `--password-env` stores an environment **name** on `task.role_env`. Argv
   `--params.credentials.password=` stays empty. Never persist secrets.
 - `--approve-plan` before the plan halt is usage exit **1**.
+- `--plan-feedback FEEDBACK_FILE` at `plan-unconfirmed` revises the plan; it never approves. Mutually exclusive with `--approve-plan`.
 - `--supersede-run <id>` mints a v2 successor and cannot combine with `--resume`.
+- New runs mint `wdio-author-contract/v2`. `--resume` of an unfinished v1 run stays on v1; unfinished v1 is never upgraded in place.
 - Operator-ask halt: exit **5**. Local-red, CI-red, and author-gate fail: exit **3**
   (no `HALT_REASON:`). Resolve-run refusal is also exit **3**.
 - Always pass `--request-file` with the operator's verbatim request.
@@ -62,11 +64,13 @@ Do not copy that table here.
 
 Done when `ledger/automation_contract.draft.json` validates and is promoted.
 
-Extract `### E2e-coverage suggestions` into
-`context/e2e_coverage_suggestions.json` before the planner spawns. Missing,
-unparseable, or zero Library `skip: —` rows halt `inputs-unconfirmed`. A leftover
-comprehensive plan is not a silent fallback. 1:1 disagreement on `purpose` /
-`objects` after draft is `analysis-unconfirmed`.
+Default requirement source is the QPO sidecar `qa_automation_requirements.json`
+next to `--qa-plan`, persisted as `context/automation_requirements.json`.
+`plan_sha256` must match the stamped plan bytes. Plans without a sidecar fall
+back to `### E2e-coverage suggestions`. Missing, unparseable, digest-mismatched,
+or zero Library sources halt `inputs-unconfirmed`. A leftover comprehensive
+plan is not a silent fallback. Schema:
+[references/automation-contract.md](references/automation-contract.md).
 
 May print `SPAWN_MANIFEST:` for `qa-wdio-planner` and exit 0 with cost open.
 The planner writes `context/source_inventory.json` and
@@ -78,10 +82,12 @@ Bounded retry, then halt `analysis-unconfirmed`.
 Done when `--approve-plan` matches the contract digest of
 `ledger/automation_contract.json`.
 
-Writes the human projection `work/automation_plan.md`. Plan table and PR coverage
-come from contract `purpose` and named `objects`. Halt `plan-unconfirmed`
-until that digest matches. Attestation is the contract digest, not the markdown
-bytes. Mutating the contract JSON invalidates a previous approval.
+Writes the human projection `work/automation_plan.md`. Halt `plan-unconfirmed`
+until that digest matches. `--plan-feedback FEEDBACK_FILE` archives the prior
+contract/plan, persists verbatim feedback, and re-enters analyze; it never
+approves. Attestation is the contract digest, not the markdown bytes. Mutating
+the contract JSON invalidates a previous approval. Feedback:
+[references/halt.md](references/halt.md).
 
 ### Bind
 
@@ -95,12 +101,13 @@ keys only. Never create objects.
 
 Done when `evaluateAuthorCompletion` passes and author status is `completed`.
 
-Writes only contract-declared paths in the skill-managed worktree. Missing
-receipt → spawn `implementer`. Receipt present and gate fail → exit **3**,
-author stays `in_progress` for `--resume`. `nextAfterAuthor` is the
-continue/spawn/fail seam. Mechanical helpers create `config_path` only when
-absent; they never wholesale-replace an existing ConfigFile and never generate
-spec bodies.
+Writes only contract-declared paths in the skill-managed worktree. v2 also
+requires `work/author_coverage_receipt.json` (action and expected anchors per
+procedure step, plus cleanup). Missing receipt → spawn `implementer`.
+Receipt present and gate fail → exit **3**, author stays `in_progress` for
+`--resume`. `nextAfterAuthor` is the continue/spawn/fail seam. Mechanical
+helpers create `config_path` only when absent; they never wholesale-replace
+an existing ConfigFile and never generate spec bodies.
 
 ### Local, PR, CI, finalize
 
@@ -112,7 +119,8 @@ until `--ci-job` names a matching leaf. Local-red / CI-red are exit **3**
 
 Inputs halt `inputs-unconfirmed` until `--qa-plan` and `--automation-user`
 (and `--ineligible-user` when the plan requires it) are confirmed, and until
-`### E2e-coverage suggestions` parses with at least one Library row.
+the QPO sidecar or the E2E-table fallback yields at least one Library
+requirement.
 
 ## Halt / resume
 
@@ -138,12 +146,16 @@ left open.
 ```
 <primary-checkout>/output/qa-wdio-author/<FEATURE>/runs/<run-id>/
 ├── ledger/automation_contract.json
+├── ledger/history/
+├── context/automation_requirements.json
+├── context/plan_feedback/
 ├── work/automation_plan.md
 ├── spawn_manifest_analyze.json
 └── work/
     ├── spawn_manifest_author.json
     ├── author.prompt.txt
     ├── author_spawn_receipt.json
+    ├── author_coverage_receipt.json
     ├── author-diff.txt
     └── author-validation.json
 ```

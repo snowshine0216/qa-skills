@@ -73,7 +73,7 @@ build/
 .cache
 .pytest_cache/
 .ruff_cache/
-coverage/
+/coverage/
 *.cover
 
 

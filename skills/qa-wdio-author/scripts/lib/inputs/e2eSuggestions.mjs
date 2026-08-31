@@ -1,4 +1,5 @@
 // PURE: consume ### E2e-coverage suggestions. Stricter than QPO parse.
+import { semanticIdFor } from '../../../../qa-plan-orchestrator/scripts/lib/risk/semanticId.mjs'
 import { splitTableCells } from '../../../../qa-plan-orchestrator/scripts/lib/qaPlanGrammar/qaPlanTableGrammar.mjs'
 import { escapeRegex } from '../../../../qa-plan-orchestrator/scripts/lib/qaPlanGrammar/regexEscape.mjs'
 import {
@@ -154,4 +155,36 @@ export function matchSelectedCases(extract, selectedCases) {
     }
   }
   return errors.length === 0 ? { ok: true, errors: [] } : { ok: false, errors }
+}
+
+const PURPOSE_TARGET_RE = /^(.+?) \[([^\]]+)\]:/
+
+function targetFromFrozenPurpose(purpose) {
+  const match = String(purpose ?? '').match(PURPOSE_TARGET_RE)
+  if (!match) return []
+  return [{ surface: match[1], mode: match[2] }]
+}
+
+function e2eRowToRequirement(row) {
+  const purpose = String(row?.purpose ?? '')
+  return {
+    id: semanticIdFor('req', { purpose }),
+    source_kind: 'e2e_table',
+    title: purpose,
+    priority: 'P2',
+    targets: targetFromFrozenPurpose(purpose),
+    steps: [],
+  }
+}
+
+export function adaptE2eExtractToRequirements(extract) {
+  const cases = extract?.selected_cases
+  if (!Array.isArray(cases) || cases.length === 0) {
+    return { ok: false, errors: [E2E_EXTRACT_MISSING], requirements: [] }
+  }
+  return {
+    ok: true,
+    errors: [],
+    requirements: cases.map(e2eRowToRequirement),
+  }
 }

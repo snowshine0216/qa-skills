@@ -1,4 +1,7 @@
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { ENV_URLS } from '../../lib/cli/envMap.mjs'
 import { renderAutomationPlan } from '../../lib/plan/renderAutomationPlan.mjs'
 import { loadContractFixture } from '../contract/loadFixture.mjs'
@@ -25,6 +28,12 @@ const HEADINGS = Object.freeze([
 
 const TC_CONTRACT = loadContractFixture('tc-shape')
 const PROSE_CONTRACT = loadContractFixture('prose-shape')
+const SIX_CONTRACT = loadContractFixture('v2-six-case')
+const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+const SIX_EVIDENCE = resolve(
+  SKILL_ROOT,
+  '../../docs/evidence/qa-wdio-author-actionable-plans/s4/bcin-9016-plan.md',
+)
 
 const TC_INPUT = Object.freeze({
   contract: TC_CONTRACT,
@@ -39,6 +48,16 @@ const TC_INPUT = Object.freeze({
 const PROSE_INPUT = Object.freeze({
   contract: PROSE_CONTRACT,
   parsed: { feature: 'FEAT-SYN' },
+  task: {
+    env: 'pq2sm',
+    env_url: ENV_URLS.pq2sm,
+    automation_user: 'tqmsuser',
+  },
+})
+
+const SIX_INPUT = Object.freeze({
+  contract: SIX_CONTRACT,
+  parsed: { feature: 'BCIN-9016' },
   task: {
     env: 'pq2sm',
     env_url: ENV_URLS.pq2sm,
@@ -190,5 +209,69 @@ describe('renderAutomationPlan secrets and identity', () => {
   it('states that the skill does not create objects or users', () => {
     const markdown = renderAutomationPlan(TC_INPUT)
     expect(markdown).toMatch(/does not create objects or users/)
+  })
+})
+
+describe('renderAutomationPlan v1 stays summary-only', () => {
+  it('does not emit procedure sections or a coverage table', () => {
+    const markdown = renderAutomationPlan(TC_INPUT)
+    expect(markdown).toContain('| id | purpose | objects | spec_path |')
+    expect(markdown).not.toContain('## Coverage reconciliation')
+    expect(markdown).not.toMatch(/^### /m)
+    expect(markdown).not.toContain('Action:')
+    expect(markdown).not.toContain('Oracle references')
+  })
+})
+
+describe('renderAutomationPlan v2 six-case projection', () => {
+  const markdown = renderAutomationPlan(SIX_INPUT)
+
+  it('keeps the compact index and adds one section per selected case', () => {
+    expect(markdown).toContain('| id | purpose | objects | spec_path |')
+    expect(markdown).toContain('`BCIN-9016_01`')
+    expect(markdown).toContain('NormalReport1')
+    expect(markdown).toContain('AttributePageBy7')
+    expect(markdown).toContain('SubsetReportFromTimeProductRegionCube')
+    expect(markdown).toContain(
+      'tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js',
+    )
+    for (const item of SIX_CONTRACT.selected_cases) {
+      expect(markdown).toContain(`### \`${item.id}\` — ${item.purpose}`)
+    }
+  })
+
+  it('renders every action, expected, mode, cleanup, oracle, and disposition', () => {
+    for (const item of SIX_CONTRACT.selected_cases) {
+      for (const mode of item.modes) expect(markdown).toContain(`\`${mode}\``)
+      for (const objectName of item.objects) expect(markdown).toContain(objectName)
+      for (const pre of item.procedure.preconditions) expect(markdown).toContain(pre)
+      for (const step of item.procedure.steps) {
+        expect(markdown).toContain(step.action)
+        expect(markdown).toContain(step.expected)
+      }
+      for (const cleanup of item.procedure.cleanup) expect(markdown).toContain(cleanup)
+      for (const oracle of item.procedure.oracle_refs) expect(markdown).toContain(oracle)
+    }
+    expect(markdown).toContain('## Coverage reconciliation')
+    expect(markdown).toContain('| requirement_id | disposition | case_ids | evidence_refs / rationale |')
+    for (const row of SIX_CONTRACT.coverage_map) {
+      expect(markdown).toContain(row.requirement_id)
+      expect(markdown).toContain(row.disposition)
+      for (const id of row.case_ids) expect(markdown).toContain(id)
+      for (const ref of row.evidence_refs) expect(markdown).toContain(ref)
+      if (row.rationale) expect(markdown).toContain(row.rationale)
+    }
+    expect(markdown).toContain('lower_level')
+    expect(markdown).toContain('react-unit#zero-payload')
+  })
+
+  it('is deterministic and never emits GUIDs or password values', () => {
+    expect(renderAutomationPlan(SIX_INPUT)).toBe(markdown)
+    expect(markdown).not.toMatch(/password/i)
+    for (const guid of GUIDS) expect(markdown).not.toContain(guid)
+  })
+
+  it('matches the committed s4 BCIN-9016 evidence bytes', () => {
+    expect(readFileSync(SIX_EVIDENCE, 'utf8')).toBe(markdown)
   })
 })

@@ -3,6 +3,7 @@ import {
   requiredExistingPaths,
   specBasename,
 } from './approvedPaths.mjs'
+import { coverageReceiptErrors } from './coverageReceipt.mjs'
 
 function listed(value) {
   return Array.isArray(value) ? value : []
@@ -98,6 +99,7 @@ export function evaluateAuthorCompletion(input = {}) {
     ...changedPathErrors(contract, input.changedPaths),
     ...checksErrors(input.checksOk),
     ...branchErrors(contract, input.branch),
+    ...coverageReceiptErrors(contract, input.coverageReceipt, input.fileTexts),
   ]
   return { ok: errors.length === 0, errors }
 }

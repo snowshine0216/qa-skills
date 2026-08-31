@@ -81,6 +81,19 @@ describe('parseArgs', () => {
     expect(parse(['BCED-5250', '--approve-plan']).approvePlan).toBe(true)
   })
 
+  it('parses --plan-feedback as a path without inventing a password field', () => {
+    const parsed = parse(['BCED-5250', '--plan-feedback', '/tmp/feedback.md'])
+    expect(parsed.planFeedback).toBe('/tmp/feedback.md')
+    expect(parsed.approvePlan).toBe(false)
+    expect(parsed).not.toHaveProperty('password')
+    expect(USAGE).toContain('[--approve-plan] [--plan-feedback FEEDBACK_FILE]')
+  })
+
+  it('rejects --plan-feedback without a value', () => {
+    const error = throwsUsage(['BCED-5250', '--plan-feedback'])
+    expect(error.message).toMatch(/--plan-feedback requires a value/)
+  })
+
   it('marks envProvided false when --env is omitted', () => {
     const parsed = parse(['BCED-5250'])
     expect(parsed.envProvided).toBe(false)

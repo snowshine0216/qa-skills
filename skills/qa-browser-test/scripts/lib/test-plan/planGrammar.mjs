@@ -9,13 +9,14 @@
 // (formerly module-private, lines 72-98) — behavior is byte-identical; see the
 // parseQaPlan regression suite for proof.
 
-// Exported: the two declaration-line anchors are the single source of truth —
+// Exported: the declaration-line anchors are the single source of truth —
 // parseQaPlan.mjs imports these rather than redefining its own copies, so the
-// two modules can never drift apart. Neither carries the "g" flag, so a shared
+// two modules can never drift apart. None carries the "g" flag, so a shared
 // instance is safe to reuse across repeated .test()/.replace() calls (no
 // mutable lastIndex state to worry about).
 export const APPLIES_TO_RE = /^Applies to:\s*/
 export const ITERATES_RE = /^Iterates:\s*/
+export const RISK_REFS_RE = /^Risk refs:\s*/i
 const BULLET_LINE_RE = /^\s*[-*]\s+(.*)$/
 
 // Task 2 (upstream fixture capability grammar, B1/B2): `Fixture:` /

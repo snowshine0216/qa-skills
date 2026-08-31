@@ -21,6 +21,11 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { commitRefinedRound } from '../../lib/refine/commitRefinedRound.mjs'
 import { applyRefine } from '../../lib/refine/applyRefine.mjs'
+import {
+  AUTOMATION_REQUIREMENTS_FILENAME,
+  planSha256,
+} from '../../lib/automationRequirements/schema.mjs'
+import { validateAutomationRequirements } from '../../lib/automationRequirements/validate.mjs'
 
 const FEATURE_ID = 'BCIN-COMMIT1'
 
@@ -120,7 +125,15 @@ describe('commitRefinedRound — archive ordering (plan -> dispositions -> spine
     const dispositionsPath = join(runDir, 'refine_dispositions.json')
     const manifestPath = join(runDir, 'refine_evidence_manifest.json')
     const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
-    const baseline = ['Plan', '- Cat', '    - Sub', '        * <P1> Existing', '            - Applies to: Library-Report/authoring'].join('\n')
+    const baseline = [
+      'Plan',
+      '- Cat',
+      '    - Sub',
+      '        * <P1> Existing',
+      '            - Applies to: Library-Report/authoring',
+      '                - Run existing flow',
+      '                    - Existing flow succeeds',
+    ].join('\n')
     const { plan } = applyRefine({ baseline, dispositions: { dispositions: [{
       scenario_title: '<P2> Added by refine', disposition: 'add', reason: 'new evidence',
       category: 'Cat', subcategory: 'Sub', new_matrix: ['Library-Report/authoring'],
@@ -146,6 +159,10 @@ describe('commitRefinedRound — archive ordering (plan -> dispositions -> spine
 
     const committed = readFileSync(finalPath, 'utf8')
     expect(sidecars[0][1].plan_sha256).toBe(createHash('sha256').update(committed).digest('hex'))
+    const automation = JSON.parse(readFileSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME), 'utf8'))
+    expect(automation.plan_sha256).toBe(planSha256(committed))
+    expect(validateAutomationRequirements(automation, { planText: committed, featureId: FEATURE_ID }))
+      .toEqual({ ok: true, failures: [] })
   })
 
   it('skips the spine-resolution archive when no refine_spine_resolution.json exists this round (degraded-spine round)', async () => {
@@ -242,5 +259,107 @@ describe('commitRefinedRound — simplified generator does not write a sidecar',
     expect(seen[0].task).toEqual(expect.objectContaining({ generator: 'simplified' }))
     expect(sidecars).toEqual([])
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+  })
+
+  it('still writes qa_automation_requirements.json for a simplified generator', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan',
+      '- Cat',
+      '    - Sub',
+      '        * <P1> First-open consumption shows a stamp',
+      '            - Applies to: Library-Report/consumption',
+      '                - Open the catalog item the first time',
+      '                    - The stamp is a valid timestamp',
+    ].join('\n')
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir, {
+        task: { feature_id: FEATURE_ID, generator: 'simplified', provisional: [] },
+      }),
+      captureArrived: false, pendingReview: null, lifecycleHashes: {}, manifestPath,
+      buildRefineEvidenceManifest, writeXmindmarkCompanion,
+      prepareExecutionContractFn: async () => null,
+      writeExecutionContractSidecarFn: async () => {
+        throw new Error('simplified refine must not write qa_execution_contract.json')
+      },
+    })
+
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    const committed = readFileSync(finalPath, 'utf8')
+    const sidecar = JSON.parse(readFileSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME), 'utf8'))
+    expect(sidecar.plan_sha256).toBe(planSha256(committed))
+    expect(validateAutomationRequirements(sidecar, { planText: committed, featureId: FEATURE_ID }))
+      .toEqual({ ok: true, failures: [] })
+    expect(sidecar.requirements).toHaveLength(1)
+  })
+})
+
+describe('commitRefinedRound — automation requirements promotion boundary', () => {
+  let runDir
+  afterEach(() => { if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined } })
+
+  it('commits a Library paired plan with a sidecar digest matching the committed bytes', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan',
+      '- Cat',
+      '    - Sub',
+      '        * <P1> First-open consumption shows a stamp',
+      '            - Applies to: Library-Report/consumption',
+      '                - Open the catalog item the first time',
+      '                    - The stamp is a valid timestamp',
+    ].join('\n')
+
+    await commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir), captureArrived: false, pendingReview: null,
+      lifecycleHashes: {}, manifestPath, buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })
+
+    const committed = readFileSync(finalPath, 'utf8')
+    expect(committed).toBe(plan)
+    const sidecar = JSON.parse(readFileSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME), 'utf8'))
+    expect(sidecar.plan_sha256).toBe(planSha256(committed))
+    expect(validateAutomationRequirements(sidecar, { planText: committed, featureId: FEATURE_ID }))
+      .toEqual({ ok: true, failures: [] })
+  })
+
+  it('refuses a purpose-only Library plan and leaves the baseline plan untouched', async () => {
+    runDir = seedRunDir()
+    const finalPath = join(runDir, 'qa_plan_final.md')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    const manifestPath = join(runDir, 'refine_evidence_manifest.json')
+    const { buildRefineEvidenceManifest, writeXmindmarkCompanion } = fakeManifestFns([])
+    const plan = [
+      'Plan',
+      '- Cat',
+      '    - Sub',
+      '        * <P1> Purpose-looking open',
+      '            - Applies to: Library-Report/authoring',
+      '                - Open the item',
+    ].join('\n')
+
+    await expect(commitRefinedRound({
+      runDir, featureId: FEATURE_ID, finalPath, dispositionsPath, plan,
+      auditSidecar: { removed: [] },
+      state: baseState(runDir), captureArrived: false, pendingReview: null,
+      lifecycleHashes: {}, manifestPath, buildRefineEvidenceManifest, writeXmindmarkCompanion,
+    })).rejects.toThrow(/automation requirements invalid/)
+
+    expect(readFileSync(finalPath, 'utf8')).toBe('OLD PLAN')
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+    expect(existsSync(dispositionsPath)).toBe(true)
   })
 })

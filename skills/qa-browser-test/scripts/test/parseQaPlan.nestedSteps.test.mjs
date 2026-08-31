@@ -416,3 +416,36 @@ describe('parseQaPlan — bulleted fixture-capability annotations extend the pre
     expect(scenarios[0].category).toBe('Fixture:')
   })
 })
+
+// Real QPO plans (BCIN-9016) emit leading level-3 declarations as
+// `Risk refs:` then `Applies to:` then `Iterates:`. The lift used to consume
+// `Applies to:` only when it was the FIRST level-3 line, so that order left
+// matrix/iterates empty and turned Risk refs into an executable step.
+describe('parseQaPlan — leading level-3 declarations may appear in any order', () => {
+  const RISK_FIRST_PLAN = [
+    '# Feature QA Plan — Declaration Order',
+    '',
+    '- Cat',
+    '    - Sub',
+    '        * <P0> First Library open of a grid report',
+    '            - Risk refs: RISK-001',
+    '            - Applies to: Library-Report/consumption',
+    '            - Iterates: incremental-action = first open',
+    '            - From Common Setup CS-1',
+    '                - Last Updated is a formatted date',
+  ].join('\n')
+
+  it('lifts Applies to: and Iterates: when Risk refs: is the first level-3 line', () => {
+    const { scenarios } = parseQaPlan(RISK_FIRST_PLAN)
+    expect(scenarios).toHaveLength(1)
+    expect(scenarios[0].matrix).toEqual([{ surface: 'Library-Report', mode: 'consumption' }])
+    expect(scenarios[0].iterates).toEqual([
+      { dimension: 'incremental-action', values: ['first open'] },
+    ])
+    expect(scenarios[0].steps).toEqual([
+      { action: 'From Common Setup CS-1', expected: 'Last Updated is a formatted date' },
+    ])
+    const haystack = scenarios[0].steps.flatMap((step) => [step.action, step.expected]).join('\n')
+    expect(haystack).not.toMatch(/Risk refs/i)
+  })
+})

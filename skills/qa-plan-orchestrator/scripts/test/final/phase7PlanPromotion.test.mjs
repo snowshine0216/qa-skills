@@ -27,6 +27,11 @@ import { promoteAndWriteFinalPlan, writeFinalizationCompanions } from '../../lib
 import { riskVectorSemanticId } from '../../lib/risk/semanticId.mjs'
 import { validateExecutionContract } from '../../lib/execution/executionContractSchema.mjs'
 import { ingestExecutionGateAssignments } from '../../lib/execution/executionGateAssignmentsInput.mjs'
+import {
+  AUTOMATION_REQUIREMENTS_FILENAME,
+  planSha256,
+} from '../../lib/automationRequirements/schema.mjs'
+import { validateAutomationRequirements } from '../../lib/automationRequirements/validate.mjs'
 
 const FEATURE_ID = 'BCIN-9001'
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
@@ -51,11 +56,26 @@ function makeRunDir() {
   return runDir
 }
 
-function baseState() {
+function baseState(task = {}) {
   return {
-    task: { latest_draft_path: null },
+    task: { latest_draft_path: null, ...task },
     run: {},
   }
+}
+
+function expectMatchingAutomationSidecar(dir, featureId) {
+  const planText = readFileSync(join(dir, 'qa_plan_final.md'), 'utf8')
+  const sidecar = JSON.parse(readFileSync(join(dir, AUTOMATION_REQUIREMENTS_FILENAME), 'utf8'))
+  expect(sidecar.plan_sha256).toBe(planSha256(planText))
+  expect(validateAutomationRequirements(sidecar, { planText, featureId }))
+    .toEqual({ ok: true, failures: [] })
+  return sidecar
+}
+
+function expectNoPromotionArtifacts(dir) {
+  expect(existsSync(join(dir, 'qa_plan_final.md'))).toBe(false)
+  expect(existsSync(join(dir, 'qa_execution_contract.json'))).toBe(false)
+  expect(existsSync(join(dir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
 }
 
 describe('promoteAndWriteFinalPlan', () => {
@@ -285,6 +305,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     await promote()
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(true)
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expectMatchingAutomationSidecar(runDir, FEATURE_ID)
   })
 
   it('emits a valid sidecar next to qa_plan_final.md with the sha-256 of the final plan bytes', async () => {
@@ -293,6 +314,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
 
     const sidecarPath = join(runDir, 'qa_execution_contract.json')
     expect(existsSync(sidecarPath)).toBe(true)
+    expectMatchingAutomationSidecar(runDir, FEATURE_ID)
     const contract = JSON.parse(readFileSync(sidecarPath, 'utf8'))
     expect(contract.execution_contract_schema_version).toBe(3)
     expect(contract.browser_coverage_contract_version).toBe(3)
@@ -456,6 +478,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
 
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
   })
 
   it('refuses Form-B promotion when classifier output is malformed', async () => {
@@ -471,8 +494,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
       },
     })).rejects.toThrow(/not parsable JSON/i)
 
-    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
-    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expectNoPromotionArtifacts(runDir)
   })
 
   it('refuses promotion when a missing Pre-Requisites section leaves a stale manifest behind', async () => {
@@ -581,8 +603,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
       // fixture never resolves, so fixture_binding stays "unbound" on a P0 campaign.
       classifyFn: fakeClassifier('RPT_UNRELATED', 'Some other scenario'),
     })).rejects.toThrow(/unbound.*P0\/P1/)
-    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
-    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expectNoPromotionArtifacts(runDir)
   })
 
   // --- Fix round 1 / Finding 3: a zero-scenario risk-machinery run must
@@ -599,8 +620,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
       ].join('\n'),
     })
     await expect(promote()).rejects.toThrow(/campaigns\[\] is empty.*parse drift/i)
-    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
-    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expectNoPromotionArtifacts(runDir)
   })
 
   it('HANDOFF 1: refuses promotion when Jira names implementation changes and GitHub evidence is unavailable', async () => {
@@ -613,8 +633,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     }))
 
     await expect(promote()).rejects.toThrow(/GitHub evidence.*unavailable/i)
-    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
-    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expectNoPromotionArtifacts(runDir)
   })
 
   it('HANDOFF 1 counter-case: legitimately empty GitHub evidence does NOT refuse promotion', async () => {
@@ -645,8 +664,7 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     }))
 
     await expect(promote()).rejects.toThrow(/frozen evidence inventory/)
-    expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
-    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expectNoPromotionArtifacts(runDir)
   })
 
   it('refuses promotion when a campaign has zero executable checks (empty actions/oracles)', async () => {
@@ -679,6 +697,91 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     writeFileSync(join(runDir, 'qa_execution_contract.json'), JSON.stringify({ execution_contract_schema_version: 99 }))
     await expect(promote()).rejects.toThrow(/invalid|risk machinery/i)
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+  })
+})
+
+describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  const PURPOSE_ONLY_BODY = [
+    '# LLM-generated title (must be stripped)',
+    '',
+    'Feature QA Plan',
+    '- EndToEnd',
+    '    - Open',
+    '        * <P1> Purpose-looking open',
+    '            - Applies to: Library-Report/authoring',
+    '                - Open the item',
+    '',
+    '## Pre-Requisites',
+    '',
+    'No additional fixtures required.',
+    '',
+  ].join('\n')
+
+  it('writes qa_automation_requirements.json whose plan_sha256 matches the written final plan', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
+    })
+    const sidecar = expectMatchingAutomationSidecar(runDir, FEATURE_ID)
+    expect(sidecar.requirements).toEqual([])
+  })
+
+  it('still writes the automation sidecar for a simplified generator and still skips the execution contract', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      state: baseState({ generator: 'simplified' }),
+      pendingReview: null,
+    })
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expectMatchingAutomationSidecar(runDir, FEATURE_ID)
+  })
+
+  it('refuses a purpose-only Library plan: no final plan, no automation sidecar, no execution contract', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PURPOSE_ONLY_BODY)
+    await expect(promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
+    })).rejects.toThrow(/automation requirements invalid/)
+    expectNoPromotionArtifacts(runDir)
+  })
+
+  it('emits a matching digest for an executable Library plan on the comprehensive path', async () => {
+    runDir = makeRunDir()
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), [
+      `${FEATURE_ID} Advanced Sort QA Plan`,
+      '- Core Functional Flows',
+      '    - Hierarchical sorting',
+      '        - <P0> Toggle hierarchical sort and apply',
+      '            - Applies to: Library-Report/authoring; Library-Dashboard/consumption',
+      '            - From Common Setup CS-su-p2-3',
+      '            - Toggle the hierarchical checkbox and apply',
+      '                - Grid rows re-sort by the saved definition',
+      '',
+      '## Pre-Requisites',
+      '',
+      'No additional fixtures required.',
+      '',
+    ].join('\n'))
+    await promoteAndWriteFinalPlan({
+      featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null,
+    })
+    const sidecar = expectMatchingAutomationSidecar(runDir, FEATURE_ID)
+    expect(sidecar.requirements).toHaveLength(1)
+    expect(sidecar.requirements[0].steps[0]).toEqual({
+      action: 'Toggle the hierarchical checkbox and apply',
+      expected: 'Grid rows re-sort by the saved definition',
+    })
+    expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
   })
 })
 
@@ -812,7 +915,11 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
         cwd: SKILL_ROOT,
         timeout: 30_000,
         encoding: 'utf8',
-        env: { ...process.env, EVAL_FIXTURES_DIR: '1' },
+        env: {
+          ...process.env,
+          EVAL_FIXTURES_DIR: '1',
+          QA_SKILLS_MAIN_ROOT: resolve(SKILL_ROOT, '..', '..'),
+        },
       },
     )
   }
@@ -899,6 +1006,7 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
 
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
   })
 
   it('halts the actual Phase 7 dispatcher before promotion when the validated assignment pair is absent', () => {
@@ -911,6 +1019,7 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
     expect(result.stderr).toMatch(/requires an explicit gate owner and evidence schema/i)
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
     expect(readFileSync(join(runDir, 'halt_phase7.md'), 'utf8'))
       .toMatch(/requires an explicit gate owner and evidence schema/i)
     expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))).toMatchObject({
@@ -928,6 +1037,7 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
 
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
   })
 
   it('halts the actual Phase 7 dispatcher before promotion on an assignment digest mismatch', async () => {
@@ -942,6 +1052,7 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
     expect(result.stderr).toMatch(/canonical digest changed/i)
     expect(existsSync(join(runDir, 'qa_plan_final.md'))).toBe(false)
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
+    expect(existsSync(join(runDir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
     expect(readFileSync(join(runDir, 'halt_phase7.md'), 'utf8')).toMatch(/canonical digest changed/i)
     expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))).toMatchObject({
       current_phase: 'phase_7_finalization',

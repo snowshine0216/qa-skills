@@ -301,6 +301,7 @@ describe('buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTe
     strategyTestRunDir: '/runs/strategy/default',
     sessionName: 'qa-default',
     credentials: { path: '/fixture/repo/.env', defines: true },
+    sessionOwnerDir: '/tmp/qa-skills-session-owner',
   }
 
   it('is byte-stable for a fixed scenario/env/opts fixture — re-record ONLY for a deliberate prompt-contract change', () => {

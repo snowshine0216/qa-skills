@@ -11,7 +11,15 @@ import {
   plannerPromptSidecarPath,
 } from '../../lib/analyze/buildPlannerManifest.mjs'
 import { fillPlannerTask } from '../../lib/analyze/fillPlannerTask.mjs'
-import { contractDraftPath, e2eSuggestionsExtractPath, sourceInventoryPath } from '../../lib/contract/paths.mjs'
+import {
+  automationRequirementsPath,
+  contractDraftPath,
+  e2eSuggestionsExtractPath,
+  historyContractPath,
+  historyPlanPath,
+  planFeedbackMarkdownPath,
+  sourceInventoryPath,
+} from '../../lib/contract/paths.mjs'
 import { CONTRACT_SCHEMA_VERSION } from '../../lib/contract/schema.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
@@ -42,6 +50,7 @@ describe('buildPlannerManifest', () => {
     checkoutRoot: CHECKOUT,
     inventoryPath,
     draftPath: outputFile,
+    requirementsPath: automationRequirementsPath(runDir),
   })
 
   it('asks qa-wdio-planner with draft output, receipt, and required paths', () => {
@@ -73,11 +82,40 @@ describe('buildPlannerManifest', () => {
     expect(paths).toEqual([inventoryPath, outputFile])
     expect(taskText).toContain(CHECKOUT)
     expect(taskText).toContain(extractPath)
-    expect(taskText).toMatch(/case source/i)
+    expect(taskText).toContain(automationRequirementsPath(runDir))
+    expect(taskText).toMatch(/not the sole case source/i)
     expect(taskText).toContain(CONTRACT_SCHEMA_VERSION)
     expect(taskText).toContain('add a folder-filter suite')
+    expect(taskText).toMatch(/MAY add a requirement/i)
     expect(taskText).not.toContain(LIVE_WEB_DOSSIER)
+    expect(taskText).not.toMatch(/password\s*[:=]\s*\S+/i)
     expect(taskText).not.toMatch(/\{\{[A-Z_]+\}\}/)
+  })
+
+  it('includes history and feedback paths on a revision prompt and omits a password value', () => {
+    const revised = fillPlannerTask({
+      feature: 'FEAT-SYN',
+      requestText: 'add a folder-filter suite',
+      requestKind: 'prose',
+      requestValue: 'add a folder-filter suite',
+      qaPlanPath: '/tmp/qa_plan_final.md',
+      extractPath,
+      checkoutRoot: CHECKOUT,
+      inventoryPath,
+      draftPath: outputFile,
+      requirementsPath: automationRequirementsPath(runDir),
+      priorContractPath: historyContractPath(runDir, 1),
+      priorPlanPath: historyPlanPath(runDir, 1),
+      planFeedbackPath: planFeedbackMarkdownPath(runDir, 1),
+    })
+    expect(revised).toContain(automationRequirementsPath(runDir))
+    expect(revised).toContain(historyContractPath(runDir, 1))
+    expect(revised).toContain(historyPlanPath(runDir, 1))
+    expect(revised).toContain(planFeedbackMarkdownPath(runDir, 1))
+    expect(revised).toMatch(/does not approve/i)
+    expect(revised).not.toMatch(/password\s*[:=]\s*\S+/i)
+    expect(revised).not.toContain('s3-author-secret-xyz')
+    expect(revised).not.toMatch(/\{\{[A-Z_]+\}\}/)
   })
 })
 
@@ -103,6 +141,8 @@ describe('references/planner-task.md and automation-contract.md', () => {
     '{{INVENTORY_PATH}}',
     '{{DRAFT_PATH}}',
     '{{CONTRACT_SCHEMA_VERSION}}',
+    '{{AUTOMATION_REQUIREMENTS_PATH}}',
+    '{{REVISION_INPUTS}}',
   ]
 
   it('keeps planner tokens and omits tracer literals', () => {

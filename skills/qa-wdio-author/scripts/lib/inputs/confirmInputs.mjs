@@ -1,8 +1,16 @@
 import { readFile } from 'node:fs/promises'
-import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { dirname, join } from 'node:path'
+import { fileExists, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { AUTOMATION_REQUIREMENTS_FILENAME } from '../../../../qa-plan-orchestrator/scripts/lib/automationRequirements/schema.mjs'
 import { applyFirstWins } from '../cli/firstWins.mjs'
 import { loadAuthorConfig } from '../cli/loadConfig.mjs'
-import { e2eSuggestionsExtractPath } from '../contract/paths.mjs'
+import { automationRequirementsPath, e2eSuggestionsExtractPath } from '../contract/paths.mjs'
+import {
+  SIDECAR_PLAN_DIGEST_MISMATCH,
+  SIDECAR_UNPARSEABLE,
+  requirementsFromE2eExtract,
+  requirementsFromQpoSidecar,
+} from './automationRequirements.mjs'
 import { consumeE2eSuggestions } from './e2eSuggestions.mjs'
 import { latestQaPlanHint } from './latestQaPlanHint.mjs'
 import { missingInputFields } from './missingFields.mjs'
@@ -43,13 +51,49 @@ async function readPlanText(qaPlanPath) {
   }
 }
 
+async function persistSource(runDir, requirements) {
+  if (!runDir) return
+  await writeJsonAtomic(automationRequirementsPath(runDir), { requirements })
+}
+
+function sidecarMissing(parsed) {
+  if (parsed.errors.includes(SIDECAR_PLAN_DIGEST_MISMATCH)) {
+    return { ok: false, missing: [SIDECAR_PLAN_DIGEST_MISMATCH], requirements: [] }
+  }
+  return { ok: false, missing: [SIDECAR_UNPARSEABLE], requirements: [] }
+}
+
+async function consumeSidecarFile(sidecarPath, planText) {
+  try {
+    const sidecar = JSON.parse(await readFile(sidecarPath, 'utf8'))
+    const parsed = requirementsFromQpoSidecar(sidecar, { planText })
+    if (parsed.ok) return { ok: true, missing: [], requirements: parsed.requirements }
+    return sidecarMissing(parsed)
+  } catch {
+    // invalid JSON or unreadable sidecar is a missing input, not a thrown error
+  }
+  return { ok: false, missing: [SIDECAR_UNPARSEABLE], requirements: [] }
+}
+
+async function consumeTablePlan(planText, runDir) {
+  const consumed = consumeE2eSuggestions(planText)
+  if (!consumed.ok) return consumed.missing
+  if (runDir) await writeJsonAtomic(e2eSuggestionsExtractPath(runDir), consumed.extract)
+  const adapted = requirementsFromE2eExtract(consumed.extract)
+  if (!adapted.ok) return adapted.errors
+  await persistSource(runDir, adapted.requirements)
+  return []
+}
+
 async function consumeStampedPlan({ qaPlanPath, qaPlanErrors, runDir, planText }) {
   if (qaPlanErrors.length > 0 || !present(qaPlanPath)) return []
-  const consumed = consumeE2eSuggestions(planText)
-  if (consumed.ok && runDir) {
-    await writeJsonAtomic(e2eSuggestionsExtractPath(runDir), consumed.extract)
+  const sidecarPath = join(dirname(qaPlanPath), AUTOMATION_REQUIREMENTS_FILENAME)
+  if (await fileExists(sidecarPath)) {
+    const sidecar = await consumeSidecarFile(sidecarPath, planText)
+    if (sidecar.ok) await persistSource(runDir, sidecar.requirements)
+    return sidecar.missing
   }
-  return consumed.missing
+  return consumeTablePlan(planText, runDir)
 }
 
 function stampUsers(task, parsed, requireIneligibleUser, environments) {

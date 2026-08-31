@@ -12,11 +12,11 @@ export function exactKeyErrors(object, allowed, prefix) {
   return [`${prefix} must have exact keys ${allowed.join(', ')}`]
 }
 
-export function topLevelKeyErrors(contract) {
+export function topLevelKeyErrors(contract, allowedKeys = CONTRACT_TOP_LEVEL_KEYS) {
   const keys = Object.keys(contract)
-  const extra = keys.filter((key) => !CONTRACT_TOP_LEVEL_KEYS.includes(key))
+  const extra = keys.filter((key) => !allowedKeys.includes(key))
   const unknown = extra.filter((key) => !CREDENTIAL_KEYS.includes(key))
-  const missing = CONTRACT_TOP_LEVEL_KEYS.filter((key) => !keys.includes(key))
+  const missing = allowedKeys.filter((key) => !keys.includes(key))
   const errors = []
   if (unknown.length > 0) errors.push(`unknown contract keys: ${unknown.join(', ')}`)
   if (missing.length > 0) errors.push(`missing contract keys: ${missing.join(', ')}`)

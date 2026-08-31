@@ -10,7 +10,16 @@ import {
   generateRunReport,
   RUN_REPORT_FILENAME,
 } from '../../../../../lib/run-trace/reportIo.mjs'
-import { contractDraftPath, sourceInventoryPath } from '../../lib/contract/paths.mjs'
+import { authorCoverageReceiptPath } from '../../lib/author/artifactPaths.mjs'
+import {
+  automationRequirementsPath,
+  contractDraftPath,
+  historyContractPath,
+  historyPlanPath,
+  planFeedbackMarkdownPath,
+  planFeedbackMetaPath,
+  sourceInventoryPath,
+} from '../../lib/contract/paths.mjs'
 import { defaultRun, defaultTask, saveState } from '../../lib/pipeline/runState.mjs'
 import { GENERIC_V2_PIPELINE } from '../../lib/pipeline/stagePipeline.mjs'
 import { beginStage, finishStage } from '../../lib/pipeline/stageLifecycle.mjs'
@@ -89,6 +98,29 @@ describe('declaredStageIo', () => {
       bindRequired: false,
     })
     expect(rows.some((row) => String(row.path).endsWith('bind_map.json'))).toBe(false)
+  })
+
+  it('declares the persisted v2 sidecar, plan-feedback history, and coverage receipt', () => {
+    const runDir = '/tmp/run'
+    const analyze = declaredStageIo({
+      stage: 'analyze',
+      runDir,
+      task: { qa_plan: '/tmp/qa_plan_final.md' },
+    })
+    const plan = declaredStageIo({
+      stage: 'plan',
+      runDir,
+      task: { plan_feedback_round: 1 },
+    })
+    const author = declaredStageIo({ stage: 'author', runDir })
+    expect(analyze.some((row) => row.direction === 'in' && row.path === automationRequirementsPath(runDir))).toBe(true)
+    expect(plan.map((row) => row.path)).toEqual(expect.arrayContaining([
+      planFeedbackMarkdownPath(runDir, 1),
+      planFeedbackMetaPath(runDir, 1),
+      historyContractPath(runDir, 1),
+      historyPlanPath(runDir, 1),
+    ]))
+    expect(author.some((row) => row.direction === 'out' && row.path === authorCoverageReceiptPath(runDir))).toBe(true)
   })
 })
 

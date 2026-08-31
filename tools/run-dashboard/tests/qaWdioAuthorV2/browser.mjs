@@ -5,6 +5,7 @@ import { resolveMainWorktreeRoot } from '../../../../lib/env.mjs'
 import {
   authorPausedFixture, failedFixture, finalizedFixture, haltedFixture, plannerPausedFixture,
 } from './lifecycle.mjs'
+import { v1ResumeFixture, v2RevisionFixture } from './revision.mjs'
 import { FEATURE, seedRun, V2_STAGES } from './seed.mjs'
 
 export const SKILL = 'qa-wdio-author'
@@ -18,6 +19,8 @@ export const RUNS = Object.freeze({
   final: '20260826T100000Z-final',
   halted: '20260826T100000Z-halted',
   failed: '20260826T100000Z-failed',
+  v2Revision: '20260831T120000Z-v2-rev',
+  v1Resume: '20260831T120000Z-v1-resume',
 })
 const DUMMY = Object.freeze({
   analyzePrompt: 'dummy analyze prompt — no secrets\n',
@@ -86,6 +89,8 @@ export function seedV2BrowserRuns(root) {
   })
   seedWithSidecars(root, { runId: RUNS.halted, fixture: haltedFixture })
   seedWithSidecars(root, { runId: RUNS.failed, fixture: failedFixture })
+  seedWithSidecars(root, { runId: RUNS.v2Revision, fixture: v2RevisionFixture })
+  seedWithSidecars(root, { runId: RUNS.v1Resume, fixture: v1ResumeFixture })
 }
 
 export async function gotoRun(page, baseUrl, runId) {

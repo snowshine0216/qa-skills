@@ -60,7 +60,7 @@ This run shares playwright-cli browser sessions across its scenario and object-c
 # 1. Ensure your session is alive (the first unit on it launches it; later units reuse it).
 #    Whole-row match, not \`grep -qw\`: \`-w\` treats \`-\` as a boundary, so a base name
 #    falsely matches inside a lane row (\`- qa-RUN-w1:\`). See sessionGuardLaneCollision.test.mjs.
-cd -- '/Users/xuyin/Documents/Repository/qa-skills/.worktrees/qbt-improvement-clusters'
+cd -- '/tmp/qa-skills-session-owner'
 if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+qa-default:"; then
   playwright-cli -s="qa-default" --config="context/playwright.config.json" open
 fi

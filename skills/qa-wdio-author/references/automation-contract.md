@@ -1,17 +1,26 @@
 # Automation contract
 
-Schema version `wdio-author-contract/v1`.
+Canonical JSON at `ledger/automation_contract.json`. Markdown
+(`work/automation_plan.md`) is a human projection of that JSON. Approval attests
+the contract digest, not the markdown bytes.
 
-The planner writes `ledger/automation_contract.draft.json` as a JSON object with exactly these top-level keys:
+New runs mint `wdio-author-contract/v2`. `--resume` of an unfinished
+`wdio-author-contract/v1` run continues under v1 validation and is never upgraded in place. `--supersede-run` mints a v2 successor.
 
-- `version` — `wdio-author-contract/v1`
+ALL contract paths including `declared_changes` stay under `tests/wdio/`.
+
+## Shared envelope
+
+Both versions are JSON objects with:
+
+- `version` — `wdio-author-contract/v1` or `wdio-author-contract/v2`
 - `repository` — GitHub `owner/name`
 - `base` — existing integration branch
 - `head` — `codex/<feature-lower>-<suite-slug>`
 - `mode` — `refactor` when editing an existing suite, `create` when adding files
 - `suite_slug` — kebab-case
 - `config_path` — repo-relative WDIO XML under `tests/wdio/`
-- `selected_cases` — non-empty `{ id, spec_path, purpose, objects }` rows; `purpose` is a non-empty string; `objects` is named objects (never 32-char hex GUIDs; empty array allowed)
+- `selected_cases` — non-empty case rows
 - `spec_paths` — unique repo-relative spec files under `tests/wdio/`
 - `declared_changes` — `{ path, action }` rows (`create`, `modify`, or `delete`) under `tests/wdio/`; empty when the suite already exists
 - `user_roles` — non-empty `{ role, username }` rows; one role is `primary`
@@ -20,6 +29,55 @@ The planner writes `ledger/automation_contract.draft.json` as a JSON object with
 - `pr` — `{ repository, base, title }`
 - `ci` — `{ config_file, script_path, base, head }`
 
-ALL contract paths including `declared_changes` stay under `tests/wdio/`.
-
 A synthetic `FEAT-SYN` FolderFilter suite is a `create` example: new spec and config files, with binding keys only when the target needs a named object or a folder-path string array. A refactor of an existing suite leaves `declared_changes` and `binding_requirements` empty.
+
+## v1 cases
+
+Each `selected_cases` row is `{ id, spec_path, purpose, objects }`. `purpose` is a non-empty string. `objects` is named objects (never 32-char hex GUIDs; empty array allowed). v1 has no `requirements`, `coverage_map`, or `procedure`.
+
+## v2 additions
+
+v2 adds top-level `requirements` and `coverage_map`, and extends each selected case with `modes`, `source_requirement_ids`, and `procedure`.
+
+### Procedure
+
+Every v2 selected case must contain a non-empty `procedure.steps` array of paired `{ action, expected }` objects. A purpose-only case, an empty steps array, or an action without an expected result fails promotion.
+
+A v2 case carries `id`, `spec_path`, `purpose`, `objects`, `modes`
+(`authoring` and/or `consumption`, unique and non-empty), `source_requirement_ids`,
+and `procedure` with exactly `preconditions`, `steps`, `cleanup`, and `oracle_refs`.
+Each step has a non-empty `action` and a non-empty `expected`.
+
+See `scripts/test/contract/fixtures/v2-actionable.json` for a complete example.
+
+### Requirements
+
+`requirements` is the persisted source ledger. Seed it from the QPO sidecar's
+`e2e_candidate` rows by default. Plans without `qa_automation_requirements.json`
+fall back to the legacy E2E-suggestion table. The operator request may add a
+requirement. Source kinds are `qpo_sidecar`, `e2e_table`, and `operator_request`.
+
+Each requirement has `id`, `source_kind`, `title`, `priority`, `targets`
+(`surface` / `mode`), and `steps` (`action` / `expected`). Persisted source
+requirement ids must remain in the contract; the planner may refine wording but
+must not silently drop or downgrade them.
+
+### Coverage map
+
+Exactly one `coverage_map` row resolves every requirement:
+
+| `disposition` | Required |
+|---|---|
+| `selected_case` | non-empty `case_ids` naming existing selected cases |
+| `lower_level` | non-empty `evidence_refs` |
+| `deferred` | non-empty `rationale` |
+| `out_of_scope` | non-empty `rationale` |
+
+This is the exhaustive interface. Intentional merge or compression is allowed
+only through a typed disposition; silent loss is not.
+
+## Author coverage receipt
+
+v2 authoring also writes `work/author_coverage_receipt.json`: an action anchor
+and an expected-result anchor for every procedure step, plus cleanup anchors,
+all in contract-allowed files.

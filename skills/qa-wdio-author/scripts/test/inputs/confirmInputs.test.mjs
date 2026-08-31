@@ -1,12 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readJson } from '../../../../../lib/json-io.mjs'
 import { UsageError, parseArgs } from '../../lib/cli/parseArgs.mjs'
 import { loadAuthorConfig } from '../../lib/cli/loadConfig.mjs'
-import { e2eSuggestionsExtractPath } from '../../lib/contract/paths.mjs'
+import { planSha256 } from '../../../../qa-plan-orchestrator/scripts/lib/automationRequirements/schema.mjs'
+import { automationRequirementsPath, e2eSuggestionsExtractPath } from '../../lib/contract/paths.mjs'
+import {
+  SIDECAR_PLAN_DIGEST_MISMATCH,
+  SIDECAR_UNPARSEABLE,
+} from '../../lib/inputs/automationRequirements.mjs'
 import {
   E2E_MISSING_HEADING,
   E2E_UNPARSEABLE,
@@ -242,5 +247,104 @@ describe('confirmInputs', () => {
     expect(result.missing.join('\n')).toMatch(/basename must be qa_plan_final.md/)
     expect(result.missing).not.toContain(E2E_MISSING_HEADING)
     expect(existsSync(e2eSuggestionsExtractPath(dir))).toBe(false)
+  })
+
+  it('persists QPO sidecar e2e_candidates as source requirements and skips the E2E table', async () => {
+    const qaPlan = copyPlan(dir, 'qa_plan_no_automation.md')
+    const sidecar = {
+      ...JSON.parse(readFileSync(join(FIXTURES, 'qpo-sidecar-mixed.json'), 'utf8')),
+      plan_sha256: planSha256(readFileSync(qaPlan, 'utf8')),
+    }
+    writeFileSync(join(dir, 'qa_automation_requirements.json'), `${JSON.stringify(sidecar)}\n`)
+    const parsed = parse([
+      'BCED-5250',
+      '--qa-plan', qaPlan,
+      '--automation-user', 'eligible',
+    ])
+    const result = await confirmInputs({
+      task: defaultTask('BCED-5250', parsed),
+      parsed,
+      mainRoot: dir,
+      feature: 'BCED-5250',
+      runDir: dir,
+    })
+    expect(result.missing).toEqual([])
+    expect(existsSync(e2eSuggestionsExtractPath(dir))).toBe(false)
+    expect(await readJson(automationRequirementsPath(dir))).toEqual({
+      requirements: [{
+        id: 'req_aaaaaaa1',
+        source_kind: 'qpo_sidecar',
+        title: 'First open shows a stamp',
+        priority: 'P1',
+        targets: [{ surface: 'Library-Report', mode: 'consumption' }],
+        steps: [{
+          action: 'Open the catalog item the first time',
+          expected: 'The stamp is a valid timestamp',
+        }],
+      }],
+    })
+  })
+
+  it('packs a sidecar plan_sha256 mismatch and does not fall back to the table', async () => {
+    const qaPlan = copyPlan(dir, 'qa_plan_without_scenario-26.md')
+    copyFileSync(join(FIXTURES, 'qpo-sidecar-mixed.json'), join(dir, 'qa_automation_requirements.json'))
+    const parsed = parse([
+      'BCED-5250',
+      '--qa-plan', qaPlan,
+      '--automation-user', 'eligible',
+    ])
+    const result = await confirmInputs({
+      task: defaultTask('BCED-5250', parsed),
+      parsed,
+      mainRoot: dir,
+      feature: 'BCED-5250',
+      runDir: dir,
+    })
+    expect(result.missing).toEqual([SIDECAR_PLAN_DIGEST_MISMATCH])
+    expect(existsSync(e2eSuggestionsExtractPath(dir))).toBe(false)
+    expect(existsSync(automationRequirementsPath(dir))).toBe(false)
+  })
+
+  it('packs an unparseable sidecar as a missing input and does not fall back to the table', async () => {
+    const qaPlan = copyPlan(dir, 'qa_plan_without_scenario-26.md')
+    writeFileSync(join(dir, 'qa_automation_requirements.json'), '{ not json')
+    const parsed = parse([
+      'BCED-5250',
+      '--qa-plan', qaPlan,
+      '--automation-user', 'eligible',
+    ])
+    const result = await confirmInputs({
+      task: defaultTask('BCED-5250', parsed),
+      parsed,
+      mainRoot: dir,
+      feature: 'BCED-5250',
+      runDir: dir,
+    })
+    expect(result.missing).toEqual([SIDECAR_UNPARSEABLE])
+    expect(existsSync(e2eSuggestionsExtractPath(dir))).toBe(false)
+    expect(existsSync(automationRequirementsPath(dir))).toBe(false)
+  })
+
+  it('adapts the legacy E2E table into source requirements when the sidecar is absent', async () => {
+    const qaPlan = copyPlan(dir, 'qa_plan_without_scenario-26.md')
+    const parsed = parse([
+      'BCED-5250',
+      '--qa-plan', qaPlan,
+      '--automation-user', 'eligible',
+    ])
+    const result = await confirmInputs({
+      task: defaultTask('BCED-5250', parsed),
+      parsed,
+      mainRoot: dir,
+      feature: 'BCED-5250',
+      runDir: dir,
+    })
+    expect(result.missing).toEqual([])
+    const extract = await readJson(e2eSuggestionsExtractPath(dir))
+    expect(extract.selected_cases).toHaveLength(1)
+    const source = await readJson(automationRequirementsPath(dir))
+    expect(source.requirements).toHaveLength(1)
+    expect(source.requirements[0].source_kind).toBe('e2e_table')
+    expect(source.requirements[0].title).toBe(extract.selected_cases[0].purpose)
   })
 })

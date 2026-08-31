@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { buildRunDetail } from '../../../../lib/run-trace/dashboard/viewModel.mjs'
 import { buildRunReport } from '../../../../lib/run-trace/report.mjs'
 import { collectRunInputs } from '../../../../lib/run-trace/reportIo.mjs'
+import { scanRunDir } from '../../runDirScan.mjs'
 import { skillProfile } from '../../skillRegistry.mjs'
 
 export const FEATURE = 'FEAT-V2'
@@ -63,7 +64,14 @@ export function recompute(runDir) {
   const inputs = collectRunInputs(runDir)
   const pipeline = profile.pipelineForRun(inputs.runJson)
   const report = buildRunReport({ ...inputs, pipeline, generatedAt: GENERATED_AT })
-  return { report, detail: buildRunDetail({ report, phaseNotes: profile.phaseNotes }) }
+  return {
+    report,
+    detail: buildRunDetail({
+      report,
+      phaseNotes: profile.phaseNotes,
+      scanned: scanRunDir(runDir),
+    }),
+  }
 }
 
 export function mergeLedger(...parts) {

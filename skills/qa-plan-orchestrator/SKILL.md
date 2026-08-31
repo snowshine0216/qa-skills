@@ -28,7 +28,7 @@ Generates a comprehensive QA test plan for a Jira feature ticket.
 
 ## Documentation
 
-Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-plan-testing-lifecycle.md). Then use the [workflow overview](docs/qa-plan-orchestrator-workflow.html), [coverage-to-final-plan technical zoom-in](docs/coverage-to-final-plan.html), [final-plan calibration checklist](references/calibration-checklist.md), [benchmark operator manual](docs/BENCHMARKS.md), and [benchmark map](docs/benchmark-map.html). These repository documents are the stable references; do not link to mutable run output.
+Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-plan-testing-lifecycle.md). Then use the [workflow overview](docs/qa-plan-orchestrator-workflow.html), [coverage-to-final-plan technical zoom-in](docs/coverage-to-final-plan.html), [final-plan calibration checklist](references/calibration-checklist.md), [benchmark operator manual](docs/BENCHMARKS.md), and [benchmark map](docs/benchmark-map.html). Phase 7 always emits hash-bound [`qa_automation_requirements.json`](references/automation-requirements.md) from reviewed executable scenarios for both `simplified` and `comprehensive`; the Markdown E2E table is a legacy human projection. These repository documents are the stable references; do not link to mutable run output.
 
 ### Frozen-evidence backtest
 
@@ -69,7 +69,7 @@ unconditional — `4c` runs only in exhaustive-draft mode.
 | 5a | Review & Refactor | Audit context artifacts, refactor draft, produce review notes |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 6 | Quality Refactor | Final layering, few-shot cleanup, promotion-readiness |
-| 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
+| 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` from reviewed executable scenarios, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
 ### Dynamic-template-v5 (`simplified`)
 
@@ -89,7 +89,7 @@ unconditional — `4c` runs only in exhaustive-draft mode.
 | v5-refactor | Dynamic-template-v5 refactor | **Conditional** refactor. Dispatched only when review requires a rewrite. Replaces Current QPO 5a / 6 |
 | 4.5 | XF Audit | Audit the v5 draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs after v5 refactor and before 5b |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
-| 7 | Finalization | Promote best draft to `qa_plan_final.md`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
+| 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` from reviewed executable scenarios, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
 ## Usage
 
@@ -179,6 +179,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 ├── task.json                         ← workflow state
 ├── run.json                          ← run metadata
 ├── qa_plan_final.md                  ← promoted final plan (canonical)
+├── qa_automation_requirements.json   ← hash-bound automation-requirements sidecar (always; see [automation-requirements.md](references/automation-requirements.md))
 ├── qa_execution_contract.json        ← machine-owned execution contract sidecar (risk-machinery runs only — see "Execution Contract Sidecar")
 ├── qa_plan_final.xmindmark           ← XMindMark companion: paste into https://markxmind.js.org/ to render as XMind
 ├── context/                          ← evidence and review artifacts

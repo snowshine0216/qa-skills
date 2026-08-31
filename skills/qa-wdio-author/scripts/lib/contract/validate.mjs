@@ -1,4 +1,11 @@
-import { CONTRACT_SCHEMA_VERSION, CONTRACT_MODES } from './schema.mjs'
+import {
+  CONTRACT_SCHEMA_VERSION_V1,
+  CONTRACT_SCHEMA_VERSION_V2,
+  CONTRACT_MODES,
+  CONTRACT_TOP_LEVEL_KEYS,
+  CONTRACT_TOP_LEVEL_KEYS_V2,
+  V2_CASE_KEYS,
+} from './schema.mjs'
 import { cloneSorted, freezeDeep, isPlainObject } from './canonicalize.mjs'
 import { headBranch } from './paths.mjs'
 import { wdioPathError } from './validatePaths.mjs'
@@ -11,10 +18,17 @@ import {
   prErrors,
   ciErrors,
 } from './validateIdentity.mjs'
+import { selectedCaseProcedureErrors } from './validateProcedure.mjs'
+import { coverageLedgerErrors } from './validateCoverage.mjs'
 import { credentialErrors, topLevelKeyErrors } from './validateKeys.mjs'
 
 const ALLOWED_ENVELOPE_KEYS = Object.freeze(['version'])
+const KNOWN_VERSIONS = Object.freeze([
+  CONTRACT_SCHEMA_VERSION_V1,
+  CONTRACT_SCHEMA_VERSION_V2,
+])
 const SUITE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const VERSION_ERROR = `version must be ${KNOWN_VERSIONS.join(' or ')}`
 
 export function validateContractEnvelope(envelope) {
   if (envelope == null || typeof envelope !== 'object' || Array.isArray(envelope)) {
@@ -22,8 +36,8 @@ export function validateContractEnvelope(envelope) {
   }
   const extra = Object.keys(envelope).filter((key) => !ALLOWED_ENVELOPE_KEYS.includes(key))
   if (extra.length > 0) throw new Error(`unknown contract keys: ${extra.join(', ')}`)
-  if (envelope.version !== CONTRACT_SCHEMA_VERSION) {
-    throw new Error(`contract version must be ${CONTRACT_SCHEMA_VERSION}`)
+  if (!KNOWN_VERSIONS.includes(envelope.version)) {
+    throw new Error(`contract version must be ${KNOWN_VERSIONS.join(' or ')}`)
   }
   return { version: envelope.version }
 }
@@ -35,9 +49,6 @@ function nonEmptyStringError(value, field) {
 
 function scalarErrors(contract) {
   const errors = []
-  if (contract.version !== CONTRACT_SCHEMA_VERSION) {
-    errors.push(`version must be ${CONTRACT_SCHEMA_VERSION}`)
-  }
   for (const field of ['repository', 'base', 'head']) {
     const error = nonEmptyStringError(contract[field], field)
     if (error) errors.push(error)
@@ -58,13 +69,13 @@ function headFeatureErrors(contract, feature) {
   return [`head must equal ${expected}`]
 }
 
-function contractErrors(contract, feature) {
+function contractErrors(contract, feature, topLevelKeys, caseKeys) {
   return [
     ...credentialErrors(contract),
-    ...topLevelKeyErrors(contract),
+    ...topLevelKeyErrors(contract, topLevelKeys),
     ...scalarErrors(contract),
     ...specPathErrors(contract.spec_paths),
-    ...selectedCaseErrors(contract.selected_cases, contract.spec_paths),
+    ...selectedCaseErrors(contract.selected_cases, contract.spec_paths, caseKeys),
     ...declaredChangeErrors(contract.declared_changes),
     ...userRoleErrors(contract.user_roles),
     ...bindingRequirementErrors(contract.binding_requirements),
@@ -80,9 +91,23 @@ function contractErrors(contract, feature) {
   ]
 }
 
+function versionedErrors(contract, feature) {
+  if (contract.version === CONTRACT_SCHEMA_VERSION_V1) {
+    return contractErrors(contract, feature, CONTRACT_TOP_LEVEL_KEYS)
+  }
+  if (contract.version === CONTRACT_SCHEMA_VERSION_V2) {
+    return [
+      ...contractErrors(contract, feature, CONTRACT_TOP_LEVEL_KEYS_V2, V2_CASE_KEYS),
+      ...selectedCaseProcedureErrors(contract.selected_cases),
+      ...coverageLedgerErrors(contract),
+    ]
+  }
+  return [VERSION_ERROR]
+}
+
 export function validateContract(contract, { feature } = {}) {
   if (!isPlainObject(contract)) return { ok: false, errors: ['contract must be an object'] }
-  const errors = contractErrors(contract, feature)
+  const errors = versionedErrors(contract, feature)
   if (errors.length > 0) return { ok: false, errors }
   return { ok: true, value: freezeDeep(cloneSorted(contract)) }
 }

@@ -5,7 +5,7 @@ export const USAGE = [
   '  --qa-plan <path> --automation-user <name> [--ineligible-user <name>] \\',
   '  [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \\',
   '  [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \\',
-  '  [--resume] [--run-id <id>] [--approve-plan]',
+  '  [--resume] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]',
 ].join('\n')
 
 export class UsageError extends Error {
@@ -27,6 +27,7 @@ const VALUE_FLAGS = Object.freeze({
   '--request-file': 'requestFile',
   '--run-id': 'runId',
   '--supersede-run': 'supersedeRun',
+  '--plan-feedback': 'planFeedback',
 })
 
 const BOOLEAN_FLAGS = Object.freeze({

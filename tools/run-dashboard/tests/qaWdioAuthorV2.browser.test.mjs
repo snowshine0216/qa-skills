@@ -1,11 +1,20 @@
 import { chromium, expect, test } from '@playwright/test'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { startServer } from '../server.mjs'
 import {
   expectDispositions, expectNoClip, gotoRun, laterThan, openPhase, RUNS, SCREEN_DIR, screenPath, seedV2BrowserRuns,
 } from './qaWdioAuthorV2/browser.mjs'
+import {
+  FEEDBACK_SHA256, PRIOR_PURPOSE, PROCEDURE_ACTION, PROCEDURE_EXPECTED,
+} from './qaWdioAuthorV2/revision.mjs'
+
+const EVIDENCE_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../docs/evidence/qa-wdio-author-actionable-plans/s5/dashboard',
+)
 
 test.use({ launchOptions: { executablePath: chromium.executablePath() } })
 
@@ -99,4 +108,77 @@ test('author-paused run shows a dispatched author-wdio call', async ({ page }) =
   await expect(author).toContainText('author-wdio')
   await expect(author).toContainText(/spec\.js\.prompt\.txt|receipt.?required/i)
   await page.screenshot({ path: screenPath('author-paused-desktop.png'), fullPage: true })
+})
+
+const artifactLink = (page, relPath) => page.locator('#artifacts a').filter({ hasText: relPath })
+const artifactViewer = (page) => page.getByLabel('Artifact viewer')
+
+async function openArtifact(page, relPath) {
+  const link = artifactLink(page, relPath)
+  await link.scrollIntoViewIfNeeded()
+  await expect(link).toBeVisible()
+  await link.click()
+  await expect(artifactViewer(page)).toBeVisible()
+  return artifactViewer(page)
+}
+
+async function backToRun(page, runId) {
+  await page.getByRole('button', { name: runId, exact: true }).click()
+  await expect(page.getByRole('heading', { name: runId, exact: true })).toBeVisible()
+}
+
+test('v2 plan-unconfirmed revision shows current, history, feedback, and procedures', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await gotoRun(page, baseUrl, RUNS.v2Revision)
+  await expect(phaseRow(page, 'plan')).toHaveAttribute('data-disposition', 'halted')
+  const plan = await openPhase(page, 'plan')
+  await expect(plan).toContainText('--plan-feedback')
+  await expect(plan).toContainText('never approves')
+  const inputs = await openPhase(page, 'inputs')
+  await expect(inputs).toContainText(/QPO sidecar|qa_automation_requirements/)
+  await expect(artifactLink(page, 'ledger/automation_contract.json')).toBeVisible()
+  await expect(artifactLink(page, 'work/automation_plan.md')).toBeVisible()
+  await expect(artifactLink(page, 'context/plan_feedback/r1.json')).toBeVisible()
+  await expect(artifactLink(page, 'ledger/history/r1/automation_contract.json')).toBeVisible()
+  await expect(artifactLink(page, 'context/automation_requirements.json')).toBeVisible()
+
+  const contract = await openArtifact(page, 'ledger/automation_contract.json')
+  await expect(contract).toContainText('wdio-author-contract/v2')
+  await expect(contract).toContainText(PROCEDURE_ACTION)
+  await expect(contract).toContainText('selected_case')
+  await backToRun(page, RUNS.v2Revision)
+
+  const currentPlan = await openArtifact(page, 'work/automation_plan.md')
+  await expect(currentPlan).toContainText(PROCEDURE_ACTION)
+  await expect(currentPlan).toContainText(PROCEDURE_EXPECTED)
+  await expect(currentPlan).toContainText('selected_case')
+  await backToRun(page, RUNS.v2Revision)
+
+  const feedback = await openArtifact(page, 'context/plan_feedback/r1.json')
+  await expect(feedback).toContainText(FEEDBACK_SHA256)
+  await backToRun(page, RUNS.v2Revision)
+
+  const prior = await openArtifact(page, 'ledger/history/r1/automation_plan.md')
+  await expect(prior).toContainText(PRIOR_PURPOSE)
+  await backToRun(page, RUNS.v2Revision)
+
+  await expectNoClip(page, 1440)
+  mkdirSync(SCREEN_DIR, { recursive: true })
+  mkdirSync(EVIDENCE_DIR, { recursive: true })
+  const desktopPng = screenPath('v2-revision-desktop.png')
+  await page.screenshot({ path: desktopPng, fullPage: true })
+  copyFileSync(desktopPng, join(EVIDENCE_DIR, 'v2-revision-desktop.png'))
+})
+
+test('v1 unfinished resume still renders without history artifacts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await gotoRun(page, baseUrl, RUNS.v1Resume)
+  await expect(phaseRow(page, 'plan')).toHaveAttribute('data-disposition', 'halted')
+  await expect(artifactLink(page, 'ledger/automation_contract.json')).toBeVisible()
+  await expect(page.locator('#artifacts a').filter({ hasText: 'ledger/history/' })).toHaveCount(0)
+  const contract = await openArtifact(page, 'ledger/automation_contract.json')
+  await expect(contract).toContainText('wdio-author-contract/v1')
+  await expect(contract).not.toContainText('wdio-author-contract/v2')
+  await backToRun(page, RUNS.v1Resume)
+  await expectNoClip(page, 1440)
 })

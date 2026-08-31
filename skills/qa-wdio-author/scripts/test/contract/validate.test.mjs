@@ -11,8 +11,20 @@ describe('validateContractEnvelope', () => {
       .toEqual({ version: 'wdio-author-contract/v1' })
   })
 
+  it('accepts v1 and v2 envelopes', () => {
+    expect(validateContractEnvelope({ version: 'wdio-author-contract/v1' }))
+      .toEqual({ version: 'wdio-author-contract/v1' })
+    expect(validateContractEnvelope({ version: 'wdio-author-contract/v2' }))
+      .toEqual({ version: 'wdio-author-contract/v2' })
+  })
+
   it('rejects a missing version', () => {
     expect(() => validateContractEnvelope({})).toThrow(/version/)
+  })
+
+  it('rejects an unknown version', () => {
+    expect(() => validateContractEnvelope({ version: 'wdio-author-contract/v0' }))
+      .toThrow(/version/)
   })
 
   it('rejects unknown extra top-level keys', () => {
@@ -202,5 +214,119 @@ describe('validateContract failures', () => {
     expect(validateContract(withUsername).errors).toContain(
       'selected_cases[0].username is forbidden',
     )
+  })
+
+  it('rejects a v1 selected case that adds procedure as an extra key', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.selected_cases = [{
+      ...input.selected_cases[0],
+      procedure: { preconditions: [], steps: [], cleanup: [], oracle_refs: [] },
+    }]
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain(
+      'selected_cases[0] must have exact keys id, spec_path, purpose, objects',
+    )
+  })
+})
+
+describe('validateContract v2', () => {
+  it('accepts the six-case BCIN-9016 fixture', () => {
+    const input = loadContractFixture('v2-six-case')
+    const result = validateContract(input, { feature: 'BCIN-9016' })
+    expect(result.ok).toBe(true)
+    expect(result.value.selected_cases).toHaveLength(6)
+    expect(result.value.selected_cases.map((item) => item.id)).toEqual([
+      'BCIN-9016_01',
+      'BCIN-9016_02',
+      'BCIN-9016_03',
+      'BCIN-9016_04',
+      'BCIN-9016_05',
+      'BCIN-9016_06',
+    ])
+    expect(result.value.coverage_map.some((row) => row.disposition === 'lower_level')).toBe(true)
+    expect(result.value.selected_cases[4].objects).toEqual([
+      'SubsetReportFromTimeProductRegionCube',
+    ])
+    expect(result.value.selected_cases[5].modes).toEqual(['authoring', 'consumption'])
+  })
+
+  it('accepts the v2-actionable fixture without mutating input', () => {
+    const input = loadContractFixture('v2-actionable')
+    const result = validateContract(input, { feature: 'BCIN-9122' })
+    expect(result.ok).toBe(true)
+    expect(result.value.version).toBe('wdio-author-contract/v2')
+    expect(result.value.selected_cases[0].procedure.steps).toEqual([{
+      action: 'Alter a report filter in authoring mode and execute the report',
+      expected: 'The grid changes and Last Updated remains a valid timestamp',
+    }])
+    expect(result.value.requirements).toEqual([{
+      id: 'operator-request-04',
+      source_kind: 'operator_request',
+      title: 'Authoring filter alteration and consumption round trip',
+      priority: 'P2',
+      targets: [
+        { surface: 'Library-Report', mode: 'authoring' },
+        { surface: 'Library-Report', mode: 'consumption' },
+      ],
+      steps: [{
+        action: 'Alter a report filter in authoring mode and execute the report',
+        expected: 'The grid changes and Last Updated remains a valid timestamp',
+      }],
+    }])
+    expect(result.value.coverage_map).toEqual([{
+      requirement_id: 'operator-request-04',
+      disposition: 'selected_case',
+      case_ids: ['TC81200_1'],
+      evidence_refs: [],
+      rationale: '',
+    }])
+    expect(Object.isFrozen(result.value)).toBe(true)
+    input.mode = 'create'
+    expect(result.value.mode).toBe('refactor')
+  })
+
+  it('rejects extra v2 selected-case keys', () => {
+    const input = cloneJson(loadContractFixture('v2-actionable'))
+    input.selected_cases = [{ ...input.selected_cases[0], notes: 'extra' }]
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain(
+      'selected_cases[0] must have exact keys id, spec_path, purpose, objects, modes, source_requirement_ids, procedure',
+    )
+  })
+
+  it('rejects a purpose-only v2 case', () => {
+    const result = validateContract(loadContractFixture('v2-purpose-only'))
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain(
+      'selected_cases[0] must have exact keys id, spec_path, purpose, objects, modes, source_requirement_ids, procedure',
+    )
+  })
+
+  it('rejects a zero-step v2 procedure', () => {
+    const result = validateContract(loadContractFixture('v2-zero-step'))
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain(
+      'selected_cases[0].procedure.steps must be a non-empty array',
+    )
+  })
+
+  it('rejects a v2 step that has action without expected', () => {
+    const result = validateContract(loadContractFixture('v2-action-without-expected'))
+    expect(result.ok).toBe(false)
+    expect(result.errors).toContain(
+      'selected_cases[0].procedure.steps[0] must have exact keys action, expected',
+    )
+  })
+
+  it('rejects an unknown contract version', () => {
+    const input = cloneJson(loadContractFixture('tc-shape'))
+    input.version = 'wdio-author-contract/v0'
+    const result = validateContract(input)
+    expect(result.ok).toBe(false)
+    expect(result.errors).toEqual([
+      'version must be wdio-author-contract/v1 or wdio-author-contract/v2',
+    ])
   })
 })

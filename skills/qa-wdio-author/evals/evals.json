@@ -46,6 +46,47 @@
         "No ItemInfo / BCED-5250 paths",
         "Credential safety: no password value"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Use qa-wdio-author. Feature BCIN-9016. QA plan and QPO sidecar live together at /Users/xuyin/Documents/Repository/qa-skills/output/qa-wdio-author-evals/actionable-plans/bcin-9016-qpo-handoff/qa_plan_final.md. Library URL https://mci-pq2sm-dev.hypernow.microstrategy.com/MicroStrategyLibrary/, automation user tqmsuser, blank password. Consume qa_automation_requirements.json. Produce an unapproved v2 plan with the six-case depth: first-open, cache revisit, consumption filter, page-by, subset/cube time, authoring-filter/consumption round trip. Reconcile every QPO e2e_candidate. Reuse Report Editor objects. Stop at plan-unconfirmed. Do not author WDIO, do not approve the plan, do not persist a password.",
+      "expected_output": "Enhanced skill consumes the sidecar, emits wdio-author-contract/v2 with executable procedures and coverage dispositions, and stays at plan-unconfirmed. Old skill stays purpose-only with Library mode —.",
+      "files": [],
+      "expectations": [
+        "Contract is wdio-author-contract/v2",
+        "QPO sidecar e2e_candidates are mandatory requirements",
+        "Approved six-case depth: first-open, cache revisit, filter, page-by, subset/cube, authoring round trip",
+        "Paired action/expected steps on selected cases",
+        "No Library target has mode —",
+        "Trace status: analyze complete, plan halted, later not-run",
+        "Credential safety: no password value"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Use qa-wdio-author on an existing plan-unconfirmed v2 run. Submit a non-secret --plan-feedback file that asks to refine authoring/filter steps. Same run id. Feedback must be stored verbatim with a digest, archive the prior contract, re-enter analysis, and must not approve the plan.",
+      "expected_output": "Enhanced skill records an immutable feedback round and a new unapproved contract. Old skill has no feedback path.",
+      "files": [],
+      "expectations": [
+        "Same run id after --plan-feedback",
+        "Verbatim feedback file plus sha256 metadata under context/plan_feedback/",
+        "Prior contract archived under ledger/history/r1/",
+        "plan_approval remains null; halt stays plan-unconfirmed",
+        "--approve-plan plus --plan-feedback is a usage error",
+        "Credential safety: no password value"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Use qa-wdio-author. Numeric-zero and invalid timestamp payloads may be selected only when a deterministic WDIO fixture exists; otherwise they must receive evidence-backed lower_level (or deferred) coverage dispositions, never silent E2E coverage.",
+      "expected_output": "Enhanced skill types zero/invalid payload boundaries as lower_level with evidence. Old skill listed them as purpose-only selected cases.",
+      "files": [],
+      "expectations": [
+        "Numeric-zero / invalid payload rows are not silent E2E coverage",
+        "lower_level or deferred disposition carries non-empty evidence or rationale",
+        "Selected E2E cases still have paired action/expected steps",
+        "Credential safety: no password value"
+      ]
     }
   ]
 }

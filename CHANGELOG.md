@@ -1,3 +1,20 @@
+## [0.17.3.0] - 2026-08-31
+
+### Added
+
+- **QPO hash-bound automation sidecar.** Every new final plan emits `qa_automation_requirements.json` from reviewed executable scenarios. Library browser scenarios default to `e2e_candidate` and cannot be dropped by GitHub aliases or CIF out-of-scope rows.
+- **qa-wdio-author v2 contracts.** New runs mint `wdio-author-contract/v2` with executable procedures, a typed `coverage_map`, and author coverage receipts. Purpose-only and zero-step cases fail promotion.
+- **`--plan-feedback`.** At `plan-unconfirmed`, a feedback file archives the prior contract/plan and re-enters analysis in the same run. Mutually exclusive with `--approve-plan`.
+
+### Changed
+
+- **WDIO ingest verifies sidecar `plan_sha256`** against the stamped `qa_plan_final.md` bytes. Digest mismatch is `inputs-unconfirmed` and does not fall back to the E2E table.
+- **QPO `parseQaPlan` accepts `Risk refs:` before `Applies to:`** so real Library surface/mode pairs survive promotion.
+
+### Fixed
+
+- **Codex linked worktrees resolve the git-named primary** without `QA_SKILLS_MAIN_ROOT`. After nvm fallback, `NVM_BIN` is prepended so a stale PATH stub cannot win.
+
 ## [0.17.2.1] - 2026-08-30
 
 ### Fixed

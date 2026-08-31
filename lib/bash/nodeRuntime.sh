@@ -109,6 +109,17 @@ _node_version_satisfies() {
   ((current_major > required_major || (current_major == required_major && current_minor >= required_minor)))
 }
 
+# nvm use rewrites an existing nvm PATH entry in place and does not prepend,
+# so a stale earlier `node` (test stub, old system binary) would still win.
+# Only an NVM_BIN belonging to the nvm just sourced is trusted — a leftover
+# host NVM_BIN must not mask a dummy or missing nvm.sh.
+_node_runtime_prefer_nvm_bin() {
+  [[ -n "${NVM_BIN:-}" && -n "${NVM_DIR:-}" && -d "${NVM_BIN}" ]] || return 0
+  [[ "${NVM_BIN}" == "${NVM_DIR}"/* ]] || return 0
+  PATH="${NVM_BIN}:${PATH}"
+  hash -r
+}
+
 # Ensures `node` is on PATH, preferring one that is already there.
 #
 # Safe to call more than once, and safe to call from a script running under
@@ -129,6 +140,7 @@ load_node_runtime() {
   if [[ -n "${NVM_DIR}" && -f "$NVM_DIR/nvm.sh" && -s "$NVM_DIR/nvm.sh" ]]; then
     # shellcheck disable=SC1091
     \. "$NVM_DIR/nvm.sh" || return $?
+    _node_runtime_prefer_nvm_bin
   fi
   if current="$(_node_version_on_path)" && _node_version_satisfies "${current}" "${required}"; then
     return 0

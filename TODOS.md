@@ -12,6 +12,13 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — qa-wdio-author actionable plans (v0.17.3.0)
+
+- [ ] **`--plan-feedback` after plan completed.** Guard allows the flag whenever `plan_digest` is set, including `plan.status === 'completed'`. `reopenTask` only resets analyze/plan, so a later `--approve-plan` can skip author/local/PR against the new contract.
+- [ ] **Coverage map is one-way.** A `selected_case` row can name case IDs whose `source_requirement_ids` omit other mapped requirements. Promotion still passes.
+- [ ] **QPO writes `qa_plan_final.md` then the sidecar.** Kill/ENOSPC after the plan write leaves a new plan beside a stale sidecar (now fail-closed at WDIO ingest; emit is still two files).
+- [ ] **v1 resume plus `--plan-feedback` injects `CONTRACT_SCHEMA_VERSION` (v2)** into the planner task. Unfinished v1 should stay on v1.
+
 ## Followups — BCIN-9016 QPO improvement clusters (v0.17.2.1)
 
 - [ ] **Grok `tools: []` capability lanes.** Pin is a doc/test grep; Node still emits `SPAWN_MANIFEST` for `qa-capability-summarizer` / `qa-capability-draft-resolver`. Unconstrained Grok children remain possible.

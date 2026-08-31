@@ -19,7 +19,7 @@ tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.sp
 
 ## Selected cases
 
-Each listing includes id, purpose, objects, and spec_path.
+Use the canonical procedure JSON below; do not reparse `automation_plan.md`.
 
 TC81200_1 | Library-Report [consumption]: keep report SQL View coverage. Oracle: SQL View result. Sentinel: SQL View rows persist. | SQL View report | tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js
 
@@ -43,3 +43,5 @@ Mechanical helper writes the declared binding `.js` from `/tmp/qa-wdio-author-s3
 ## Receipt
 
 Write a receipt at `/tmp/qa-wdio-author-s3-evidence/run/work/author_spawn_receipt.json` listing the WDIO paths actually written.
+
+Write `work/author_coverage_receipt.json` at `/tmp/qa-wdio-author-s3-evidence/run/work/author_coverage_receipt.json` mapping each case-step index to separate action and expected-result anchors and each cleanup index to a cleanup anchor.

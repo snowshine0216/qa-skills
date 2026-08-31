@@ -26,38 +26,24 @@
 // Scenario `iterates` field (item 003): alongside `matrix` (surface×mode), each
 // scenario carries `iterates: [{dimension, values[]}]` (empty [] when none), parsed
 // from leading level-3 `- Iterates: <dimension-id> = <value>; <value>; …` declaration
-// lines placed with (after) any `Applies to:` line. Lenient (ADR 0012): a malformed
-// Iterates leaf (no `=`, empty dimension, zero non-empty values) is NOT emitted — it
-// falls through as an ordinary step.
+// lines that may appear in any order with `Applies to:`, `Requires fixture
+// capabilities:`, and `Risk refs:` (QPO plans such as BCIN-9016 put Risk refs first).
+// Lenient (ADR 0012): a malformed Iterates leaf (no `=`, empty dimension, zero
+// non-empty values) is NOT emitted — it falls through as an ordinary step.
 // NON-GOAL: executor-side per-value expansion (turning one `Iterates:` scenario into
 // per-value executions) is a documented CONSUMER responsibility, NOT implemented here.
 
 import { parseCommonSetup } from './commonSetup.mjs'
 import {
-  parseIteratesLine, parseMatrixLine, APPLIES_TO_RE, ITERATES_RE,
-  parseFixtureLine, parseProvidesLine, parseRequiresLine,
   isCapabilityAnnotationLine,
-} from './planGrammar.mjs'
+  parseFixtureLine, parseProvidesLine, parseRequiresLine,
+} from '../../../../../lib/fixture-capabilities.mjs'
+import { indentLevel, stripBullet, liftLeadingDeclarations } from './leadingDeclarations.mjs'
 
 // Position-agnostic: matches a <P#> tag (any digit count, so <P0> is included) either
 // LEADING or TRAILING the text, capturing the digits in whichever alternative matched.
 // leading wins if both present; trailing tag left in title — pinned by test
 const PRIORITY_RE = /^<(P\d+)>\s*|\s*<(P\d+)>\s*$/
-const INDENT_UNIT = 4
-const BULLET_RE = /^(\s*)[-*] /
-
-// Pure: determine indentation level (each 4 spaces = 1 level)
-// Recognizes both "- " and "* " bullets.
-function indentLevel(line) {
-  const match = line.match(BULLET_RE)
-  if (!match) return -1
-  return Math.round(match[1].length / INDENT_UNIT)
-}
-
-// Pure: strip leading "- " or "* " and whitespace from a line
-function stripBullet(line) {
-  return line.replace(/^\s*[-*] /, '').trim()
-}
 
 // Pure: extract priority tag from a scenario title line — LEADING (match[1]) or TRAILING
 // (match[2]) tag, whichever the line actually carries.
@@ -297,41 +283,12 @@ export function parseQaPlan(markdownText) {
       const priority = (scenarioPriority !== 'P2' || rawTitle.match(PRIORITY_RE))
         ? scenarioPriority
         : (subcategoryPriority || 'P2')
-      // A leading level-3 "Applies to:" line is the surface×mode matrix, not a step.
-      let stepStart = i + 1
-      let matrix = []
-      if (stepStart < lines.length && indentLevel(lines[stepStart]) === 3) {
-        const firstLeaf = stripBullet(lines[stepStart])
-        if (APPLIES_TO_RE.test(firstLeaf)) {
-          matrix = parseMatrixLine(firstLeaf)
-          stepStart += 1
-        }
-      }
-      // Then a contiguous run of leading level-3 "Iterates:" and
-      // "Requires fixture capabilities:" declaration lines (Task 2, any order),
-      // with or without a preceding Applies-to line. A malformed Iterates leaf
-      // (parses to null) stops the run and is handed to parseSteps as an
-      // ordinary step (lenient, ADR 0012) — the SAME lift-or-degrade mechanism
-      // capability annotations use, so they never become executable steps.
-      const iterates = []
-      const requiresCapabilities = []
-      while (stepStart < lines.length && indentLevel(lines[stepStart]) === 3) {
-        const leaf = stripBullet(lines[stepStart])
-        if (ITERATES_RE.test(leaf)) {
-          const parsed = parseIteratesLine(leaf)
-          if (!parsed) break
-          iterates.push(parsed)
-          stepStart += 1
-          continue
-        }
-        const requiresLine = parseRequiresLine(leaf)
-        if (requiresLine) {
-          requiresCapabilities.push(...requiresLine.requirements)
-          stepStart += 1
-          continue
-        }
-        break
-      }
+      // Contiguous leading level-3 declarations, any order among Applies to /
+      // Iterates / Requires fixture capabilities / Risk refs. A malformed
+      // Iterates leaf (parses to null) stops the run and is handed to parseSteps
+      // as an ordinary step (lenient, ADR 0012).
+      const { stepStart, matrix, iterates, requiresCapabilities } =
+        liftLeadingDeclarations(lines, i + 1)
       const steps = parseSteps(lines, stepStart)
 
       // Collect rawText: everything from this line until next level <= 2

@@ -48,6 +48,9 @@ export async function confirmPlan({ runDir, parsed = {}, task = {} } = {}) {
   const planMarkdown = await loadOrWritePlan({
     runDir, contract: validated.value, task, parsed,
   })
+  if (parsed.planFeedback) {
+    return { status: 'halt', task: withHaltDigest(task, digest), digest, planMarkdown }
+  }
   if (isFrozenApproval(task, digest)) {
     return { status: 'frozen', task, digest, planMarkdown }
   }

@@ -8,6 +8,7 @@ import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
 import { contractPath, sourceInventoryPath } from '../../lib/contract/paths.mjs'
 import { approvedPathAllowlist } from '../../lib/author/approvedPaths.mjs'
 import {
+  authorCoverageReceiptPath,
   authorPromptPath,
   authorReceiptPath,
   authorValidationPath,
@@ -157,6 +158,7 @@ describe('fillImplementerTask for BCIN-9122 SQL View', () => {
       inventoryPath: sourceInventoryPath(runDir),
       contractPath: contractPath(runDir),
       receiptPath: authorReceiptPath(runDir),
+      coverageReceiptPath: authorCoverageReceiptPath(runDir),
       bindMapPath: bindMapDest(runDir),
     }
     const before = JSON.stringify(input)

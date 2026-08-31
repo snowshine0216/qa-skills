@@ -2,7 +2,7 @@ import { basename } from 'node:path'
 import { resolveRunDir, RunResolutionError } from '../../../../../lib/run-trace/resolveRunDir.mjs'
 import { loadAuthorConfig } from '../cli/loadConfig.mjs'
 import { UsageError, parseArgs } from '../cli/parseArgs.mjs'
-import { assertApprovePlanAllowed } from '../cli/approvePlanGuard.mjs'
+import { assertPlanFlags } from '../cli/planFeedbackGuard.mjs'
 import { captureOperatorRequest } from './operatorRequestCapture.mjs'
 import { WorktreeError } from '../author/ensureWorktree.mjs'
 import { CiError } from '../ci/ciError.mjs'
@@ -70,7 +70,7 @@ function resolveDir(parsed, env) {
 
 function guardApprove(parsed, task) {
   try {
-    assertApprovePlanAllowed(parsed, task)
+    assertPlanFlags(parsed, task)
     return null
   } catch (error) {
     return usageOrThrow(error)
@@ -184,7 +184,7 @@ export async function runSkill({ argv = [], env = process.env } = {}) {
   const parsedResult = parseCli(argv, config)
   if (parsedResult.fail) return parsedResult.fail
   const { parsed } = parsedResult
-  if (parsed.approvePlan && !parsed.resume) {
+  if ((parsed.approvePlan || parsed.planFeedback) && !parsed.resume) {
     const blocked = guardApprove(parsed, { stages: { plan: { status: 'pending' } } })
     if (blocked) return blocked
   }

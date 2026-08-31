@@ -8,10 +8,12 @@ import {
   E2E_HEADING,
   EMPTY_E2E_SENTENCE,
 } from '../../../../qa-plan-orchestrator/scripts/lib/automationSuggestions/renderAutomationSuggestions.mjs'
+import { semanticIdFor } from '../../../../qa-plan-orchestrator/scripts/lib/risk/semanticId.mjs'
 import {
   E2E_MISSING_HEADING,
   E2E_UNPARSEABLE,
   E2E_ZERO_LIBRARY,
+  adaptE2eExtractToRequirements,
   consumeE2eSuggestions,
   freezeObjects,
   freezePurpose,
@@ -284,5 +286,39 @@ describe('matchSelectedCases', () => {
     }
     const swapped = [two.selected_cases[1], two.selected_cases[0]]
     expect(matchSelectedCases(two, swapped).ok).toBe(false)
+  })
+})
+
+describe('adaptE2eExtractToRequirements', () => {
+  it('turns frozen library extract rows into exact-key WDIO requirements', () => {
+    const purpose = freezePurpose(LIBRARY_ROW)
+    const result = adaptE2eExtractToRequirements({
+      selected_cases: [{ purpose, objects: freezeObjects(LIBRARY_ROW) }],
+    })
+    expect(result.ok).toBe(true)
+    expect(result.requirements).toEqual([{
+      id: semanticIdFor('req', { purpose }),
+      source_kind: 'e2e_table',
+      title: purpose,
+      priority: 'P2',
+      targets: [{ surface: 'Library-Report', mode: 'consumption' }],
+      steps: [],
+    }])
+  })
+
+  it('keeps table order across multiple extract rows', () => {
+    const first = freezePurpose(LIBRARY_ROW)
+    const later = freezePurpose({ ...LIBRARY_ROW, mode: 'authoring' })
+    const result = adaptE2eExtractToRequirements({
+      selected_cases: [
+        { purpose: first, objects: [] },
+        { purpose: later, objects: ['filter-grid'] },
+      ],
+    })
+    expect(result.requirements.map((row) => row.title)).toEqual([first, later])
+    expect(result.requirements.map((row) => row.targets[0].mode)).toEqual([
+      'consumption',
+      'authoring',
+    ])
   })
 })

@@ -39,6 +39,7 @@ describe('formatPlanHalt digest form', () => {
     expect(halt).toMatch(/^PLAN_DIGEST: sha256:[a-f0-9]{64}$/m)
     expect(digest).not.toBe(planDigest(planMarkdown))
     expect(halt).toContain('--approve-plan')
+    expect(halt).toContain('--plan-feedback FEEDBACK_FILE')
     expect(halt).toContain('--resume')
     expect(halt).toContain('--run-id 20260826T000000Z-abcd1234')
     expect(halt).not.toMatch(/password/i)

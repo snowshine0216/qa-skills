@@ -1,0 +1,83 @@
+{
+  "version": "wdio-author-contract/v2",
+  "repository": "mstr-kiai/web-dossier",
+  "base": "m2021",
+  "head": "codex/bcin-9122-report-sql-view",
+  "mode": "refactor",
+  "suite_slug": "report-sql-view",
+  "config_path": "tests/wdio/specs/regression/config/reportEditor/reportSqlView.config.xml",
+  "selected_cases": [
+    {
+      "id": "TC81200_1",
+      "spec_path": "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js",
+      "purpose": "Authoring filter alteration and consumption round trip",
+      "objects": ["SQL View report"],
+      "modes": ["authoring", "consumption"],
+      "source_requirement_ids": ["operator-request-04"],
+      "procedure": {
+        "preconditions": ["Reset NormalReport1 and confirm the primary user can edit it"],
+        "steps": [
+          {
+            "action": "Alter a report filter in authoring mode and execute the report",
+            "expected": "The grid changes and Last Updated remains a valid timestamp"
+          }
+        ],
+        "cleanup": ["Restore the original report definition even when an assertion fails"],
+        "oracle_refs": ["qa_plan_final.md#AC18"]
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "id": "operator-request-04",
+      "source_kind": "operator_request",
+      "title": "Authoring filter alteration and consumption round trip",
+      "priority": "P2",
+      "targets": [
+        { "surface": "Library-Report", "mode": "authoring" },
+        { "surface": "Library-Report", "mode": "consumption" }
+      ],
+      "steps": [
+        {
+          "action": "Alter a report filter in authoring mode and execute the report",
+          "expected": "The grid changes and Last Updated remains a valid timestamp"
+        }
+      ]
+    }
+  ],
+  "coverage_map": [
+    {
+      "requirement_id": "operator-request-04",
+      "disposition": "selected_case",
+      "case_ids": ["TC81200_1"],
+      "evidence_refs": [],
+      "rationale": ""
+    }
+  ],
+  "spec_paths": [
+    "tests/wdio/specs/regression/reportEditor/reportSqlView/ReportEditor_sqlView_1.spec.js"
+  ],
+  "declared_changes": [],
+  "user_roles": [
+    {
+      "role": "primary",
+      "username": "tqmsuser"
+    }
+  ],
+  "binding_requirements": [],
+  "local_command": {
+    "config_path": "tests/wdio/specs/regression/config/reportEditor/reportSqlView.config.xml",
+    "case_ids": ["TC81200_1"]
+  },
+  "pr": {
+    "repository": "mstr-kiai/web-dossier",
+    "base": "m2021",
+    "title": "BCIN-9122; keep report SQL View coverage"
+  },
+  "ci": {
+    "config_file": "reportSqlView.config.xml",
+    "script_path": "libraryTest/Jenkinsfile_web.groovy",
+    "base": "m2021",
+    "head": "codex/bcin-9122-report-sql-view"
+  }
+}

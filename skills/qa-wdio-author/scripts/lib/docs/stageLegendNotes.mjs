@@ -17,7 +17,7 @@ export const STAGE_LEGEND_NOTES = frozen({
   },
   inputs: {
     label: 'A2',
-    note: 'Resolves a Library environment (alias or validated --env-url), the primary automation user, optional role users, and required qa_plan_final.md. Halts as inputs-unconfirmed until those flags are confirmed, and when ### E2e-coverage suggestions is missing, unparseable, or has zero Library skip: — rows. Env does not halt. test_progress.md is optional and never a halt.',
+    note: 'Resolves a Library environment (alias or validated --env-url), the primary automation user, optional role users, and required qa_plan_final.md. Prefers the QPO sidecar qa_automation_requirements.json next to the plan and falls back to ### E2e-coverage suggestions when the sidecar is absent. Halts as inputs-unconfirmed until those flags are confirmed, and when the sidecar is unparseable or the E2E-table fallback is missing, unparseable, or has zero Library skip: — rows. Env does not halt. test_progress.md is optional and never a halt.',
   },
   analyze: {
     label: 'A3',
@@ -25,7 +25,7 @@ export const STAGE_LEGEND_NOTES = frozen({
   },
   plan: {
     label: 'A4',
-    note: 'Promotes a validated contract and writes the human automation plan. Halts as plan-unconfirmed until --approve-plan matches the digest of the canonical contract.',
+    note: 'Promotes a validated contract and writes the human automation plan. Halts as plan-unconfirmed until --approve-plan matches the digest of the canonical contract. --plan-feedback revises the plan and re-enters analyze; it never approves.',
   },
   bind: {
     label: 'A5',

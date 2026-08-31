@@ -5,7 +5,7 @@ const present = (value) => String(value ?? '').trim()
 const planResumeCommand = ({ feature, runId }) => [
   'bash skills/qa-wdio-author/scripts/run.sh',
   feature,
-  '--approve-plan',
+  '[--approve-plan | --plan-feedback FEEDBACK_FILE]',
   '--resume',
   `--run-id ${runId}`,
 ].join(' ')

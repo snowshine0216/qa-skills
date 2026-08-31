@@ -1,0 +1,95 @@
+{
+  "version": "qa-automation-requirements/v1",
+  "feature_id": "FEAT-1",
+  "plan_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "requirements": [
+    {
+      "id": "req_aaaaaaa1",
+      "source": {
+        "scenario_id": "scenario-01",
+        "title": "First open shows a stamp",
+        "references": ["qa_plan_final.md#scenario-01"]
+      },
+      "priority": "P1",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "iterates": [],
+      "fixture_refs": ["FX_CatalogStamp"],
+      "steps": [
+        {
+          "action": "Open the catalog item the first time",
+          "expected": "The stamp is a valid timestamp"
+        }
+      ],
+      "disposition": {
+        "kind": "e2e_candidate",
+        "evidence": ["qa_plan_final.md#scenario-01"]
+      }
+    },
+    {
+      "id": "req_aaaaaaa2",
+      "source": {
+        "scenario_id": "scenario-02",
+        "title": "Stamp contract remains compatible through the API",
+        "references": ["qa_plan_final.md#scenario-02"]
+      },
+      "priority": "P1",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "iterates": [],
+      "fixture_refs": [],
+      "steps": [
+        {
+          "action": "Read the saved catalog item",
+          "expected": "The response retains the stamp"
+        }
+      ],
+      "disposition": {
+        "kind": "lower_level",
+        "evidence": ["route: api"]
+      }
+    },
+    {
+      "id": "req_aaaaaaa3",
+      "source": {
+        "scenario_id": "scenario-03",
+        "title": "Manual visual check of the stamp",
+        "references": ["qa_plan_final.md#scenario-03"]
+      },
+      "priority": "P2",
+      "targets": [{ "surface": "Library-Report", "mode": "authoring" }],
+      "iterates": [],
+      "fixture_refs": [],
+      "steps": [
+        {
+          "action": "Inspect the stamp visually",
+          "expected": "The stamp is readable"
+        }
+      ],
+      "disposition": {
+        "kind": "manual",
+        "evidence": ["needs a human oracle"]
+      }
+    },
+    {
+      "id": "req_aaaaaaa4",
+      "source": {
+        "scenario_id": "scenario-04",
+        "title": "Zero timestamp payload",
+        "references": ["qa_plan_final.md#scenario-04"]
+      },
+      "priority": "P2",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "iterates": [],
+      "fixture_refs": [],
+      "steps": [
+        {
+          "action": "Open the item with a zero timestamp payload",
+          "expected": "The grid still renders"
+        }
+      ],
+      "disposition": {
+        "kind": "deferred",
+        "evidence": ["no deterministic WDIO fixture"]
+      }
+    }
+  ]
+}

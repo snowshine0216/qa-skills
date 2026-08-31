@@ -12,6 +12,10 @@ import { findLatestPhaseDraftPath, normalizeDraftPath } from '../draftPaths/draf
 import { buildFinalizationLineage } from '../workflowState/requestFulfillmentTracking.mjs'
 import { applyCapabilityPendingReviewNotice } from '../capability/capabilityPendingReviewNotice.mjs'
 import { prepareExecutionContract, writeExecutionContractSidecar } from '../execution/executionContractEmission.mjs'
+import {
+  prepareAutomationRequirements,
+  writeAutomationRequirementsSidecar,
+} from '../automationRequirements/emission.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { writeXmindmarkCompanion } from './xmindmarkCompanion.mjs'
 
@@ -65,20 +69,21 @@ async function assembleFinalPlanContent({ featureId, runDir, state, pendingRevie
 }
 
 // Promotes the source draft to qa_plan_final.md with the deterministic header,
-// then emits the qa_execution_contract.json sidecar atomically beside it.
-// Task 6: every promotion-refusal rule (GitHub-evidence block, frozen-inventory
-// value-equivalence gate, schema validation of the built contract) runs BEFORE
-// the archive/write, so a refused promotion writes neither qa_plan_final.md nor
-// the sidecar. That said, `resolveObjectsManifest` (called from
+// then emits qa_execution_contract.json (when the run is not simplified/legacy)
+// and always emits qa_automation_requirements.json from the exact final-plan
+// bytes. Task 6 plus the automation-requirements gate run BEFORE the
+// archive/write, so a refused promotion writes neither qa_plan_final.md nor
+// either sidecar. That said, `resolveObjectsManifest` (called from
 // prepareExecutionContract, below) can already have written objects_to_create.json
 // to disk before schema validation gets a chance to refuse — a refusal leaves
-// the plan and sidecar untouched, but NOT necessarily the whole run dir.
-// Legacy runs (no risk_vectors[]) skip the sidecar entirely. Finding 1(a): the
-// fixture manifest the contract builder needs is resolved against `sourcePath`
-// (the pre-promotion draft, already on disk) HERE, before any write, so the
-// primary first-run path binds real fixtures instead of shipping fixture:null
-// (objects_to_create.json didn't exist yet). `classifyFn` is test injection
-// only — production always uses the real qa-dep-classifier dispatch.
+// the plan and sidecars untouched, but NOT necessarily the whole run dir.
+// Legacy runs (no risk_vectors[]) skip the execution-contract sidecar entirely.
+// Finding 1(a): the fixture manifest the contract builder needs is resolved
+// against `sourcePath` (the pre-promotion draft, already on disk) HERE, before
+// any write, so the primary first-run path binds real fixtures instead of
+// shipping fixture:null (objects_to_create.json didn't exist yet). `classifyFn`
+// is test injection only — production always uses the real qa-dep-classifier
+// dispatch.
 export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendingReview, classifyFn }) {
   const sourcePath = await selectPromotionSource(runDir, state.task)
   const finalPath = join(runDir, 'qa_plan_final.md')
@@ -86,6 +91,7 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
   const executionContract = await prepareExecutionContract({
     featureId, runDir, planText: finalContent, sourcePath, classifyFn, task: state.task,
   })
+  const automationRequirements = prepareAutomationRequirements({ featureId, planText: finalContent })
 
   const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {
@@ -98,6 +104,7 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
     const sidecarPath = await writeExecutionContractSidecar(runDir, executionContract)
     console.log(`PHASE_7_COMPLETE_EXECUTION_CONTRACT: ${sidecarPath}`)
   }
+  await writeAutomationRequirementsSidecar(runDir, automationRequirements)
 
   return { sourcePath, finalPath, archiveTimestamp }
 }

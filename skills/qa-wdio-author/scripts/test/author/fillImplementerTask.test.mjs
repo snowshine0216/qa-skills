@@ -10,6 +10,7 @@ const SKILL_ROOT = resolve(HERE, '..', '..', '..')
 const TEMPLATE_PATH = join(SKILL_ROOT, 'references', 'implementer-task.md')
 const LIVE_WEB_DOSSIER = '/Users/xuyin/Documents/Repository/web-dossier'
 const CONTRACT = loadContractFixture('synthetic-release')
+const V2_CONTRACT = loadContractFixture('v2-six-case')
 
 const TOKENS = Object.freeze([
   '{{WORKTREE}}',
@@ -23,6 +24,7 @@ const TOKENS = Object.freeze([
   '{{SELECTED_CASES}}',
   '{{USER_ROLES}}',
   '{{RECEIPT_PATH}}',
+  '{{COVERAGE_RECEIPT_PATH}}',
   '{{BIND_MAP_PATH}}',
 ])
 
@@ -44,6 +46,11 @@ describe('references/implementer-task.md', () => {
       expect(doc, token).toContain(token)
     }
     expect(doc).toContain('Work only in `{{WORKTREE}}`')
+    expect(doc).toContain('canonical procedure JSON')
+    expect(doc).toContain('do not reparse `automation_plan.md`')
+    expect(doc).toContain('{{COVERAGE_RECEIPT_PATH}}')
+    expect(doc).toContain('author_coverage_receipt.json')
+    expect(doc).not.toContain('Each listing includes id, purpose, objects, and spec_path')
     expect(doc).not.toContain('{{SPEC_ELIGIBLE}}')
     expect(doc).not.toContain('_01')
     expect(doc).not.toContain('_05')
@@ -86,5 +93,28 @@ describe('fillImplementerTask', () => {
     const before = JSON.stringify(input)
     fillImplementerTask(input)
     expect(JSON.stringify(input)).toBe(before)
+  })
+
+  it('embeds canonical v2 procedures instead of a markdown reparse', () => {
+    const filled = fillImplementerTask({
+      ...FILL_INPUT,
+      feature: 'BCIN-9016',
+      contract: V2_CONTRACT,
+      coverageReceiptPath: '/tmp/author_coverage_receipt.json',
+    })
+    const first = V2_CONTRACT.selected_cases[0]
+    expect(filled).toContain('"action":')
+    expect(filled).toContain('"expected":')
+    expect(filled).toContain(first.procedure.steps[0].action)
+    expect(filled).toContain(first.procedure.steps[0].expected)
+    expect(filled).toContain(V2_CONTRACT.selected_cases[5].procedure.steps[1].action)
+    expect(filled).toContain(V2_CONTRACT.coverage_map[6].disposition)
+    expect(filled).toContain('react-unit#zero-payload')
+    expect(filled).toContain('/tmp/author_coverage_receipt.json')
+    expect(filled).toContain('canonical procedure JSON')
+    expect(filled).not.toContain(
+      `${first.id} | ${first.purpose} | ${first.objects.join(', ')} | ${first.spec_path}`,
+    )
+    expect(filled).not.toMatch(/\{\{[A-Z_]+\}\}/)
   })
 })

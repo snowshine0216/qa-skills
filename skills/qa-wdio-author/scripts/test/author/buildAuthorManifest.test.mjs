@@ -10,6 +10,7 @@ import { buildAuthorManifest } from '../../lib/author/buildAuthorManifest.mjs'
 
 const LIVE_WEB_DOSSIER = '/Users/xuyin/Documents/Repository/web-dossier'
 const CONTRACT = loadContractFixture('synthetic-release')
+const V2_CONTRACT = loadContractFixture('v2-six-case')
 
 describe('buildAuthorManifest', () => {
   let sandbox
@@ -66,5 +67,30 @@ describe('buildAuthorManifest', () => {
     expect(task).not.toMatch(/\{\{[A-Z_]+\}\}/)
     expect(task).not.toContain('objectDescription.js')
     expect(task).not.toContain('InfoWindow')
+    expect(task).toContain(
+      `${CONTRACT.selected_cases[0].id} | ${CONTRACT.selected_cases[0].purpose} | none | ${CONTRACT.selected_cases[0].spec_path}`,
+    )
+  })
+
+  it('embeds v2 action/expected pairs from the canonical six-case fixture', () => {
+    sandbox = mkdtempSync(join(tmpdir(), 'qa-wdio-manifest-v2-'))
+    const worktreePath = join(sandbox, 'wt')
+    const runDir = join(sandbox, 'run')
+    const manifest = buildAuthorManifest({
+      worktreePath,
+      runDir,
+      feature: 'BCIN-9016',
+      contract: V2_CONTRACT,
+      qaPlanPath: '/tmp/qa_plan_final.md',
+    })
+    const task = dispatchOf(manifest.requests[0]).args.task
+    const first = V2_CONTRACT.selected_cases[0]
+    const authoring = V2_CONTRACT.selected_cases[5]
+    expect(task).toContain(first.procedure.steps[0].action)
+    expect(task).toContain(first.procedure.steps[0].expected)
+    expect(task).toContain(authoring.procedure.steps[1].expected)
+    expect(task).toContain(join(runDir, 'work', 'author_coverage_receipt.json'))
+    expect(task).toContain('do not reparse `automation_plan.md`')
+    expect(task).not.toMatch(/\{\{[A-Z_]+\}\}/)
   })
 })

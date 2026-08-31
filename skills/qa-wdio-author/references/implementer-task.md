@@ -18,7 +18,7 @@ Work only on this exact permitted path set. Forbid edits outside it.
 
 ## Selected cases
 
-Each listing includes id, purpose, objects, and spec_path.
+Use the canonical procedure JSON below; do not reparse `automation_plan.md`.
 
 {{SELECTED_CASES}}
 
@@ -42,3 +42,5 @@ Mechanical helper writes the declared binding `.js` from `{{BIND_MAP_PATH}}`. Im
 ## Receipt
 
 Write a receipt at `{{RECEIPT_PATH}}` listing the WDIO paths actually written.
+
+Write `work/author_coverage_receipt.json` at `{{COVERAGE_RECEIPT_PATH}}` mapping each case-step index to separate action and expected-result anchors and each cleanup index to a cleanup anchor.

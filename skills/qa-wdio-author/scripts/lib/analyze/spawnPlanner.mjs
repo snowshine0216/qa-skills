@@ -1,7 +1,15 @@
 import { readFile } from 'node:fs/promises'
 import { writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { pauseStage } from '../pipeline/stageLifecycle.mjs'
-import { contractDraftPath, e2eSuggestionsExtractPath, sourceInventoryPath } from '../contract/paths.mjs'
+import {
+  automationRequirementsPath,
+  contractDraftPath,
+  e2eSuggestionsExtractPath,
+  historyContractPath,
+  historyPlanPath,
+  planFeedbackMarkdownPath,
+  sourceInventoryPath,
+} from '../contract/paths.mjs'
 import { classifyRequest } from './classifyRequest.mjs'
 import { fillPlannerTask } from './fillPlannerTask.mjs'
 import {
@@ -44,6 +52,18 @@ async function writePlannerPrompt(outputFile, taskText) {
   }
 }
 
+function revisionPaths(runDir, task) {
+  const round = Number(task?.plan_feedback_round) || 0
+  if (round < 1) {
+    return { priorContractPath: '', priorPlanPath: '', planFeedbackPath: '' }
+  }
+  return {
+    priorContractPath: historyContractPath(runDir, round),
+    priorPlanPath: historyPlanPath(runDir, round),
+    planFeedbackPath: planFeedbackMarkdownPath(runDir, round),
+  }
+}
+
 function plannerTaskText({ runDir, parsed, task, checkoutRoot, outputFile }) {
   const requestText = requestTextOf(parsed, task)
   const classified = classifyRequest(requestText)
@@ -57,6 +77,8 @@ function plannerTaskText({ runDir, parsed, task, checkoutRoot, outputFile }) {
     checkoutRoot: checkoutRootOf(checkoutRoot),
     inventoryPath: sourceInventoryPath(runDir),
     draftPath: outputFile,
+    requirementsPath: automationRequirementsPath(runDir),
+    ...revisionPaths(runDir, task),
   })
 }
 

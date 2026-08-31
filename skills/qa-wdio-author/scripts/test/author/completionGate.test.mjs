@@ -16,6 +16,14 @@ import { cloneJson, loadContractFixture } from '../contract/loadFixture.mjs'
 import { evaluateAuthorCompletion } from '../../lib/author/evaluateAuthorCompletion.mjs'
 import { approvedPathAllowlist } from '../../lib/author/approvedPaths.mjs'
 import {
+  completeSixCaseReceipt,
+  CONFIG as SIX_CONFIG,
+  GRID as SIX_GRID,
+  SIX_CASE_CONTRACT,
+  sixCaseFileTexts,
+  SPEC as SIX_SPEC,
+} from './fixtures/sixCaseCoverage.mjs'
+import {
   authorDiffPath,
   authorManifestPath,
   authorReceiptPath,
@@ -149,6 +157,84 @@ describe('evaluateAuthorCompletion', () => {
     }))
     expect(result).toEqual({ ok: true, errors: [] })
     expect(approvedPathAllowlist(CONTRACT)).toEqual([CONFIG, SPEC])
+  })
+
+  it('still passes v1 with only the spawn receipt', () => {
+    const result = evaluateAuthorCompletion(validInput({
+      coverageReceipt: null,
+    }))
+    expect(result).toEqual({ ok: true, errors: [] })
+  })
+})
+
+function validV2Input(overrides = {}) {
+  const contract = cloneJson(SIX_CASE_CONTRACT)
+  const coverageReceipt = overrides.coverageReceipt ?? completeSixCaseReceipt(contract)
+  const fileTexts = overrides.fileTexts ?? sixCaseFileTexts(contract, coverageReceipt)
+  return {
+    receipt: { ok: true },
+    existingPaths: [
+      contract.config_path,
+      ...contract.spec_paths,
+      ...(Array.isArray(contract.declared_changes) ? contract.declared_changes : [])
+        .map((item) => item.path),
+    ],
+    fileTexts,
+    changedPaths: [],
+    branch: contract.head,
+    contract,
+    checksOk: true,
+    coverageReceipt,
+    ...overrides,
+  }
+}
+
+describe('evaluateAuthorCompletion v2 coverage receipt', () => {
+  it('accepts a complete coverage receipt in addition to case-id checks', () => {
+    const result = evaluateAuthorCompletion(validV2Input())
+    expect(result).toEqual({ ok: true, errors: [] })
+  })
+
+  it('fails when the v2 coverage receipt is missing', () => {
+    const result = evaluateAuthorCompletion(validV2Input({ coverageReceipt: null }))
+    expect(result.ok).toBe(false)
+    expect(result.errors.some((error) => /coverage receipt/i.test(error))).toBe(true)
+  })
+
+  it('fails duplicate coverage rows', () => {
+    const coverageReceipt = completeSixCaseReceipt()
+    coverageReceipt.cases[0].steps.push(cloneJson(coverageReceipt.cases[0].steps[0]))
+    const result = evaluateAuthorCompletion(validV2Input({ coverageReceipt }))
+    expect(result.ok).toBe(false)
+    expect(result.errors.some((error) => /duplicate/i.test(error))).toBe(true)
+  })
+
+  it('fails an out-of-allowlist coverage path', () => {
+    const coverageReceipt = completeSixCaseReceipt()
+    coverageReceipt.cases[1].steps[0].expected = {
+      path: 'tests/wdio/unrelated.spec.js',
+      anchor: coverageReceipt.cases[1].steps[0].expected.anchor,
+    }
+    const result = evaluateAuthorCompletion(validV2Input({ coverageReceipt }))
+    expect(result.ok).toBe(false)
+    expect(result.errors.some((error) => /allowlist/i.test(error))).toBe(true)
+  })
+
+  it('fails when a coverage anchor is not in the post-author file text', () => {
+    const coverageReceipt = completeSixCaseReceipt()
+    const fileTexts = sixCaseFileTexts()
+    fileTexts[SIX_GRID] = 'getFooterText without the expected anchors'
+    const result = evaluateAuthorCompletion(validV2Input({ coverageReceipt, fileTexts }))
+    expect(result.ok).toBe(false)
+    expect(result.errors.some((error) => /anchor/i.test(error))).toBe(true)
+  })
+
+  it('keeps selected case-id and config checks additive', () => {
+    const fileTexts = sixCaseFileTexts()
+    fileTexts[SIX_CONFIG] = basename(SIX_SPEC)
+    const result = evaluateAuthorCompletion(validV2Input({ fileTexts }))
+    expect(result.ok).toBe(false)
+    expect(result.errors.some((error) => /config/i.test(error))).toBe(true)
   })
 })
 

@@ -6,6 +6,7 @@ import { bindMapDest } from '../bind/confirmBind.mjs'
 import {
   AUTHOR_SPAWN_MANIFEST,
   AUTHOR_SPAWN_RECEIPT,
+  authorCoverageReceiptPath,
   authorReceiptPath,
 } from './artifactPaths.mjs'
 import { fillImplementerTask } from './fillImplementerTask.mjs'
@@ -24,6 +25,7 @@ export function buildAuthorManifest({
     inventoryPath: sourceInventoryPath(runDir),
     contractPath: contractPath(runDir),
     receiptPath: outputFile,
+    coverageReceiptPath: authorCoverageReceiptPath(runDir),
     bindMapPath: bindMapDest(runDir),
   })
   return {

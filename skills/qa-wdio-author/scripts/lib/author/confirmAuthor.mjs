@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileExists, readJson, readJsonOrFailure } from '../../../../../lib/json-io.mjs'
 import { contractPath } from '../contract/paths.mjs'
 import { requiredExistingPaths, approvedPathAllowlist } from './approvedPaths.mjs'
-import { authorReceiptPath } from './artifactPaths.mjs'
+import { authorCoverageReceiptPath, authorReceiptPath } from './artifactPaths.mjs'
 import { applyAuthorHelpers } from './applyAuthorHelpers.mjs'
 import { ensureWorktree } from './ensureWorktree.mjs'
 import { evaluateAuthorCompletion } from './evaluateAuthorCompletion.mjs'
@@ -32,12 +32,17 @@ function changedNames(diffText) {
   return String(diffText ?? '').split('\n').map((line) => line.trim()).filter(Boolean)
 }
 
+function unique(values) {
+  return [...new Set(values.filter((value) => String(value ?? '').trim() !== ''))]
+}
+
 function textPaths(contract) {
-  return [
+  return unique([
     contract.config_path,
     ...listed(contract.spec_paths),
     ...listed(contract.selected_cases).map((item) => item?.spec_path),
-  ]
+    ...approvedPathAllowlist(contract),
+  ])
 }
 
 async function loadContract(runDir) {
@@ -72,12 +77,21 @@ async function textsOf(worktreePath, paths) {
   return Object.fromEntries(entries.filter(Boolean))
 }
 
+async function readCoverageReceipt(runDir) {
+  const path = authorCoverageReceiptPath(runDir)
+  if (!await fileExists(path)) return null
+  const { value, failure } = await readJsonOrFailure(path)
+  if (failure) return null
+  return value
+}
+
 async function gatherInput({ runDir, worktreePath, contract, changedPaths, checksOk }) {
   const receipt = await readReceipt(runDir)
   return {
     receipt,
     evaluationInput: {
       receipt: receipt.value,
+      coverageReceipt: await readCoverageReceipt(runDir),
       existingPaths: await existingOf(worktreePath, requiredExistingPaths(contract)),
       fileTexts: await textsOf(worktreePath, textPaths(contract)),
       changedPaths,

@@ -19,10 +19,10 @@ function objectNameErrors(objects, prefix) {
   })
 }
 
-function caseItemErrors(item, index, specSet) {
+function caseItemErrors(item, index, specSet, caseKeys) {
   const prefix = `selected_cases[${index}]`
   if (!isPlainObject(item)) return [`${prefix} must be an object`]
-  const errors = exactKeyErrors(item, CASE_KEYS, prefix)
+  const errors = exactKeyErrors(item, caseKeys, prefix)
   if (typeof item.id !== 'string' || item.id.trim() === '') {
     errors.push(`${prefix}.id must be a non-empty string`)
   }
@@ -38,12 +38,12 @@ function caseItemErrors(item, index, specSet) {
   return errors
 }
 
-export function selectedCaseErrors(cases, specPaths) {
+export function selectedCaseErrors(cases, specPaths, caseKeys = CASE_KEYS) {
   if (!Array.isArray(cases) || cases.length === 0) {
     return ['selected_cases must be a non-empty array']
   }
   const specSet = new Set(Array.isArray(specPaths) ? specPaths : [])
-  return cases.flatMap((item, index) => caseItemErrors(item, index, specSet))
+  return cases.flatMap((item, index) => caseItemErrors(item, index, specSet, caseKeys))
 }
 
 export function specPathErrors(specPaths) {

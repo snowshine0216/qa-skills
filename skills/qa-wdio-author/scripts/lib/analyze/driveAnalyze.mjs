@@ -7,6 +7,7 @@ import { persistValidationFeedback } from './persistValidation.mjs'
 import { promoteDraft } from './promoteDraft.mjs'
 import { analyzeAttempt, featureOf } from './requestContext.mjs'
 import { completePlannerCall, spawnPlanner } from './spawnPlanner.mjs'
+import { capturePlanFeedback } from '../plan/capturePlanFeedback.mjs'
 import { recordGate } from '../trace/stageEvidence.mjs'
 
 const STAGE = 'analyze'
@@ -15,8 +16,10 @@ const ATTEMPT_CEILING = 2
 export async function driveAnalyze({
   runDir, runId, parsed, task, save, checkoutRoot,
 }) {
-  if (task.stages?.analyze?.status === 'completed') return { task }
-  const opened = await ensureStageOpen({ runDir, runId, stage: STAGE, task })
+  const captured = await capturePlanFeedback({ runDir, parsed, task, save })
+  const current = captured.task
+  if (current.stages?.analyze?.status === 'completed') return { task: current }
+  const opened = await ensureStageOpen({ runDir, runId, stage: STAGE, task: current })
   const present = await fileExists(contractDraftPath(runDir))
   if (!present) {
     return spawnPlanner({

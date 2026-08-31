@@ -7,9 +7,13 @@ import { readJson } from '../../../../../lib/json-io.mjs'
 import { isOperatorAskHalt } from '../../../../../lib/run-trace/operatorHalt.mjs'
 import { defaultTask } from '../../lib/pipeline/runState.mjs'
 import {
+  automationRequirementsPath,
   contractDraftPath,
   contractPath,
   e2eSuggestionsExtractPath,
+  historyContractPath,
+  historyPlanPath,
+  planFeedbackMarkdownPath,
   sourceInventoryPath,
 } from '../../lib/contract/paths.mjs'
 import { contractValidationPath } from '../../lib/analyze/persistValidation.mjs'
@@ -97,10 +101,34 @@ describe('driveAnalyze', () => {
     expect(prompt).toContain(CHECKOUT)
     expect(prompt).toContain(sourceInventoryPath(run.runDir))
     expect(prompt).toContain(e2eSuggestionsExtractPath(run.runDir))
+    expect(prompt).toContain(automationRequirementsPath(run.runDir))
     expect(prompt).toMatch(/case source/i)
     expect(prompt).toContain('TC81200_1')
     expect(prompt).not.toContain(LIVE_WEB_DOSSIER)
+    expect(prompt).not.toMatch(/password\s*[:=]\s*\S+/i)
     expect(existsSync(contractPath(run.runDir))).toBe(false)
+  })
+
+  it('includes history and feedback paths on a revision spawn and omits a password value', async () => {
+    const run = makeRun('qa-wdio-analyze-revision-')
+    runDir = run.runDir
+    const revising = {
+      ...run.task,
+      plan_feedback_round: 1,
+      password: 's3-author-secret-xyz',
+    }
+    const result = await run.drive(revising)
+    expect(result.spawn.manifestPath).toBe(plannerManifestPath(run.runDir))
+    const prompt = readFileSync(
+      plannerPromptSidecarPath(contractDraftPath(run.runDir)),
+      'utf8',
+    )
+    expect(prompt).toContain(automationRequirementsPath(run.runDir))
+    expect(prompt).toContain(historyContractPath(run.runDir, 1))
+    expect(prompt).toContain(historyPlanPath(run.runDir, 1))
+    expect(prompt).toContain(planFeedbackMarkdownPath(run.runDir, 1))
+    expect(prompt).not.toContain('s3-author-secret-xyz')
+    expect(prompt).not.toMatch(/password\s*[:=]\s*\S+/i)
   })
 
   it('promotes a valid draft and completes analyze', async () => {

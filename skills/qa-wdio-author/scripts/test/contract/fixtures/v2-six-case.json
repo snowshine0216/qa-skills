@@ -1,0 +1,368 @@
+{
+  "version": "wdio-author-contract/v2",
+  "repository": "mstr-kiai/web-dossier",
+  "base": "m2021",
+  "head": "codex/bcin-9016-report-execution",
+  "mode": "refactor",
+  "suite_slug": "report-execution",
+  "config_path": "tests/wdio/specs/regression/config/reportEditor/ReportExecution.config.xml",
+  "selected_cases": [
+    {
+      "id": "BCIN-9016_01",
+      "spec_path": "tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js",
+      "purpose": "Normal report first open uses a real execution timestamp",
+      "objects": ["NormalReport1"],
+      "modes": ["consumption"],
+      "source_requirement_ids": ["qpo-sidecar-01"],
+      "procedure": {
+        "preconditions": [
+          "Reset NormalReport1 to its known state",
+          "Start a fresh Library session with no already-open report instance"
+        ],
+        "steps": [
+          {
+            "action": "Sign in as the primary user and open NormalReport1 in consumption mode",
+            "expected": "The grid header, first data row, and footer settle"
+          },
+          {
+            "action": "Read the footer through the stable page-object getter and validate the shared footer oracle",
+            "expected": "Footer shows rows, columns, and a valid localized Last Updated timestamp with no separate timestamp widget, Invalid Date, or Excel-epoch value"
+          }
+        ],
+        "cleanup": ["Leave NormalReport1 in its known reset state"],
+        "oracle_refs": ["qa_plan_final.md#scenario-01"]
+      }
+    },
+    {
+      "id": "BCIN-9016_02",
+      "spec_path": "tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js",
+      "purpose": "Cache revisit retains Last Updated from the warmed JSON-cache path",
+      "objects": ["NormalReport1"],
+      "modes": ["consumption"],
+      "source_requirement_ids": ["qpo-sidecar-02"],
+      "procedure": {
+        "preconditions": [
+          "Complete BCIN-9016_01 so NormalReport1 has a warm Library JSON-cache path",
+          "Capture the first-open footer timestamp"
+        ],
+        "steps": [
+          {
+            "action": "Return to Library without changing the report definition and reopen NormalReport1 on the warmed cache",
+            "expected": "The grid and footer settle from the cached path"
+          },
+          {
+            "action": "Read the footer and compare Last Updated with the captured first-open stamp",
+            "expected": "Last Updated remains present and valid; the footer never falls back to rows and columns only because the cached path was used"
+          }
+        ],
+        "cleanup": ["Do not alter the NormalReport1 definition during the cache revisit"],
+        "oracle_refs": ["qa_plan_final.md#scenario-02"]
+      }
+    },
+    {
+      "id": "BCIN-9016_03",
+      "spec_path": "tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js",
+      "purpose": "Consumption filter change preserves a real timestamp",
+      "objects": ["NormalReport1"],
+      "modes": ["consumption"],
+      "source_requirement_ids": ["qpo-sidecar-03"],
+      "procedure": {
+        "preconditions": [
+          "Reset NormalReport1",
+          "Record its initial footer text in consumption mode"
+        ],
+        "steps": [
+          {
+            "action": "Open NormalReport1 in consumption mode and apply an available report filter that changes the rendered result set",
+            "expected": "The grid reflects the chosen filter after the result settles"
+          },
+          {
+            "action": "Read the footer again and validate the shared footer oracle against the recorded initial text",
+            "expected": "Last Updated remains present, parseable, and outside the Excel epoch; the clock need not advance"
+          }
+        ],
+        "cleanup": ["Clear the consumption filter so NormalReport1 returns to its reset result set"],
+        "oracle_refs": ["qa_plan_final.md#scenario-03"]
+      }
+    },
+    {
+      "id": "BCIN-9016_04",
+      "spec_path": "tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js",
+      "purpose": "Page-by manipulation preserves Last Updated",
+      "objects": ["AttributePageBy7"],
+      "modes": ["consumption"],
+      "source_requirement_ids": ["qpo-sidecar-04"],
+      "procedure": {
+        "preconditions": [
+          "Reset AttributePageBy7",
+          "Open it in consumption mode and capture the initial footer"
+        ],
+        "steps": [
+          {
+            "action": "Confirm the initial page-by selections, then change one page-by selection to a different known value",
+            "expected": "Page-by selection and grid data both change and stabilize"
+          },
+          {
+            "action": "Read and validate the footer after the partial-document update",
+            "expected": "Last Updated remains a valid localized timestamp after the incremental page-by action"
+          }
+        ],
+        "cleanup": ["Restore AttributePageBy7 page-by selections to the reset values"],
+        "oracle_refs": ["qa_plan_final.md#scenario-04"]
+      }
+    },
+    {
+      "id": "BCIN-9016_05",
+      "spec_path": "tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js",
+      "purpose": "Subset report shows the cube-update timestamp",
+      "objects": ["SubsetReportFromTimeProductRegionCube"],
+      "modes": ["consumption"],
+      "source_requirement_ids": ["qpo-sidecar-05"],
+      "procedure": {
+        "preconditions": [
+          "Reset SubsetReportFromTimeProductRegionCube",
+          "Obtain the expected cube-update clock from a deterministic API or fixture metadata source before opening the report"
+        ],
+        "steps": [
+          {
+            "action": "Open SubsetReportFromTimeProductRegionCube in consumption mode and answer any prompt with its documented default",
+            "expected": "The subset grid and footer settle"
+          },
+          {
+            "action": "Read Last Updated and compare it with the independently obtained cube-update clock",
+            "expected": "Last Updated matches the cube-update clock within display precision and does not claim normal-report execution or JSON-cache generation time"
+          }
+        ],
+        "cleanup": ["Leave SubsetReportFromTimeProductRegionCube in its reset prompt and grid state"],
+        "oracle_refs": ["qa_plan_final.md#scenario-05"]
+      }
+    },
+    {
+      "id": "BCIN-9016_06",
+      "spec_path": "tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js",
+      "purpose": "Authoring filter alteration and consumption round trip",
+      "objects": ["NormalReport1"],
+      "modes": ["authoring", "consumption"],
+      "source_requirement_ids": ["qpo-sidecar-06"],
+      "procedure": {
+        "preconditions": [
+          "Confirm the primary user can edit NormalReport1",
+          "Reset the report before the case and guarantee cleanup in finally/after-case handling"
+        ],
+        "steps": [
+          {
+            "action": "Open NormalReport1 in Library authoring mode, execute it, and validate Last Updated in the authoring footer",
+            "expected": "Authoring footer shows a valid Last Updated timestamp before the filter change"
+          },
+          {
+            "action": "Alter a report filter using an existing report object, apply it, execute, and wait for the changed grid",
+            "expected": "The grid changes and Last Updated remains a valid timestamp in authoring, not Invalid Date or the Excel epoch"
+          },
+          {
+            "action": "Leave authoring without persisting unintended shared-state changes, then open the same report in consumption mode and validate the footer",
+            "expected": "Consumption of the restored report still shows Last Updated; the case covers Library authoring, not Workstation or BI Web"
+          }
+        ],
+        "cleanup": ["Restore the original report definition even when an assertion fails"],
+        "oracle_refs": ["qa_plan_final.md#scenario-06", "qa_plan_final.md#AC18"]
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "id": "qpo-sidecar-01",
+      "source_kind": "qpo_sidecar",
+      "title": "First-open consumption shows a stamp",
+      "priority": "P1",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "steps": [
+        {
+          "action": "Open the catalog item the first time",
+          "expected": "The stamp is a valid timestamp"
+        }
+      ]
+    },
+    {
+      "id": "qpo-sidecar-02",
+      "source_kind": "qpo_sidecar",
+      "title": "Cache revisit keeps the same stamp",
+      "priority": "P1",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "steps": [
+        {
+          "action": "Reopen the catalog item from cache",
+          "expected": "The stamp matches the first-open value"
+        }
+      ]
+    },
+    {
+      "id": "qpo-sidecar-03",
+      "source_kind": "qpo_sidecar",
+      "title": "Filter manipulation updates the consumption grid",
+      "priority": "P1",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "steps": [
+        {
+          "action": "Change a filter on the catalog item",
+          "expected": "The grid changes and the stamp stays a valid timestamp"
+        }
+      ]
+    },
+    {
+      "id": "qpo-sidecar-04",
+      "source_kind": "qpo_sidecar",
+      "title": "Page-by manipulation updates the consumption grid",
+      "priority": "P1",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "steps": [
+        {
+          "action": "Change a page-by on the catalog item",
+          "expected": "The grid pages and the stamp stays a valid timestamp"
+        }
+      ]
+    },
+    {
+      "id": "qpo-sidecar-05",
+      "source_kind": "qpo_sidecar",
+      "title": "Subset cube timestamp remains valid",
+      "priority": "P1",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "steps": [
+        {
+          "action": "Open a subset cube catalog item",
+          "expected": "The cube timestamp is a valid timestamp"
+        }
+      ]
+    },
+    {
+      "id": "qpo-sidecar-06",
+      "source_kind": "qpo_sidecar",
+      "title": "Authoring filter alteration and consumption round trip",
+      "priority": "P1",
+      "targets": [
+        { "surface": "Library-Report", "mode": "authoring" },
+        { "surface": "Library-Report", "mode": "consumption" }
+      ],
+      "steps": [
+        {
+          "action": "Alter a filter in authoring and execute",
+          "expected": "The grid changes and Last Updated remains a valid timestamp"
+        }
+      ]
+    },
+    {
+      "id": "qpo-sidecar-07",
+      "source_kind": "qpo_sidecar",
+      "title": "Numeric-zero and invalid timestamp payload boundary",
+      "priority": "P2",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "steps": [
+        {
+          "action": "Supply a numeric-zero or invalid cache-time payload",
+          "expected": "Zero formats as a timestamp rather than absent; invalid values do not render Invalid Date"
+        }
+      ]
+    }
+  ],
+  "coverage_map": [
+    {
+      "requirement_id": "qpo-sidecar-01",
+      "disposition": "selected_case",
+      "case_ids": ["BCIN-9016_01"],
+      "evidence_refs": [],
+      "rationale": ""
+    },
+    {
+      "requirement_id": "qpo-sidecar-02",
+      "disposition": "selected_case",
+      "case_ids": ["BCIN-9016_02"],
+      "evidence_refs": [],
+      "rationale": ""
+    },
+    {
+      "requirement_id": "qpo-sidecar-03",
+      "disposition": "selected_case",
+      "case_ids": ["BCIN-9016_03"],
+      "evidence_refs": [],
+      "rationale": ""
+    },
+    {
+      "requirement_id": "qpo-sidecar-04",
+      "disposition": "selected_case",
+      "case_ids": ["BCIN-9016_04"],
+      "evidence_refs": [],
+      "rationale": ""
+    },
+    {
+      "requirement_id": "qpo-sidecar-05",
+      "disposition": "selected_case",
+      "case_ids": ["BCIN-9016_05"],
+      "evidence_refs": [],
+      "rationale": ""
+    },
+    {
+      "requirement_id": "qpo-sidecar-06",
+      "disposition": "selected_case",
+      "case_ids": ["BCIN-9016_06"],
+      "evidence_refs": [],
+      "rationale": ""
+    },
+    {
+      "requirement_id": "qpo-sidecar-07",
+      "disposition": "lower_level",
+      "case_ids": [],
+      "evidence_refs": ["react-unit#zero-payload", "react-unit#invalid-cache-time"],
+      "rationale": "Reusable Report Editor objects do not deterministically supply numeric-zero or invalid timestamp payloads to Library WDIO."
+    }
+  ],
+  "spec_paths": [
+    "tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js"
+  ],
+  "declared_changes": [
+    {
+      "path": "tests/wdio/specs/regression/reportEditor/ReportExecution.spec.js",
+      "action": "modify"
+    },
+    {
+      "path": "tests/wdio/pageObjects/report/ReportGrid.js",
+      "action": "modify"
+    },
+    {
+      "path": "tests/wdio/specs/regression/config/reportEditor/ReportExecution.config.xml",
+      "action": "modify"
+    },
+    {
+      "path": "tests/wdio/specs/regression/config/reportEditor/root.config.xml",
+      "action": "modify"
+    }
+  ],
+  "user_roles": [
+    {
+      "role": "primary",
+      "username": "tqmsuser"
+    }
+  ],
+  "binding_requirements": [],
+  "local_command": {
+    "config_path": "tests/wdio/specs/regression/config/reportEditor/ReportExecution.config.xml",
+    "case_ids": [
+      "BCIN-9016_01",
+      "BCIN-9016_02",
+      "BCIN-9016_03",
+      "BCIN-9016_04",
+      "BCIN-9016_05",
+      "BCIN-9016_06"
+    ]
+  },
+  "pr": {
+    "repository": "mstr-kiai/web-dossier",
+    "base": "m2021",
+    "title": "BCIN-9016; report execution Last Updated coverage"
+  },
+  "ci": {
+    "config_file": "ReportExecution.config.xml",
+    "script_path": "libraryTest/Jenkinsfile_web.groovy",
+    "base": "m2021",
+    "head": "codex/bcin-9016-report-execution"
+  }
+}

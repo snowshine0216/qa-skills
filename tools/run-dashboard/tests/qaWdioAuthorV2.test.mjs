@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   authorPausedFixture, failedFixture, finalizedFixture, haltedFixture, plannerPausedFixture,
 } from './qaWdioAuthorV2/lifecycle.mjs'
+import {
+  FEEDBACK_SHA256, PRIOR_PURPOSE, PROCEDURE_ACTION, v1ResumeFixture, v2RevisionFixture,
+} from './qaWdioAuthorV2/revision.mjs'
 import { FEATURE, recompute, seedRun, T, V2_STAGES } from './qaWdioAuthorV2/seed.mjs'
 
 const tempDirs = []
@@ -82,5 +85,42 @@ describe('qa-wdio-author generic-v2 lifecycle fixtures', () => {
     expect(detail.phases.some((row) => row.invocation.measurable)).toBe(true)
     expect(detail.artifacts.length).toBeGreaterThan(0)
     expect(detail.phases.some((row) => row.totals.gates_pass > 0)).toBe(true)
+  })
+})
+
+function artifactPaths(detail) {
+  return detail.artifacts.map((row) => row.rel_path || row.path)
+}
+
+describe('qa-wdio-author v1/v2 persisted artifacts', () => {
+  it('renders a v2 plan-unconfirmed revision from disk artifacts only', () => {
+    const { detail } = materialize('20260831T120000Z-v2-rev', v2RevisionFixture)
+    const paths = artifactPaths(detail).join('\n')
+    const plan = phaseOf(detail, 'plan')
+    expect(plan.disposition).toBe('halted')
+    expect(paths).toMatch(/ledger\/automation_contract\.json/)
+    expect(paths).toMatch(/work\/automation_plan\.md/)
+    expect(paths).toMatch(/context\/plan_feedback\/r1\.md/)
+    expect(paths).toMatch(/context\/plan_feedback\/r1\.json/)
+    expect(paths).toMatch(/ledger\/history\/r1\/automation_contract\.json/)
+    expect(paths).toMatch(/ledger\/history\/r1\/automation_plan\.md/)
+    expect(paths).toMatch(/context\/automation_requirements\.json/)
+    expect(detail.artifacts.find((row) => /automation_plan\.md$/.test(row.rel_path || row.path))).toMatchObject({
+      on_disk: true,
+    })
+    expect(detail.artifacts.some((row) => /plan_feedback\/r1\.json$/.test(row.rel_path || row.path))).toBe(true)
+    expect(FEEDBACK_SHA256).toMatch(/^[a-f0-9]{64}$/)
+    expect(PROCEDURE_ACTION.length).toBeGreaterThan(0)
+  })
+
+  it('still renders an unfinished v1 resume without inventing history', () => {
+    const { detail } = materialize('20260831T120000Z-v1-resume', v1ResumeFixture)
+    const paths = artifactPaths(detail).join('\n')
+    expect(phaseOf(detail, 'plan').disposition).toBe('halted')
+    expect(paths).toMatch(/ledger\/automation_contract\.json/)
+    expect(paths).toMatch(/work\/automation_plan\.md/)
+    expect(paths).not.toMatch(/ledger\/history\//)
+    expect(paths).not.toMatch(/plan_feedback\//)
+    expect(paths).not.toContain(PRIOR_PURPOSE)
   })
 })
