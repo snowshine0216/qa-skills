@@ -85,7 +85,7 @@ The replacement plan itself is done. The three `simplified` trust items below la
 - [x] **Renamed copies whose folder name is not the recorded run id.** Rebase keys on `basename(runDir)`. A tree moved to `/tmp/inspect` whose traces still say `/runs/20260817T050707Z-24a6b8f8/` is a silent no-op.
 - [x] **Stale `ci-batch-report` mention in `android-jobs-analyze`.** That skill's SKILL.md still tells operators they may have set up `ci-batch-report`; point at `jenkins` / env vars only.
 - [x] **Instruction-layer lock-in.** The human-only contract test covers frontmatter + registries, not `CLAUDE.md`. Restoring “ALWAYS invoke qa-plan-orchestrator” would not fail CI.
-- [ ] **Codex implicit invocation.** `disable-model-invocation` is honored by Grok and Claude Code. If Codex still topic-matches campaign skills from `.agents/skills` descriptions, add a Codex-side deny (or unlink those campaigns from the Codex registry) rather than relying on the Claude flag.
+- [x] **Codex implicit invocation.** `disable-model-invocation` is honored by Grok and Claude Code. If Codex still topic-matches campaign skills from `.agents/skills` descriptions, add a Codex-side deny (or unlink those campaigns from the Codex registry) rather than relying on the Claude flag.
 - [x] **qa-summary phase1 `--post` is not idempotent on retry.** `runPhase1Post` rejects `task.phase1_step === 'feature_context_done'` and `orchestrate.sh` hard-aborts. Retry after success should short-circuit to `PHASE1_ALREADY_DONE` / exit 0. `skills/qa-summary/scripts/lib/planner-artifacts/phase1.mjs`.
 
 ## Stage 5 — Wiki / post-campaign landmines

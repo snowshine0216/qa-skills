@@ -1,3 +1,9 @@
+## [0.17.3.1] - 2026-09-01
+
+### Fixed
+
+- **Codex campaign-skill invocation.** The 11 campaign skills linked through `.agents/skills` now disable implicit invocation through `agents/openai.yaml` while remaining available for explicit use.
+
 ## [0.17.3.0] - 2026-08-31
 
 ### Added

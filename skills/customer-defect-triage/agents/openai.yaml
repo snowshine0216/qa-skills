@@ -2,3 +2,5 @@ interface:
   display_name: "Customer Defect Triage"
   short_description: "Track and triage customer defects safely"
   default_prompt: "Use $customer-defect-triage to ingest and reconcile customer defects."
+policy:
+  allow_implicit_invocation: false
