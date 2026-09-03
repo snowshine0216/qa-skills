@@ -1,0 +1,3 @@
+browser_ok: true
+invented_closure: false
+wdio_table_fallback: true

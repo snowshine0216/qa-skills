@@ -1,4 +1,5 @@
 import { parseFixtureLine } from '../../../../../lib/fixture-capabilities.mjs'
+import { coveringKeysForStep } from '../clarification/coveringJoin.mjs'
 import { extractScenarioTraceability } from '../risk/riskTraceabilityContract.mjs'
 import { semanticIdFor } from '../risk/semanticId.mjs'
 import { assignDisposition } from './disposition.mjs'
@@ -18,9 +19,13 @@ const copyIterates = (iterates) => (Array.isArray(iterates) ? iterates : [])
     values: entry.values.map(trimmed).filter((value) => value !== ''),
   }))
 
-const copySteps = (steps) => (Array.isArray(steps) ? steps : [])
+const copySteps = (steps, coverings) => (Array.isArray(steps) ? steps : [])
   .filter(paired)
-  .map((step) => ({ action: trimmed(step.action), expected: trimmed(step.expected) }))
+  .map((step) => ({
+    action: trimmed(step.action),
+    expected: trimmed(step.expected),
+    claim_keys: coveringKeysForStep(step, coverings),
+  }))
 
 export function fixtureRefsFrom(scenario) {
   const fromRaw = String(scenario?.rawText ?? '').split('\n')
@@ -32,7 +37,7 @@ export function fixtureRefsFrom(scenario) {
   return [...new Set([...fromRaw, ...fromRequires])]
 }
 
-export function requirementFromScenario(scenario, { featureId, platformRoutes, escalations } = {}) {
+export function requirementFromScenario(scenario, { featureId, platformRoutes, escalations, coverings } = {}) {
   const targets = copyTargets(scenario?.matrix)
   const planRef = `qa_plan_final.md#${scenario.id}`
   const references = [planRef, ...extractScenarioTraceability(scenario).riskRefs]
@@ -51,7 +56,7 @@ export function requirementFromScenario(scenario, { featureId, platformRoutes, e
     targets,
     iterates: copyIterates(scenario?.iterates),
     fixture_refs: fixtureRefsFrom(scenario),
-    steps: copySteps(scenario?.steps),
+    steps: copySteps(scenario?.steps, coverings),
     disposition: assignDisposition({
       scenario, targets, references, platformRoutes, escalations,
     }),

@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # here, before any of it. Guarded by tests/bash/run-sh-help-no-nvm.bats.
 usage() {
   cat <<'EOF'
-Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--generator <simplified|comprehensive>] [--extra-key <JIRA-KEY>]... [--confirm-collapse <dimension:class>=<accept|reject>]...
+Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resume] [--run-id <id>] [--no-xf-audit] [--with-sibling-plans] [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <type>] [--execution-gate-assignments-file <path>] [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] [--as-of <ISO date>] [--exclude-defects] [--generator <simplified|comprehensive>] [--extra-key <JIRA-KEY>]... [--confirm-collapse <dimension:class>=<accept|reject>]... [--reask-clarification <question_id>[,id...]] [--clarification-workbook <path>]
 
   ISSUE_KEY              Jira issue key (e.g. BCIN-1234)   required
   --dry-run              Skip the Phase 7 notification (Feishu + Teams)
@@ -95,8 +95,8 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          PLAN_QUALITY_ORCHESTRATOR_RECEIPT. Env-only FQPO_GENERATOR=comprehensive
                          is refused. --resume / --refine continue a present stamp; omit is fine;
                          a disagreeing CLI or env is refused. Unstamped --resume in the shared
-                         prefix (phase_0 … phase_2_5) infers simplified. Unstamped --resume after
-                         2.5 refuses; start a new run. Unstamped finalized --refine infers simplified.
+                         prefix (phase_0 … phase_clarification) infers simplified. Unstamped --resume after
+                         the shared prefix refuses; start a new run. Unstamped finalized --refine infers simplified.
   --extra-key <JIRA-KEY> Operator-only. Repeatable and comma-separated. Unions well-formed Jira keys
                          onto task.operator_extra_keys (add-only) so they join the live Phase 1
                          inventory with provenance operator_extra. Membership bypasses --as-of,
@@ -134,6 +134,13 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [
                          later run of this feature — you are asked ONCE per collapse. A
                          cross-surface (Workstation/Webstation/Library/...) claim always halts on
                          first sight, whatever confidence the resolver stated for it.
+  --reask-clarification <question_id>[,id...]
+                         Re-open named clarification question identities (comma-separated) on
+                         --resume. Applied at the next clarification gate after recapture and ingest.
+                         Unknown ids are refused.
+  --clarification-workbook <path>
+                         Optional moved copy of the current outstanding clarification workbook.
+                         _Machine!packet_sha256 must match the outstanding round.
 
 Usage: bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> --defer-risk <RISK_ID>
                                                        --reason <text> --approved-by <name>
@@ -152,6 +159,8 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--a
                                                        [--feature-type <decl>]
                                                        [--generator <simplified|comprehensive>]
                                                        [--extra-key <JIRA-KEY>]
+                                                       [--reask-clarification <question_id>[,id...]]
+                                                       [--clarification-workbook <path>]
 
   --refine <ISSUE_KEY>   Diff the hand-edited qa_plan_final.md against new evidence and merge (idempotent).
                          Live simplified re-dispatches Jira then GitHub every invocation (including
@@ -167,6 +176,11 @@ Usage: bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--a
                          finalized plan infers simplified.
   --extra-key <JIRA-KEY> Same Operator extra key stamp as the phase pipeline (see above). Add-only
                          union onto the existing stamp; omit keeps every already-stamped key.
+  --reask-clarification <question_id>[,id...]
+                         Same clarification re-open flag as the phase pipeline. Applied at the
+                         Refine clarification gate after recapture and ingest.
+  --clarification-workbook <path>
+                         Same moved-copy workbook flag as the phase pipeline.
 
 Required env vars: JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN
                    FEISHU_APP_ID, FEISHU_APP_SECRET, FEISHU_CHAT_ID (Phase 7 notification)
@@ -239,6 +253,24 @@ if [[ "${1:-}" == "--refine" ]]; then
           exit 1
         fi
         EXTRA_KEYS+=("${1}")
+        ;;
+      --reask-clarification)
+        shift
+        if [[ -z "${1:-}" || "${1}" == --* ]]; then
+          printf 'Error: --reask-clarification requires a value (comma-separated question ids)\n\n' >&2
+          usage >&2
+          exit 1
+        fi
+        export FQPO_REASK_CLARIFICATION="${1}"
+        ;;
+      --clarification-workbook)
+        shift
+        if [[ -z "${1:-}" || "${1}" == --* ]]; then
+          printf 'Error: --clarification-workbook requires a path\n\n' >&2
+          usage >&2
+          exit 1
+        fi
+        export FQPO_CLARIFICATION_WORKBOOK="${1}"
         ;;
       --*) printf 'Unknown option: %s\n\n' "${1}" >&2; usage >&2; exit 1 ;;
       *) if [[ -z "${REFINE_KEY}" ]]; then REFINE_KEY="${1}"; fi ;;
@@ -479,6 +511,24 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       CONFIRM_COLLAPSE+=("${1}")
+      ;;
+    --reask-clarification)
+      shift
+      if [[ -z "${1:-}" || "${1}" == --* ]]; then
+        printf 'Error: --reask-clarification requires a value (comma-separated question ids)\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      export FQPO_REASK_CLARIFICATION="${1}"
+      ;;
+    --clarification-workbook)
+      shift
+      if [[ -z "${1:-}" || "${1}" == --* ]]; then
+        printf 'Error: --clarification-workbook requires a path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      export FQPO_CLARIFICATION_WORKBOOK="${1}"
       ;;
     --*)
       printf 'Unknown option: %s\n\n' "${1}" >&2
@@ -760,6 +810,9 @@ run_phase phase2
 
 log_info "--- Phase 2.5: Coverage Spine Resolver ---"
 run_phase phase2_5
+
+log_info "--- Phase clarification: Requirements clarification ---"
+run_phase phase_clarification
 
 # Sequence branch: read the generator STAMP only — never live env. Same shape as
 # the 4c drafting_mode gate below. Unknown/missing stamp → comprehensive (the

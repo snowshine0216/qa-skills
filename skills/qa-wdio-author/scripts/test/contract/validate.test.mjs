@@ -11,11 +11,13 @@ describe('validateContractEnvelope', () => {
       .toEqual({ version: 'wdio-author-contract/v1' })
   })
 
-  it('accepts v1 and v2 envelopes', () => {
+  it('accepts v1, v2, and v3 envelopes', () => {
     expect(validateContractEnvelope({ version: 'wdio-author-contract/v1' }))
       .toEqual({ version: 'wdio-author-contract/v1' })
     expect(validateContractEnvelope({ version: 'wdio-author-contract/v2' }))
       .toEqual({ version: 'wdio-author-contract/v2' })
+    expect(validateContractEnvelope({ version: 'wdio-author-contract/v3' }))
+      .toEqual({ version: 'wdio-author-contract/v3' })
   })
 
   it('rejects a missing version', () => {
@@ -326,7 +328,7 @@ describe('validateContract v2', () => {
     const result = validateContract(input)
     expect(result.ok).toBe(false)
     expect(result.errors).toEqual([
-      'version must be wdio-author-contract/v1 or wdio-author-contract/v2',
+      'version must be wdio-author-contract/v1 or wdio-author-contract/v2 or wdio-author-contract/v3',
     ])
   })
 })

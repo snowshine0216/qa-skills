@@ -1,0 +1,86 @@
+{
+  "schema_version": "qa-clarification-closure/v1",
+  "feature_id": "WIDGET-1",
+  "plan_sha256": "e266d219324427e13a53c83ed8ee21fb9f3974a67572446aa1ff045125b1374f",
+  "status": "closed",
+  "closed_at": "2026-09-03T04:42:21.233Z",
+  "clarification_sha256": "85d33f83e739832eb5db9be725065e903e6ddb9582b2a2baf4068516b62f0ab2",
+  "claims": [
+    {
+      "claim_key": "trc_e6f575c3",
+      "covering_kind": "executable",
+      "covering_ids": [
+        "req_c1e5d360"
+      ],
+      "expected_sha256": "b6a7a761974156099b768d01ae1b1dac439865a0022a5f863246eb4c852dc8ed",
+      "properties": [
+        {
+          "implicated_property": "applicability",
+          "question_id": null,
+          "closure_kind": "source_evidence",
+          "closing_value": {
+            "decision": "in_scope"
+          },
+          "evidence_binding_sha256": "eb2a5f39f5a5f3a27ea579ae76917cba8ce57c9088dbe8e61e5428d37c77bd9d"
+        },
+        {
+          "implicated_property": "precondition",
+          "question_id": null,
+          "closure_kind": "source_evidence",
+          "closing_value": {
+            "statement": "Widget is open",
+            "referents": [
+              {
+                "kind": "field",
+                "locator": "clock.label",
+                "label": "Clock label"
+              }
+            ]
+          },
+          "evidence_binding_sha256": "eb2a5f39f5a5f3a27ea579ae76917cba8ce57c9088dbe8e61e5428d37c77bd9d"
+        },
+        {
+          "implicated_property": "trigger_action",
+          "question_id": null,
+          "closure_kind": "source_evidence",
+          "closing_value": {
+            "statement": "Open the widget"
+          },
+          "evidence_binding_sha256": "eb2a5f39f5a5f3a27ea579ae76917cba8ce57c9088dbe8e61e5428d37c77bd9d"
+        },
+        {
+          "implicated_property": "affected_property",
+          "question_id": null,
+          "closure_kind": "source_evidence",
+          "closing_value": {
+            "name": "clock_label",
+            "label": "Clock label"
+          },
+          "evidence_binding_sha256": "eb2a5f39f5a5f3a27ea579ae76917cba8ce57c9088dbe8e61e5428d37c77bd9d"
+        },
+        {
+          "implicated_property": "expected_transition",
+          "question_id": null,
+          "closure_kind": "source_evidence",
+          "closing_value": {
+            "relation": "appear"
+          },
+          "evidence_binding_sha256": "eb2a5f39f5a5f3a27ea579ae76917cba8ce57c9088dbe8e61e5428d37c77bd9d"
+        },
+        {
+          "implicated_property": "observable_oracle",
+          "question_id": null,
+          "closure_kind": "source_evidence",
+          "closing_value": {
+            "referent": {
+              "kind": "field",
+              "locator": "clock.label",
+              "label": "Clock label"
+            }
+          },
+          "evidence_binding_sha256": "eb2a5f39f5a5f3a27ea579ae76917cba8ce57c9088dbe8e61e5428d37c77bd9d"
+        }
+      ]
+    }
+  ]
+}

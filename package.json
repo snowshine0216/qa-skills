@@ -18,6 +18,8 @@
     "eval": "node skills/qa-plan-orchestrator/scripts/run-eval-orchestrator.mjs",
     "eval:sibling-retrieval": "node skills/qa-plan-orchestrator/benchmarks/sibling-retrieval/run-eval.mjs",
     "eval:feature-decision": "node skills/qa-plan-orchestrator/benchmarks/feature-decision/run-eval.mjs",
+    "eval:clarification": "node skills/qa-plan-orchestrator/benchmarks/requirements-clarification/run-eval.mjs",
+    "eval:clarification-recall": "node skills/qa-plan-orchestrator/benchmarks/requirements-clarification/run-recall.mjs",
     "eval:wiki-retrieval": "node skills/strategy-knowledge/benchmarks/wiki-retrieval/run-eval.mjs",
     "eval:capability-article": "node skills/qa-plan-orchestrator/benchmarks/capability-article/run-eval.mjs",
     "eval:phase2_5-integration": "node skills/qa-plan-orchestrator/benchmarks/phase2_5-integration/run-eval.mjs",

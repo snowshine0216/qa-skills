@@ -27,6 +27,10 @@ export async function prepareContextDir(opts) {
     if (existsSync(sidecarSource)) {
       await cp(sidecarSource, join(contextDir, 'qa_execution_contract.json'))
     }
+    const closureSource = join(dirname(opts.qaPlan), 'qa_clarification_closure.json')
+    if (existsSync(closureSource)) {
+      await cp(closureSource, join(contextDir, 'qa_clarification_closure.json'))
+    }
   }
   return contextDir
 }

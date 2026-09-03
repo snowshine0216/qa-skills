@@ -129,6 +129,12 @@ describe('parseArgs — value coercion', () => {
     expect(opts.profileCliDefault).toBe('chrome')
   })
 
+  it('parses --legacy-plan as a valueless flag', () => {
+    const opts = parseArgs(['init', '/run', '--legacy-plan', '--qa-plan', '/tmp/qa_plan_final.md'])
+    expect(opts.legacyPlan).toBe(true)
+    expect(opts.qaPlan).toBe('/tmp/qa_plan_final.md')
+  })
+
   it('threads named profile overrides into the stage options shape', () => {
     const opts = parseArgs(['profile_collection', '/run',
       '--profile-role', 'mobile-test=mobile',

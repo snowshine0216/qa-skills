@@ -15,6 +15,7 @@
     "qa-artifact-map-summarizer.toml",
     "qa-capability-draft-resolver.toml",
     "qa-capability-summarizer.toml",
+    "qa-clarification-analyzer.toml",
     "qa-compress.toml",
     "qa-coverage-mapper.toml",
     "qa-dep-classifier.toml",

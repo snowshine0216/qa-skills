@@ -33,7 +33,7 @@ describe('validateAutomationRequirements', () => {
     expect(validate(projected())).toEqual({ ok: true, failures: [] })
   })
 
-  it('rejects a version other than v1', () => {
+  it('rejects a version other than v2', () => {
     const result = validate({ ...projected(), version: 'qa-automation-requirements/v0' })
     expect(result.ok).toBe(false)
     expect(result.failures.join('\n')).toMatch(/version/)

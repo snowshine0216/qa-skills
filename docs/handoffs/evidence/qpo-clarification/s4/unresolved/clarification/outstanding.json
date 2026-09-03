@@ -1,0 +1,8 @@
+{
+  "packet_sha256": "b72e9b09b813f71a23560e47695b609290d184993b66df96c57f49bd4775fd80",
+  "transport": "inline",
+  "packet_path": "./clarification/rounds/b72e9b09b813f71a23560e47695b609290d184993b66df96c57f49bd4775fd80/clarification-packet.json",
+  "workbook_path": null,
+  "halt_path": "./clarification/rounds/b72e9b09b813f71a23560e47695b609290d184993b66df96c57f49bd4775fd80/halt.md",
+  "asked_item_count": 1
+}

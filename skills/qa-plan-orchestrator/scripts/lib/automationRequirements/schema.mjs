@@ -1,17 +1,19 @@
 import { createHash } from 'node:crypto'
 
-export const AUTOMATION_REQUIREMENTS_VERSION = 'qa-automation-requirements/v1'
+export const AUTOMATION_REQUIREMENTS_VERSION = 'qa-automation-requirements/v2'
 export const AUTOMATION_REQUIREMENTS_FILENAME = 'qa_automation_requirements.json'
 export const DISPOSITION_KINDS = Object.freeze(['e2e_candidate', 'lower_level', 'manual', 'deferred'])
 export const REQUIREMENT_ID_RE = /^req_[0-9a-f]{8}$/
 
-export const TOP_LEVEL_KEYS = Object.freeze(['version', 'feature_id', 'plan_sha256', 'requirements'])
+export const TOP_LEVEL_KEYS = Object.freeze([
+  'version', 'feature_id', 'plan_sha256', 'clarification_sha256', 'requirements',
+])
 export const REQUIREMENT_KEYS = Object.freeze([
   'id', 'source', 'priority', 'targets', 'iterates', 'fixture_refs', 'steps', 'disposition',
 ])
 export const SOURCE_KEYS = Object.freeze(['scenario_id', 'title', 'references'])
 export const TARGET_KEYS = Object.freeze(['surface', 'mode'])
-export const STEP_KEYS = Object.freeze(['action', 'expected'])
+export const STEP_KEYS = Object.freeze(['action', 'expected', 'claim_keys'])
 export const ITERATE_KEYS = Object.freeze(['dimension', 'values'])
 export const DISPOSITION_KEYS = Object.freeze(['kind', 'evidence'])
 

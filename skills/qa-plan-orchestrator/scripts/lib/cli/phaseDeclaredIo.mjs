@@ -70,7 +70,7 @@ const NON_SPAWN_OUTPUTS = {
 const STATE_FILES = ['task.json', 'run.json']
 
 // Scoped to the phases the pipeline actually dispatches. `loadState` is a claim
-// about the fourteen branches in PHASE_TO_GATE; asserting it for an unrecognised
+// about the pipeline branches in PHASE_TO_GATE; asserting it for an unrecognised
 // phase id would declare a read on behalf of code that does not exist, which is
 // the guessed path this module refuses to produce. Derived from the pipeline
 // table rather than listed again here, so a phase added there cannot be

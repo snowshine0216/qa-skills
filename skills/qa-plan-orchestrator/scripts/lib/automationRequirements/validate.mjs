@@ -20,6 +20,13 @@ function envelopeFailures(sidecar, options, fail) {
   if (sidecar.plan_sha256 !== planSha256(options.planText)) {
     fail('plan_sha256 must be the sha-256 hex digest of the exact plan bytes')
   }
+  if (!/^[0-9a-f]{64}$/.test(String(sidecar.clarification_sha256 || ''))) {
+    fail('clarification_sha256 must be the sha-256 hex digest of the closure claims')
+  }
+  if (options.clarification_sha256 !== undefined
+    && sidecar.clarification_sha256 !== options.clarification_sha256) {
+    fail('clarification_sha256 must match the closure digest')
+  }
 }
 
 function coverageFailures(requirements, planText, fail) {

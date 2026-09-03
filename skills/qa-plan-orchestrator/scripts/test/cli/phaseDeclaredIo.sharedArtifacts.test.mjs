@@ -15,7 +15,7 @@ const ins = (phaseId, task) => io(phaseId, task).filter((row) => row.direction =
 const inPaths = (phaseId, task) => ins(phaseId, task).map((row) => row.path)
 const inRow = (phaseId, path, task) => ins(phaseId, task).find((row) => row.path === path)
 
-const SPINE_READERS = ['phase3', 'phase4a', 'phase4b', 'phase4c', 'phase5a', 'phase6', 'phase7']
+const SPINE_READERS = ['phase_clarification', 'phase3', 'phase4a', 'phase4b', 'phase4c', 'phase5a', 'phase6', 'phase7']
 
 describe('coverage_spine.json is declared by every phase that reads it', () => {
   for (const phaseId of SPINE_READERS) {

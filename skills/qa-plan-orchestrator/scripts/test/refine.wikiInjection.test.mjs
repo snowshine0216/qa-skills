@@ -51,6 +51,8 @@ function declareDecision(featureId) {
 
 function seedRefineReadyRun(runDir) {
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  mkdirSync(join(runDir, 'clarification'), { recursive: true })
+  writeFileSync(join(runDir, 'clarification', 'candidate_claims.json'), '[]\n')
   const jiraContent = '# Jira Issue\n\nsummary'
   writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), jiraContent)
   writeFileSync(join(runDir, 'context', `figma_capture_late_${FEATURE_ID}.md`), 'late figma capture body')

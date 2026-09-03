@@ -51,7 +51,7 @@ describe('runSkill mint + inputs halt', () => {
     expect(run.feature).toBe('BCED-5250')
     expect(task.feature).toBe('BCED-5250')
     expect(run.workflow.profile).toBe('generic-v2')
-    expect(run.contract_schema_version).toBe('wdio-author-contract/v2')
+    expect(run.contract_schema_version).toBe('wdio-author-contract/v3')
     expect(task.stages.analyze.status).toBe('pending')
     expect(run.run_key).toMatch(/^[0-9a-f-]{36}$/i)
     expect(run.started_at).toMatch(/^\d{4}-\d{2}-\d{2}T/)

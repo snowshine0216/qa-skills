@@ -34,8 +34,8 @@ Match schema {{CONTRACT_SCHEMA_VERSION}}. ALL contract paths including `declared
 
 `requirements`, `coverage_map`, and selected-case `procedure` steps are the contract. The extract is not the sole case source. The operator request or plan feedback MAY add a requirement. Do not silently drop persisted source requirement ids.
 
-Every selected case needs a non-empty `procedure.steps` array of `{ action, expected }` pairs.
+Every selected case needs a non-empty `procedure.steps` array of `{ action, expected }` pairs. When the schema is v3, copy `clarification_sha256` from the adjacent `qa_clarification_closure.json` and keep procedure `expected` equal to the source step `expected` for any `claim_keys`.
 
 Mint `id`, `spec_path`, and the rest of the schema from the WDIO checkout. `binding_requirements` stay planner-owned.
 
-Each `selected_cases` row has `id`, `spec_path`, a non-empty `purpose`, `objects` (named objects, never GUIDs; empty array allowed when extract `objects` is `[]`), plus v2 `modes`, `source_requirement_ids`, and `procedure` when the schema is v2.
+Each `selected_cases` row has `id`, `spec_path`, a non-empty `purpose`, `objects` (named objects, never GUIDs; empty array allowed when extract `objects` is `[]`), plus v2/v3 `modes`, `source_requirement_ids`, and `procedure` when the schema is v2 or v3.

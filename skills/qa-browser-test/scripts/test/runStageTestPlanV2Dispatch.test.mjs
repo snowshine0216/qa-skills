@@ -71,7 +71,7 @@ function seedV2RunDir(runId, { reviewFeedback = null } = {}) {
 }
 
 function runTestPlanStage(runDir) {
-  return spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { env: { ...process.env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
+  return spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { env: { ...process.env, QA_CLARIFICATION_LEGACY: '1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 }
 
 // The wave manifest the real qa-test-planner subagent(s) would be dispatched

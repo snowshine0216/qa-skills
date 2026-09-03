@@ -42,6 +42,9 @@ function stepFailures(step, label, fail) {
   exactKeyFailures(step, STEP_KEYS, label).forEach(fail)
   if (trimmed(step?.action) === '') fail(`${label} action is empty`)
   if (trimmed(step?.expected) === '') fail(`${label} expected is empty`)
+  if (!Array.isArray(step?.claim_keys) || step.claim_keys.length > 1) {
+    fail(`${label} claim_keys must be an array of zero or one claim_key`)
+  }
 }
 
 function dispositionFailures(disposition, label, fail) {

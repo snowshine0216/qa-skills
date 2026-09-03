@@ -265,7 +265,7 @@ describe.skipIf(!frozenRunPresent)('BCIN-8194 frozen-run compatibility (Task 9 r
       const before = readFileSync(manifestPath, 'utf8')
       const beforeParsed = JSON.parse(before)
 
-      const result = await generateCoverageExecutionManifest(neutralDir)
+      const result = await generateCoverageExecutionManifest(neutralDir, { QA_CLARIFICATION_LEGACY: '1' })
 
       expect(resolveManifestSchemaVersion(result)).toBe(1)
       expect(result.content_hash).toBe(beforeParsed.content_hash)
@@ -275,7 +275,7 @@ describe.skipIf(!frozenRunPresent)('BCIN-8194 frozen-run compatibility (Task 9 r
     it('documents WHY neutralization is required: the SAME manifest against the REAL un-neutralized env drift throws — and it is a legitimate staleness error, never a schema one', async () => {
       let caught = null
       try {
-        await generateCoverageExecutionManifest(driftedDir)
+        await generateCoverageExecutionManifest(driftedDir, { QA_CLARIFICATION_LEGACY: '1' })
       } catch (err) {
         caught = err
       }

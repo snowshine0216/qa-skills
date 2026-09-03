@@ -12,6 +12,28 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — QPO requirements clarification (v0.17.3.7)
+
+- [ ] **Holdout trials 2/3 are paraphrased copies of trial 1.** Median-of-3 still runs; independent generative variance is not captured.
+- [ ] **Recall contamination walk is `scripts/lib/clarification/` plus planner `inputs/`.** Case-insensitive `Last Updated` false-positives on generic “source last updated” in `evidenceStaleness.mjs`. E2 `rg` of full `scripts/lib/` is case-sensitive and clean.
+
+## Followups — QPO requirements clarification (v0.17.3.6)
+
+- [ ] **Browser `runStage --legacy-plan` vs `run.sh`.** Operator `run.sh --legacy-plan` exports `QA_CLARIFICATION_LEGACY=1`. Direct `runStage.mjs` parseArgs sets `opts.legacyPlan`, but consumption reads `env.legacyPlan` / `QA_CLARIFICATION_LEGACY`.
+- [ ] **Eval `clarification_required_under_mode_off` echoes the case flag** rather than measuring that mode-off actually required the closure. RC-S5-04 still proves the fail-closed via `consumer_ok: false`.
+
+## Followups — QPO requirements clarification (v0.17.3.5)
+
+- [ ] **Present-but-unreadable `coverage_spine.json`.** `overlayLiveSpine` returns fallback `{}` with no throw; a missing spine can mint `{}` on disk, which Refine's absent-spine contract forbids.
+- [ ] **`--reask-clarification` does not un-apply overlay.** `applyInScope` never removes `out-of-scope`; reopening an accepted N/A leaves the live spine stamped.
+- [x] **Production `--refine` with no outstanding round proceeds with empty claims** when `TEST_SPAWN_OUTPUT_MODE` is unset. Stage 6 load-or-dispatch spawns `qa-clarification-analyzer`; existing Refine tests write `candidate_claims.json` as `[]`.
+- [ ] **Refine recapture is a no-op** in `assembleRefinedPlan`; a routing miss is only halt-5 later in `runRefine`.
+- [ ] **Crash after `ingest.json` before `decisions.json`.** The gate reloads decisions from disk and can re-ask closed items.
+- [ ] **Missing `candidate_claims.json` publishes a vacuous closed proof.** Stage 4 keeps this so existing Phase 7/Refine tests still promote. Zero-question should be source-closed properties, not an absent analysis file. In-flight past `phase_clarification` with no claims file does not re-open halt 9.
+- [ ] **Publication `claimsFromProposals` omits feature-type / legacy-reference context**, so implication-gated extras can drop out of the closure.
+- [ ] **Refine halt 9 from `commitRefinedRound` does not clear the recapture sidecar.** Only `assembleRefinedPlanOrHalt` does.
+- [ ] **Plan/sidecar/closure writes are sequential.** Kill after `qa_plan_final.md` can leave a plan without `qa_clarification_closure.json`.
+
 ## Followups — qa-wdio-author actionable plans (v0.17.3.0)
 
 - [ ] **`--plan-feedback` after plan completed.** Guard allows the flag whenever `plan_digest` is set, including `plan.status === 'completed'`. `reopenTask` only resets analyze/plan, so a later `--approve-plan` can skip author/local/PR against the new contract.

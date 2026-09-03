@@ -60,6 +60,9 @@ async function routePhase(phaseId, featureId, runDir, dryRun) {
   } else if (phaseId === 'phase2_5') {
     const { runPhase2_5 } = await import('../runPhase2_5.mjs')
     await runPhase2_5(featureId, runDir)
+  } else if (phaseId === 'phase_clarification') {
+    const { runPhaseClarification } = await import('../clarification/runPhaseClarification.mjs')
+    await runPhaseClarification(featureId, runDir)
   } else if (
     phaseId === 'phase_v5_analyze'
     || phaseId === 'phase_v5_draft'

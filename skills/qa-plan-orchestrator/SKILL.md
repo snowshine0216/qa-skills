@@ -51,8 +51,9 @@ The `generator` stamp selects the executed sequence. `scripts/run.sh` is the pha
 
 Eight numbered phases (0–7), of which three carry subphases: phase 0 has a `0.5`
 gate, phase 2 has a `2.5` resolver, and phase 4 splits into `4a`, `4c`, `4b` and
-`4.5`. That is **fourteen executed steps** in total, thirteen of them
-unconditional — `4c` runs only in exhaustive-draft mode.
+`4.5`. That is **fifteen executed steps** in total, fourteen of them
+unconditional — `4c` runs only in exhaustive-draft mode. The coverage-spine
+resolver now has a following clarification gate.
 
 | Phase | Name | Description |
 |-------|------|-------------|
@@ -61,6 +62,7 @@ unconditional — `4c` runs only in exhaustive-draft mode.
 | 1 | Evidence Gathering | Spawn source-family agents (Jira, Confluence, GitHub, Figma) in parallel |
 | 2 | Artifact Index | Build artifact lookup table from context directory |
 | 2.5 | Coverage Spine Resolver | Resolve the feature decision and coverage spine (ADR 0025); runs the capability-evidence lane |
+| clarification | Requirements clarification | Post-spine semantic gate: derive/ingest clarification, overlay applicability, halt unresolved blockers (exit 9) |
 | 3 | Coverage Mapping | Generate coverage ledger from evidence artifacts |
 | 4a | Subcategory Draft | Produce subcategory-only QA plan draft |
 | 4c | Compress (exhaustive draft only) | Mechanically group same-behavior exhaustive-4a candidates and merge them via the `qa-compress` agent; audited, flag-gated (`FQPO_EXHAUSTIVE_DRAFT=1`), runs between 4a and 4b. **Conditional** — dispatched only when `task.json` carries a `drafting_mode: exhaustive` stamp |
@@ -69,11 +71,11 @@ unconditional — `4c` runs only in exhaustive-draft mode.
 | 5a | Review & Refactor | Audit context artifacts, refactor draft, produce review notes |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 6 | Quality Refactor | Final layering, few-shot cleanup, promotion-readiness |
-| 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` from reviewed executable scenarios, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
+| 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` and always-emitted `qa_clarification_closure.json`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
 ### Dynamic-template-v5 (`simplified`)
 
-`0 → 0.5 → 1 → 2 → 2.5 →` Dynamic-template-v5 analyze / draft / review / refactor
+`0 → 0.5 → 1 → 2 → 2.5 → clarification → v5-analyze →` Dynamic-template-v5 draft / review / refactor
 `→ 4.5 → 5b → 7`. Phases 3, 4a, 4c, 4b, 5a, and 6 do not run.
 
 | Phase | Name | Description |
@@ -83,13 +85,14 @@ unconditional — `4c` runs only in exhaustive-draft mode.
 | 1 | Evidence Gathering | Spawn source-family agents (Jira, Confluence, GitHub, Figma) in parallel |
 | 2 | Artifact Index | Build artifact lookup table from context directory |
 | 2.5 | Coverage Spine Resolver | Resolve the feature decision and coverage spine (ADR 0025); runs the capability-evidence lane |
+| clarification | Requirements clarification | Post-spine semantic gate: derive/ingest clarification, overlay applicability, halt unresolved blockers (exit 9) |
 | v5-analyze | Dynamic-template-v5 analyze | Evidence analysis after the coverage spine. Mechanical prepare runs inside this phase |
 | v5-draft | Dynamic-template-v5 draft | Draft that replaces Current QPO 4a / 4c / 4b |
 | v5-review | Dynamic-template-v5 review | **Conditional** review. Dispatched only when the v5 draft has blocking gaps. Reserved so a no-review run shows `not_run` |
 | v5-refactor | Dynamic-template-v5 refactor | **Conditional** refactor. Dispatched only when review requires a rewrite. Replaces Current QPO 5a / 6 |
 | 4.5 | XF Audit | Audit the v5 draft against the retrieved cross-functional pattern reservoir (`qa-xf-auditor`); default-on, runs after v5 refactor and before 5b |
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
-| 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` from reviewed executable scenarios, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
+| 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` and always-emitted `qa_clarification_closure.json`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
 ## Usage
 
@@ -99,10 +102,11 @@ bash skills/qa-plan-orchestrator/scripts/run.sh <ISSUE_KEY> [--dry-run] [--resum
     [--confluence-url <url>] [--no-design] [--figma-url <url>] [--figma-frames-dir <path>] [--feature-type <decl>] [--allow-provisional-ux] \\
     [--execution-gate-assignments-file <path>] \\
     [--reuse-evidence-from <run-id|latest>] [--frozen-evidence-manifest <absolute-path>] [--allow-stale-evidence] [--force-wiki-compile] \\
-    [--as-of <ISO date>] [--exclude-defects] [--generator <simplified|comprehensive>] [--extra-key <JIRA-KEY>]
+    [--as-of <ISO date>] [--exclude-defects] [--generator <simplified|comprehensive>] [--extra-key <JIRA-KEY>] \
+    [--reask-clarification <question_id>[,id...]] [--clarification-workbook <path>]
 
 # Refine verb (mutually exclusive with the phase pipeline)
-bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux] [--feature-type <decl>] [--generator <simplified|comprehensive>] [--extra-key <JIRA-KEY>]
+bash skills/qa-plan-orchestrator/scripts/run.sh --refine <ISSUE_KEY> [--allow-provisional-ux] [--feature-type <decl>] [--generator <simplified|comprehensive>] [--extra-key <JIRA-KEY>] [--reask-clarification <question_id>[,id...]] [--clarification-workbook <path>]
 ```
 
 ### Arguments
@@ -118,10 +122,10 @@ Every option `run.sh --help` prints is documented here;
 - `--with-sibling-plans` — Positive opt-in to Confluence sibling-plan discovery. The default path performs no sibling dependency resolution or network call and writes `context/sibling_plans_<KEY>/_fetch.json` with schema version 3, `outcome: "disabled"`, empty selections/artifacts, and `mode_source: "default"`. `FQPO_ENABLE_SIBLING_PLANS=1` is the environment equivalent. `FQPO_NO_SIBLING_PLANS` remains a warning-producing deprecated no-op for one release; combining it with the positive switch is a usage error.
 - `--confluence-url <url>` — The design page for this feature. Sets `seed_confluence_url` in `task.json`, which triggers the confluence source-family agent in Phase 1. Must be a valid `http/https` URL. Ignored if `task.json` already has a `seed_confluence_url` from a prior run. **Phase 0 halts with `HALT_DESIGN_LINK_UNCONFIRMED` (exit 7) when a feature has neither this nor `--no-design`** — a plan built without a design doc silently loses every testable contract it would have cited, and its wiki retrieval degrades to the Jira key alone. The answer is persisted to `references/design-map/<KEY>.json` and asked ONCE EVER; supplying this later overwrites an earlier `--no-design`.
 - `--reuse-evidence-from <run-id|latest>` — Carry this feature's **jira, confluence and figma** evidence forward from a previous run instead of re-fetching it. Built for the stratified backtest, where re-fetching measures the fetchers rather than the pipeline being calibrated. **GitHub change impact, sibling-plan retrieval and wiki retrieval are always re-run**: the first moves between runs and feeds the phase-3 risk gate's change ids, and the other two are what the backtest measures. A family whose source artifacts are incomplete is re-fetched whole — a partial copy's gaps are indistinguishable from real absences. The reuse is stamped into `run.json` and `run_report.json` (`evidence_reused_from`, `evidence_reuse`) so a cohort can never mistake a carried-forward run for a full one.
-- `--frozen-evidence-manifest <absolute-path>` — Bind this run to a hash-verified frozen evidence manifest. The option is an existing, readable **absolute** path and requires `--as-of <ISO date>` exactly equal to the manifest's `as_of`. It is incompatible with `--reuse-evidence-from`, `--confluence-url`, `--figma-url`, `--figma-frames-dir`, `--with-sibling-plans`, and inherited `FQPO_ENABLE_SIBLING_PLANS=1`: those inputs would mix live or independently selected evidence with the locked set. Before Phase 0, QPO validates the manifest identity/schema, safe paths, source sizes and SHA-256 values, then materializes only declared files into the run. It stamps `manifest_path`, `manifest_digest`, `lane`, and `trial` in both `task.json` and `run.json`, records the binding in `trace.jsonl`, and exposes the same provenance in final-plan metadata. A malformed manifest, missing/changed source, unsafe/symlink path, changed resume digest, missing required frozen provider, or supplemental-evidence gap fails closed; QPO does not fall back to live retrieval. The ordinary fourteen-phase pipeline and phase order are unchanged: normal phase logic consumes the materialized evidence, while normal run-local processing such as knowledge refresh/diff remains run-local.
+- `--frozen-evidence-manifest <absolute-path>` — Bind this run to a hash-verified frozen evidence manifest. The option is an existing, readable **absolute** path and requires `--as-of <ISO date>` exactly equal to the manifest's `as_of`. It is incompatible with `--reuse-evidence-from`, `--confluence-url`, `--figma-url`, `--figma-frames-dir`, `--with-sibling-plans`, and inherited `FQPO_ENABLE_SIBLING_PLANS=1`: those inputs would mix live or independently selected evidence with the locked set. Before Phase 0, QPO validates the manifest identity/schema, safe paths, source sizes and SHA-256 values, then materializes only declared files into the run. It stamps `manifest_path`, `manifest_digest`, `lane`, and `trial` in both `task.json` and `run.json`, records the binding in `trace.jsonl`, and exposes the same provenance in final-plan metadata. A malformed manifest, missing/changed source, unsafe/symlink path, changed resume digest, missing required frozen provider, or supplemental-evidence gap fails closed; QPO does not fall back to live retrieval. The ordinary generator-selected pipeline and phase order are unchanged: normal phase logic consumes the materialized evidence, while normal run-local processing such as knowledge refresh/diff remains run-local.
 - `--allow-stale-evidence` — Accept carried-forward evidence the live source has changed since. By default, every family that `--reuse-evidence-from` actually copied has its recorded fetch date (the artifact's own `Fetched … on <date>` provenance line, not the file's mtime — a copy's mtime is always "now") compared against the source's live `updated` timestamp: Jira `fields.updated`, Confluence `version.when`. Drift records a `failed` step `evidence_reuse_stale` naming the family, both dates and the delta; a family whose timestamp could not be read records `skipped`, because "we could not tell" and "we checked and it is current" are different facts. **It never blocks either way** — this flag silences the alarm, not the measurement. Reuse used to be *stamped*, not *fresh*: the 2026-07-28 BCIN-8194 run carried forward a Jira artifact fetched 2026-07-17, and child issue BCIN-9138 — created 2026-07-20 with `parent = BCIN-8194` — was simply absent from the evidence, with nothing in the run saying so.
 - `--as-of <ISO date>` — **BACKTEST MODE.** Plan the feature as it stood on that date: every member of its Jira tree whose `fields.created` is later is excluded from the GitHub search key set, from the jira artifact's prose, and from the wiki articles phases 0 and 4.5 retrieve. **Off by default, and that is deliberate** — a normal run must keep seeing defects, which are legitimate evidence about a live feature. This is a backtest mode, not a policy change. The date is **operator-supplied and never inferred**: deriving a ship date from `fixVersion` or a last-merge date is a guess that silently changes what the backtest measures. The switch is stamped once into `task.backtest` at first phase-1 entry and read from that stamp thereafter, so a `--resume` whose shell lost the flag cannot finish a backtest as a normal run. **Excluded keys are still recorded**, in `context/backtest_cutoff_<KEY>.json` and its `.md` twin, one row per tree member with its date and verdict — a run that hid what it excluded could not be told apart afterwards from one that leaked. A tree that cannot be resolved is reported as `status: failed` with nothing excluded and a loud `BACKTEST INTEGRITY WARNING`; it never degrades quietly to a clean-looking run. Why it exists: defects linked to a shipped feature were filed *after* it shipped and are precisely what the plan should have caught, so feeding them to a replay hands the planner the answer key. BCIN-8194 is the live case — `BCIN-9138` (2026-07-20) and `BCIN-9165` (2026-07-21) attach through the **parent** field, `DOC-832` (2026-07-21) through `linkedIssues`, and the 2026-07-28 run already keys `PR-23950` and `PR-23969` to `BCIN-9138`. Note that a `relation`-based filter would catch **none** of them: both defects are `child` rows. Check a cutoff before spending a run on it — `node skills/qa-plan-orchestrator/scripts/backtestCutoffProbe.mjs <KEY> --as-of <date>` prints the whole tree with its verdicts and exits non-zero if the tree cannot be resolved.
-- `--generator <simplified|comprehensive>` — Plan generator for this run. `simplified` (unset default) is Dynamic-template-v5; `comprehensive` is the Current QPO pipeline. A fresh run stamps CLI if present, else `FQPO_GENERATOR`, else `simplified` — except first-entry `comprehensive`, which is legal only with CLI `--generator comprehensive` and a non-empty `PLAN_QUALITY_ORCHESTRATOR_RECEIPT`. Env-only `FQPO_GENERATOR=comprehensive` is refused even when the receipt env is set. `--resume` and `--refine` continue a present stamp; omitting the flag is fine. A disagreeing CLI or env is refused. Unstamped `--resume` in the shared prefix (`phase_0` … `phase_2_5`) infers `simplified`. Unstamped `--resume` after 2.5 refuses; start a new run (omit `--generator` → first-entry `simplified`). Unstamped finalized `--refine` infers `simplified`. Empty, whitespace, and any other value are a usage error.
+- `--generator <simplified|comprehensive>` — Plan generator for this run. `simplified` (unset default) is Dynamic-template-v5; `comprehensive` is the Current QPO pipeline. A fresh run stamps CLI if present, else `FQPO_GENERATOR`, else `simplified` — except first-entry `comprehensive`, which is legal only with CLI `--generator comprehensive` and a non-empty `PLAN_QUALITY_ORCHESTRATOR_RECEIPT`. Env-only `FQPO_GENERATOR=comprehensive` is refused even when the receipt env is set. `--resume` and `--refine` continue a present stamp; omitting the flag is fine. A disagreeing CLI or env is refused. Unstamped `--resume` in the shared prefix (`phase_0` … `phase_clarification`) infers `simplified`. Unstamped `--resume` after the shared prefix refuses; start a new run (omit `--generator` → first-entry `simplified`). Unstamped finalized `--refine` infers `simplified`. Empty, whitespace, and any other value are a usage error.
 - `--extra-key <JIRA-KEY>` — **Operator-only; no agent may pass this flag.** Repeatable (`--extra-key BCIN-9707 --extra-key BCIN-1234`) and comma-separated (`--extra-key BCIN-9707,BCIN-1234`); mix both. Unions well-formed Jira keys onto add-only stamp `task.operator_extra_keys` (uppercase, deduped). Those keys join the live Phase 1 inventory with provenance `operator_extra` and bypass `--as-of`, `--exclude-defects`, tree membership, and Jira 404. A frozen-bound generate or `--refine` with a **new** extra key is refused. `--request-file` does not feed this list. Flag with no value, an empty token, a PR number, a path, or a query is a usage error for the whole invocation; the stamp is unchanged. Later live `--refine` without the flag still keeps every stamped key.
 
 ### Frozen-evidence backtest relay recovery
@@ -147,7 +151,9 @@ invalid or unscored rows are visible but excluded from score denominators.
 - `--feature-type <decl>` — The feature DECISION for Phase 2.5 (ADR 0025), setting `FQPO_FEATURE_TYPE`. There is no inference: a feature with no answer on disk halts (exit 5) and asks once, then persists the answer to `references/parity-map/<KEY>.json` and never asks again. Friendly forms: `"parity of <surface>"`, `"parity-port[: <surface>]"`, `enhancement`, `net-new`, `new feature`. Canonical form: `feature_type=<parity-port|enhancement|net-new> [legacy_reference=<surface>] [capability_applicability=required|not-applicable]`.
 - `--confirm-collapse <dimension:class>=<accept|reject>` — Answers one spine collapse Phase 2.5 halted on (`HALT_COLLAPSE_UNCONFIRMED`, exit 8, Stage 6 / P2.5.3 — see the [Collapse confirmation gate](#collapse-confirmation-gate--exit-code-8) section below). `accept` means the folded values are genuinely equivalent and only the representative needs testing; `reject` means the resolver's proposed collapse is wrong and every value keeps its own coverage. **Repeatable** — one flag per `<dimension>:<class>` key — so a run with several unconfirmed proposals can answer all of them in one invocation. The answer is persisted to `references/collapse-map/<KEY>.json` with a signature (`FQPO_COLLAPSE_DECIDED_BY`, else `JIRA_EMAIL`/`USER`) and a timestamp, and is replayed on every later run of this feature — asked ONCE per collapse, like `--feature-type`. **No agent may choose this on an operator's behalf**, and a cross-surface (Workstation/Webstation/Library/…) claim always halts on first sight regardless of the resolver's stated confidence.
 - `--allow-provisional-ux` — Escape hatch for the UX-evidence gate: finalize a PROVISIONAL plan when Figma access fails at Phase 0.5, or proceed past the `--refine` mirror of that gate when Figma is still unreachable (the marker is retained).
-- `--refine <ISSUE_KEY>` — A **verb**, not a flag, and mutually exclusive with the phase pipeline: diff the hand-edited `qa_plan_final.md` against new evidence and merge (idempotent). It has its own argument parser and accepts `--allow-provisional-ux`, `--feature-type`, `--generator`, and `--extra-key`; there is deliberately no `--resume` on this leg (re-run `--refine <KEY>` itself instead). Live `simplified` re-dispatches **Jira then GitHub every invocation**, including when status is already `available` or `legitimately_empty`; GitHub still runs when Jira bytes are unchanged. A failed look restores previous `context/` artifacts and halts with no dispositions and no new `qa_plan_final.md`. Frozen-bound `--refine` recaptures neither Jira nor GitHub. Mixing live GitHub or a new extra key into a frozen-bound refine is refused.
+- `--refine <ISSUE_KEY>` — A **verb**, not a flag, and mutually exclusive with the phase pipeline: diff the hand-edited `qa_plan_final.md` against new evidence and merge (idempotent). It has its own argument parser and accepts `--allow-provisional-ux`, `--feature-type`, `--generator`, `--extra-key`, `--reask-clarification`, and `--clarification-workbook`; there is deliberately no `--resume` on this leg (re-run `--refine <KEY>` itself instead). Live `simplified` re-dispatches **Jira then GitHub every invocation**, including when status is already `available` or `legitimately_empty`; GitHub still runs when Jira bytes are unchanged. A failed look restores previous `context/` artifacts and halts with no dispositions and no new `qa_plan_final.md`. Frozen-bound `--refine` recaptures neither Jira nor GitHub. Mixing live GitHub or a new extra key into a frozen-bound refine is refused.
+- `--reask-clarification <question_id>[,id...]` — Re-open named clarification question identities on `--resume` or `--refine`. Named ids become `open` in `decisions.json` (prior envelope kept for audit). Applied at the next clarification gate after recapture and ingest, before re-check. Unknown ids are refused.
+- `--clarification-workbook <path>` — Optional moved copy of the **current** outstanding clarification round. `_Machine!packet_sha256` must match the outstanding packet.
 - `--help` / `-h` — Print usage and exit 0.
 
 ### Examples
@@ -179,6 +185,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 ├── task.json                         ← workflow state
 ├── run.json                          ← run metadata
 ├── qa_plan_final.md                  ← promoted final plan (canonical)
+├── qa_clarification_closure.json     ← always-emitted clarification closure proof (`qa-clarification-closure/v1`)
 ├── qa_automation_requirements.json   ← hash-bound automation-requirements sidecar (always; see [automation-requirements.md](references/automation-requirements.md))
 ├── qa_execution_contract.json        ← machine-owned execution contract sidecar (risk-machinery runs only — see "Execution Contract Sidecar")
 ├── qa_plan_final.xmindmark           ← XMindMark companion: paste into https://markxmind.js.org/ to render as XMind
@@ -216,7 +223,7 @@ output/qa-plan-orchestrator/BCIN-1234/
 
 Empty fields are omitted entirely (no "N/A" rows).
 
-## Execution Contract Sidecar (`qa_execution_contract.json`, v3)
+## Execution Contract Sidecar (`qa_execution_contract.json`, v4)
 
 Phase 7 emits a machine-owned execution contract atomically next to `qa_plan_final.md`
 so the browser consumer never re-infers fixture, check, priority, or scheduling
@@ -224,17 +231,20 @@ semantics from the Markdown (source: `scripts/lib/execution/executionContractBui
 + `executionContractSchema.mjs` + `executionContractEmission.mjs`, wired in
 `scripts/lib/final/phase7PlanPromotion.mjs`).
 
-- **Version fields are distinct**: `execution_contract_schema_version: 3` (sidecar shape)
+- **Version fields are distinct**: `execution_contract_schema_version: 4` (sidecar shape)
   and `browser_coverage_contract_version: 3` (consumer contract). Shadow-mode migration may read
   v1/v2 legacy gates; enforce mode and ordinary planner reads remain typed-only, and unknown versions
   fail closed. V2 adds tagged
   `execution_target` (`surface` or explicit non-UI `route`) and typed
   `dependency_binding` (`bound | none_required | unbound`). V3 requires typed manual-gate
   evidence schemas and validates closure evidence against verifier-owned artifact metadata.
+  V4 requires top-level `clarification_sha256` matching the always-emitted adjacent
+  `qa_clarification_closure.json` and `claim_keys` on checks.
 - **When emitted**: only for runs whose coverage ledger carries `risk_vectors[]`
   (the risk machinery). Legacy runs promote exactly as before and write NO sidecar —
   an old plan without the sidecar remains coverage-contract v1/v2.
-- **What it carries**: `plan_sha256` of the exact promoted plan bytes; `campaigns[]`
+- **What it carries**: `plan_sha256` of the exact promoted plan bytes; required `clarification_sha256`
+  matching `qa_clarification_closure.json`; `campaigns[]`
   (one evidence-selected master per campaign with recorded selected/rejected reasons,
   mandatory `master_pass`-unlocked canaries for P0/P1, `required_initial_state` /
   `state_mutations` / `reset_strategy` / `idempotent` / `depends_on` /
@@ -717,6 +727,7 @@ at all). See the ADR 0025 amendment for the full trace; do not re-add
 | 6 | required-consumption gate (§3 above), both fresh and `--refine` |
 | 7 | `HALT_AGENT_IDENTITY_UNRESOLVED`, the spawn-time agent-identity gate (§ below) |
 | **8** | **new** — `HALT_COLLAPSE_UNCONFIRMED`, the phase-2.5 collapse-confirmation gate (§ below) |
+| **9** | **new** — `HALT_CLARIFICATION_UNRESOLVED`, the post-spine requirements-clarification gate |
 
 ### Agent-identity gate — exit code 7
 

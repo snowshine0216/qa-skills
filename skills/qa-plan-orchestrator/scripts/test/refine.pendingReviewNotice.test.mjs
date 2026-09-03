@@ -72,6 +72,8 @@ function hashOf(content) {
 function seedRunDir() {
   const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-pending-review-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  mkdirSync(join(runDir, 'clarification'), { recursive: true })
+  writeFileSync(join(runDir, 'clarification', 'candidate_claims.json'), '[]\n')
   const jiraContent = '# Jira Issue\n\nsummary'
   writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), jiraContent)
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)

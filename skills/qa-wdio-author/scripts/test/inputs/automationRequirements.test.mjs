@@ -77,10 +77,23 @@ describe('requirementsFromQpoSidecar', () => {
       steps: [{
         action: 'Open the catalog item the first time',
         expected: 'The stamp is a valid timestamp',
+        claim_keys: [],
       }],
     }])
     expect(Object.keys(result.requirements[0])).toEqual(WDIO_KEYS)
     expect(result.requirements[0]).not.toHaveProperty('qpo_disposition')
+  })
+
+  it('keeps QPO expected and claim_keys verbatim on source steps', () => {
+    const sidecar = sidecarForPlan()
+    sidecar.requirements[0].steps[0].claim_keys = ['clk_widget_1']
+    sidecar.requirements[0].steps[0].expected = 'The stamp is a valid timestamp'
+    const result = fromSidecar(sidecar)
+    expect(result.requirements[0].steps[0]).toEqual({
+      action: 'Open the catalog item the first time',
+      expected: 'The stamp is a valid timestamp',
+      claim_keys: ['clk_widget_1'],
+    })
   })
 
   it('does not drop an e2e_candidate because GitHub or CIF is absent', () => {
@@ -126,7 +139,7 @@ describe('requirementsFromQpoSidecar', () => {
     const result = requirementsFromQpoSidecar(sidecar)
     expect(result.ok).toBe(false)
     expect(result.requirements).toEqual([])
-    expect(result.errors.join('\n')).toMatch(/qa-automation-requirements\/v1/)
+    expect(result.errors.join('\n')).toMatch(/qa-automation-requirements\/v2/)
   })
 
   it('rejects a sidecar that fails structural checks without throwing', () => {

@@ -75,6 +75,7 @@ Optional:
                                    Resumes inherit the scope and reject conflicting selectors.
   --status <RUN_ID>                Print run status and exit
   --repro-report <ISSUE_KEY>       Rebuild reverification_report.md for a completed run (backfill, no tests re-run)
+  --legacy-plan                    Permit absence of qa_clarification_closure.json (old plans only)
 
 Migration:
   migrate-run-artifacts <runDir>   Idempotently migrate a run's legacy monolithic
@@ -625,6 +626,7 @@ while [[ $# -gt 0 ]]; do
       fi
       PROFILE_ARGS+=("${flag}" "${val}")
       ;;
+    --legacy-plan) export QA_CLARIFICATION_LEGACY=1 ;;
     --profiles-list) PROFILES_LIST="true" ;;
     --profiles-delete)
       shift

@@ -10,6 +10,7 @@ export const PHASE_ORDER_COMPREHENSIVE = Object.freeze([
   'phase_1_evidence_gathering',
   'phase_2_artifact_index',
   'phase_2_5_coverage_spine',
+  'phase_clarification',
   'phase_3_coverage_mapping',
   'phase_4a_subcategory_draft',
   'phase_4c_compress',
@@ -29,6 +30,7 @@ export const PHASE_ORDER_SIMPLIFIED = Object.freeze([
   'phase_1_evidence_gathering',
   'phase_2_artifact_index',
   'phase_2_5_coverage_spine',
+  'phase_clarification',
   'phase_v5_analyze',
   'phase_v5_draft',
   'phase_v5_review',
@@ -38,14 +40,14 @@ export const PHASE_ORDER_SIMPLIFIED = Object.freeze([
   'phase_7_finalization',
 ])
 
-// Shared skip order: v5 stages sit between 2.5 and 3. run.sh never calls the
-// other pipeline, so a --resume whose current_phase is 4.5/5b/7 must still
-// treat v5 generate as already past. Comprehensive PHASE_ORDER cannot do that
-// (unknown ids return false and would re-open v5).
+// Shared skip order: v5 stages sit between clarification and 3. run.sh never
+// calls the other pipeline, so a --resume whose current_phase is 4.5/5b/7 must
+// still treat v5 generate as already past. Comprehensive PHASE_ORDER cannot do
+// that (unknown ids return false and would re-open v5).
 export const PHASE_ORDER_UNION = Object.freeze([
-  ...PHASE_ORDER_COMPREHENSIVE.slice(0, 5),
-  ...PHASE_ORDER_SIMPLIFIED.slice(5, 9),
-  ...PHASE_ORDER_COMPREHENSIVE.slice(5),
+  ...PHASE_ORDER_COMPREHENSIVE.slice(0, 6),
+  ...PHASE_ORDER_SIMPLIFIED.slice(6, 10),
+  ...PHASE_ORDER_COMPREHENSIVE.slice(6),
 ])
 
 const PHASE_INDEX = new Map(PHASE_ORDER_UNION.map((phase, index) => [phase, index]))

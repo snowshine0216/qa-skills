@@ -1,0 +1,16 @@
+{
+  "platform_matrix": [
+    {
+      "token": "Library-Report",
+      "modes": [
+        "authoring"
+      ]
+    },
+    {
+      "token": "Library-Dashboard",
+      "modes": [
+        "authoring"
+      ]
+    }
+  ]
+}

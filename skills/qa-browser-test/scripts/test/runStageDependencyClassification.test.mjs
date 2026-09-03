@@ -308,7 +308,7 @@ describe('runStage — dependency_classification (LLM subagent spawn)', () => {
       appendFileSync(join(runDir, 'events.jsonl'), JSON.stringify(spawnEvt) + '\n')
 
       const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], {
-        env: { ...process.env, RUN_ID: 'TEST-002' },
+        env: { ...process.env, RUN_ID: 'TEST-002', QA_CLARIFICATION_LEGACY: '1' },
         timeout: NODE_TIMEOUT_MS,
       })
       expect(result.status).toBe(0)

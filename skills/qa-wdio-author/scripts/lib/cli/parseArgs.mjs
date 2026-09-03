@@ -5,7 +5,7 @@ export const USAGE = [
   '  --qa-plan <path> --automation-user <name> [--ineligible-user <name>] \\',
   '  [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \\',
   '  [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \\',
-  '  [--resume] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]',
+  '  [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]',
 ].join('\n')
 
 export class UsageError extends Error {
@@ -32,6 +32,7 @@ const VALUE_FLAGS = Object.freeze({
 
 const BOOLEAN_FLAGS = Object.freeze({
   '--resume': 'resume',
+  '--legacy-plan': 'legacyPlan',
   '--approve-plan': 'approvePlan',
 })
 
@@ -110,6 +111,7 @@ export function parseArgs(argv = [], config) {
     envProvided: false,
     envUrlProvided: false,
     resume: false,
+    legacyPlan: false,
     approvePlan: false,
     users: [],
     passwordEnv: {},

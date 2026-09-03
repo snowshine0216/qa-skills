@@ -33,6 +33,7 @@ import { FEEDBACK_ALLOWED_FIELDS } from '../../lib/coverage-contract/feedbackRec
 import { PROBE_EVIDENCE_ALLOWLIST } from '../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractSchema.mjs'
 import { DEFAULT_PROBE_EVIDENCE } from '../../../../qa-plan-orchestrator/scripts/lib/execution/executionContractFeedback.mjs'
 import { projectV3Scenarios } from '../../lib/coverage-contract/v3DispatchProjection.mjs'
+import { buildClarificationClosure } from '../../../../qa-plan-orchestrator/scripts/lib/clarification/closure.mjs'
 
 const PLAN_TEXT = '# BCIN-9999 — QA Plan (final)\n\nNo Iterates: members — v3 comes from the sidecar.\n'
 const PLAN_SHA = createHash('sha256').update(PLAN_TEXT).digest('hex')
@@ -548,6 +549,19 @@ describe('v3 manifest production', () => {
     expect(buildV3Manifest(contract).content_hash).toBe(manifest.content_hash) // deterministic
   })
 
+  it('copies clarification_sha256 onto the frozen manifest only when the contract has that own-key', () => {
+    const digest = '4'.repeat(64)
+    const withDigest = contractFixture([campaign(1)], {
+      execution_contract_schema_version: 4,
+      clarification_sha256: digest,
+    })
+    const stamped = buildV3Manifest(withDigest)
+    expect(stamped.clarification_sha256).toBe(digest)
+    const without = buildV3Manifest(contractFixture([campaign(1)]))
+    expect(without).not.toHaveProperty('clarification_sha256')
+    expect(buildV3Manifest(contractFixture([campaign(1)])).content_hash).toBe(without.content_hash)
+  })
+
   it('rejects a self-hashed manifest whose execution unit references a missing check', () => {
     const manifest = buildV3Manifest(contractFixture([campaign(1)]))
     const inconsistent = {
@@ -605,14 +619,51 @@ describe('runStage rollout plumbing', () => {
   const writeSidecar = (contract) =>
     writeFileSync(join(runDir, 'context', 'qa_execution_contract.json'), JSON.stringify(contract))
 
+  const writeClosedClarification = () => {
+    const closure = buildClarificationClosure({
+      featureId: 'WIDGET-1',
+      planSha256: PLAN_SHA,
+      claims: [],
+      now: '2026-09-03T12:00:00Z',
+    })
+    writeFileSync(join(runDir, 'context', 'qa_clarification_closure.json'), JSON.stringify(closure))
+    return closure
+  }
+
+  it('missing modern closure throws even under mode off', async () => {
+    await expect(resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'off' }))
+      .rejects.toMatchObject({ code: 'CLARIFICATION_CLOSURE_MISSING' })
+  })
+
+  it('present invalid closure throws even with the legacy switch', async () => {
+    writeFileSync(
+      join(runDir, 'context', 'qa_clarification_closure.json'),
+      JSON.stringify({ schema_version: 'qa-clarification-closure/v0', status: 'closed' }),
+    )
+    await expect(resolveExecutionContractForRun(runDir, {
+      QA_EXECUTION_CONTRACT_MODE: 'enforce',
+      QA_CLARIFICATION_LEGACY: '1',
+    })).rejects.toMatchObject({ code: 'CLARIFICATION_CLOSURE_INVALID' })
+  })
+
+  it('absence plus the legacy switch restores today\'s sidecar-absent fallback', async () => {
+    const decision = await resolveExecutionContractForRun(runDir, {
+      QA_EXECUTION_CONTRACT_MODE: 'enforce',
+      QA_CLARIFICATION_LEGACY: '1',
+    })
+    expect(decision).toMatchObject({ execute: 'legacy', reason: 'sidecar-absent' })
+  })
+
   // Real discriminator: manifestGenerationOrdering.test.mjs `does not read the sidecar under mode off, even when reading it would throw`.
   it('mode off returns legacy even when the sidecar is junk JSON', async () => {
+    writeClosedClarification()
     writeSidecar({ garbage: true })
     const decision = await resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'off' })
     expect(decision).toMatchObject({ mode: 'off', execute: 'legacy', contract: null })
   })
 
   it('enforce with a valid sidecar executes v3', async () => {
+    writeClosedClarification()
     writeSidecar(contractFixture([campaign(1)]))
     const decision = await resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'enforce' })
     expect(decision.execute).toBe('v3')
@@ -620,17 +671,22 @@ describe('runStage rollout plumbing', () => {
   })
 
   it('enforce with a digest-mismatched sidecar fails closed', async () => {
+    writeClosedClarification()
     writeSidecar(contractFixture([campaign(1)], { plan_sha256: 'a'.repeat(64) }))
     await expect(resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'enforce' }))
       .rejects.toThrow(/digest|sha/i)
   })
 
   it('enforce with no sidecar falls back to legacy (old plan)', async () => {
-    const decision = await resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'enforce' })
+    const decision = await resolveExecutionContractForRun(runDir, {
+      QA_EXECUTION_CONTRACT_MODE: 'enforce',
+      QA_CLARIFICATION_LEGACY: '1',
+    })
     expect(decision).toMatchObject({ execute: 'legacy', reason: 'sidecar-absent' })
   })
 
   it('shadow with a valid sidecar executes legacy while carrying the v3 contract', async () => {
+    writeClosedClarification()
     writeSidecar(contractFixture([campaign(1)]))
     const decision = await resolveExecutionContractForRun(runDir, { QA_EXECUTION_CONTRACT_MODE: 'shadow' })
     expect(decision.execute).toBe('legacy')
@@ -638,6 +694,7 @@ describe('runStage rollout plumbing', () => {
   })
 
   it('generateCoverageExecutionManifest under enforce writes and idempotently returns a v3 manifest; rollback to off leaves artifacts in place', async () => {
+    writeClosedClarification()
     writeSidecar(contractFixture([campaign(1)]))
     const env = { QA_EXECUTION_CONTRACT_MODE: 'enforce' }
     const first = await generateCoverageExecutionManifest(runDir, env)
@@ -653,6 +710,7 @@ describe('runStage rollout plumbing', () => {
   })
 
   it('generateCoverageExecutionManifest under shadow writes a comparison sidecar but returns the legacy result', async () => {
+    writeClosedClarification()
     writeSidecar(contractFixture([campaign(1)]))
     const result = await generateCoverageExecutionManifest(runDir, { QA_EXECUTION_CONTRACT_MODE: 'shadow' })
     expect(result).toBeNull() // legacy v1 plan (no Iterates:) still executes legacy

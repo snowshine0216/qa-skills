@@ -46,7 +46,7 @@ describe('defaultRun', () => {
     const run = defaultRun('FEAT-A', { runId: '20260826T000000Z-abcd1234' })
     expect(run.run_id).toBe('20260826T000000Z-abcd1234')
     expect(run.feature).toBe('FEAT-A')
-    expect(run.contract_schema_version).toBe('wdio-author-contract/v2')
+    expect(run.contract_schema_version).toBe('wdio-author-contract/v3')
     expect(run.workflow.profile).toBe('generic-v2')
   })
 })

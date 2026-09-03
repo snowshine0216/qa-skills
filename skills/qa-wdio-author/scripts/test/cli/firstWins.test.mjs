@@ -65,6 +65,7 @@ describe('applyFirstWins', () => {
     ['env', 'pq2sm'],
     ['ineligible_user', 'hidden'],
     ['ci_job', 'leaf'],
+    ['legacy_plan', true],
   ])('stamps %s when the persisted value is null', (key, value) => {
     const task = { ...baseTask(), [key]: null }
     expect(firstWins(task, { [key]: value })[key]).toBe(value)
@@ -76,6 +77,7 @@ describe('applyFirstWins', () => {
     ['env', 'u6btx'],
     ['ineligible_user', 'hidden'],
     ['ci_job', 'leaf'],
+    ['legacy_plan', true],
   ])('does not throw when %s matches the persisted value', (key, value) => {
     const task = { ...baseTask(), [key]: value }
     expect(firstWins(task, { [key]: value })[key]).toBe(value)

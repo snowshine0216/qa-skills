@@ -22,6 +22,7 @@ import {
   resolveExecutionContractForRun,
 } from '../../lib/coverage-contract/manifestGeneration.mjs'
 import { buildV3Manifest } from '../../lib/coverage-contract/executionContractV3.mjs'
+import { buildClarificationClosure } from '../../../../qa-plan-orchestrator/scripts/lib/clarification/closure.mjs'
 
 const V2_PLAN_MD = `Metric Data Type QA Plan
 - Formatting
@@ -83,6 +84,18 @@ const contractFor = (planText, campaigns) => ({
 
 const ENFORCE = { QA_EXECUTION_CONTRACT_MODE: 'enforce' }
 const SHADOW = { QA_EXECUTION_CONTRACT_MODE: 'shadow' }
+const LEGACY = { QA_CLARIFICATION_LEGACY: '1' }
+
+const writeClosedClarification = (runDir, planText) => {
+  const closure = buildClarificationClosure({
+    featureId: 'WIDGET-1',
+    planSha256: createHash('sha256').update(planText).digest('hex'),
+    claims: [],
+    now: '2026-09-03T12:00:00Z',
+  })
+  writeFileSync(join(runDir, 'context', 'qa_clarification_closure.json'), JSON.stringify(closure))
+  return closure
+}
 
 const MANIFEST = 'coverage_execution_manifest.json'
 const SHADOW_FILE = 'coverage_contract_shadow.json'
@@ -130,6 +143,7 @@ describe('generateCoverageExecutionManifest — guard order', () => {
   // "legacy returned null immediately"; a v2 plan makes the completion visible.
   it('shadow writes the v3 comparison sidecar and still completes the legacy v2 freeze', async () => {
     writePlan(V2_PLAN_MD)
+    writeClosedClarification(runDir, V2_PLAN_MD)
     writeEnvironment()
     writeObjects(V2_OBJECTS_TO_CREATE)
     writeSidecar(contractFor(V2_PLAN_MD, [campaign(1)]))
@@ -149,7 +163,7 @@ describe('generateCoverageExecutionManifest — guard order', () => {
     writePlan(V1_PLAN_MD)
     writeFileSync(join(runDir, 'objects_to_create.json'), '{ this is not json')
 
-    expect(await generateCoverageExecutionManifest(runDir)).toBeNull()
+    expect(await generateCoverageExecutionManifest(runDir, LEGACY)).toBeNull()
   })
 
   // O4: fixture-coverage validation precedes both the env/policy reads and every
@@ -162,7 +176,7 @@ describe('generateCoverageExecutionManifest — guard order', () => {
     writeObjects({ standalone_files: [], strategy_objects: [], iteration_fixture_bindings: [] })
     writeFileSync(join(runDir, 'context', 'environment.json'), '{ this is not json')
 
-    await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/fixture coverage incomplete/)
+    await expect(generateCoverageExecutionManifest(runDir, LEGACY)).rejects.toThrow(/fixture coverage incomplete/)
 
     expect(existsSync(join(runDir, MANIFEST))).toBe(false)
   })
@@ -175,7 +189,7 @@ describe('generateCoverageExecutionManifest — guard order', () => {
     writeObjects({ standalone_files: [], strategy_objects: [], iteration_fixture_bindings: [] })
     writeFileSync(join(runDir, 'coverage_policy.json'), '{ this is not json')
 
-    await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/fixture coverage incomplete/)
+    await expect(generateCoverageExecutionManifest(runDir, LEGACY)).rejects.toThrow(/fixture coverage incomplete/)
   })
 
   // O5: the resume branch precedes the fresh-freeze branch, so a resume never
@@ -186,10 +200,10 @@ describe('generateCoverageExecutionManifest — guard order', () => {
     writeEnvironment()
     writeObjects(V2_OBJECTS_TO_CREATE)
 
-    const first = await generateCoverageExecutionManifest(runDir)
+    const first = await generateCoverageExecutionManifest(runDir, LEGACY)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ scenarios: [] }))
 
-    const second = await generateCoverageExecutionManifest(runDir)
+    const second = await generateCoverageExecutionManifest(runDir, LEGACY)
 
     expect(second.content_hash).toBe(first.content_hash)
     expect(JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8')).scenarios).toEqual([])
@@ -207,6 +221,7 @@ describe('generateCoverageExecutionManifest — v3 resume checks', () => {
     runDir = mkdtempSync(join(tmpdir(), 'manifest-v3-resume-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), V1_PLAN_MD)
+    writeClosedClarification(runDir, V1_PLAN_MD)
   })
   afterEach(() => rmSync(runDir, { recursive: true, force: true }))
 
@@ -289,6 +304,7 @@ describe('resolveExecutionContractForRun — mode off is a true rollback positio
     runDir = mkdtempSync(join(tmpdir(), 'manifest-rollback-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), V1_PLAN_MD)
+    writeClosedClarification(runDir, V1_PLAN_MD)
   })
   afterEach(() => rmSync(runDir, { recursive: true, force: true }))
 

@@ -110,7 +110,7 @@ function seedStrategyRun(runDir) {
 
 function runStage(runDir, stage, extraArgs = []) {
   return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir, ...extraArgs], {
-    env: { ...process.env, QA_EXECUTION_CONTRACT_MODE: 'enforce' },
+    env: { ...process.env, QA_EXECUTION_CONTRACT_MODE: 'enforce', QA_CLARIFICATION_LEGACY: '1' },
     encoding: 'utf8', timeout: 20000,
   })
 }

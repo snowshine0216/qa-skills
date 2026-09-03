@@ -31,6 +31,11 @@ function hashOf(content) {
   return createHash('sha256').update(Buffer.from(content)).digest('hex')
 }
 
+function writeEmptyClarificationClaims(runDir) {
+  mkdirSync(join(runDir, 'clarification'), { recursive: true })
+  writeFileSync(join(runDir, 'clarification', 'candidate_claims.json'), '[]\n')
+}
+
 // ADR 0025: the decision gate now resolves before REFINE_NOOP, before the
 // spine-refresh leg, and before the UX gate's 'proceed' path continues — an
 // un-mapped feature halts (exit 5) before any of THIS file's actual subjects
@@ -86,6 +91,7 @@ describe('runRefine — dispatch subprocess smoke (no cached disposition output)
   it('emits SPAWN_MANIFEST for the qa-refine-diff agent when evidence changed and no dispositions file exists yet', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-dispatch-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
 
     const jiraContent = '# Jira Issue\n\nsummary'
     writeFileSync(join(runDir, 'context', `jira_issue_${FEATURE_ID}.md`), jiraContent)
@@ -129,6 +135,7 @@ describe('runRefine — add + merge-into apply subprocess smoke (synthetic late-
   it('applies a pre-resolved add + merge-into disposition set, archives the baseline, clears figma-pending, and rewrites the evidence manifest', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-apply-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
 
     const jiraContent = '# Jira Issue\n\nsummary'
     const figmaContent = 'late figma capture: scenario B folds into scenario A; introduces a new sort-reset flow'
@@ -240,6 +247,7 @@ describe('runRefine — journey synthesis table preservation gate (Finding 2)', 
   it('fails the refine apply gate when a supersede leaves a stale Journey Synthesis Table chain reference', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-jst-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
 
     writeFileSync(join(runDir, 'context', `jira_issue_${JST_FEATURE_ID}.md`), '# Jira Issue\n\nsummary')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_WITH_JST)
@@ -302,6 +310,7 @@ describe('runRefine — spine-refresh warning when no prior spine exists to refr
   it('prints the bootstrap-specific REFINE_SPINE_STALE (never "re-run --refine") once new evidence is confirmed, ahead of applying dispositions', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-spine-stale-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
 
     writeFileSync(join(runDir, 'context', `jira_issue_${SPINE_FEATURE_ID}.md`), '# Jira Issue\n\nsummary')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
@@ -353,6 +362,7 @@ describe('runRefine — UX gate smoke (a): hard halt (AC-13)', () => {
   it('marker + no arrival + probe unreachable + no flag → exit 3, plan untouched, marker retained', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-a-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
     writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), '# Jira Issue\n\nsummary')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({
@@ -388,6 +398,7 @@ describe('runRefine — UX gate smoke (b): provisional proceed (AC-14)', () => {
   it('marker + unreachable + --allow-provisional-ux + changed non-figma evidence → REFINE_APPLIED, marker retained, banner preserved', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-b-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
     writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), '# Jira Issue\n\noperator supplement')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_WITH_BANNER)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({
@@ -425,6 +436,7 @@ describe('runRefine — UX gate smoke (c): arrival clears (AC-15)', () => {
   it('marker + a recognizer-conformant /figma/i capture in context/ → REFINE_APPLIED, marker cleared', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-c-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
     const jira = '# Jira Issue\n\nsummary'
     writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jira)
     // A late Figma capture (basename matches /figma/i, distinct from the metadata file).
@@ -468,6 +480,7 @@ describe('runRefine — UX gate smoke (d): no marker skips (AC-16)', () => {
   it('no figma-pending marker → gate skipped (no probe), refine applies as before', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-d-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
     writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), '# Jira Issue\n\nsummary')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: FID }, null, 2))
@@ -509,6 +522,7 @@ describe('runRefine — UX gate smoke (e): arrival clears + header re-render (fo
   it('re-renders the committed header when the marker clears — banner gone, UX / Figma row added, body preserved', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-gate-e-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
     const jira = '# Jira Issue\n\nsummary'
     writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jira)
     // A late Figma capture (basename matches /figma/i, distinct from the metadata file).

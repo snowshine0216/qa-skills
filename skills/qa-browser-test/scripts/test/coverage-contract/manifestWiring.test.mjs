@@ -39,6 +39,8 @@ function seedRunDir(runDir, { planMd, objectsToCreate }) {
   }
 }
 
+const LEGACY = { QA_CLARIFICATION_LEGACY: '1' }
+
 const V2_OBJECTS_TO_CREATE = {
   standalone_files: [],
   strategy_objects: [
@@ -58,7 +60,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
   it('writes coverage_execution_manifest.json with coverage_contract_version 2 and a content_hash for a v2 run', async () => {
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-    const manifest = await generateCoverageExecutionManifest(runDir)
+    const manifest = await generateCoverageExecutionManifest(runDir, LEGACY)
 
     expect(manifest.coverage_contract_version).toBe(2)
     expect(manifest.content_hash).toMatch(/^[0-9a-f]{64}$/)
@@ -74,7 +76,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
   it('does NOT write a v2 manifest for a v1 run (no Iterates:, no bindings)', async () => {
     seedRunDir(runDir, { planMd: V1_PLAN_MD, objectsToCreate: { standalone_files: [], strategy_objects: [] } })
 
-    const result = await generateCoverageExecutionManifest(runDir)
+    const result = await generateCoverageExecutionManifest(runDir, LEGACY)
 
     expect(result).toBeNull()
     expect(existsSync(join(runDir, 'coverage_execution_manifest.json'))).toBe(false)
@@ -83,18 +85,18 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
   it('throws (never silently falls back to v1) when the plan declares Iterates: but Stage 2 produced no bindings at all', async () => {
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: { standalone_files: [], strategy_objects: [] } })
 
-    await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/fixture coverage incomplete/)
+    await expect(generateCoverageExecutionManifest(runDir, LEGACY)).rejects.toThrow(/fixture coverage incomplete/)
     expect(existsSync(join(runDir, 'coverage_execution_manifest.json'))).toBe(false)
   })
 
   it('is idempotent — a second call does not rewrite an existing manifest', async () => {
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-    const first = await generateCoverageExecutionManifest(runDir)
+    const first = await generateCoverageExecutionManifest(runDir, LEGACY)
     const manifestPath = join(runDir, 'coverage_execution_manifest.json')
     const firstOnDisk = readFileSync(manifestPath, 'utf8')
 
-    const second = await generateCoverageExecutionManifest(runDir)
+    const second = await generateCoverageExecutionManifest(runDir, LEGACY)
 
     expect(second.content_hash).toBe(first.content_hash)
     expect(readFileSync(manifestPath, 'utf8')).toBe(firstOnDisk)
@@ -107,7 +109,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
   it('persists a manifest whose content_hash round-trips through freezeManifest, with no carried_results key on disk', async () => {
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-    await generateCoverageExecutionManifest(runDir)
+    await generateCoverageExecutionManifest(runDir, LEGACY)
 
     const manifestPath = join(runDir, 'coverage_execution_manifest.json')
     const onDisk = JSON.parse(readFileSync(manifestPath, 'utf8'))
@@ -120,7 +122,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
   it('does not write a carried_results.json sibling file when there are no carried results', async () => {
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-    await generateCoverageExecutionManifest(runDir)
+    await generateCoverageExecutionManifest(runDir, LEGACY)
 
     expect(existsSync(join(runDir, 'carried_results.json'))).toBe(false)
   })
@@ -128,8 +130,8 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
   it('returns the same normalized shape (no carried_results key) whether freshly written or read from the on-disk cache', async () => {
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-    const first = await generateCoverageExecutionManifest(runDir)
-    const second = await generateCoverageExecutionManifest(runDir)
+    const first = await generateCoverageExecutionManifest(runDir, LEGACY)
+    const second = await generateCoverageExecutionManifest(runDir, LEGACY)
 
     expect(first.carried_results).toBeUndefined()
     expect(second.carried_results).toBeUndefined()
@@ -149,7 +151,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
     }
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: incompleteObjects })
 
-    await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/fixture coverage incomplete/)
+    await expect(generateCoverageExecutionManifest(runDir, LEGACY)).rejects.toThrow(/fixture coverage incomplete/)
     expect(existsSync(join(runDir, 'coverage_execution_manifest.json'))).toBe(false)
   })
 
@@ -165,7 +167,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
   it('persists via the atomic writer — no stray .tmp file left behind, and content_hash round-trips', async () => {
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-    const manifest = await generateCoverageExecutionManifest(runDir)
+    const manifest = await generateCoverageExecutionManifest(runDir, LEGACY)
 
     const entries = readdirSync(runDir)
     expect(entries.some((name) => name.includes('.tmp'))).toBe(false)
@@ -181,7 +183,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
     it('resuming with UNCHANGED inputs reuses the existing manifest verbatim — no throw, same content_hash (normal resume must not spuriously halt)', async () => {
       seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-      const first = await generateCoverageExecutionManifest(runDir)
+      const first = await generateCoverageExecutionManifest(runDir, LEGACY)
       const manifestPath = join(runDir, 'coverage_execution_manifest.json')
       const onDiskBefore = readFileSync(manifestPath, 'utf8')
 
@@ -192,7 +194,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
       let second
       let threw = null
       try {
-        second = await generateCoverageExecutionManifest(runDir)
+        second = await generateCoverageExecutionManifest(runDir, LEGACY)
       } catch (err) {
         threw = err
       }
@@ -205,7 +207,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
     it('resuming after the source plan gained a new Iterates: value THROWS an actionable stale-manifest error and does not overwrite the on-disk manifest', async () => {
       seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-      await generateCoverageExecutionManifest(runDir)
+      await generateCoverageExecutionManifest(runDir, LEGACY)
       const manifestPath = join(runDir, 'coverage_execution_manifest.json')
       const onDiskBefore = readFileSync(manifestPath, 'utf8')
 
@@ -234,7 +236,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
       }
       seedRunDir(runDir, { planMd: MUTATED_PLAN_MD, objectsToCreate: MUTATED_OBJECTS_TO_CREATE })
 
-      await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/stale manifest/)
+      await expect(generateCoverageExecutionManifest(runDir, LEGACY)).rejects.toThrow(/stale manifest/)
 
       // Nothing on disk changed — no silent reuse, no silent overwrite.
       expect(readFileSync(manifestPath, 'utf8')).toBe(onDiskBefore)
@@ -247,7 +249,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
     it('resuming after the source plan was DOWNGRADED from v2 to v1 throws an actionable rejection instead of silently reverting to v1', async () => {
       seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
 
-      const frozen = await generateCoverageExecutionManifest(runDir)
+      const frozen = await generateCoverageExecutionManifest(runDir, LEGACY)
       expect(frozen.coverage_contract_version).toBe(2)
       const manifestPath = join(runDir, 'coverage_execution_manifest.json')
       const onDiskBefore = readFileSync(manifestPath, 'utf8')
@@ -255,7 +257,7 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
       // The operator strips every Iterates: declaration from the source plan mid-run-dir.
       seedRunDir(runDir, { planMd: V1_PLAN_MD, objectsToCreate: { standalone_files: [], strategy_objects: [] } })
 
-      await expect(generateCoverageExecutionManifest(runDir))
+      await expect(generateCoverageExecutionManifest(runDir, LEGACY))
         .rejects.toThrow(/source plan downgraded from v2 to v1 while a frozen v2 manifest exists/)
 
       // The failure path must not partially write: the frozen manifest is byte-identical.
@@ -265,10 +267,10 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
 
     it('the downgrade rejection names the operator remedy (fresh run dir, or explicit regeneration)', async () => {
       seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
-      await generateCoverageExecutionManifest(runDir)
+      await generateCoverageExecutionManifest(runDir, LEGACY)
       seedRunDir(runDir, { planMd: V1_PLAN_MD, objectsToCreate: { standalone_files: [], strategy_objects: [] } })
 
-      await expect(generateCoverageExecutionManifest(runDir))
+      await expect(generateCoverageExecutionManifest(runDir, LEGACY))
         .rejects.toThrow(/start a fresh run dir or explicitly regenerate the coverage artifacts/)
     })
 
@@ -276,11 +278,11 @@ describe('generateCoverageExecutionManifest (Stage 2 -> Stage 3 boundary)', () =
     it('a v1 run with NO existing manifest still returns null — the downgrade guard adds no new failure mode', async () => {
       seedRunDir(runDir, { planMd: V1_PLAN_MD, objectsToCreate: { standalone_files: [], strategy_objects: [] } })
 
-      await expect(generateCoverageExecutionManifest(runDir)).resolves.toBeNull()
+      await expect(generateCoverageExecutionManifest(runDir, LEGACY)).resolves.toBeNull()
       expect(existsSync(join(runDir, 'coverage_execution_manifest.json'))).toBe(false)
 
       // Idempotent: a second v1 pass is still a clean no-op.
-      await expect(generateCoverageExecutionManifest(runDir)).resolves.toBeNull()
+      await expect(generateCoverageExecutionManifest(runDir, LEGACY)).resolves.toBeNull()
     })
   })
 })
@@ -298,7 +300,7 @@ describe('generateCoverageExecutionManifest — freeze-time scenario seeding (fi
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(defaultTask('R', '/plan.md', null, {})))
 
-    const manifest = await generateCoverageExecutionManifest(runDir)
+    const manifest = await generateCoverageExecutionManifest(runDir, LEGACY)
     const browserUnitIds = manifest.execution_units.filter((u) => u.kind === 'browser').map((u) => u.id)
     expect(browserUnitIds.length).toBeGreaterThan(0)
 
@@ -312,7 +314,7 @@ describe('generateCoverageExecutionManifest — freeze-time scenario seeding (fi
 
   it('does not write task.json at all when no task.json exists yet (never conjures one into existence)', async () => {
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
-    await generateCoverageExecutionManifest(runDir)
+    await generateCoverageExecutionManifest(runDir, LEGACY)
     expect(existsSync(join(runDir, 'task.json'))).toBe(false)
   })
 
@@ -320,7 +322,7 @@ describe('generateCoverageExecutionManifest — freeze-time scenario seeding (fi
     seedRunDir(runDir, { planMd: V2_PLAN_MD, objectsToCreate: V2_OBJECTS_TO_CREATE })
     writeFileSync(join(runDir, 'task.json'), JSON.stringify(defaultTask('R', '/plan.md', null, {})))
 
-    const first = await generateCoverageExecutionManifest(runDir)
+    const first = await generateCoverageExecutionManifest(runDir, LEGACY)
     const afterFirst = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
 
     // Simulate real progress: mark the first unit passed.
@@ -330,7 +332,7 @@ describe('generateCoverageExecutionManifest — freeze-time scenario seeding (fi
 
     // Resume — unchanged inputs, so this hits the cache-hit (`existing`) branch, which
     // must never re-seed or otherwise touch task.json.
-    const second = await generateCoverageExecutionManifest(runDir)
+    const second = await generateCoverageExecutionManifest(runDir, LEGACY)
     expect(second.content_hash).toBe(first.content_hash)
     const afterSecond = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(afterSecond.scenarios[0].status).toBe('pass')
@@ -343,7 +345,7 @@ describe('generateCoverageExecutionManifest — freeze-time scenario seeding (fi
     const ghost = { id: 'ghost-unit-from-a-prior-plan-revision', title: 'Stale', priority: 'P3', status: 'pass' }
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ ...baseTask, scenarios: [ghost] }))
 
-    await generateCoverageExecutionManifest(runDir)
+    await generateCoverageExecutionManifest(runDir, LEGACY)
 
     const task = JSON.parse(readFileSync(join(runDir, 'task.json'), 'utf8'))
     expect(task.scenarios.some((s) => s.id === 'ghost-unit-from-a-prior-plan-revision')).toBe(false)

@@ -50,6 +50,7 @@ const SIMPLIFIED_ORDER = [
   'phase_1_evidence_gathering',
   'phase_2_artifact_index',
   'phase_2_5_coverage_spine',
+  'phase_clarification',
   ...V5_GATES,
   'phase_4_5_xf_audit',
   'phase_5b_checkpoint_refactor',
@@ -85,9 +86,10 @@ describe('isPhasePast across generator orders', () => {
   })
 
   it('resume after 4.5 treats v5 generate as already past so --resume does not re-open it', () => {
-    expect(PHASE_ORDER_UNION).toHaveLength(18)
-    expect(PHASE_ORDER_UNION.slice(4, 9)).toEqual([
+    expect(PHASE_ORDER_UNION).toHaveLength(19)
+    expect(PHASE_ORDER_UNION.slice(4, 10)).toEqual([
       'phase_2_5_coverage_spine',
+      'phase_clarification',
       ...V5_GATES,
     ])
     expect(isPhasePast('phase_4_5_xf_audit', 'phase_v5_analyze')).toBe(true)
@@ -100,8 +102,8 @@ describe('isPhasePast across generator orders', () => {
 })
 
 describe('tracePipelineFor', () => {
-  it('comprehensive reserved set stays length 14 and matches TRACE_PIPELINE', () => {
-    expect(TRACE_PIPELINE).toHaveLength(14)
+  it('comprehensive reserved set stays length 15 and matches TRACE_PIPELINE', () => {
+    expect(TRACE_PIPELINE).toHaveLength(15)
     expect(tracePipelineFor('comprehensive')).toEqual(TRACE_PIPELINE)
   })
 
@@ -114,6 +116,7 @@ describe('tracePipelineFor', () => {
       'phase1',
       'phase2',
       'phase2_5',
+      'phase_clarification',
       ...V5_PHASE_IDS,
       'phase4_5',
       'phase5b',

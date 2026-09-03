@@ -36,6 +36,7 @@ import { JSDOM } from 'jsdom'
 import { startServer, parseArgs } from '../server.mjs'
 import { DASHBOARD_ASSET_MANIFEST, DASHBOARD_REVISION_HEADER } from '../dashboardAssets.mjs'
 import { skillProfile } from '../skillRegistry.mjs'
+import { TRACE_PIPELINE } from '../../../skills/qa-plan-orchestrator/scripts/lib/workflowState/phasePipeline.mjs'
 import { REPORT_SCHEMA_VERSION } from '../../../lib/run-trace/report.mjs'
 import {
   deterministicIntegrityReviewMode,
@@ -1370,8 +1371,10 @@ describe('which report you are looking at', () => {
     const body = await detailFor(RUN2)
     expect(body.source).toBe('recomputed_absent')
     // The pipeline came from the registry, so every reserved phase is present
-    // even though this run traced nothing at all.
-    expect(body.detail.phases).toHaveLength(14)
+    // even though this run traced nothing at all. Follow production TRACE_PIPELINE
+    // (comprehensive PHASE_ORDER), never a stale reserved-set length.
+    expect(body.detail.phases).toHaveLength(TRACE_PIPELINE.length)
+    expect(TRACE_PIPELINE).toHaveLength(15)
     expect(body.detail.phases.every((row) => row.disposition === 'not_run')).toBe(true)
   })
 
@@ -1842,9 +1845,10 @@ describe('parseArgs', () => {
 })
 
 describe('skillProfile', () => {
-  it('carries the orchestrator pipeline and its 14-phase legend', () => {
+  it('carries the orchestrator pipeline and its 15-phase legend', () => {
     const profile = skillProfile('qa-plan-orchestrator')
-    expect(profile.pipeline).toHaveLength(14)
+    expect(profile.pipeline).toEqual(TRACE_PIPELINE)
+    expect(profile.pipeline).toHaveLength(15)
     expect(profile.phaseNotes.phase_4c_compress.label).toBe('P4c')
   })
 

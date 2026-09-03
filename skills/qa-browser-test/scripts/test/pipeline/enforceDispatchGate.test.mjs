@@ -88,7 +88,7 @@ function seedEnforceRunDir(runId) {
 
 function runStage(runDir, stage, mode, extraEnv = {}) {
   return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir], {
-    env: { ...process.env, QA_EXECUTION_CONTRACT_MODE: mode, ...extraEnv },
+    env: { ...process.env, QA_EXECUTION_CONTRACT_MODE: mode, QA_CLARIFICATION_LEGACY: '1', ...extraEnv },
     encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
   })
 }

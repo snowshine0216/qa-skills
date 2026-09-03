@@ -147,7 +147,7 @@ describe('declaredPhaseIo — inputs are the phase\'s real prerequisite contract
 // read files. The gate table is still used; it is no longer the only source.
 describe('declaredPhaseIo — every phase declares the state it reads', () => {
   const PIPELINE = [
-    'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase3', 'phase4a',
+    'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase_clarification', 'phase3', 'phase4a',
     'phase4c', 'phase4b', 'phase4_5', 'phase5a', 'phase5b', 'phase6', 'phase7',
   ]
 

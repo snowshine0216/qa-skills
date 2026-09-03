@@ -92,6 +92,7 @@ describe('run.sh Stage 2 A2–A4', () => {
       'hidden',
       '--bind-map',
       bad,
+      '--legacy-plan',
     ], mainRoot)
     expect(resumed.status, describeSpawn(resumed)).toBe(0)
     expect(combined(resumed)).toContain('SPAWN_MANIFEST:')
@@ -118,6 +119,7 @@ describe('run.sh Stage 2 A2–A4', () => {
       'hidden',
       '--bind-map',
       BIND_FIXTURE,
+      '--legacy-plan',
     ], mainRoot)
     expect(resumed.status, describeSpawn(resumed)).toBe(0)
     expect(combined(resumed)).toContain('SPAWN_MANIFEST:')

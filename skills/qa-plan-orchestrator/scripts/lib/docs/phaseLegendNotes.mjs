@@ -31,6 +31,10 @@ export const PHASE_LEGEND_NOTES = {
     label: 'P2.5',
     note: 'feature type and <code>capability_applicability</code> come only from an operator declaration or persisted decision; an unknown or unconfirmed decision <strong>halts</strong> (there is no inference). Dimensions then source capability-matrix → <strong>opt-in selected sibling QA plans</strong> → taxonomy backstop, with unresolved rows surfaced as top-level <code>unconfirmed[]</code>; <code>operator_overrides</code> merge forward on every regen and sibling manifest provenance validates before any spine swap',
   },
+  phase_clarification: {
+    label: 'Clarify',
+    note: 'post-spine semantic gate: spawn analysis for candidate claims, ingest clarification, overlay accepted applicability onto the live spine, and <strong>halt unresolved blockers (exit 9)</strong>',
+  },
   phase_3_coverage_mapping: {
     label: 'P3',
     note: 'ledger seeded from spine rows; every wiki article dispositioned in <strong>## Prior Knowledge Applied</strong> (validator-gated); then <strong>priority budget</strong> → task.priority_budget',
@@ -41,7 +45,7 @@ export const PHASE_LEGEND_NOTES = {
   },
   phase_4c_compress: {
     label: 'P4c',
-    note: '<strong>conditional — exhaustive mode only.</strong> Compresses same-behavior candidate scenarios into one Iterates-carrying scenario, keeping them separate on divergent expected results. This is the phase that makes the pipeline 14 executed rather than 13 unconditional.',
+    note: '<strong>conditional — exhaustive mode only.</strong> Compresses same-behavior candidate scenarios into one Iterates-carrying scenario, keeping them separate on divergent expected results. This is the phase that makes the pipeline 15 executed rather than 14 unconditional.',
   },
   phase_4b_top_category_draft: {
     label: 'P4b',

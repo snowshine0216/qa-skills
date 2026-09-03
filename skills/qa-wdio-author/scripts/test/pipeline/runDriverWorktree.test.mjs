@@ -57,6 +57,7 @@ describe('runSkill WorktreeError', () => {
         '--automation-user', 'eligible',
         '--ineligible-user', 'hidden',
         '--bind-map', BIND_FIXTURE,
+        '--legacy-plan',
       ],
       env,
     })

@@ -3,9 +3,11 @@ import {
   CONTRACT_SCHEMA_VERSION,
   CONTRACT_SCHEMA_VERSION_V1,
   CONTRACT_SCHEMA_VERSION_V2,
+  CONTRACT_SCHEMA_VERSION_V3,
   CONTRACT_TOP_LEVEL_KEYS,
   CONTRACT_TOP_LEVEL_KEYS_V1,
   CONTRACT_TOP_LEVEL_KEYS_V2,
+  CONTRACT_TOP_LEVEL_KEYS_V3,
   CONTRACT_MODES,
   BINDING_REQUIREMENT_KINDS,
   CONTRACT_PATH_ROOT,
@@ -21,10 +23,11 @@ import {
 } from '../../lib/contract/schema.mjs'
 
 describe('CONTRACT_SCHEMA_VERSION', () => {
-  it('defaults new runs to v2 and keeps the v1 constant', () => {
+  it('defaults new runs to v3 and keeps the v1 and v2 constants', () => {
     expect(CONTRACT_SCHEMA_VERSION_V1).toBe('wdio-author-contract/v1')
     expect(CONTRACT_SCHEMA_VERSION_V2).toBe('wdio-author-contract/v2')
-    expect(CONTRACT_SCHEMA_VERSION).toBe(CONTRACT_SCHEMA_VERSION_V2)
+    expect(CONTRACT_SCHEMA_VERSION_V3).toBe('wdio-author-contract/v3')
+    expect(CONTRACT_SCHEMA_VERSION).toBe(CONTRACT_SCHEMA_VERSION_V3)
   })
 })
 
@@ -84,6 +87,14 @@ describe('generic-v2 contract schema data', () => {
       'ci',
     ])
     expect(Object.isFrozen(CONTRACT_TOP_LEVEL_KEYS_V2)).toBe(true)
+  })
+
+  it('adds required clarification_sha256 to v3 top-level keys', () => {
+    expect([...CONTRACT_TOP_LEVEL_KEYS_V3]).toEqual([
+      ...CONTRACT_TOP_LEVEL_KEYS_V2,
+      'clarification_sha256',
+    ])
+    expect(Object.isFrozen(CONTRACT_TOP_LEVEL_KEYS_V3)).toBe(true)
   })
 
   it('freezes v2 case, procedure, step, mode, and coverage constants', () => {

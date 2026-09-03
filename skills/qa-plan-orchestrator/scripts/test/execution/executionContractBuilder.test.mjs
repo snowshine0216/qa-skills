@@ -66,7 +66,7 @@ const baseInputs = (over = {}) => ({
 describe('buildExecutionContract — envelope', () => {
   it('emits the distinct version fields, feature id, and plan sha', () => {
     const contract = buildExecutionContract(baseInputs())
-    expect(contract.execution_contract_schema_version).toBe(3)
+    expect(contract.execution_contract_schema_version).toBe(4)
     expect(contract.browser_coverage_contract_version).toBe(3)
     expect(contract.feature_id).toBe(FEATURE)
     expect(contract.plan_sha256).toBe('a'.repeat(64))

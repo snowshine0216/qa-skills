@@ -170,12 +170,12 @@ describe('runReportCli — single run', () => {
     expect(runReportCli(['--run-dir', runDir, '--generated-at', GENERATED_AT], io)).toBe(0)
     const stages = JSON.parse(readFileSync(join(runDir, 'run_report.json'), 'utf8')).stages
     expect(stages.map((row) => row.stage)).toEqual([
-      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase_clarification',
       'phase_v5_analyze', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor',
       'phase4_5', 'phase5b', 'phase7',
     ])
     expect(stages.filter((row) => row.outcome === 'not_run').map((row) => row.stage)).toEqual([
-      'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase_clarification',
       'phase_v5_review', 'phase_v5_refactor',
       'phase4_5', 'phase5b', 'phase7',
     ])

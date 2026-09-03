@@ -13,6 +13,7 @@ const SHARED_PREFIX_GATES = Object.freeze([
   'phase_1_evidence_gathering',
   'phase_2_artifact_index',
   'phase_2_5_coverage_spine',
+  'phase_clarification',
 ])
 
 function normalizeToken(value) {
@@ -99,7 +100,7 @@ function laterPhaseResumeError(task) {
   const phase = task?.current_phase || 'unknown'
   return (
     `This in-flight run has no generator stamp (current_phase=${phase}). ` +
-    '--resume after phase_2_5 cannot continue this tree. ' +
+    '--resume after the shared prefix cannot continue this tree. ' +
     'Start a new run (omit --generator → first-entry simplified).'
   )
 }

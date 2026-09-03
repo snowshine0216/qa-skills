@@ -17,6 +17,8 @@ import {
   PRIORITY_RANK, uniqSorted, highestPriority, indexRisksById,
   deriveScenarioMeta, partitionJourneys, groupStateCompatible,
 } from './executionCampaignGrouping.mjs'
+import { coveringKeysForStep } from '../clarification/coveringJoin.mjs'
+import { clarificationDigest } from '../clarification/closure.mjs'
 import {
   EXECUTION_CONTRACT_SCHEMA_VERSION, BROWSER_COVERAGE_CONTRACT_VERSION,
 } from './executionContractSchema.mjs'
@@ -135,6 +137,16 @@ function buildCampaigns({ scenarios, riskById, idMigrations, fixtures, prerequis
   return orderAndStamp(units)
 }
 
+function stampCheckClaimKeys(campaigns, coverings) {
+  return campaigns.map((campaign) => ({
+    ...campaign,
+    checks: campaign.checks.map((check) => ({
+      ...check,
+      claim_keys: coveringKeysForStep({ action: check.action, expected: check.oracle }, coverings),
+    })),
+  }))
+}
+
 export function buildExecutionContract({
   featureId, planSha256 = null, scenarios = [], riskVectors = [], idMigrations = [],
   deferredCoverage = [], evidenceNamedCoordinates = [], fixtures = [], manualGates = {},
@@ -142,6 +154,7 @@ export function buildExecutionContract({
   selection = {}, previous = null, fixturesRequired = false,
   dependencyClassification = 'not_requested',
   observableSubstitutions = {}, observableEscalations = {},
+  clarification_sha256 = null, coverings = [],
 } = {}) {
   const riskById = indexRisksById(riskVectors)
   const classifiedFormB = fixturesRequired === false && dependencyClassification !== 'not_requested'
@@ -166,15 +179,17 @@ export function buildExecutionContract({
     prerequisites: effectivePrerequisites, scenarioDependencies,
     fixturesRequired, dependencyClassification, observableEscalations, ctx,
   })
+  const stamped = stampCheckClaimKeys(campaigns, coverings)
   return {
     execution_contract_schema_version: EXECUTION_CONTRACT_SCHEMA_VERSION,
     browser_coverage_contract_version: BROWSER_COVERAGE_CONTRACT_VERSION,
     feature_id: featureId,
     plan_sha256: planSha256,
+    clarification_sha256: clarification_sha256 ?? clarificationDigest([]),
     knowledge_feedback: buildProbes(effectiveFixtures),
-    campaigns,
-    manual_gates: campaigns.filter((c) => GATED_ROUTES.includes(c.route)).map((c) => manualGateFor(c, manualGates)),
+    campaigns: stamped,
+    manual_gates: stamped.filter((c) => GATED_ROUTES.includes(c.route)).map((c) => manualGateFor(c, manualGates)),
     deferred_coverage: normalizeDeferred(deferredCoverage),
-    id_migrations: buildIdMigrations(previous, campaigns),
+    id_migrations: buildIdMigrations(previous, stamped),
   }
 }

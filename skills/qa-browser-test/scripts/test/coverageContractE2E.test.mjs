@@ -566,7 +566,7 @@ describe('coverage-contract v1 isolation (Task 10)', () => {
   })
 
   it('generateCoverageExecutionManifest returns null and writes no manifest file for a v1 run', async () => {
-    const result = await generateCoverageExecutionManifest(runDir)
+    const result = await generateCoverageExecutionManifest(runDir, { QA_CLARIFICATION_LEGACY: '1' })
     expect(result).toBeNull()
     expect(existsSync(join(runDir, 'coverage_execution_manifest.json'))).toBe(false)
   })

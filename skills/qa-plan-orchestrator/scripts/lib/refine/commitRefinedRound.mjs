@@ -44,6 +44,10 @@ import {
   prepareAutomationRequirements,
   writeAutomationRequirementsSidecar,
 } from '../automationRequirements/emission.mjs'
+import {
+  assertPublicationClosure,
+  writeClarificationClosure,
+} from '../clarification/publication.mjs'
 
 // I/O: figma-header re-render (conditional on willClearFigmaPending) + the
 // pending-review notice re-derivation (always) — the two things that can
@@ -113,11 +117,15 @@ async function writeCommitCandidate(runDir, plan) {
   return candidatePath
 }
 
-async function prepareCommitContract({ prepareExecutionContractFn, runDir, featureId, plannedCommit, state }) {
+async function prepareCommitContract({
+  prepareExecutionContractFn, runDir, featureId, plannedCommit, state,
+  clarification_sha256, coverings,
+}) {
   if (!prepareExecutionContractFn) return { candidatePath: null, executionContract: null }
   const candidatePath = await writeCommitCandidate(runDir, plannedCommit)
   const executionContract = await prepareExecutionContractFn({
     featureId, runDir, planText: plannedCommit, sourcePath: candidatePath, task: state.task,
+    clarification_sha256, coverings,
   })
   return { candidatePath, executionContract }
 }
@@ -126,10 +134,17 @@ async function commitPlanAndSidecars({
   runDir, featureId, finalPath, plannedCommit, ts, state,
   prepareExecutionContractFn, writeExecutionContractSidecarFn, writeAutomationRequirementsSidecarFn,
 }) {
+  const assertion = await assertPublicationClosure({
+    featureId, planText: plannedCommit, runDir, task: state.task,
+  })
   const { candidatePath, executionContract } = await prepareCommitContract({
     prepareExecutionContractFn, runDir, featureId, plannedCommit, state,
+    clarification_sha256: assertion.clarification_sha256, coverings: assertion.coverings,
   })
-  const automationRequirements = prepareAutomationRequirements({ featureId, planText: plannedCommit })
+  const automationRequirements = prepareAutomationRequirements({
+    featureId, planText: plannedCommit,
+    clarification_sha256: assertion.clarification_sha256, coverings: assertion.coverings,
+  })
   await commitRefinedPlan({
     finalPath,
     archivePath: join(runDir, `qa_plan_final_pre-refine_${ts}.md`),
@@ -139,6 +154,7 @@ async function commitPlanAndSidecars({
   })
   if (executionContract) await writeExecutionContractSidecarFn(runDir, executionContract)
   await writeAutomationRequirementsSidecarFn(runDir, automationRequirements)
+  await writeClarificationClosure(runDir, assertion.closure)
   if (candidatePath) await unlink(candidatePath).catch(() => undefined)
 }
 

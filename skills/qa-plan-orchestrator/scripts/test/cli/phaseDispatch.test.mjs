@@ -17,6 +17,9 @@ vi.mock('../../lib/final/phase7Finalization.mjs', () => ({ runPhase7: vi.fn().mo
 vi.mock('../../lib/runPhase0_5.mjs', () => ({ runPhase0_5: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../../lib/runPhase2_5.mjs', () => ({ runPhase2_5: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../../lib/runPhase4_5.mjs', () => ({ runPhase4_5: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../../lib/clarification/runPhaseClarification.mjs', () => ({
+  runPhaseClarification: vi.fn().mockResolvedValue(undefined),
+}))
 
 const { dispatchPhase } = await import('../../lib/cli/phaseDispatch.mjs')
 const { runSpawnPhase } = await import('../../lib/spawn/runSpawnPhase.mjs')
@@ -25,6 +28,7 @@ const { runPhase7 } = await import('../../lib/final/phase7Finalization.mjs')
 const { runPhase0_5 } = await import('../../lib/runPhase0_5.mjs')
 const { runPhase2_5 } = await import('../../lib/runPhase2_5.mjs')
 const { runPhase4_5 } = await import('../../lib/runPhase4_5.mjs')
+const { runPhaseClarification } = await import('../../lib/clarification/runPhaseClarification.mjs')
 
 const FEATURE_ID = 'TEST-DISPATCH-1'
 
@@ -83,6 +87,16 @@ describe('dispatchPhase — non-runSpawnPhase routes', () => {
     try {
       await dispatchPhase('phase2_5', FEATURE_ID, runDir, false)
       expect(runPhase2_5).toHaveBeenCalledWith(FEATURE_ID, runDir)
+    } finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
+  })
+
+  it('phase_clarification -> the dynamically-imported runPhaseClarification(featureId, runDir)', async () => {
+    const runDir = makeRunDir()
+    try {
+      await dispatchPhase('phase_clarification', FEATURE_ID, runDir, false)
+      expect(runPhaseClarification).toHaveBeenCalledWith(FEATURE_ID, runDir)
     } finally {
       rmSync(runDir, { recursive: true, force: true })
     }

@@ -1,0 +1,43 @@
+{
+  "version": "qa-automation-requirements/v2",
+  "feature_id": "WIDGET-1",
+  "plan_sha256": "e266d219324427e13a53c83ed8ee21fb9f3974a67572446aa1ff045125b1374f",
+  "clarification_sha256": "85d33f83e739832eb5db9be725065e903e6ddb9582b2a2baf4068516b62f0ab2",
+  "requirements": [
+    {
+      "id": "req_c1e5d360",
+      "source": {
+        "scenario_id": "scenario-01",
+        "title": "Clock label appears",
+        "references": [
+          "qa_plan_final.md#scenario-01"
+        ]
+      },
+      "priority": "P1",
+      "targets": [
+        {
+          "surface": "Overlay-Canvas",
+          "mode": "compose"
+        }
+      ],
+      "iterates": [],
+      "fixture_refs": [],
+      "steps": [
+        {
+          "action": "Open the widget",
+          "expected": "Clock label: appear Clock label",
+          "claim_keys": [
+            "trc_e6f575c3"
+          ]
+        }
+      ],
+      "disposition": {
+        "kind": "lower_level",
+        "evidence": [
+          "qa_plan_final.md#scenario-01",
+          "surface Overlay-Canvas route undeclared"
+        ]
+      }
+    }
+  ]
+}

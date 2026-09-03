@@ -32,6 +32,7 @@ describe('BCIN-9016 coverage regression', () => {
       expect(row.steps).toEqual(scenarios[index].steps.filter(paired).map((step) => ({
         action: String(step.action).trim(),
         expected: String(step.expected).trim(),
+        claim_keys: [],
       })))
     })
     expect(has(sidecar.requirements, /consumption/i)).toBe(true)

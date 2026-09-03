@@ -1,0 +1,42 @@
+{
+  "version": "qa-automation-requirements/v2",
+  "feature_id": "WIDGET-1",
+  "plan_sha256": "70d1712c63b4206e8c966ea97f9c464398b81b3763067ea640d1d033f178211e",
+  "clarification_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "requirements": [
+    {
+      "id": "req_aaaaaaa1",
+      "source": {
+        "scenario_id": "scenario-01",
+        "title": "First open shows a stamp",
+        "references": [
+          "qa_plan_final.md#scenario-01"
+        ]
+      },
+      "priority": "P1",
+      "targets": [
+        {
+          "surface": "Library-Report",
+          "mode": "consumption"
+        }
+      ],
+      "iterates": [],
+      "fixture_refs": [],
+      "steps": [
+        {
+          "action": "Open the catalog item the first time",
+          "expected": "The stamp is a valid timestamp",
+          "claim_keys": [
+            "clk_widget_1"
+          ]
+        }
+      ],
+      "disposition": {
+        "kind": "e2e_candidate",
+        "evidence": [
+          "qa_plan_final.md#scenario-01"
+        ]
+      }
+    }
+  ]
+}

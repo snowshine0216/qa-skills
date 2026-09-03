@@ -49,8 +49,10 @@ describe('prepareAutomationRequirements', () => {
       version: AUTOMATION_REQUIREMENTS_VERSION,
       feature_id: FEATURE_ID,
       plan_sha256: planSha256(planText),
+      clarification_sha256: sidecar.clarification_sha256,
       requirements: [],
     })
+    expect(sidecar.clarification_sha256).toMatch(/^[0-9a-f]{64}$/)
     expect(validateAutomationRequirements(sidecar, { planText, featureId: FEATURE_ID }))
       .toEqual({ ok: true, failures: [] })
   })

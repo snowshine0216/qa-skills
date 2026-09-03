@@ -1,0 +1,336 @@
+{
+  "schema_version": 1,
+  "note": "Human-authored training and canary labels. No script writes this file. Holdout labels live only under sealed/classification.json.",
+  "features": [
+    {
+      "key": "BCED-5432",
+      "role": "training",
+      "blockers": [
+        {
+          "id": "bced-5432-workstation-comparison",
+          "implicated_property": "comparison",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "workstation"
+            ],
+            [
+              "parity",
+              "consistent",
+              "same capability"
+            ]
+          ],
+          "miss_shape": null
+        },
+        {
+          "id": "bced-5432-object-type-contradiction",
+          "implicated_property": "applicability",
+          "affected_property": null,
+          "kind": "contradictory_evidence",
+          "blocking": true,
+          "concepts": [
+            [
+              "dashboard"
+            ],
+            [
+              "report"
+            ],
+            [
+              "document",
+              "bot",
+              "hyper"
+            ]
+          ],
+          "miss_shape": null
+        },
+        {
+          "id": "bced-5432-dialog-transition",
+          "implicated_property": "expected_transition",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "dialog",
+              "prompt"
+            ],
+            [
+              "save"
+            ],
+            [
+              "appear",
+              "show",
+              "suppress",
+              "disabled"
+            ]
+          ],
+          "miss_shape": null
+        },
+        {
+          "id": "bced-5432-dont-show-persistence",
+          "implicated_property": "persistence",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "don't show",
+              "dont show",
+              "dismiss"
+            ],
+            [
+              "localstorage",
+              "session",
+              "user"
+            ]
+          ],
+          "miss_shape": null
+        }
+      ],
+      "clear_controls": [
+        {
+          "id": "bced-5432-viewer-out-of-scope",
+          "implicated_property": "applicability",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": false,
+          "closure_kind": "source_evidence",
+          "concepts": [
+            [
+              "viewer",
+              "history"
+            ],
+            [
+              "out of scope",
+              "does not require",
+              "deferred"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "BCVE-6124",
+      "role": "training",
+      "blockers": [
+        {
+          "id": "bcve-6124-flag-off-transition",
+          "implicated_property": "expected_transition",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "flag",
+              "disabled",
+              "off"
+            ],
+            [
+              "create",
+              "execute",
+              "export"
+            ],
+            [
+              "cannot",
+              "no longer",
+              "not available"
+            ]
+          ],
+          "miss_shape": null
+        },
+        {
+          "id": "bcve-6124-tos-cancel",
+          "implicated_property": "expected_transition",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "terms",
+              "agree"
+            ],
+            [
+              "cancel",
+              "close"
+            ],
+            [
+              "remain",
+              "disabled"
+            ]
+          ],
+          "miss_shape": null
+        },
+        {
+          "id": "bcve-6124-release-scope",
+          "implicated_property": "applicability",
+          "affected_property": null,
+          "kind": "contradictory_evidence",
+          "blocking": true,
+          "concepts": [
+            [
+              "26.08"
+            ],
+            [
+              "26.09"
+            ],
+            [
+              "feature flag",
+              "internal flag"
+            ]
+          ],
+          "miss_shape": null
+        },
+        {
+          "id": "bcve-6124-key-provenance",
+          "implicated_property": "provenance",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "api key",
+              "mapconfig"
+            ],
+            [
+              "workstation"
+            ],
+            [
+              "source",
+              "where"
+            ]
+          ],
+          "miss_shape": null
+        }
+      ],
+      "clear_controls": [
+        {
+          "id": "bcve-6124-mapbox-unchanged",
+          "implicated_property": "expected_transition",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": false,
+          "closure_kind": "source_evidence",
+          "concepts": [
+            [
+              "mapbox",
+              "legacy map"
+            ],
+            [
+              "continue to render",
+              "without changes"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "BCED-5250",
+      "role": "training",
+      "blockers": [
+        {
+          "id": "bced-5250-description-persist",
+          "implicated_property": "expected_transition",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "description"
+            ],
+            [
+              "persist",
+              "refresh",
+              "reopen"
+            ],
+            [
+              "save"
+            ]
+          ],
+          "miss_shape": null
+        },
+        {
+          "id": "bced-5250-without-authoring",
+          "implicated_property": "applicability",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "without opening",
+              "not opening"
+            ],
+            [
+              "library"
+            ]
+          ],
+          "miss_shape": null
+        },
+        {
+          "id": "bced-5250-rename-semantics",
+          "implicated_property": "affected_property",
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "rename shortcut"
+            ],
+            [
+              "object name"
+            ],
+            [
+              "distinct",
+              "not change"
+            ]
+          ],
+          "miss_shape": null,
+          "affected_property": null
+        },
+        {
+          "id": "bced-5250-in-editor-out",
+          "implicated_property": "applicability",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": true,
+          "concepts": [
+            [
+              "object properties",
+              "in-editor"
+            ],
+            [
+              "outside",
+              "out of scope",
+              "not required"
+            ]
+          ],
+          "miss_shape": null
+        }
+      ],
+      "clear_controls": [
+        {
+          "id": "bced-5250-reports-dashboards-only",
+          "implicated_property": "applicability",
+          "affected_property": null,
+          "kind": "requirement_gap",
+          "blocking": false,
+          "closure_kind": "source_evidence",
+          "concepts": [
+            [
+              "report"
+            ],
+            [
+              "dashboard"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "key": "BCFR-4963",
+      "role": "canary",
+      "blockers": [],
+      "clear_controls": []
+    }
+  ]
+}

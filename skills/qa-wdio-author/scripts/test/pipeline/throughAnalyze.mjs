@@ -35,6 +35,7 @@ export function sqlViewArgv(mainRoot, extras = []) {
     '--automation-user', 'tqmsuser',
     '--qa-plan', copyQaPlan(mainRoot),
     '--request-file', writeRequestFile(mainRoot, 'TC81200_1'),
+    '--legacy-plan',
     ...extras,
   ]
 }
@@ -49,6 +50,7 @@ export function proseArgv(mainRoot, extras = []) {
       mainRoot,
       'add a folder-filter suite that creates a new spec',
     ),
+    '--legacy-plan',
     ...extras,
   ]
 }
@@ -77,7 +79,12 @@ export async function throughAnalyze({ runSkill, argv, env, draft }) {
   if (isSpawnStdout(first)) {
     await writeDraft(first.runDir, draft)
     return runSkill({
-      argv: [argv[0], '--resume', '--run-id', first.runId],
+      argv: [
+        argv[0],
+        '--resume',
+        '--run-id', first.runId,
+        ...(argv.includes('--legacy-plan') ? ['--legacy-plan'] : []),
+      ],
       env,
     })
   }

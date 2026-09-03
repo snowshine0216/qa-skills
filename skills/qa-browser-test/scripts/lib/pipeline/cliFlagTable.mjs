@@ -70,7 +70,10 @@ const VALUE_FLAGS = {
 
 // The one flag that takes no value. It must not consume the following token, or
 // `--profiles-list --profile chrome` would swallow `--profile`.
-const VALUELESS_FLAGS = { '--profiles-list': 'profilesListMode' }
+const VALUELESS_FLAGS = {
+  '--profiles-list': 'profilesListMode',
+  '--legacy-plan': 'legacyPlan',
+}
 
 /**
  * Pure: `{ key, coerce }` for a value-taking flag, or null.

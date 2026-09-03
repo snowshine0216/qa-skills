@@ -1,0 +1,143 @@
+[
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "Library save comment dialog must be consistent with Workstation parity.",
+    "question_text": "Which Workstation properties must match for the comment dialog to pass?",
+    "implicated_property": "comparison",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "kind": "platform",
+        "token": "Library-Dashboard",
+        "mode": "authoring"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "BCED-5432",
+        "quote": "The experience should be consistent with the existing Change Journal comment workflow in Workstation and Developer.",
+        "sha256": "aaf5ab499cb3282ca01663eb6f1d5361becafd7f08a31cc231dc0219583008da",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "change_journal_comment_dialog",
+    "implication_citation": true,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "contradictory_evidence",
+    "claim_statement": "Jira lists Dashboards, Documents, Bots and Reports while design covers only Dashboard and Report.",
+    "question_text": "Which object types are in scope for the comment dialog?",
+    "implicated_property": "applicability",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "kind": "platform",
+        "token": "Library-Dashboard",
+        "mode": "authoring"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "BCED-5432",
+        "quote": "Library supports Change Journal comment entry for Dashboards, Documents, Bots, and Reports.",
+        "sha256": "3723bb2d7c9f115468238d3d13fefaa318b920a5f78e312a4a1fa4db889d6ffd",
+        "role": "implication"
+      },
+      {
+        "source_kind": "confluence",
+        "locator": "design",
+        "quote": "This design covers only Dashboard and Report objects in Library.",
+        "sha256": "f35dfc9c4b8d38f00326620eef1112b77b857c1fb6ceec8e5a76188881ea138e",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "object_types",
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "When save is clicked the comment dialog may appear or stay suppressed depending on settings.",
+    "question_text": "Does the comment prompt appear, remain-visible, hide, or stay disabled on save?",
+    "implicated_property": "expected_transition",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "confluence",
+        "locator": "design",
+        "quote": "If isUserCommentsEnabled() returns true, a UserCommentDialog modal opens",
+        "sha256": "eadd3b77fdd21e6aaf52c1729ac4baf258cf1b0537388cafcbcbd4007a6d65c9",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "change_journal_comment_dialog",
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "Don't show it again can dismiss the dialog for a user, session, or localStorage preference.",
+    "question_text": "Where is the dismiss preference persisted?",
+    "implicated_property": "persistence",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "confluence",
+        "locator": "design",
+        "quote": "Users can check \"Don't show it again\" to permanently dismiss the dialog",
+        "sha256": "a7ac0e1075b2d9674ae2f16165160f1425cae0c1041c8fbac6a06a4b62959ffa",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "disable_user_comments",
+    "implication_citation": true,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  }
+]

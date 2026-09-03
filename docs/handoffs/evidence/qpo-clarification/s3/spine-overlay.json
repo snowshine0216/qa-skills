@@ -1,0 +1,20 @@
+{
+  "platform_matrix": [
+    {
+      "token": "Overlay-Canvas",
+      "modes": [
+        "compose",
+        "consume"
+      ]
+    }
+  ],
+  "not-applicable": [],
+  "out-of-scope": [
+    {
+      "kind": "platform",
+      "token": "Overlay-Canvas",
+      "mode": "consume"
+    }
+  ],
+  "deferred": []
+}

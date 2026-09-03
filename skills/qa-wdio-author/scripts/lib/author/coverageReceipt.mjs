@@ -1,6 +1,6 @@
 // PURE: author coverage-receipt validation against a v2 contract. No I/O.
 import { isPlainObject } from '../contract/canonicalize.mjs'
-import { CONTRACT_SCHEMA_VERSION_V2 } from '../contract/schema.mjs'
+import { contractHasCoverageLedger } from '../contract/schema.mjs'
 import { exactKeyErrors } from '../contract/validateKeys.mjs'
 import { approvedPathAllowlist } from './approvedPaths.mjs'
 
@@ -154,6 +154,6 @@ export function validateCoverageReceipt({ receipt, contract, fileTexts } = {}) {
 }
 
 export function coverageReceiptErrors(contract, receipt, fileTexts) {
-  if (contract?.version !== CONTRACT_SCHEMA_VERSION_V2) return []
+  if (!contractHasCoverageLedger(contract?.version)) return []
   return validateCoverageReceipt({ receipt, contract, fileTexts }).errors
 }

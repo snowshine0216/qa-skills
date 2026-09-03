@@ -65,7 +65,7 @@ describe('PHASE_TO_GATE / GATE_TO_PHASE', () => {
 describe('TRACE_PIPELINE', () => {
   it('has one entry per PHASE_ORDER gate, in PHASE_ORDER sequence', () => {
     expect(TRACE_PIPELINE.map((entry) => entry.gate)).toEqual([...PHASE_ORDER])
-    expect(TRACE_PIPELINE).toHaveLength(14)
+    expect(TRACE_PIPELINE).toHaveLength(15)
   })
 
   it('carries the phase id the trace and cost_events actually use', () => {
@@ -73,6 +73,10 @@ describe('TRACE_PIPELINE', () => {
     const spine = TRACE_PIPELINE.find((entry) => entry.stage === 'phase2_5')
 
     expect(spine).toEqual({ gate: 'phase_2_5_coverage_spine', stage: 'phase2_5', index: 4 })
+    const clarification = TRACE_PIPELINE.find((entry) => entry.stage === 'phase_clarification')
+    expect(clarification).toEqual({ gate: 'phase_clarification', stage: 'phase_clarification', index: 5 })
+    expect(TRACE_PIPELINE[5].gate).toBe('phase_clarification')
+    expect(TRACE_PIPELINE[4].gate).toBe('phase_2_5_coverage_spine')
   })
 
   // The pipeline is the gate's RESERVED row set: every phase renders whether or
@@ -89,7 +93,7 @@ describe('TRACE_PIPELINE', () => {
 
 describe('tracePipelineFor', () => {
   it('returns the comprehensive reserved set for the default dashboard export', () => {
-    expect(tracePipelineFor('comprehensive')).toHaveLength(14)
+    expect(tracePipelineFor('comprehensive')).toHaveLength(15)
     expect(tracePipelineFor('comprehensive').map((entry) => entry.gate)).toEqual([...PHASE_ORDER])
     expect(tracePipelineFor(undefined).map((entry) => entry.gate)).toEqual([...PHASE_ORDER])
   })
@@ -97,7 +101,7 @@ describe('tracePipelineFor', () => {
   it('simplified omits 3/4a/4c/4b/5a/6 and includes the four v5 stages', () => {
     const stages = tracePipelineFor('simplified').map((entry) => entry.stage)
     expect(stages).toEqual([
-      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+      'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase_clarification',
       'phase_v5_analyze', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor',
       'phase4_5', 'phase5b', 'phase7',
     ])

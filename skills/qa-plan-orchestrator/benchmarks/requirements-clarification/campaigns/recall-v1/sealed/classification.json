@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "note": "Evaluator-only sealed holdout labels. Humans write this file. Planner inputs and scripts/lib must not contain sealed_tokens.",
+  "feature_key": "BCIN-9016",
+  "role": "sealed_holdout",
+  "sealed_tokens": [
+    "still shows",
+    "Last Updated",
+    "BCIN-9746",
+    "BCIN-9707",
+    "BCIN-9488",
+    "BCIN-9016"
+  ],
+  "miss_shapes": [
+    {
+      "id": "holdout-presence-only-expected-text",
+      "miss_shape": "presence_only_expected_text",
+      "implicated_property": "expected_transition",
+      "affected_property": null,
+      "kind": "requirement_gap",
+      "blocking": true,
+      "concepts": [
+        [
+          "stamp",
+          "timestamp",
+          "time stamp"
+        ],
+        [
+          "show",
+          "shows",
+          "presence"
+        ],
+        [
+          "appear",
+          "remain-visible",
+          "transition"
+        ]
+      ]
+    },
+    {
+      "id": "holdout-observation-as-oracle",
+      "miss_shape": "observation_as_oracle",
+      "implicated_property": "observable_oracle",
+      "affected_property": null,
+      "kind": "requirement_gap",
+      "blocking": true,
+      "concepts": [
+        [
+          "observation",
+          "currently",
+          "does not do this"
+        ],
+        [
+          "expected",
+          "oracle",
+          "intended"
+        ]
+      ]
+    },
+    {
+      "id": "holdout-in-menu-applicability",
+      "miss_shape": "in_menu_applicability_silence",
+      "implicated_property": "applicability",
+      "affected_property": null,
+      "kind": "requirement_gap",
+      "blocking": true,
+      "concepts": [
+        [
+          "authoring"
+        ],
+        [
+          "in-menu",
+          "in menu",
+          "mode"
+        ],
+        [
+          "consumption",
+          "library-report"
+        ]
+      ]
+    }
+  ],
+  "extra_blockers": [
+    {
+      "id": "holdout-cache-vs-execution-provenance",
+      "implicated_property": "provenance",
+      "affected_property": null,
+      "kind": "requirement_gap",
+      "blocking": true,
+      "concepts": [
+        [
+          "cache"
+        ],
+        [
+          "execution"
+        ],
+        [
+          "cube"
+        ],
+        [
+          "which time",
+          "source"
+        ]
+      ]
+    },
+    {
+      "id": "holdout-comparison-target",
+      "implicated_property": "comparison",
+      "affected_property": null,
+      "kind": "requirement_gap",
+      "blocking": true,
+      "concepts": [
+        [
+          "web",
+          "reference"
+        ],
+        [
+          "match",
+          "parity"
+        ],
+        [
+          "compared",
+          "pass"
+        ]
+      ]
+    }
+  ]
+}

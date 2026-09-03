@@ -23,17 +23,18 @@ const RUN_SH = readFileSync(join(SKILL_ROOT, 'scripts', 'run.sh'), 'utf8')
 const SKILL_MD = readFileSync(join(SKILL_ROOT, 'SKILL.md'), 'utf8')
 
 const COMPREHENSIVE_LABELS = [
-  '0', '0.5', '1', '2', '2.5', '3', '4a', '4c', '4b', '4.5', '5a', '5b', '6', '7',
+  '0', '0.5', '1', '2', '2.5', 'clarification', '3', '4a', '4c', '4b', '4.5', '5a', '5b', '6', '7',
 ]
 const SIMPLIFIED_LABELS = [
-  '0', '0.5', '1', '2', '2.5', 'v5-analyze', 'v5-draft', 'v5-review', 'v5-refactor', '4.5', '5b', '7',
+  '0', '0.5', '1', '2', '2.5', 'clarification', 'v5-analyze', 'v5-draft', 'v5-review', 'v5-refactor', '4.5', '5b', '7',
 ]
 const OMITTED_ON_SIMPLIFIED = ['3', '4a', '4c', '4b', '5a', '6']
 
-const PHASE_LABEL_RE = '([0-9]+(?:\\.[0-9]+)?[a-z]?|v5-[a-z]+)'
+const PHASE_LABEL_RE = '([0-9]+(?:\\.[0-9]+)?[a-z]?|v5-[a-z]+|clarification)'
 
 // phase0_5 -> "0.5", phase4a -> "4a", phase4_5 -> "4.5", phase_v5_analyze -> "v5-analyze"
 function phaseLabel(phaseId) {
+  if (phaseId === 'phase_clarification') return 'clarification'
   if (phaseId.startsWith('phase_v5_')) return phaseId.slice('phase_'.length).replace(/_/g, '-')
   return phaseId.replace(/^phase/, '').replace(/_/g, '.')
 }
@@ -180,13 +181,13 @@ describe('run.sh is the phase-order authority', () => {
     expect(CALLS[CALLS.length - 1].phaseId).toBe('phase7')
   })
 
-  it('comprehensive arm is the fourteen-stage Current QPO order, only 4c conditional', () => {
+  it('comprehensive arm is the fifteen-stage Current QPO order, only 4c conditional', () => {
     expect(BRANCHES.comprehensive.map((c) => phaseLabel(c.phaseId))).toEqual(COMPREHENSIVE_LABELS)
     expect(BRANCHES.comprehensive.filter((c) => c.conditional).map((c) => phaseLabel(c.phaseId)))
       .toEqual(['4c'])
   })
 
-  it('simplified arm is 0…2.5 + four v5 + 4.5 + 5b + 7 and never 3/4a/4c/4b/5a/6', () => {
+  it('simplified arm is 0…2.5 + clarification + four v5 + 4.5 + 5b + 7 and never 3/4a/4c/4b/5a/6', () => {
     const labels = BRANCHES.simplified.map((c) => phaseLabel(c.phaseId))
     expect(labels).toEqual(SIMPLIFIED_LABELS)
     expect(BRANCHES.simplified.filter((c) => c.conditional).map((c) => phaseLabel(c.phaseId)))

@@ -25,6 +25,7 @@ export const PHASE_AGENT_NAMES = Object.freeze({
   phase5a: 'qa-reviewer',
   phase5b: 'qa-reviewer',
   phase6: 'qa-quality-refactor',
+  phase_clarification: 'qa-clarification-analyzer',
   phase_v5_analyze: 'qa-coverage-mapper',
   phase_v5_draft: 'testing-plan-generator',
   phase_v5_review: 'qa-reviewer',

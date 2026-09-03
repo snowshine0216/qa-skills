@@ -113,7 +113,7 @@ describe('generateCoverageExecutionManifest — resume picks the builder by on-d
 
     expect(resolveManifestSchemaVersion(FROZEN_LEGACY_FIXTURE)).toBe(1)
 
-    const result = await generateCoverageExecutionManifest(runDir)
+    const result = await generateCoverageExecutionManifest(runDir, { QA_CLARIFICATION_LEGACY: '1' })
 
     expect(result.content_hash).toBe(FROZEN_LEGACY_FIXTURE.content_hash)
     expect(result.manifest_schema_version).toBeUndefined()
@@ -125,13 +125,13 @@ describe('generateCoverageExecutionManifest — resume picks the builder by on-d
     seedRunDir()
     const manifestPath = join(runDir, 'coverage_execution_manifest.json')
 
-    const first = await generateCoverageExecutionManifest(runDir)
+    const first = await generateCoverageExecutionManifest(runDir, { QA_CLARIFICATION_LEGACY: '1' })
     expect(resolveManifestSchemaVersion(first)).toBe(2)
     const onDiskBefore = readFileSync(manifestPath, 'utf8')
 
     // Re-seed with IDENTICAL inputs — a normal resume, nothing changed.
     seedRunDir()
-    const second = await generateCoverageExecutionManifest(runDir)
+    const second = await generateCoverageExecutionManifest(runDir, { QA_CLARIFICATION_LEGACY: '1' })
 
     expect(second.content_hash).toBe(first.content_hash)
     expect(readFileSync(manifestPath, 'utf8')).toBe(onDiskBefore)
@@ -160,7 +160,7 @@ describe('generateCoverageExecutionManifest — resume picks the builder by on-d
       ],
     }))
 
-    await expect(generateCoverageExecutionManifest(runDir)).rejects.toThrow(/stale manifest/)
+    await expect(generateCoverageExecutionManifest(runDir, { QA_CLARIFICATION_LEGACY: '1' })).rejects.toThrow(/stale manifest/)
     expect(existsSync(manifestPath)).toBe(true)
     expect(JSON.parse(readFileSync(manifestPath, 'utf8'))).toEqual(FROZEN_LEGACY_FIXTURE)
   })

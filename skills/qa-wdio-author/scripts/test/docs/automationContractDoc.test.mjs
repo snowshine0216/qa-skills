@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
   CONTRACT_SCHEMA_VERSION_V1,
   CONTRACT_SCHEMA_VERSION_V2,
+  CONTRACT_SCHEMA_VERSION_V3,
   COVERAGE_DISPOSITIONS,
 } from '../../lib/contract/schema.mjs'
 
@@ -18,14 +19,16 @@ describe('references/automation-contract.md', () => {
   const skill = readFileSync(SKILL_MD, 'utf8')
   const halt = readFileSync(HALT_DOC, 'utf8')
 
-  it('documents v1 and v2 without treating v1 as the only live schema', () => {
+  it('documents v1, v2, and v3 without treating v1 as the only live schema', () => {
     expect(doc).toContain(CONTRACT_SCHEMA_VERSION_V1)
     expect(doc).toContain(CONTRACT_SCHEMA_VERSION_V2)
+    expect(doc).toContain(CONTRACT_SCHEMA_VERSION_V3)
     expect(doc).toMatch(/new runs mint|new run.*mint/i)
     expect(doc).toMatch(/never upgraded in place|never upgrade in place/i)
     expect(doc).toContain('procedure')
     expect(doc).toContain('requirements')
     expect(doc).toContain('coverage_map')
+    expect(doc).toContain('clarification_sha256')
   })
 
   it('names coverage dispositions and the actionable procedure rule once', () => {

@@ -1,7 +1,8 @@
 {
-  "version": "qa-automation-requirements/v1",
+  "version": "qa-automation-requirements/v2",
   "feature_id": "FEAT-1",
   "plan_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "clarification_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "requirements": [
     {
       "id": "req_aaaaaaa1",
@@ -17,7 +18,8 @@
       "steps": [
         {
           "action": "Open the catalog item the first time",
-          "expected": "The stamp is a valid timestamp"
+          "expected": "The stamp is a valid timestamp",
+          "claim_keys": []
         }
       ],
       "disposition": {
@@ -39,7 +41,8 @@
       "steps": [
         {
           "action": "Read the saved catalog item",
-          "expected": "The response retains the stamp"
+          "expected": "The response retains the stamp",
+          "claim_keys": []
         }
       ],
       "disposition": {
@@ -61,7 +64,8 @@
       "steps": [
         {
           "action": "Inspect the stamp visually",
-          "expected": "The stamp is readable"
+          "expected": "The stamp is readable",
+          "claim_keys": []
         }
       ],
       "disposition": {
@@ -83,7 +87,8 @@
       "steps": [
         {
           "action": "Open the item with a zero timestamp payload",
-          "expected": "The grid still renders"
+          "expected": "The grid still renders",
+          "claim_keys": []
         }
       ],
       "disposition": {

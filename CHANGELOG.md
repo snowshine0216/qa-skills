@@ -1,3 +1,39 @@
+## [0.17.3.7] - 2026-09-03
+
+### Added
+
+- **QPO clarification frozen recall campaign (Stage 6).** `npm run eval:clarification-recall` scores labeled-blocker recall/precision behind `CLARIFICATION_RECALL_CORPUS_GATE=1`. Training BCED-5432, BCVE-6124, and enhancement BCED-5250 gate at 100% recall and ≥0.85 precision; sealed BCIN-9016 holdout at 100% of the three named miss shapes and ≥70%/0.70 median of 3 trials; BCFR-4963 is a visible unscored canary. Live `phase_clarification` analysis is load-or-dispatch via `qa-clarification-analyzer`. Production `scripts/lib/` stays generic; sealed classification is evaluator-only.
+
+## [0.17.3.6] - 2026-09-03
+
+### Added
+
+- **QPO clarification downstream consumers (Stage 5).** `qa-browser-test` and `qa-wdio-author` require adjacent `qa_clarification_closure.json` on modern output and fail closed on missing, unreadable, unknown-schema, `status != closed`, or digest mismatch. Init copies the closure; the frozen v3 execution manifest and WDIO contract v3 stamp `clarification_sha256`. `--legacy-plan` / `QA_CLARIFICATION_LEGACY=1` permits absence only. `QA_EXECUTION_CONTRACT_MODE=off` does not skip clarification. Present-invalid never falls back. New WDIO runs mint `wdio-author-contract/v3`; `claim_key` procedure expected must equal the source expected.
+
+## [0.17.3.5] - 2026-09-03
+
+### Added
+
+- **QPO clarification publication closure (Stage 4).** Phase 7 and Refine refuse `qa_plan_final.md`, `qa_automation_requirements.json`, and `qa_execution_contract.json` unless every in-scope claim has a covering whose expected bytes match the renderer. Every successful publication, including zero-question and simplified, writes adjacent `qa_clarification_closure.json` (`qa-clarification-closure/v1`). Automation sidecar is v2 and execution contract (when emitted) is schema 4, both stamping `clarification_sha256`. In-flight unclosed claims re-open the clarification halt rather than publishing.
+
+## [0.17.3.4] - 2026-09-03
+
+### Added
+
+- **QPO clarification authoring and Refine gates (Stage 3).** Both generator orders run `phase_clarification` immediately after Phase 2.5. Refine runs the same semantic gate after spine refresh and before dispositions. Unresolved blockers exit 9 with `HALT_CLARIFICATION_UNRESOLVED` and `NEXT_ACTION` fill-then-`--resume`/`--refine`. Recapture-then-ingest is live; recapture failure restores and does not ingest. `--reask-clarification` re-opens named ids; `--clarification-workbook` accepts a moved copy of the current outstanding round. Accepted applicability overlays the live spine. No executable publication yet.
+
+## [0.17.3.3] - 2026-09-03
+
+### Added
+
+- **QPO clarification workbook and ingest (Stage 2).** One asked item projects inline with no `.xlsx`; two or more write one create-once workbook under `clarification/rounds/<packet_sha256>/`. Ingest matches by `question_id`, stamps the audit envelope, refuses tamper/wrong-round/schema mismatch without overwriting original bytes, and never publishes the three executable artifacts. `npm run eval:clarification` now scores the seven Stage-2 families at 100%.
+
+## [0.17.3.2] - 2026-09-02
+
+### Added
+
+- **QPO clarification contract suite (Stage 1).** `scripts/lib/clarification/` validates `qa-clarification/v1` packets. `npm run eval:clarification` scores the eight Stage-1 families at 100% on synthetic fixtures. No `run.sh` insertion yet.
+
 ## [0.17.3.1] - 2026-09-01
 
 ### Fixed

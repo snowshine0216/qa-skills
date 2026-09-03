@@ -53,9 +53,15 @@ function hashOf(content) {
   return createHash('sha256').update(Buffer.from(content)).digest('hex')
 }
 
+function writeEmptyClarificationClaims(runDir) {
+  mkdirSync(join(runDir, 'clarification'), { recursive: true })
+  writeFileSync(join(runDir, 'clarification', 'candidate_claims.json'), '[]\n')
+}
+
 function seedRunDir(FID) {
   const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-spine-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeEmptyClarificationClaims(runDir)
   const jiraContent = '# Jira Issue\n\nsummary'
   writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
   writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture: introduces a new sort-reset flow')
@@ -389,6 +395,7 @@ const FRESH_RESOLVED_SPINE_V2 = {
 function seedRunDirV2(FID, staleSpine = STALE_SPINE_V2) {
   const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-spine-v2-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeEmptyClarificationClaims(runDir)
   const jiraContent = '# Jira Issue\n\nsummary'
   writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
   writeFileSync(join(runDir, 'context', `figma_capture_late_${FID}.md`), 'late figma capture: introduces a new sort-reset flow')
@@ -589,6 +596,7 @@ const REQUIRED_FRESH_RESOLVED_SPINE = {
 function seedRequiredRunDir(FID) {
   const runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-required-'))
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  writeEmptyClarificationClaims(runDir)
   const jiraContent = '# Jira Issue\n\nsummary'
   writeFileSync(join(runDir, 'context', `jira_issue_${FID}.md`), jiraContent)
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)

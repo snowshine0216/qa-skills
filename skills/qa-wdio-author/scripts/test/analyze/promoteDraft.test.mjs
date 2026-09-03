@@ -90,6 +90,40 @@ describe('promoteDraft', () => {
     expect(await readJson(contractDraftPath(runDir))).toEqual(fixture)
   })
 
+  it('promotes a v3 draft when claim_key procedure expected equals source expected', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-promote-v3-'))
+    const fixture = loadContractFixture('v3-actionable')
+    await writeDraft(runDir, fixture)
+    await writeSourceRequirements(runDir, [{
+      ...fixture.requirements[0],
+      steps: [{
+        ...fixture.requirements[0].steps[0],
+        claim_keys: ['clk_widget_1'],
+      }],
+    }])
+    const result = await promoteDraft({ runDir, feature: 'FEAT-1' })
+    expect(result.ok).toBe(true)
+    expect(result.value.version).toBe('wdio-author-contract/v3')
+    expect(result.value.clarification_sha256).toBe(fixture.clarification_sha256)
+  })
+
+  it('does not promote a v3 draft whose claim_key expected diverges from source', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-promote-v3-expected-'))
+    const fixture = cloneJson(loadContractFixture('v3-actionable'))
+    fixture.selected_cases[0].procedure.steps[0].expected = 'a different expected'
+    await writeDraft(runDir, fixture)
+    await writeSourceRequirements(runDir, [{
+      ...fixture.requirements[0],
+      steps: [{
+        ...fixture.requirements[0].steps[0],
+        claim_keys: ['clk_widget_1'],
+      }],
+    }])
+    const result = await promoteDraft({ runDir, feature: 'FEAT-1' })
+    expect(result.ok).toBe(false)
+    expect(result.errors.join('\n')).toMatch(/expected must equal source expected/)
+  })
+
   it('does not promote a v2 draft that drops a persisted QPO source id', async () => {
     runDir = mkdtempSync(join(tmpdir(), 'qa-wdio-promote-v2-drop-'))
     const fixture = cloneJson(loadContractFixture('v2-actionable'))

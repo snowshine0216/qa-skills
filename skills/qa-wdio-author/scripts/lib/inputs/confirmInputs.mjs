@@ -6,11 +6,13 @@ import { applyFirstWins } from '../cli/firstWins.mjs'
 import { loadAuthorConfig } from '../cli/loadConfig.mjs'
 import { automationRequirementsPath, e2eSuggestionsExtractPath } from '../contract/paths.mjs'
 import {
+  SIDECAR_MISSING,
   SIDECAR_PLAN_DIGEST_MISMATCH,
   SIDECAR_UNPARSEABLE,
   requirementsFromE2eExtract,
   requirementsFromQpoSidecar,
 } from './automationRequirements.mjs'
+import { consumeAdjacentClarification } from './clarificationClosure.mjs'
 import { consumeE2eSuggestions } from './e2eSuggestions.mjs'
 import { latestQaPlanHint } from './latestQaPlanHint.mjs'
 import { missingInputFields } from './missingFields.mjs'
@@ -85,15 +87,24 @@ async function consumeTablePlan(planText, runDir) {
   return []
 }
 
-async function consumeStampedPlan({ qaPlanPath, qaPlanErrors, runDir, planText }) {
+async function consumeStampedPlan({ qaPlanPath, qaPlanErrors, runDir, planText, legacyPlan, env }) {
   if (qaPlanErrors.length > 0 || !present(qaPlanPath)) return []
   const sidecarPath = join(dirname(qaPlanPath), AUTOMATION_REQUIREMENTS_FILENAME)
-  if (await fileExists(sidecarPath)) {
-    const sidecar = await consumeSidecarFile(sidecarPath, planText)
+  const sidecarPresent = await fileExists(sidecarPath)
+  const sidecar = sidecarPresent ? await consumeSidecarFile(sidecarPath, planText) : null
+  const parsedSidecar = sidecarPresent && sidecar.ok
+    ? JSON.parse(await readFile(sidecarPath, 'utf8'))
+    : null
+  const closure = await consumeAdjacentClarification({
+    qaPlanPath, planText, sidecar: parsedSidecar, legacyPlan, env,
+  })
+  if (!closure.ok) return closure.missing
+  if (sidecarPresent) {
     if (sidecar.ok) await persistSource(runDir, sidecar.requirements)
     return sidecar.missing
   }
-  return consumeTablePlan(planText, runDir)
+  if (closure.fallback) return consumeTablePlan(planText, runDir)
+  return [SIDECAR_MISSING]
 }
 
 function stampUsers(task, parsed, requireIneligibleUser, environments) {
@@ -108,8 +119,21 @@ function stampUsers(task, parsed, requireIneligibleUser, environments) {
   return applyFirstWins(withRoles, { ineligible_user: present(parsed.ineligibleUser) }, { environments })
 }
 
+function isLegacyPlan(parsed, task, env) {
+  return parsed.legacyPlan === true
+    || task.legacy_plan === true
+    || String(env?.QA_CLARIFICATION_LEGACY ?? '').trim() === '1'
+}
+
+function stampLegacyPlan(task, parsed, environments, env) {
+  if (!isLegacyPlan(parsed, task, env)) return task
+  return applyFirstWins(task, { legacy_plan: true }, { environments })
+}
+
 /** Merge CLI + task, path-check, detect privilege-hide, first-wins, packed missing. */
-export async function confirmInputs({ task, parsed, mainRoot, feature, runDir } = {}) {
+export async function confirmInputs({
+  task, parsed, mainRoot, feature, runDir, env = process.env,
+} = {}) {
   const { environments } = loadAuthorConfig()
   const afterEnv = applyFirstWins(task, envIncoming(parsed), { environments })
   const { task: afterPlan, qaPlanErrors } = await stampQaPlan(afterEnv, parsed, environments)
@@ -117,12 +141,19 @@ export async function confirmInputs({ task, parsed, mainRoot, feature, runDir } 
   const requireIneligibleUser = present(afterPlan.qa_plan)
     ? privilegeHideRequiresIneligibleUser(planText)
     : false
-  const next = stampUsers(afterPlan, parsed, requireIneligibleUser, environments)
+  const next = stampLegacyPlan(
+    stampUsers(afterPlan, parsed, requireIneligibleUser, environments),
+    parsed,
+    environments,
+    env,
+  )
   const e2eMissing = await consumeStampedPlan({
     qaPlanPath: next.qa_plan,
     qaPlanErrors,
     runDir,
     planText,
+    legacyPlan: parsed.legacyPlan === true || next.legacy_plan === true,
+    env,
   })
   const missing = [
     ...missingInputFields(

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CONTRACT_SCHEMA_VERSION_V2 } from '../contract/schema.mjs'
+import { contractHasCoverageLedger } from '../contract/schema.mjs'
 import { approvedPathAllowlist } from './approvedPaths.mjs'
 
 const TEMPLATE_PATH = join(
@@ -22,7 +22,7 @@ function formatPermittedPaths(contract) {
 }
 
 function formatSelectedCases(contract) {
-  if (contract?.version === CONTRACT_SCHEMA_VERSION_V2) {
+  if (contractHasCoverageLedger(contract?.version)) {
     return JSON.stringify({
       selected_cases: listed(contract.selected_cases),
       coverage_map: listed(contract.coverage_map),

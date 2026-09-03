@@ -175,6 +175,25 @@ describe('decideGeneratorStamp', () => {
     })).toEqual({ action: 'stamp', generator: 'simplified' })
   })
 
+  it('unstamped shared-prefix resume at phase_clarification omit → stamp simplified', () => {
+    expect(decideGeneratorStamp({
+      task: { current_phase: 'phase_clarification' },
+      env: {},
+      verb: 'resume',
+    })).toEqual({ action: 'stamp', generator: 'simplified' })
+  })
+
+  it('unstamped resume at phase_3_coverage_mapping omit → refuse', () => {
+    const decision = decideGeneratorStamp({
+      task: { current_phase: 'phase_3_coverage_mapping' },
+      env: {},
+      verb: 'resume',
+    })
+    expect(decision.action).toBe('refuse')
+    expect(decision.error).toMatch(/phase_3_coverage_mapping/)
+    expect(decision.error).toMatch(/new run/)
+  })
+
   it('unstamped later-phase resume omit → refuse; start a new run', () => {
     const decision = decideGeneratorStamp({
       task: { current_phase: 'phase_7_finalization' },

@@ -16,6 +16,10 @@ import {
   prepareAutomationRequirements,
   writeAutomationRequirementsSidecar,
 } from '../automationRequirements/emission.mjs'
+import {
+  assertPublicationClosure,
+  writeClarificationClosure,
+} from '../clarification/publication.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { writeXmindmarkCompanion } from './xmindmarkCompanion.mjs'
 
@@ -88,10 +92,17 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
   const sourcePath = await selectPromotionSource(runDir, state.task)
   const finalPath = join(runDir, 'qa_plan_final.md')
   const finalContent = await assembleFinalPlanContent({ featureId, runDir, state, pendingReview, sourcePath })
+  const assertion = await assertPublicationClosure({
+    featureId, planText: finalContent, runDir, task: state.task,
+  })
   const executionContract = await prepareExecutionContract({
     featureId, runDir, planText: finalContent, sourcePath, classifyFn, task: state.task,
+    clarification_sha256: assertion.clarification_sha256, coverings: assertion.coverings,
   })
-  const automationRequirements = prepareAutomationRequirements({ featureId, planText: finalContent })
+  const automationRequirements = prepareAutomationRequirements({
+    featureId, planText: finalContent,
+    clarification_sha256: assertion.clarification_sha256, coverings: assertion.coverings,
+  })
 
   const archiveTimestamp = nowCompactTimestamp()
   if (await fileExists(finalPath)) {
@@ -105,6 +116,7 @@ export async function promoteAndWriteFinalPlan({ featureId, runDir, state, pendi
     console.log(`PHASE_7_COMPLETE_EXECUTION_CONTRACT: ${sidecarPath}`)
   }
   await writeAutomationRequirementsSidecar(runDir, automationRequirements)
+  await writeClarificationClosure(runDir, assertion.closure)
 
   return { sourcePath, finalPath, archiveTimestamp }
 }

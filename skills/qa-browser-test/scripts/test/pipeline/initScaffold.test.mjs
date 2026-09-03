@@ -64,6 +64,19 @@ describe('prepareContextDir', () => {
     expect(existsSync(join(runDir, 'context', 'qa_execution_contract.json'))).toBe(false)
   })
 
+  it('carries qa_clarification_closure.json when it sits beside the plan', async () => {
+    const planPath = writePlan()
+    writeFileSync(join(planDir, 'qa_clarification_closure.json'), '{"status":"closed"}')
+    await prepareContextDir({ runDir, qaPlan: planPath })
+    expect(readFileSync(join(runDir, 'context', 'qa_clarification_closure.json'), 'utf8'))
+      .toBe('{"status":"closed"}')
+  })
+
+  it('leaves the clarification closure absent when none sits beside the plan — does not invent one', async () => {
+    await prepareContextDir({ runDir, qaPlan: writePlan() })
+    expect(existsSync(join(runDir, 'context', 'qa_clarification_closure.json'))).toBe(false)
+  })
+
   it('does not look for a contract at all when no plan was supplied', async () => {
     // The sidecar is resolved relative to the PLAN. With no plan there is no
     // directory to look beside, and dirname(undefined) would throw.

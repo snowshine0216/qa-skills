@@ -30,7 +30,7 @@ if (phaseId === ${JSON.stringify(spawnPhaseId)}) {
   return stubPath
 }
 
-function runArm({ featureId, generator, spawnPhaseId }) {
+function runArm({ featureId, generator, spawnPhaseId, currentPhase = 'phase_2_5_coverage_spine' }) {
   const runDir = mkdtempSync(join(tmpdir(), 'fqpo-simp-arm-'))
   dirs.push(runDir)
   mkdirSync(join(runDir, 'context'), { recursive: true })
@@ -38,7 +38,7 @@ function runArm({ featureId, generator, spawnPhaseId }) {
   writeFileSync(join(runDir, 'task.json'), `${JSON.stringify({
     feature_id: featureId,
     generator,
-    current_phase: 'phase_2_5_coverage_spine',
+    current_phase: currentPhase,
   })}\n`)
   writeFileSync(join(runDir, 'run.json'), '{}\n')
   const phaseStub = writePhaseStub(runDir, spawnPhaseId)
@@ -57,11 +57,26 @@ function runArm({ featureId, generator, spawnPhaseId }) {
 }
 
 describe('run.sh generator stamp sequence branch', () => {
-  it('generator simplified enters the v5 arm after 2.5', { timeout: 70_000 }, () => {
+  it('after 2.5, next dispatch is phase_clarification', { timeout: 70_000 }, () => {
+    const { result, combined } = runArm({
+      featureId: 'BCIN-CLAR-ARM',
+      generator: 'simplified',
+      spawnPhaseId: 'phase_clarification',
+      currentPhase: 'phase_2_5_coverage_spine',
+    })
+    expect(combined, combined).toContain('DISPATCHED:phase_clarification')
+    expect(combined).toContain('Phase clarification: Requirements clarification')
+    expect(combined).not.toContain('DISPATCHED:phase_v5_analyze')
+    expect(combined).not.toContain('DISPATCHED:phase3')
+    expect(result.status, combined).toBe(0)
+  })
+
+  it('generator simplified enters the v5 arm after clarification', { timeout: 70_000 }, () => {
     const { result, combined } = runArm({
       featureId: 'BCIN-SIMP-ARM',
       generator: 'simplified',
       spawnPhaseId: 'phase_v5_analyze',
+      currentPhase: 'phase_clarification',
     })
     expect(combined, combined).toContain('DISPATCHED:phase_v5_analyze')
     expect(combined).toContain('Phase v5 analyze: Dynamic-template-v5')
@@ -70,11 +85,12 @@ describe('run.sh generator stamp sequence branch', () => {
     expect(result.status, combined).toBe(0)
   })
 
-  it('generator comprehensive enters the phase3 arm after 2.5', { timeout: 70_000 }, () => {
+  it('generator comprehensive enters the phase3 arm after clarification', { timeout: 70_000 }, () => {
     const { result, combined } = runArm({
       featureId: 'BCIN-COMP-ARM',
       generator: 'comprehensive',
       spawnPhaseId: 'phase3',
+      currentPhase: 'phase_clarification',
     })
     expect(combined, combined).toContain('DISPATCHED:phase3')
     expect(combined).toContain('Phase 3: Coverage Mapping')

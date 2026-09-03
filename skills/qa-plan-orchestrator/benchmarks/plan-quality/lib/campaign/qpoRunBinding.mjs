@@ -16,10 +16,19 @@ const archiveReceipt = (value, source, destination) => value?.source === source.
 
 export const matchesProductionPhaseOrder = order => Array.isArray(order) && order.length === QPO_PHASE_ROWS.length && order.every((phase, index) => phase === QPO_PHASE_ROWS[index])
 
+export const campaignOrderPreservedIn = order => {
+  if (!Array.isArray(order)) return false
+  return QPO_PHASE_ROWS.reduce((start, phase) => {
+    if (start < 0) return -1
+    const at = order.indexOf(phase, start)
+    return at === -1 ? -1 : at + 1
+  }, 0) >= 0
+}
+
 export const createQpoRunBinding = ({ readCanonicalDiscovery, realpath, archiveChildReceiptsNoReplace, archiveKnowledgeDiffNoReplace }) => {
   if (![readCanonicalDiscovery, realpath, archiveChildReceiptsNoReplace, archiveKnowledgeDiffNoReplace].every(fn => typeof fn === 'function')) failure('trusted discovery, canonical path, and archive boundaries are required')
   const bind = async ({ identity, archiveRoot }) => {
-    if (!matchesProductionPhaseOrder(PHASE_ORDER)) failure('production phase order no longer matches campaign contract')
+    if (!campaignOrderPreservedIn(PHASE_ORDER)) failure('production phase order no longer matches campaign contract')
     if (!validIdentity(identity) || typeof archiveRoot !== 'string' || !archiveRoot.startsWith('/')) failure('complete identity and absolute archive root are required')
     const state = await readCanonicalDiscovery(identity)
     const candidates = state?.complete === true && Array.isArray(state.candidates) ? state.candidates.filter(row => row?.canonical === true && row?.terminal === true) : []

@@ -14,8 +14,8 @@ import {
 } from './executionCampaignTargetSchema.mjs'
 import { RISK_PRIORITIES } from '../risk/riskVectorContract.mjs'
 
-export const EXECUTION_CONTRACT_SCHEMA_VERSION = 3
-export const SUPPORTED_EXECUTION_CONTRACT_SCHEMA_VERSIONS = Object.freeze([1, 2, 3])
+export const EXECUTION_CONTRACT_SCHEMA_VERSION = 4
+export const SUPPORTED_EXECUTION_CONTRACT_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4])
 export const BROWSER_COVERAGE_CONTRACT_VERSION = 3
 export const CAMPAIGN_STATUSES = Object.freeze(['pending', 'conditional', 'deferred', 'manual_required', 'blocked', 'unsupported'])
 export { CANARY_KINDS, CANARY_UNLOCKS, DEPENDENCY_BINDING_STATUSES }
@@ -48,13 +48,18 @@ function probeFailures(probe, index, fail) {
   }
 }
 
-function checkFailures(check, label, fail) {
+function checkFailures(check, label, schemaVersion, fail) {
   if (!idOf('check').test(trimmed(check?.id))) fail(`${label}: id is not a canonical check_<8-hex> semantic id`)
   if (!/^CHK-\d+$/.test(trimmed(check?.display_id))) fail(`${label}: display_id is not a CHK-<n> ordinal`)
   if (!nonEmpty(check?.action)) fail(`${label}: action is empty — every check needs a concrete executable action`)
   if (!nonEmpty(check?.oracle)) fail(`${label}: oracle is empty — every check needs an observable oracle`)
   if (!nonEmpty(check?.action_kind)) fail(`${label}: action_kind is required`)
   if (!nonEmpty(check?.oracle_kind)) fail(`${label}: oracle_kind is required`)
+  if (schemaVersion >= 4) {
+    if (!Array.isArray(check?.claim_keys) || check.claim_keys.length > 1) {
+      fail(`${label}: claim_keys must be an array of zero or one claim_key`)
+    }
+  }
   if (!Array.isArray(check?.values)) {
     fail(`${label}: values must be an array`)
     return
@@ -109,7 +114,7 @@ function campaignFailures(campaign, index, campaignIds, schemaVersion, fail) {
   }
   const checks = Array.isArray(campaign?.checks) ? campaign.checks : []
   if (checks.length === 0) fail(`${label}: campaign has zero checks — nothing executable to promote`)
-  checks.forEach((check, i) => checkFailures(check, `${label} checks[${i}]`, fail))
+  checks.forEach((check, i) => checkFailures(check, `${label} checks[${i}]`, schemaVersion, fail))
 }
 
 // Fail-closed array read: absent is empty (no complaint — callers decide
@@ -132,7 +137,7 @@ function idMigrationFailures(contract, fail) {
   })
 }
 
-function envelopeFailures(contract, deferredCoverage, fail) {
+function envelopeFailures(contract, deferredCoverage, schemaVersion, fail) {
   if (contract.coverage_contract_version !== undefined) {
     fail('coverage_contract_version is consumer-owned and must not appear in qa_execution_contract.json')
   }
@@ -144,6 +149,9 @@ function envelopeFailures(contract, deferredCoverage, fail) {
   }
   if (!nonEmpty(contract.feature_id)) fail('feature_id is required')
   if (!/^[0-9a-f]{64}$/.test(trimmed(contract.plan_sha256))) fail('plan_sha256 must be the sha-256 hex digest of the final plan bytes')
+  if (schemaVersion >= 4 && !/^[0-9a-f]{64}$/.test(trimmed(contract.clarification_sha256))) {
+    fail('clarification_sha256 must be the sha-256 hex digest of the closure claims')
+  }
   deferredCoverage.forEach((row, i) => {
     for (const field of DEFERRED_REQUIRED_FIELDS.filter((f) => !nonEmpty(row?.[f]))) {
       fail(`deferred_coverage[${i}]: ${field} is required — an unapproved deferral is silent trimming`)
@@ -164,7 +172,7 @@ export function validateExecutionContract(contract, {
   const failures = []
   const fail = (message) => failures.push(message)
   const deferredCoverage = arrayOrFail(contract.deferred_coverage, 'deferred_coverage', fail)
-  envelopeFailures(contract, deferredCoverage, fail)
+  envelopeFailures(contract, deferredCoverage, schemaVersion, fail)
   arrayOrFail(contract.knowledge_feedback, 'knowledge_feedback', fail).forEach((probe, i) => probeFailures(probe, i, fail))
   const campaigns = arrayOrFail(contract.campaigns, 'campaigns', fail)
   if (campaigns.length === 0) {

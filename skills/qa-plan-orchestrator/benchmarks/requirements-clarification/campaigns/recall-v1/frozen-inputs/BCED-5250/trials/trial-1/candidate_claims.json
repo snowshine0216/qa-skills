@@ -1,0 +1,131 @@
+[
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "After save, the updated description must persist across refresh and reopen.",
+    "question_text": "Does the saved description remain-visible after refresh or reopen?",
+    "implicated_property": "expected_transition",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "kind": "platform",
+        "token": "Library-Dashboard",
+        "mode": "consumption"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "BCED-5250",
+        "quote": "The updated description persists after refreshing or reopening Library.",
+        "sha256": "6fa88ea88492a2cee6f89d8a9b00a1fcdcef14b5aadb83357fd158585150f5b1",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "object_description",
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "Users edit the description from Library without opening the object.",
+    "question_text": "Is edit-from-Library-home in scope versus opening the object?",
+    "implicated_property": "applicability",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "BCED-5250",
+        "quote": "Users should be able to modify and save the description without opening the object in Authoring.",
+        "sha256": "53ae2aaf693313e80ad1f04f8036a0399459307bde48b9e9318882506dbe7e2d",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "edit_description_entry",
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "Rename Shortcut changes only the shortcut name and must not change the object name.",
+    "question_text": "Which name is distinct: object name or shortcut name?",
+    "implicated_property": "affected_property",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Dashboard",
+        "mode": "consumption"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "BCED-5250",
+        "quote": "This should rename the shortcut only and should not change the underlying object's name.",
+        "sha256": "11bb1ddb3a1daebe49c7ec7bb4694f81df00f4e60137ac45f18af46fe9a8b5e4",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "rename_shortcut",
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "In-editor object properties edit is outside the feature AC, not required here.",
+    "question_text": "Is the in-editor object-properties path in scope or out of scope?",
+    "implicated_property": "applicability",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "BCED-5250",
+        "quote": "Comments also raise in-editor object-properties edit (prior case BCED-4643) — that path is outside the feature AC",
+        "sha256": "e65b2275f32b1e7a09769611c2c9ca61571fd7bef5da8d5a4825b8a01a15d64c",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "in_editor_object_properties",
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  }
+]

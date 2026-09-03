@@ -22,6 +22,7 @@ export const PHASE_TO_GATE = Object.freeze({
   phase1: 'phase_1_evidence_gathering',
   phase2: 'phase_2_artifact_index',
   phase2_5: 'phase_2_5_coverage_spine',
+  phase_clarification: 'phase_clarification',
   phase3: 'phase_3_coverage_mapping',
   phase4a: 'phase_4a_subcategory_draft',
   phase4c: 'phase_4c_compress',
@@ -55,7 +56,7 @@ function pipelineForOrder(order) {
  * ran. `index` is carried so a consumer can order rows without re-deriving it
  * from PHASE_ORDER and without inheriting an accidental sort.
  *
- * TRACE_PIPELINE stays the comprehensive reserved set (length 14) so the
+ * TRACE_PIPELINE stays the comprehensive reserved set (length 15) so the
  * production dashboard default does not silently grow. Use tracePipelineFor
  * when the generator stamp is known.
  */

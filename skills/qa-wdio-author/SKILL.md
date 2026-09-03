@@ -37,7 +37,7 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
   --qa-plan <path> --automation-user <name> [--ineligible-user <name>] \
   [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \
   [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \
-  [--resume] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]
+  [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]
 ```
 
 - `FEATURE` is required (usage exit **1** if missing).
@@ -46,8 +46,8 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
   `--params.credentials.password=` stays empty. Never persist secrets.
 - `--approve-plan` before the plan halt is usage exit **1**.
 - `--plan-feedback FEEDBACK_FILE` at `plan-unconfirmed` revises the plan; it never approves. Mutually exclusive with `--approve-plan`.
-- `--supersede-run <id>` mints a v2 successor and cannot combine with `--resume`.
-- New runs mint `wdio-author-contract/v2`. `--resume` of an unfinished v1 run stays on v1; unfinished v1 is never upgraded in place.
+- `--supersede-run <id>` mints a v3 successor and cannot combine with `--resume`.
+- New runs mint `wdio-author-contract/v3`. `--resume` of unfinished `wdio-author-contract/v1` or `wdio-author-contract/v2` stays on that version; never upgraded in place. `--legacy-plan` / `QA_CLARIFICATION_LEGACY=1` permits absence of `qa_clarification_closure.json` only.
 - Operator-ask halt: exit **5**. Local-red, CI-red, and author-gate fail: exit **3**
   (no `HALT_REASON:`). Resolve-run refusal is also exit **3**.
 - Always pass `--request-file` with the operator's verbatim request.
@@ -66,10 +66,10 @@ Done when `ledger/automation_contract.draft.json` validates and is promoted.
 
 Default requirement source is the QPO sidecar `qa_automation_requirements.json`
 next to `--qa-plan`, persisted as `context/automation_requirements.json`.
-`plan_sha256` must match the stamped plan bytes. Plans without a sidecar fall
-back to `### E2e-coverage suggestions`. Missing, unparseable, digest-mismatched,
-or zero Library sources halt `inputs-unconfirmed`. A leftover comprehensive
-plan is not a silent fallback. Schema:
+Modern output also requires adjacent `qa_clarification_closure.json`.
+`plan_sha256` must match the stamped plan bytes. E2E-table fallback is
+absence-only under `--legacy-plan`. Missing/invalid closure or sidecar
+halts `inputs-unconfirmed`. Schema:
 [references/automation-contract.md](references/automation-contract.md).
 
 May print `SPAWN_MANIFEST:` for `qa-wdio-planner` and exit 0 with cost open.
@@ -101,8 +101,8 @@ keys only. Never create objects.
 
 Done when `evaluateAuthorCompletion` passes and author status is `completed`.
 
-Writes only contract-declared paths in the skill-managed worktree. v2 also
-requires `work/author_coverage_receipt.json` (action and expected anchors per
+Writes only contract-declared paths in the skill-managed worktree. v2/v3 also
+require `work/author_coverage_receipt.json` (action and expected anchors per
 procedure step, plus cleanup). Missing receipt → spawn `implementer`.
 Receipt present and gate fail → exit **3**, author stays `in_progress` for
 `--resume`. `nextAfterAuthor` is the continue/spawn/fail seam. Mechanical

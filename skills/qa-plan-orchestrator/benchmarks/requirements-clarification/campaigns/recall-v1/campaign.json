@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "campaign_id": "clarification-recall-v1",
+  "cutoff": {
+    "BCED-5432": "2026-07-10T02:23:11.442Z",
+    "BCVE-6124": "2026-06-26T03:46:01.689Z",
+    "BCED-5250": "2026-08-18T09:26:07.000Z",
+    "BCIN-9016": "2026-08-27T10:10:10.253Z",
+    "BCFR-4963": "2026-07-14T08:00:51.486Z"
+  },
+  "thresholds": {
+    "training_recall": 1,
+    "training_precision_min": 0.85,
+    "holdout_miss_shapes": 1,
+    "holdout_recall_min": 0.7,
+    "holdout_precision_min": 0.7,
+    "contamination_max": 0
+  },
+  "cases": [
+    { "key": "BCED-5432", "role": "training", "feature_type": "parity-port" },
+    { "key": "BCVE-6124", "role": "training", "feature_type": "net-new" },
+    { "key": "BCED-5250", "role": "training", "feature_type": "enhancement" },
+    { "key": "BCIN-9016", "role": "sealed_holdout", "feature_type": "parity-port" },
+    { "key": "BCFR-4963", "role": "canary", "feature_type": "net-new" }
+  ]
+}

@@ -1,0 +1,162 @@
+[
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "The feature adds a time stamp on Library grid reports but does not name appear vs remain-visible presence.",
+    "question_text": "What is the expected transition of the footer stamp after open and after a filter change? (trial 3)",
+    "implicated_property": "expected_transition",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "HOLDOUT-1",
+        "quote": "This feature will add the <REDACTED_SEALED> time stamp in the Library reports.",
+        "sha256": "c13c4ed0d2e604aa2b0704d5c892a2ad14960bcfd321adfcf969403a4c42a593",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "footer_timestamp",
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "Library currently does not show the stamp; observation cannot close the intended oracle.",
+    "question_text": "What unique runtime referent and intended oracle should a later consumer evaluate? (trial 3)",
+    "implicated_property": "observable_oracle",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "observation",
+        "locator": "HOLDOUT-1",
+        "quote": "In Library, it does not do this.",
+        "sha256": "9f2f06906c6ee0e0b3139bb9fcc58cd13a5b0177f01c6d8738d96fab139ca8dc",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "footer_timestamp",
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "Library-Report authoring is in-menu on the spine but evidence only discusses consumption mode.",
+    "question_text": "Is Library-Report authoring in scope, out of scope, or deferred? (trial 3)",
+    "implicated_property": "applicability",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "HOLDOUT-1",
+        "quote": "This feature will add the <REDACTED_SEALED> time stamp in the Library reports.",
+        "sha256": "c13c4ed0d2e604aa2b0704d5c892a2ad14960bcfd321adfcf969403a4c42a593",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": null,
+    "implication_citation": false,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "Quoted evidence names cache generation time, execution time, and cube update time as sources.",
+    "question_text": "Which time source is the unique provenance of the stamp? (trial 3)",
+    "implicated_property": "provenance",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "HOLDOUT-1#child",
+        "quote": "normal report uses cache generation time when cache is available, otherwise execution time; subset report uses cube update time.",
+        "sha256": "451c138190539802e186179925c488e52713c51be4530d81a3f8879556881c7f",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "footer_timestamp",
+    "implication_citation": true,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  },
+  {
+    "kind": "requirement_gap",
+    "claim_statement": "Parity against the reference-surface web grid stamp needs an explicit pass/fail relation.",
+    "question_text": "What compared properties and pass relation match the reference-surface stamp? (trial 3)",
+    "implicated_property": "comparison",
+    "coverage_coordinates": [
+      {
+        "kind": "platform",
+        "token": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "kind": "platform",
+        "token": "Reference-Report",
+        "mode": "consumption"
+      }
+    ],
+    "evidence_refs": [
+      {
+        "source_kind": "jira",
+        "locator": "HOLDOUT-1",
+        "quote": "In Web, the top right hand corner of a grid report shows you the last time the report updated.",
+        "sha256": "d3695b426462f9804141248b99b868d5321662196c38532346046b2857555f9b",
+        "role": "implication"
+      }
+    ],
+    "proposed_closing_values": [],
+    "trigger_ref_hashes": [],
+    "affected_property": "footer_timestamp",
+    "implication_citation": true,
+    "spine_row_status": "confirmed",
+    "provisional_executable": false,
+    "recommended_choice_id": null,
+    "recommendation_rationale": null,
+    "summary_text": null
+  }
+]

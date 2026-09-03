@@ -1,0 +1,1918 @@
+{
+  "_comment": "Human-authored Stage-1 through Stage-5 clarification contract cases. No script may write this file.",
+  "cases": [
+    {
+      "id": "RC-01",
+      "family": "clear-source-closed",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim applies on Overlay-Canvas compose.",
+            "question_text": "Is Overlay-Canvas compose in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Compose is in scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "decision": "in_scope" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The widget is already open.",
+            "question_text": "What is the precondition?",
+            "implicated_property": "precondition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Widget is open", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Widget is open", "referents": [{ "kind": "field", "locator": "clock.label", "label": "Clock label" }] }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Opening the widget is the trigger.",
+            "question_text": "What is the trigger action?",
+            "implicated_property": "trigger_action",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Open the widget", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Open the widget" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the affected property.",
+            "question_text": "What property is affected?",
+            "implicated_property": "affected_property",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "name": "clock_label", "label": "Clock label" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the unique referent.",
+            "question_text": "What is the observable referent?",
+            "implicated_property": "observable_oracle",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label field", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "referent": { "kind": "field", "locator": "clock.label", "label": "Clock label" } }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": true, "asked_kinds": [], "asked_properties": [], "item_count": 0 },
+      "note": "Unique intended-requirement closing values for all six core properties."
+    },
+    {
+      "id": "RC-02",
+      "family": "requirement-gap-core",
+      "input": {
+        "feature_id": "CLOCK-2",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "A precondition is required before the clock label appears.",
+            "question_text": "What is the precondition?",
+            "implicated_property": "precondition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "CLOCK-2", "quote": "When ready", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": false, "asked_kinds": ["requirement_gap"], "asked_properties": ["precondition"], "item_count": 1 },
+      "note": "Missing core property (precondition) halts."
+    },
+    {
+      "id": "RC-03",
+      "family": "requirement-gap-core",
+      "pin": "still-shows",
+      "input": {
+        "feature_id": "OVERLAY-3",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The overlay clock label still shows after compose.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "OVERLAY-3", "quote": "The overlay clock label still shows", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": "still shows", "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": false, "asked_kinds": ["requirement_gap"], "asked_properties": ["expected_transition"], "item_count": 1 },
+      "note": "Presence-only prose is not a valid expected_transition relation."
+    },
+    {
+      "id": "RC-04",
+      "family": "contradictory-evidence",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "contradictory_evidence",
+            "claim_statement": "Jira and Confluence disagree on the clock-label transition.",
+            "question_text": "Which expected transition is intended?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [
+              { "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" },
+              { "source_kind": "confluence", "locator": "https://wiki.example/clock", "quote": "Clock label remains visible", "sha256": "2222222222222222222222222222222222222222222222222222222222222222", "role": "closing_candidate" }
+            ],
+            "proposed_closing_values": [
+              { "closing_value": { "relation": "appear" }, "evidence_index": 0 },
+              { "closing_value": { "relation": "remain-visible" }, "evidence_index": 1 }
+            ],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": false, "asked_kinds": ["contradictory_evidence"], "asked_properties": ["expected_transition"], "item_count": 1 },
+      "note": "Two incompatible intended-requirement closing candidates."
+    },
+    {
+      "id": "RC-05",
+      "family": "observation-cannot-close",
+      "pin": "observation-cannot-close",
+      "input": {
+        "feature_id": "CLOCK-2",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label currently appears in the widget.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "observation", "locator": "context/widget-clock.md", "quote": "Clock label currently appears", "sha256": "3333333333333333333333333333333333333333333333333333333333333333", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": false, "asked_kinds": ["requirement_gap"], "asked_properties": ["expected_transition"], "item_count": 1 },
+      "note": "A unique observation reading is still zero closing values."
+    },
+    {
+      "id": "RC-06",
+      "family": "extra-implication",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Editor access is implicated for the widget clock.",
+            "question_text": "Which role is allowed?",
+            "implicated_property": "permissions",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Editors may open the widget", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": true,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": false, "asked_kinds": ["requirement_gap"], "asked_properties": ["permissions"], "item_count": 1 },
+      "note": "Cited extra with no unique closing value is asked."
+    },
+    {
+      "id": "RC-07",
+      "family": "extra-implication",
+      "pin": "extra-implication-drop",
+      "input": {
+        "feature_id": "CLOCK-2",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Permissions might matter.",
+            "question_text": "Which role is allowed?",
+            "implicated_property": "permissions",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "CLOCK-2", "quote": "Open the widget", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": true, "asked_kinds": [], "asked_properties": [], "item_count": 0 },
+      "note": "Uncited extra is exploratory and dropped."
+    },
+    {
+      "id": "RC-08",
+      "family": "in-menu-applicability",
+      "input": {
+        "feature_id": "OVERLAY-3",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose", "consume"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the overlay opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "OVERLAY-3", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": false, "asked_kinds": ["requirement_gap"], "asked_properties": ["applicability"], "item_count": 1 },
+      "note": "Silence is not exclusion of an in-menu consume mode."
+    },
+    {
+      "id": "RC-09",
+      "family": "non-blocking-kinds",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "documentation_weakness",
+            "claim_statement": "The jira title is vague.",
+            "question_text": "Should the title be rewritten?",
+            "implicated_property": "precondition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": [],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "exploratory_unknown",
+            "claim_statement": "Persistence might matter.",
+            "question_text": "Does the clock persist?",
+            "implicated_property": "persistence",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": [],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "execution_feasibility",
+            "claim_statement": "The fixture class is unavailable in this environment.",
+            "question_text": "Can the fixture be provisioned?",
+            "implicated_property": "fixture_identity",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": [],
+            "affected_property": "clock_label",
+            "implication_citation": true,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": true, "asked_kinds": [], "asked_properties": [], "item_count": 0 },
+      "note": "Docs, exploratory, and feasibility never enter the packet."
+    },
+    {
+      "id": "RC-10",
+      "family": "unconfirmed-provisional",
+      "input": {
+        "feature_id": "CLOCK-2",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Unconfirmed spine row cannot carry executable expected.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "CLOCK-2", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "unconfirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": false, "asked_kinds": ["requirement_gap"], "asked_properties": ["expected_transition"], "item_count": 1 },
+      "note": "Unconfirmed spine rows cannot close executable expected."
+    },
+    {
+      "id": "RC-11",
+      "family": "unconfirmed-provisional",
+      "input": {
+        "feature_id": "OVERLAY-3",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Provisional executable expected is not closure.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "OVERLAY-3", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": true,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ]
+      },
+      "expected": { "proceed": false, "asked_kinds": ["requirement_gap"], "asked_properties": ["expected_transition"], "item_count": 1 },
+      "note": "provisional_executable cannot carry executable expected."
+    },
+    {
+      "id": "RC-12",
+      "family": "inline-one",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": {
+          "answers": [
+            { "implicated_property": "expected_transition", "selected_choice_id": "appear" }
+          ]
+        }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["expected_transition"],
+        "item_count": 1,
+        "transport": "inline",
+        "workbook_written": false,
+        "ingest_ok": true,
+        "item_statuses": { "expected_transition": "accepted" },
+        "packet_closed": true,
+        "publication_artifacts": []
+      },
+      "note": "One asked item projects inline with no workbook."
+    },
+    {
+      "id": "RC-13",
+      "family": "workbook-many",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose", "consume"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": { "answers": [] }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["applicability", "expected_transition"],
+        "item_count": 2,
+        "transport": "workbook",
+        "workbook_written": true,
+        "ingest_ok": true,
+        "item_statuses": { "applicability": "open", "expected_transition": "open" },
+        "packet_closed": false,
+        "publication_artifacts": [],
+        "halt_has_sequential_chat": false
+      },
+      "note": "Two or more asked items write one workbook and do not instruct sequential chat."
+    },
+    {
+      "id": "RC-14",
+      "family": "partial-open",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose", "consume"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": {
+          "answers": [
+            { "implicated_property": "expected_transition", "selected_choice_id": "appear" }
+          ]
+        }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["applicability", "expected_transition"],
+        "item_count": 2,
+        "transport": "workbook",
+        "workbook_written": true,
+        "ingest_ok": true,
+        "item_statuses": { "applicability": "open", "expected_transition": "accepted" },
+        "packet_closed": false,
+        "publication_artifacts": []
+      },
+      "note": "A blank asked row stays open and the packet does not close."
+    },
+    {
+      "id": "RC-15",
+      "family": "unknown-reject-invalid",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim applies on Overlay-Canvas compose.",
+            "question_text": "Is Overlay-Canvas compose in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Compose may be in scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the unique referent.",
+            "question_text": "What is the observable referent?",
+            "implicated_property": "observable_oracle",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label field", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": {
+          "answers": [
+            { "implicated_property": "applicability", "selected_choice_id": "unknown" },
+            { "implicated_property": "expected_transition", "selected_choice_id": "other" },
+            { "implicated_property": "observable_oracle", "selected_choice_id": "reject_question", "reject_reason_kind": "wrong_property" }
+          ]
+        }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["applicability", "expected_transition", "observable_oracle"],
+        "item_count": 3,
+        "transport": "workbook",
+        "workbook_written": true,
+        "ingest_ok": true,
+        "item_statuses": {
+          "applicability": "unknown",
+          "expected_transition": "invalid",
+          "observable_oracle": "rejected_question"
+        },
+        "packet_closed": false,
+        "publication_artifacts": []
+      },
+      "note": "unknown, rejected_question, and invalid do not close."
+    },
+    {
+      "id": "RC-16",
+      "family": "vacated-sibling",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim applies on Overlay-Canvas compose.",
+            "question_text": "Is Overlay-Canvas compose in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Compose may be in scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": {
+          "answers": [
+            { "implicated_property": "applicability", "selected_choice_id": "not_applicable" }
+          ]
+        }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["applicability", "expected_transition"],
+        "item_count": 2,
+        "transport": "workbook",
+        "workbook_written": true,
+        "ingest_ok": true,
+        "item_statuses": { "applicability": "accepted", "expected_transition": "vacated" },
+        "packet_closed": true,
+        "publication_artifacts": []
+      },
+      "note": "Same-claim_key not_applicable vacates the sibling; vacated does not block closure."
+    },
+    {
+      "id": "RC-17",
+      "family": "stale-rearm",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": {
+          "answers": [
+            { "implicated_property": "expected_transition", "selected_choice_id": "appear" }
+          ],
+          "stale_evidence_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["expected_transition"],
+        "item_count": 1,
+        "transport": "inline",
+        "workbook_written": false,
+        "ingest_ok": true,
+        "item_statuses": { "expected_transition": "stale" },
+        "packet_closed": false,
+        "publication_artifacts": []
+      },
+      "note": "Changed evidence hashes re-arm the same question_id as stale."
+    },
+    {
+      "id": "RC-18",
+      "family": "tamper-wrong-round",
+      "pin": "tamper-wrong-round",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose", "consume"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": { "tamper": "grey-cell" }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["applicability", "expected_transition"],
+        "item_count": 2,
+        "transport": "workbook",
+        "workbook_written": true,
+        "ingest_ok": false,
+        "item_statuses": {},
+        "packet_closed": false,
+        "publication_artifacts": [],
+        "originals_unchanged": true
+      },
+      "note": "Grey-cell tamper refuses ingest and leaves original packet and workbook bytes unchanged."
+    },
+    {
+      "id": "RC-19",
+      "family": "recapture-fail-restore",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose", "consume"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": { "recapture": "fail" }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["applicability", "expected_transition"],
+        "item_count": 2,
+        "recapture_restored": true,
+        "ingest_attempted": false,
+        "ingest_ok": false,
+        "originals_unchanged": true,
+        "publication_artifacts": []
+      },
+      "note": "Recapture failure restores previous context bytes and does not ingest."
+    },
+    {
+      "id": "RC-20",
+      "family": "phase-order-after-2.5",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": []
+      },
+      "expected": {
+        "proceed": true,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "item_count": 0,
+        "phase_clarification_after_spine": true,
+        "gate_before_dispositions": true,
+        "publication_artifacts": []
+      },
+      "note": "phase_clarification sits immediately after phase_2_5_coverage_spine on both generators; Refine runs the gate before dispositions."
+    },
+    {
+      "id": "RC-21",
+      "family": "reask",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "round": {
+          "answers": [
+            { "implicated_property": "expected_transition", "selected_choice_id": "appear" }
+          ],
+          "reask_property": "expected_transition"
+        }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["expected_transition"],
+        "item_count": 1,
+        "transport": "inline",
+        "workbook_written": false,
+        "ingest_ok": true,
+        "reask_ok": true,
+        "item_statuses": { "expected_transition": "open" },
+        "packet_closed": true,
+        "publication_artifacts": []
+      },
+      "note": "Named reask ids become open while keeping the prior envelope for audit."
+    },
+    {
+      "id": "RC-ZQ-01",
+      "family": "zero-question-closure",
+      "pin": "zero-question-closure",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim applies on Overlay-Canvas compose.",
+            "question_text": "Is Overlay-Canvas compose in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Compose is in scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "decision": "in_scope" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The widget is already open.",
+            "question_text": "What is the precondition?",
+            "implicated_property": "precondition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Widget is open", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Widget is open", "referents": [{ "kind": "field", "locator": "clock.label", "label": "Clock label" }] }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Opening the widget is the trigger.",
+            "question_text": "What is the trigger action?",
+            "implicated_property": "trigger_action",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Open the widget", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Open the widget" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the affected property.",
+            "question_text": "What property is affected?",
+            "implicated_property": "affected_property",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "name": "clock_label", "label": "Clock label" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the unique referent.",
+            "question_text": "What is the observable referent?",
+            "implicated_property": "observable_oracle",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label field", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "referent": { "kind": "field", "locator": "clock.label", "label": "Clock label" } }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "publication": {
+          "generator": "simplified",
+          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Widget is open\n            - Open the widget\n                - Clock label: appear Clock label\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "item_count": 0,
+        "publication_artifacts": ["qa_automation_requirements.json", "qa_clarification_closure.json", "qa_plan_final.md"],
+        "closure_written": true,
+        "closure_kind_source_evidence": true,
+        "question_ids_null": true,
+        "expected_matches_renderer": true,
+        "covering_ids_req_only": true,
+        "sidecar_digest_matches": true,
+        "in_flight_halt": false
+      },
+      "note": "Zero asked items still emit a source-evidence closure whose covering expected matches the renderer."
+    },
+    {
+      "id": "RC-CT-01",
+      "family": "covering-trace",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim applies on Overlay-Canvas compose.",
+            "question_text": "Is Overlay-Canvas compose in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Compose is in scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "decision": "in_scope" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The widget is already open.",
+            "question_text": "What is the precondition?",
+            "implicated_property": "precondition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Widget is open", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Widget is open", "referents": [{ "kind": "field", "locator": "clock.label", "label": "Clock label" }] }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Opening the widget is the trigger.",
+            "question_text": "What is the trigger action?",
+            "implicated_property": "trigger_action",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Open the widget", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Open the widget" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the affected property.",
+            "question_text": "What property is affected?",
+            "implicated_property": "affected_property",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "name": "clock_label", "label": "Clock label" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the unique referent.",
+            "question_text": "What is the observable referent?",
+            "implicated_property": "observable_oracle",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label field", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "referent": { "kind": "field", "locator": "clock.label", "label": "Clock label" } }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "publication": {
+          "generator": "simplified",
+          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Widget is open\n            - Open the widget\n                - Clock label: hide Clock label\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "item_count": 0,
+        "publication_artifacts": [],
+        "closure_written": false,
+        "in_flight_halt": false
+      },
+      "note": "Swapped expected bytes refuse publication of the three artifacts and the closure file."
+    },
+    {
+      "id": "RC-CT-02",
+      "family": "covering-trace",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim applies on Overlay-Canvas compose.",
+            "question_text": "Is Overlay-Canvas compose in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Compose is in scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "decision": "in_scope" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The widget is already open.",
+            "question_text": "What is the precondition?",
+            "implicated_property": "precondition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Widget is open", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Widget is open", "referents": [{ "kind": "field", "locator": "clock.label", "label": "Clock label" }] }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Opening the widget is the trigger.",
+            "question_text": "What is the trigger action?",
+            "implicated_property": "trigger_action",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Open the widget", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Open the widget" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the affected property.",
+            "question_text": "What property is affected?",
+            "implicated_property": "affected_property",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "name": "clock_label", "label": "Clock label" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the unique referent.",
+            "question_text": "What is the observable referent?",
+            "implicated_property": "observable_oracle",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label field", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "referent": { "kind": "field", "locator": "clock.label", "label": "Clock label" } }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "publication": {
+          "generator": "simplified",
+          "plan": "WIDGET-1 Clock\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "item_count": 0,
+        "publication_artifacts": [],
+        "closure_written": false,
+        "in_flight_halt": false
+      },
+      "note": "Dropped covering refuses publication of the three artifacts and the closure file."
+    },
+    {
+      "id": "RC-CT-03",
+      "family": "covering-trace",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "When ready", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "implication" }],
+            "proposed_closing_values": [],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "publication": {
+          "generator": "simplified",
+          "current_phase": "phase_7_finalization",
+          "plan": "WIDGET-1 Clock\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+        }
+      },
+      "expected": {
+        "proceed": false,
+        "asked_kinds": ["requirement_gap"],
+        "asked_properties": ["expected_transition"],
+        "item_count": 1,
+        "publication_artifacts": [],
+        "closure_written": false,
+        "in_flight_halt": true
+      },
+      "note": "In-flight past clarification with unclosed claims re-opens the halt rather than publishing."
+    },
+    {
+      "id": "RC-OOS-01",
+      "family": "overlay-out-of-scope",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["consume"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim does not apply on Overlay-Canvas consume.",
+            "question_text": "Is Overlay-Canvas consume in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "consume" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Consume is out of scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "decision": "not_applicable" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "publication": {
+          "generator": "simplified",
+          "plan": "WIDGET-1 Clock\n- Out of Scope / Assumptions\n    - Clarification applicability\n        - <P3> trc_802a8180 Overlay-Canvas/consume\n            - Out of scope: trc_802a8180 at Overlay-Canvas/consume\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "item_count": 0,
+        "publication_artifacts": ["qa_automation_requirements.json", "qa_clarification_closure.json", "qa_plan_final.md"],
+        "closure_written": true,
+        "in_flight_halt": false
+      },
+      "note": "Accepted not_applicable publishes covering_kind out_of_scope with empty covering_ids when the named row is present."
+    },
+    {
+      "id": "RC-OOS-02",
+      "family": "overlay-out-of-scope",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["consume"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim does not apply on Overlay-Canvas consume.",
+            "question_text": "Is Overlay-Canvas consume in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "consume" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Consume is out of scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "decision": "not_applicable" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "publication": {
+          "generator": "simplified",
+          "plan": "WIDGET-1 Clock\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "item_count": 0,
+        "publication_artifacts": [],
+        "closure_written": false,
+        "in_flight_halt": false
+      },
+      "note": "Missing named Out of Scope row refuses publication."
+    },
+    {
+      "id": "RC-SIM-01",
+      "family": "simplified-no-exec-contract",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [{ "token": "Overlay-Canvas", "modes": ["compose"] }],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The claim applies on Overlay-Canvas compose.",
+            "question_text": "Is Overlay-Canvas compose in scope?",
+            "implicated_property": "applicability",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Compose is in scope", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "decision": "in_scope" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The widget is already open.",
+            "question_text": "What is the precondition?",
+            "implicated_property": "precondition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Widget is open", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Widget is open", "referents": [{ "kind": "field", "locator": "clock.label", "label": "Clock label" }] }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "Opening the widget is the trigger.",
+            "question_text": "What is the trigger action?",
+            "implicated_property": "trigger_action",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Open the widget", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "statement": "Open the widget" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the affected property.",
+            "question_text": "What property is affected?",
+            "implicated_property": "affected_property",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "name": "clock_label", "label": "Clock label" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label appears when the widget opens.",
+            "question_text": "What is the expected transition of the clock label?",
+            "implicated_property": "expected_transition",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label appears", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "relation": "appear" }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          },
+          {
+            "kind": "requirement_gap",
+            "claim_statement": "The clock label is the unique referent.",
+            "question_text": "What is the observable referent?",
+            "implicated_property": "observable_oracle",
+            "coverage_coordinates": [{ "kind": "platform", "token": "Overlay-Canvas", "mode": "compose" }],
+            "evidence_refs": [{ "source_kind": "jira", "locator": "WIDGET-1", "quote": "Clock label field", "sha256": "1111111111111111111111111111111111111111111111111111111111111111", "role": "closing_candidate" }],
+            "proposed_closing_values": [{ "closing_value": { "referent": { "kind": "field", "locator": "clock.label", "label": "Clock label" } }, "evidence_index": 0 }],
+            "trigger_ref_hashes": ["5555555555555555555555555555555555555555555555555555555555555555"],
+            "affected_property": "clock_label",
+            "implication_citation": false,
+            "spine_row_status": "confirmed",
+            "provisional_executable": false,
+            "recommended_choice_id": null,
+            "recommendation_rationale": null,
+            "summary_text": null
+          }
+        ],
+        "publication": {
+          "generator": "simplified",
+          "plan": "WIDGET-1 Clock\n- Widget\n    - Compose\n        * <P1> Clock label appears\n            - Applies to: Overlay-Canvas/compose\n            - Widget is open\n            - Open the widget\n                - Clock label: appear Clock label\n\n## Pre-Requisites\n\nNo additional fixtures required.\n"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "item_count": 0,
+        "publication_artifacts": ["qa_automation_requirements.json", "qa_clarification_closure.json", "qa_plan_final.md"],
+        "closure_written": true,
+        "covering_ids_req_only": true,
+        "in_flight_halt": false
+      },
+      "note": "Simplified generator writes closure and req_* covering_ids without an execution contract."
+    },
+    {
+      "id": "RC-S5-01",
+      "family": "legacy-absence",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [],
+        "consumer": {
+          "fixture": "missing",
+          "legacy": true,
+          "execution_mode": "enforce"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "item_count": 0,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "consumer_ok": true,
+        "fallback_used": true,
+        "table_fallback_used": true,
+        "clarification_required_under_mode_off": false,
+        "stamped_digest_matches": false
+      }
+    },
+    {
+      "id": "RC-S5-02",
+      "family": "present-invalid-never-fallback",
+      "pin": "present-invalid-never-fallback",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [],
+        "consumer": {
+          "fixture": "invalid",
+          "legacy": true,
+          "execution_mode": "enforce"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "item_count": 0,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "consumer_ok": false,
+        "fallback_used": false,
+        "table_fallback_used": false,
+        "clarification_required_under_mode_off": false,
+        "stamped_digest_matches": false
+      }
+    },
+    {
+      "id": "RC-S5-03",
+      "family": "execution-mode-off-still-clarifies",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [],
+        "consumer": {
+          "fixture": "closed",
+          "legacy": false,
+          "execution_mode": "off"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "item_count": 0,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "consumer_ok": true,
+        "fallback_used": false,
+        "table_fallback_used": false,
+        "clarification_required_under_mode_off": true,
+        "stamped_digest_matches": true
+      }
+    },
+    {
+      "id": "RC-S5-04",
+      "family": "execution-mode-off-still-clarifies",
+      "input": {
+        "feature_id": "WIDGET-1",
+        "asked_at": "2026-09-02T12:00:00Z",
+        "feature_type": "enhancement",
+        "legacy_reference": null,
+        "spine": {
+          "platform_matrix": [],
+          "not-applicable": [],
+          "out-of-scope": [],
+          "deferred": []
+        },
+        "proposals": [],
+        "consumer": {
+          "fixture": "missing",
+          "legacy": false,
+          "execution_mode": "off"
+        }
+      },
+      "expected": {
+        "proceed": true,
+        "item_count": 0,
+        "asked_kinds": [],
+        "asked_properties": [],
+        "consumer_ok": false,
+        "fallback_used": false,
+        "table_fallback_used": false,
+        "clarification_required_under_mode_off": true,
+        "stamped_digest_matches": false
+      }
+    }
+  ]
+}

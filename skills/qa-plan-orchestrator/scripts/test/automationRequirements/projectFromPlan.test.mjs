@@ -26,8 +26,10 @@ describe('projectFromPlan', () => {
       version: AUTOMATION_REQUIREMENTS_VERSION,
       feature_id: 'FEAT-1',
       plan_sha256: planSha256(planText),
+      clarification_sha256: sidecar.clarification_sha256,
       requirements: [],
     })
+    expect(sidecar.clarification_sha256).toMatch(/^[0-9a-f]{64}$/)
   })
 
   it('preserves every executable scenario and paired step from the neutral catalog', () => {
@@ -53,6 +55,7 @@ describe('projectFromPlan', () => {
       expect(row.steps).toEqual(scenario.steps.filter(paired).map((step) => ({
         action: trimmed(step.action),
         expected: trimmed(step.expected),
+        claim_keys: [],
       })))
       expect(row.steps.length).toBeGreaterThan(0)
     })

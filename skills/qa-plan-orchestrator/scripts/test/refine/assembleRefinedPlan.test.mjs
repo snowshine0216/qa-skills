@@ -5,7 +5,7 @@
 // ../../cliMatrix.refine.test.mjs's REFINE_DISPOSITIONS_INVALID exit-1 pin —
 // all unchanged and re-verified green after this extraction).
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -13,7 +13,11 @@ import {
   renderAutomationSuggestions,
 } from '../../lib/automationSuggestions/renderAutomationSuggestions.mjs'
 import { insertChangeImpactSection, renderFindings } from '../../lib/changeImpact/renderFindings.mjs'
-import { assembleRefinedPlan } from '../../lib/refine/assembleRefinedPlan.mjs'
+import { overlaySpine, proposal } from '../clarification/fixtures.mjs'
+import {
+  assembleRefinedPlan,
+  clarificationRunsBeforeDispositions,
+} from '../../lib/refine/assembleRefinedPlan.mjs'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
 import { prepareAutomationRequirements } from '../../lib/automationRequirements/emission.mjs'
 import { planSha256 } from '../../lib/automationRequirements/schema.mjs'
@@ -54,6 +58,7 @@ describe('assembleRefinedPlan', () => {
 
     await expect(assembleRefinedPlan({
       featureId: FEATURE_ID, runDir, finalPath, baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
+      clarificationProposals: [],
     })).rejects.toBeInstanceOf(OrchestratorSpawnSignal)
   })
 
@@ -68,6 +73,7 @@ describe('assembleRefinedPlan', () => {
 
     await expect(assembleRefinedPlan({
       featureId: FEATURE_ID, runDir, finalPath, baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
+      clarificationProposals: [],
     })).rejects.toThrow(/REFINE_DISPOSITIONS_INVALID/)
   })
 
@@ -83,6 +89,7 @@ describe('assembleRefinedPlan', () => {
 
     const result = await assembleRefinedPlan({
       featureId: FEATURE_ID, runDir, finalPath, baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
+      clarificationProposals: [],
     })
 
     expect(result.plan).toContain('## Change-impact findings')
@@ -128,6 +135,7 @@ describe('assembleRefinedPlan', () => {
       finalPath: join(runDir, 'qa_plan_final.md'),
       baseline: mergeBaseline,
       decisionContext: DECISION_CONTEXT,
+      clarificationProposals: [],
     })
     expect(result.plan).toContain('<P1> Existing scenario A')
     expect(result.plan).not.toContain('<P2> Existing scenario B')
@@ -156,6 +164,7 @@ describe('assembleRefinedPlan', () => {
     await expect(assembleRefinedPlan({
       featureId: FEATURE_ID, runDir, finalPath: join(runDir, 'qa_plan_final.md'),
       baseline: duplicateBaseline, decisionContext: DECISION_CONTEXT,
+      clarificationProposals: [],
     })).rejects.toThrow(/REFINE_VALIDATION_FAILED: Duplicate top-level section/)
   })
 
@@ -185,10 +194,64 @@ describe('assembleRefinedPlan', () => {
       finalPath: join(runDir, 'qa_plan_final.md'),
       baseline: libraryBaseline,
       decisionContext: DECISION_CONTEXT,
+      clarificationProposals: [],
     })
     const sidecar = prepareAutomationRequirements({ featureId: FEATURE_ID, planText: result.plan })
     expect(sidecar.plan_sha256).toBe(planSha256(result.plan))
     expect(sidecar.requirements.map((row) => row.source.title))
       .toEqual(['First-open consumption shows a stamp'])
+  })
+
+  it('dispatches clarification analysis when candidate claims are missing and TEST_SPAWN_OUTPUT_MODE is unset', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-claims-spawn-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    savedEnv = { ...process.env }
+    delete process.env.TEST_SPAWN_OUTPUT_MODE
+
+    let signal
+    try {
+      await assembleRefinedPlan({
+        featureId: FEATURE_ID, runDir, finalPath: join(runDir, 'qa_plan_final.md'),
+        baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
+      })
+    } catch (error) {
+      signal = error
+    }
+    expect(signal).toBeInstanceOf(OrchestratorSpawnSignal)
+    const manifest = JSON.parse(readFileSync(signal.manifestPath, 'utf8'))
+    expect(manifest.requests[0].dispatch.agentName).toBe('qa-clarification-analyzer')
+    expect(manifest.requests[0].dispatch.args.output_file).toBe(join(runDir, 'clarification', 'candidate_claims.json'))
+  })
+
+  it('fails closed under materialize when candidate claims are missing and there is no outstanding round', async () => {
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-claims-missing-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    savedEnv = { ...process.env }
+    process.env.TEST_SPAWN_OUTPUT_MODE = 'materialize'
+
+    await expect(assembleRefinedPlan({
+      featureId: FEATURE_ID, runDir, finalPath: join(runDir, 'qa_plan_final.md'),
+      baseline: BASELINE_PLAN, decisionContext: DECISION_CONTEXT,
+    })).rejects.toThrow(/candidate claims are missing.*fail closed/i)
+  })
+
+  it('runs the clarification gate after spine refresh and before dispositions', async () => {
+    const source = readFileSync(new URL('../../lib/refine/assembleRefinedPlan.mjs', import.meta.url), 'utf8')
+    expect(clarificationRunsBeforeDispositions(source)).toBe(true)
+
+    runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-assemble-gate-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeFileSync(join(runDir, 'coverage_spine.json'), JSON.stringify(overlaySpine(['compose', 'consume'])))
+    writeFileSync(join(runDir, 'refine_spine_resolution.json'), '{}\n')
+    const dispositionsPath = join(runDir, 'refine_dispositions.json')
+    await expect(assembleRefinedPlan({
+      featureId: FEATURE_ID,
+      runDir,
+      finalPath: join(runDir, 'qa_plan_final.md'),
+      baseline: BASELINE_PLAN,
+      decisionContext: DECISION_CONTEXT,
+      clarificationProposals: [proposal({ proposed_closing_values: [] })],
+    })).rejects.toMatchObject({ code: 9 })
+    expect(existsSync(dispositionsPath)).toBe(false)
   })
 })

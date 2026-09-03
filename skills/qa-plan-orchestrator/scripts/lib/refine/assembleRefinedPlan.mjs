@@ -19,6 +19,11 @@ import { validateDraftCoveragePreservation } from '../coveragePreservation/cover
 import { validateJourneySynthesisTablePreservation } from '../reviewContracts/journeySynthesisContract.mjs'
 import { parseDraftScenarioEntries } from '../promptDrafting/draftScenarioEntries.mjs'
 import { findDuplicateCandidates } from '../scenarioOps/duplicateGate.mjs'
+import { nowIso, readJson } from '../../../../../lib/json-io.mjs'
+import { loadOrDispatchClarificationProposals } from '../clarification/analysisDispatch.mjs'
+import { runClarificationGate } from '../clarification/gate.mjs'
+import { parseReaskIds } from '../clarification/reask.mjs'
+import { isFrozenBoundTask } from '../evidence/operatorExtraKeys.mjs'
 import { resolveRefineSpine } from './resolveRefineSpine.mjs'
 import { buildRefineSpineStaleMessage } from './buildRefineSpineStaleMessage.mjs'
 import { validateRefineDispositionsShape, buildRefineDiffPrompt, loadExistingDispositionsOrThrow } from './refineDispositions.mjs'
@@ -56,7 +61,45 @@ function validateAppliedPlan({ applied, baseline, auditSidecar, finalPath }) {
   if (!journeyPreservation.ok) throwValidationFailed(journeyPreservation.failures, finalPath)
 }
 
-export async function assembleRefinedPlan({ featureId, runDir, finalPath, baseline, decisionContext }) {
+export function clarificationRunsBeforeDispositions(source) {
+  const spine = source.indexOf('await resolveRefineSpine(featureId')
+  const gate = source.indexOf('await runRefineClarificationGate')
+  const dispositions = source.indexOf('await obtainRefineDispositions({')
+  return spine !== -1 && gate !== -1 && dispositions !== -1
+    && spine < gate && gate < dispositions
+}
+
+async function refineClarificationProposals(runDir, clarificationProposals, featureId) {
+  if (Array.isArray(clarificationProposals)) return clarificationProposals
+  return loadOrDispatchClarificationProposals({
+    runDir,
+    env: process.env,
+    featureId,
+    featureType: process.env.FQPO_FEATURE_TYPE || null,
+    legacyReference: process.env.FQPO_LEGACY_REFERENCE || null,
+  })
+}
+
+async function runRefineClarificationGate({ featureId, runDir, clarificationProposals }) {
+  const task = await readJson(join(runDir, 'task.json'), {})
+  await runClarificationGate({
+    featureId,
+    runDir,
+    resumeVerb: 'refine',
+    recapture: async () => {},
+    proposals: await refineClarificationProposals(runDir, clarificationProposals, featureId),
+    reaskIds: parseReaskIds(process.env.FQPO_REASK_CLARIFICATION),
+    workbookPath: process.env.FQPO_CLARIFICATION_WORKBOOK || null,
+    env: process.env,
+    now: nowIso(),
+    askedAt: nowIso(),
+    frozenBound: isFrozenBoundTask(task),
+  })
+}
+
+export async function assembleRefinedPlan({
+  featureId, runDir, finalPath, baseline, decisionContext, clarificationProposals,
+}) {
   // Task 5.5b (spec §5 step 2): rerun the spine resolver on new evidence only, before
   // the diff-agent leg — a spine failure never blocks --refine, it only keeps the
   // stale-spine warning visible.
@@ -64,6 +107,8 @@ export async function assembleRefinedPlan({ featureId, runDir, finalPath, baseli
   if (!spineResolution.refreshed) {
     console.log(buildRefineSpineStaleMessage(spineResolution.status, spineResolution.spineMalformed))
   }
+
+  await runRefineClarificationGate({ featureId, runDir, clarificationProposals })
 
   const dispositionsPath = join(runDir, 'refine_dispositions.json')
   const dispositions = await obtainRefineDispositions({ featureId, finalPath, runDir, dispositionsPath, spineStatus: spineResolution.status })

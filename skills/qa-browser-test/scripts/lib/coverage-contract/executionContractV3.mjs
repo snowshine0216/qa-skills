@@ -1,19 +1,9 @@
 // Task 7 (coverage-contract v3): PURE consumption of the planner's
-// qa_execution_contract.json sidecar (plan-constraints "Execution contract,
-// scheduling, and run accounting"). Owns the rollout-mode decision
-// (off | shadow | enforce), the fail-closed rules (a present invalid,
-// unsupported, or digest-mismatched sidecar throws; a MISSING sidecar on an
-// old plan falls back to legacy v1/v2), the projection of contract campaigns
-// into an execution VIEW (exactly ONE evidence-first master unit per campaign
-// — never every authoring surface — plus canary units carrying their unlock
-// contracts), and the frozen coverage-contract v3 manifest. Schema validation
-// is IMPORTED from the producer (qa-plan-orchestrator) — the repo's existing
-// cross-skill import precedent (postValidatePhase5a.mjs, inventorySyncHook.mjs)
-// — so producer and consumer can never drift on what "valid" means. The import
-// is LAZY (inside consumeExecutionContract, the runStage lazy-inventoryQuery
-// precedent): partial test fixtures copy only skills/qa-browser-test, and a
-// static cross-skill edge here would break every runStage subprocess spawned
-// from such a tree even with rollout mode off. No I/O beyond that import.
+// qa_execution_contract.json sidecar. Owns rollout (off|shadow|enforce),
+// fail-closed present-invalid/digest-mismatch, missing-sidecar legacy
+// fallback, one evidence-first master per campaign, and the frozen v3
+// manifest. Producer schema is imported lazily inside consumeExecutionContract
+// so partial qa-browser-test fixtures do not break runStage subprocesses.
 import { createHash } from 'node:crypto'
 import { freezeManifest } from './manifestFreeze.mjs'
 
@@ -184,7 +174,7 @@ export function buildV3Manifest(contract) {
     fixture_name: campaign.fixture ?? null,
     priority: campaign.priority,
   })))
-  return freezeManifest({
+  const body = {
     coverage_contract_version: 3,
     execution_contract_schema_version: contract?.execution_contract_schema_version ?? null,
     feature_id: contract?.feature_id ?? null,
@@ -196,5 +186,10 @@ export function buildV3Manifest(contract) {
     knowledge_feedback: contract?.knowledge_feedback ?? [],
     expected_counts: { campaigns: view.campaigns.length, units: view.units.length, checks: checks.length },
     content_hash: null,
-  })
+  }
+  return freezeManifest(
+    Object.hasOwn(contract ?? {}, 'clarification_sha256')
+      ? { ...body, clarification_sha256: contract.clarification_sha256 }
+      : body,
+  )
 }

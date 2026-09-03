@@ -33,6 +33,10 @@ const spine = (readSite, via, viaModule) => ({
 const LEDGER_MAPPING = 'spine/coverageLedgerMapping.mjs'
 
 export const SHARED_ARTIFACT_READS = Object.freeze({
+  // overlayLiveSpine reads the live spine before overlaying accepted
+  // applicability and writing it back.
+  phase_clarification: [spine('clarification/overlayIo.mjs', null, null)],
+
   // seedLedgerFromSpine turns spine rows into ledger candidates, and the
   // priority budget counts its dimension values. The phase-3 risk gate
   // (postValidate/phase3RiskGate.mjs:135) reads it again for the supported

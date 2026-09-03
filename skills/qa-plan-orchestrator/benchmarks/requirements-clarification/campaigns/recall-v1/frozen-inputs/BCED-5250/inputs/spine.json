@@ -1,0 +1,16 @@
+{
+  "platform_matrix": [
+    {
+      "token": "Library-Report",
+      "modes": [
+        "consumption"
+      ]
+    },
+    {
+      "token": "Library-Dashboard",
+      "modes": [
+        "consumption"
+      ]
+    }
+  ]
+}

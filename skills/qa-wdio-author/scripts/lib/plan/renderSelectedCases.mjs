@@ -1,5 +1,5 @@
 // PURE: selected-case and coverage-reconciliation projection. No I/O.
-import { CONTRACT_SCHEMA_VERSION_V2 } from '../contract/schema.mjs'
+import { contractHasCoverageLedger } from '../contract/schema.mjs'
 
 const present = (value) => String(value ?? '').trim()
 
@@ -78,7 +78,7 @@ function renderCaseSection(item) {
 
 export function renderSelectedCases(contract) {
   const index = renderCaseIndex(contract)
-  if (contract?.version !== CONTRACT_SCHEMA_VERSION_V2) return index
+  if (!contractHasCoverageLedger(contract?.version)) return index
   return [index, ...listed(contract.selected_cases).map(renderCaseSection)].join('\n\n')
 }
 
@@ -94,7 +94,7 @@ function caseIdsCell(row) {
 }
 
 export function renderCoverageReconciliation(contract) {
-  if (contract?.version !== CONTRACT_SCHEMA_VERSION_V2) return null
+  if (!contractHasCoverageLedger(contract?.version)) return null
   const rows = listed(contract.coverage_map).map((row) => pipeRow([
     `\`${present(row.requirement_id)}\``,
     `\`${present(row.disposition)}\``,

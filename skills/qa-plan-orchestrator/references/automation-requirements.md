@@ -8,11 +8,12 @@ a legacy human projection, not the consumer contract.
 
 ## Envelope
 
-Version `qa-automation-requirements/v1`. Exact top-level keys:
+Version `qa-automation-requirements/v2`. Exact top-level keys:
 
 - `version`
 - `feature_id`
 - `plan_sha256` — SHA-256 hex digest of the exact promoted `qa_plan_final.md` bytes
+- `clarification_sha256` — SHA-256 hex digest of the published `qa_clarification_closure.json` claims
 - `requirements`
 
 Promotion is fail-closed: Phase 7 refuses to write `qa_plan_final.md` or the
@@ -26,7 +27,7 @@ one requirement. Keys: `id`, `source`, `priority`, `targets`, `iterates`,
 
 `id` is a canonical `req_<8-hex>` semantic id. `source` names `scenario_id`,
 `title`, and `references` (at least `qa_plan_final.md#<scenario-id>`).
-`targets` are `{ surface, mode }` rows. `steps` are paired `{ action, expected }`.
+`targets` are `{ surface, mode }` rows. `steps` are paired `{ action, expected, claim_keys }`. Covering steps carry exactly one `claim_key`; setup/cleanup/precondition steps use `[]`.
 Library targets must be a registered surface/mode pair; mode `—` and unregistered
 surfaces such as `Library 26.09` fail closed.
 

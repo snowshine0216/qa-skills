@@ -4,8 +4,8 @@ Canonical JSON at `ledger/automation_contract.json`. Markdown
 (`work/automation_plan.md`) is a human projection of that JSON. Approval attests
 the contract digest, not the markdown bytes.
 
-New runs mint `wdio-author-contract/v2`. `--resume` of an unfinished
-`wdio-author-contract/v1` run continues under v1 validation and is never upgraded in place. `--supersede-run` mints a v2 successor.
+New runs mint `wdio-author-contract/v3`. `--resume` of an unfinished
+`wdio-author-contract/v1` or `v2` run continues under that version and is never upgraded in place. `--supersede-run` mints a v3 successor.
 
 ALL contract paths including `declared_changes` stay under `tests/wdio/`.
 
@@ -13,7 +13,7 @@ ALL contract paths including `declared_changes` stay under `tests/wdio/`.
 
 Both versions are JSON objects with:
 
-- `version` — `wdio-author-contract/v1` or `wdio-author-contract/v2`
+- `version` — `wdio-author-contract/v1`, `wdio-author-contract/v2`, or `wdio-author-contract/v3`
 - `repository` — GitHub `owner/name`
 - `base` — existing integration branch
 - `head` — `codex/<feature-lower>-<suite-slug>`
@@ -53,9 +53,10 @@ See `scripts/test/contract/fixtures/v2-actionable.json` for a complete example.
 ### Requirements
 
 `requirements` is the persisted source ledger. Seed it from the QPO sidecar's
-`e2e_candidate` rows by default. Plans without `qa_automation_requirements.json`
-fall back to the legacy E2E-suggestion table. The operator request may add a
-requirement. Source kinds are `qpo_sidecar`, `e2e_table`, and `operator_request`.
+`e2e_candidate` rows by default. E2E-table fallback is only on `--legacy-plan` /
+`QA_CLARIFICATION_LEGACY=1` when `qa_clarification_closure.json` is **absent**.
+The operator request may add a requirement. Source kinds are `qpo_sidecar`,
+`e2e_table`, and `operator_request`.
 
 Each requirement has `id`, `source_kind`, `title`, `priority`, `targets`
 (`surface` / `mode`), and `steps` (`action` / `expected`). Persisted source
@@ -81,3 +82,12 @@ only through a typed disposition; silent loss is not.
 v2 authoring also writes `work/author_coverage_receipt.json`: an action anchor
 and an expected-result anchor for every procedure step, plus cleanup anchors,
 all in contract-allowed files.
+
+## v3 additions
+
+v3 is v2 plus required top-level `clarification_sha256` (64-hex digest of the
+adjacent closure `claims`). `--approve-plan` attests that digest with the
+contract. For every selected-case procedure step that carries a `claim_key`
+or `claim_keys` matching a source requirement step, procedure `expected` must
+equal that source `expected`. Setup/cleanup procedure steps may omit
+`claim_keys`.

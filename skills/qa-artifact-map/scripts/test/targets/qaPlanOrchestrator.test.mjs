@@ -59,8 +59,9 @@ describe('qa-plan-orchestrator target: drift guard against the real SKILL.md pha
     expect(target.stages.map((stage) => stage.description)).toEqual(realRows.map((row) => row.description))
   })
 
-  it('has exactly 14 stages (0, 0.5, 1, 2, 2.5, 3, 4a, 4c, 4b, 4.5, 5a, 5b, 6, 7)', () => {
-    expect(target.stages).toHaveLength(14)
+  it('has exactly 15 stages (0, 0.5, 1, 2, 2.5, clarification, 3, 4a, 4c, 4b, 4.5, 5a, 5b, 6, 7)', () => {
+    expect(target.stages).toHaveLength(15)
+    expect(target.stages.map((stage) => stage.stageId)).toContain('phaseclarification')
   })
 
   it('every stage has a non-empty agents field sourced from the workflow doc / analysis script (never blank)', () => {

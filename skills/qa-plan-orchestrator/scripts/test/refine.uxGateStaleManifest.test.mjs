@@ -60,6 +60,8 @@ function seedRunDir() {
   // fixture boundary so a canonical wiki manifest cannot mask the assertion.
   process.env.EVAL_FIXTURES_DIR = runDir
   mkdirSync(join(runDir, 'context'), { recursive: true })
+  mkdirSync(join(runDir, 'clarification'), { recursive: true })
+  writeFileSync(join(runDir, 'clarification', 'candidate_claims.json'), '[]\n')
   seedAuthenticatedProbe(runDir)
   writeFileSync(join(runDir, 'context', `figma_metadata_${FID}.md`), PROVISIONAL_FIGMA_CONTENT)
   writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)

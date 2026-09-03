@@ -32,6 +32,7 @@ import {
   planSha256,
 } from '../../lib/automationRequirements/schema.mjs'
 import { validateAutomationRequirements } from '../../lib/automationRequirements/validate.mjs'
+import { CLOSURE_FILENAME } from '../../lib/clarification/closure.mjs'
 
 const FEATURE_ID = 'BCIN-9001'
 const TEST_DIR = dirname(fileURLToPath(import.meta.url))
@@ -66,7 +67,10 @@ function baseState(task = {}) {
 function expectMatchingAutomationSidecar(dir, featureId) {
   const planText = readFileSync(join(dir, 'qa_plan_final.md'), 'utf8')
   const sidecar = JSON.parse(readFileSync(join(dir, AUTOMATION_REQUIREMENTS_FILENAME), 'utf8'))
+  const closure = JSON.parse(readFileSync(join(dir, CLOSURE_FILENAME), 'utf8'))
   expect(sidecar.plan_sha256).toBe(planSha256(planText))
+  expect(closure.plan_sha256).toBe(planSha256(planText))
+  expect(sidecar.clarification_sha256).toBe(closure.clarification_sha256)
   expect(validateAutomationRequirements(sidecar, { planText, featureId }))
     .toEqual({ ok: true, failures: [] })
   return sidecar
@@ -76,6 +80,7 @@ function expectNoPromotionArtifacts(dir) {
   expect(existsSync(join(dir, 'qa_plan_final.md'))).toBe(false)
   expect(existsSync(join(dir, 'qa_execution_contract.json'))).toBe(false)
   expect(existsSync(join(dir, AUTOMATION_REQUIREMENTS_FILENAME))).toBe(false)
+  expect(existsSync(join(dir, CLOSURE_FILENAME))).toBe(false)
 }
 
 describe('promoteAndWriteFinalPlan', () => {
@@ -316,11 +321,13 @@ describe('promoteAndWriteFinalPlan — execution contract sidecar', () => {
     expect(existsSync(sidecarPath)).toBe(true)
     expectMatchingAutomationSidecar(runDir, FEATURE_ID)
     const contract = JSON.parse(readFileSync(sidecarPath, 'utf8'))
-    expect(contract.execution_contract_schema_version).toBe(3)
+    expect(contract.execution_contract_schema_version).toBe(4)
     expect(contract.browser_coverage_contract_version).toBe(3)
     expect(contract.feature_id).toBe(FEATURE_ID)
     const finalBytes = readFileSync(join(runDir, 'qa_plan_final.md'), 'utf8')
     expect(contract.plan_sha256).toBe(createHash('sha256').update(finalBytes).digest('hex'))
+    expect(contract.clarification_sha256).toMatch(/^[0-9a-f]{64}$/)
+    expect(contract.clarification_sha256).toBe(JSON.parse(readFileSync(join(runDir, CLOSURE_FILENAME), 'utf8')).clarification_sha256)
     expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
     expect(contract.campaigns).toHaveLength(1)
     expect(contract.campaigns[0].risk_refs).toEqual([riskId])
@@ -780,6 +787,7 @@ describe('promoteAndWriteFinalPlan — automation requirements sidecar', () => {
     expect(sidecar.requirements[0].steps[0]).toEqual({
       action: 'Toggle the hierarchical checkbox and apply',
       expected: 'Grid rows re-sort by the saved definition',
+      claim_keys: [],
     })
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
   })
@@ -953,7 +961,7 @@ describe('promoteAndWriteFinalPlan — BCIN-8194 four-route assignment promotion
     await promote()
 
     const contract = JSON.parse(readFileSync(join(runDir, 'qa_execution_contract.json'), 'utf8'))
-    expect(contract.execution_contract_schema_version).toBe(3)
+    expect(contract.execution_contract_schema_version).toBe(4)
     expect(validateExecutionContract(contract)).toEqual({ ok: true, failures: [] })
     expect(contract.campaigns.map((campaign) => campaign.route).sort()).toEqual([
       'api', 'manual', 'mobile', 'mobile', 'workstation_native_editor',

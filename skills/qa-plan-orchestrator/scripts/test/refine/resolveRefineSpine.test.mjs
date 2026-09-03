@@ -95,6 +95,8 @@ describe('runRefine — malformed coverage_spine.json subprocess smoke (P1)', ()
   it('prints REFINE_SPINE_MALFORMED (never the bootstrap/absent wording), proceeds degraded, and leaves the corrupt file untouched', () => {
     runDir = mkdtempSync(join(tmpdir(), 'qpo-refine-spine-malformed-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'clarification'), { recursive: true })
+    writeFileSync(join(runDir, 'clarification', 'candidate_claims.json'), '[]\n')
 
     writeFileSync(join(runDir, 'context', `jira_issue_${MALFORMED_FEATURE_ID}.md`), '# Jira Issue\n\nsummary')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)

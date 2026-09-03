@@ -1,9 +1,11 @@
 import {
   CONTRACT_SCHEMA_VERSION_V1,
   CONTRACT_SCHEMA_VERSION_V2,
+  CONTRACT_SCHEMA_VERSION_V3,
   CONTRACT_MODES,
   CONTRACT_TOP_LEVEL_KEYS,
   CONTRACT_TOP_LEVEL_KEYS_V2,
+  CONTRACT_TOP_LEVEL_KEYS_V3,
   V2_CASE_KEYS,
 } from './schema.mjs'
 import { cloneSorted, freezeDeep, isPlainObject } from './canonicalize.mjs'
@@ -26,7 +28,9 @@ const ALLOWED_ENVELOPE_KEYS = Object.freeze(['version'])
 const KNOWN_VERSIONS = Object.freeze([
   CONTRACT_SCHEMA_VERSION_V1,
   CONTRACT_SCHEMA_VERSION_V2,
+  CONTRACT_SCHEMA_VERSION_V3,
 ])
+const HEX64 = /^[0-9a-f]{64}$/
 const SUITE_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const VERSION_ERROR = `version must be ${KNOWN_VERSIONS.join(' or ')}`
 
@@ -100,6 +104,17 @@ function versionedErrors(contract, feature) {
       ...contractErrors(contract, feature, CONTRACT_TOP_LEVEL_KEYS_V2, V2_CASE_KEYS),
       ...selectedCaseProcedureErrors(contract.selected_cases),
       ...coverageLedgerErrors(contract),
+    ]
+  }
+  if (contract.version === CONTRACT_SCHEMA_VERSION_V3) {
+    const digestError = HEX64.test(String(contract.clarification_sha256 || ''))
+      ? []
+      : ['clarification_sha256 must be 64 hex']
+    return [
+      ...contractErrors(contract, feature, CONTRACT_TOP_LEVEL_KEYS_V3, V2_CASE_KEYS),
+      ...selectedCaseProcedureErrors(contract.selected_cases, { allowClaimKeys: true }),
+      ...coverageLedgerErrors(contract),
+      ...digestError,
     ]
   }
   return [VERSION_ERROR]

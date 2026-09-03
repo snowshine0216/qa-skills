@@ -1,0 +1,82 @@
+{
+  "version": "wdio-author-contract/v3",
+  "repository": "mstr-kiai/web-dossier",
+  "base": "m2021",
+  "head": "codex/feat-1-widget-stamp",
+  "mode": "refactor",
+  "suite_slug": "widget-stamp",
+  "config_path": "tests/wdio/specs/regression/config/widget/widgetStamp.config.xml",
+  "selected_cases": [
+    {
+      "id": "TC-WIDGET-1",
+      "spec_path": "tests/wdio/specs/regression/widget/widgetStamp.spec.js",
+      "purpose": "First open shows a stamp",
+      "objects": ["catalog"],
+      "modes": ["consumption"],
+      "source_requirement_ids": ["req_aaaaaaa1"],
+      "procedure": {
+        "preconditions": ["Open the catalog"],
+        "steps": [
+          {
+            "action": "Open the catalog item the first time",
+            "expected": "The stamp is a valid timestamp",
+            "claim_keys": ["clk_widget_1"]
+          }
+        ],
+        "cleanup": ["Leave the catalog"],
+        "oracle_refs": ["qa_plan_final.md#scenario-01"]
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "id": "req_aaaaaaa1",
+      "source_kind": "qpo_sidecar",
+      "title": "First open shows a stamp",
+      "priority": "P1",
+      "targets": [{ "surface": "Library-Report", "mode": "consumption" }],
+      "steps": [
+        {
+          "action": "Open the catalog item the first time",
+          "expected": "The stamp is a valid timestamp"
+        }
+      ]
+    }
+  ],
+  "coverage_map": [
+    {
+      "requirement_id": "req_aaaaaaa1",
+      "disposition": "selected_case",
+      "case_ids": ["TC-WIDGET-1"],
+      "evidence_refs": [],
+      "rationale": ""
+    }
+  ],
+  "spec_paths": [
+    "tests/wdio/specs/regression/widget/widgetStamp.spec.js"
+  ],
+  "declared_changes": [],
+  "user_roles": [
+    {
+      "role": "primary",
+      "username": "eligible"
+    }
+  ],
+  "binding_requirements": [],
+  "local_command": {
+    "config_path": "tests/wdio/specs/regression/config/widget/widgetStamp.config.xml",
+    "case_ids": ["TC-WIDGET-1"]
+  },
+  "pr": {
+    "repository": "mstr-kiai/web-dossier",
+    "base": "m2021",
+    "title": "FEAT-1; keep widget stamp coverage"
+  },
+  "ci": {
+    "config_file": "widgetStamp.config.xml",
+    "script_path": "libraryTest/Jenkinsfile_web.groovy",
+    "base": "m2021",
+    "head": "codex/feat-1-widget-stamp"
+  },
+  "clarification_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+}

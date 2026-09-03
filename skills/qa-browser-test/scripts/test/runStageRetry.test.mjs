@@ -151,7 +151,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-MAX'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-MAX' }) }))
         writeSpawnEvents(runDir, 'test_plan', 'qa-test-planner', 3)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env, QA_CLARIFICATION_LEGACY: '1' }, timeout: NODE_TIMEOUT_MS })
 
         expect(result.status).not.toBe(0)
         expect(result.stderr).toContain('test_plan stage failed after 3 spawn attempts')
@@ -183,7 +183,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-BELOW'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-BELOW' }) }))
         writeSpawnEvents(runDir, 'test_plan', 'qa-test-planner', 1)
 
-        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
+        const result = spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env, QA_CLARIFICATION_LEGACY: '1' }, timeout: NODE_TIMEOUT_MS })
 
         expect(result.status).toBe(0)
         expect(result.stdout).toMatch(/SPAWN_MANIFEST:/)
@@ -209,7 +209,7 @@ describe('spawn retry guard', () => {
         writeFileSync(join(runDir, 'task.json'), JSON.stringify(task))
         writeFileSync(join(runDir, 'run.json'), JSON.stringify({ ...defaultRun('RETRY-TP-EV'), strategy_test_run_dir: seedStrategyTestRun(join(runDir, '.strategy-test-run'), { runId: 'RETRY-TP-EV' }) }))
 
-        spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env }, timeout: NODE_TIMEOUT_MS })
+        spawnResilient(NODE, [RUNSTAGE_PATH, 'test_plan', runDir], { encoding: 'utf8', env: { ...process.env, QA_CLARIFICATION_LEGACY: '1' }, timeout: NODE_TIMEOUT_MS })
 
         const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
         const spawnEvs = events.filter(e => e.kind === 'spawn' && e.stage === 'test_plan')

@@ -1,6 +1,11 @@
 export const CONTRACT_SCHEMA_VERSION_V1 = 'wdio-author-contract/v1'
 export const CONTRACT_SCHEMA_VERSION_V2 = 'wdio-author-contract/v2'
-export const CONTRACT_SCHEMA_VERSION = CONTRACT_SCHEMA_VERSION_V2
+export const CONTRACT_SCHEMA_VERSION_V3 = 'wdio-author-contract/v3'
+export const CONTRACT_SCHEMA_VERSION = CONTRACT_SCHEMA_VERSION_V3
+
+export function contractHasCoverageLedger(version) {
+  return version === CONTRACT_SCHEMA_VERSION_V2 || version === CONTRACT_SCHEMA_VERSION_V3
+}
 
 export const CONTRACT_TOP_LEVEL_KEYS = Object.freeze([
   'version',
@@ -41,6 +46,13 @@ export const CONTRACT_TOP_LEVEL_KEYS_V2 = Object.freeze([
   'pr',
   'ci',
 ])
+
+export const CONTRACT_TOP_LEVEL_KEYS_V3 = Object.freeze([
+  ...CONTRACT_TOP_LEVEL_KEYS_V2,
+  'clarification_sha256',
+])
+
+export const V3_STEP_KEYS = Object.freeze(['action', 'expected', 'claim_keys'])
 
 export const V2_CASE_KEYS = Object.freeze([
   'id',

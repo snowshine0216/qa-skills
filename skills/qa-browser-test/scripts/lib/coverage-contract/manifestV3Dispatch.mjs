@@ -10,6 +10,7 @@ import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { resolveRolloutMode, consumeExecutionContract, buildV3Manifest } from './executionContractV3.mjs'
 import { assertV3ManifestIntegrity } from './v3ManifestIntegrity.mjs'
 import { assertManifestNotStale } from './manifestStaleGuard.mjs'
+import { resolveClarificationForRun } from './clarificationClosure.mjs'
 
 // I/O: Task 7 — the rollout gate for coverage-contract v3 (plan-constraints
 // "Execution contract, scheduling, and run accounting"). Reads the rollout
@@ -20,6 +21,7 @@ import { assertManifestNotStale } from './manifestStaleGuard.mjs'
 // never reads the sidecar at all — that is the rollback position, and it never
 // deletes artifacts.
 export async function resolveExecutionContractForRun(runDir, env = process.env) {
+  await resolveClarificationForRun(runDir, env)
   const mode = resolveRolloutMode(env)
   if (mode === 'off') return { mode, execute: 'legacy', contract: null, reason: 'rollout-off' }
   const contract = await readJson(join(runDir, 'context', 'qa_execution_contract.json'), null)

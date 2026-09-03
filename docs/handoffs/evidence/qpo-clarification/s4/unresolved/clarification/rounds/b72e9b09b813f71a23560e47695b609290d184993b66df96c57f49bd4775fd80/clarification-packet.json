@@ -1,0 +1,151 @@
+{
+  "schema_version": "qa-clarification/v1",
+  "feature_id": "WIDGET-1",
+  "items": [
+    {
+      "question_id": "clq_8ab42da9",
+      "claim_key": "trc_e6f575c3",
+      "implicated_property": "expected_transition",
+      "kind": "requirement_gap",
+      "blocking": true,
+      "priority": 104,
+      "claim_statement": "The clock label appears when the widget opens.",
+      "question_text": "What is the expected transition of the clock label?",
+      "why_blocking": "No unique closing value for the implicated property (count: 0).",
+      "coverage_coordinates": [
+        {
+          "kind": "platform",
+          "token": "Overlay-Canvas",
+          "mode": "compose"
+        }
+      ],
+      "evidence_refs": [
+        {
+          "source_kind": "jira",
+          "locator": "WIDGET-1",
+          "quote": "Clock label appears",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "role": "closing_candidate"
+        }
+      ],
+      "contradiction_pairs": [],
+      "summary_text": null,
+      "choices": [
+        {
+          "choice_id": "ch_6b5c4248",
+          "label": "appear",
+          "closing_value": {
+            "relation": "appear"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "ch_cc507372",
+          "label": "remain-visible",
+          "closing_value": {
+            "relation": "remain-visible"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "ch_7861364b",
+          "label": "hide",
+          "closing_value": {
+            "relation": "hide"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "ch_75c92f75",
+          "label": "remain-absent",
+          "closing_value": {
+            "relation": "remain-absent"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "ch_d613b691",
+          "label": "advance",
+          "closing_value": {
+            "relation": "advance"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "ch_8e069b7d",
+          "label": "stay",
+          "closing_value": {
+            "relation": "stay"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "ch_b5bf6f34",
+          "label": "equal",
+          "closing_value": {
+            "relation": "equal"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "ch_e165881e",
+          "label": "within-tolerance",
+          "closing_value": {
+            "relation": "within-tolerance"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "ch_1641983c",
+          "label": "error",
+          "closing_value": {
+            "relation": "error"
+          },
+          "impact": "executable",
+          "impact_note": null
+        },
+        {
+          "choice_id": "other",
+          "label": "Other",
+          "closing_value": null,
+          "impact": null,
+          "impact_note": null
+        },
+        {
+          "choice_id": "unknown",
+          "label": "Unknown",
+          "closing_value": null,
+          "impact": null,
+          "impact_note": null
+        },
+        {
+          "choice_id": "reject_question",
+          "label": "Reject question",
+          "closing_value": null,
+          "impact": null,
+          "impact_note": null
+        }
+      ],
+      "recommended_choice_id": "unknown",
+      "recommendation_rationale": "Validator default: recommendation omitted.",
+      "selected_choice_id": null,
+      "other_payload": null,
+      "decision_basis": null,
+      "responder": null,
+      "role": null,
+      "answered_at": null,
+      "reject_reason_kind": null,
+      "split_coordinates": null,
+      "correction_hint": null,
+      "status": "open"
+    }
+  ]
+}

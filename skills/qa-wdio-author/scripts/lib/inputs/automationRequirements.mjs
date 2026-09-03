@@ -10,6 +10,7 @@ import { adaptE2eExtractToRequirements } from './e2eSuggestions.mjs'
 
 export const SOURCE_REQUIREMENTS_MISSING = 'source automation requirements are missing'
 export const SIDECAR_UNPARSEABLE = 'qa_automation_requirements.json is unparseable'
+export const SIDECAR_MISSING = 'qa_automation_requirements.json is missing'
 export const SIDECAR_PLAN_DIGEST_MISMATCH =
   'qa_automation_requirements.json plan_sha256 digest does not match the plan bytes'
 
@@ -25,10 +26,14 @@ function copyTargets(targets) {
 
 function copySteps(steps) {
   if (!Array.isArray(steps)) return []
-  return steps.map((step) => ({
-    action: trimmed(step?.action),
-    expected: trimmed(step?.expected),
-  }))
+  return steps.map((step) => {
+    const copied = {
+      action: trimmed(step?.action),
+      expected: trimmed(step?.expected),
+    }
+    if (Array.isArray(step?.claim_keys)) return { ...copied, claim_keys: [...step.claim_keys] }
+    return copied
+  })
 }
 
 function qpoRowToWdio(row) {

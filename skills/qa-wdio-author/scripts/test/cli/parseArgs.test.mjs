@@ -81,6 +81,12 @@ describe('parseArgs', () => {
     expect(parse(['BCED-5250', '--approve-plan']).approvePlan).toBe(true)
   })
 
+  it('accepts --legacy-plan as a valueless flag', () => {
+    expect(parse(['BCED-5250', '--legacy-plan']).legacyPlan).toBe(true)
+    expect(parse(['BCED-5250']).legacyPlan).toBe(false)
+    expect(USAGE).toContain('[--legacy-plan]')
+  })
+
   it('parses --plan-feedback as a path without inventing a password field', () => {
     const parsed = parse(['BCED-5250', '--plan-feedback', '/tmp/feedback.md'])
     expect(parsed.planFeedback).toBe('/tmp/feedback.md')

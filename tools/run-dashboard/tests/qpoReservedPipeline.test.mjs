@@ -13,13 +13,13 @@ const ANALYZE_END = '2026-07-24T08:46:26.000Z'
 const DRAFT_END = '2026-07-24T08:46:36.000Z'
 const GENERATED_AT = '2026-07-24T14:00:00.000Z'
 const SIMPLIFIED_STAGES = [
-  'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+  'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase_clarification',
   'phase_v5_analyze', 'phase_v5_draft', 'phase_v5_review', 'phase_v5_refactor',
   'phase4_5', 'phase5b', 'phase7',
 ]
 const OMITTED_STAGES = ['phase3', 'phase4a', 'phase4c', 'phase4b', 'phase5a', 'phase6']
 const COMPREHENSIVE_STAGES = [
-  'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5',
+  'phase0', 'phase0_5', 'phase1', 'phase2', 'phase2_5', 'phase_clarification',
   'phase3', 'phase4a', 'phase4c', 'phase4b', 'phase4_5',
   'phase5a', 'phase5b', 'phase6', 'phase7',
 ]
@@ -98,7 +98,7 @@ describe('qa-plan-orchestrator reserved pipeline', () => {
     expect(review.disposition).toBe('not_run')
   })
 
-  it('keeps the fourteen Current QPO rows when the stamp is absent', () => {
+  it('keeps the fifteen Current QPO rows when the stamp is absent', () => {
     const { report } = recompute(seedRun({}))
     expect(report.stages.map((row) => row.stage)).toEqual(COMPREHENSIVE_STAGES)
   })

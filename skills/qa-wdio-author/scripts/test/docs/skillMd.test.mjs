@@ -145,6 +145,7 @@ describe('qa-wdio-author SKILL.md generic contract', () => {
 
   it('routes v2 schema and feedback to references and names the QPO sidecar default', () => {
     expect(skill).toContain('wdio-author-contract/v2')
+    expect(skill).toContain('wdio-author-contract/v3')
     expect(skill).toMatch(/never upgraded in place|never upgrade in place/)
     expect(skill).toContain('qa_automation_requirements.json')
     expect(skill).toContain('context/automation_requirements.json')

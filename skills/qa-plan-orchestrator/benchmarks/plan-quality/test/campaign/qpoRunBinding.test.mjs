@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createQpoRunBinding, matchesProductionPhaseOrder, QPO_PHASE_ROWS } from '../../lib/campaign/qpoRunBinding.mjs'
+import { PHASE_ORDER } from '../../../../scripts/lib/workflowState/phaseOrder.mjs'
+import { campaignOrderPreservedIn, createQpoRunBinding, matchesProductionPhaseOrder, QPO_PHASE_ROWS } from '../../lib/campaign/qpoRunBinding.mjs'
 
 const identity = { campaign: 'golden-backtest-v1', case_id: 'BCVE-6124', lane: 'unified', trial: 1, attempt: 1 }
 const source = path => ({ path, digest: 'a'.repeat(64) })
@@ -23,9 +24,17 @@ describe('QPO run binding', () => {
     await expect(noOp.bind({ identity, archiveRoot: '/archive' })).rejects.toThrow(/archive/i)
   })
 
-  it('holds a literal phase contract separately from production phase order', () => {
+  it('holds a literal phase contract separately from production phase order', async () => {
     expect(QPO_PHASE_ROWS).toHaveLength(14)
     expect(matchesProductionPhaseOrder([...QPO_PHASE_ROWS].reverse())).toBe(false)
+    const spine = PHASE_ORDER.indexOf('phase_2_5_coverage_spine')
+    const clarification = PHASE_ORDER.indexOf('phase_clarification')
+    expect(spine).toBeGreaterThanOrEqual(0)
+    expect(clarification).toBe(spine + 1)
+    expect(campaignOrderPreservedIn(PHASE_ORDER)).toBe(true)
+    expect(campaignOrderPreservedIn([...QPO_PHASE_ROWS].reverse())).toBe(false)
+    const result = await service().bind({ identity, archiveRoot: '/archive' })
+    expect(result.ok).toBe(true)
   })
 
   it('retains the canonical source records for a later binding verifier', async () => {

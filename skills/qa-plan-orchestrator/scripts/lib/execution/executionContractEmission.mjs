@@ -11,23 +11,23 @@
 // skips emission entirely and promotes as before — but a sidecar that already
 // EXISTS and is invalid (or has no risk machinery behind it) is a hard error,
 // never a legacy-fallback signal.
-import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists, readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { parseRiskLedgerJson } from '../risk/riskVectorContract.mjs'
-import { parseDeferredCoverage } from '../risk/riskTraceabilityArtifact.mjs'
 import { isFinalizationBlockedByGithubEvidence } from '../risk/evidenceStateContract.mjs'
 import { loadCoverageSpine } from '../spine/coverageLedgerMapping.mjs'
 import { buildFrozenEvidenceResolver, evaluateSpineFixtureGate } from '../postValidate/fixtureFeasibilityGate.mjs'
 import { normalizeObjectsManifest } from './fixtureFeasibilityContract.mjs'
 import { emitObjectsManifest } from '../objectsManifestEmitter.mjs'
 import { traceMaterializedInput } from '../cli/materializedInputTrace.mjs'
-import { executionScenariosFromPlan } from './executionPlanProjection.mjs'
-import { buildExecutionContract } from './executionContractBuilder.mjs'
-import { validateExecutionContract } from './executionContractSchema.mjs'
 import { resolveObservableSubstitutions } from './observabilityContract.mjs'
 import { loadExecutionGateAssignments } from './executionGateAssignmentsInput.mjs'
+import { validateExecutionContract } from './executionContractSchema.mjs'
+import {
+  assembleExecutionContractArgs,
+  buildValidatedExecutionContract,
+} from './executionContractAssemble.mjs'
 import { isParityCapabilityRun, jiraNamesImplementationChanges } from './executionContractParity.mjs'
 import { isSimplifiedGenerator } from '../generator/simplifiedSkip.mjs'
 
@@ -122,7 +122,9 @@ async function resolveObjectsManifest({ runDir, featureId, sourcePath, classifyF
 // the caller writes the plan first, then persists via writeExecutionContractSidecar.
 // `sourcePath` (the pre-promotion draft, already on disk) and `classifyFn`
 // (test injection) drive fixture-manifest resolution — see resolveObjectsManifest.
-export async function prepareExecutionContract({ featureId, runDir, planText, sourcePath, classifyFn, task }) {
+export async function prepareExecutionContract({
+  featureId, runDir, planText, sourcePath, classifyFn, task, clarification_sha256, coverings,
+}) {
   const stampTask = task !== undefined ? task : await readJson(join(runDir, 'task.json'), null)
   if (isSimplifiedGenerator(stampTask)) return null
   const ledgerJson = await readJson(join(runDir, 'context', `coverage_ledger_${featureId}.json`), null)
@@ -144,32 +146,11 @@ export async function prepareExecutionContract({ featureId, runDir, planText, so
   } = await resolveObjectsManifest({ runDir, featureId, sourcePath, classifyFn })
   const manifest = normalizeObjectsManifest(rawManifest)
   const { document: manualGates } = await loadExecutionGateAssignments({ runDir, featureId })
-  const contract = buildExecutionContract({
-    featureId,
-    planSha256: createHash('sha256').update(String(planText)).digest('hex'),
-    scenarios: executionScenariosFromPlan(planText),
-    riskVectors: parsed.riskVectors ?? [],
-    idMigrations: parsed.idMigrations,
-    deferredCoverage: parseDeferredCoverage(ledgerJson),
-    evidenceNamedCoordinates: parsed.coordinateUniverse.evidence_named,
-    fixtures: manifest?.strategy_objects ?? [],
-    prerequisites: [
-      ...(manifest?.strategy_objects ?? []),
-      ...(manifest?.environment_prerequisites ?? []),
-    ],
-    scenarioDependencies: manifest?.scenario_dependencies ?? [],
-    fixturesRequired,
-    dependencyClassification,
-    manualGates: manualGates ?? {},
-    observableSubstitutions: observablePlan.substitutions,
-    observableEscalations: observablePlan.escalations,
-    previous,
-  })
-  const { ok, failures } = validateExecutionContract(contract)
-  if (!ok) {
-    throw new Error(`phase-7 refuses promotion: execution contract failed schema v${contract.execution_contract_schema_version} validation — ${failures.join('; ')}`)
-  }
-  return contract
+  return buildValidatedExecutionContract(assembleExecutionContractArgs({
+    featureId, planText, parsed, ledgerJson, manifest, fixturesRequired,
+    dependencyClassification, manualGates, observablePlan, previous,
+    clarification_sha256, coverings,
+  }))
 }
 
 // I/O: atomic write next to qa_plan_final.md (crash-safe temp+fsync+rename).

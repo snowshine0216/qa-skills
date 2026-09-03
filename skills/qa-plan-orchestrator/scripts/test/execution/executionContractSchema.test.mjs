@@ -90,7 +90,7 @@ describe('validateExecutionContract', () => {
       },
     })
 
-    expect(contract.execution_contract_schema_version).toBe(3)
+    expect(contract.execution_contract_schema_version).toBe(4)
     expect(contract.campaigns[0].master).toBeNull()
     expect(contract.campaigns[0].status).toBe('manual_required')
     expect(contract.manual_gates).toEqual([

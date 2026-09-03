@@ -145,7 +145,7 @@ function seedV2ReviewRunDir(runId) {
 }
 
 function runStage(runDir, stage) {
-  return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir], { env: { ...process.env }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
+  return spawnResilient(NODE, [RUNSTAGE_PATH, stage, runDir], { env: { ...process.env, QA_CLARIFICATION_LEGACY: '1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 }
 
 // Fill every unit's Setup placeholder in a staged shard file, exactly as the

@@ -100,10 +100,12 @@ describe('runTestPlan — guard order (characterization)', () => {
     priorMode = process.env.QA_EXECUTION_CONTRACT_MODE
     priorDebug = process.env.DEBUG_MODE
     process.env.QA_EXECUTION_CONTRACT_MODE = 'enforce'
+    process.env.QA_CLARIFICATION_LEGACY = '1'
     delete process.env.DEBUG_MODE
   })
 
   afterEach(() => {
+    delete process.env.QA_CLARIFICATION_LEGACY
     if (priorMode === undefined) delete process.env.QA_EXECUTION_CONTRACT_MODE
     else process.env.QA_EXECUTION_CONTRACT_MODE = priorMode
     if (priorDebug === undefined) delete process.env.DEBUG_MODE

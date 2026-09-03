@@ -69,6 +69,24 @@ async function finishPendingWikiCompile(featureId, runDir, state) {
   await runWikiInjectionHook({ featureId, runDir, state, phaseId: 'phase7' })
 }
 
+// Edge (I/O): Stage-3 clarification halt around assembleRefinedPlan. Exit 9
+// (unresolved blockers) clears the recapture sidecar then haltRound; every
+// other throw, including spawn signals, rethrows unmodified.
+async function assembleRefinedPlanOrHalt({ featureId, runDir, finalPath, baseline, decisionContext }) {
+  try {
+    return await assembleRefinedPlan({
+      featureId, runDir, finalPath, baseline, decisionContext,
+    })
+  } catch (error) {
+    if (error?.code === 9) {
+      await clearRefineRecaptureRound(runDir, featureId)
+      haltRound({ haltText: error.message, exitCode: 9 })
+      return
+    }
+    throw error
+  }
+}
+
 // Edge (I/O): the --refine verb, spec §5 steps 0-6. Thin composition over four
 // extracted phases (batch-7 step 8) — loadRefineRoundState (step 0.5 UX gate),
 // resolveRefineRoundDecision (decision + capability evidence + no-op check),
@@ -104,11 +122,11 @@ export async function runRefine(featureId, runDir) {
   }
   const { decisionContext, pendingReview, lifecycleHashes } = decision
 
-  // Spine refresh + dispositions dispatch/validate + apply + §4 preservation checks +
-  // duplicate-candidate hints (spec §5 steps 2-4). Throws propagate unmodified.
-  const { plan, auditSidecar, dispositionsPath } = await assembleRefinedPlan({
+  const assembled = await assembleRefinedPlanOrHalt({
     featureId, runDir, finalPath, baseline, decisionContext,
   })
+  if (!assembled) return
+  const { plan, auditSidecar, dispositionsPath } = assembled
   // Commit phase (spec §5 steps 5-6): from here on we write.
   await commitRefinedRound({
     runDir, featureId, finalPath, dispositionsPath, plan, auditSidecar, state,

@@ -25,6 +25,7 @@ describe('agentNameForPhase', () => {
     expect(agentNameForPhase('phase5a')).toBe('qa-reviewer')
     expect(agentNameForPhase('phase5b')).toBe('qa-reviewer')
     expect(agentNameForPhase('phase6')).toBe('qa-quality-refactor')
+    expect(agentNameForPhase('phase_clarification')).toBe('qa-clarification-analyzer')
   })
 
   it('returns null for a phase with no single-agent dispatch', () => {

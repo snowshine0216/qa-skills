@@ -75,6 +75,7 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
         'BCED-5250',
         '--qa-plan', qaPlan,
         '--automation-user', 'eligible',
+        '--legacy-plan',
       ],
       env: envFor(),
     })
@@ -93,6 +94,7 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
         'BCED-5250',
         '--qa-plan', qaPlan,
         '--automation-user', 'eligible',
+        '--legacy-plan',
       ],
       env: envFor(),
     })
@@ -126,7 +128,12 @@ describe('Stage 2 packed inputs (A2, A5) in-process', () => {
   it('clashes on a different --automation-user after stamp and leaves the run unfinalized', async () => {
     const qaPlan = copyPlan(mainRoot, 'qa_plan_without_scenario-26.md')
     const first = await runSkill({
-      argv: ['BCED-5250', '--qa-plan', qaPlan, '--automation-user', 'eligible'],
+      argv: [
+        'BCED-5250',
+        '--qa-plan', qaPlan,
+        '--automation-user', 'eligible',
+        '--legacy-plan',
+      ],
       env: envFor(),
     })
     expect(first.exitCode).toBe(0)

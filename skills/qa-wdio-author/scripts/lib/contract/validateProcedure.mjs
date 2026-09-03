@@ -1,4 +1,4 @@
-import { CASE_MODES, V2_PROCEDURE_KEYS, V2_STEP_KEYS } from './schema.mjs'
+import { CASE_MODES, V2_PROCEDURE_KEYS, V2_STEP_KEYS, V3_STEP_KEYS } from './schema.mjs'
 import { isPlainObject } from './canonicalize.mjs'
 import { exactKeyErrors } from './validateKeys.mjs'
 
@@ -26,13 +26,29 @@ export function sourceRequirementIdErrors(ids, prefix) {
   ))
 }
 
-function stepErrors(step, field) {
+function stepErrors(step, field, { allowClaimKeys = false } = {}) {
   if (!isPlainObject(step)) return [`${field} must be an object`]
-  const errors = exactKeyErrors(step, V2_STEP_KEYS, field)
+  if (!allowClaimKeys) {
+    const errors = exactKeyErrors(step, V2_STEP_KEYS, field)
+    for (const key of V2_STEP_KEYS) {
+      if (typeof step[key] !== 'string' || step[key].trim() === '') {
+        errors.push(`${field}.${key} must be a non-empty string`)
+      }
+    }
+    return errors
+  }
+  const extra = Object.keys(step).filter((key) => !V3_STEP_KEYS.includes(key))
+  const missing = V2_STEP_KEYS.filter((key) => !Object.hasOwn(step, key))
+  const errors = extra.length > 0 || missing.length > 0
+    ? [`${field} must have keys action, expected, and optional claim_keys`]
+    : []
   for (const key of V2_STEP_KEYS) {
     if (typeof step[key] !== 'string' || step[key].trim() === '') {
       errors.push(`${field}.${key} must be a non-empty string`)
     }
+  }
+  if (Object.hasOwn(step, 'claim_keys') && !Array.isArray(step.claim_keys)) {
+    errors.push(`${field}.claim_keys must be an array`)
   }
   return errors
 }
@@ -44,26 +60,26 @@ function stringListErrors(value, field) {
   ))
 }
 
-function procedureStepErrors(steps, field) {
+function procedureStepErrors(steps, field, options) {
   if (!Array.isArray(steps) || steps.length === 0) {
     return [`${field} must be a non-empty array`]
   }
-  return steps.flatMap((step, index) => stepErrors(step, `${field}[${index}]`))
+  return steps.flatMap((step, index) => stepErrors(step, `${field}[${index}]`, options))
 }
 
-export function procedureErrors(procedure, prefix) {
+export function procedureErrors(procedure, prefix, options) {
   const field = `${prefix}.procedure`
   if (!isPlainObject(procedure)) return [`${field} must be an object`]
   return [
     ...exactKeyErrors(procedure, V2_PROCEDURE_KEYS, field),
     ...stringListErrors(procedure.preconditions, `${field}.preconditions`),
-    ...procedureStepErrors(procedure.steps, `${field}.steps`),
+    ...procedureStepErrors(procedure.steps, `${field}.steps`, options),
     ...stringListErrors(procedure.cleanup, `${field}.cleanup`),
     ...stringListErrors(procedure.oracle_refs, `${field}.oracle_refs`),
   ]
 }
 
-export function selectedCaseProcedureErrors(cases) {
+export function selectedCaseProcedureErrors(cases, options) {
   if (!Array.isArray(cases)) return []
   return cases.flatMap((item, index) => {
     if (!isPlainObject(item)) return []
@@ -71,7 +87,7 @@ export function selectedCaseProcedureErrors(cases) {
     return [
       ...caseModeErrors(item.modes, prefix),
       ...sourceRequirementIdErrors(item.source_requirement_ids, prefix),
-      ...procedureErrors(item.procedure, prefix),
+      ...procedureErrors(item.procedure, prefix, options),
     ]
   })
 }

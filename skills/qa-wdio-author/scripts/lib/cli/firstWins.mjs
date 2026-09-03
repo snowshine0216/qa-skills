@@ -10,6 +10,7 @@ export const FIRST_WINS_FLAGS = Object.freeze({
   ci_job: '--ci-job',
   users: '--user',
   role_env: '--password-env',
+  legacy_plan: '--legacy-plan',
 })
 
 const isUsers = (key) => key === 'users'
