@@ -2637,6 +2637,30 @@
         ],
         "last_seen_at": "2026-07-17T05:09:18.696Z"
       }
+    },
+    {
+      "position": 273,
+      "object": {
+        "name": "CILI-51-DrillJoin-State",
+        "object_type": "report",
+        "object_id": "AB87FFFAE6435A535614FE88A6431715",
+        "folder_path": "Shared Reports/BCDA-9155",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "drill-attribute-join-type",
+          "drilled-report",
+          "inner-join"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/AB87FFFAE6435A535614FE88A6431715",
+        "source": "created",
+        "created_by_run": "CILI-51-2026-09-01",
+        "feature_tags": [
+          "CILI-51",
+          "react-report-editor-pr-1692"
+        ],
+        "last_seen_at": "2026-09-01T02:51:03.170Z"
+      }
     }
   ]
 }

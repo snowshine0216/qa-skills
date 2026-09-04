@@ -5,9 +5,10 @@ tags: [report, library, authoring, save, consumption, regression]
 source: qa-plan-orchestrator/BCIN-9122
 source_files: []
 created_at: 2026-08-20T19:33:21.000Z
-updated_at: 2026-08-20T19:33:21.000Z
-status: draft
+updated_at: 2026-08-31T08:22:49.698Z
+status: reviewed
 ---
+
 
 
 Library Save As for reports can persist Grid or SQL view (default Grid). A SQL-view save later opens in Library authoring SQL view, including list/search/recommendations/context-menu View, and the toolbar distinguishes Save (stay in authoring) from Save and View (consumption after a successful save).

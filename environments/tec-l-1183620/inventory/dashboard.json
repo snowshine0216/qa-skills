@@ -1767,6 +1767,138 @@
         "last_seen_at": "2026-08-28T02:21:06.649Z",
         "deep": true
       }
+    },
+    {
+      "position": 274,
+      "object": {
+        "name": "BCVE-10283 Export Error Outline",
+        "object_type": "dashboard",
+        "object_id": "5AD39717864DDAFB214C19927277D48E",
+        "folder_path": "My Reports",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "compoundGrid",
+          "outline",
+          "excelExport",
+          "mstrImport"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/5AD39717864DDAFB214C19927277D48E",
+        "source": "created",
+        "created_by_run": "customer-defect-analysis/BCVE-10283",
+        "feature_tags": [
+          "BCVE-10283",
+          "BCVE-9399"
+        ],
+        "captured_at": "2026-09-01T02:52:39Z",
+        "last_seen_at": "2026-09-01T02:52:39.451Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 275,
+      "object": {
+        "name": "BCIN-9751 Linebreak PDF Repro",
+        "object_type": "dashboard",
+        "object_id": "37B47FDB4E0F5611B0E4F38AD6214242",
+        "folder_path": "My Reports",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "modernGrid",
+          "pdfExport",
+          "expandGridDataVertically",
+          "embeddedLineBreaks",
+          "mstrImport"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/37B47FDB4E0F5611B0E4F38AD6214242",
+        "source": "created",
+        "created_by_run": "strategy-test/BCIN-9751-repro",
+        "feature_tags": [
+          "BCIN-9751"
+        ],
+        "captured_at": "2026-09-03T01:12:13Z",
+        "last_seen_at": "2026-09-03T01:12:51.692Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 276,
+      "object": {
+        "name": "BCVE-10329-stacked-bar-axis-repro-20260903",
+        "object_type": "dashboard",
+        "object_id": "D4C58DE74FBD455E71AA1C9F00236B48",
+        "folder_path": "My Reports",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "stacked-bar",
+          "two-horizontal-attributes",
+          "x-axis-label-wrap",
+          "embedded-dataset"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/D4C58DE74FBD455E71AA1C9F00236B48",
+        "source": "created",
+        "created_by_run": "bcve-10329-repro-20260903T005752Z",
+        "feature_tags": [
+          "BCVE-10329"
+        ],
+        "last_seen_at": "2026-09-03T01:14:29.185Z"
+      }
+    },
+    {
+      "position": 277,
+      "object": {
+        "name": "QA-BCDA11474-IconicKPI-InfoWindow-Repro",
+        "object_type": "dashboard",
+        "object_id": "9E62794051441BAACBE11C835060C118",
+        "folder_path": "Shared Reports",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "iconic-kpi",
+          "information-window",
+          "metric-only-source",
+          "reproduction"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/9E62794051441BAACBE11C835060C118",
+        "source": "created",
+        "created_by_run": "customer-defect-triage/BCDA-11474/20260903-inhouse-reproduction",
+        "feature_tags": [
+          "BCDA-11474",
+          "BCDA-7633"
+        ],
+        "captured_at": "2026-09-03T01:20:00Z",
+        "deep": true,
+        "last_seen_at": "2026-09-03T01:26:23.504Z"
+      }
+    },
+    {
+      "position": 278,
+      "object": {
+        "name": "QA-BCDA11474-IconicKPI-InfoWindow-Control-WithAttribute",
+        "object_type": "dashboard",
+        "object_id": "16A98F58C44966D7DB220DADA23491CE",
+        "folder_path": "Shared Reports",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "iconic-kpi",
+          "information-window",
+          "attribute-source",
+          "control"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/16A98F58C44966D7DB220DADA23491CE",
+        "source": "created",
+        "created_by_run": "customer-defect-triage/BCDA-11474/20260903-inhouse-reproduction",
+        "feature_tags": [
+          "BCDA-11474",
+          "BCDA-7633"
+        ],
+        "captured_at": "2026-09-03T01:24:00Z",
+        "deep": true,
+        "last_seen_at": "2026-09-03T01:26:23.643Z"
+      }
     }
   ]
 }

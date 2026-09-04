@@ -12,6 +12,16 @@ playwright-cli --raw eval '() => document.title'  # expect 'Home. Strategy'
 ```
 
 Evidence: an earlier run Stage-5 BI Web project login on tec-l-1265449 (Strategy ONE July 2026)
+## A BI Web license-compliance warning can render two Continue inputs at once. The visible #continue0 control first expands the warning; only then does the numeric-id #3054 Continue become visible and complete project entry. A generic input[value=Continue] locator is a strict-mode violation, and #3054 is initially hidden.
+
+```text
+playwright-cli click '#continue0'
+sleep 2
+playwright-cli click '[id="3054"]'
+playwright-cli --raw eval '() => document.title'  # expect Shared Reports. Strategy or Home. Strategy
+```
+
+Evidence: an earlier run on HyperNow BI Web
 ## URL shape
 
 ```
