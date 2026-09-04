@@ -8,6 +8,7 @@ import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { runObjectCreation } from '../lib/object-provisioning/objectCreationStage.mjs'
+import { sessionIoStubs } from './helpers/objectCreationSessionIo.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const RUNSTAGE = resolve(SCRIPT_DIR, '../lib/pipeline/runStage.mjs')
@@ -142,7 +143,7 @@ describe('Stage 5 findings prompt manifest', () => {
     process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS = '1'
     let manifestPath
     try {
-      await runObjectCreation(state, { runDir: runDir5 })
+      await runObjectCreation(state, { runDir: runDir5, ...sessionIoStubs() })
     } catch (e) {
       if (e?.type === 'SpawnSignal') manifestPath = e.manifestPath
       else throw e
@@ -161,7 +162,7 @@ describe('Stage 5 findings prompt manifest', () => {
     const state = setupStage5([{ name: 'Foo', findings: 1 }, { name: 'Bar', findings: 2 }])
     process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS = '1'
     try {
-      await runObjectCreation(state, { runDir: runDir5 })
+      await runObjectCreation(state, { runDir: runDir5, ...sessionIoStubs() })
     } catch (e) {
       if (e?.type !== 'SpawnSignal') throw e
     } finally {
@@ -173,7 +174,7 @@ describe('Stage 5 findings prompt manifest', () => {
   it('does not emit when QA_BROWSER_PROMPT_ON_MISSING_FINDINGS is not set to 1', async () => {
     const state = setupStage5([{ name: 'Foo', findings: 0 }])
     // env var NOT set
-    try { await runObjectCreation(state, { runDir: runDir5 }) } catch (e) { if (e?.type !== 'SpawnSignal') throw e }
+    try { await runObjectCreation(state, { runDir: runDir5, ...sessionIoStubs() }) } catch (e) { if (e?.type !== 'SpawnSignal') throw e }
     expect(existsSync(join(runDir5, 'spawn_manifest_findings_prompt_objects.json'))).toBe(false)
   })
 
@@ -185,7 +186,7 @@ describe('Stage 5 findings prompt manifest', () => {
     process.env.QA_BROWSER_PROMPT_ON_MISSING_FINDINGS = '1'
     let manifestPath
     try {
-      await runObjectCreation(state, { runDir: runDir5 })
+      await runObjectCreation(state, { runDir: runDir5, ...sessionIoStubs() })
     } catch (e) {
       if (e?.type === 'SpawnSignal') manifestPath = e.manifestPath
       else throw e

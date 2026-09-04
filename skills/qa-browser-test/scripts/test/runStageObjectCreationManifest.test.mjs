@@ -6,6 +6,7 @@ import { runObjectCreation } from '../lib/object-provisioning/objectCreationStag
 import { defaultTask } from '../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../lib/run-context/runIdentity.mjs'
 import { seedStrategyTestRun } from './helpers/strategyTestRun.mjs'
+import { sessionIoStubs } from './helpers/objectCreationSessionIo.mjs'
 import { installObjectsManifest, readObjectsManifest as repoReadObjectsManifest } from '../lib/object-provisioning/objectsRepository.mjs'
 import { deriveSessionName } from '../lib/browser-session/sessionName.mjs'
 import { authenticateObjectSessions as authenticateObjectSessionsReal } from '../lib/browser-session/objectSessionAuth.mjs'
@@ -25,13 +26,6 @@ function buildState(runDir, overrides = {}) {
     run: { ...run, ...(overrides.run || {}) },
   }
 }
-
-const sessionIoStubs = (overrides = {}) => ({
-  authenticateObjectSessions: async () => [],
-  closeObjectSessionBeforeRetry: async () => ({ ok: true, gone: true }),
-  closeObjectSessions: async () => [],
-  ...overrides,
-})
 
 async function captureManifest(state, runDir, overrides = {}) {
   try {
@@ -293,7 +287,7 @@ describe('Stage 5 — D2 re-entry status', () => {
         { name: 'Obj-A', object_type: 'dashboard', creation_steps: 'A', scenarios: [], status: 'created', env_info: {} },
       ],
     }))
-    const result = await runObjectCreation(buildState(runDir), { runDir, closeObjectSessions })
+    const result = await runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs({ closeObjectSessions }) })
     expect(result.task.stages.object_creation.status).toBe('completed')
     expect(result.task.stages.object_creation.skipped_reason).toBeUndefined()
     expect(result.task.stages.object_creation.completed_at).toBeTruthy()
@@ -318,7 +312,7 @@ describe('Stage 5 — D2 re-entry status', () => {
       attempt: 1, session: 'qa-test-o1', timestamp: '2026-08-25T09:00:00.000Z',
     }) + '\n')
 
-    await expect(runObjectCreation(buildState(runDir), { runDir, closeObjectSessions }))
+    await expect(runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs({ closeObjectSessions }) }))
       .rejects.toMatchObject({ code: 'SESSION_NOT_GONE' })
     expect(closeObjectSessions).toHaveBeenCalledWith({
       runDir, sessions: ['qa-test-o1'], laneCount: 1,
@@ -507,7 +501,7 @@ describe('Stage 5 — handoff completeness guard', () => {
         { name: 'Dashboard A', object_type: 'dashboard', creation_steps: 'Y', scenarios: [], status: 'created', created: true, env_info: {} },
       ],
     }))
-    const result = await runObjectCreation(buildState(runDir), { runDir })
+    const result = await runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs() })
     expect(result.task.stages.object_creation.status).toBe('completed')
     expect(warnSpy).toHaveBeenCalledOnce()
     expect(warnSpy.mock.calls[0][0]).toMatch(/C1\.1 Grid/)
@@ -525,7 +519,7 @@ describe('Stage 5 — handoff completeness guard', () => {
         { name: 'Failed', object_type: 'grid', creation_steps: 'C', scenarios: [], status: 'failed', created: false, env_info: {} },
       ],
     }))
-    const result = await runObjectCreation(buildState(runDir), { runDir })
+    const result = await runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs() })
     expect(result.task.stages.object_creation.status).toBe('completed')
     expect(warnSpy).not.toHaveBeenCalled()
   })
@@ -728,7 +722,7 @@ describe('Stage 5 — component-scoped retry (checklist 2, Task 6)', () => {
       ],
     }))
     writeObjectStartEvents(runDir, 'Obj-Exhausted', 3)
-    const result = await runObjectCreation(buildState(runDir), { runDir })
+    const result = await runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs() })
     expect(result.task.stages.object_creation.status).toBe('completed')
     const gapWarning = warnSpy.mock.calls.map(c => c[0]).find(msg => /unverified\/failed component/.test(msg))
     expect(gapWarning).toBeDefined()
@@ -949,7 +943,7 @@ describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194
       ],
     }), { expectedFormat: 'missing' })
 
-    const result = await runObjectCreation(buildState(runDir), { runDir })
+    const result = await runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs() })
     expect(result.task.stages.object_creation.status).toBe('completed')
     expect(result.task.stages.object_creation.skipped_reason).toBeUndefined()
 
@@ -975,7 +969,7 @@ describe('Stage 5 (object_creation) — v3 freshness gate + reconcile (BCIN-8194
         ],
       }), { expectedFormat: 'missing' })
 
-      const result = await runObjectCreation(buildState(runDir), { runDir })
+      const result = await runObjectCreation(buildState(runDir), { runDir, ...sessionIoStubs() })
       expect(result.task.stages.object_creation.status).toBe('completed')
 
       // Check that debug.md contains the mass-descope diagnostic

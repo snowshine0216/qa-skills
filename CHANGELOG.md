@@ -1,3 +1,10 @@
+## [0.17.3.9] - 2026-09-04
+
+### Fixed
+
+- **Node 22.13 CLI stderr.** `node:sqlite` is loaded lazily through `loadNodeSqlite()`, so Grok worktree lookup and process-mutex acquisition no longer print `ExperimentalWarning: SQLite` onto CLI stderr. Exact-stderr CLI-matrix tests and the isolation gate stay parseable on the documented Node floor.
+- **QBT Stage 5 unit close.** Completion-path object-creation tests stub session close instead of calling live `playwright-cli`, so they no longer throw `SESSION_NOT_GONE` when no browser was opened.
+
 ## [0.17.3.8] - 2026-09-03
 
 ### Added

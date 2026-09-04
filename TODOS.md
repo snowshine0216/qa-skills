@@ -12,6 +12,16 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — remaining `npm test` reds after #808 (v0.17.3.9)
+
+These fail on current `main` (Documents checkout `fe3cc71f5`) and are unchanged by the sqlite / Stage 5 close work:
+
+- [ ] **`runStageKnowledgeSave.test.mjs`.** Stage `knowledge_save` finalize exits 1; resume cannot `stat` `cost_report.json`.
+- [ ] **`realInventoryRegression.test.mjs`.** Rebuild of `tec-l-1183620` reports `totalObjects` 281 vs committed 273.
+- [ ] **`stageTrust/authority.test.mjs`.** `RELOCATED_ARTIFACT_TREE_INVALID` on the production-promotion seam.
+- [ ] **`silentFailureInventory.test.mjs`.** Unaccepted swallow `coverage-contract/clarificationClosure.mjs:RETURN_NULL`.
+- [ ] **`qaPlanOrchestrator.test.mjs`.** Artifact-map phase-7 description still omits always-emitted `qa_clarification_closure.json` after #816.
+
 ## Followups — fix-tracker containment (v0.17.3.8)
 
 - [ ] **Isolate candidate-local evidence failures.** A missing or malformed manifest, failed compare, or transient request for one retained build must produce a target diagnostic without discarding valid matches from other candidates.

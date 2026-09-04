@@ -25,7 +25,7 @@
 // which was added specifically for "must pin WHICH STREAM a marker landed
 // on" (see its own file comment).
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -69,6 +69,11 @@ function declareDecision(featureId) {
     entry: { feature_type: 'enhancement', capability_applicability: 'not-applicable' },
   }, null, 2))
   return mapDir
+}
+
+function writeEmptyClarificationClaims(runDir) {
+  mkdirSync(join(runDir, 'clarification'), { recursive: true })
+  writeFileSync(join(runDir, 'clarification', 'candidate_claims.json'), '[]\n')
 }
 
 const BASELINE_PLAN = [
@@ -121,6 +126,7 @@ describe('refine.mjs — exit 1 (plain-Error generic bucket): REFINE_DISPOSITION
     const runDir = tempDir('refine-dispinvalid-')
     const mapDir = declareDecision(featureId)
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
     writeFileSync(join(runDir, 'context', `jira_issue_${featureId}.md`), '# Jira Issue\n\nsummary')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }, null, 2))
@@ -144,6 +150,7 @@ describe('refine.mjs — marker-order traces', () => {
     const runDir = tempDir('refine-dispatch-')
     const mapDir = declareDecision(featureId)
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
     writeFileSync(join(runDir, 'context', `jira_issue_${featureId}.md`), '# Jira Issue\n\nsummary')
     writeFileSync(join(runDir, 'context', `figma_capture_late_${featureId}.md`), 'late figma capture body')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
@@ -153,6 +160,8 @@ describe('refine.mjs — marker-order traces', () => {
     expect(res.status, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`).toBe(0)
     expect(res.stderr).toBe('')
     expect(markerSequence(res.stdout, res.stderr)).toEqual(['REFINE_SPINE_STALE', 'SPAWN_MANIFEST'])
+    const manifestPath = res.stdout.match(/^SPAWN_MANIFEST:\s*(.+)$/m)[1].trim()
+    expect(JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].dispatch.agentName).toBe('qa-refine-diff')
   }, TWO_SPAWN_BUDGET_MS)
 
   it('resume/success path: a resolved no-change disposition set applies and prints REFINE_SPINE_STALE then REFINE_APPLIED, both on stdout, exit 0', () => {
@@ -160,6 +169,7 @@ describe('refine.mjs — marker-order traces', () => {
     const runDir = tempDir('refine-order-')
     const mapDir = declareDecision(featureId)
     mkdirSync(join(runDir, 'context'), { recursive: true })
+    writeEmptyClarificationClaims(runDir)
     writeFileSync(join(runDir, 'context', `jira_issue_${featureId}.md`), '# Jira Issue\n\nsummary')
     writeFileSync(join(runDir, 'qa_plan_final.md'), BASELINE_PLAN)
     writeFileSync(join(runDir, 'task.json'), JSON.stringify({ feature_id: featureId }, null, 2))
