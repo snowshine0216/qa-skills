@@ -43,6 +43,8 @@ bash skills/jira-cli/scripts/jira-run.sh issue list -p BCFR \
 ```
 
 `text ~` needs a phrase the customer or TSE already used. Also search keys named in comments (`BCIN-…`, feature stories).
+Snapshot every named related issue key under `ticket/related/<KEY>.json`. Do not treat
+related-ticket reproduction steps as the customer case.
 
 ## search-jira.sh ORDER BY trap
 

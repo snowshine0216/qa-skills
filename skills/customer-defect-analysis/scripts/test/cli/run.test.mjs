@@ -73,7 +73,11 @@ describe('run.sh', () => {
     expect(existsSync(join(workspace, 'analysis/network'))).toBe(true)
     expect(existsSync(join(workspace, 'analysis/console'))).toBe(true)
     expect(existsSync(join(workspace, 'ticket/attachments'))).toBe(true)
+    expect(existsSync(join(workspace, 'ticket/related'))).toBe(true)
     expect(existsSync(join(workspace, 'jira-upload'))).toBe(true)
+    expect(existsSync(join(workspace, 'analysis/complaint-contract.json'))).toBe(true)
+    expect(existsSync(join(workspace, 'analysis/evidence-layers.json'))).toBe(true)
+    expect(existsSync(join(workspace, 'analysis/reproduction-equivalence.json'))).toBe(true)
     expect(readFileSync(join(workspace, 'analysis/jira-comment.md'), 'utf8'))
       .toBe(readFileSync(COMMENT_TEMPLATE, 'utf8'))
     expect(JSON.parse(readFileSync(join(workspace, 'analysis/causation.json'), 'utf8')).schemaVersion).toBe(2)
@@ -109,6 +113,16 @@ describe('run.sh', () => {
     writeFileSync(join(workspace, 'analysis/intake-decision.json'), '{"mode":"artifact-only","user":true}\n')
     expect(runInit(['init', 'BCFR-5960'], { CDA_OUTPUT_ROOT: outputRoot }).status).toBe(0)
     expect(readFileSync(join(workspace, 'analysis/intake-decision.json'), 'utf8')).toContain('"user":true')
+  })
+
+  it('re-init does not overwrite a user-edited complaint contract', { timeout: 65000 }, () => {
+    const outputRoot = tempDir()
+    const workspace = join(outputRoot, 'BCFR-5960')
+    expect(runInit(['init', 'BCFR-5960'], { CDA_OUTPUT_ROOT: outputRoot }).status).toBe(0)
+    writeFileSync(join(workspace, 'analysis/complaint-contract.json'), '{"schemaVersion":1,"user":true}\n')
+    expect(runInit(['init', 'BCFR-5960'], { CDA_OUTPUT_ROOT: outputRoot }).status).toBe(0)
+    expect(readFileSync(join(workspace, 'analysis/complaint-contract.json'), 'utf8'))
+      .toBe('{"schemaVersion":1,"user":true}\n')
   })
 
   it('idempotently backfills an interrupted v2 initialization without overwriting user content', { timeout: 65000 }, () => {

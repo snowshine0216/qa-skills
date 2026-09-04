@@ -19,10 +19,12 @@ function validateEquivalence(ledger) {
   const equivalent = ['action', 'objectDataShape', 'flagsSettings', 'successCriterion']
     .every((field) => matrix.same?.[field] === true)
   const evidenceIsDistinct = evidenceSetsAreDistinct(matrix.good?.evidence, matrix.bad?.evidence)
+  const comparedToContract = matrix.comparedTo === 'customer-complaint-contract'
   return [
     ...(!completeStates ? ['proven-regression requires exact good/bad build, deployment, outcome, and evidence'] : []),
     ...(!equivalent ? ['proven-regression requires equivalent good/bad action, object/data shape, flags/settings, and success criterion'] : []),
     ...(!evidenceIsDistinct ? ['proven-regression requires distinct good and bad evidence artifacts'] : []),
+    ...(!comparedToContract ? ['proven-regression requires equivalenceMatrix.comparedTo customer-complaint-contract'] : []),
   ]
 }
 

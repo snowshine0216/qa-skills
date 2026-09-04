@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "vizType": { "statement": "Replace with the customer visualization type.", "evidence": [] },
+  "slots": {
+    "metrics": [],
+    "breakBy": [],
+    "trend": [],
+    "evidence": []
+  },
+  "filtersAndParameters": { "statement": "Replace with the customer filters and parameters.", "evidence": [] },
+  "target": { "kind": "unknown", "statement": "Replace with the customer target.", "evidence": [] },
+  "customerSymptom": { "kind": "unknown", "statement": "Replace with the customer symptom.", "evidence": [] }
+}

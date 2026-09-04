@@ -22,9 +22,14 @@ Landed on `fix/npm-test-remaining-reds` (v0.17.3.11). Live `productionPromotion`
 - [x] **`silentFailureInventory.test.mjs`.** Accept `coverage-contract/clarificationClosure.mjs:RETURN_NULL`.
 - [x] **`qaPlanOrchestrator.test.mjs`.** Sync artifact-map phase-7 description with SKILL.md.
 
+## Followups — customer-defect-analysis complaint identity (v0.17.3.13)
+
+- [ ] **Fingerprint ADF ordered lists and encoded documentIDs.** Numbered-step overlap still requires `1. ` lines; `documentID=` misses spaced/encoded/`＝` variants, so an unnamed sibling reconstruction can stay `original`.
+- [ ] **Disk-verify identity locators.** Complaint-contract and reproduction-equivalence `ticket/` / `inhouse/` paths are not yet `assertLocalEvidence`'d.
+
 ## Followups — customer-defect-analysis investigation template (v0.17.3.12)
 
-- [ ] **Keep Investigation result aligned with ledger `changeStatus`.** A draft can currently say “not a proven regression” while Regression assessment projects `proven-regression`.
+- [x] **Keep Investigation result aligned with ledger `changeStatus`.** Draft preflight now requires exactly one proven / suspected / not-a-proven-regression phrase matching `changeStatus`.
 - [ ] **Reject empty H3 bodies and skip-rationale holes.** Heading-only contract still accepts blank sections and an In-house reproduction decision that implies a lab run occurred.
 - [ ] **Anchor workflow-preflight heading matchers to H3.** Unanchored `#{2,3}` still treats leftover H2 ownership/mode headings as valid.
 

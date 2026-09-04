@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { assertWorkflowArtifacts } from '../../lib/publish/workflow-preflight.mjs'
 import { renderRecommendedOwnership } from '../../lib/routing/team-routing.mjs'
 import { buildObjectSelection } from '../../lib/reproduction/object-selection.mjs'
+import { deriveConflicts } from '../../lib/intake/evidence-layers.mjs'
 
 const temps = []
 
@@ -35,11 +36,66 @@ function routing() {
   }
 }
 
+function complaintContract() {
+  return {
+    schemaVersion: 1,
+    vizType: { statement: 'Grid visualization with metrics', evidence: ['ticket/description.md'] },
+    slots: {
+      metrics: ['Revenue'], breakBy: [], trend: [],
+      evidence: ['ticket/description.md'],
+    },
+    filtersAndParameters: {
+      statement: 'No additional filters recorded in the description',
+      evidence: ['ticket/description.md'],
+    },
+    target: {
+      kind: 'information-window',
+      statement: 'Information window for the grid visualization',
+      evidence: ['ticket/description.md'],
+    },
+    customerSymptom: {
+      kind: 'target-opens-empty',
+      statement: 'Information window opens with no data',
+      evidence: ['ticket/description.md'],
+    },
+  }
+}
+
+function matchingLayers(contract = complaintContract()) {
+  const reconstruction = {
+    summary: 'Reconstruction follows the original complaint description',
+    provenance: 'original',
+    borrowedFrom: null,
+    vizType: { statement: contract.vizType.statement },
+    slots: { metrics: [...contract.slots.metrics], breakBy: [...contract.slots.breakBy], trend: [...contract.slots.trend] },
+    customerSymptom: { kind: contract.customerSymptom.kind },
+    evidence: ['ticket/description.md'],
+  }
+  return {
+    schemaVersion: 1,
+    layers: {
+      originalComplaint: {
+        summary: 'Customer reported an empty information window',
+        evidence: ['ticket/description.md'],
+      },
+      attachments: {
+        summary: 'No Jira attachments were present on the ticket',
+        evidence: [],
+      },
+      reconstruction,
+      relatedTickets: { keys: [], evidence: [] },
+    },
+    conflicts: deriveConflicts({ contract, reconstruction }),
+  }
+}
+
 function writeRequiredBase(root, mode = 'artifact-only') {
   writeJson(root, 'ticket/jira.json', { fields: { attachment: [] } })
   writeFileSync(join(root, 'ticket', 'description.md'), 'captured intake evidence')
   writeFileSync(join(root, 'analysis', 'ownership.md'), 'captured ownership evidence')
   writeJson(root, 'analysis/attachment-review.json', { rows: [] })
+  writeJson(root, 'analysis/complaint-contract.json', complaintContract())
+  writeJson(root, 'analysis/evidence-layers.json', matchingLayers())
   const evidence = mode === 'artifact-only'
     ? { configuration: ['ticket/description.md'], mobile: [], web: [] }
     : { configuration: [], mobile: [], web: ['ticket/description.md'] }
@@ -51,6 +107,84 @@ function writeRequiredBase(root, mode = 'artifact-only') {
     ambiguity: [],
   })
   writeJson(root, 'analysis/team-routing.json', routing())
+  if (mode === 'reproduce-and-diagnose') {
+    writeJson(root, 'analysis/reproduction-equivalence.json', equivalentReproduction())
+  }
+}
+
+function equivalentReproduction() {
+  return reproductionRecord([
+    ['vizType', 'Grid visualization with metrics'],
+    ['slots', 'Revenue with no trend'],
+    ['filtersAndParameters', 'No additional filters recorded in the description'],
+    ['target', 'Information window for the grid visualization'],
+    ['customerSymptom', 'Information window opens with no data'],
+  ])
+}
+
+function hiltonNearbySplit() {
+  return reproductionRecord([
+    ['vizType', 'metric-only KPI', 'mismatch'],
+    ['slots', 'Cost, Profit, empty trend', 'mismatch'],
+    ['filtersAndParameters', 'Customer-applied date range and hotel filters'],
+    ['target', 'Information window for the Iconic KPI'],
+    ['customerSymptom', 'target-does-not-open: window never opens', 'mismatch'],
+  ], 'nearby-split')
+}
+
+function reproductionRecord(rows, outcome = 'equivalent') {
+  return {
+    schemaVersion: 1,
+    comparedTo: 'customer-complaint-contract',
+    dimensions: rows.map(([id, observed, verdict = 'match']) => ({
+      id, loadBearing: true, verdict, observed, evidence: ['inhouse/repro.png'],
+    })),
+    outcome,
+  }
+}
+
+function writeReproduceChain(root, { equivalence = equivalentReproduction() } = {}) {
+  const candidates = [{ name: 'Revenue dossier', object_type: 'dossier', capabilities: [], feature_tags: [] }]
+  const criteria = { keywords: 'revenue', type: 'dossier', requiredCapabilities: [], requiredFeatures: [] }
+  writeJson(root, 'analysis/object-selection.json', {
+    envId: 'tec-l-1183620', inventoryQuery: {
+      command: 'strategy-object-inventory query', envId: 'tec-l-1183620', terms: ['revenue'],
+      type: 'dossier', feature: null, limit: 20,
+    },
+    ...buildObjectSelection({
+      candidates, criteria,
+      adequacyRationale: {
+        statement: 'The reusable Revenue dossier matches the requested type and revenue search criteria.',
+        evidence: ['ticket/description.md'],
+      },
+    }),
+  })
+  const action = { id: 'action-1', startedAt: 10, completedAt: 20 }
+  writeJson(root, 'analysis/runtime-evidence.json', {
+    valid: true, hooksInstalledAt: 1, action,
+    network: [{ actionId: 'action-1', timestamp: 12, method: 'GET', url: '/api/run', status: 200 }],
+    consoleEvents: [{ actionId: 'action-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }],
+    networkArtifact: 'analysis/network/captures.json', consoleArtifact: 'analysis/console/events.json',
+  })
+  mkdirSync(join(root, 'analysis', 'network'), { recursive: true })
+  mkdirSync(join(root, 'analysis', 'console'), { recursive: true })
+  writeJson(root, 'analysis/network/captures.json', [{ actionId: 'action-1', timestamp: 12, method: 'GET', url: '/api/run', status: 200 }])
+  writeJson(root, 'analysis/console/events.json', [{ actionId: 'action-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }])
+  writeJson(root, 'analysis/failure-layer.json', {
+    failureLayer: 'frontend-client', serverContractSatisfied: true,
+    runtimeEvidence: ['analysis/network/captures.json', 'analysis/console/events.json'],
+    clientFailureEvidence: ['analysis/console/events.json'], discriminatingEvidence: ['analysis/client-control.md'],
+  })
+  writeFileSync(join(root, 'analysis', 'client-control.md'), 'captured discriminating evidence')
+  writeJson(root, 'analysis/repro-status.json', { inhouseStatus: 'reproduced-confirmed' })
+  writeJson(root, 'analysis/reproduction-equivalence.json', equivalence)
+  return {
+    ...v2Ledger(), failureLayer: 'frontend-client',
+    failureLayerEvidence: {
+      runtimeEvidence: ['analysis/network/captures.json', 'analysis/console/events.json'],
+      discriminatingEvidence: ['analysis/client-control.md'], clientFailureEvidence: ['analysis/console/events.json'],
+    },
+  }
 }
 
 afterEach(() => {
@@ -132,46 +266,8 @@ describe('assertWorkflowArtifacts', () => {
   it('accepts a complete reproduce-mode v2 evidence chain', () => {
     const root = workspace()
     writeRequiredBase(root, 'reproduce-and-diagnose')
-    const route = routing()
-    const candidates = [{ name: 'Revenue dossier', object_type: 'dossier', capabilities: [], feature_tags: [] }]
-    const criteria = { keywords: 'revenue', type: 'dossier', requiredCapabilities: [], requiredFeatures: [] }
-    const adequacyRationale = {
-      statement: 'The reusable Revenue dossier matches the requested type and revenue search criteria.',
-      evidence: ['ticket/description.md'],
-    }
-    writeJson(root, 'analysis/object-selection.json', {
-      envId: 'tec-l-1183620', inventoryQuery: {
-        command: 'strategy-object-inventory query', envId: 'tec-l-1183620', terms: ['revenue'],
-        type: 'dossier', feature: null, limit: 20,
-      },
-      ...buildObjectSelection({ candidates, criteria, adequacyRationale }),
-    })
-    const action = { id: 'action-1', startedAt: 10, completedAt: 20 }
-    writeJson(root, 'analysis/runtime-evidence.json', {
-      valid: true, hooksInstalledAt: 1, action,
-      network: [{ actionId: 'action-1', timestamp: 12, method: 'GET', url: '/api/run', status: 200 }],
-      consoleEvents: [{ actionId: 'action-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }],
-      networkArtifact: 'analysis/network/captures.json', consoleArtifact: 'analysis/console/events.json',
-    })
-    mkdirSync(join(root, 'analysis', 'network'), { recursive: true })
-    mkdirSync(join(root, 'analysis', 'console'), { recursive: true })
-    writeJson(root, 'analysis/network/captures.json', [{ actionId: 'action-1', timestamp: 12, method: 'GET', url: '/api/run', status: 200 }])
-    writeJson(root, 'analysis/console/events.json', [{ actionId: 'action-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }])
-    writeJson(root, 'analysis/failure-layer.json', {
-      failureLayer: 'frontend-client', serverContractSatisfied: true,
-      runtimeEvidence: ['analysis/network/captures.json', 'analysis/console/events.json'],
-      clientFailureEvidence: ['analysis/console/events.json'], discriminatingEvidence: ['analysis/client-control.md'],
-    })
-    writeFileSync(join(root, 'analysis', 'client-control.md'), 'captured discriminating evidence')
-    writeJson(root, 'analysis/repro-status.json', { inhouseStatus: 'reproduced-confirmed' })
-    const ledger = {
-      ...v2Ledger(), failureLayer: 'frontend-client',
-      failureLayerEvidence: {
-        runtimeEvidence: ['analysis/network/captures.json', 'analysis/console/events.json'],
-        discriminatingEvidence: ['analysis/client-control.md'], clientFailureEvidence: ['analysis/console/events.json'],
-      },
-    }
-    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}`
+    const ledger = writeReproduceChain(root)
+    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
     expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown })).not.toThrow()
     writeJson(root, 'analysis/network/other.json', [])
     expect(() => assertWorkflowArtifacts({
@@ -232,4 +328,123 @@ describe('assertWorkflowArtifacts', () => {
     expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown }))
       .toThrow(/object selection outcome must be selected or a canonical inventory no-match/)
   })
+
+  it('requires complaint contract and evidence layers on v2 workspaces', () => {
+    const root = workspace()
+    writeRequiredBase(root)
+    rmSync(join(root, 'analysis', 'complaint-contract.json'))
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: '' }))
+      .toThrow(/complaint contract is required/)
+
+    writeJson(root, 'analysis/complaint-contract.json', complaintContract())
+    rmSync(join(root, 'analysis', 'evidence-layers.json'))
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: '' }))
+      .toThrow(/evidence layers is required/)
+  })
+
+  it('keeps v1 publish skipping complaint identity artifacts', () => {
+    const root = workspace()
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: { schemaVersion: 1 }, markdown: '' }))
+      .not.toThrow()
+  })
+
+  it('accepts a Hilton vs BCDA-7633 borrowed reconstruction on artifact-only intake', () => {
+    const root = workspace()
+    writeHiltonIdentity(root, { provenance: 'borrowed', borrowedFrom: 'BCDA-7633' })
+    const markdown = artifactOnlyMarkdown()
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown })).not.toThrow()
+  })
+
+  it('rejects a Hilton vs BCDA-7633 reconstruction that claims provenance original', () => {
+    const root = workspace()
+    writeHiltonIdentity(root, { provenance: 'original', borrowedFrom: null })
+    const markdown = artifactOnlyMarkdown()
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown }))
+      .toThrow(/borrowed from BCDA-7633/)
+  })
+
+  it('rejects reproduced-confirmed nearby-split for a BCDA-11474-shaped Date-trend miss', () => {
+    const root = workspace()
+    writeHiltonIdentity(root, { provenance: 'borrowed', borrowedFrom: 'BCDA-7633' })
+    writeJson(root, 'analysis/intake-decision.json', {
+      mode: 'reproduce-and-diagnose',
+      evidence: { configuration: [], mobile: [], web: ['ticket/description.md'] },
+      rationale: 'No configuration or mobile evidence is present, so in-house reproduction and diagnosis are required.',
+      ambiguity: [],
+    })
+    const ledger = writeReproduceChain(root, { equivalence: hiltonNearbySplit() })
+    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
+      .toThrow(/reproduction-equivalence outcome must be equivalent for reproduced-confirmed/)
+  })
+
+  it('allows artifact-only v2 runs without reproduction-equivalence.json', () => {
+    const root = workspace()
+    writeRequiredBase(root)
+    expect(existsSync(join(root, 'analysis', 'reproduction-equivalence.json'))).toBe(false)
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: artifactOnlyMarkdown(),
+    })).not.toThrow()
+  })
 })
+
+function artifactOnlyMarkdown() {
+  return `## In-house reproduction decision\n\nSkipped for configuration evidence.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}\n\n## Recommended next engineering checks\n\n1. Request logs.`
+}
+
+function writeHiltonIdentity(root, reconstructionProvenance) {
+  writeRequiredBase(root)
+  const documentId = '29326FC6470B8E46B61F13BAB91D5A07'
+  const relatedKey = 'BCDA-7633'
+  const contract = {
+    ...complaintContract(),
+    vizType: { statement: 'Iconic KPI with Date trend', evidence: ['ticket/description.md'] },
+    slots: {
+      metrics: ['Cost', 'Profit'], breakBy: [], trend: ['Date'],
+      evidence: ['ticket/description.md'],
+    },
+    customerSymptom: {
+      kind: 'target-opens-empty',
+      statement: 'Information window opens with no data',
+      evidence: ['ticket/description.md'],
+    },
+  }
+  const reconstruction = {
+    summary: `TSE reconstruction of a metric-only KPI using documentID=${documentId}`,
+    ...reconstructionProvenance,
+    vizType: { statement: 'metric-only KPI' },
+    slots: { metrics: ['Cost', 'Profit'], breakBy: [], trend: [] },
+    customerSymptom: { kind: 'target-does-not-open' },
+    evidence: ['ticket/description.md'],
+  }
+  writeJson(root, 'ticket/jira.json', {
+    key: 'BCDA-11474',
+    fields: {
+      attachment: [],
+      description: `See ${relatedKey} documentID=${documentId}`,
+    },
+  })
+  mkdirSync(join(root, 'ticket', 'related'), { recursive: true })
+  writeJson(root, `ticket/related/${relatedKey}.json`, {
+    key: relatedKey,
+    summary: 'Metric-only KPI information window never opens',
+    descriptionText: `documentID=${documentId}`,
+  })
+  writeJson(root, 'analysis/complaint-contract.json', contract)
+  writeJson(root, 'analysis/evidence-layers.json', {
+    schemaVersion: 1,
+    layers: {
+      originalComplaint: {
+        summary: 'Hilton Iconic KPI with Date trend opens an empty information window',
+        evidence: ['ticket/description.md'],
+      },
+      attachments: {
+        summary: 'No Jira attachments were present on the ticket',
+        evidence: [],
+      },
+      reconstruction,
+      relatedTickets: { keys: [relatedKey], evidence: [`ticket/related/${relatedKey}.json`] },
+    },
+    conflicts: deriveConflicts({ contract, reconstruction }),
+  })
+}

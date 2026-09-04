@@ -1,3 +1,18 @@
+## [0.17.3.13] - 2026-09-04
+
+### Added
+
+- **Customer-complaint identity gates for defect analysis.** v2 intake records a complaint contract and four evidence layers, snapshots named related issue keys (including issuelinks), and fail-closes when a TSE reconstruction shares a documentID, Library object id, or numbered steps with a related ticket but claims original provenance.
+- **Reproduction equivalence and RCA start.** Confirmed in-house reproduction and diagnosis-only RCA require every load-bearing contract dimension to match. A metric-only “window never opens” control against a Date-trend “window opens empty” contract is nearby-split, not the customer case.
+
+### Changed
+
+- **Regression proof targets the customer contract.** `proven-regression` requires `equivalenceMatrix.comparedTo` `customer-complaint-contract`. Investigation result must use exactly one of proven / suspected / not a proven regression matching `changeStatus`. Naming an introducing PR in that section requires a validated introducing candidate.
+
+### Security
+
+- **Fail-closed identity publication.** Schema-v2 publish validates complaint-contract, evidence-layers, related snapshots, and reproduction-equivalence before Jira operations.
+
 ## [0.17.3.12] - 2026-09-04
 
 ### Changed

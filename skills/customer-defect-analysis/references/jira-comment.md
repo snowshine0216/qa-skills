@@ -15,8 +15,14 @@ Use one `## Investigation result` heading, then these `###` headings in this exa
 ## Investigation result
 
 State the confirmed investigation outcome. The first paragraph or **Result:** line must
-clarify regression using proven regression, suspected regression, or not a proven
-regression.
+clarify regression using exactly one of: proven regression, suspected regression, or
+not a proven regression. That phrase must match `changeStatus`:
+`proven-regression` ↔ proven regression, `suspected-regression` ↔ suspected
+regression, `no-regression-evidence` or `unresolved` ↔ not a proven regression.
+
+Do not name an introducing PR (`introduced by`, `introducing PR`/`commit`/`change`, or a
+GitHub pull URL) in Investigation result unless the ledger has a validated
+`introducing` candidate.
 
 ### Environment and fixture
 

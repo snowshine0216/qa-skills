@@ -5,6 +5,7 @@ import {
   markdownSection,
   reproducedDraftMeetsContract,
 } from '../draft/comment-structure.mjs'
+import { investigationResultClaimErrors } from '../draft/investigation-claims.mjs'
 import { CLAIM_VOCABULARY } from './ledger-contract.mjs'
 import { validateCausationLedger } from './ledger-validation.mjs'
 
@@ -66,6 +67,7 @@ export function assertPublishableArtifacts({ markdown, ledger }) {
     ...(claimVocabularyOutsideAllowedSections(markdown)
       ? ['causal claim vocabulary outside Investigation result and Regression assessment is not allowed']
       : []),
+    ...investigationResultClaimErrors({ markdown, ledger }),
   ]
   if (errors.length > 0) throw new Error(`Causation preflight failed:\n- ${errors.join('\n- ')}`)
 }

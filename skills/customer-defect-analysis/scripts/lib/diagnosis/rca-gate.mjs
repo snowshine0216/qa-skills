@@ -1,15 +1,19 @@
+import { validateRuntimeEvidence } from './runtime-evidence.mjs'
+import { validateReproductionEquivalence } from '../reproduction/complaint-equivalence.mjs'
+
 function hasArtifact(value) {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-export function decideDiagnosis({ mode, inhouseStatus, runtimeEvidence }) {
+export function decideDiagnosis({ mode, inhouseStatus, runtimeEvidence, reproductionEquivalence }) {
   const confirmed = mode === 'reproduce-and-diagnose'
     && inhouseStatus === 'reproduced-confirmed'
     && validateRuntimeEvidence(runtimeEvidence ?? {}).valid
     && hasArtifact(runtimeEvidence.networkArtifact)
     && hasArtifact(runtimeEvidence.consoleArtifact)
+    && validateReproductionEquivalence(reproductionEquivalence).valid
+    && reproductionEquivalence.outcome === 'equivalent'
   return confirmed
     ? { start: true, mode: 'diagnosis-only' }
     : { start: false, mode: 'not-started' }
 }
-import { validateRuntimeEvidence } from './runtime-evidence.mjs'

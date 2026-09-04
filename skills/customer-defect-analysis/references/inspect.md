@@ -381,7 +381,8 @@ Write `analysis/causation.json` with:
   and evidence;
 - arrays `observedFacts`, `inferences`, `unknowns`, `hypotheses`,
   `discriminatingTests`, `mechanismChain`, and `candidateChanges`;
-- `equivalenceMatrix` for `proven-regression`, including exact good/bad build,
+- `equivalenceMatrix` for `proven-regression`, including
+  `comparedTo: "customer-complaint-contract"`, exact good/bad build,
   deployment, outcome, evidence, and booleans for equivalent action,
   object/data shape, flags/settings, and success criterion;
 - proof fields on an introducing candidate: URL, merge date, first-bad-window result,
@@ -453,7 +454,7 @@ For role `introducing`, replace generic `evidence` with `mergeDate`,
 `withinFirstBadWindow: true`, non-empty `firstBadWindowEvidence`, `parentDiffEvidence`, `deployedEvidence`,
 `mechanismEvidence`, `propagationEvidence`, and `counterfactualEvidence` arrays. Only use
 that role with `changeStatus: proven-regression`, `causalStatus: established`, and a
-complete `equivalenceMatrix`.
+complete `equivalenceMatrix` compared to the customer-complaint contract.
 
 Then write `analysis/root-cause.md` as a readable projection of the same ledger. Separate
 facts, inferences, unknowns, falsified alternatives, and next discriminating check. Build

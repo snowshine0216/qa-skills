@@ -66,6 +66,7 @@ init_workspace() {
     "${workspace}/customer-env" \
     "${workspace}/inhouse" \
     "${workspace}/ticket/attachments" \
+    "${workspace}/ticket/related" \
     "${workspace}/analysis" \
     "${workspace}/analysis/network" \
     "${workspace}/analysis/console" \
@@ -85,7 +86,7 @@ init_workspace() {
     cp "${template}" "${draft}"
   fi
   if [[ "${v2_workspace}" -eq 1 ]]; then
-    for artifact in attachment-review.json intake-decision.json team-routing.json object-selection.json runtime-evidence.json repro-status.json workflow-schema.json failure-layer.json; do
+    for artifact in attachment-review.json intake-decision.json team-routing.json object-selection.json runtime-evidence.json repro-status.json workflow-schema.json failure-layer.json complaint-contract.json evidence-layers.json reproduction-equivalence.json; do
       if [[ ! -e "${workspace}/analysis/${artifact}" ]]; then
         cp "${SCRIPT_DIR}/../templates/${artifact}" "${workspace}/analysis/${artifact}"
       fi

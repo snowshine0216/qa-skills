@@ -476,6 +476,26 @@ describe('validateCausationLedger', () => {
   it('accepts equivalent A/B evidence and a fully traced introducing PR', () => {
     expect(validateCausationLedger(provenRegressionLedger())).toEqual({ valid: true, errors: [] })
   })
+
+  it('rejects proven-regression when equivalenceMatrix.comparedTo is missing', () => {
+    const { comparedTo: _comparedTo, ...matrix } = provenRegressionLedger().equivalenceMatrix
+    const ledger = provenRegressionLedger({ equivalenceMatrix: matrix })
+    expect(validateCausationLedger(ledger).errors).toContain(
+      'proven-regression requires equivalenceMatrix.comparedTo customer-complaint-contract',
+    )
+  })
+
+  it('rejects proven-regression when comparedTo is not the customer-complaint contract', () => {
+    const ledger = provenRegressionLedger({
+      equivalenceMatrix: {
+        ...provenRegressionLedger().equivalenceMatrix,
+        comparedTo: 'operator-fixture',
+      },
+    })
+    expect(validateCausationLedger(ledger).errors).toContain(
+      'proven-regression requires equivalenceMatrix.comparedTo customer-complaint-contract',
+    )
+  })
 })
 
 describe('assertPublishableArtifacts', () => {
@@ -574,5 +594,73 @@ describe('assertPublishableArtifacts', () => {
       markdown: reproducedCommentDraft(ledger, { actualResult }),
       ledger,
     })).toThrow(/causal claim vocabulary outside Investigation result and Regression assessment/)
+  })
+
+  it('rejects proven-regression when Investigation result says not a proven regression', () => {
+    const ledger = provenRegressionLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger, {
+        result: '**Result:** Reproduced in-house. This is **not a proven regression**.',
+      }),
+      ledger,
+    })).toThrow(/Investigation result regression phrase must match changeStatus/)
+  })
+
+  it('rejects no-regression-evidence when Investigation result says proven regression', () => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger, {
+        result: '**Result:** Reproduced in-house. This is a **proven regression**.',
+      }),
+      ledger,
+    })).toThrow(/Investigation result regression phrase must match changeStatus/)
+  })
+
+  it('rejects Investigation result that states two regression classes', () => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger, {
+        result: '**Result:** This is a **proven regression**. It is **not a proven regression**.',
+      }),
+      ledger,
+    })).toThrow(/Investigation result must contain exactly one regression clarification/)
+  })
+
+  it('accepts matching investigation-result phrases for suspected-regression', () => {
+    const ledger = baseLedger({ changeStatus: 'suspected-regression' })
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger),
+      ledger,
+    })).not.toThrow()
+  })
+
+  it('rejects Investigation result naming an introducing PR without an introducing candidate', () => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger, {
+        result: '**Result:** Investigation finished. This is **not a proven regression**. The defect was introduced by https://github.com/mstr-kiai/mojojs/pull/3337.',
+      }),
+      ledger,
+    })).toThrow(/Investigation result cannot name an introducing change without a validated introducing candidate/)
+  })
+
+  it('allows a GitHub pull URL outside Investigation result', () => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger, {
+        nextChecks: '1. Compare https://github.com/mstr-kiai/mojojs/pull/3337 as a related change.',
+      }),
+      ledger,
+    })).not.toThrow()
+  })
+
+  it('accepts Investigation result naming an introducing PR when the ledger has an introducing candidate', () => {
+    const ledger = provenRegressionLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger, {
+        result: '**Result:** Reproduced. This is a **proven regression**. The defect was introduced by https://github.com/mstr-kiai/mojojs/pull/10.',
+      }),
+      ledger,
+    })).not.toThrow()
   })
 })

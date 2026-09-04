@@ -39,15 +39,17 @@ domain by precedence.
 
 | Value | Meaning |
 |---|---|
-| `proven-regression` | An equivalent known-good state and first-bad state are captured with exact build and deployment lineage. |
+| `proven-regression` | An equivalent known-good state and first-bad state are captured with exact build and deployment lineage, compared against the customer-complaint contract. |
 | `suspected-regression` | History alleges prior success, but the equivalent comparison or lineage is incomplete. |
 | `no-regression-evidence` | The current scope is known, but no equivalent prior-good state has been demonstrated. |
 | `unresolved` | Available evidence cannot determine change history. |
 
-`proven-regression` requires the same action, object/template/data shape, relevant
-flags/settings, and success criterion. Record exact good/bad builds, deployments,
-outcomes, and evidence paths. A different column type, object shape, flag, or action is
-a positive control, not an equivalent release control.
+`proven-regression` requires `equivalenceMatrix.comparedTo` to be
+`customer-complaint-contract`, plus the same action, object/template/data shape,
+relevant flags/settings, and success criterion. Record exact good/bad builds,
+deployments, outcomes, and evidence paths. A complete good/bad matrix without that
+comparison target is not `proven-regression`. A different column type, object shape,
+flag, or action is a positive control, not an equivalent release control.
 
 ## Causal status
 
@@ -111,6 +113,7 @@ with `renderCausalEvidenceSection`. The Jira comment's **Regression assessment**
 short axes projection (`scopeDomain`, `changeStatus`, `causalStatus`, and `failureLayer`
 when schemaVersion is 2), not the generated hyp-id dump. Candidate roles and evidence
 gaps stay in the ledger, including a validated `introducing` role. Investigation result
-must state proven regression, suspected regression, or not a proven regression.
+must state proven regression, suspected regression, or not a proven regression, matching
+`changeStatus` as specified in [jira-comment.md](./jira-comment.md).
 Never add a separate introducing-PR heading. Causal claim vocabulary is allowed only in
 Investigation result and Regression assessment.

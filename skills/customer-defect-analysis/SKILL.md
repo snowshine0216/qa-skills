@@ -29,15 +29,17 @@ bash skills/customer-defect-analysis/scripts/run.sh --help
 bash skills/customer-defect-analysis/scripts/run.sh init <ISSUE_KEY>
 ```
 
-Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{ticket/attachments,customer-env,inhouse,analysis,analysis/network,analysis/console,jira-upload}`.
+Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{ticket/attachments,ticket/related,customer-env,inhouse,analysis,analysis/network,analysis/console,jira-upload}`.
 `init` creates the fact-free `analysis/jira-comment.md` scaffold without overwriting an
-existing draft. Intake produces `analysis/attachment-review.json` and
+existing draft. Intake produces `analysis/attachment-review.json`,
+`analysis/complaint-contract.json`, `analysis/evidence-layers.json`, and
 `analysis/intake-decision.json`; new runs use `schemaVersion: 2` in
 `analysis/causation.json` and its
 readable projection `analysis/root-cause.md`.
-`init` also creates non-overwriting v2 shape scaffolds for attachment review, intake
-decision, team routing, object selection, runtime evidence, and reproduction status;
-replace their generic values with captured evidence before publish.
+`init` also creates non-overwriting v2 shape scaffolds for attachment review, complaint
+contract, evidence layers, reproduction equivalence, intake decision, team routing,
+object selection, runtime evidence, and reproduction status; replace their generic
+values with captured evidence before publish.
 Do not write under `output/customer-defect-triage`. This skill does not drive a browser itself.
 
 ## When to use / When not to use
@@ -68,6 +70,11 @@ archive level. Record hashes, download status, review result, and any explicit b
 reason plus next request in `analysis/attachment-review.json`. Details:
 [references/attachment-review.md](references/attachment-review.md).
 
+Write `analysis/complaint-contract.json` and `analysis/evidence-layers.json` from the
+original customer complaint, not from a related ticket's reconstruction. Snapshot every
+named related issue key under `ticket/related/<KEY>.json`. Details:
+[references/complaint-identity.md](references/complaint-identity.md).
+
 Write `analysis/intake-decision.json` using the evidence locators and rationale. Choose
 `artifact-only` for configuration-related or mobile evidence; otherwise choose
 `reproduce-and-diagnose`. Preserve contradictory signals as ambiguity. Never infer this
@@ -86,34 +93,42 @@ environment ID `tec-l-1183620` (an explicit environment override is allowed). Pe
 `analysis/object-selection.json`; reuse an adequate object and only create/import after
 an evidenced no-match. Details: [references/reproduce.md](references/reproduce.md).
 
-Write `analysis/repro.md` with reproduced / not / blocked, steps, and screenshot paths.
+Write `analysis/reproduction-equivalence.json` against the customer-complaint
+contract. Write `analysis/repro.md` with reproduced / not / blocked, steps, and screenshot paths.
 Ask the human to confirm with `reproduced` / `yes`. Do not treat `approve` as publish
 until stage 4 after the draft was shown.
 
-Only after confirmed successful in-house reproduction, replay the action with network
-and console hooks installed first. Keep correlated, redacted evidence under
-`analysis/network/` and `analysis/console/`, then record the independent `failureLayer`.
+Only after confirmed successful in-house reproduction that is **equivalent** to the
+customer-complaint contract, replay the action with network and console hooks
+installed first. Keep correlated, redacted evidence under `analysis/network/` and
+`analysis/console/`, then record the independent `failureLayer`. Nearby-split is not
+a customer reproduction and must not start RCA. Details:
+[references/complaint-identity.md](references/complaint-identity.md).
 Use [references/inspect.md](references/inspect.md) and invoke the `diagnosing-bugs`
 skill in **diagnosis-only** mode: form a tight signal, distinguish hypotheses, trace the mechanism,
 and do not patch source. Resolve product source from evidence and local repositories
 before considering an evidence-backed clone; record ambiguity rather than guessing.
 
-**Done when:** the new-run `analysis/causation.json` records `schemaVersion: 2`, independent `scopeDomain`,
-`changeStatus`, `causalStatus`, and explicit `failureLayer`; resolved runtime layers retain
-runtime, discriminating, and layer-specific evidence; it separates facts, inferences,
-unknowns, hypotheses, tests, mechanism steps, and candidate-change roles; and
-`analysis/root-cause.md` projects the same evidence. In-house reproduction alone never
-proves product scope or regression. An introducing PR requires all temporal, deployment,
-parent-diff, end-to-end, and counterfactual gates; otherwise record the candidate role
-and explicit gap.
+**Done when:** diagnosis-only RCA started only after equivalent reproduction against
+the customer-complaint contract; the new-run `analysis/causation.json` records
+`schemaVersion: 2`, independent `scopeDomain`, `changeStatus`, `causalStatus`, and
+explicit `failureLayer`; resolved runtime layers retain runtime, discriminating, and
+layer-specific evidence; it separates facts, inferences, unknowns, hypotheses, tests,
+mechanism steps, and candidate-change roles; and `analysis/root-cause.md` projects
+the same evidence. In-house reproduction alone never proves product scope or
+regression. An introducing PR requires all temporal, deployment, parent-diff,
+end-to-end, and counterfactual gates; otherwise record the candidate role and
+explicit gap.
 
 ### 3. Draft
 
 Follow [references/jira-comment.md](references/jira-comment.md). Fill the scaffolded
 `analysis/jira-comment.md` as **markdown**, selecting the artifact-only variant when
 applicable. **Investigation result** must clarify whether the defect is a proven
-regression, a suspected regression, or not a proven regression. Keep **Code-path
-findings** short; do not paste the generated hyp-id section into the comment.
+regression, a suspected regression, or not a proven regression, matching
+`changeStatus`. Naming an introducing PR requires a validated introducing
+candidate. Keep **Code-path findings** short; do not paste the generated hyp-id
+section into the comment.
 Classification stays in `analysis/causation.json`; **Regression assessment** is the
 short axes projection. Include evidence-backed **Recommended ownership** (team, reason,
 alternatives, confidence, and next lookup if unknown). Do not put `!file|thumbnail!`
@@ -165,6 +180,7 @@ Do not `close-all` while other sessions may be live.
 
 - [references/read-jira.md](references/read-jira.md) — jira-run wrappers, `--raw` parse, sibling search, `search-jira.sh` ORDER BY trap
 - [references/attachment-review.md](references/attachment-review.md) — complete attachment ledger, safe archive boundary, blocked evidence
+- [references/complaint-identity.md](references/complaint-identity.md) — customer-complaint contract, evidence layers, borrowed reconstruction, reproduction equivalence
 - [references/reproduce.md](references/reproduce.md) — session name, inventory-first selection, default lab, BI Web login
 - [references/inspect.md](references/inspect.md) — correlated network/console capture, runtime layer, source RCA
 - [references/classify.md](references/classify.md) — independent scope/change axes, causal status, PR roles, owner routing

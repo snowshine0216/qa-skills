@@ -6,6 +6,22 @@ import {
 } from '../../lib/causation/classification.mjs'
 import { isSubstantiveEvidenceValue } from '../../lib/causation/evidence-values.mjs'
 
+function equivalentCustomerContractComparison(overrides = {}) {
+  return {
+    equivalent: true,
+    comparedTo: 'customer-complaint-contract',
+    good: { build: '26.05.100', deployment: 'prod-a', outcome: 'passes', evidence: ['good.png'] },
+    bad: { build: '26.06.100', deployment: 'prod-b', outcome: 'fails', evidence: ['bad.png'] },
+    same: {
+      action: true,
+      objectDataShape: true,
+      flagsSettings: true,
+      successCriterion: true,
+    },
+    ...overrides,
+  }
+}
+
 describe('isSubstantiveEvidenceValue', () => {
   it.each([
     'TBC',
@@ -71,21 +87,20 @@ describe('classifyEvidence', () => {
     const withEquivalentControl = classifyEvidence({
       inhouseReproduced: true,
       regressionAlleged: true,
-      goodBadComparison: {
-        equivalent: true,
-        good: { build: '26.05.100', deployment: 'prod-a', outcome: 'passes', evidence: ['good.png'] },
-        bad: { build: '26.06.100', deployment: 'prod-b', outcome: 'fails', evidence: ['bad.png'] },
-        same: {
-          action: true,
-          objectDataShape: true,
-          flagsSettings: true,
-          successCriterion: true,
-        },
-      },
+      goodBadComparison: equivalentCustomerContractComparison(),
     })
 
     expect(withoutEquivalentControl.changeStatus).toBe('suspected-regression')
     expect(withEquivalentControl.changeStatus).toBe('proven-regression')
+  })
+
+  it('does not treat a complete good/bad matrix as proven-regression without customer-complaint-contract comparedTo', () => {
+    const { comparedTo: _comparedTo, ...withoutComparedTo } = equivalentCustomerContractComparison()
+    expect(classifyEvidence({
+      inhouseReproduced: true,
+      regressionAlleged: true,
+      goodBadComparison: withoutComparedTo,
+    }).changeStatus).toBe('suspected-regression')
   })
 
   it('does not accept a bare equivalent boolean as regression proof', () => {
@@ -184,17 +199,10 @@ describe('classifyEvidence', () => {
     expect(classifyEvidence({
       migrationEvidence: ['metadata-transform.log'],
       regressionAlleged: true,
-      goodBadComparison: {
-        equivalent: true,
+      goodBadComparison: equivalentCustomerContractComparison({
         good: { build: '26.05.100', deployment: 'pre-upgrade', outcome: 'passes', evidence: ['good.png'] },
         bad: { build: '26.06.100', deployment: 'post-upgrade', outcome: 'fails', evidence: ['bad.png'] },
-        same: {
-          action: true,
-          objectDataShape: true,
-          flagsSettings: true,
-          successCriterion: true,
-        },
-      },
+      }),
     })).toEqual({
       scopeDomain: 'upgrade-migration',
       changeStatus: 'proven-regression',

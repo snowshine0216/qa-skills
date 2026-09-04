@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "comparedTo": "customer-complaint-contract",
+  "dimensions": [
+    {
+      "id": "vizType",
+      "loadBearing": true,
+      "verdict": "unknown",
+      "observed": "TBD",
+      "evidence": []
+    },
+    {
+      "id": "slots",
+      "loadBearing": true,
+      "verdict": "unknown",
+      "observed": "TBD",
+      "evidence": []
+    },
+    {
+      "id": "filtersAndParameters",
+      "loadBearing": true,
+      "verdict": "unknown",
+      "observed": "TBD",
+      "evidence": []
+    },
+    {
+      "id": "target",
+      "loadBearing": true,
+      "verdict": "unknown",
+      "observed": "TBD",
+      "evidence": []
+    },
+    {
+      "id": "customerSymptom",
+      "loadBearing": true,
+      "verdict": "unknown",
+      "observed": "TBD",
+      "evidence": []
+    }
+  ],
+  "outcome": "blocked"
+}

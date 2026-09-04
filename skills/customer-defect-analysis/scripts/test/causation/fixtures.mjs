@@ -32,6 +32,7 @@ export function provenRegressionLedger(overrides = {}) {
     causalStatus: 'established',
     unknowns: [],
     equivalenceMatrix: {
+      comparedTo: 'customer-complaint-contract',
       good: { build: '26.05.100', deployment: 'prod-a', outcome: 'passes', evidence: ['good/repro.png'] },
       bad: { build: '26.06.100', deployment: 'prod-b', outcome: 'fails', evidence: ['bad/repro.png'] },
       same: {

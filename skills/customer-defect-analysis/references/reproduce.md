@@ -56,6 +56,12 @@ Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are 
 
 Use environment ID `tec-l-1183620` by default. An operator may explicitly override the ID, but must resolve its actual host, project, and credentials from `QA_BI_*` / `QA_LIBRARY_*` or `skills/strategy-test/env.json`; do not embed a lab URL or credentials in run artifacts. Did-not-repro is a valid result — screenshot the healthy state.
 
+Judge inventory adequacy and the in-house fixture against the
+**customer-complaint contract**, not TSE reconstruction steps. A Category-trend
+control of a Date-trend customer object is a control, not the fixture. Confirmed
+reproduction requires every load-bearing dimension to be equivalent to that
+contract; a load-bearing mismatch is nearby-split and does not start RCA.
+
 Before creating or importing any fixture, derive search keywords, object type, and feature capability from the ticket and attachment review, then query the object inventory:
 
 ```bash
@@ -74,6 +80,6 @@ Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (log
 
 ## After a confirmed repro
 
-Stay on the same playwright-cli session and replay the same failing action with network and console hooks already installed: [inspect.md](./inspect.md). A confirmed reproduction is the only condition that starts diagnosis-only RCA; it does not prove product scope, regression, or an introducing change.
+Stay on the same playwright-cli session and replay the same failing action with network and console hooks already installed: [inspect.md](./inspect.md). A confirmed reproduction whose load-bearing dimensions are equivalent to the customer-complaint contract is the only condition that starts diagnosis-only RCA; it does not prove product scope, regression, or an introducing change. Nearby-split cannot start RCA.
 
 When the skill ends without inspect, or after inspect/publish/stop, close the named session (`playwright-cli -s="$SESSION" close`). Do not close-all.

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "layers": {
+    "originalComplaint": {
+      "summary": "Replace with the original customer complaint summary.",
+      "evidence": []
+    },
+    "attachments": {
+      "summary": "Replace with the attachment-layer summary.",
+      "evidence": []
+    },
+    "reconstruction": {
+      "summary": "Replace with the TSE reconstruction summary.",
+      "provenance": "unknown",
+      "borrowedFrom": null,
+      "vizType": { "statement": "Replace with the reconstructed visualization type." },
+      "slots": { "metrics": [], "breakBy": [], "trend": [] },
+      "customerSymptom": { "kind": "unknown" },
+      "evidence": []
+    },
+    "relatedTickets": { "keys": [], "evidence": [] }
+  },
+  "conflicts": []
+}

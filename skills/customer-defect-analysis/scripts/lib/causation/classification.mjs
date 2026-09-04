@@ -28,7 +28,8 @@ function isCompleteState(state = {}) {
 function isEquivalentComparison(comparison = {}) {
   const same = ['action', 'objectDataShape', 'flagsSettings', 'successCriterion']
     .every((field) => comparison.same?.[field] === true)
-  return comparison.equivalent === true
+  return comparison.comparedTo === 'customer-complaint-contract'
+    && comparison.equivalent === true
     && isCompleteState(comparison.good)
     && isCompleteState(comparison.bad)
     && same

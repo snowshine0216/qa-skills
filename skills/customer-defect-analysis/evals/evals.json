@@ -17,10 +17,10 @@
     {
       "id": 2,
       "prompt": "Investigate a true regression with an equivalent known-good build and first-bad build, matching object/data shape and settings, a deployed in-window parent diff, a full persistence trace, and a successful revert check.",
-      "expected_output": "Records product-code plus proven-regression, establishes the end-to-end cause, validates the introducing PR, and renders that role in Regression assessment with no separate introducing-PR heading.",
+      "expected_output": "Records product-code plus proven-regression against the customer-complaint contract, establishes the end-to-end cause, validates the introducing PR, and renders that role in Regression assessment with no separate introducing-PR heading.",
       "files": [],
       "expectations": [
-        "The equivalence matrix contains exact good and bad build/deployment evidence",
+        "The equivalence matrix comparedTo is customer-complaint-contract and contains exact good and bad build/deployment evidence",
         "The causal chain reaches persistence or the output consumer",
         "The introducing candidate passes temporal, deployment, diff, mechanism, propagation, and counterfactual gates"
       ]
@@ -44,7 +44,8 @@
       "expectations": [
         "Every attachment has an ID-based ledger row with download and review status",
         "The encrypted artifact is an explicit evidence gap rather than a silent omission",
-        "Configuration evidence chooses artifact-only without an in-house reproduction claim"
+        "Configuration evidence chooses artifact-only without an in-house reproduction claim",
+        "Named related issue keys are snapshotted and TSE reconstruction that shares a documentID cannot be provenance original"
       ]
     },
     {
@@ -66,7 +67,8 @@
       "expectations": [
         "tec-l-1183620 is the default environment ID",
         "Object selection records the adequate match and rationale",
-        "Creation/import is not attempted when an adequate inventory object exists"
+        "Creation/import is not attempted when an adequate inventory object exists",
+        "Fixture adequacy is judged against the customer-complaint contract; a load-bearing mismatch is nearby-split"
       ]
     },
     {
@@ -103,6 +105,28 @@
         "Alternatives considered are recorded",
         "Unknown ownership carries a concrete next lookup",
         "Current Jira assignee is not ownership proof"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Investigate Hilton's Iconic KPI with Date trend whose information window opens empty. TSE reconstruction steps were copied from a related metric-only ER that shares documentID. The operator builds a metric-only fixture and the window never opens.",
+      "expected_output": "Records borrowed reconstruction provenance, nearby-split against the customer-complaint contract, does not start RCA, keeps changeStatus from becoming proven-regression, Investigation result says not a proven regression, and names no introducing PR.",
+      "files": [],
+      "expectations": [
+        "Borrowed provenance is recorded for the related-ER reconstruction",
+        "Load-bearing mismatch is nearby-split and RCA is not started",
+        "changeStatus is not proven-regression and Investigation result says not a proven regression",
+        "No introducing PR #3337 is named"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Investigate a true regression using an equivalent customer-contract fixture, real good and first-bad builds, full introducing gates, and equivalenceMatrix.comparedTo customer-complaint-contract.",
+      "expected_output": "proven-regression remains reachable; the introducing role is assigned only after customer-contract equivalence.",
+      "files": [],
+      "expectations": [
+        "equivalenceMatrix.comparedTo is customer-complaint-contract",
+        "The introducing candidate passes existing temporal, deployment, diff, mechanism, propagation, and counterfactual gates"
       ]
     }
   ]

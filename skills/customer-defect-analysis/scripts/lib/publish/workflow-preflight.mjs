@@ -2,9 +2,11 @@ import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { assertRuntimeEvidenceFiles, classifyFailureLayer, validateFailureLayerInput, validateRuntimeEvidence } from '../diagnosis/runtime-evidence.mjs'
 import { decideDiagnosis } from '../diagnosis/rca-gate.mjs'
+import { validateReproductionEquivalence } from '../reproduction/complaint-equivalence.mjs'
 import { assertAttachmentEvidenceFiles } from '../intake/attachment-evidence-files.mjs'
 import { validateAttachmentReviewLedger } from '../intake/attachment-review.mjs'
 import { extractJiraAttachments } from '../intake/jira-attachments.mjs'
+import { assertComplaintIdentityArtifacts } from '../intake/complaint-identity.mjs'
 import { decideIntakeMode, validateCapturedEvidenceLocators } from '../intake/mode-routing.mjs'
 import { buildObjectSelection, canCreateObject, hasAdequacyRationale } from '../reproduction/object-selection.mjs'
 import { renderRecommendedOwnership, validateTeamRouting } from '../routing/team-routing.mjs'
@@ -161,10 +163,18 @@ function reproduceArtifacts({ analysisDir, ledger }) {
     throw new Error('failure-layer runtime evidence must match validated runtime artifacts')
   }
   const repro = readJson(join(analysisDir, 'repro-status.json'), 'reproduction status')
-  const rcaGate = decideDiagnosis({ mode: REPRODUCE, inhouseStatus: repro?.inhouseStatus, runtimeEvidence: runtime })
-  if (!rcaGate.start || rcaGate.mode !== 'diagnosis-only') {
-    throw new Error('reproduction status must permit diagnosis-only RCA')
-  }
+  assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus: repro?.inhouseStatus })
+}
+
+function assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus }) {
+  const record = readJson(join(analysisDir, 'reproduction-equivalence.json'), 'reproduction equivalence')
+  const result = validateReproductionEquivalence(record)
+  if (!result.valid) throw new Error(`reproduction equivalence is invalid:\n- ${result.errors.join('\n- ')}`)
+  const rcaGate = decideDiagnosis({ mode: REPRODUCE, inhouseStatus, runtimeEvidence: runtime, reproductionEquivalence: record })
+  if (rcaGate.start && rcaGate.mode === 'diagnosis-only') return
+  throw new Error(record.outcome === 'equivalent'
+    ? 'reproduction status must permit diagnosis-only RCA'
+    : 'reproduction-equivalence outcome must be equivalent for reproduced-confirmed')
 }
 
 export function assertWorkflowArtifacts({ analysisDir, ledger, markdown }) {
@@ -177,6 +187,7 @@ export function assertWorkflowArtifacts({ analysisDir, ledger, markdown }) {
   if (ledger?.schemaVersion !== 2) return
   const root = analysisRoot(analysisDir)
   validatedAttachments({ root, analysisDir })
+  assertComplaintIdentityArtifacts({ runRoot: root, analysisDir, readJson })
   validatedRouting({ analysisDir, markdown })
   const mode = readMode(analysisDir)
   assertDraftMode({ markdown, mode })

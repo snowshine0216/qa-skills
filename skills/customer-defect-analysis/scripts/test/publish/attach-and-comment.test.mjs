@@ -39,6 +39,69 @@ function makeWorkspace() {
   return analysisDir
 }
 
+function writeComplaintIdentity(analysisDir) {
+  const contract = {
+    schemaVersion: 1,
+    vizType: { statement: 'Grid visualization with metrics', evidence: ['ticket/description.md'] },
+    slots: {
+      metrics: ['Revenue'], breakBy: [], trend: [],
+      evidence: ['ticket/description.md'],
+    },
+    filtersAndParameters: {
+      statement: 'No additional filters recorded in the description',
+      evidence: ['ticket/description.md'],
+    },
+    target: {
+      kind: 'information-window',
+      statement: 'Information window for the grid visualization',
+      evidence: ['ticket/description.md'],
+    },
+    customerSymptom: {
+      kind: 'target-opens-empty',
+      statement: 'Information window opens with no data',
+      evidence: ['ticket/description.md'],
+    },
+  }
+  const reconstruction = {
+    summary: 'Reconstruction follows the original complaint description',
+    provenance: 'original',
+    borrowedFrom: null,
+    vizType: { statement: contract.vizType.statement },
+    slots: { metrics: ['Revenue'], breakBy: [], trend: [] },
+    customerSymptom: { kind: 'target-opens-empty' },
+    evidence: ['ticket/description.md'],
+  }
+  writeFileSync(join(analysisDir, 'complaint-contract.json'), JSON.stringify(contract))
+  writeFileSync(join(analysisDir, 'reproduction-equivalence.json'), JSON.stringify({
+    schemaVersion: 1,
+    comparedTo: 'customer-complaint-contract',
+    dimensions: [
+      { id: 'vizType', loadBearing: true, verdict: 'match', observed: contract.vizType.statement, evidence: ['inhouse/repro.png'] },
+      { id: 'slots', loadBearing: true, verdict: 'match', observed: 'Revenue with no trend', evidence: ['inhouse/repro.png'] },
+      { id: 'filtersAndParameters', loadBearing: true, verdict: 'match', observed: contract.filtersAndParameters.statement, evidence: ['inhouse/repro.png'] },
+      { id: 'target', loadBearing: true, verdict: 'match', observed: contract.target.statement, evidence: ['inhouse/repro.png'] },
+      { id: 'customerSymptom', loadBearing: true, verdict: 'match', observed: contract.customerSymptom.statement, evidence: ['inhouse/repro.png'] },
+    ],
+    outcome: 'equivalent',
+  }))
+  writeFileSync(join(analysisDir, 'evidence-layers.json'), JSON.stringify({
+    schemaVersion: 1,
+    layers: {
+      originalComplaint: {
+        summary: 'Customer reported an empty information window',
+        evidence: ['ticket/description.md'],
+      },
+      attachments: {
+        summary: 'No Jira attachments were present on the ticket',
+        evidence: [],
+      },
+      reconstruction,
+      relatedTickets: { keys: [], evidence: [] },
+    },
+    conflicts: [],
+  }))
+}
+
 function runScript(args, envExtra, cwd) {
   return spawnSync('bash', [SCRIPT, ...args], {
     cwd,
@@ -174,6 +237,7 @@ describe('attach-and-comment.sh', () => {
     writeFileSync(join(root, 'ticket/jira.json'), JSON.stringify({ fields: { attachment: [] } }))
     writeFileSync(join(cwd, 'workflow-schema.json'), JSON.stringify({ version: 2 }))
     writeFileSync(join(cwd, 'attachment-review.json'), JSON.stringify({ rows: [] }))
+    writeComplaintIdentity(cwd)
     writeFileSync(join(cwd, 'intake-decision.json'), JSON.stringify({
       mode: 'reproduce-and-diagnose', evidence: decisionEvidence,
       rationale: 'No configuration or mobile evidence is present, so in-house reproduction and diagnosis are required.', ambiguity: [],
@@ -430,7 +494,9 @@ describe('attach-and-comment.sh', () => {
     mkdirSync(join(cwd, 'network'), { recursive: true })
     writeFileSync(join(cwd, 'network', 'captures.json'), 'captured')
     writeFileSync(join(root, 'ticket', 'jira.json'), JSON.stringify({ fields: { attachment: [] } }))
+    writeFileSync(join(root, 'ticket', 'description.md'), 'captured intake evidence')
     writeFileSync(join(cwd, 'attachment-review.json'), JSON.stringify({ rows: [] }))
+    writeComplaintIdentity(cwd)
     writeFileSync(join(cwd, 'intake-decision.json'), JSON.stringify({ mode: 'artifact-only' }))
     writeFileSync(join(cwd, 'team-routing.json'), JSON.stringify({
       recommendedTeam: 'Visualization', reason: '', evidence: [], confidence: 'high', alternatives: [],
