@@ -1,0 +1,8 @@
+{
+  "hooksInstalledAt": 0,
+  "action": { "id": "replace-me", "startedAt": 1, "completedAt": 2 },
+  "network": [],
+  "consoleEvents": [],
+  "networkArtifact": "analysis/network/captures.json",
+  "consoleArtifact": "analysis/console/events.json"
+}

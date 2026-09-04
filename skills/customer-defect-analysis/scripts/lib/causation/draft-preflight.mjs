@@ -35,8 +35,10 @@ function causalSectionParts(markdown) {
 }
 
 function draftMeetsContract(markdown) {
-  const firstHeading = markdownH2s(markdown)[0] ?? ''
-  return /tried|could not reproduce|did not reproduce/i.test(firstHeading)
+  const headings = markdownH2s(markdown)
+  const firstHeading = headings[0] ?? ''
+  return headings.includes('In-house reproduction decision')
+    || /tried|could not reproduce|did not reproduce/i.test(firstHeading)
     ? didNotReproDraftMeetsContract(markdown)
     : reproducedDraftMeetsContract(markdown)
 }

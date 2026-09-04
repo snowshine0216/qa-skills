@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "scopeDomain": "unresolved",
+  "changeStatus": "unresolved",
+  "causalStatus": "unresolved",
+  "failureLayer": "unresolved",
+  "failureLayerEvidence": {
+    "runtimeEvidence": [],
+    "discriminatingEvidence": [],
+    "clientFailureEvidence": [],
+    "serverFailureEvidence": [],
+    "crossLayerEvidence": []
+  },
+  "observedFacts": [],
+  "inferences": [],
+  "unknowns": ["What evidence is needed to classify this defect?"],
+  "hypotheses": [],
+  "discriminatingTests": [],
+  "mechanismChain": [],
+  "candidateChanges": []
+}

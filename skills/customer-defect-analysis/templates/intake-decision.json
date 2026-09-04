@@ -1,0 +1,6 @@
+{
+  "mode": "artifact-only",
+  "evidence": { "configuration": [], "mobile": [], "web": [] },
+  "rationale": "Replace with the deterministic intake routing rationale.",
+  "ambiguity": []
+}

@@ -22,6 +22,14 @@ These fail on current `main` (Documents checkout `fe3cc71f5`) and are unchanged 
 - [ ] **`silentFailureInventory.test.mjs`.** Unaccepted swallow `coverage-contract/clarificationClosure.mjs:RETURN_NULL`.
 - [ ] **`qaPlanOrchestrator.test.mjs`.** Artifact-map phase-7 description still omits always-emitted `qa_clarification_closure.json` after #816.
 
+## Followups — customer-defect-analysis evidence workflow (v0.17.3.10)
+
+- [ ] **Preserve useful benign runtime evidence while staying fail-closed.** Refine conservative sensitive-name detection so URLs and console messages containing words such as `authoring`, `bypass`, or `authentication` are not wholly redacted unless they carry a credential assignment.
+- [ ] **Make percent-heavy evidence normalization linear.** Reuse decoding state or scan once so a legal 200 KB payload with many short `%HH` runs cannot take several seconds per captured field.
+- [ ] **Canonicalize the workflow root once.** Prevent a symlinked `analysis/` directory from splitting findings/causation reads from Jira and intake provenance under a different lexical root.
+- [ ] **Define non-ASCII inventory token semantics.** Do not let two unrelated Unicode keyword/name values both normalize to an empty token list and select the wrong reusable object.
+- [ ] **Make individual scaffold copies crash-atomic.** A retry should repair a zero-byte destination left by interruption without overwriting a substantive operator-edited file.
+
 ## Followups — fix-tracker containment (v0.17.3.8)
 
 - [ ] **Isolate candidate-local evidence failures.** A missing or malformed manifest, failed compare, or transient request for one retained build must produce a target diagnostic without discarding valid matches from other candidates.

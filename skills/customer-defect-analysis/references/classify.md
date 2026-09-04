@@ -82,24 +82,26 @@ An `introducing` PR must pass all of these gates:
 Ticket links, comments, blame, and repair PRs are discovery evidence only. When a gate is
 missing, record the candidate's actual role and the evidence gap; do not call it introducing.
 
-## Owner routing
+## Team routing
 
-Name the best owner from ticket and code history, not the current triage assignee.
+Recommend the most appropriate team from evidence, not the current Jira assignee. Rank
+Jira components/labels, linked feature tickets, demonstrated source ownership,
+`CODEOWNERS`, and PR/change history. Record the recommended team, reason, evidence
+locators, confidence, alternatives considered and why each is less appropriate. Keep the
+current Jira assignee as a separate field.
 
-| Signal | Route to |
-|---|---|
-| Feature ticket, component history, or deployed introducing/repair change | Feature owner |
-| Demonstrated upgrade/migration transformation | MD-update or migration owner |
-| Current triage assignee only | Say the triage assignee is known but causal owner is unknown. |
-
-If history is empty or a tool failed, state that explicitly. Do not invent an owner.
+When signals are weak or conflicting, set the recommended team to `unknown`, retain the
+conflicting evidence, set confidence to `unknown`, and state the single next lookup. Do
+not invent a team or treat an assignee as ownership evidence.
 
 ```text
-scopeDomain: product-code
-changeStatus: no-regression-evidence
-causalStatus: proximal-mechanism
-Owner: <name or unknown> (evidence: <ticket/history paths>)
-Gap: no equivalent prior-good build; downstream persistence consumer not traced
+recommendedTeam: <free-form team name or unknown>
+reason: <why the ranked evidence supports this route, or why it conflicts>
+evidence: <ticket/component, feature ticket, CODEOWNERS, source, or PR locators>
+confidence: <high|medium|low|unknown>
+alternatives: <team + less-appropriate reason + evidence>
+currentAssignee: <Jira assignee or unknown>
+nextLookup: <required when recommendedTeam is unknown>
 ```
 
 ## Jira projection

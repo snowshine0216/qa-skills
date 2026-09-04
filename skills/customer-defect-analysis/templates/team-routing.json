@@ -1,0 +1,9 @@
+{
+  "recommendedTeam": "unknown",
+  "reason": "Replace with conflicting or insufficient ownership evidence.",
+  "evidence": ["ticket/components:replace-me"],
+  "confidence": "unknown",
+  "alternatives": [],
+  "currentAssignee": "unknown",
+  "nextLookup": "Inspect linked feature tickets and CODEOWNERS."
+}

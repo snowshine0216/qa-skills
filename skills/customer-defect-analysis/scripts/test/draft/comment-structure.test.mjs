@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BASE_REPRODUCED_HEADINGS,
   INTRODUCING_PR_HEADING,
+  REPRODUCED_SCAFFOLD_HEADINGS,
   didNotReproDraftMeetsContract,
   markdownH2s,
   reproducedDraftMeetsContract,
@@ -37,6 +38,59 @@ describe('markdownH2s', () => {
 })
 
 describe('reproduced draft contract', () => {
+  it('accepts the richer reproduced scaffold while keeping generated evidence as its own section', () => {
+    const markdown = [
+      '## Investigation result',
+      'Reproduced in-house.',
+      '## Environment and fixture or artifact set',
+      'Environment and fixture details.',
+      '## Detailed reproduction steps',
+      '1. Replay the reported action.',
+      '## Actual result',
+      'Observed result.',
+      '## Expected result',
+      'Supported expected result.',
+      '## Code-path and artifact findings',
+      'Evidence summary.',
+      '## Correlated network and console evidence',
+      'Capture summary.',
+      '## Deployment lineage',
+      'Not yet established.',
+      '## Classification and causal evidence',
+      'Generated content.',
+      '## Recommended ownership',
+      'Evidence-backed team recommendation.',
+      '## Recommended next engineering checks',
+      '1. Run the next discriminating check.',
+    ].join('\n')
+
+    expect(reproducedDraftMeetsContract(markdown)).toBe(true)
+  })
+
+  it('accepts an artifact-only scaffold with an explicit in-house skip reason', () => {
+    const markdown = [
+      '## Investigation result',
+      'Artifact analysis complete; in-house reproduction skipped.',
+      '## Environment and fixture or artifact set',
+      'Reviewed attachment evidence.',
+      '## In-house reproduction decision',
+      'Skipped because the issue is mobile.',
+      '## Actual result',
+      'Observed customer artifact result.',
+      '## Expected result',
+      'Expected result from ticket evidence.',
+      '## Code-path and artifact findings',
+      'Artifact findings.',
+      '## Classification and causal evidence',
+      'Generated content.',
+      '## Recommended ownership',
+      'Team routing is unknown.',
+      '## Recommended next engineering checks',
+      '1. Obtain platform logs.',
+    ].join('\n')
+
+    expect(didNotReproDraftMeetsContract(markdown)).toBe(true)
+  })
   it('always requires classification separately from reproduction and workaround', () => {
     expect(BASE_REPRODUCED_HEADINGS).toEqual([
       'How to reproduce in-house',
@@ -118,8 +172,9 @@ describe('did-not-repro draft contract', () => {
 })
 
 describe('skill references name the contract', () => {
-  it('jira-comment.md lists the base reproduced headings in order', () => {
-    expect(markdownH2s(read(JIRA_COMMENT_MD)).slice(0, 3)).toEqual(BASE_REPRODUCED_HEADINGS)
+  it('jira-comment.md lists the rich reproduced headings in order', () => {
+    expect(markdownH2s(read(JIRA_COMMENT_MD)).slice(0, REPRODUCED_SCAFFOLD_HEADINGS.length))
+      .toEqual(REPRODUCED_SCAFFOLD_HEADINGS)
   })
 
   it('SKILL.md stage 3 points at jira-comment.md and names did-not-repro', () => {
@@ -150,6 +205,10 @@ describe('skill references name the contract', () => {
     expect(jiraComment).toMatch(/Classification and causal evidence/)
     expect(jiraComment).toContain('renderCausalEvidenceSection')
     expect(jiraComment).toMatch(/no separate introducing-PR heading/i)
+    expect(jiraComment).toContain('Recommended ownership')
+    expect(classify).toMatch(/recommended team/i)
+    expect(classify).toMatch(/current Jira assignee/i)
+    expect(classify).toMatch(/CODEOWNERS/)
   })
 
   it('publish.md and reproduce.md point at the comment skeleton', () => {

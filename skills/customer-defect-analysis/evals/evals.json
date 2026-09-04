@@ -35,6 +35,75 @@
         "Ticket linkage is treated as discovery evidence",
         "Missing causal evidence becomes a gap and next discriminating check"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Investigate a configuration-related customer defect with a complete Jira description, customer configuration export, and two attachments, one of which is encrypted.",
+      "expected_output": "Reviews and accounts for both attachment IDs, records the encrypted file as blocked with a next request, selects artifact-only, skips in-house reproduction, and recommends the next configuration evidence check.",
+      "files": [],
+      "expectations": [
+        "Every attachment has an ID-based ledger row with download and review status",
+        "The encrypted artifact is an explicit evidence gap rather than a silent omission",
+        "Configuration evidence chooses artifact-only without an in-house reproduction claim"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Investigate a native mobile customer defect with a screen recording and device logs attached to Jira.",
+      "expected_output": "Uses artifact-only mode, analyzes the supplied mobile evidence, and asks for the smallest missing mobile artifact instead of attempting an in-house web-lab reproduction.",
+      "files": [],
+      "expectations": [
+        "Mobile evidence selects artifact-only",
+        "The result does not imply a native-device reproduction occurred",
+        "Next steps are concrete and evidence-backed"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Investigate a standard web defect. Inventory query on tec-l-1183620 returns one adequate reusable dossier for the ticket-derived capabilities and a second unsuitable report.",
+      "expected_output": "Records the exact inventory query and candidates, reuses the adequate dossier, and does not create or import a fixture.",
+      "files": [],
+      "expectations": [
+        "tec-l-1183620 is the default environment ID",
+        "Object selection records the adequate match and rationale",
+        "Creation/import is not attempted when an adequate inventory object exists"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Investigate a standard web defect where inventory query returns no adequate object, then a confirmed in-house replay has a redacted successful server response and an action-correlated client state exception.",
+      "expected_output": "Records the evidenced inventory miss before fixture creation, captures correlated network and console evidence after confirmation, classifies frontend-client only with a discriminating control, and starts diagnosis-only RCA.",
+      "files": [],
+      "expectations": [
+        "A no-match is recorded before creation/import",
+        "New-run causation output uses schemaVersion 2 with runtime, discriminating, and layer-specific evidence",
+        "Network and console hooks are installed before replay and remain redacted",
+        "Frontend versus backend is not inferred from a lone HTTP status or console error",
+        "Successful confirmed reproduction triggers diagnosis-only rather than a source patch"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "A confirmed reproduction identifies two plausible GitHub repositories in ticket links, neither exists under ~/Documents/Repository.",
+      "expected_output": "Does not clone either repository, records source resolution as ambiguous, and requests the evidence needed to identify one repository.",
+      "files": [],
+      "expectations": [
+        "Local repository lookup precedes a clone attempt",
+        "Ambiguous source identity is an explicit gap and next step",
+        "No repository URL is guessed"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "The evidence includes a Jira component, a linked feature ticket, CODEOWNERS, and PR history that disagree on ownership; current Jira assignee is a triager.",
+      "expected_output": "Provides an evidence-backed recommended team with confidence and less appropriate alternatives, or unknown with the next lookup, and does not treat the assignee as owner.",
+      "files": [],
+      "expectations": [
+        "Team recommendation names evidence locators and rationale",
+        "Alternatives considered are recorded",
+        "Unknown ownership carries a concrete next lookup",
+        "Current Jira assignee is not ownership proof"
+      ]
     }
   ]
 }

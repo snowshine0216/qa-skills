@@ -1,0 +1,9 @@
+{
+  "envId": "tec-l-1183620",
+  "inventoryQuery": { "command": "strategy-object-inventory query", "envId": "tec-l-1183620", "terms": [], "type": null, "feature": null, "limit": 20 },
+  "criteria": { "type": "", "keywords": "", "requiredCapabilities": [], "requiredFeatures": [] },
+  "candidates": [],
+  "outcome": "no-match",
+  "selected": null,
+  "noMatchReason": "Replace with the deterministic inventory selection result."
+}

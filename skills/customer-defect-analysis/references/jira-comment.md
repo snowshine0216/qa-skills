@@ -1,64 +1,79 @@
-**Purpose:** Skeleton for `analysis/jira-comment.md` whose claims agree with `analysis/causation.json`.
-**Related:** [../SKILL.md](../SKILL.md), [./inspect.md](./inspect.md), [./classify.md](./classify.md), [./publish.md](./publish.md)
+**Purpose:** Contract for `analysis/jira-comment.md` and the reusable
+[`templates/jira-comment-draft.md`](../templates/jira-comment-draft.md) scaffold.
+**Related:** [../SKILL.md](../SKILL.md), [./classify.md](./classify.md),
+[./publish.md](./publish.md)
 
-Write markdown; thumbnails come from `publish --file`. Do not copy internal speculation
-into Jira as fact.
+Write Markdown only. Do not put credentials, thumbnails, internal speculation, or a
+causal/regression/change-attribution conclusion outside the generated section.
 
 ### Reproduced
 
-The first three `##` headings must be exactly these titles in this order.
+Use these `##` headings in this exact order.
 
-## How to reproduce in-house
+## Investigation result
 
-Paste-ready from `analysis/repro.md`: environment and project (no password), object name
-and id, starting shape, numbered steps, positive control, failing action, and **Don't
-Save** when shared. If no in-house host exists, name the ticket environment explicitly.
+State the confirmed investigation outcome without causal conclusions.
 
-## Workaround
+## Environment and fixture or artifact set
 
-Always present. Give reproducible numbered steps, or **none** plus what was tried.
+Name the safe environment and selected reusable fixture or reviewed artifacts. Never
+include a password or secret.
+
+## Detailed reproduction steps
+
+Give the paste-ready, numbered in-house steps with a positive control and failing action.
+
+## Actual result
+
+State the observed result with its evidence locator.
+
+## Expected result
+
+State the supported expected behavior with its contract evidence locator.
+
+## Code-path and artifact findings
+
+Summarize verified source-path and artifact observations only.
+
+## Correlated network and console evidence
+
+When reproduced, summarize redacted, action-correlated network and console evidence and
+the separately determined failure layer. Do not infer a layer from one console error or
+HTTP status alone.
+
+## Deployment lineage
+
+Record verified deployment/version lineage, or explicitly name the evidence gap.
 
 ## Classification and causal evidence
 
-This entire H2 section is generated. Call the exported
-`renderCausalEvidenceSection` function in
-`scripts/lib/causation/validate-artifacts.mjs` with the validated ledger and insert its
-output unchanged. The renderer owns:
+This entire H2 section is generated. Call
+`renderCausalEvidenceSection(analysis/causation.json)` with the validated ledger and
+insert its output unchanged. Do not edit, paraphrase, or append text inside it. Publish
+requires exact normalized equality with the renderer; it is the sole authority for
+causal, regression, and change-attribution claims. There is no separate introducing-PR heading; do not add one.
 
-- the three classification axes;
-- the deterministic conclusion/status line;
-- expected-contract locators;
-- observed facts and their evidence;
-- hypotheses, statuses, and evidence;
-- discriminating tests, outcomes, and evidence;
-- mechanism stages and evidence;
-- candidate-change roles, locators, and introducing proof locators;
-- evidence gaps from `unknowns`.
+## Recommended ownership
 
-Do not edit, paraphrase, or append free-form text inside this section. Publish extracts
-the H2 block and requires exact normalized equality with the renderer.
-Every rendered value must be a single line and cannot contain a Markdown heading or
-control character. Evidence gaps must be unresolved questions, not affirmative claims.
+Render the evidence-backed recommended team, reason, evidence locators, confidence,
+current Jira assignee, less appropriate alternatives, and the next lookup when the team
+is `unknown`. The current assignee is never evidence of ownership by itself.
 
-Keep every causal, regression, and change-attribution conclusion out of **How to
-reproduce in-house**, **Workaround**, and every other section. This includes calibrated
-or negative wording. Candidate roles and introducing-change results appear only in the
-generated section; there is no separate introducing-PR heading.
+## Recommended next engineering checks
 
-### Did-not-repro or blocked
+List concrete next discriminating checks, artifact requests, or engineering actions.
 
-Lead with **What we tried in-house** and include **Classification and causal evidence**.
-Use unresolved values where appropriate. Include Workaround only when one was found.
-Use the same generated section and keep causal conclusions out of all other sections.
+### Artifact-only
+
+Use the artifact-only variant in the template for configuration/mobile cases. Its first
+three headings are **Investigation result**, **Environment and fixture or artifact set**,
+and **In-house reproduction decision**. The decision must explicitly say why in-house
+reproduction was skipped; it must not imply that an in-house reproduction occurred.
+Continue with actual/expected results, verified findings, the unchanged generated
+classification section, recommended ownership, and next checks.
 
 ### Paste skeleton
 
-```markdown
-## How to reproduce in-house
-
-## Workaround
-
-## Classification and causal evidence
-
-<!-- Replace this comment with renderCausalEvidenceSection(analysis/causation.json). -->
-```
+Copy `templates/jira-comment-draft.md` into the run workspace. Replace only its generic
+prompts with evidence-backed ticket content and replace each generated classification
+placeholder with the exact renderer output.

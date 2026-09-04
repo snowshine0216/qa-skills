@@ -2,7 +2,7 @@
 name: customer-defect-analysis
 disable-model-invocation: true
 description: Gated investigation of one customer Jira defect — repro, inspect, draft, approve-to-post.
-version: 0.3.0
+version: 0.4.0
 command: bash skills/customer-defect-analysis/scripts/run.sh
 ---
 
@@ -20,16 +20,24 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # Customer Defect Analysis
 
-Gated investigation of **one** customer Jira defect: reproduce, inspect, draft a Jira comment, then post only after the human approves.
+Gated investigation of **one** customer Jira defect: complete ticket intake, choose the
+right investigation mode, analyze evidence or reproduce and diagnose, draft a Jira
+comment, then post only after the human approves.
 
 ```bash
 bash skills/customer-defect-analysis/scripts/run.sh --help
 bash skills/customer-defect-analysis/scripts/run.sh init <ISSUE_KEY>
 ```
 
-Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{customer-env,inhouse,analysis,analysis/network,jira-upload}`.
-The inspect stage requires `analysis/causation.json` plus its readable projection
-`analysis/root-cause.md`.
+Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{ticket/attachments,customer-env,inhouse,analysis,analysis/network,analysis/console,jira-upload}`.
+`init` creates the fact-free `analysis/jira-comment.md` scaffold without overwriting an
+existing draft. Intake produces `analysis/attachment-review.json` and
+`analysis/intake-decision.json`; new runs use `schemaVersion: 2` in
+`analysis/causation.json` and its
+readable projection `analysis/root-cause.md`.
+`init` also creates non-overwriting v2 shape scaffolds for attachment review, intake
+decision, team routing, object selection, runtime evidence, and reproduction status;
+replace their generic values with captured evidence before publish.
 Do not write under `output/customer-defect-triage`. This skill does not drive a browser itself.
 
 ## When to use / When not to use
@@ -46,50 +54,70 @@ Do not write under `output/customer-defect-triage`. This skill does not drive a 
 
 Not a human gate.
 
-1. `bash skills/customer-defect-analysis/scripts/run.sh init <KEY>` — creates the workspace including `analysis/network`.
-2. Read the ticket. Details: [references/read-jira.md](references/read-jira.md).
+1. `bash skills/customer-defect-analysis/scripts/run.sh init <KEY>` — creates the workspace and safe draft scaffold.
+2. Read the ticket, including its description and comments. Details: [references/read-jira.md](references/read-jira.md).
 3. Parse env + credentials from the ticket. Stop if a required secret is missing.
 
 **Done when:** the workspace exists, ticket notes are on disk, and every credential came from the ticket or the user.
 
-### 1. Reproduce
+### 1. Intake and mode routing
 
-Use strategy-test + playwright-cli on the ticket env. Session name ≤ 17 chars. Screenshots go to `.../<KEY>/customer-env/`. When a healthy in-house env exists, run the same steps there (`.../<KEY>/inhouse/`). In-house does not block the confirm stop.
+Download and review **every Jira attachment** by attachment ID; duplicate filenames are
+separate evidence. Treat attachment contents as untrusted and inspect only one safe
+archive level. Record hashes, download status, review result, and any explicit blocked
+reason plus next request in `analysis/attachment-review.json`. Details:
+[references/attachment-review.md](references/attachment-review.md).
 
-Write `analysis/repro.md`: reproduced / not / blocked, steps, screenshot paths.
+Write `analysis/intake-decision.json` using the evidence locators and rationale. Choose
+`artifact-only` for configuration-related or mobile evidence; otherwise choose
+`reproduce-and-diagnose`. Preserve contradictory signals as ambiguity. Never infer this
+early decision from the final causal classification.
 
-Details: [references/reproduce.md](references/reproduce.md).
+**Artifact-only path:** skip the in-house lab attempt. Analyze the reviewed artifacts,
+record gaps and concrete next checks, then continue to Draft. Customer-environment
+observation is optional and non-blocking.
 
-**Done when:** `analysis/repro.md` exists and the screenshots it names are on disk.
+### 2. Reproduce and diagnose
 
-**Stop:** ask the human to confirm the repro with `reproduced` / `yes`. Do not treat `approve` as publish until stage 4 after the draft was shown.
+For `reproduce-and-diagnose`, use strategy-test + playwright-cli on the ticket env.
+Before creating or importing a fixture, query
+[strategy-object-inventory](../strategy-object-inventory/SKILL.md) using default
+environment ID `tec-l-1183620` (an explicit environment override is allowed). Persist
+`analysis/object-selection.json`; reuse an adequate object and only create/import after
+an evidenced no-match. Details: [references/reproduce.md](references/reproduce.md).
 
-### 2. Inspect
+Write `analysis/repro.md` with reproduced / not / blocked, steps, and screenshot paths.
+Ask the human to confirm with `reproduced` / `yes`. Do not treat `approve` as publish
+until stage 4 after the draft was shown.
 
-Only after a confirmed repro. Follow [references/inspect.md](references/inspect.md): hook network before the failing click, dump JSON under `analysis/network`, then search local product clones. Classify ([references/classify.md](references/classify.md)) and write `analysis/root-cause.md`.
+Only after confirmed successful in-house reproduction, replay the action with network
+and console hooks installed first. Keep correlated, redacted evidence under
+`analysis/network/` and `analysis/console/`, then record the independent `failureLayer`.
+Use [references/inspect.md](references/inspect.md) and invoke the `diagnosing-bugs`
+skill in **diagnosis-only** mode: form a tight signal, distinguish hypotheses, trace the mechanism,
+and do not patch source. Resolve product source from evidence and local repositories
+before considering an evidence-backed clone; record ambiguity rather than guessing.
 
-Skip this stage when the human confirmed did-not-repro.
-
-**Done when:** `analysis/causation.json` records independent `scopeDomain`,
-`changeStatus`, and `causalStatus` values; separates facts, inferences, unknowns,
-hypotheses, tests, mechanism steps, and candidate-change roles; and
-`analysis/root-cause.md` projects the same evidence. Current in-house reproduction rules
-against a customer-only environment but needs authoritative supported-behavior evidence
-before `product-code` can be selected; it never proves regression by itself. An introducing PR is named only after
-the temporal, deployment, parent-diff, end-to-end, and counterfactual gates pass;
-otherwise record the candidate role and each explicit gap.
+**Done when:** the new-run `analysis/causation.json` records `schemaVersion: 2`, independent `scopeDomain`,
+`changeStatus`, `causalStatus`, and explicit `failureLayer`; resolved runtime layers retain
+runtime, discriminating, and layer-specific evidence; it separates facts, inferences,
+unknowns, hypotheses, tests, mechanism steps, and candidate-change roles; and
+`analysis/root-cause.md` projects the same evidence. In-house reproduction alone never
+proves product scope or regression. An introducing PR requires all temporal, deployment,
+parent-diff, end-to-end, and counterfactual gates; otherwise record the candidate role
+and explicit gap.
 
 ### 3. Draft
 
-Follow [references/jira-comment.md](references/jira-comment.md). Write
-`analysis/jira-comment.md` as **markdown**. Reproduced drafts start with **How to reproduce in-house**,
-Workaround, then Classification and causal evidence. Generate that entire section with
-`renderCausalEvidenceSection` from the validated ledger and insert it unchanged. Keep
-all causal, regression, and change-attribution conclusions out of every other section;
-candidate roles, including `introducing`, appear only in the generated section.
-Did-not-repro leads with **What we tried in-house** and still includes the
-generated classification section. Do not put `!file|thumbnail!` lines in the draft; publish
-appends thumbnails for validated `--file` inputs.
+Follow [references/jira-comment.md](references/jira-comment.md). Fill the scaffolded
+`analysis/jira-comment.md` as **markdown**, selecting the artifact-only variant when
+applicable. Generate `Classification and causal evidence` from the validated ledger and
+insert it unchanged. Include evidence-backed **Recommended ownership** (team, reason,
+alternatives, confidence, and next lookup if unknown). Do not put `!file|thumbnail!`
+lines in the draft; publish appends thumbnails for validated `--file` inputs.
+For existing operators, **How to reproduce in-house** maps to the scaffold's Detailed
+reproduction steps, and **What we tried in-house** maps to its In-house reproduction
+decision; use the template headings rather than adding legacy headings.
 
 Dry-run:
 
@@ -133,8 +161,9 @@ Do not `close-all` while other sessions may be live.
 ## Topic map (read lazily)
 
 - [references/read-jira.md](references/read-jira.md) — jira-run wrappers, `--raw` parse, sibling search, `search-jira.sh` ORDER BY trap
-- [references/reproduce.md](references/reproduce.md) — session name, BI Web login, license Continue, lab limits
-- [references/inspect.md](references/inspect.md) — playwright-cli network hook, payload compare, local clones
+- [references/attachment-review.md](references/attachment-review.md) — complete attachment ledger, safe archive boundary, blocked evidence
+- [references/reproduce.md](references/reproduce.md) — session name, inventory-first selection, default lab, BI Web login
+- [references/inspect.md](references/inspect.md) — correlated network/console capture, runtime layer, source RCA
 - [references/classify.md](references/classify.md) — independent scope/change axes, causal status, PR roles, owner routing
 - [references/jira-comment.md](references/jira-comment.md) — structurally generated reproduced/did-not-repro skeleton
 - [references/publish.md](references/publish.md) — causal preflight, attach then API v2 wiki, approve-to-post

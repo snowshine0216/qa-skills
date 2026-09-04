@@ -1,0 +1,235 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { assertWorkflowArtifacts } from '../../lib/publish/workflow-preflight.mjs'
+import { renderRecommendedOwnership } from '../../lib/routing/team-routing.mjs'
+import { buildObjectSelection } from '../../lib/reproduction/object-selection.mjs'
+
+const temps = []
+
+function workspace() {
+  const root = mkdtempSync(join(tmpdir(), 'cda-workflow-'))
+  temps.push(root)
+  mkdirSync(join(root, 'analysis'), { recursive: true })
+  mkdirSync(join(root, 'ticket'), { recursive: true })
+  return root
+}
+
+function writeJson(root, path, value) {
+  writeFileSync(join(root, path), JSON.stringify(value, null, 2))
+}
+
+function v2Ledger() {
+  return {
+    schemaVersion: 2,
+    failureLayer: 'unresolved',
+    failureLayerEvidence: { runtimeEvidence: ['analysis/network/captures.json'] },
+  }
+}
+
+function routing() {
+  return {
+    recommendedTeam: 'Visualization Engineering', reason: 'CODEOWNERS names the affected path.',
+    evidence: ['analysis/ownership.md'], confidence: 'high', alternatives: [], currentAssignee: 'Triage',
+  }
+}
+
+function writeRequiredBase(root, mode = 'artifact-only') {
+  writeJson(root, 'ticket/jira.json', { fields: { attachment: [] } })
+  writeFileSync(join(root, 'ticket', 'description.md'), 'captured intake evidence')
+  writeFileSync(join(root, 'analysis', 'ownership.md'), 'captured ownership evidence')
+  writeJson(root, 'analysis/attachment-review.json', { rows: [] })
+  const evidence = mode === 'artifact-only'
+    ? { configuration: ['ticket/description.md'], mobile: [], web: [] }
+    : { configuration: [], mobile: [], web: ['ticket/description.md'] }
+  writeJson(root, 'analysis/intake-decision.json', {
+    mode, evidence,
+    rationale: mode === 'artifact-only'
+      ? 'Configuration or mobile evidence is present, so in-house reproduction is skipped and artifacts are analyzed.'
+      : 'No configuration or mobile evidence is present, so in-house reproduction and diagnosis are required.',
+    ambiguity: [],
+  })
+  writeJson(root, 'analysis/team-routing.json', routing())
+}
+
+afterEach(() => {
+  while (temps.length) rmSync(temps.pop(), { recursive: true, force: true })
+})
+
+describe('assertWorkflowArtifacts', () => {
+  it('keeps v1 publish compatibility without enhanced sibling artifacts', () => {
+    expect(() => assertWorkflowArtifacts({ analysisDir: workspace(), ledger: { schemaVersion: 1 }, markdown: '' })).not.toThrow()
+  })
+
+  it('does not let a v2 workspace bypass enhanced preflight by editing the ledger to v1', () => {
+    const root = workspace()
+    writeJson(root, 'analysis/workflow-schema.json', { version: 2 })
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: { schemaVersion: 1 }, markdown: '' }))
+      .toThrow(/workflow-schema marker requires schemaVersion 2/)
+  })
+
+  it('does not let a durable v2 init marker bypass enhanced preflight after JSON sibling deletion', () => {
+    const root = workspace()
+    writeFileSync(join(root, 'analysis', '.cda-v2-init'), '2\n')
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: { schemaVersion: 1 }, markdown: '' }))
+      .toThrow(/workflow-schema marker requires schemaVersion 2/)
+  })
+
+  it('requires the complete v2 intake and validated routing before publish', () => {
+    const root = workspace()
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: '' }))
+      .toThrow(/ticket Jira snapshot is required/)
+
+    writeRequiredBase(root)
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: '' }))
+      .toThrow(/recommended ownership section must exactly match validated team routing/)
+  })
+
+  it('allows artifact-only v2 runs without in-house selection/runtime/RCA artifacts', () => {
+    const root = workspace()
+    writeRequiredBase(root)
+    const route = routing()
+    const markdown = `## In-house reproduction decision\n\nSkipped for configuration evidence.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}\n\n## Recommended next engineering checks\n\n1. Request logs.`
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown })).not.toThrow()
+  })
+
+  it('rejects resolved frontend/backend/cross-layer causation claims for artifact-only runs', () => {
+    const root = workspace()
+    writeRequiredBase(root)
+    const route = routing()
+    const markdown = `## In-house reproduction decision\n\nSkipped for configuration evidence.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}`
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'),
+      ledger: { ...v2Ledger(), failureLayer: 'frontend-client' },
+      markdown,
+    })).toThrow(/artifact-only mode requires causation failureLayer: unresolved/)
+  })
+
+  it('rejects routing evidence that reaches an outside file through a symlink', () => {
+    const root = workspace()
+    const outside = join(root, '..', `${root.split('/').pop()}-outside.md`)
+    writeFileSync(outside, 'outside')
+    writeRequiredBase(root)
+    rmSync(join(root, 'analysis', 'ownership.md'))
+    symlinkSync(outside, join(root, 'analysis', 'ownership.md'))
+    const route = routing()
+    const markdown = `## In-house reproduction decision\n\nSkipped.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}`
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown }))
+      .toThrow(/team routing evidence must not use symlinks/)
+    rmSync(outside, { force: true })
+  })
+
+  it('requires object selection, correlated runtime evidence, and diagnosis-only RCA for reproduce mode', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const route = routing()
+    const markdown = `## Detailed reproduction steps\n\n1. Replay the action.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}`
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown }))
+      .toThrow(/object selection is required/)
+  })
+
+  it('accepts a complete reproduce-mode v2 evidence chain', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const route = routing()
+    const candidates = [{ name: 'Revenue dossier', object_type: 'dossier', capabilities: [], feature_tags: [] }]
+    const criteria = { keywords: 'revenue', type: 'dossier', requiredCapabilities: [], requiredFeatures: [] }
+    const adequacyRationale = {
+      statement: 'The reusable Revenue dossier matches the requested type and revenue search criteria.',
+      evidence: ['ticket/description.md'],
+    }
+    writeJson(root, 'analysis/object-selection.json', {
+      envId: 'tec-l-1183620', inventoryQuery: {
+        command: 'strategy-object-inventory query', envId: 'tec-l-1183620', terms: ['revenue'],
+        type: 'dossier', feature: null, limit: 20,
+      },
+      ...buildObjectSelection({ candidates, criteria, adequacyRationale }),
+    })
+    const action = { id: 'action-1', startedAt: 10, completedAt: 20 }
+    writeJson(root, 'analysis/runtime-evidence.json', {
+      valid: true, hooksInstalledAt: 1, action,
+      network: [{ actionId: 'action-1', timestamp: 12, method: 'GET', url: '/api/run', status: 200 }],
+      consoleEvents: [{ actionId: 'action-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }],
+      networkArtifact: 'analysis/network/captures.json', consoleArtifact: 'analysis/console/events.json',
+    })
+    mkdirSync(join(root, 'analysis', 'network'), { recursive: true })
+    mkdirSync(join(root, 'analysis', 'console'), { recursive: true })
+    writeJson(root, 'analysis/network/captures.json', [{ actionId: 'action-1', timestamp: 12, method: 'GET', url: '/api/run', status: 200 }])
+    writeJson(root, 'analysis/console/events.json', [{ actionId: 'action-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }])
+    writeJson(root, 'analysis/failure-layer.json', {
+      failureLayer: 'frontend-client', serverContractSatisfied: true,
+      runtimeEvidence: ['analysis/network/captures.json', 'analysis/console/events.json'],
+      clientFailureEvidence: ['analysis/console/events.json'], discriminatingEvidence: ['analysis/client-control.md'],
+    })
+    writeFileSync(join(root, 'analysis', 'client-control.md'), 'captured discriminating evidence')
+    writeJson(root, 'analysis/repro-status.json', { inhouseStatus: 'reproduced-confirmed' })
+    const ledger = {
+      ...v2Ledger(), failureLayer: 'frontend-client',
+      failureLayerEvidence: {
+        runtimeEvidence: ['analysis/network/captures.json', 'analysis/console/events.json'],
+        discriminatingEvidence: ['analysis/client-control.md'], clientFailureEvidence: ['analysis/console/events.json'],
+      },
+    }
+    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}`
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown })).not.toThrow()
+    writeJson(root, 'analysis/network/other.json', [])
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'),
+      ledger: { ...ledger, failureLayerEvidence: { ...ledger.failureLayerEvidence, runtimeEvidence: ['analysis/network/other.json'] } },
+      markdown,
+    })).toThrow(/failure-layer evidence locators must exactly match ledger evidence projection/)
+  })
+
+  it('rejects persisted invalid inventory output rather than treating it as a reusable selection', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const route = routing()
+    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}`
+    writeJson(root, 'analysis/object-selection.json', {
+      outcome: 'invalid', envId: 'tec-l-1183620', candidates: [], criteria: { keywords: 'revenue' },
+      selected: null, noMatchReason: 'Inventory result must be an array of valid inventory candidates',
+      inventoryQuery: { command: 'strategy-object-inventory query', envId: 'tec-l-1183620', terms: ['revenue'] },
+    })
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown }))
+      .toThrow(/object selection outcome must be selected or a canonical inventory no-match/)
+  })
+
+  it('rejects publish when persisted inventory query terms are unrelated to selection keywords', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const route = routing()
+    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}`
+    writeJson(root, 'analysis/object-selection.json', {
+      envId: 'tec-l-1183620', candidates: [], criteria: { keywords: 'revenue' },
+      inventoryQuery: { command: 'strategy-object-inventory query', envId: 'tec-l-1183620', terms: ['unrelated'] },
+      ...buildObjectSelection({
+        candidates: [], criteria: { keywords: 'revenue' }, envId: 'tec-l-1183620',
+        inventoryQuery: { command: 'strategy-object-inventory query', envId: 'tec-l-1183620', terms: ['unrelated'] },
+      }),
+    })
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown }))
+      .toThrow(/object selection outcome must be selected or a canonical inventory no-match/)
+  })
+
+  it.each([
+    ['type', { type: 'dashboard' }],
+    ['feature', { feature: 'unrelated-feature' }],
+    ['limit', { limit: 1 }],
+  ])('rejects publish for a mismatched inventory query %s input', (_, mismatch) => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const route = routing()
+    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(route)}`
+    const selection = buildObjectSelection({
+      candidates: [], criteria: { keywords: 'revenue', type: 'report', requiredFeatures: ['export-pdf'] }, envId: 'tec-l-1183620',
+      inventoryQuery: {
+        command: 'strategy-object-inventory query', envId: 'tec-l-1183620', terms: ['revenue'],
+        type: 'report', feature: 'export-pdf', limit: 20, ...mismatch,
+      },
+    })
+    writeJson(root, 'analysis/object-selection.json', selection)
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown }))
+      .toThrow(/object selection outcome must be selected or a canonical inventory no-match/)
+  })
+})

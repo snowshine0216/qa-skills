@@ -52,9 +52,19 @@ Opening a dossier/report **without data** is not a repro of a run-time failure. 
 
 Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are environment limits. Record `scopeDomain: environment-config` when evidence ties the failure to those limits. A healthy in-house reproduction rules against a customer-only environment, but product-code versus unsupported capability stays unresolved until authoritative contract evidence is found; it never proves regression history by itself.
 
-## In-house URLs
+## In-house environment and object selection
 
-Resolve in-house hosts from `QA_BI_*` / `QA_LIBRARY_*` or `skills/strategy-test/env.json`. Never hardcode a `tec-l-*` lab host. Did-not-repro is a valid result — screenshot the healthy state.
+Use environment ID `tec-l-1183620` by default. An operator may explicitly override the ID, but must resolve its actual host, project, and credentials from `QA_BI_*` / `QA_LIBRARY_*` or `skills/strategy-test/env.json`; do not embed a lab URL or credentials in run artifacts. Did-not-repro is a valid result — screenshot the healthy state.
+
+Before creating or importing any fixture, derive search keywords, object type, and feature capability from the ticket and attachment review, then query the object inventory:
+
+```bash
+ENV_ID="${CDA_ENV_ID:-tec-l-1183620}"
+bash skills/strategy-object-inventory/scripts/run.sh query \
+  --env-id "$ENV_ID" --keywords '<ticket-derived keywords>' --type '<object type>'
+```
+
+Persist `analysis/object-selection.json` with every effective query input: environment ID, normalized keyword terms, `type`, optional single `feature`, and the effective limit (`20`, the CLI default). The inventory CLI has no capability filter; keep required capabilities in `criteria` and assess them against each returned row. For a selected reusable object, add `adequacyRationale` as `{ "statement": "...", "evidence": ["ticket/..." ] }`: the statement must explain adequacy and every evidence locator must resolve under the run. For `outcome: "no-match"`, do not add that field. Reuse an adequate match. Creation/import is allowed only after that recorded miss; preserve the normal inventory `record` or `sync-run` flow for any newly created object.
 
 Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (login, named-session, waits, BI Web / Library READMEs).
 
@@ -64,6 +74,6 @@ Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (log
 
 ## After a confirmed repro
 
-Stay on the same playwright-cli session and capture requests: [inspect.md](./inspect.md).
+Stay on the same playwright-cli session and replay the same failing action with network and console hooks already installed: [inspect.md](./inspect.md). A confirmed reproduction is the only condition that starts diagnosis-only RCA; it does not prove product scope, regression, or an introducing change.
 
 When the skill ends without inspect, or after inspect/publish/stop, close the named session (`playwright-cli -s="$SESSION" close`). Do not close-all.

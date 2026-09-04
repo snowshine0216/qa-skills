@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import {
   assertPublishableArtifacts,
   renderCausalEvidenceSection,
   validateCausationLedger,
 } from '../../lib/causation/validate-artifacts.mjs'
 import { baseLedger, provenRegressionLedger } from './fixtures.mjs'
+
+const CAUSATION_TEMPLATE = fileURLToPath(new URL('../../../templates/causation.v2.json', import.meta.url))
+const INSPECT_REFERENCE = fileURLToPath(new URL('../../../references/inspect.md', import.meta.url))
 
 describe('renderCausalEvidenceSection', () => {
   it('deterministically renders the complete structured section', () => {
@@ -30,6 +35,18 @@ describe('renderCausalEvidenceSection', () => {
     ].join('\n'))
   })
 
+  it('renders the runtime layer only for schemaVersion 2 ledgers', () => {
+    const ledger = baseLedger({
+      schemaVersion: 2,
+      failureLayer: 'unresolved',
+      failureLayerEvidence: {
+        runtimeEvidence: [], discriminatingEvidence: [], clientFailureEvidence: [],
+        serverFailureEvidence: [], crossLayerEvidence: [],
+      },
+    })
+    expect(renderCausalEvidenceSection(ledger)).toContain('- Runtime layer: `failureLayer: unresolved`.')
+  })
+
   it('projects every verdict-bearing evidence mapping', () => {
     const section = renderCausalEvidenceSection(provenRegressionLedger())
 
@@ -49,6 +66,55 @@ describe('renderCausalEvidenceSection', () => {
 })
 
 describe('validateCausationLedger', () => {
+  it('keeps the v2 scaffold and documented example aligned with every failure-layer evidence key', () => {
+    const keys = ['runtimeEvidence', 'discriminatingEvidence', 'clientFailureEvidence', 'serverFailureEvidence', 'crossLayerEvidence']
+    const template = JSON.parse(readFileSync(CAUSATION_TEMPLATE, 'utf8'))
+    expect(Object.keys(template.failureLayerEvidence)).toEqual(keys)
+    for (const key of keys) expect(readFileSync(INSPECT_REFERENCE, 'utf8')).toContain(`"${key}": []`)
+  })
+  it('keeps legacy schemaVersion 1 ledgers valid without a failure layer and preserves its projection', () => {
+    const ledger = baseLedger({ failureLayer: undefined })
+    expect(validateCausationLedger(ledger)).toEqual({ valid: true, errors: [] })
+    expect(renderCausalEvidenceSection(ledger)).not.toContain('failureLayer:')
+  })
+
+  it('requires runtime and discriminating layer evidence for resolved schemaVersion 2 layers', () => {
+    const ledger = baseLedger({
+      schemaVersion: 2,
+      failureLayer: 'frontend-client',
+      failureLayerEvidence: {
+        runtimeEvidence: ['analysis/network/captures.json', 'analysis/console/captures.json'],
+        discriminatingEvidence: ['analysis/client-control.md'],
+        clientFailureEvidence: ['analysis/console/captures.json'],
+      },
+    })
+    expect(validateCausationLedger(ledger)).toEqual({ valid: true, errors: [] })
+    expect(validateCausationLedger({ ...ledger, failureLayerEvidence: { runtimeEvidence: [] } }).errors)
+      .toEqual(expect.arrayContaining([
+        'resolved failureLayer requires discriminatingEvidence locators',
+        'resolved failureLayer requires layer-specific evidence locators',
+      ]))
+  })
+
+  it('rejects scalar evidence leaves while permitting failureLayerEvidence as a container', () => {
+    const ledger = baseLedger({ expectedContractEvidence: 'requirements/supported-behavior.md' })
+    expect(validateCausationLedger(ledger).errors)
+      .toContain('all evidence fields must be arrays of valid string evidence locators')
+  })
+  it('requires an independent valid failure-layer result', () => {
+    expect(validateCausationLedger(baseLedger({
+      schemaVersion: 2,
+      failureLayer: 'frontend-client',
+      failureLayerEvidence: {
+        runtimeEvidence: ['analysis/network/captures.json'],
+        discriminatingEvidence: ['analysis/client-control.md'],
+        clientFailureEvidence: ['analysis/console/events.json'],
+      },
+    })).valid).toBe(true)
+    expect(validateCausationLedger(baseLedger({ failureLayer: 'browser-only' })).errors)
+      .toContain('schemaVersion 1 failureLayer must be unresolved when present')
+  })
+
   it('accepts a calibrated BCIN-shaped proximal mechanism without claiming regression', () => {
     const result = validateCausationLedger(baseLedger({ causalStatus: 'proximal-mechanism' }))
     expect(result.valid).toBe(true)
@@ -417,6 +483,31 @@ describe('assertPublishableArtifacts', () => {
       classificationSuffix,
     ].filter(Boolean).join('\n')
   }
+
+  it('accepts an artifact-only draft with an explicit in-house reproduction decision', () => {
+    const ledger = baseLedger()
+    const markdown = [
+      '## Investigation result',
+      'Artifact analysis is complete.',
+      '## Environment and fixture or artifact set',
+      'Reviewed customer attachments.',
+      '## In-house reproduction decision',
+      'Skipped for the reported mobile surface.',
+      '## Actual result',
+      'Observed in the reviewed artifact.',
+      '## Expected result',
+      'Supported behavior is documented.',
+      '## Code-path and artifact findings',
+      'Artifact review is recorded.',
+      renderCausalEvidenceSection(ledger),
+      '## Recommended ownership',
+      'Ownership remains unknown pending source mapping.',
+      '## Recommended next engineering checks',
+      '1. Request mobile runtime logs.',
+    ].join('\n')
+
+    expect(() => assertPublishableArtifacts({ markdown, ledger })).not.toThrow()
+  })
 
   it.each([
     baseLedger(),

@@ -5,6 +5,13 @@ export const CAUSAL_STATUSES = Object.freeze([
   'unresolved',
 ])
 
+export const FAILURE_LAYERS = Object.freeze([
+  'frontend-client',
+  'backend-server',
+  'cross-layer',
+  'unresolved',
+])
+
 export const CANDIDATE_ROLES = Object.freeze([
   'introducing',
   'exposing-enabling',

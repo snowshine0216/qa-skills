@@ -1,3 +1,13 @@
+## [0.17.3.10] - 2026-09-04
+
+### Added
+
+- **Evidence-complete customer defect analysis.** The workflow reviews every Jira attachment, routes configuration and mobile cases to artifact-only analysis, queries reusable objects on `tec-l-1183620`, captures correlated network and console evidence after confirmed reproduction, runs diagnosis-only RCA, recommends an evidence-backed team, and scaffolds Jira comments.
+
+### Security
+
+- **Fail-closed defect evidence.** Schema-v2 publication validates attachment bytes and locators, inventory query provenance, source resolution, failure-layer evidence, and redacted runtime captures before any Jira operation.
+
 ## [0.17.3.9] - 2026-09-04
 
 ### Fixed

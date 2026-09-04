@@ -12,6 +12,9 @@ function evidenceGroups(value, trail = []) {
   if (!value || typeof value !== 'object') return []
   return Object.entries(value).flatMap(([field, child]) => {
     const path = [...trail, field]
+    if (field === 'failureLayerEvidence' && child && typeof child === 'object' && !Array.isArray(child)) {
+      return evidenceGroups(child, path)
+    }
     return /evidence$/i.test(field)
       ? [{ field, path, entries: child }]
       : evidenceGroups(child, path)

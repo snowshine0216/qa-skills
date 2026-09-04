@@ -93,6 +93,7 @@ export function renderCausalEvidenceSection(ledger) {
     '## Classification and causal evidence',
     '',
     `- Axes: \`scopeDomain: ${ledger.scopeDomain}\`; \`changeStatus: ${ledger.changeStatus}\`; \`causalStatus: ${ledger.causalStatus}\`.`,
+    ...(ledger.schemaVersion === 2 ? [`- Runtime layer: \`failureLayer: ${ledger.failureLayer ?? 'unresolved'}\`.`] : []),
     `- Conclusion: change history is \`${ledger.changeStatus}\`; causation is \`${ledger.causalStatus}\`.`,
     ...expectedContractLines(ledger),
     ...observedFactLines(ledger.observedFacts),

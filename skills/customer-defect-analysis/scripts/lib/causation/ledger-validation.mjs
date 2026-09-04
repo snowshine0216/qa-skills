@@ -3,6 +3,7 @@ import { hasEvidenceLocator, isEvidenceLocator } from './evidence-values.mjs'
 import {
   CAUSAL_STATUSES,
   CLAIM_VOCABULARY,
+  FAILURE_LAYERS,
   HYPOTHESIS_STATUSES,
   REQUIRED_ARRAYS,
   SCOPE_PROOF_REQUIREMENTS,
@@ -25,6 +26,12 @@ function validateVocabulary(ledger) {
     ...(!CAUSAL_STATUSES.includes(ledger.causalStatus)
       ? [`invalid causalStatus: ${ledger.causalStatus ?? '<missing>'}`]
       : []),
+    ...(ledger.schemaVersion === 1 && ledger.failureLayer !== undefined && ledger.failureLayer !== 'unresolved'
+      ? ['schemaVersion 1 failureLayer must be unresolved when present']
+      : []),
+    ...(ledger.schemaVersion === 2 && !FAILURE_LAYERS.includes(ledger.failureLayer)
+      ? [`invalid failureLayer: ${ledger.failureLayer ?? '<missing>'}`]
+      : []),
   ]
 }
 
@@ -37,8 +44,33 @@ function validateArrays(ledger) {
 function evidenceFields(value) {
   if (!value || typeof value !== 'object') return []
   return Object.entries(value).flatMap(([name, child]) => (
-    /evidence$/i.test(name) ? [child] : evidenceFields(child)
+    name === 'failureLayerEvidence' && child && typeof child === 'object' && !Array.isArray(child)
+      ? evidenceFields(child)
+      : /evidence$/i.test(name) ? [child] : evidenceFields(child)
   ))
+}
+
+function layerEvidenceErrors(ledger) {
+  if (ledger.schemaVersion !== 2) return []
+  const evidence = ledger.failureLayerEvidence
+  const has = (name) => hasEvidenceLocator(evidence?.[name])
+  const layerSpecific = {
+    'frontend-client': 'clientFailureEvidence',
+    'backend-server': 'serverFailureEvidence',
+    'cross-layer': 'crossLayerEvidence',
+  }[ledger.failureLayer]
+  return [
+    ...(!evidence || typeof evidence !== 'object' || Array.isArray(evidence)
+      ? ['schemaVersion 2 requires failureLayerEvidence']
+      : []),
+    ...(layerSpecific && !has('runtimeEvidence') ? ['resolved failureLayer requires runtimeEvidence locators'] : []),
+    ...(layerSpecific && !has('discriminatingEvidence')
+      ? ['resolved failureLayer requires discriminatingEvidence locators']
+      : []),
+    ...(layerSpecific && !has(layerSpecific)
+      ? ['resolved failureLayer requires layer-specific evidence locators']
+      : []),
+  ]
 }
 
 function validateEvidenceFields(ledger) {
@@ -155,8 +187,9 @@ export function validateCausationLedger(ledger) {
     return { valid: false, errors: ['causation ledger must be an object'] }
   }
   const errors = [
-    ...(ledger.schemaVersion !== 1 ? ['schemaVersion must be 1'] : []),
+    ...(![1, 2].includes(ledger.schemaVersion) ? ['schemaVersion must be 1 or 2'] : []),
     ...validateVocabulary(ledger),
+    ...layerEvidenceErrors(ledger),
     ...validateArrays(ledger),
     ...validateEvidenceFields(ledger),
     ...validateResolvedScope(ledger),

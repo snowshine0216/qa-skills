@@ -4,6 +4,7 @@ export function baseLedger(overrides = {}) {
     scopeDomain: 'product-code',
     changeStatus: 'no-regression-evidence',
     causalStatus: 'unproven',
+    failureLayer: 'unresolved',
     expectedContractEvidence: ['requirements/supported-behavior.md'],
     observedFacts: [
       { id: 'fact-1', statement: 'The action fails in-house.', evidence: ['inhouse/repro.png'] },

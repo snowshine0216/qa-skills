@@ -3,105 +3,264 @@
 
 Stay on the session from [reproduce.md](./reproduce.md). Pin `-s="${PLAYWRIGHT_CLI_SESSION:-cda-BCFR-5960}"` on every `playwright-cli` call. Hook **before** the failing click — a hook after the click misses the request.
 
-## 1. Hook, then click, then dump
+## 1. Hook, replay, correlate, then dump
 
-`playwright-cli run-code` listeners persist on the page object. Store captures on `page.__cdaCaptures`. Do not stack listeners: skip install when `page.__cdaHooked` is set (or `page.off` the prior handler before `page.on`). Node `require('fs')` is unavailable in run-code — do not write files from inside the snippet. Dump with a second run-code that **returns** the array; write JSON from the shell.
+`playwright-cli run-code` listeners persist on the page object. Store captures on `page.__cdaCaptures` and console events on `page.__cdaConsole`. Do not stack listeners: skip install when `page.__cdaHooked` is set (or `page.off` the prior handler before `page.on`). Node `require('fs')` is unavailable in run-code — do not write files from inside the snippet. Dump with a second run-code that **returns** the array; write JSON from the shell.
 
 Cap stored `body` / `postData` at 200_000 chars in the hook. When `resp.text()` fails, record `bodyError` — do not silent-`null` the body with no signal.
+
+Bind `actionId` when the browser request starts (not when it finishes). After the replay, wait for action-specific network quiet using a bounded debounce interval before setting `completedAt`; retain only rows within that completed action window.
 
 ```bash
 SESSION="${PLAYWRIGHT_CLI_SESSION:-cda-BCFR-5960}"
 KEY=BCFR-5960
 NET=output/customer-defect-analysis/$KEY/analysis/network
+CONSOLE=output/customer-defect-analysis/$KEY/analysis/console
+ACTION=output/customer-defect-analysis/$KEY/analysis/runtime-action.json
+RUNTIME=output/customer-defect-analysis/$KEY/analysis/runtime-evidence.json
+mkdir -p "$NET" "$CONSOLE"
+TEMP_CAPTURE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cda-capture.XXXXXX")"
+chmod 700 "$TEMP_CAPTURE_DIR"
+umask 077
+HOOK_RAW="$TEMP_CAPTURE_DIR/hooks.raw.json"
+CAPTURE_RAW="$TEMP_CAPTURE_DIR/capture.raw.json"
+trap 'rm -rf "$TEMP_CAPTURE_DIR"' EXIT HUP INT TERM
 
-# Install the hook BEFORE the failing click.
+# Install both hooks BEFORE the replayed failing click. Record an action marker and timestamps.
 playwright-cli -s="$SESSION" --raw run-code 'async page => {
-  if (page.__cdaHooked) return "already-hooked";
+  if (page.__cdaHooked) {
+    page.__cdaCaptures = [];
+    page.__cdaConsole = [];
+    page.__cdaRequestActions = new WeakMap();
+    page.__cdaLastActionNetworkAt = 0;
+    page.__cdaActionInFlight = 0;
+    delete page.__cdaAction;
+    page.__cdaHooksInstalledAt ??= Date.now();
+    return { hooked: false, hooksInstalledAt: page.__cdaHooksInstalledAt };
+  }
   page.__cdaHooked = true;
+  page.__cdaHooksInstalledAt = Date.now();
   page.__cdaCaptures = [];
+  page.__cdaConsole = [];
+  page.__cdaRequestActions = new WeakMap();
+  page.__cdaLastActionNetworkAt = 0;
+  page.__cdaActionInFlight = 0;
   const interesting = /\/api\/dossiers\/|\/api\/documents\/|\/servlet\/taskProc|manipulations/;
   const cap = (value) => {
     if (value == null) return value;
     const text = String(value);
     return text.length > 200000 ? text.slice(0, 200000) : text;
   };
+  page.on("request", (req) => {
+    if (!interesting.test(req.url())) return;
+    page.__cdaRequestActions.set(req, { actionId: page.__cdaAction?.id ?? null, startedAt: Date.now() });
+    if (page.__cdaAction?.id) page.__cdaActionInFlight += 1;
+  });
   page.on("requestfinished", async (req) => {
     const url = req.url();
     if (!interesting.test(url)) return;
-    const resp = await req.response();
-    let body = null;
-    let bodyError = null;
-    try { body = cap(await resp?.text()); }
-    catch (err) { bodyError = String(err && err.message || err); }
-    page.__cdaCaptures.push({
-      method: req.method(),
-      url,
-      postData: cap(req.postData()),
-      status: resp ? resp.status() : null,
-      body,
-      bodyError,
-    });
+    const bound = page.__cdaRequestActions.get(req);
+    if (!bound || bound.actionId !== page.__cdaAction?.id) return;
+    try {
+      const resp = await req.response();
+      if (!resp) {
+        page.__cdaCaptures.push({ actionId: bound.actionId, timestamp: Date.now(), method: req.method(), url,
+          postData: cap(req.postData()), status: null, body: null, bodyError: "response was unavailable",
+          failure: "response was unavailable" });
+        return;
+      }
+      let body = null;
+      let bodyError = null;
+      try { body = cap(await resp?.text()); }
+      catch (err) { bodyError = String(err && err.message || err); }
+      page.__cdaCaptures.push({ actionId: bound.actionId, timestamp: Date.now(), method: req.method(), url,
+        postData: cap(req.postData()), status: resp ? resp.status() : null, body, bodyError });
+    } catch (err) {
+      page.__cdaCaptures.push({ actionId: bound.actionId, timestamp: Date.now(), method: req.method(), url,
+        postData: cap(req.postData()), status: null, body: null, bodyError: null,
+        failure: `response capture failed: ${String(err && err.message || err)}` });
+    } finally {
+      page.__cdaActionInFlight -= 1;
+      page.__cdaLastActionNetworkAt = Date.now();
+    }
   });
   page.on("requestfailed", (req) => {
     const url = req.url();
     if (!interesting.test(url)) return;
-    page.__cdaCaptures.push({
-      method: req.method(),
-      url,
-      postData: cap(req.postData()),
-      status: null,
-      failure: req.failure()?.errorText ?? null,
+    const bound = page.__cdaRequestActions.get(req);
+    if (!bound || bound.actionId !== page.__cdaAction?.id) return;
+    try {
+      page.__cdaCaptures.push({ actionId: bound.actionId, timestamp: Date.now(), method: req.method(), url,
+        postData: cap(req.postData()), status: null, failure: req.failure()?.errorText ?? null });
+    } finally {
+      page.__cdaActionInFlight -= 1;
+      page.__cdaLastActionNetworkAt = Date.now();
+    }
+  });
+  page.on("console", (msg) => {
+    if (!["error", "warning"].includes(msg.type())) return;
+    page.__cdaConsole.push({
+      actionId: page.__cdaAction?.id ?? null,
+      timestamp: Date.now(), level: msg.type(), message: cap(msg.text()),
+      source: msg.location(), stack: null,
+      stackAvailability: "ConsoleMessage exposes source location but not a stack trace",
     });
   });
-  return "hooked";
-}'
+  return { hooked: true, hooksInstalledAt: page.__cdaHooksInstalledAt };
+}' > "$HOOK_RAW"
 
-# Reproduce the failing action (same session).
+# Create the action marker, then replay the same failing action (same session).
+playwright-cli -s="$SESSION" --raw run-code 'async page => {
+  const startedAt = Date.now();
+  page.__cdaAction = { id: `cda-${startedAt}`, startedAt, completedAt: null };
+  return page.__cdaAction;
+}' > "$TEMP_CAPTURE_DIR/action.raw.json"
 playwright-cli -s="$SESSION" click <ref-of-failing-control>
 playwright-cli -s="$SESSION" snapshot
 
 # Wait (timeout or length check) before dump. Parse twice if --raw wraps the array as a JSON string.
 playwright-cli -s="$SESSION" --raw run-code 'async page => {
   const started = Date.now();
-  while ((page.__cdaCaptures || []).length === 0 && Date.now() - started < 15000) {
+  while ((((page.__cdaCaptures || []).length === 0 || (page.__cdaConsole || []).length === 0)
+    || page.__cdaActionInFlight !== 0 || Date.now() - (page.__cdaLastActionNetworkAt || 0) < 750) && Date.now() - started < 15000) {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  return page.__cdaCaptures || [];
-}' > "$NET/captures.raw.json"
+  const quietFor = Date.now() - (page.__cdaLastActionNetworkAt || 0);
+  const settled = (page.__cdaCaptures || []).length > 0 && (page.__cdaConsole || []).length > 0
+    && page.__cdaActionInFlight === 0 && quietFor >= 750;
+  const timedOut = !settled;
+  if (settled) page.__cdaAction.completedAt = Date.now();
+  const actionId = page.__cdaAction.id;
+  return { settled, timedOut, inFlight: page.__cdaActionInFlight, quietFor, action: page.__cdaAction,
+    network: (page.__cdaCaptures || []).filter((row) => row.actionId === actionId),
+    consoleEvents: (page.__cdaConsole || []).filter((row) => row.actionId === actionId) };
+}' > "$CAPTURE_RAW"
+chmod 600 "$HOOK_RAW" "$CAPTURE_RAW" "$TEMP_CAPTURE_DIR/action.raw.json"
 
-python3 - "$NET/captures.raw.json" "$NET/captures.json" <<'PY'
-import json, os, re, sys
-raw_path, out_path = sys.argv[1], sys.argv[2]
-raw = open(raw_path).read()
-data = json.loads(raw)
-if isinstance(data, str):
-    data = json.loads(data)
-if not data:
+python3 - "$CAPTURE_RAW" "$HOOK_RAW" "$NET/captures.json" "$CONSOLE/events.json" "$ACTION" "$RUNTIME" <<'PY'
+import json, os, re, sys, unicodedata
+from urllib.parse import unquote_plus
+capture_raw, hooks_raw, net_out, console_out, action_out, runtime_out = sys.argv[1:]
+
+def load(path):
+    value = json.loads(open(path).read())
+    return json.loads(value) if isinstance(value, str) else value
+
+capture, hooks = load(capture_raw), load(hooks_raw)
+network, console, action = capture["network"], capture["consoleEvents"], capture["action"]
+if not capture.get("settled") or capture.get("timedOut") or capture.get("inFlight") != 0 or capture.get("quietFor", 0) < 750:
+    sys.stderr.write("Action capture did not settle before timeout; stop.\n")
+    sys.exit(1)
+if not network or not console or not action.get("completedAt"):
     sys.stderr.write(
-        "__cdaCaptures is empty after wait; stop. "
-        "Do not write a fake empty success file as no traffic.\n"
+        "A correlated network or console stream is empty; stop.\n"
     )
     sys.exit(1)
-sensitive = re.compile(r"authorization|cookie|password|token|secret", re.I)
+if not all(row.get("actionId") == action["id"] and action["startedAt"] <= row.get("timestamp", -1) <= action["completedAt"] for row in network + console):
+    sys.stderr.write("Network and console evidence must correlate to the action marker; stop.\n")
+    sys.exit(1)
+sensitive = re.compile(r"authorization|auth|cookie|token|password|pass|pwd|secret|credential|session[-_]?id|api[-_]?key", re.I)
+bearer = re.compile(r"\bBearer\s+(?!\[REDACTED\])[^,;\"']+", re.I)
+userinfo = re.compile(r"[a-z][a-z0-9+.-]*://[^/\s@]*:[^@\s]*@", re.I)
+SENSITIVE_PAYLOAD = "<REDACTED: sensitive payload>"
+DETECTION_LIMIT = 200000
 
 def redact(obj):
     if isinstance(obj, dict):
         return {
-            key: ("[REDACTED]" if sensitive.search(str(key)) else redact(value))
+            key: ("[REDACTED]" if sensitive_key(key) else redact(value))
             for key, value in obj.items()
         }
     if isinstance(obj, list):
         return [redact(item) for item in obj]
+    if isinstance(obj, str):
+        return redact_string(obj)
     return obj
 
-json.dump(redact(data), open(out_path, "w"), indent=2)
-os.remove(raw_path)
+def structured_json(value):
+    if not value.lstrip().startswith(("{", "[")):
+        return "not-json", None
+    try:
+        parsed = json.loads(value)
+        return ("parsed", parsed) if isinstance(parsed, (dict, list)) else ("malformed", None)
+    except (TypeError, json.JSONDecodeError):
+        return "malformed", None
+
+def sensitive_key(key):
+    normalized = re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKC", str(key)).lower())
+    return bool(sensitive.search(normalized))
+
+def detection_view(value):
+    if len(value) > DETECTION_LIMIT:
+        return None
+    percent_decoded = unquote_plus(value)
+    unicode_decoded = re.sub(r"\\u([0-9a-f]{4})", lambda match: chr(int(match.group(1), 16)), percent_decoded, flags=re.I)
+    return unicodedata.normalize("NFKC", unicode_decoded)
+
+def has_sensitive_assignment(value):
+    normalized = detection_view(value)
+    return normalized is None or bool(sensitive.search(normalized) and re.search(r"[=:]", normalized))
+
+def has_raw_bearer(value):
+    normalized = detection_view(value)
+    return normalized is None or bool(bearer.search(normalized))
+
+def has_url_userinfo(value):
+    normalized = detection_view(value)
+    return normalized is None or bool(userinfo.search(value) or userinfo.search(normalized))
+
+def redact_string(value):
+    state, structured = structured_json(value)
+    if state == "parsed":
+        return json.dumps(redact(structured), separators=(",", ":"))
+    if state == "malformed" or has_sensitive_assignment(value) or has_raw_bearer(value) or has_url_userinfo(value):
+        return SENSITIVE_PAYLOAD
+    return value
+
+def unsafe(obj):
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if sensitive_key(key):
+                if value not in ("[REDACTED]", "Bearer [REDACTED]"):
+                    return True
+                continue
+            if unsafe(value):
+                return True
+        return False
+    if isinstance(obj, list):
+        return any(unsafe(item) for item in obj)
+    if not isinstance(obj, str):
+        return False
+    state, structured = structured_json(obj)
+    if state == "parsed":
+        return unsafe(structured)
+    if state == "malformed":
+        return True
+    if obj == SENSITIVE_PAYLOAD:
+        return False
+    return has_sensitive_assignment(obj) or has_raw_bearer(obj) or has_url_userinfo(obj)
+
+safe_network, safe_console = redact(network), redact(console)
+for out_path, data in ((net_out, safe_network), (console_out, safe_console)):
+    if unsafe(data):
+        sys.stderr.write("Redaction could not prove the durable capture safe; stop.\n")
+        sys.exit(1)
+    with open(out_path, "w") as output:
+        json.dump(data, output, indent=2)
+with open(action_out, "w") as output:
+    json.dump(action, output, indent=2)
+with open(runtime_out, "w") as output:
+    json.dump({"valid": True, "hooksInstalledAt": hooks["hooksInstalledAt"], "action": action,
+               "network": safe_network, "consoleEvents": safe_console,
+               "networkArtifact": "analysis/network/captures.json", "consoleArtifact": "analysis/console/events.json"}, output, indent=2)
 PY
 ```
 
-If `__cdaCaptures` is empty after the wait, **stop**. Do not write `captures.json` as a fake empty success file (“no traffic”). After a successful redacted write, `os.remove` `captures.raw.json` — do not leave unsanitized raw on disk.
+Write an explicit `analysis/runtime-action.json` marker immediately before replay and correlate each retained network and console row to its action ID and start/end timestamps. Persist redacted network output under `analysis/network/` and redacted console output under `analysis/console/`; cap messages, request bodies, and response bodies at 200,000 characters. Do not proceed when either stream is empty, late, uncorrelated, or contains an unredacted sensitive value.
 
-`--raw` on password fills stays mandatory (see [reproduce.md](./reproduce.md)). The dump redacts keys matching `Authorization` / cookie / password / token / secret (case-insensitive) to `[REDACTED]` **before** writing `captures.json`. No tokens or passwords in capture files.
+If either stream is empty after settlement, **stop**. Do not write a fake success file. Raw protocol output exists only in the private `mktemp` directory (mode `0700`, files mode `0600`) and the shell `trap` removes it on success, failure, interruption, or signal—before any unsanitized capture can reach the run tree.
+
+`--raw` on password fills stays mandatory (see [reproduce.md](./reproduce.md)). The durable write redacts sensitive object keys and sensitive JSON, form, query, and Bearer string values before writing either stream, then fails closed if its post-redaction scan still finds one. No tokens or passwords in capture files.
 
 ## 2. Match these URLs
 
@@ -131,7 +290,7 @@ Write the delta into `analysis/root-cause.md`: which field changed, which unit/f
 
 ## 4. Then search local product clones
 
-After the request delta is written, search sibling checkouts under `Documents/Repository` (for example `web-dossier`) for the action name and for Filter Panel. If `rg` or the clone is missing, say so — do not hide that as empty hits.
+After the request delta is written, resolve the source repository using [source-resolution.md](./source-resolution.md), then search the selected checkout for the action name and Filter Panel. If `rg` or the clone is missing, say so — do not hide that as empty hits.
 
 ```bash
 REPO="$HOME/Documents/Repository"
@@ -149,7 +308,22 @@ fi
 
 Record matching paths in `analysis/code-notes.md`. If no clone is present, say so in `analysis/root-cause.md` and continue the RCA from the captured requests — name the gap; do not block inspect on a missing checkout.
 
-## 5. Build and discriminate hypotheses
+## 5. Classify the runtime layer before RCA
+
+Record `failureLayer` independently from causal scope: `frontend-client`, `backend-server`, `cross-layer`, or `unresolved`. A console exception alone does not establish a frontend defect, and an HTTP 4xx/5xx alone does not establish a backend defect.
+
+- `frontend-client` requires evidence that the server contract was satisfied plus a client rendering/state/logic failure and a discriminating control.
+- `backend-server` requires supported-contract violation in server processing/response plus a discriminating control.
+- `cross-layer` requires demonstrated, load-bearing client and server interaction plus a discriminating control.
+- Use `unresolved` whenever the captures do not distinguish these alternatives.
+
+Include the result in `analysis/causation.json` as `failureLayer`; it neither changes nor relaxes `scopeDomain`, `changeStatus`, or `causalStatus` proof gates.
+
+## 6. Run diagnosis-only RCA
+
+After—and only after—a confirmed successful in-house reproduction and valid correlated runtime evidence, follow the `diagnosing-bugs` skill in diagnosis-only mode: create a tight signal, separate facts/contract/inferences/unknowns, rank competing hypotheses, run a discriminating check, trace the mechanism, and report calibrated causal status. Do not patch source, create a branch, or open a PR.
+
+## 7. Build and discriminate hypotheses
 
 Record 3–5 falsifiable hypotheses when the evidence permits, including viable
 product-code, upgrade/migration, environment/configuration, and unsupported-capability
@@ -167,7 +341,7 @@ Trace the mechanism in order:
 
 Record missing links rather than filling them with an inference.
 
-## 6. Discover and classify candidate changes
+## 8. Discover and classify candidate changes
 
 Search candidate PRs for a suspected or proven regression, and when history can explain
 a demonstrated mechanism. Discovery does not make a PR causal.
@@ -191,11 +365,12 @@ Do not block inspect on an empty search.
 If `gh` or Jira exits non-zero, auth fails, or comments could not be read, record that the
 hunt failed. Do not describe a failed search as an empty search.
 
-## 7. Write the causal ledger and readable projection
+## 9. Write the causal ledger and readable projection
 
 Write `analysis/causation.json` with:
 
-- `schemaVersion: 1`, `scopeDomain`, `changeStatus`, and `causalStatus`;
+- `schemaVersion: 2`, `scopeDomain`, `changeStatus`, `causalStatus`, and explicit `failureLayer`;
+- `failureLayerEvidence` with runtime locators and, for a resolved layer, discriminating and layer-specific locators;
 - `expectedContractEvidence` with authoritative contract references whenever
   `scopeDomain` is `product-code`;
 - `environmentEvidence` when `scopeDomain` is `environment-config`, together with the
@@ -235,10 +410,18 @@ punctuation, and Unicode-hyphen variants are rejected:
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "scopeDomain": "product-code",
   "changeStatus": "no-regression-evidence",
   "causalStatus": "proximal-mechanism",
+  "failureLayer": "unresolved",
+  "failureLayerEvidence": {
+    "runtimeEvidence": [],
+    "discriminatingEvidence": [],
+    "clientFailureEvidence": [],
+    "serverFailureEvidence": [],
+    "crossLayerEvidence": []
+  },
   "expectedContractEvidence": ["requirements/supported-behavior.md"],
   "observedFacts": [{ "id": "fact-1", "statement": "...", "evidence": ["inhouse/repro.png"] }],
   "inferences": [],
@@ -284,4 +467,4 @@ final approval must inspect the generated evidence mapping and the source artifa
 ## 8. Secrets
 
 - Password fills: `playwright-cli -s="${PLAYWRIGHT_CLI_SESSION:-cda-BCFR-5960}" fill ... --raw` (same rule as reproduce).
-- Capture files: no tokens, no passwords, no `JIRA_API_TOKEN`. Redact keys matching authorization / cookie / password / token / secret to `[REDACTED]` before the file lands under `analysis/network/`. Delete `captures.raw.json` after that write.
+- Capture files: no tokens, no passwords, no `JIRA_API_TOKEN`. Redact authorization / cookie / password / token / secret keys plus JSON, form, query, and Bearer values before a network or console file lands on disk; fail closed when the safety scan cannot prove that redaction. Delete both raw stream files after durable writes.

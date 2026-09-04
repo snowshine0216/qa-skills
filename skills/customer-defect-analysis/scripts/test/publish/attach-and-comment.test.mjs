@@ -8,6 +8,8 @@ import { rmSync } from 'node:fs'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { baseLedger } from '../causation/fixtures.mjs'
 import { renderCausalEvidenceSection } from '../../lib/causation/validate-artifacts.mjs'
+import { buildObjectSelection } from '../../lib/reproduction/object-selection.mjs'
+import { renderRecommendedOwnership } from '../../lib/routing/team-routing.mjs'
 
 const SCRIPT = fileURLToPath(
   new URL('../../lib/publish/attach-and-comment.sh', import.meta.url),
@@ -148,6 +150,94 @@ afterEach(() => {
 })
 
 describe('attach-and-comment.sh', () => {
+  it('dry-runs a complete schema-v2 reproduce workflow through the real publish boundary', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    const root = dirname(cwd)
+    const route = {
+      recommendedTeam: 'Visualization Engineering',
+      reason: 'Captured ownership evidence identifies the component team.',
+      evidence: ['analysis/ownership.md'], confidence: 'high', alternatives: [], currentAssignee: 'Triage',
+    }
+    const action = { id: 'repro-1', startedAt: 10, completedAt: 20 }
+    const layerEvidence = {
+      runtimeEvidence: ['analysis/network/captures.json', 'analysis/console/events.json'],
+      discriminatingEvidence: ['analysis/client-control.md'],
+      clientFailureEvidence: ['analysis/console/events.json'],
+    }
+    const ledger = {
+      ...baseLedger(), schemaVersion: 2, failureLayer: 'frontend-client', failureLayerEvidence: layerEvidence,
+    }
+    const candidates = [{ name: 'Revenue dossier', object_type: 'dossier', capabilities: ['filter'] }]
+    const criteria = { keywords: 'revenue', requiredCapabilities: ['filter'] }
+    const decisionEvidence = { configuration: [], mobile: [], web: ['ticket/description.md'] }
+    mkdirSync(join(root, 'ticket'), { recursive: true })
+    mkdirSync(join(cwd, 'network'), { recursive: true })
+    mkdirSync(join(cwd, 'console'), { recursive: true })
+    for (const artifact of [
+      'analysis/ownership.md', 'analysis/network/captures.json', 'analysis/console/events.json', 'analysis/client-control.md',
+    ]) writeFileSync(join(root, artifact), 'captured evidence')
+    writeFileSync(join(root, 'ticket', 'description.md'), 'captured intake evidence')
+    writeFileSync(join(root, 'ticket/jira.json'), JSON.stringify({ fields: { attachment: [] } }))
+    writeFileSync(join(cwd, 'workflow-schema.json'), JSON.stringify({ version: 2 }))
+    writeFileSync(join(cwd, 'attachment-review.json'), JSON.stringify({ rows: [] }))
+    writeFileSync(join(cwd, 'intake-decision.json'), JSON.stringify({
+      mode: 'reproduce-and-diagnose', evidence: decisionEvidence,
+      rationale: 'No configuration or mobile evidence is present, so in-house reproduction and diagnosis are required.', ambiguity: [],
+    }))
+    writeFileSync(join(cwd, 'team-routing.json'), JSON.stringify(route))
+    writeFileSync(join(cwd, 'object-selection.json'), JSON.stringify({
+      envId: 'tec-l-1183620', inventoryQuery: {
+        command: 'strategy-object-inventory query', envId: 'tec-l-1183620', terms: ['revenue'],
+        type: null, feature: null, limit: 20,
+      },
+      ...buildObjectSelection({
+        candidates, criteria,
+        adequacyRationale: {
+          statement: 'The reusable Revenue dossier has the required revenue match and filter capability.',
+          evidence: ['ticket/description.md'],
+        },
+      }),
+    }))
+    writeFileSync(join(cwd, 'runtime-evidence.json'), JSON.stringify({
+      valid: true, hooksInstalledAt: 1, action,
+      network: [{ actionId: 'repro-1', timestamp: 12, method: 'GET', url: '/api/repro', status: 200 }],
+      consoleEvents: [{ actionId: 'repro-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }],
+      networkArtifact: 'analysis/network/captures.json', consoleArtifact: 'analysis/console/events.json',
+    }))
+    writeFileSync(join(root, 'analysis/network/captures.json'), JSON.stringify([{ actionId: 'repro-1', timestamp: 12, method: 'GET', url: '/api/repro', status: 200 }]))
+    writeFileSync(join(root, 'analysis/console/events.json'), JSON.stringify([{ actionId: 'repro-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }]))
+    writeFileSync(join(cwd, 'repro-status.json'), JSON.stringify({ inhouseStatus: 'reproduced-confirmed' }))
+    writeFileSync(join(cwd, 'failure-layer.json'), JSON.stringify({
+      failureLayer: 'frontend-client', serverContractSatisfied: true,
+      runtimeEvidence: layerEvidence.runtimeEvidence,
+      discriminatingEvidence: layerEvidence.discriminatingEvidence, clientFailureEvidence: layerEvidence.clientFailureEvidence,
+    }))
+    writeFileSync(join(cwd, 'causation.json'), JSON.stringify(ledger, null, 2))
+    writeFileSync(join(cwd, 'root-cause.md'), [
+      '## Investigation result', 'In-house check completed.',
+      '## Environment and fixture or artifact set', 'Fixture.',
+      '## Detailed reproduction steps', '1. Replay.',
+      '## Actual result', 'Observed.',
+      '## Expected result', 'Expected.',
+      '## Code-path and artifact findings', 'Captured.',
+      '## Correlated network and console evidence', 'Correlated.',
+      '## Deployment lineage', 'Unknown.',
+      renderCausalEvidenceSection(ledger),
+      '## Recommended ownership', renderRecommendedOwnership(route),
+      '## Recommended next engineering checks', '1. Add a focused validation test.',
+    ].join('\n\n'))
+    const curlLog = join(cwd, 'curl.log')
+    const mockCurl = writeMockCurl(cwd, { recordFormFile: curlLog })
+    const result = runScript(['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--dry-run'], {
+      JIRA_API_TOKEN: SECRET, JIRA_BASE_URL: 'https://example.atlassian.net', JIRA_USER_EMAIL: 'qa@example.com', CDA_CURL: mockCurl,
+    }, cwd)
+    expect(result.status, `${result.stdout}${result.stderr}`).toBe(0)
+    expect(result.stdout).toContain('h2. BCFR-5960')
+    expect(result.stdout).toContain('h3. Classification and causal evidence')
+    expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET)
+    expect(() => readFileSync(curlLog, 'utf8')).toThrow()
+  })
+
   it('dry-run prints both URLs and wiki, exits 0, and never prints the token', { timeout: 65000 }, () => {
     const cwd = makeWorkspace()
     const result = runScript(
@@ -323,6 +413,66 @@ describe('attach-and-comment.sh', () => {
     expect(result.status).toBe(1)
     expect(`${result.stdout}${result.stderr}`).toMatch(/Causation ledger not found/)
     expect(`${result.stdout}${result.stderr}`).not.toMatch(/JIRA_API_TOKEN and JIRA_BASE_URL are required/)
+  })
+
+  it('stops an enhanced run with missing workflow artifacts before credentials or attachment I/O', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    const ledger = {
+      ...baseLedger(),
+      schemaVersion: 2,
+      failureLayer: 'unresolved',
+      failureLayerEvidence: { runtimeEvidence: ['analysis/network/captures.json'] },
+    }
+    writeFileSync(join(cwd, 'causation.json'), JSON.stringify(ledger, null, 2))
+    writeFileSync(join(cwd, 'root-cause.md'), [
+      '## How to reproduce in-house',
+      'Open the object.',
+      '## Workaround',
+      'None.',
+      renderCausalEvidenceSection(ledger),
+    ].join('\n'))
+    const curlLog = join(cwd, 'curl.log')
+    const mockCurl = writeMockCurl(cwd, { recordFormFile: curlLog })
+    const result = runScript(
+      ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', 'shot1.png', '--dry-run'],
+      { CDA_CURL: mockCurl },
+      cwd,
+    )
+    const combined = `${result.stdout}${result.stderr}`
+    expect(result.status).toBe(1)
+    expect(combined).toMatch(/ticket Jira snapshot is required/)
+    expect(combined).not.toMatch(/JIRA_API_TOKEN and JIRA_BASE_URL are required/)
+    expect(() => readFileSync(curlLog, 'utf8')).toThrow()
+  })
+
+  it('stops invalid enhanced team routing before credentials or attachment I/O', { timeout: 65000 }, () => {
+    const cwd = makeWorkspace()
+    const root = dirname(cwd)
+    const ledger = {
+      ...baseLedger(), schemaVersion: 2, failureLayer: 'unresolved',
+      failureLayerEvidence: { runtimeEvidence: ['analysis/network/captures.json'] },
+    }
+    mkdirSync(join(root, 'ticket'), { recursive: true })
+    mkdirSync(join(cwd, 'network'), { recursive: true })
+    writeFileSync(join(cwd, 'network', 'captures.json'), 'captured')
+    writeFileSync(join(root, 'ticket', 'jira.json'), JSON.stringify({ fields: { attachment: [] } }))
+    writeFileSync(join(cwd, 'attachment-review.json'), JSON.stringify({ rows: [] }))
+    writeFileSync(join(cwd, 'intake-decision.json'), JSON.stringify({ mode: 'artifact-only' }))
+    writeFileSync(join(cwd, 'team-routing.json'), JSON.stringify({
+      recommendedTeam: 'Visualization', reason: '', evidence: [], confidence: 'high', alternatives: [],
+    }))
+    writeFileSync(join(cwd, 'causation.json'), JSON.stringify(ledger, null, 2))
+    writeFileSync(join(cwd, 'root-cause.md'), [
+      '## How to reproduce in-house', 'Open the object.', '## Workaround', 'None.',
+      renderCausalEvidenceSection(ledger), '## Recommended ownership', 'Unvalidated prose.',
+    ].join('\n\n'))
+    const result = runScript(
+      ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--dry-run'], {}, cwd,
+    )
+    const combined = `${result.stdout}${result.stderr}`
+    expect(result.status).toBe(1)
+    expect(combined).toMatch(/team routing is invalid/)
+    expect(combined).not.toMatch(/JIRA_API_TOKEN and JIRA_BASE_URL are required/)
   })
 
   it('includes connect-timeout and max-time on both curl calls', () => {
