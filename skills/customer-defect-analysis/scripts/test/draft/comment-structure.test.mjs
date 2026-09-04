@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
-  BASE_REPRODUCED_HEADINGS,
+  ARTIFACT_ONLY_SCAFFOLD_HEADINGS,
   INTRODUCING_PR_HEADING,
   REPRODUCED_SCAFFOLD_HEADINGS,
   didNotReproDraftMeetsContract,
   markdownH2s,
+  markdownH3s,
   reproducedDraftMeetsContract,
 } from '../../lib/draft/comment-structure.mjs'
 
@@ -18,6 +19,7 @@ const CLASSIFY_MD = fileURLToPath(new URL('../../../references/classify.md', imp
 const PUBLISH_MD = fileURLToPath(new URL('../../../references/publish.md', import.meta.url))
 const REPRODUCE_MD = fileURLToPath(new URL('../../../references/reproduce.md', import.meta.url))
 const EVALS_JSON = fileURLToPath(new URL('../../../evals/evals.json', import.meta.url))
+const JIRA_COMMENT_TEMPLATE = fileURLToPath(new URL('../../../templates/jira-comment-draft.md', import.meta.url))
 
 function read(path) {
   return readFileSync(path, 'utf8')
@@ -37,66 +39,125 @@ describe('markdownH2s', () => {
   })
 })
 
-describe('reproduced draft contract', () => {
-  it('accepts the richer reproduced scaffold while keeping generated evidence as its own section', () => {
-    const markdown = [
-      '## Investigation result',
-      'Reproduced in-house.',
-      '## Environment and fixture or artifact set',
-      'Environment and fixture details.',
-      '## Detailed reproduction steps',
-      '1. Replay the reported action.',
-      '## Actual result',
-      'Observed result.',
-      '## Expected result',
-      'Supported expected result.',
-      '## Code-path and artifact findings',
-      'Evidence summary.',
-      '## Correlated network and console evidence',
-      'Capture summary.',
-      '## Deployment lineage',
-      'Not yet established.',
-      '## Classification and causal evidence',
-      'Generated content.',
-      '## Recommended ownership',
-      'Evidence-backed team recommendation.',
-      '## Recommended next engineering checks',
-      '1. Run the next discriminating check.',
-    ].join('\n')
+describe('markdownH3s', () => {
+  it('returns ### titles in document order', () => {
+    const markdown = '## Investigation result\n\n### Environment and fixture\n\nbody\n\n### Actual result\n'
+    expect(markdownH3s(markdown)).toEqual([
+      'Environment and fixture',
+      'Actual result',
+    ])
+  })
+})
 
-    expect(reproducedDraftMeetsContract(markdown)).toBe(true)
+const BCIN_REPRODUCED_DRAFT = [
+  '## Investigation result',
+  '**Result:** Reproduced on the ticket document. This is a product defect. It is **not a proven regression**.',
+  '### Environment and fixture',
+  'Environment and fixture details.',
+  '### Detailed reproduction steps',
+  '1. Replay the reported action.',
+  '### Actual result',
+  'Observed result.',
+  '### Expected result',
+  'Supported expected result.',
+  '### Network findings',
+  'No write-back request.',
+  '### Discriminating control',
+  'Disable lists columns; Required does not.',
+  '### Code-path findings',
+  'Required Filter On omits the Disable column list.',
+  '### Deployment lineage',
+  'Not established.',
+  '### Regression assessment',
+  '- `scopeDomain`: `product-code`',
+  '- `changeStatus`: `no-regression-evidence`',
+  '- `causalStatus`: `established`',
+  '### Regression coverage gap',
+  'No automated coverage for Required versus Disable Filter On.',
+  '### Recommended ownership',
+  'Evidence-backed team recommendation.',
+  '### Recommended next engineering checks',
+  '1. Run the next discriminating check.',
+].join('\n')
+
+const BCIN_ARTIFACT_ONLY_DRAFT = [
+  '## Investigation result',
+  'Artifact analysis complete; in-house reproduction skipped. This is **not a proven regression**.',
+  '### Environment and fixture',
+  'Reviewed attachment evidence.',
+  '### In-house reproduction decision',
+  'Skipped because the issue is mobile.',
+  '### Actual result',
+  'Observed customer artifact result.',
+  '### Expected result',
+  'Expected result from ticket evidence.',
+  '### Network findings',
+  'No network capture.',
+  '### Discriminating control',
+  'No in-house control.',
+  '### Code-path findings',
+  'Artifact findings.',
+  '### Deployment lineage',
+  'Not established.',
+  '### Regression assessment',
+  '- `scopeDomain`: `unresolved`',
+  '- `changeStatus`: `unresolved`',
+  '- `causalStatus`: `unresolved`',
+  '### Regression coverage gap',
+  'No automated coverage recorded.',
+  '### Recommended ownership',
+  'Team routing is unknown.',
+  '### Recommended next engineering checks',
+  '1. Obtain platform logs.',
+].join('\n')
+
+describe('reproduced draft contract', () => {
+  it('accepts the BCIN-9758 investigation template with H3 sections', () => {
+    expect(reproducedDraftMeetsContract(BCIN_REPRODUCED_DRAFT)).toBe(true)
+  })
+
+  it('requires Investigation result to state whether the defect is a proven regression', () => {
+    const missing = BCIN_REPRODUCED_DRAFT.replace(
+      'It is **not a proven regression**.',
+      'Investigation finished.',
+    )
+    expect(reproducedDraftMeetsContract(missing)).toBe(false)
+  })
+
+  it('does not treat unfilled template HTML comments as a regression clarification', () => {
+    const template = read(JIRA_COMMENT_TEMPLATE)
+    expect(reproducedDraftMeetsContract(template)).toBe(false)
+
+    const investigationComment = template.match(/<!--[\s\S]*?-->/)[0]
+    expect(investigationComment).toMatch(/proven regression|suspected regression|not a proven regression/i)
+    const unfilled = [
+      '## Investigation result',
+      investigationComment,
+      ...REPRODUCED_SCAFFOLD_HEADINGS.flatMap((title) => [`### ${title}`, 'Placeholder body.']),
+    ].join('\n')
+    expect(reproducedDraftMeetsContract(unfilled)).toBe(false)
   })
 
   it('accepts an artifact-only scaffold with an explicit in-house skip reason', () => {
-    const markdown = [
-      '## Investigation result',
-      'Artifact analysis complete; in-house reproduction skipped.',
-      '## Environment and fixture or artifact set',
-      'Reviewed attachment evidence.',
-      '## In-house reproduction decision',
-      'Skipped because the issue is mobile.',
-      '## Actual result',
-      'Observed customer artifact result.',
-      '## Expected result',
-      'Expected result from ticket evidence.',
-      '## Code-path and artifact findings',
-      'Artifact findings.',
-      '## Classification and causal evidence',
-      'Generated content.',
-      '## Recommended ownership',
-      'Team routing is unknown.',
-      '## Recommended next engineering checks',
-      '1. Obtain platform logs.',
-    ].join('\n')
-
-    expect(didNotReproDraftMeetsContract(markdown)).toBe(true)
+    expect(didNotReproDraftMeetsContract(BCIN_ARTIFACT_ONLY_DRAFT)).toBe(true)
   })
-  it('always requires classification separately from reproduction and workaround', () => {
-    expect(BASE_REPRODUCED_HEADINGS).toEqual([
-      'How to reproduce in-house',
-      'Workaround',
-      'Classification and causal evidence',
+
+  it('requires the reproduced H3 scaffold in order', () => {
+    expect(REPRODUCED_SCAFFOLD_HEADINGS).toEqual([
+      'Environment and fixture',
+      'Detailed reproduction steps',
+      'Actual result',
+      'Expected result',
+      'Network findings',
+      'Discriminating control',
+      'Code-path findings',
+      'Deployment lineage',
+      'Regression assessment',
+      'Regression coverage gap',
+      'Recommended ownership',
+      'Recommended next engineering checks',
     ])
+    expect(ARTIFACT_ONLY_SCAFFOLD_HEADINGS[1]).toBe('In-house reproduction decision')
     expect(reproducedDraftMeetsContract(fixture('reproduced-env-only.md'), {
       changeStatus: 'no-regression-evidence',
     })).toBe(true)
@@ -109,40 +170,31 @@ describe('reproduced draft contract', () => {
       hasValidatedIntroducingPr: false,
     })).toBe(true)
     expect(markdownH2s(markdown)).not.toContain(INTRODUCING_PR_HEADING)
+    expect(markdownH3s(markdown)).not.toContain(INTRODUCING_PR_HEADING)
   })
 
-  it('rejects a reproduced draft that leads with RCA instead of in-house steps', () => {
+  it('rejects a reproduced draft that leads with RCA instead of investigation result', () => {
     const markdown = [
       '## Client cause',
       'AgXtab hides the handle.',
-      '## How to reproduce in-house',
-      'Open the report.',
-      '## Workaround',
-      'None.',
-      '## Classification and causal evidence',
-      'Unproven.',
+      BCIN_REPRODUCED_DRAFT,
     ].join('\n')
     expect(reproducedDraftMeetsContract(markdown)).toBe(false)
   })
 
-  it('keeps introducing-change detail in classification and rejects a separate PR heading', () => {
+  it('keeps introducing-change detail in regression assessment and rejects a separate PR heading', () => {
     const markdown = fixture('reproduced-regression.md')
     expect(reproducedDraftMeetsContract(markdown)).toBe(true)
     expect(reproducedDraftMeetsContract([
       markdown,
       '## Which PR introduced it, and why',
-      'Should not appear outside the generated section.',
+      'Should not appear outside Regression assessment.',
     ].join('\n'))).toBe(false)
   })
 
   it('rejects the PR heading for no-regression-evidence', () => {
     const markdown = [
-      '## How to reproduce in-house',
-      'Open the report.',
-      '## Workaround',
-      'None.',
-      '## Classification and causal evidence',
-      'Environment config; no regression evidence.',
+      BCIN_REPRODUCED_DRAFT,
       '## Which PR introduced it, and why',
       'Should not appear.',
     ].join('\n')
@@ -156,14 +208,14 @@ describe('did-not-repro draft contract', () => {
   it('accepts a tried-in-house section plus classification and omits the PR heading', () => {
     const markdown = fixture('did-not-repro.md')
     expect(didNotReproDraftMeetsContract(markdown)).toBe(true)
-    expect(markdownH2s(markdown)).toContain('Classification and causal evidence')
+    expect(markdownH3s(markdown)).toContain('In-house reproduction decision')
+    expect(markdownH3s(markdown)).toContain('Regression assessment')
     expect(markdownH2s(markdown)).not.toContain(INTRODUCING_PR_HEADING)
   })
 
   it('rejects a did-not-repro draft that still includes the PR heading', () => {
     const markdown = [
-      '## What we tried in-house',
-      'Opened the object; it worked.',
+      BCIN_ARTIFACT_ONLY_DRAFT,
       '## Which PR introduced it, and why',
       'Should not appear.',
     ].join('\n')
@@ -173,7 +225,7 @@ describe('did-not-repro draft contract', () => {
 
 describe('skill references name the contract', () => {
   it('jira-comment.md lists the rich reproduced headings in order', () => {
-    expect(markdownH2s(read(JIRA_COMMENT_MD)).slice(0, REPRODUCED_SCAFFOLD_HEADINGS.length))
+    expect(markdownH3s(read(JIRA_COMMENT_MD)).slice(0, REPRODUCED_SCAFFOLD_HEADINGS.length))
       .toEqual(REPRODUCED_SCAFFOLD_HEADINGS)
   })
 
@@ -181,8 +233,12 @@ describe('skill references name the contract', () => {
     const skill = read(SKILL_MD)
     const stage3 = skill.slice(skill.indexOf('### 3. Draft'), skill.indexOf('### 4. Post'))
     expect(stage3).toContain('jira-comment.md')
+    expect(stage3).toContain('Investigation result')
+    expect(stage3).toMatch(/proven regression/)
     expect(stage3).toContain('How to reproduce in-house')
     expect(stage3).toContain('What we tried in-house')
+    expect(stage3).not.toContain('renderCausalEvidenceSection')
+    expect(stage3).not.toContain('Classification and causal evidence')
   })
 
   it('inspect.md hunts introducing PRs via strategyagile and gh search', () => {
@@ -193,7 +249,7 @@ describe('skill references name the contract', () => {
     expect(inspect).toContain('^ISSUE-KEY[;:]')
   })
 
-  it('classify.md and jira-comment.md separate axes and require the generated section', () => {
+  it('classify.md and jira-comment.md keep axes in the ledger and project them in Regression assessment', () => {
     const classify = read(CLASSIFY_MD)
     const jiraComment = read(JIRA_COMMENT_MD)
     expect(classify).toMatch(/scopeDomain/)
@@ -202,8 +258,10 @@ describe('skill references name the contract', () => {
     expect(classify).toMatch(/contradictory[\s\S]{0,120}unresolved/i)
     expect(classify).toMatch(/causalStatus: established/)
     expect(classify).toContain('renderCausalEvidenceSection')
-    expect(jiraComment).toMatch(/Classification and causal evidence/)
-    expect(jiraComment).toContain('renderCausalEvidenceSection')
+    expect(classify).toContain('analysis/causation.json')
+    expect(jiraComment).toMatch(/Regression assessment/)
+    expect(jiraComment).not.toContain('renderCausalEvidenceSection')
+    expect(jiraComment).not.toMatch(/Classification and causal evidence/)
     expect(jiraComment).toMatch(/no separate introducing-PR heading/i)
     expect(jiraComment).toContain('Recommended ownership')
     expect(classify).toMatch(/recommended team/i)
@@ -241,5 +299,22 @@ describe('skill references name the contract', () => {
     expect(prompts).toContain('no equivalent prior-good')
     expect(prompts).toContain('equivalent known-good')
     expect(prompts).toContain('repair pr')
+  })
+
+  it('evals require Investigation result and Regression assessment, not the generated classification dump', () => {
+    const evals = JSON.parse(read(EVALS_JSON)).evals
+    const dumped = JSON.stringify(evals)
+    expect(dumped).not.toMatch(/Classification and causal evidence/)
+    expect(dumped).not.toMatch(/exact generated Jira classification section/)
+
+    const eval1 = evals.find((item) => item.id === 1)
+    const eval1Contract = eval1.expectations.join('\n')
+    expect(eval1Contract).toMatch(/Investigation result/)
+    expect(eval1Contract).toMatch(/Regression assessment/)
+    expect(eval1Contract).toMatch(/ledger axes|axes projection/)
+
+    const eval2 = evals.find((item) => item.id === 2)
+    expect(eval2.expected_output).toMatch(/Regression assessment/)
+    expect(eval2.expected_output).toMatch(/no separate introducing-PR heading/i)
   })
 })

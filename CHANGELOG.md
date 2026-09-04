@@ -1,3 +1,9 @@
+## [0.17.3.12] - 2026-09-04
+
+### Changed
+
+- **Customer defect analysis Jira comments follow the BCIN investigation template.** One `Investigation result` heading plus ordered H3s; the result must say proven, suspected, or not a proven regression; ledger axes project in Regression assessment instead of a generated Classification dump.
+
 ## [0.17.3.11] - 2026-09-04
 
 ### Fixed

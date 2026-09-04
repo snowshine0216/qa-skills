@@ -457,12 +457,14 @@ complete `equivalenceMatrix`.
 
 Then write `analysis/root-cause.md` as a readable projection of the same ledger. Separate
 facts, inferences, unknowns, falsified alternatives, and next discriminating check. Build
-the complete Jira **Classification and causal evidence** section only with the exported
-`renderCausalEvidenceSection` function and insert it unchanged. Do not write causal,
-regression, or change-attribution conclusions in any other Jira section. Publish validates
-the JSON ledger, exact generated section, and every captured evidence artifact. These
-mechanical checks establish structure, existence, and readability—not semantic truth;
-final approval must inspect the generated evidence mapping and the source artifacts.
+that projection with the exported `renderCausalEvidenceSection` function. Do not insert
+that generated dump into the Jira comment; the comment's **Regression assessment** is a
+short axes projection of `analysis/causation.json`. Investigation result must state
+whether the defect is a proven regression, a suspected regression, or not a proven
+regression. Publish validates the JSON ledger, draft headings, axes projection, and every
+captured evidence artifact. These mechanical checks establish structure, existence, and
+readability—not semantic truth; final approval must inspect the generated evidence mapping
+and the source artifacts.
 
 ## 8. Secrets
 

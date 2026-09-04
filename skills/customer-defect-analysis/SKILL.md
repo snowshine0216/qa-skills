@@ -111,8 +111,11 @@ and explicit gap.
 
 Follow [references/jira-comment.md](references/jira-comment.md). Fill the scaffolded
 `analysis/jira-comment.md` as **markdown**, selecting the artifact-only variant when
-applicable. Generate `Classification and causal evidence` from the validated ledger and
-insert it unchanged. Include evidence-backed **Recommended ownership** (team, reason,
+applicable. **Investigation result** must clarify whether the defect is a proven
+regression, a suspected regression, or not a proven regression. Keep **Code-path
+findings** short; do not paste the generated hyp-id section into the comment.
+Classification stays in `analysis/causation.json`; **Regression assessment** is the
+short axes projection. Include evidence-backed **Recommended ownership** (team, reason,
 alternatives, confidence, and next lookup if unknown). Do not put `!file|thumbnail!`
 lines in the draft; publish appends thumbnails for validated `--file` inputs.
 For existing operators, **How to reproduce in-house** maps to the scaffold's Detailed

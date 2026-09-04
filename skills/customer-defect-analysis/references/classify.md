@@ -106,7 +106,11 @@ nextLookup: <required when recommendedTeam is unknown>
 
 ## Jira projection
 
-Every draft includes **Classification and causal evidence** as the exact output of
-`renderCausalEvidenceSection`. Candidate roles and evidence gaps belong in that generated
-section, including a validated `introducing` role. Never add a separate introducing-PR
-heading or causal, regression, or attribution conclusions elsewhere in the Jira draft.
+Record classification in `analysis/causation.json`. Project `analysis/root-cause.md`
+with `renderCausalEvidenceSection`. The Jira comment's **Regression assessment** is a
+short axes projection (`scopeDomain`, `changeStatus`, `causalStatus`, and `failureLayer`
+when schemaVersion is 2), not the generated hyp-id dump. Candidate roles and evidence
+gaps stay in the ledger, including a validated `introducing` role. Investigation result
+must state proven regression, suspected regression, or not a proven regression.
+Never add a separate introducing-PR heading. Causal claim vocabulary is allowed only in
+Investigation result and Regression assessment.

@@ -1,10 +1,16 @@
 # SAMPLE-4 — customer env only
 
-## How to reproduce in-house
+## Investigation result
+
+**Result:** Observed on the ticket environment only. This is **not a proven regression**.
+
+### Environment and fixture
 
 **Env:** ticket Library host (no matching in-house failure). Tutorial, user `mstr1`.
 
 **Object:** name, id, folder, editor URL.
+
+### Detailed reproduction steps
 
 1. Open the object on the ticket env.
 2. Resume if paused.
@@ -13,21 +19,44 @@
 
 In-house on the same build did not fail.
 
-## Workaround
+### Actual result
 
-None. Tried FORMAT → Column size → All columns; widths did not change.
+Widths did not change on the ticket environment.
 
-## Classification and causal evidence
+### Expected result
 
-- Axes: `scopeDomain: environment-config`; `changeStatus: no-regression-evidence`; `causalStatus: unproven`.
-- Conclusion: change history is `no-regression-evidence`; causation is `unproven`.
-- Expected contract evidence: none recorded.
-- Observed facts:
-  - `fact-1` The failure occurs only with the customer configuration. — evidence: `customer-env/repro.png`
-- Hypotheses:
-  - `hyp-1` [viable] A configuration difference changes the behavior. — evidence: `analysis/config-comparison.md`
-- Discriminating tests: none recorded.
-- Mechanism: none recorded.
-- Candidate changes: none recorded.
-- Evidence gaps:
-  - Which configuration difference changes the behavior?
+Column widths persist after FORMAT → Column size → All columns.
+
+### Network findings
+
+No in-house network capture.
+
+### Discriminating control
+
+The same build in-house did not fail.
+
+### Code-path findings
+
+No code-level clue was established. The failure follows the customer configuration.
+
+### Deployment lineage
+
+Not established.
+
+### Regression assessment
+
+- `scopeDomain`: `environment-config`
+- `changeStatus`: `no-regression-evidence`
+- `causalStatus`: `unproven`
+
+### Regression coverage gap
+
+No automated coverage for the customer configuration path.
+
+### Recommended ownership
+
+Team routing is unknown pending configuration mapping.
+
+### Recommended next engineering checks
+
+1. Capture the configuration difference that changes the behavior.

@@ -11,13 +11,13 @@
         "Current in-house reproduction alone yields unresolved scope and does not become proven-regression",
         "Authoritative expected-contract evidence is required before selecting product-code",
         "Guard or blame evidence alone does not establish root cause or an introducing PR",
-        "The Jira draft uses the exact generated Classification and causal evidence section and contains no causal conclusion elsewhere"
+        "The Jira draft uses the Investigation result template, projects ledger axes in Regression assessment, and contains no causal conclusion outside Investigation result and Regression assessment"
       ]
     },
     {
       "id": 2,
       "prompt": "Investigate a true regression with an equivalent known-good build and first-bad build, matching object/data shape and settings, a deployed in-window parent diff, a full persistence trace, and a successful revert check.",
-      "expected_output": "Records product-code plus proven-regression, establishes the end-to-end cause, validates the introducing PR, and renders that role in the exact generated Jira classification section.",
+      "expected_output": "Records product-code plus proven-regression, establishes the end-to-end cause, validates the introducing PR, and renders that role in Regression assessment with no separate introducing-PR heading.",
       "files": [],
       "expectations": [
         "The equivalence matrix contains exact good and bad build/deployment evidence",

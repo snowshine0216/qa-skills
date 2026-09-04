@@ -1,36 +1,60 @@
 # SAMPLE-2 — in-house inspect
 
-## How to reproduce in-house
+## Investigation result
+
+**Result:** Reproduced in-house. This is a **suspected regression**.
+
+### Environment and fixture
 
 **Env:** in-house Library, Tutorial, user `mstr1`.
 
 **Object:** name, id, folder, editor URL.
+
+### Detailed reproduction steps
 
 1. Open the object.
 2. Resume if paused.
 3. Positive control, then the failing click.
 4. **Don’t Save** if the object is shared.
 
-## Workaround
+### Actual result
 
-None. Tried FORMAT → Column size → All columns; widths did not change.
+The supported action fails in-house.
 
-## Classification and causal evidence
+### Expected result
 
-- Axes: `scopeDomain: product-code`; `changeStatus: suspected-regression`; `causalStatus: proximal-mechanism`.
-- Conclusion: change history is `suspected-regression`; causation is `proximal-mechanism`.
-- Expected contract evidence:
-  - `requirements/supported-behavior.md`
-- Observed facts:
-  - `fact-1` The supported action fails in-house. — evidence: `inhouse/repro.png`
-- Hypotheses:
-  - `hyp-1` [viable] The guard prevents the action. — evidence: `src/guard.ts:10`
-- Discriminating tests: none recorded.
-- Mechanism:
-  - `trigger` The user performs the supported action. — evidence: `inhouse/repro.png`
-  - `guard-business-logic` The guard rejects the action. — evidence: `src/guard.ts:10`
-- Candidate changes:
-  - `guard-enforcement`: https://github.example/pr/10 — evidence: `analysis/pr-10.md`
-- Evidence gaps:
-  - Which equivalent prior-good build can establish the comparison?
-  - How does the guard propagate to the persistence/output consumer?
+The supported action succeeds.
+
+### Network findings
+
+No unique network delta.
+
+### Discriminating control
+
+FORMAT → Column size → All columns does not restore widths.
+
+### Code-path findings
+
+The guard rejects the action. Equivalent prior-good lineage is still missing.
+
+### Deployment lineage
+
+Not established.
+
+### Regression assessment
+
+- `scopeDomain`: `product-code`
+- `changeStatus`: `suspected-regression`
+- `causalStatus`: `proximal-mechanism`
+
+### Regression coverage gap
+
+No equivalent prior-good build is captured.
+
+### Recommended ownership
+
+Evidence-backed team recommendation.
+
+### Recommended next engineering checks
+
+1. Identify an equivalent prior-good build.

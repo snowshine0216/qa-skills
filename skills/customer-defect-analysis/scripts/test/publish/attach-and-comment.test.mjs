@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { rmSync } from 'node:fs'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { baseLedger } from '../causation/fixtures.mjs'
-import { renderCausalEvidenceSection } from '../../lib/causation/validate-artifacts.mjs'
+import { reproducedCommentDraft } from '../draft/comment-draft.mjs'
 import { buildObjectSelection } from '../../lib/reproduction/object-selection.mjs'
 import { renderRecommendedOwnership } from '../../lib/routing/team-routing.mjs'
 
@@ -23,13 +23,7 @@ function makeWorkspace() {
   const analysisDir = join(dir, 'analysis')
   mkdirSync(analysisDir, { recursive: true })
   const ledger = baseLedger()
-  writeFileSync(join(analysisDir, 'root-cause.md'), [
-    '## How to reproduce in-house',
-    'Open the object.',
-    '## Workaround',
-    'None.',
-    renderCausalEvidenceSection(ledger),
-  ].join('\n'))
+  writeFileSync(join(analysisDir, 'root-cause.md'), reproducedCommentDraft(ledger))
   writeFileSync(join(analysisDir, 'causation.json'), JSON.stringify(ledger, null, 2))
   for (const locator of [
     'requirements/supported-behavior.md',
@@ -213,19 +207,10 @@ describe('attach-and-comment.sh', () => {
       discriminatingEvidence: layerEvidence.discriminatingEvidence, clientFailureEvidence: layerEvidence.clientFailureEvidence,
     }))
     writeFileSync(join(cwd, 'causation.json'), JSON.stringify(ledger, null, 2))
-    writeFileSync(join(cwd, 'root-cause.md'), [
-      '## Investigation result', 'In-house check completed.',
-      '## Environment and fixture or artifact set', 'Fixture.',
-      '## Detailed reproduction steps', '1. Replay.',
-      '## Actual result', 'Observed.',
-      '## Expected result', 'Expected.',
-      '## Code-path and artifact findings', 'Captured.',
-      '## Correlated network and console evidence', 'Correlated.',
-      '## Deployment lineage', 'Unknown.',
-      renderCausalEvidenceSection(ledger),
-      '## Recommended ownership', renderRecommendedOwnership(route),
-      '## Recommended next engineering checks', '1. Add a focused validation test.',
-    ].join('\n\n'))
+    writeFileSync(join(cwd, 'root-cause.md'), reproducedCommentDraft(ledger, {
+      ownership: renderRecommendedOwnership(route),
+      nextChecks: '1. Add a focused validation test.',
+    }))
     const curlLog = join(cwd, 'curl.log')
     const mockCurl = writeMockCurl(cwd, { recordFormFile: curlLog })
     const result = runScript(['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--dry-run'], {
@@ -233,7 +218,7 @@ describe('attach-and-comment.sh', () => {
     }, cwd)
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(0)
     expect(result.stdout).toContain('h2. BCFR-5960')
-    expect(result.stdout).toContain('h3. Classification and causal evidence')
+    expect(result.stdout).toContain('h3. Investigation result')
     expect(`${result.stdout}${result.stderr}`).not.toContain(SECRET)
     expect(() => readFileSync(curlLog, 'utf8')).toThrow()
   })
@@ -254,7 +239,7 @@ describe('attach-and-comment.sh', () => {
     expect(result.stdout).toContain('https://example.atlassian.net/rest/api/3/issue/BCFR-5960/attachments')
     expect(result.stdout).toContain('https://example.atlassian.net/rest/api/2/issue/BCFR-5960/comment')
     expect(result.stdout).toContain('h2. BCFR-5960')
-    expect(result.stdout).toContain('h3. Classification and causal evidence')
+    expect(result.stdout).toContain('h3. Investigation result')
     expect(result.stdout).toContain('!shot1.png|thumbnail!')
     expect(combined).not.toContain(SECRET)
   })
@@ -381,14 +366,9 @@ describe('attach-and-comment.sh', () => {
     const cwd = makeWorkspace()
     const curlLog = join(cwd, 'curl.log')
     const mockCurl = writeMockCurl(cwd, { recordFormFile: curlLog })
-    writeFileSync(join(cwd, 'root-cause.md'), [
-      '## How to reproduce in-house',
-      'Open the object.',
-      '## Workaround',
-      'None.',
-      '## Classification and causal evidence',
-      'This is a product regression.',
-    ].join('\n'))
+    writeFileSync(join(cwd, 'root-cause.md'), reproducedCommentDraft(baseLedger(), {
+      actualResult: 'This is a product regression.',
+    }))
     const args = ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--file', 'shot1.png']
     if (mode === '--dry-run') args.push('--dry-run')
     const result = runScript(args, {
@@ -424,13 +404,7 @@ describe('attach-and-comment.sh', () => {
       failureLayerEvidence: { runtimeEvidence: ['analysis/network/captures.json'] },
     }
     writeFileSync(join(cwd, 'causation.json'), JSON.stringify(ledger, null, 2))
-    writeFileSync(join(cwd, 'root-cause.md'), [
-      '## How to reproduce in-house',
-      'Open the object.',
-      '## Workaround',
-      'None.',
-      renderCausalEvidenceSection(ledger),
-    ].join('\n'))
+    writeFileSync(join(cwd, 'root-cause.md'), reproducedCommentDraft(ledger))
     const curlLog = join(cwd, 'curl.log')
     const mockCurl = writeMockCurl(cwd, { recordFormFile: curlLog })
     const result = runScript(
@@ -462,10 +436,9 @@ describe('attach-and-comment.sh', () => {
       recommendedTeam: 'Visualization', reason: '', evidence: [], confidence: 'high', alternatives: [],
     }))
     writeFileSync(join(cwd, 'causation.json'), JSON.stringify(ledger, null, 2))
-    writeFileSync(join(cwd, 'root-cause.md'), [
-      '## How to reproduce in-house', 'Open the object.', '## Workaround', 'None.',
-      renderCausalEvidenceSection(ledger), '## Recommended ownership', 'Unvalidated prose.',
-    ].join('\n\n'))
+    writeFileSync(join(cwd, 'root-cause.md'), reproducedCommentDraft(ledger, {
+      ownership: 'Unvalidated prose.',
+    }))
     const result = runScript(
       ['--issue', 'BCFR-5960', '--findings', 'root-cause.md', '--dry-run'], {}, cwd,
     )

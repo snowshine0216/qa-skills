@@ -1,22 +1,56 @@
 # SAMPLE-3 — could not reproduce
 
-## What we tried in-house
+## Investigation result
+
+**Result:** Could not reproduce in-house. This is **not a proven regression**.
+
+### Environment and fixture
 
 **Env:** in-house Library, Tutorial.
 
-Opened the ticket object, resumed data retrieval, and followed the ticket steps. The grid resized. Screenshots of the healthy state are attached.
+### In-house reproduction decision
 
-No workaround section is required. No introducing-PR section: this is not a confirmed regression.
+Opened the ticket object, resumed data retrieval, and followed the ticket steps. The grid
+resized. Screenshots of the healthy state are attached.
 
-## Classification and causal evidence
+### Actual result
 
-- Axes: `scopeDomain: unresolved`; `changeStatus: unresolved`; `causalStatus: unresolved`.
-- Conclusion: change history is `unresolved`; causation is `unresolved`.
-- Expected contract evidence: none recorded.
-- Observed facts: none recorded.
-- Hypotheses: none recorded.
-- Discriminating tests: none recorded.
-- Mechanism: none recorded.
-- Candidate changes: none recorded.
-- Evidence gaps:
-  - Which in-house environment can reproduce the reported behavior?
+The grid resized in-house.
+
+### Expected result
+
+The reported failure does not occur on the healthy in-house path.
+
+### Network findings
+
+No failing request was captured.
+
+### Discriminating control
+
+The in-house object followed the ticket steps without failure.
+
+### Code-path findings
+
+No code-level clue was established.
+
+### Deployment lineage
+
+Not established.
+
+### Regression assessment
+
+- `scopeDomain`: `unresolved`
+- `changeStatus`: `unresolved`
+- `causalStatus`: `unresolved`
+
+### Regression coverage gap
+
+No in-house environment that reproduces the reported behavior is captured.
+
+### Recommended ownership
+
+Team routing is unknown pending a reproducing environment.
+
+### Recommended next engineering checks
+
+1. Obtain the in-house environment that reproduces the reported behavior.

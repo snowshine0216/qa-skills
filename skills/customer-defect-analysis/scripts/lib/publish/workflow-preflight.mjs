@@ -63,7 +63,7 @@ function validatedAttachments({ root, analysisDir }) {
 }
 
 function recommendedOwnership(markdown) {
-  const match = String(markdown).match(/## Recommended ownership\s*\n([\s\S]*?)(?=\n## |$)/)
+  const match = String(markdown).match(/#{2,3} Recommended ownership\s*\n([\s\S]*?)(?=\n#{2,3} |$)/)
   return match?.[1].trim() ?? ''
 }
 
@@ -93,8 +93,8 @@ function readMode(analysisDir) {
 }
 
 function assertDraftMode({ markdown, mode }) {
-  const artifactOnly = /## In-house reproduction decision\s*\n/.test(markdown)
-  const reproduced = /## Detailed reproduction steps\s*\n/.test(markdown)
+  const artifactOnly = /#{2,3} In-house reproduction decision\s*\n/.test(markdown)
+  const reproduced = /#{2,3} Detailed reproduction steps\s*\n/.test(markdown)
   if ((mode === ARTIFACT_ONLY && (!artifactOnly || reproduced))
     || (mode === REPRODUCE && (!reproduced || artifactOnly))) {
     throw new Error('v2 draft structure must match the persisted intake mode')

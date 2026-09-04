@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { baseLedger } from '../causation/fixtures.mjs'
-import { renderCausalEvidenceSection } from '../../lib/causation/validate-artifacts.mjs'
+import { reproducedCommentDraft } from '../draft/comment-draft.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../../run.sh', import.meta.url))
 const SKILL_MD = fileURLToPath(new URL('../../../SKILL.md', import.meta.url))
@@ -168,13 +168,7 @@ describe('run.sh', () => {
     const analysisDir = join(workspace, 'analysis')
     mkdirSync(analysisDir, { recursive: true })
     const ledger = baseLedger()
-    writeFileSync(join(analysisDir, 'root-cause.md'), [
-      '## How to reproduce in-house',
-      'Open the object.',
-      '## Workaround',
-      'None.',
-      renderCausalEvidenceSection(ledger),
-    ].join('\n'))
+    writeFileSync(join(analysisDir, 'root-cause.md'), reproducedCommentDraft(ledger))
     writeFileSync(join(analysisDir, 'causation.json'), JSON.stringify(ledger, null, 2))
     for (const locator of [
       'requirements/supported-behavior.md',

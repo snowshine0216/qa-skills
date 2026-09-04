@@ -3,15 +3,16 @@
 
 Draft lives at `analysis/jira-comment.md` as **markdown** and must follow
 [jira-comment.md](./jira-comment.md). The structured authority is
-`analysis/causation.json`; `analysis/root-cause.md` and the Jira draft are readable
-projections. Do not put `!file|thumbnail!` lines in the findings file.
+`analysis/causation.json`; `analysis/root-cause.md` is the readable ledger projection.
+The Jira comment's **Regression assessment** is a short axes projection, not
+`renderCausalEvidenceSection`. Do not put `!file|thumbnail!` lines in the findings file.
 
 Both dry-run and live publish run the same causal preflight before loading Jira
 credentials, resolving attachment uploads, or calling Jira. Preflight blocks malformed
-ledgers, a classification section that differs from `renderCausalEvidenceSection`, causal
-claim vocabulary in any other section, invalid headings, and invalid proof artifacts.
-The classification block is structural: regenerate it from the ledger instead of editing
-or appending prose. This rule also blocks calibrated free-form conclusions.
+ledgers, a Regression assessment that does not project the ledger axes, causal
+claim vocabulary outside Investigation result and Regression assessment, invalid
+headings, and invalid proof artifacts. Classification lives in the ledger; do not
+require the findings file to equal the generated hyp-id dump.
 
 Every proof-bearing evidence entry is a run-root-relative captured artifact path. A URL
 is allowed only when the same evidence field also contains a local capture. Preflight

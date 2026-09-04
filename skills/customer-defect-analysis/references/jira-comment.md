@@ -4,76 +4,86 @@
 [./publish.md](./publish.md)
 
 Write Markdown only. Do not put credentials, thumbnails, internal speculation, or a
-causal/regression/change-attribution conclusion outside the generated section.
+causal conclusion outside **Investigation result** and **Regression assessment**.
+Classification lives in `analysis/causation.json`. Do not paste the generated hyp-id
+dump into the Jira comment. There is no separate introducing-PR heading; do not add one.
 
-### Reproduced
+## Reproduced
 
-Use these `##` headings in this exact order.
+Use one `## Investigation result` heading, then these `###` headings in this exact order.
 
 ## Investigation result
 
-State the confirmed investigation outcome without causal conclusions.
+State the confirmed investigation outcome. The first paragraph or **Result:** line must
+clarify regression using proven regression, suspected regression, or not a proven
+regression.
 
-## Environment and fixture or artifact set
+### Environment and fixture
 
 Name the safe environment and selected reusable fixture or reviewed artifacts. Never
 include a password or secret.
 
-## Detailed reproduction steps
+### Detailed reproduction steps
 
 Give the paste-ready, numbered in-house steps with a positive control and failing action.
 
-## Actual result
+### Actual result
 
 State the observed result with its evidence locator.
 
-## Expected result
+### Expected result
 
 State the supported expected behavior with its contract evidence locator.
 
-## Code-path and artifact findings
+### Network findings
 
-Summarize verified source-path and artifact observations only.
+When reproduced, summarize redacted, action-correlated network evidence. Do not infer a
+layer from one HTTP status alone.
 
-## Correlated network and console evidence
+### Discriminating control
 
-When reproduced, summarize redacted, action-correlated network and console evidence and
-the separately determined failure layer. Do not infer a layer from one console error or
-HTTP status alone.
+Name the control that distinguishes the failing path from a passing path.
 
-## Deployment lineage
+### Code-path findings
+
+Keep this concise and human-readable. If there is no code-level clue, say so and skip
+file dumps. Do not paste the generated hyp-id ledger projection here.
+
+### Deployment lineage
 
 Record verified deployment/version lineage, or explicitly name the evidence gap.
 
-## Classification and causal evidence
+### Regression assessment
 
-This entire H2 section is generated. Call
-`renderCausalEvidenceSection(analysis/causation.json)` with the validated ledger and
-insert its output unchanged. Do not edit, paraphrase, or append text inside it. Publish
-requires exact normalized equality with the renderer; it is the sole authority for
-causal, regression, and change-attribution claims. There is no separate introducing-PR heading; do not add one.
+Project the ledger axes as a short backtick list matching `analysis/causation.json`:
+`` `scopeDomain`: `...` ``, `` `changeStatus`: `...` ``, `` `causalStatus`: `...` ``,
+and `` `failureLayer`: `...` `` when `schemaVersion` is 2. This is not the generated
+hyp-id dump.
 
-## Recommended ownership
+### Regression coverage gap
+
+Name the missing automated coverage, or state that none was identified.
+
+### Recommended ownership
 
 Render the evidence-backed recommended team, reason, evidence locators, confidence,
 current Jira assignee, less appropriate alternatives, and the next lookup when the team
 is `unknown`. The current assignee is never evidence of ownership by itself.
 
-## Recommended next engineering checks
+### Recommended next engineering checks
 
 List concrete next discriminating checks, artifact requests, or engineering actions.
 
-### Artifact-only
+## Artifact-only
 
-Use the artifact-only variant in the template for configuration/mobile cases. Its first
-three headings are **Investigation result**, **Environment and fixture or artifact set**,
-and **In-house reproduction decision**. The decision must explicitly say why in-house
-reproduction was skipped; it must not imply that an in-house reproduction occurred.
-Continue with actual/expected results, verified findings, the unchanged generated
-classification section, recommended ownership, and next checks.
+Use the artifact-only variant in the template for configuration/mobile cases. Keep the
+same `## Investigation result` heading, including the regression clarification. Replace
+**Detailed reproduction steps** with **In-house reproduction decision**. The decision
+must explicitly say why in-house reproduction was skipped; it must not imply that an
+in-house reproduction occurred. Keep the rest of the H3 list.
 
 ### Paste skeleton
 
 Copy `templates/jira-comment-draft.md` into the run workspace. Replace only its generic
-prompts with evidence-backed ticket content and replace each generated classification
-placeholder with the exact renderer output.
+prompts with evidence-backed ticket content. Do not paste the generated hyp-id dump into
+the comment.

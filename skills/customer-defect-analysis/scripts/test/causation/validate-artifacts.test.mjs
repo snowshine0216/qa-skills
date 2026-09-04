@@ -6,10 +6,16 @@ import {
   renderCausalEvidenceSection,
   validateCausationLedger,
 } from '../../lib/causation/validate-artifacts.mjs'
+import { artifactOnlyCommentDraft, reproducedCommentDraft } from '../draft/comment-draft.mjs'
 import { baseLedger, provenRegressionLedger } from './fixtures.mjs'
 
 const CAUSATION_TEMPLATE = fileURLToPath(new URL('../../../templates/causation.v2.json', import.meta.url))
 const INSPECT_REFERENCE = fileURLToPath(new URL('../../../references/inspect.md', import.meta.url))
+const DRAFT_FIXTURES = fileURLToPath(new URL('../draft/fixtures', import.meta.url))
+
+function fixture(name) {
+  return readFileSync(`${DRAFT_FIXTURES}/${name}`, 'utf8')
+}
 
 describe('renderCausalEvidenceSection', () => {
   it('deterministically renders the complete structured section', () => {
@@ -473,62 +479,72 @@ describe('validateCausationLedger', () => {
 })
 
 describe('assertPublishableArtifacts', () => {
-  function generatedDraft(ledger, { workaround = 'None.', classificationSuffix = '' } = {}) {
-    return [
-      '## How to reproduce in-house',
-      'Open the object.',
-      '## Workaround',
-      workaround,
-      renderCausalEvidenceSection(ledger),
-      classificationSuffix,
-    ].filter(Boolean).join('\n')
-  }
-
   it('accepts an artifact-only draft with an explicit in-house reproduction decision', () => {
     const ledger = baseLedger()
-    const markdown = [
-      '## Investigation result',
-      'Artifact analysis is complete.',
-      '## Environment and fixture or artifact set',
-      'Reviewed customer attachments.',
-      '## In-house reproduction decision',
-      'Skipped for the reported mobile surface.',
-      '## Actual result',
-      'Observed in the reviewed artifact.',
-      '## Expected result',
-      'Supported behavior is documented.',
-      '## Code-path and artifact findings',
-      'Artifact review is recorded.',
-      renderCausalEvidenceSection(ledger),
-      '## Recommended ownership',
-      'Ownership remains unknown pending source mapping.',
-      '## Recommended next engineering checks',
-      '1. Request mobile runtime logs.',
-    ].join('\n')
-
-    expect(() => assertPublishableArtifacts({ markdown, ledger })).not.toThrow()
-  })
-
-  it.each([
-    baseLedger(),
-    provenRegressionLedger(),
-  ])('accepts the generated section for valid unproven and proven ledgers', (ledger) => {
     expect(() => assertPublishableArtifacts({
-      markdown: generatedDraft(ledger),
+      markdown: artifactOnlyCommentDraft(ledger),
       ledger,
     })).not.toThrow()
   })
 
   it.each([
-    'The root cause is unknown.',
-    'No evidence; PR 10 introduced the failure.',
-    'This may be a regression; however, commit abc123 made the failure.',
-  ])('rejects any extra prose inside the generated section: %s', (extra) => {
+    baseLedger(),
+    provenRegressionLedger(),
+  ])('accepts a valid investigation draft for unproven and proven ledgers', (ledger) => {
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger),
+      ledger,
+    })).not.toThrow()
+  })
+
+  it('accepts extra notes in Regression assessment when the ledger axes are present', () => {
     const ledger = baseLedger()
     expect(() => assertPublishableArtifacts({
-      markdown: generatedDraft(ledger, { classificationSuffix: extra }),
+      markdown: reproducedCommentDraft(ledger, {
+        assessmentSuffix: 'The root cause is unknown.',
+      }),
       ledger,
-    })).toThrow(/classification and causal evidence section must exactly match the generated ledger projection/)
+    })).not.toThrow()
+  })
+
+  it('rejects a Regression assessment whose axes do not match the ledger', () => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger, {
+        assessmentSuffix: '',
+      }).replace('`scopeDomain`: `product-code`', '`scopeDomain`: `unresolved`'),
+      ledger,
+    })).toThrow(/regression assessment must project the ledger axes/)
+  })
+
+  it('requires failureLayer in Regression assessment for schemaVersion 2', () => {
+    const ledger = baseLedger({
+      schemaVersion: 2,
+      failureLayer: 'unresolved',
+      failureLayerEvidence: {
+        runtimeEvidence: [],
+        discriminatingEvidence: [],
+        clientFailureEvidence: [],
+        serverFailureEvidence: [],
+        crossLayerEvidence: [],
+      },
+    })
+    const markdown = reproducedCommentDraft(baseLedger())
+    expect(() => assertPublishableArtifacts({ markdown, ledger }))
+      .toThrow(/regression assessment must project the ledger axes/)
+  })
+
+  it('accepts a valid LF investigation draft after CRLF conversion', () => {
+    const ledger = baseLedger()
+    const markdown = reproducedCommentDraft(ledger).replaceAll('\n', '\r\n')
+    expect(() => assertPublishableArtifacts({ markdown, ledger })).not.toThrow()
+  })
+
+  it('accepts the SAMPLE-1 reproduced-regression fixture for a proven-regression ledger', () => {
+    expect(() => assertPublishableArtifacts({
+      markdown: fixture('reproduced-regression.md'),
+      ledger: provenRegressionLedger(),
+    })).not.toThrow()
   })
 
   it.each([
@@ -552,11 +568,11 @@ describe('assertPublishableArtifacts', () => {
     'Use the old endpoint because the new request broke.',
     'Apply the patch that brought in the failure.',
     'This commit made the failure reproducible.',
-  ])('rejects causal claim vocabulary outside the generated section: %s', (workaround) => {
+  ])('rejects causal claim vocabulary outside Investigation result and Regression assessment: %s', (actualResult) => {
     const ledger = baseLedger()
     expect(() => assertPublishableArtifacts({
-      markdown: generatedDraft(ledger, { workaround }),
+      markdown: reproducedCommentDraft(ledger, { actualResult }),
       ledger,
-    })).toThrow(/causal claim vocabulary outside the generated section/)
+    })).toThrow(/causal claim vocabulary outside Investigation result and Regression assessment/)
   })
 })

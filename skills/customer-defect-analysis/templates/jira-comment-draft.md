@@ -2,45 +2,53 @@
 
 ## Investigation result
 
-<!-- State the evidence-backed investigation result without causal or regression conclusions. -->
+<!-- State the evidence-backed investigation result. The first paragraph or **Result:** line must say proven regression, suspected regression, or not a proven regression. -->
 
-## Environment and fixture or artifact set
+### Environment and fixture
 
 <!-- Identify the safe environment, reusable fixture, or reviewed artifact set. Do not include credentials. -->
 
-## Detailed reproduction steps
+### Detailed reproduction steps
 
 <!-- Number the confirmed in-house steps, including the failing action and positive control. -->
 
-## Actual result
+### Actual result
 
 <!-- Describe the observed result and cite the supporting artifact. -->
 
-## Expected result
+### Expected result
 
 <!-- Describe the supported expected behavior and cite its contract evidence. -->
 
-## Code-path and artifact findings
+### Network findings
 
-<!-- Summarize verified source-path or artifact observations. -->
+<!-- Summarize redacted, action-correlated network evidence, or state that none was captured. -->
 
-## Correlated network and console evidence
+### Discriminating control
 
-<!-- When reproduced, summarize action-correlated, redacted runtime evidence and the failure-layer determination. -->
+<!-- Name the control that distinguishes the failing path from a passing path. -->
 
-## Deployment lineage
+### Code-path findings
+
+<!-- Keep this concise and human-readable. If there is no code-level clue, say so and skip file dumps. -->
+
+### Deployment lineage
 
 <!-- Record verified deployment or version lineage, or state that it is unavailable. -->
 
-## Classification and causal evidence
+### Regression assessment
 
-<!-- Replace this entire H2 section with renderCausalEvidenceSection(analysis/causation.json), unchanged. -->
+<!-- Project ledger axes as `scopeDomain`: `...`, `changeStatus`: `...`, `causalStatus`: `...`, and `failureLayer`: `...` when schemaVersion is 2. -->
 
-## Recommended ownership
+### Regression coverage gap
+
+<!-- Name the missing automated coverage, or state that none was identified. -->
+
+### Recommended ownership
 
 <!-- Name the evidence-backed recommended team, confidence, current Jira assignee, less appropriate alternatives, and next lookup when unknown. -->
 
-## Recommended next engineering checks
+### Recommended next engineering checks
 
 <!-- List the next discriminating engineering checks. -->
 
@@ -48,36 +56,52 @@
 
 ## Investigation result
 
-<!-- State the evidence-backed artifact analysis result. -->
+<!-- State the evidence-backed artifact analysis result. The first paragraph or **Result:** line must say proven regression, suspected regression, or not a proven regression. -->
 
-## Environment and fixture or artifact set
+### Environment and fixture
 
 <!-- List reviewed artifacts and relevant ticket environment details. -->
 
-## In-house reproduction decision
+### In-house reproduction decision
 
 <!-- State that in-house reproduction was skipped, why it was skipped, and the next artifact needed if applicable. -->
 
-## Actual result
+### Actual result
 
 <!-- Describe the observed result from the reviewed evidence. -->
 
-## Expected result
+### Expected result
 
 <!-- Describe the supported expected behavior and cite its contract evidence. -->
 
-## Code-path and artifact findings
+### Network findings
 
-<!-- Summarize verified artifact findings; name unavailable source evidence as a gap. -->
+<!-- Summarize available network evidence, or state that none was captured. -->
 
-## Classification and causal evidence
+### Discriminating control
 
-<!-- Replace this entire H2 section with renderCausalEvidenceSection(analysis/causation.json), unchanged. -->
+<!-- Name the control that distinguishes the failing path, or state that none was available. -->
 
-## Recommended ownership
+### Code-path findings
+
+<!-- Keep this concise and human-readable. If there is no code-level clue, say so and skip file dumps. -->
+
+### Deployment lineage
+
+<!-- Record verified deployment or version lineage, or state that it is unavailable. -->
+
+### Regression assessment
+
+<!-- Project ledger axes as `scopeDomain`: `...`, `changeStatus`: `...`, `causalStatus`: `...`, and `failureLayer`: `...` when schemaVersion is 2. -->
+
+### Regression coverage gap
+
+<!-- Name the missing automated coverage, or state that none was identified. -->
+
+### Recommended ownership
 
 <!-- Name the evidence-backed recommended team, confidence, current Jira assignee, less appropriate alternatives, and next lookup when unknown. -->
 
-## Recommended next engineering checks
+### Recommended next engineering checks
 
 <!-- List the next artifact, owner, or discriminating engineering checks. -->

@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { preflightPaths } from '../../lib/publish/causation-preflight.mjs'
-import { renderCausalEvidenceSection } from '../../lib/causation/validate-artifacts.mjs'
+import { reproducedCommentDraft } from '../draft/comment-draft.mjs'
 import { baseLedger, provenRegressionLedger } from '../causation/fixtures.mjs'
 
 const temps = []
@@ -64,13 +64,7 @@ function writeArtifacts(root, ledger) {
   const findingsPath = join(root, 'analysis', 'jira-comment.md')
   const causationPath = join(root, 'analysis', 'causation.json')
   mkdirSync(dirname(findingsPath), { recursive: true })
-  writeFileSync(findingsPath, [
-    '## How to reproduce in-house',
-    'Open the object.',
-    '## Workaround',
-    'None.',
-    renderCausalEvidenceSection(ledger),
-  ].join('\n'))
+  writeFileSync(findingsPath, reproducedCommentDraft(ledger))
   writeFileSync(causationPath, JSON.stringify(ledger, null, 2))
   return { findingsPath, causationPath }
 }
@@ -214,13 +208,7 @@ describe('preflightPaths evidence boundary', () => {
     materializeBaseEvidence(root)
     const findingsPath = join(root, 'jira-comment.md')
     const causationPath = join(root, 'causation.json')
-    writeFileSync(findingsPath, [
-      '## How to reproduce in-house',
-      'Open the object.',
-      '## Workaround',
-      'None.',
-      renderCausalEvidenceSection(ledger),
-    ].join('\n'))
+    writeFileSync(findingsPath, reproducedCommentDraft(ledger))
     writeFileSync(causationPath, JSON.stringify(ledger, null, 2))
 
     expect(() => preflightPaths({ findingsPath, causationPath, runRoot: root }))
