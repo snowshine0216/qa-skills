@@ -47,6 +47,15 @@ describe('cli.mjs (subprocess smoke — main guard fires)', () => {
     expect(`${r.stderr}`).toMatch(/invalid|traversal|reject|unparseable/i)
   })
 
+  it('deduplicates a repeated configured PR URL by state key', () => {
+    const repoRoot = mkdtempSync(join(tmpdir(), 'fix-tracker-cli-duplicate-'))
+    const url = 'https://github.com/mstr-kiai/mojojs/pull/10126'
+    expect(run(['add', url], { QA_SKILLS_REPO_ROOT: repoRoot }).status).toBe(0)
+    expect(run(['add', url], { QA_SKILLS_REPO_ROOT: repoRoot }).status).toBe(0)
+    const listed = run(['list'], { QA_SKILLS_REPO_ROOT: repoRoot })
+    expect(JSON.parse(listed.stdout).entries).toHaveLength(1)
+  }, 70_000)
+
   it('serve stays alive and answers GET / with 200 (must not exit immediately)', async () => {
     // Regression: the serve verb is long-running. main() returning a code let
     // the guard process.exit() and kill the viewer before it bound a socket.

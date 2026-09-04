@@ -68,8 +68,8 @@ function fakeJenkins(built = false, extra = {}) {
 const ROOT = { owner: 'mstr-modules', repo: 'react-object-browser', number: 457 }
 
 describe('resolveFix', () => {
-  it('full chain: version trail object-browser@3.16.73 -> report-editor@1.2607.22, built', () => {
-    const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub(), jenkins: fakeJenkins(true) } })
+  it('full chain: version trail object-browser@3.16.73 -> report-editor@1.2607.22, built', async () => {
+    const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub(), jenkins: fakeJenkins(true) } })
     expect(fix.release_line).toBe('m2021')
     expect(fix.hops[0].published_version).toBe('3.16.73')
     expect(fix.hops[1].published_version).toBe('1.2607.22')
@@ -86,16 +86,16 @@ describe('resolveFix', () => {
     expect(fix.terminal.since).toBe('2026-06-30T12:00:00Z')
   })
 
-  it('partial: report-editor not merged -> only root hop resolved, waiting on report-editor', () => {
-    const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub({ reSeen: false }), jenkins: fakeJenkins(false) } })
+  it('partial: report-editor not merged -> only root hop resolved, waiting on report-editor', async () => {
+    const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub({ reSeen: false }), jenkins: fakeJenkins(false) } })
     expect(fix.hops[0].merged).toBe(true)
     expect(fix.hops[1].merged).toBe(false)
     expect(fix.hops[1].downstream_change).toBeNull()
     expect(fix.terminal.war).toBeNull()
   })
 
-  it('partial: report-editor merged but web-dossier auto-bump not seen', () => {
-    const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub({ wdSeen: false }), jenkins: fakeJenkins(false) } })
+  it('partial: report-editor merged but web-dossier auto-bump not seen', async () => {
+    const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub({ wdSeen: false }), jenkins: fakeJenkins(false) } })
     expect(fix.hops[1].merged).toBe(true)
     expect(fix.hops[2].merged).toBe(false)
     expect(fix.hops[2].downstream_change).toBeNull()
@@ -105,8 +105,8 @@ describe('resolveFix', () => {
   // history must not attribute the FIRST bump-shaped commit it finds — it must pick
   // the one whose `to` version equals the upstream (report-editor) published version
   // (1.2607.22 here), not an earlier/later bump to a different version.
-  it('picks the web-dossier commit whose bump matches the upstream published version, not just the first bump-shaped commit', () => {
-    const fix = resolveFix({
+  it('picks the web-dossier commit whose bump matches the upstream published version, not just the first bump-shaped commit', async () => {
+    const fix = await resolveFix({
       rootPr: ROOT,
       topology: TOPO,
       deps: {
@@ -130,7 +130,7 @@ describe('resolveFix', () => {
   // never prView(repo, 0) / prDiff(repo, 0). A commit whose diff bumps the package to
   // a DIFFERENT version than upstream published must not be picked.
   describe('aggregatorHop (B2 — version-match commit-history walk, no hardcoded PR number)', () => {
-    it('resolves via the version-matched commit, ignoring an earlier non-matching bump commit', () => {
+    it('resolves via the version-matched commit, ignoring an earlier non-matching bump commit', async () => {
       const github = fakeGithub({
         reCommits: [
           { sha: 'wrong-re-commit', message: 'unrelated bump', date: '2026-06-29T00:00:00Z' },
@@ -143,7 +143,7 @@ describe('resolveFix', () => {
         if (sha === 'wrong-re-commit') return 'diff --git a/production/package.json b/production/package.json\n'
         return originalDiff(repo, sha)
       }
-      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins: fakeJenkins(false) } })
+      const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins: fakeJenkins(false) } })
       expect(fix.hops[1].merged).toBe(true)
       expect(fix.hops[1].downstream_change.ref).toBe('re1584')
       expect(fix.hops[1].downstream_change.type).toBe('commit')
@@ -151,8 +151,8 @@ describe('resolveFix', () => {
       expect(fix.hops[1].published_version).toBe('1.2607.22')
     })
 
-    it('unmerged: no commit in history bumps to the upstream version -> merged:false, no PR-number probing', () => {
-      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub({ reSeen: false }), jenkins: fakeJenkins(false) } })
+    it('unmerged: no commit in history bumps to the upstream version -> merged:false, no PR-number probing', async () => {
+      const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub({ reSeen: false }), jenkins: fakeJenkins(false) } })
       expect(fix.hops[1].merged).toBe(false)
       expect(fix.hops[1].published_version).toBeNull()
       expect(fix.hops[1].downstream_change).toBeNull()
@@ -166,7 +166,7 @@ describe('resolveFix', () => {
   // Before this fix, releaseLine was propagated verbatim from the root PR's base
   // branch, so every downstream commitsForPath call queried the wrong branch name and
   // the hop was permanently misclassified as unmerged.
-  it('cross-repo release-line aliasing: root PR base branch name differs from downstream repos, hop still resolves', () => {
+  it('cross-repo release-line aliasing: root PR base branch name differs from downstream repos, hop still resolves', async () => {
     const github = fakeGithub()
     const originalPrView = github.prView
     github.prView = (repo, number) => ({ ...originalPrView(repo, number), baseRefName: 'next' })
@@ -176,7 +176,7 @@ describe('resolveFix', () => {
       if ((repo.endsWith('react-report-editor') || repo.endsWith('web-dossier')) && branch !== 'm2021') return []
       return originalCommitsForPath(repo, manifest, branch)
     }
-    const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins: fakeJenkins(true) } })
+    const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins: fakeJenkins(true) } })
     expect(fix.release_line).toBe('m2021')
     expect(fix.hops[1].merged).toBe(true)
     expect(fix.hops[2].merged).toBe(true)
@@ -191,7 +191,7 @@ describe('resolveFix', () => {
   // falls back to that build (version via ancestry), and the image is then located by that
   // war version as usual.
   describe('retention-robust war via git-ancestry fallback', () => {
-    it('changeSet misses (build discarded); git-ancestry picks the earliest surviving build containing the merge commit', () => {
+    it('changeSet misses (build discarded); git-ancestry picks the earliest surviving build containing the merge commit', async () => {
       const jenkins = fakeJenkins(false, {
         listWarBuilds: () => [
           { number: 33940, result: 'SUCCESS', gitSha: 'predates-fix', warVersion: '11.6.0700.01300', warVersionSource: 'params' },
@@ -204,7 +204,7 @@ describe('resolveFix', () => {
           repo === 'mstr-kiai/web-dossier' && ancestor === '6be12ea0'
           && (descendant === 'contains-fix' || descendant === 'also-contains'),
       })
-      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
+      const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
       // earliest surviving build that actually contains the fix (33940 predates it -> skipped).
       // warVersionSource stays the REAL version provenance ('params') — the version IS a real
       // APPLICATION_VERSION; warCorrelation:'ancestry' records that the BUILD was located by descent.
@@ -214,11 +214,11 @@ describe('resolveFix', () => {
       expect(fix.terminal.seen).toBe(true)
     })
 
-    it('war stays null when no surviving build descends from the merge commit', () => {
+    it('war stays null when no surviving build descends from the merge commit', async () => {
       const jenkins = fakeJenkins(false, {
         listWarBuilds: () => [{ number: 33941, result: 'SUCCESS', gitSha: 'unrelated', warVersion: '11.6.0700.01378', warVersionSource: 'params' }],
       })
-      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub(), jenkins } })
+      const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github: fakeGithub(), jenkins } })
       expect(fix.terminal.war).toBeNull()
       expect(fix.terminal.image).toBeNull()
     })
@@ -227,7 +227,7 @@ describe('resolveFix', () => {
     // permanently in the branch, so a LATER retained image (whose APPLICATION_VERSION equals a
     // surviving war build that ancestry-confirms the fix) still contains it. Image is bridged
     // war-version → image-version and marked imageCorrelation:'ancestry'.
-    it('image git-ancestry bridge: exact image aged out, but a retained image of a fix-containing war version is found', () => {
+    it('image git-ancestry bridge: exact image aged out, but a retained image of a fix-containing war version is found', async () => {
       const jenkins = fakeJenkins(false, {
         listWarBuilds: () => [
           { number: 33941, result: 'SUCCESS', gitSha: 'contains-a', warVersion: '11.6.0700.01378', warVersionSource: 'params' },
@@ -243,14 +243,14 @@ describe('resolveFix', () => {
         commitContains: (repo, ancestor, descendant) =>
           ancestor === '6be12ea0' && (descendant === 'contains-a' || descendant === 'contains-b'),
       })
-      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
+      const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
       // war = earliest containing (.01378 via ancestry); its exact image aged out
       expect(fix.terminal.war.warVersion).toBe('11.6.0700.01378')
       // image bridged to .01444 (a retained image whose war contains the fix)
       expect(fix.terminal.image).toEqual({ number: 843, result: 'SUCCESS', dockerTag: 'm2021-11.6.0700.01444', imageCorrelation: 'ancestry' })
     })
 
-    it('image bridge skips an image whose matching war does NOT contain the fix', () => {
+    it('image bridge skips an image whose matching war does NOT contain the fix', async () => {
       const jenkins = fakeJenkins(false, {
         listWarBuilds: () => [
           { number: 33941, result: 'SUCCESS', gitSha: 'contains-a', warVersion: '11.6.0700.01378', warVersionSource: 'params' },
@@ -263,7 +263,7 @@ describe('resolveFix', () => {
       const github = fakeGithub({
         commitContains: (repo, ancestor, descendant) => ancestor === '6be12ea0' && descendant === 'contains-a',
       })
-      const fix = resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
+      const fix = await resolveFix({ rootPr: ROOT, topology: TOPO, deps: { github, jenkins } })
       expect(fix.terminal.war.warVersion).toBe('11.6.0700.01378')
       expect(fix.terminal.image).toBeNull()
     })

@@ -1,12 +1,23 @@
 // skills/fix-tracker/scripts/lib/resolve.mjs
 import { parsePackageVersion, parseDiffDepBump, versionMatch, parseAutoBumpCommitMessage } from './discovery.mjs'
 import { downstreamOf, manifestOf, packageOf, terminalFor, canonicalReleaseLine, branchFor } from './topology.mjs'
+import { compileRouteCatalog, routeFor } from './routing/routeCatalog.mjs'
+import { resolvePropagation } from './propagation/resolvePropagation.mjs'
+import { resolveContainment } from './containment/resolveContainment.mjs'
+import { createJfrogManifests } from './artifacts/jfrogManifests.mjs'
+import { createResolverEvidenceContext } from './resolve/context.mjs'
 
 const shortName = (repoFull) => repoFull.split('/').pop()
 const repoFull = (root) => `${root.owner}/${root.repo}`
 
 // Effect: resolve the root PR into a version trail + terminal build detail
-export function resolveFix({ rootPr, topology, deps }) {
+export async function resolveFix({ rootPr, topology, deps, evidenceContext }) {
+  const routes = compileRouteCatalog(topology)
+  if (routes[repoFull(rootPr)]) return resolveRouteFix({ rootPr, topology, deps, evidenceContext })
+  if (!topology.modules?.[repoFull(rootPr)] && !topology.aggregators?.[repoFull(rootPr)]) {
+    const rootView = await deps.github.prView(repoFull(rootPr), rootPr.number)
+    return { rootPr, release_line: rootView.baseRefName, hops: [], terminal: { targets: [], seen: false, since: null }, unsupported_route: { repository: repoFull(rootPr), release_line: rootView.baseRefName }, resolved_at: new Date().toISOString() }
+  }
   const { github, jenkins } = deps
   const rootRepo = repoFull(rootPr)
   const rootView = github.prView(rootRepo, rootPr.number)
@@ -38,6 +49,25 @@ export function resolveFix({ rootPr, topology, deps }) {
 
   const terminal = resolveTerminal(hops, topology, releaseLine, jenkins, github)
   return { rootPr, release_line: releaseLine, hops, terminal, resolved_at: new Date().toISOString() }
+}
+
+export async function resolveRouteFix({ rootPr, topology, route: suppliedRoute, deps, evidenceContext }) {
+  compileRouteCatalog(topology)
+  const rootView = await deps.github.prView(repoFull(rootPr), rootPr.number)
+  const route = suppliedRoute ?? routeFor(topology, repoFull(rootPr), rootView.baseRefName)
+  if (!route) return { rootPr, release_line: rootView.baseRefName, hops: [], terminal: { targets: [], seen: false, since: null }, unsupported_route: { repository: repoFull(rootPr), release_line: rootView.baseRefName }, resolved_at: new Date().toISOString() }
+  const releaseLine = route.release_line ?? rootView.baseRefName
+  const artifactNames = route.propagation.manifests
+  const manifests = deps.manifests ?? (route.propagation.kind === 'artifact-manifest-chain'
+    ? createJfrogManifests({ repository: artifactNames.repository, artifacts: artifactNames }) : null)
+  const routeManifests = manifests ? { ...manifests, artifacts: artifactNames } : manifests
+  const initialContext = evidenceContext ?? createResolverEvidenceContext({ deps, manifests: routeManifests })
+  const context = evidenceContext?.withManifests ? evidenceContext.withManifests(routeManifests) : initialContext
+  const cachedDeps = context.deps
+  const propagation = await resolvePropagation({ rootPr, route, releaseLine, rootView, deps: cachedDeps })
+  if (!propagation.source) return { rootPr, release_line: releaseLine, route, hops: propagation.hops, terminal: { targets: route.terminal.targets.map((target) => ({ ...target, matches: [] })), seen: false, since: null }, resolved_at: new Date().toISOString() }
+  const terminal = await resolveContainment({ source: propagation.source, targets: route.terminal.targets, deps: cachedDeps, concurrency: context.concurrency })
+  return { rootPr, release_line: releaseLine, route, propagation: { terminal_source: propagation.source }, hops: propagation.hops, terminal, resolved_at: new Date().toISOString() }
 }
 
 function buildRootHop(repo, number, view, topology, github) {

@@ -126,11 +126,12 @@ function extractWebDossierTag(metricsDocker) {
 // identity, not array position): docker tag — prefer the real METRICS_DOCKER
 // ParametersAction value's embedded DOCKER_BUILD_TAG for the web-dossier repository,
 // then fall back to the placeholder displayName/description "tag:" shape.
-export function parseDockerTag(dockerBuildJson) {
+export function parseDockerTag(dockerBuildJson, repository = WEB_DOSSIER_REPOSITORY) {
   const b = typeof dockerBuildJson === 'string' ? JSON.parse(dockerBuildJson) : dockerBuildJson
   const metricsDocker = buildParameters(b).METRICS_DOCKER
   if (metricsDocker) {
-    const tag = extractWebDossierTag(metricsDocker)
+    const candidates = parseDockerCandidates(metricsDocker)
+    const tag = candidates ? selectByRepository(candidates, repository)?.DOCKER_BUILD_TAG ?? null : extractTagByScopedRegex(metricsDocker, repository)
     if (tag) return tag
   }
   const fromDesc = b.description?.match(/tag:\s*\S+:(\S+)/)

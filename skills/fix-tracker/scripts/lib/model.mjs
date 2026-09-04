@@ -6,6 +6,7 @@ export const COLUMNS = Object.freeze({
   BUILDING: 'building',
   BUILT: 'built',
   STALLED: 'stalled',
+  UNSUPPORTED_ROUTE: 'unsupported_route',
 })
 
 export const STALL = Object.freeze({ NEEDS_PUSH: 'needs-push', BROKEN: 'broken' })
@@ -29,7 +30,10 @@ function lastMerged(hops) {
 
 // Pure: classify a fix into a board column + stall reason + waiting_on
 export function classifyFix(fix, now, thresholds) {
+  if (fix.unsupported_route) return { column: COLUMNS.UNSUPPORTED_ROUTE, stall_reason: null, waiting_on: fix.unsupported_route.repository }
   const { hops, terminal } = fix
+  const targets = terminal.targets ?? null
+  if (targets) return classifyTargets({ hops, terminal, targets, now, thresholds })
   const war = terminal.war?.result ?? null
   const image = terminal.image?.result ?? null
 
@@ -72,4 +76,23 @@ export function classifyFix(fix, now, thresholds) {
     return { column: COLUMNS.PROPAGATING, stall_reason: null, waiting_on: pending.repo }
   }
   return { column: COLUMNS.SOURCE_FIXED, stall_reason: null, waiting_on: pending.repo }
+}
+
+function classifyTargets({ hops, terminal, targets, now, thresholds }) {
+  const required = targets.filter((target) => target.required)
+  const hasSuccess = (target) => target.matches?.some((match) => match.result === 'SUCCESS')
+  const hasFailure = (target) => target.matches?.some((match) => FAILED.has(match.result))
+  if (required.length > 0 && required.every(hasSuccess) && hops.every((hop) => hop.merged)) {
+    return { column: COLUMNS.BUILT, stall_reason: null, waiting_on: null }
+  }
+  if (required.some(hasFailure)) return { column: COLUMNS.STALLED, stall_reason: STALL.BROKEN, waiting_on: required.find(hasFailure)?.id ?? null }
+  const pending = firstUnmerged(hops)
+  const lastDone = lastMerged(hops)
+  if (pending && pending.kind === 'automated' && lastDone && hoursSince(lastDone.merged_at, now) > thresholds.autoStallHours) return { column: COLUMNS.STALLED, stall_reason: STALL.BROKEN, waiting_on: pending.repo }
+  if (pending && pending.kind === 'human' && lastDone && hoursSince(lastDone.merged_at, now) > thresholds.stallHours) return { column: COLUMNS.STALLED, stall_reason: STALL.NEEDS_PUSH, waiting_on: pending.repo }
+  if (!pending) {
+    if (terminal.seen && required.some((target) => !hasSuccess(target)) && terminal.since && hoursSince(terminal.since, now) > thresholds.autoStallHours) return { column: COLUMNS.STALLED, stall_reason: STALL.BROKEN, waiting_on: required.find((target) => !hasSuccess(target))?.id ?? null }
+    return { column: COLUMNS.BUILDING, stall_reason: null, waiting_on: required.find((target) => !hasSuccess(target))?.id ?? null }
+  }
+  return { column: pending.kind === 'automated' ? COLUMNS.PROPAGATING : COLUMNS.SOURCE_FIXED, stall_reason: null, waiting_on: pending.repo }
 }

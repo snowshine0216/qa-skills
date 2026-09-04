@@ -32,5 +32,78 @@
     "m2021": {
       "mstr-modules/react-object-browser": "next"
     }
+  },
+  "routes": {
+    "mstr-kiai/web-dossier": {
+      "m2021": {
+        "repository": "mstr-kiai/web-dossier",
+        "release_line": "m2021",
+        "propagation": { "kind": "direct-source", "source_repository": "mstr-kiai/web-dossier" },
+        "terminal": { "targets": [
+          { "id": "web-dossier-war", "kind": "build", "required": true, "repository": "mstr-kiai/web-dossier", "source_repository": "mstr-kiai/web-dossier", "ci": "mstr_internal", "job": "web-dossier-.-m2021-.-stage-1-dev", "containment": { "kind": "source-ancestry" } },
+          { "id": "web-dossier-image", "kind": "image", "required": true, "repository": "mstr-kiai/container-web-dossier", "source_repository": "mstr-kiai/container-web-dossier", "ci": "mstr_internal", "job": "container-web-dossier-.-m2021-.-stage-1-docker", "artifact_id": "web-dossier", "containment": { "kind": "embedded-artifact-ancestry" } }
+        ] }
+      },
+      "m2609": {
+        "repository": "mstr-kiai/web-dossier",
+        "release_line": "m2609",
+        "propagation": { "kind": "direct-source", "source_repository": "mstr-kiai/web-dossier" },
+        "terminal": { "targets": [
+          { "id": "web-dossier-war", "kind": "build", "required": true, "repository": "mstr-kiai/web-dossier", "source_repository": "mstr-kiai/web-dossier", "ci": "mstr_internal", "job": "web-dossier-.-m2609-.-stage-1-dev", "containment": { "kind": "source-ancestry" } },
+          { "id": "web-dossier-image", "kind": "image", "required": true, "repository": "mstr-kiai/container-web-dossier", "source_repository": "mstr-kiai/container-web-dossier", "ci": "mstr_internal", "job": "container-web-dossier-.-m2609-.-stage-1-docker", "artifact_id": "web-dossier", "containment": { "kind": "embedded-artifact-ancestry" } }
+        ] }
+      }
+    },
+    "mstr-modules/react-report-editor": {
+      "m2021": {
+        "repository": "mstr-modules/react-report-editor",
+        "release_line": "m2021",
+        "propagation": { "kind": "package-manifest", "source_repository": "mstr-modules/react-report-editor", "package": "@mstr/react-report-editor", "source_manifest": "production/package.json", "downstream_manifest": "production/src/react/package.json", "downstream_repository": "mstr-kiai/web-dossier" },
+        "terminal": { "targets": [
+          { "id": "web-dossier-war", "kind": "build", "required": true, "repository": "mstr-kiai/web-dossier", "source_repository": "mstr-kiai/web-dossier", "ci": "mstr_internal", "job": "web-dossier-.-m2021-.-stage-1-dev", "containment": { "kind": "source-ancestry" } },
+          { "id": "web-dossier-image", "kind": "image", "required": true, "repository": "mstr-kiai/container-web-dossier", "source_repository": "mstr-kiai/container-web-dossier", "ci": "mstr_internal", "job": "container-web-dossier-.-m2021-.-stage-1-docker", "artifact_id": "web-dossier", "containment": { "kind": "embedded-artifact-ancestry" } }
+        ] }
+      },
+      "m2609": {
+        "repository": "mstr-modules/react-report-editor",
+        "release_line": "m2609",
+        "propagation": { "kind": "package-manifest", "source_repository": "mstr-modules/react-report-editor", "package": "@mstr/react-report-editor", "source_manifest": "production/package.json", "downstream_manifest": "production/src/react/package.json", "downstream_repository": "mstr-kiai/web-dossier" },
+        "terminal": { "targets": [
+          { "id": "web-dossier-war", "kind": "build", "required": true, "repository": "mstr-kiai/web-dossier", "source_repository": "mstr-kiai/web-dossier", "ci": "mstr_internal", "job": "web-dossier-.-m2609-.-stage-1-dev", "containment": { "kind": "source-ancestry" } },
+          { "id": "web-dossier-image", "kind": "image", "required": true, "repository": "mstr-kiai/container-web-dossier", "source_repository": "mstr-kiai/container-web-dossier", "ci": "mstr_internal", "job": "container-web-dossier-.-m2609-.-stage-1-docker", "artifact_id": "web-dossier", "containment": { "kind": "embedded-artifact-ancestry" } }
+        ] }
+      }
+    },
+    "mstr-kiai/server": {
+      "m2021": {
+        "repository": "mstr-kiai/server",
+        "release_line": "m2021",
+        "propagation": { "kind": "direct-source", "source_repository": "mstr-kiai/server" },
+        "terminal": { "targets": [
+          { "id": "server-release-linux", "kind": "build", "required": true, "repository": "mstr-kiai/server", "source_repository": "mstr-kiai/server", "ci": "mstr_internal", "job": "server-.-m2021-.-stage-1-release-linux", "containment": { "kind": "source-ancestry" } },
+          { "id": "iserver-image", "kind": "image", "required": true, "repository": "mstr-kiai/container-iserver", "source_repository": "mstr-kiai/container-iserver", "ci": "mstr_internal", "job": "container-iserver-.-m2021-.-stage-1-docker", "dependency_key": "Server", "artifact_id": "BIN_linux_release", "docker_repository": "iserver", "containment": { "kind": "embedded-artifact-ancestry" } }
+        ] }
+      },
+      "m2609": {
+        "repository": "mstr-kiai/server",
+        "release_line": "m2609",
+        "propagation": { "kind": "direct-source", "source_repository": "mstr-kiai/server" },
+        "terminal": { "targets": [
+          { "id": "server-release-linux", "kind": "build", "required": true, "repository": "mstr-kiai/server", "source_repository": "mstr-kiai/server", "ci": "mstr_internal", "job": "server-.-m2609-.-stage-1-release-linux", "containment": { "kind": "source-ancestry" } },
+          { "id": "iserver-image", "kind": "image", "required": true, "repository": "mstr-kiai/container-iserver", "source_repository": "mstr-kiai/container-iserver", "ci": "mstr_internal", "job": "container-iserver-.-m2609-.-stage-1-docker", "dependency_key": "Server", "artifact_id": "BIN_linux_release", "docker_repository": "iserver", "containment": { "kind": "embedded-artifact-ancestry" } }
+        ] }
+      }
+    },
+    "mstr-kiai/mojojs": {
+      "m2021": {
+        "repository": "mstr-kiai/mojojs",
+        "release_line": "m2021",
+        "propagation": { "kind": "artifact-manifest-chain", "source_repository": "mstr-kiai/mojojs", "mojo_build": { "ci": "mstr_internal", "job": "mojojs-.-m2021-.-stage-1-dev" }, "manifests": { "repository": "mstr-maven-manifests-virtual", "web_dossier_artifact": "web-dossier", "biweb_artifact": "BIWeb", "mojojs_artifact": "MojoJS" } },
+        "terminal": { "targets": [
+          { "id": "web-dossier-war", "kind": "build", "required": true, "repository": "mstr-kiai/web-dossier", "source_repository": "mstr-kiai/web-dossier", "ci": "mstr_internal", "job": "web-dossier-.-m2021-.-stage-1-dev", "containment": { "kind": "artifact-manifest-chain" } },
+          { "id": "web-dossier-image", "kind": "image", "required": true, "repository": "mstr-kiai/container-web-dossier", "source_repository": "mstr-kiai/container-web-dossier", "ci": "mstr_internal", "job": "container-web-dossier-.-m2021-.-stage-1-docker", "artifact_id": "web-dossier", "containment": { "kind": "embedded-artifact-reference" } }
+        ] }
+      }
+    }
   }
 }

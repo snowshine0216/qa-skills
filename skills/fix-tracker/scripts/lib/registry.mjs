@@ -51,9 +51,17 @@ export function promoteQueued(entry, rootPr) {
 
 // Pure: archive a Built fix older than archiveDays
 export function shouldArchive(fix, now, archiveDays) {
-  if (fix.column !== 'built' || !fix.resolved_at) return false
-  const ageDays = (Date.parse(now) - Date.parse(fix.resolved_at)) / 86400_000
+  const builtAt = fix.first_built_at ?? fix.built_at ?? fix.resolved_at
+  if (fix.column !== 'built' || !builtAt) return false
+  const ageDays = (Date.parse(now) - Date.parse(builtAt)) / 86400_000
   return ageDays >= archiveDays
+}
+
+export function applyBuiltLifecycle(fix, cached, now) {
+  if (fix.column !== 'built') return { ...fix }
+  const firstBuiltAt = fix.first_built_at ?? cached?.first_built_at ?? fix.built_at
+    ?? cached?.built_at ?? (cached?.column === 'built' ? cached.resolved_at : null) ?? now
+  return { ...fix, first_built_at: firstBuiltAt, built_at: firstBuiltAt }
 }
 
 export function writeState(repoRoot, rootPr, state) {

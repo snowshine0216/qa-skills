@@ -12,6 +12,14 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — fix-tracker containment (v0.17.3.8)
+
+- [ ] **Isolate candidate-local evidence failures.** A missing or malformed manifest, failed compare, or transient request for one retained build must produce a target diagnostic without discarding valid matches from other candidates.
+- [ ] **Bound and retry external evidence requests.** Add request-level abort deadlines and transient retry policy for GitHub, Jenkins, and JFrog while keeping authentication failures fatal.
+- [ ] **Retire cached targets when topology changes.** Preserve removed or renamed target history as non-gating evidence instead of carrying stale `required: true` into classification.
+- [ ] **Serialize fix-tracker state writers.** Concurrent add/sweep processes must not share temporary names or lose registry and snapshot updates through read-modify-write races.
+- [ ] **Expose dashboard refresh failures.** Handle non-OK, network, and malformed-JSON responses without unhandled rejections; retain prior data and show an operator-visible degraded state.
+
 ## Followups — QPO requirements clarification (v0.17.3.7)
 
 - [ ] **Holdout trials 2/3 are paraphrased copies of trial 1.** Median-of-3 still runs; independent generative variance is not captured.

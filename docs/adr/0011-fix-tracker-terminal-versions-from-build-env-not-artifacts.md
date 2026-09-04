@@ -1,13 +1,24 @@
-# fix-tracker reads terminal war/image versions from Jenkins build env across two correlated jobs, not from artifacts
+# fix-tracker derives terminal containment from build evidence and embedded artifacts
 
-The `fix-tracker` skill's final output for a tracked fix is a **war version**
-and an **image version**. It obtains them by reading a **build environment
-variable** (`APPLICATION_VERSION`, fallback `BUILD_TAG`) from one Jenkins job
-and a **docker tag** from a *second* Jenkins job, selecting *which* build of
-each by finding the one whose `changeSet` contains the web-dossier merge
-commit, and declaring the fix **Built** only when **both** jobs report
-`SUCCESS`. It does **not** read Jenkins archived artifacts, and it does **not**
-pick "the latest build after the merge."
+The final output is a route-defined set of terminal targets, each with every retained
+containing Jenkins match and the history observed by previous sweeps. Build environment
+versions remain useful display metadata, but neither a build number nor an image tag proves
+containment. A fix is **Built** only when every required target has a successful match.
+
+## Superseding correction (2026-09-03)
+
+The earlier image `APPLICATION_VERSION` equality bridge is superseded. Container image tags and
+the embedded web-dossier WAR run on independent counters. Image containment is proven by reading
+the image build's container-repository checkout and selecting the configured artifact from
+`artifacts_info.json`; the embedded artifact's commit (or, for cross-repository MojoJS,
+embedded web-dossier version) is the correlation fact.
+
+MojoJS is not terminal at its stage-1 build. Its evidence chain is: MojoJS source commit →
+MojoJS build version → web-dossier manifest → BIWeb manifest → MojoJS version/commit (with the
+published `.zip.commithash` sidecar only as a fallback) → containing web-dossier WAR → x86 image
+whose `artifacts_info.json` embeds that WAR. JFrog access uses `JFROG_TOKEN`, loaded through the
+repository environment boundary. The resolver returns all Jenkins matches still retained and
+persists their union after later retention removes a row; it never invents unobserved history.
 
 ## The situation: the web-dossier build does not work how a tracker would assume
 

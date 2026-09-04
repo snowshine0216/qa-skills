@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  loadRegistry, addEntry, removeEntry, mergeJqlSeed, promoteQueued, shouldArchive, writeState, readState,
+  loadRegistry, addEntry, removeEntry, mergeJqlSeed, promoteQueued, shouldArchive, applyBuiltLifecycle, writeState, readState,
 } from '../lib/registry.mjs'
 
 let ROOT
@@ -58,6 +58,18 @@ describe('shouldArchive (pure)', () => {
   })
   it('never archives a non-Built fix', () => {
     expect(shouldArchive({ column: 'building', resolved_at: '2026-01-01T00:00:00Z' }, now, 3)).toBe(false)
+  })
+  it('ages a Built fix from immutable first_built_at before later resolved timestamps', () => {
+    expect(shouldArchive({ column: 'built', first_built_at: '2026-07-01T00:00:00Z', resolved_at: '2026-07-09T00:00:00Z' }, now, 3)).toBe(true)
+  })
+})
+
+describe('applyBuiltLifecycle (pure)', () => {
+  it('sets a new timestamp once and preserves it when a later sweep remains Built', () => {
+    const first = applyBuiltLifecycle({ column: 'built' }, null, '2026-07-01T00:00:00Z')
+    const later = applyBuiltLifecycle({ column: 'built' }, first, '2026-07-09T00:00:00Z')
+    expect(first).toMatchObject({ first_built_at: '2026-07-01T00:00:00Z', built_at: '2026-07-01T00:00:00Z' })
+    expect(later).toMatchObject({ first_built_at: '2026-07-01T00:00:00Z', built_at: '2026-07-01T00:00:00Z' })
   })
 })
 

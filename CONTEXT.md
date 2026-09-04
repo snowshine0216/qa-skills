@@ -507,12 +507,12 @@ _Avoid_: "manual step" (a hop is a state, not an action), conflating the two sta
 The ordered list of intermediate upstream package versions a tracked fix has reached, one per resolved hop (e.g. `react-object-browser@3.16.73 → react-report-editor@1.2607.22`). It is the "intermediate version" half of the tracked fix's output; the terminal WAR + image versions are separate.
 _Avoid_: "version chain" (chain is the topology), "version history".
 
-**Terminal build**:
-The pair of MicroStrategy-internal Jenkins jobs that turn a merged web-dossier bump into shippable artifacts for one release line: the **war job** (`web-dossier-.-<release>-.-stage-1-dev`, war version = the build's `APPLICATION_VERSION` env, fallback `BUILD_TAG`) and the **image job** (`container-web-dossier-.-<release>-.-stage-1-docker`, image version = the docker tag; x86 is canonical, `-arm64`/`-cgr` are optional variants). A tracked fix is **Built** only when *both* jobs whose git checkout includes the web-dossier merge commit have completed `SUCCESS`. Runs on the `mstr_internal` `jenkins.mjs` instance (`jenkins.internal.microstrategy.com`), distinct from `web_dossier_ci` (the tec-l WDIO controller).
+**Terminal target**:
+A route-declared shippable build or image. A tracked fix is **Built** only when every required target has a successful containing match. Source builds use checkout ancestry; container images use their checkout's `artifacts_info.json` embedded-artifact record, so an image tag is never treated as its WAR version. The tracker retains every visible match and unions matches observed by prior sweeps.
 _Avoid_: "the Jenkins build" (there are two jobs), "artifact" (war/image are not Jenkins-archived artifacts — they go to Nexus / a registry).
 
 **Build correlation**:
-The rule that picks *which* terminal build belongs to a tracked fix: the first build of the war/image job whose `changeSet` (git checkout) contains the web-dossier merge commit. Necessary because one build **batches many merges** (auto-version-bump commits by `svc-corp-jenkins` plus human pushes), so build number alone does not identify a fix.
+The route's evidence rule for deciding containment. For direct/package routes it is Git ancestry; for images it is the configured embedded artifact. MojoJS crosses artifacts through the web-dossier manifest → BIWeb manifest → MojoJS version/commit chain (JFrog), then requires the terminal web-dossier WAR and x86 image.
 _Avoid_: "latest build", "the build after the merge" (timestamp order is unreliable — builds batch).
 
 ### Dimension iteration (`Iterates:` grammar)

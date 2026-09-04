@@ -73,7 +73,7 @@ async function main(argv) {
   const cfg = config()
 
   if (verb === 'sweep') {
-    const snap = runSweep({ repoRoot, topology: loadTopology(), config: cfg,
+    const snap = await runSweep({ repoRoot, topology: loadTopology(), config: cfg,
       deps: { github, jenkins }, now: new Date().toISOString() })
     process.stdout.write(`swept ${snap.fixes.length} fix(es) at ${snap.generated_at}\n`)
     return 0
@@ -129,7 +129,7 @@ async function main(argv) {
     const reg = loadRegistry(repoRoot)
     const entry = reg.entries.find((e) => e.root_pr && `${e.root_pr.owner}__${e.root_pr.repo}__${e.root_pr.number}` === rest[0])
     if (!entry) { process.stderr.write('no such fix\n'); return 2 }
-    const fix = resolveFix({ rootPr: entry.root_pr, topology: loadTopology(), deps: { github, jenkins } })
+    const fix = await resolveFix({ rootPr: entry.root_pr, topology: loadTopology(), deps: { github, jenkins } })
     process.stdout.write(`${JSON.stringify(fix, null, 2)}\n`)
     return 0
   }

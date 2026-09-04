@@ -1,16 +1,15 @@
 ---
 name: fix-tracker
 disable-model-invocation: true
-description: Tracks a code fix as it propagates through the mstr-modules → react-report-editor → web-dossier build chain and serves an auto-refreshing board of every tracked fix's progress (version trail + terminal war/image versions). Collection (cron sweep) is decoupled from viewing (thin server). Verbs sweep/serve/add/remove/list/resolve.
+description: Tracks configured source, package, and artifact-manifest fixes to every retained containing terminal build/image and serves an auto-refreshing evidence board. Collection is decoupled from viewing. Verbs sweep/serve/add/remove/list/resolve.
 version: 0.1.0
 command: bash skills/fix-tracker/scripts/run.sh
 ---
 
 # fix-tracker
 
-Follows a **tracked fix** (one root PR + its single version-propagation chain) to its
-terminal war + image build. Glossary in [`CONTEXT.md`](../../CONTEXT.md) → *fix-tracker*;
-decision in [ADR 0011](../../docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md).
+Follows a **tracked fix** to route-declared terminal targets. Supported roots are web-dossier,
+react-report-editor, server, and MojoJS on the release lines in `config/topology.json`.
 
 ## Verbs
 
@@ -29,43 +28,21 @@ decision in [ADR 0011](../../docs/adr/0011-fix-tracker-terminal-versions-from-bu
 2. Install the sweep cron: `bash skills/fix-tracker/scripts/fixtracker-cron.sh install-cron`.
 3. View the board: `bash skills/fix-tracker/scripts/run.sh serve`.
 
-## Terminal (ADR 0011)
+## Containment (ADR 0011)
 
-war + image versions come from **Jenkins build env across two correlated jobs** on
-`mstr_internal` (`jenkins.internal.microstrategy.com`), never from artifacts. Built ✓ only
-when both the war job (`APPLICATION_VERSION`, fallback `BUILD_TAG`) and the x86 image job
-(docker tag) whose `changeSet` contains the web-dossier merge commit report `SUCCESS`.
+Each route declares required targets. A source build is containing when its checkout descends
+from the tracked commit. An image is containing when its container checkout's
+`artifacts_info.json` records the configured embedded artifact; image tags and embedded WAR
+versions are separate facts. The board shows all retained matches plus historical matches seen
+by earlier sweeps. Built means every required target has a successful containing match.
 
-Jenkins keeps only ~30 recent builds per job, so the build that first carried a fix is often
-already discarded when a sweep runs. When war changeSet-correlation misses, `resolveTerminal`
-falls back to **git ancestry** — the earliest surviving build whose `lastBuiltRevision`
-descends from the merge commit (`gh compare … behind_by == 0`), marked
-`warCorrelation: 'ancestry'`. The image job checks out `container-web-dossier` (no web-dossier
-revision to ancestry-test), so the image is bridged **version→version**: the earliest surviving
-image whose `APPLICATION_VERSION` equals a fix-containing surviving war build
-(`imageCorrelation: 'ancestry'`). `commitContains` retries transient compare 404s (secondary
-rate limiting) so the ancestry scan doesn't false-negative. `stickyTerminal` keeps an
-already-seen war/image from regressing to `null` on a later sweep. See
-[ADR 0011 → Correction 2026-07-02](../../docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md).
+MojoJS is an artifact-manifest route: MojoJS build → web-dossier manifest → BIWeb manifest →
+MojoJS commit, then a containing web-dossier WAR and x86 image. Set `JFROG_TOKEN` in `.env`.
 
-## Open items (§13)
-
-Live capture against `mstr_internal` (Task 12, see
-`scripts/test/fixtures/CAPTURE-NOTES.md`) confirmed the real field locations differ from
-the original placeholder shape: `APPLICATION_VERSION` and the docker tag
-(`METRICS_DOCKER[0].DOCKER_BUILD_TAG`) both live in the build's `actions[].parameters[]`
-(no EnvInject `injectedEnvVars` sub-API on these jobs — it 404s). Both parsers in
-`discovery.mjs` read the real shape first and keep the legacy `envMap`/`displayName`
-shapes as a documented fallback. `WINDOW_DEFAULT = 60` was confirmed generous against
-observed build-batching (~1-9 commits/build) and left unchanged.
-
-The first live run (BCIN-8897) wired and corrected the terminal reader — see
-[ADR 0011 → *Correction*](../../docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md):
-the shared `jenkins.mjs` CLI now supports the `--tree` passthrough (was silently dropped,
-so no builds were ever fetched); the **image** build is correlated by `APPLICATION_VERSION`
-equality-match against the war version (its `changeSet` tracks `artifacts_info`, not
-web-dossier, so commit-correlation is impossible); and `parseDockerTag` tolerates the
-ANSI-escape residue in the live `METRICS_DOCKER` value.
+Jenkins retention limits live rows; the tracker does not reconstruct discarded rows. It records
+the union of retained matches observed over time. Build metadata such as `APPLICATION_VERSION`
+and docker tags is displayed, but is not used as containment equality evidence. See
+[ADR 0011](../../docs/adr/0011-fix-tracker-terminal-versions-from-build-env-not-artifacts.md).
 
 ## Telemetry (run last)
 

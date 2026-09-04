@@ -7,7 +7,8 @@ import { snapshotPath, registryPath } from './lib/paths.mjs'
 import { resolveFix } from './lib/resolve.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const DASHBOARD = join(SCRIPT_DIR, '..', 'static', 'dashboard.html')
+const STATIC = join(SCRIPT_DIR, '..', 'static')
+const ASSETS = { '/styles.css': ['styles.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'] }
 
 function readSnapshot(repoRoot) {
   const p = snapshotPath(repoRoot)
@@ -16,10 +17,11 @@ function readSnapshot(repoRoot) {
 }
 
 function renderDashboard(refreshSeconds) {
-  return readFileSync(DASHBOARD, 'utf8').replace(/__REFRESH_SECONDS__/g, String(refreshSeconds))
+  const seconds = Number.isFinite(refreshSeconds) && refreshSeconds > 0 ? Math.floor(refreshSeconds) : 30
+  return readFileSync(join(STATIC, 'index.html'), 'utf8').replace('__REFRESH_SECONDS__', String(seconds))
 }
 
-function fixByKey(repoRoot, key, topology, deps) {
+async function fixByKey(repoRoot, key, topology, deps) {
   const p = registryPath(repoRoot)
   // Pre-first-sweep, registry.json doesn't exist yet — that's not an error, there's
   // just nothing tracked yet, same graceful shape as /api/snapshot's `initializing`.
@@ -32,10 +34,16 @@ function fixByKey(repoRoot, key, topology, deps) {
 
 // Effect: start the thin viewer; returns the http.Server
 export function startServer({ repoRoot, port, refreshSeconds, topology, deps }) {
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     if (req.url === '/' || req.url === '/index.html') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       res.end(renderDashboard(refreshSeconds))
+      return
+    }
+    if (ASSETS[req.url]) {
+      const [file, type] = ASSETS[req.url]
+      res.writeHead(200, { 'content-type': type })
+      res.end(readFileSync(join(STATIC, file)))
       return
     }
     if (req.url === '/api/snapshot') {
@@ -51,7 +59,7 @@ export function startServer({ repoRoot, port, refreshSeconds, topology, deps }) 
     const fixMatch = pathOnly.match(/^\/api\/fix\/(.+)$/)
     if (fixMatch) {
       try {
-        const fix = fixByKey(repoRoot, decodeURIComponent(fixMatch[1]), topology, deps)
+        const fix = await fixByKey(repoRoot, decodeURIComponent(fixMatch[1]), topology, deps)
         if (!fix) { res.writeHead(404); res.end('{"error":"not found"}'); return }
         res.writeHead(200, { 'content-type': 'application/json' })
         res.end(JSON.stringify(fix))

@@ -20,7 +20,22 @@ describe('server routes', () => {
     const res = await fetch(`${base}/`)
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/html')
-    expect(await res.text()).toContain('30')
+    expect(await res.text()).toContain('app.js')
+  })
+  it('injects a non-default refresh interval for the browser client', async () => {
+    server.close()
+    server = startServer({ repoRoot: ROOT, port: 0, refreshSeconds: 47, topology: {}, deps: {} })
+    await new Promise((r) => server.on('listening', r))
+    base = `http://127.0.0.1:${server.address().port}`
+    expect(await (await fetch(`${base}/`)).text()).toContain('data-refresh-seconds="47"')
+  })
+  it('serves split static assets with content types', async () => {
+    const css = await fetch(`${base}/styles.css`)
+    const js = await fetch(`${base}/app.js`)
+    expect(css.headers.get('content-type')).toContain('text/css')
+    expect(await css.text()).toContain('--')
+    expect(js.headers.get('content-type')).toContain('javascript')
+    expect(await js.text()).toContain('renderCard')
   })
   it('GET /api/snapshot pre-sweep returns initializing:true', async () => {
     const res = await fetch(`${base}/api/snapshot`)

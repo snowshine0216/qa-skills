@@ -3,10 +3,43 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { correlateBuild, correlateBuildByVersion, findWarBuild, findImageBuildByVersion, warBuildRows, listWarBuilds, imageBuildRows, listImageBuilds } from '../lib/jenkins.mjs'
+import { correlateBuild, correlateBuildByVersion, findWarBuild, findImageBuildByVersion, warBuildRows, listBuildRows, listWarBuilds, imageBuildRows, listImageBuilds, buildRows } from '../lib/jenkins.mjs'
 
 const FIX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 const read = (f) => readFileSync(join(FIX, f), 'utf8')
+
+describe('buildRows', () => {
+  it('falls back to APPLICATION_COMMIT_HASH when Jenkins BuildData is absent', () => {
+    const actions = [{ parameters: [
+      { name: 'APPLICATION_VERSION', value: '11.6.1000.00296' },
+      { name: 'APPLICATION_COMMIT_HASH', value: 'server-commit' },
+    ] }]
+    expect(buildRows({ builds: [{ number: 1, result: 'SUCCESS', actions }] })).toEqual([
+      { number: 1, result: 'SUCCESS', version: '11.6.1000.00296', dockerTag: null, checkoutSha: 'server-commit', url: null },
+    ])
+  })
+
+  it('retains the parsed METRICS_DOCKER tag on generic image rows', () => {
+    const actions = [{ _class: 'hudson.model.ParametersAction', parameters: [{ name: 'METRICS_DOCKER', value: '[{"DOCKER_BUILD_REPOSITORY":"web-dossier","DOCKER_BUILD_TAG":"m2021-.-11.6.1000.00278"}]' }] }]
+    expect(buildRows({ builds: [{ number: 2, result: 'SUCCESS', actions }] })[0].dockerTag).toBe('m2021-.-11.6.1000.00278')
+  })
+
+  it('selects an iserver tag when the route declares its Docker repository', () => {
+    const actions = [{ _class: 'hudson.model.ParametersAction', parameters: [{ name: 'METRICS_DOCKER', value: '[{"DOCKER_BUILD_REPOSITORY":"iserver","DOCKER_BUILD_TAG":"iserver-tag"},{"DOCKER_BUILD_REPOSITORY":"web-dossier","DOCKER_BUILD_TAG":"wrong"}]' }] }]
+    expect(buildRows({ builds: [{ number: 3, actions }] }, 'iserver')[0].dockerTag).toBe('iserver-tag')
+  })
+})
+
+describe('listBuildRows', () => {
+  it('forwards the configured CI to the runner', () => {
+    const calls = []
+    listBuildRows('configured-job', 60, (args, ci) => {
+      calls.push({ args, ci })
+      return JSON.stringify({ builds: [] })
+    }, undefined, 'configured-ci')
+    expect(calls[0].ci).toBe('configured-ci')
+  })
+})
 
 describe('correlateBuild (first build whose changeSet holds the commit)', () => {
   it('picks build 842 (lowest number) over 843, both containing the commit', () => {

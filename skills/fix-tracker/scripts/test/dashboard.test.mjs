@@ -1,157 +1,76 @@
-// skills/fix-tracker/scripts/test/dashboard.test.mjs
-//
-// F3 regression: dashboard.html's card() interpolated f.key / f.waiting_on /
-// warSource / trail segments straight into innerHTML with no escaping. Values
-// are internally-sourced today (repo names, version strings, Jira keys) but
-// there is no defense in depth if a future field carries less-trusted text —
-// e.g. a Jira summary containing `<img src=x onerror=...>`.
-//
-// dashboard.html is a static file with no bundler and the repo has no jsdom
-// installed at the root (only nested under skills/qa-plan-orchestrator), so
-// rather than add a new dependency mid-task, this extracts the inline
-// <script> body from the real shipped file and executes it in Node's
-// built-in vm module against a minimal DOM/fetch stub — exercising the exact
-// same source the browser runs, without a browser.
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import vm from 'node:vm'
+import { refreshDelay, renderBoard, renderCard } from '../../static/app.js'
 
-const DASHBOARD_PATH = join(process.cwd(), 'skills/fix-tracker/static/dashboard.html')
+const staticPath = (name) => join(process.cwd(), 'skills/fix-tracker/static', name)
 
-function extractInlineScript(html) {
-  const m = html.match(/<script>([\s\S]*?)<\/script>/)
-  if (!m) throw new Error('no inline <script> found in dashboard.html')
-  return m[1]
-}
-
-// Minimal fake element: only tracks innerHTML/textContent, enough for the
-// dashboard script's DOM surface (getElementById + .innerHTML/.textContent).
-function makeElement() {
-  return { innerHTML: '', textContent: '' }
-}
-
-function makeDom() {
-  const elements = {
-    board: makeElement(),
-    queued: makeElement(),
-    'queued-body': makeElement(),
-    shipped: makeElement(),
-    'shipped-body': makeElement(),
-    badge: makeElement(),
-  }
-  const document = {
-    getElementById: (id) => elements[id],
-    title: '',
-  }
-  return { document, elements }
-}
-
-function runDashboardScript(snapshot) {
-  const script = extractInlineScript(readFileSync(DASHBOARD_PATH, 'utf8'))
-    .replace('__REFRESH_SECONDS__', '30')
-  const { document, elements } = makeDom()
-  const sandbox = {
-    document,
-    fetch: async () => ({ json: async () => snapshot }),
-    setInterval: () => {},
-    console,
-  }
-  vm.createContext(sandbox)
-  vm.runInContext(`${script}\nglobalThis.__refresh = refresh;`, sandbox)
-  return sandbox.__refresh().then(() => ({ document, elements }))
-}
-
-describe('dashboard.html inline script — HTML escaping', () => {
-  it('escapes a malicious f.key so it renders as text, not markup', async () => {
-    const snapshot = {
-      fixes: [{
-        key: '<img src=x onerror=alert(1)>',
-        column: 'source_fixed',
-        hops: [],
-      }],
-    }
-    const { elements } = await runDashboardScript(snapshot)
-    expect(elements.board.innerHTML).not.toContain('<img src=x onerror=alert(1)>')
-    expect(elements.board.innerHTML).toContain('&lt;img')
+describe('fix-tracker board', () => {
+  it('splits markup, styles, and behaviour into static assets', () => {
+    const html = readFileSync(staticPath('index.html'), 'utf8')
+    expect(html).toContain('styles.css')
+    expect(html).toContain('app.js')
+    expect(html).not.toContain('<style>')
+    expect(html).not.toContain('<script>')
   })
 
-  it('escapes waiting_on and version-trail repo/version strings', async () => {
-    const snapshot = {
-      fixes: [{
-        key: 'BCIN-1',
-        column: 'source_fixed',
-        waiting_on: '<script>evil()</script>',
-        hops: [{ repo: 'org/<b>repo</b>', published_version: '1.<i>2</i>.3' }],
-      }],
-    }
-    const { elements } = await runDashboardScript(snapshot)
-    expect(elements.board.innerHTML).not.toContain('<script>evil()</script>')
-    expect(elements.board.innerHTML).not.toContain('<b>repo</b>')
-    expect(elements.board.innerHTML).not.toContain('1.<i>2</i>.3')
+  it('uses the server-configured refresh interval', () => {
+    expect(refreshDelay({ body: { dataset: { refreshSeconds: '47' } } })).toBe(47_000)
   })
 
-  it('escapes the warDrift source label', async () => {
-    const snapshot = {
-      fixes: [{
-        key: 'BCIN-1',
-        column: 'built',
-        hops: [],
-        terminal: { war: { warVersionSource: '<b>envMap</b>' } },
-      }],
-    }
-    const { elements } = await runDashboardScript(snapshot)
-    expect(elements.board.innerHTML).not.toContain('<b>envMap</b>')
+  it('places unsupported routes in a distinct visible board lane', () => {
+    const html = renderBoard([{ key: 'unsupported', column: 'unsupported_route', hops: [], terminal: { targets: [] }, unsupported_route: { repository: 'org/repo', release_line: 'm9999' } }])
+    expect(html).toContain('Unsupported routes')
+    expect(html).toContain('org/repo')
   })
 
-  it('renders the archived (Recently shipped) strip from snapshot.archived', async () => {
-    const snapshot = {
-      fixes: [],
-      archived: [{ key: 'BCIN-OLD', column: 'built', hops: [
-        { repo: 'mstr-modules/react-object-browser', published_version: '3.16.73' },
-      ] }],
-    }
-    const { elements } = await runDashboardScript(snapshot)
-    expect(elements['shipped-body'].innerHTML).toContain('BCIN-OLD')
-    expect(elements['shipped-body'].innerHTML).toContain('react-object-browser@3.16.73')
+  it('renders generic targets, summaries, and retained history', () => {
+    const html = renderCard({
+      key: 'mstr-kiai__mojojs__10126', column: 'built', release_line: 'm2021',
+      route: { propagation: { kind: 'artifact-manifest-chain' } }, hops: [],
+      terminal: { targets: [{ id: 'web-dossier-war', kind: 'build', required: true,
+        first_seen: { number: 69, result: 'SUCCESS', version: '11.6.0900.01920' },
+        latest_successful: { number: 72, result: 'SUCCESS', version: '11.6.0900.01924' },
+        matches: [{ number: 69, result: 'SUCCESS', version: '11.6.0900.01920', evidence: { kind: 'artifact-manifest-chain', war_version: '11.6.0900.01920', web_dossier_commit: 'wd123456789', biweb_version: '11.6.1', biweb_commit: 'bi123456789', mojojs_version: '11.6.2', mojojs_commit: 'mojo123456789' } }, { number: 72, result: 'SUCCESS', version: '11.6.0900.01924' }] },
+      { id: 'web-dossier-image', kind: 'image', required: true,
+        first_seen: { number: 154, result: 'SUCCESS', dockerTag: 'm2609-.-11.6.0900.01126' },
+        latest_successful: { number: 161, result: 'SUCCESS', dockerTag: 'm2609-.-11.6.0900.01133' },
+        matches: [{ number: 161, result: 'SUCCESS', dockerTag: 'm2609-.-11.6.0900.01133', embedded_artifact: { version: '11.6.0900.01924' }, evidence: { kind: 'embedded-artifact-reference', verified_upstream_war: { war_version: '11.6.0900.01924' } } }] }] },
+    })
+    expect(html).toContain('web-dossier-war')
+    expect(html).toContain('required')
+    expect(html).toContain('11.6.0900.01920')
+    expect(html).toContain('11.6.0900.01924')
+    expect(html).toContain('2 retained')
+    expect(html).toContain('History')
+    expect(html).toContain('m2609-.-11.6.0900.01133')
+    expect(html).toContain('WD 11.6.0900.01920')
+    expect(html).toContain('BIWeb 11.6.1')
+    expect(html).toContain('MojoJS 11.6.2')
+    expect(html).toContain('embeds 11.6.0900.01924')
   })
 
-  it('shows a placeholder in the shipped strip when archived is empty', async () => {
-    const snapshot = { fixes: [], archived: [] }
-    const { elements } = await runDashboardScript(snapshot)
-    expect(elements['shipped-body'].innerHTML).toContain('none')
+  it('renders unsupported routes distinctly and escapes opaque data', () => {
+    const html = renderCard({ key: '<img>', column: 'unsupported_route', release_line: '<m2021>', hops: [],
+      unsupported_route: { repository: '<repo>', release_line: '<branch>' }, terminal: { targets: [{ id: '<target>', required: true, matches: [] }] } })
+    expect(html).not.toContain('<img>')
+    expect(html).toContain('&lt;img&gt;')
+    expect(html).toContain('Unsupported route')
   })
 
-  // The terminal war/image build number + version are the whole point of the tracker but
-  // card() never printed them — only the hop trail. Surface them on the card.
-  it('renders the terminal war + image build numbers and versions', async () => {
-    const snapshot = {
-      fixes: [{
-        key: 'BCIN-8897',
-        column: 'built',
-        hops: [{ repo: 'mstr-modules/react-object-browser', published_version: '3.16.73' }],
-        terminal: {
-          war: { number: 33942, result: 'SUCCESS', warVersion: '11.6.0700.01379', warCorrelation: 'ancestry' },
-          image: { number: 26596, result: 'SUCCESS', dockerTag: 'm2021-.-11.6.0700.01444', imageCorrelation: 'ancestry' },
-        },
-      }],
-    }
-    const { elements } = await runDashboardScript(snapshot)
-    const html = elements.board.innerHTML
-    expect(html).toContain('33942')
-    expect(html).toContain('11.6.0700.01379')
-    expect(html).toContain('26596')
-    expect(html).toContain('m2021-.-11.6.0700.01444')
+  it('renders flat source-ancestry provenance', () => {
+    const html = renderCard({ key: 'server', column: 'built', hops: [], terminal: { targets: [{ id: 'server-release-linux', required: true, matches: [{ number: 5, result: 'SUCCESS', version: '11.6', evidence: { kind: 'source-ancestry', repository: 'mstr-kiai/server', ancestor: '1234567890abcdef', descendant: 'fedcba0987654321', contains: true } }] }] } })
+    expect(html).toContain('mstr-kiai/server: 1234567890ab → fedcba098765')
   })
 
-  it('escapes terminal version/tag strings (defense in depth)', async () => {
-    const snapshot = {
-      fixes: [{
-        key: 'BCIN-1', column: 'built', hops: [],
-        terminal: { war: { number: 1, result: 'SUCCESS', warVersion: '<b>v</b>' }, image: null },
-      }],
-    }
-    const { elements } = await runDashboardScript(snapshot)
-    expect(elements.board.innerHTML).not.toContain('<b>v</b>')
+  it('distinguishes retained and historical build evidence and restores actionability', () => {
+    const html = renderCard({ key: 'needs-action', column: 'stalled', waiting_on: 'web-dossier', stall_reason: 'needs-push', hops: [], terminal: { targets: [{
+      id: 'web-dossier-war', required: true, retention_gap: true, retained_count: 1, historical_count: 2,
+      matches: [{ number: 1, result: 'SUCCESS', version: 'old', retained: false }, { number: 2, result: 'SUCCESS', version: 'new', retained: true }],
+    }] } })
+    expect(html).toContain('1 retained · 2 historical')
+    expect(html).toContain('Retention gap')
+    expect(html).toContain('Waiting on: web-dossier')
+    expect(html).toContain('Needs push')
   })
 })

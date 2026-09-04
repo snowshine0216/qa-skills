@@ -1,8 +1,8 @@
 # fix-tracker
 
-Cron-swept board tracking a fix through mstr-modules → react-report-editor → web-dossier
-to its terminal war + image build. See `SKILL.md` for verbs and `CONTEXT.md` (fix-tracker
-glossary) + ADR 0011 for the model.
+Cron-swept containment board for configured direct, package, and artifact-manifest PR routes.
+It reports all retained containing builds/images and the history observed by previous sweeps.
+See `SKILL.md`, `CONTEXT.md`, and ADR 0011 for the model.
 
 ## Quick start
 
@@ -24,7 +24,7 @@ bash skills/fix-tracker/scripts/fixtracker-cron.sh uninstall-cron
 
 - Pure core: `scripts/lib/{model,discovery,topology,paths}.mjs`
 - Effects: `scripts/lib/{github,jenkins,jira,resolve,registry,sweep}.mjs`
-- Viewer: `scripts/server.mjs` + `static/dashboard.html`
+- Viewer: `scripts/server.mjs` + `static/{index.html,styles.css,app.js}`
 - Committed topology: `config/topology.json`
 - Runtime state (gitignored): `output/fix-tracker/`
 
@@ -37,6 +37,12 @@ default build-correlation window (`WINDOW_DEFAULT = 60` in `scripts/lib/jenkins.
 confirmed generous against the observed build-batching rate.
 
 ## Known limitations
+
+- Only configured repository/release routes are supported; unsupported routes are displayed as
+  `unsupported_route`, not mistaken for a CI failure.
+- Image tags do not identify their embedded WAR. Containment reads the container checkout's
+  `artifacts_info.json`. MojoJS additionally requires the web-dossier → BIWeb → MojoJS JFrog
+  manifest chain (`JFROG_TOKEN`).
 
 - **Registry read-modify-write race.** A concurrent `sweep` (JQL seed write) and a
   human `cli.mjs add` both read-modify-write `registry.json` with no lock —

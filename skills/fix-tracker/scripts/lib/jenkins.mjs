@@ -3,14 +3,15 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { parseApplicationVersion, parseDockerTag } from './discovery.mjs'
+import { normalizeBuildRows } from './containment/buildRows.mjs'
 
 export const WINDOW_DEFAULT = 60
 
 const JENKINS_CLI = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'jenkins', 'scripts', 'jenkins.mjs')
 
 // Effect boundary: wrap the shared jenkins.mjs, scoped to the mstr_internal instance
-export function defaultJenkinsRunner(args) {
-  return execFileSync(process.execPath, [JENKINS_CLI, '--ci', 'mstr_internal', ...args],
+export function defaultJenkinsRunner(args, ci = 'mstr_internal') {
+  return execFileSync(process.execPath, [JENKINS_CLI, '--ci', ci, ...args],
     { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
 }
 
@@ -65,14 +66,24 @@ export function warBuildRows(buildsJson) {
   const builds = [...(buildsJson.builds ?? [])].sort((a, b) => a.number - b.number)
   return builds.map((b) => {
     const { value, source } = parseApplicationVersion(JSON.stringify(b))
+    const fallbackSha = (b.actions ?? []).flatMap((action) => action?.parameters ?? [])
+      .find((parameter) => parameter?.name === 'APPLICATION_COMMIT_HASH')?.value ?? null
     return {
       number: b.number,
       result: b.result ?? null,
-      gitSha: (b.actions ?? []).find((a) => a?.lastBuiltRevision?.SHA1)?.lastBuiltRevision?.SHA1 ?? null,
+      gitSha: (b.actions ?? []).find((a) => a?.lastBuiltRevision?.SHA1)?.lastBuiltRevision?.SHA1 ?? fallbackSha,
       warVersion: value,
       warVersionSource: source,
     }
   })
+}
+
+export const buildRows = normalizeBuildRows
+
+export function listBuildRows(job, windowN = WINDOW_DEFAULT, run = defaultJenkinsRunner, dockerRepository, ci = 'mstr_internal') {
+  const buildsJson = JSON.parse(run(['status', '--job', job,
+    '--tree', `builds[number,result,url,actions[lastBuiltRevision[SHA1],parameters[name,value]]]{0,${windowN}}`], ci))
+  return normalizeBuildRows(buildsJson, dockerRepository)
 }
 
 // Effect: fetch the surviving war builds with their built revision + version, so resolve.mjs

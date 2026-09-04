@@ -1,3 +1,14 @@
+## [0.17.3.8] - 2026-09-03
+
+### Added
+
+- **Route-aware fix containment.** `fix-tracker` now follows direct server and web-dossier changes, report-editor package propagation, and MojoJS manifest propagation to every retained containing build, WAR, and x86 image across `m2021` and `m2609`.
+- **Generic target history.** The board and persisted snapshot expose required targets, retained and previously observed matches, first/latest successful versions, and explicit retention gaps.
+
+### Fixed
+
+- **Container image correlation.** Image containment now verifies the configured embedded artifact at each container commit instead of equating the image tag with its embedded WAR or server build version.
+
 ## [0.17.3.7] - 2026-09-03
 
 ### Added
