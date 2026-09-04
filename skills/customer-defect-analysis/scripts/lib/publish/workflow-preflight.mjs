@@ -1,5 +1,8 @@
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { assertCandidateHunt } from '../diagnosis/candidate-hunt.mjs'
+import { assertDeploymentLineage } from '../diagnosis/deployment-lineage.mjs'
+import { renderCodePathFindings, validateSmokingGun } from '../diagnosis/smoking-gun.mjs'
 import { assertRuntimeEvidenceFiles, classifyFailureLayer, validateFailureLayerInput, validateRuntimeEvidence } from '../diagnosis/runtime-evidence.mjs'
 import { decideDiagnosis } from '../diagnosis/rca-gate.mjs'
 import { validateReproductionEquivalence } from '../reproduction/complaint-equivalence.mjs'
@@ -13,8 +16,7 @@ import { renderRecommendedOwnership, validateTeamRouting } from '../routing/team
 import { isEvidenceLocator } from '../causation/evidence-values.mjs'
 import { assertDraftMode, assertLockedInvestigationResult } from '../causation/draft-preflight.mjs'
 
-const ARTIFACT_ONLY = 'artifact-only'
-const REPRODUCE = 'reproduce-and-diagnose'
+const ARTIFACT_ONLY = 'artifact-only', REPRODUCE = 'reproduce-and-diagnose'
 
 function readJson(path, label) {
   if (!existsSync(path)) throw new Error(`${label} is required before publish`)
@@ -65,8 +67,8 @@ function validatedAttachments({ root, analysisDir }) {
   assertAttachmentEvidenceFiles({ runRoot: root, ledger })
 }
 
-function recommendedOwnership(markdown) {
-  const match = String(markdown).match(/#{2,3} Recommended ownership\s*\n([\s\S]*?)(?=\n#{2,3} |$)/)
+function sectionBody(markdown, heading) {
+  const match = String(markdown).match(new RegExp(`#{2,3} ${heading}\\s*\\n([\\s\\S]*?)(?=\\n#{2,3} |$)`))
   return match?.[1].trim() ?? ''
 }
 
@@ -76,7 +78,7 @@ function validatedRouting({ analysisDir, markdown }) {
   if (!result.valid) throw new Error(`team routing is invalid:\n- ${result.errors.join('\n- ')}`)
   assertLocalEvidence({ root: analysisRoot(analysisDir), locators: routing.evidence, label: 'team routing evidence' })
   for (const alternative of routing.alternatives) assertLocalEvidence({ root: analysisRoot(analysisDir), locators: alternative.evidence, label: 'team routing alternative evidence' })
-  if (recommendedOwnership(markdown) !== renderRecommendedOwnership(routing)) {
+  if (sectionBody(markdown, 'Recommended ownership') !== renderRecommendedOwnership(routing)) {
     throw new Error('recommended ownership section must exactly match validated team routing')
   }
 }
@@ -95,7 +97,7 @@ function readMode(analysisDir) {
   return decision.mode
 }
 
-function reproduceArtifacts({ analysisDir, ledger }) {
+function reproduceArtifacts({ analysisDir, ledger, markdown }) {
   const selection = readJson(join(analysisDir, 'object-selection.json'), 'object selection')
   if (typeof selection?.envId !== 'string' || !selection.envId.trim() || !selection?.criteria
     || !Array.isArray(selection?.candidates) || !selection?.inventoryQuery) {
@@ -156,6 +158,13 @@ function reproduceArtifacts({ analysisDir, ledger }) {
   }
   const repro = readJson(join(analysisDir, 'repro-status.json'), 'reproduction status')
   assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus: repro?.inhouseStatus })
+  const smokingGun = readJson(join(analysisDir, 'smoking-gun.json'), 'smoking gun')
+  const smokingGunResult = validateSmokingGun(smokingGun)
+  if (!smokingGunResult.valid) throw new Error(`smoking gun is invalid:\n- ${smokingGunResult.errors.join('\n- ')}`)
+  assertLocalEvidence({ root: analysisRoot(analysisDir), locators: [...smokingGun.evidence, ...(smokingGun.status === 'located' ? [smokingGun.locator] : [])], label: 'smoking-gun evidence' })
+  if (sectionBody(markdown, 'Code-path findings') !== renderCodePathFindings(smokingGun)) throw new Error('code-path findings section must exactly match validated smoking-gun record')
+  assertCandidateHunt({ analysisDir, ledger, smokingGun, readJson, assertLocalEvidence, analysisRoot, nextChecks: sectionBody(markdown, 'Recommended next engineering checks') })
+  assertDeploymentLineage({ analysisDir, markdown, readJson, assertLocalEvidence, analysisRoot })
 }
 
 function assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus }) {
@@ -174,9 +183,7 @@ export function assertWorkflowArtifacts({ analysisDir, ledger, markdown }) {
   const markers = [join(analysisDir, 'workflow-schema.json'), join(analysisDir, '.cda-v2-init')]
   const siblings = ['intake-decision.json', 'attachment-review.json', 'team-routing.json', 'object-selection.json', 'runtime-evidence.json', 'failure-layer.json']
   const v2Workspace = markers.some(existsSync) || siblings.some((name) => existsSync(join(analysisDir, name)))
-  if (v2Workspace && ledger?.schemaVersion !== 2) {
-    throw new Error('workflow-schema marker requires schemaVersion 2 causation ledger')
-  }
+  if (v2Workspace && ledger?.schemaVersion !== 2) throw new Error('workflow-schema marker requires schemaVersion 2 causation ledger')
   if (ledger?.schemaVersion !== 2) return
   const root = analysisRoot(analysisDir)
   validatedAttachments({ root, analysisDir })
@@ -185,8 +192,6 @@ export function assertWorkflowArtifacts({ analysisDir, ledger, markdown }) {
   validatedRouting({ analysisDir, markdown })
   const mode = readMode(analysisDir)
   assertDraftMode({ markdown, mode })
-  if (mode === ARTIFACT_ONLY && ledger.failureLayer !== 'unresolved') {
-    throw new Error('artifact-only mode requires causation failureLayer: unresolved')
-  }
-  if (mode === REPRODUCE) reproduceArtifacts({ analysisDir, ledger })
+  if (mode === ARTIFACT_ONLY && ledger.failureLayer !== 'unresolved') throw new Error('artifact-only mode requires causation failureLayer: unresolved')
+  if (mode === REPRODUCE) reproduceArtifacts({ analysisDir, ledger, markdown })
 }

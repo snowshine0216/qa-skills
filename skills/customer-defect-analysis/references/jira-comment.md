@@ -62,12 +62,15 @@ the Result.
 
 ### Code-path findings
 
-Keep this concise and human-readable. If there is no code-level clue, say so and skip
-file dumps. Do not paste the generated hyp-id ledger projection here.
+For reproduce-and-diagnose, this section must exactly match `renderCodePathFindings` of
+`analysis/smoking-gun.json`. Keep this concise and human-readable. Do not paste the
+generated hyp-id ledger projection here. Do not call the located line an introducing PR.
+Artifact-only drafts do not require a smoking-gun record.
 
 ### Deployment lineage
 
-Record verified deployment/version lineage, or explicitly name the evidence gap.
+For reproduce-and-diagnose, this section must exactly match `renderDeploymentLineage` of
+`analysis/deployment-lineage.json`. Artifact-only drafts do not require a deployment-lineage record.
 
 ### Regression assessment
 

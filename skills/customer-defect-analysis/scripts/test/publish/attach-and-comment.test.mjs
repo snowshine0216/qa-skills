@@ -9,6 +9,8 @@ import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { baseLedger } from '../causation/fixtures.mjs'
 import { reproducedCommentDraft } from '../draft/comment-draft.mjs'
 import { buildObjectSelection } from '../../lib/reproduction/object-selection.mjs'
+import { renderDeploymentLineage } from '../../lib/diagnosis/deployment-lineage.mjs'
+import { renderCodePathFindings } from '../../lib/diagnosis/smoking-gun.mjs'
 import { renderRecommendedOwnership } from '../../lib/routing/team-routing.mjs'
 
 const SCRIPT = fileURLToPath(
@@ -285,9 +287,38 @@ describe('attach-and-comment.sh', () => {
       discriminatingEvidence: layerEvidence.discriminatingEvidence, clientFailureEvidence: layerEvidence.clientFailureEvidence,
     }))
     writeFileSync(join(cwd, 'causation.json'), JSON.stringify(ledger, null, 2))
+    const smokingGun = {
+      status: 'located',
+      repository: 'ssf',
+      path: 'ssf.js',
+      symbol: 'write_date',
+      locator: 'analysis/ssf-write-date-case-115.txt',
+      liveInput: 'rv=0.006246217131634',
+      observedOutput: '00:08:00',
+      expectedOutput: '00:09:00',
+      seNextCheck: 'Unit format rv=0.006246217131634 mask hh:mm:ss and expect 00:09:00.',
+      evidence: ['analysis/ssf-write-date-case-115.txt'],
+    }
+    writeFileSync(join(cwd, 'smoking-gun.json'), JSON.stringify(smokingGun, null, 2))
+    writeFileSync(join(root, smokingGun.locator), 'case 115 wraps 59.673s to 00 without carrying a minute')
+    const lineage = {
+      status: 'located',
+      libraryVersion: '11.6.0700.00397J',
+      iServerVersion: '11.6.0700.00500',
+      librarySource: 'api-status',
+      iServerSource: 'api-status',
+      evidence: ['analysis/library-status.json'],
+    }
+    writeFileSync(join(cwd, 'library-status.json'), JSON.stringify({
+      webVersion: lineage.libraryVersion,
+      iServerVersion: lineage.iServerVersion,
+    }, null, 2))
+    writeFileSync(join(cwd, 'deployment-lineage.json'), JSON.stringify(lineage, null, 2))
     writeFileSync(join(cwd, 'root-cause.md'), reproducedCommentDraft(ledger, {
       ownership: renderRecommendedOwnership(route),
-      nextChecks: '1. Add a focused validation test.',
+      codePath: renderCodePathFindings(smokingGun),
+      lineage: renderDeploymentLineage(lineage),
+      nextChecks: smokingGun.seNextCheck,
     }))
     const curlLog = join(cwd, 'curl.log')
     const mockCurl = writeMockCurl(cwd, { recordFormFile: curlLog })

@@ -32,11 +32,11 @@
 
 ### Code-path findings
 
-<!-- Keep this concise and human-readable. If there is no code-level clue, say so and skip file dumps. -->
+<!-- Project analysis/smoking-gun.json with renderCodePathFindings. Do not edit this section independently. -->
 
 ### Deployment lineage
 
-<!-- Record verified deployment or version lineage, or state that it is unavailable. -->
+<!-- Project analysis/deployment-lineage.json with renderDeploymentLineage. Do not edit this section independently. -->
 
 ### Regression assessment
 
@@ -88,11 +88,11 @@
 
 ### Code-path findings
 
-<!-- Keep this concise and human-readable. If there is no code-level clue, say so and skip file dumps. -->
+<!-- Optional. Artifact-only mode does not require analysis/smoking-gun.json. Keep this concise. -->
 
 ### Deployment lineage
 
-<!-- Record verified deployment or version lineage, or state that it is unavailable. -->
+<!-- Optional. Artifact-only mode does not require analysis/deployment-lineage.json. Record verified deployment or version lineage, or state that it is unavailable. -->
 
 ### Regression assessment
 

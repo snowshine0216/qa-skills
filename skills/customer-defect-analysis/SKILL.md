@@ -122,7 +122,8 @@ a customer reproduction and must not start RCA. Details:
 [references/complaint-identity.md](references/complaint-identity.md).
 Use [references/inspect.md](references/inspect.md) and invoke the `diagnosing-bugs`
 skill in **diagnosis-only** mode: form a tight signal, distinguish hypotheses, trace the mechanism,
-and do not patch source. Resolve product source from evidence and local repositories
+and do not patch source. Persist Library (`webVersion`) and iServer (`iServerVersion`)
+into `analysis/deployment-lineage.json`. Resolve product source from evidence and local repositories
 before considering an evidence-backed clone; record ambiguity rather than guessing.
 
 **Done when:** diagnosis-only RCA started only after equivalent reproduction against
@@ -145,8 +146,11 @@ regression, a suspected regression, or not a proven regression, matching
 `changeStatus`. The first paragraph must restate `lock.primary` (`surface`,
 `objectKind`, `symptom`). Secondary observations go under Discriminating control
 or optional Related observation; they cannot be the Result. Naming an introducing
-PR requires a validated introducing candidate. Keep **Code-path findings** short;
-do not paste the generated hyp-id section into the comment.
+PR requires a validated introducing candidate. **Code-path findings** is the
+smoking-gun projection of `analysis/smoking-gun.json`; keep it short and do not
+edit it independently of that record. **Deployment lineage** must persist Library
+and iServer versions from `analysis/deployment-lineage.json`. Do not paste the generated hyp-id section
+into the comment.
 Classification stays in `analysis/causation.json`; **Regression assessment** is the
 short axes projection. Include evidence-backed **Recommended ownership** (team, reason,
 alternatives, confidence, and next lookup if unknown). Do not put `!file|thumbnail!`

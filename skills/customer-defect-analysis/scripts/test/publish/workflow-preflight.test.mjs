@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { renderDeploymentLineage } from '../../lib/diagnosis/deployment-lineage.mjs'
+import { renderCodePathFindings } from '../../lib/diagnosis/smoking-gun.mjs'
 import { assertWorkflowArtifacts } from '../../lib/publish/workflow-preflight.mjs'
 import { renderRecommendedOwnership } from '../../lib/routing/team-routing.mjs'
 import { buildObjectSelection } from '../../lib/reproduction/object-selection.mjs'
@@ -35,6 +37,91 @@ function routing() {
   return {
     recommendedTeam: 'Visualization Engineering', reason: 'CODEOWNERS names the affected path.',
     evidence: ['analysis/ownership.md'], confidence: 'high', alternatives: [], currentAssignee: 'Triage',
+  }
+}
+
+function locatedSmokingGun() {
+  return {
+    status: 'located',
+    repository: 'ssf',
+    path: 'ssf.js',
+    symbol: 'write_date',
+    locator: 'analysis/ssf-write-date-case-115.txt',
+    liveInput: 'rv=0.006246217131634',
+    observedOutput: '00:08:00',
+    expectedOutput: '00:09:00',
+    seNextCheck: 'Unit format rv=0.006246217131634 mask hh:mm:ss and expect 00:09:00.',
+    evidence: ['analysis/ssf-write-date-case-115.txt', 'analysis/ssf-live-format.json'],
+  }
+}
+
+function locatedLineage() {
+  return {
+    status: 'located',
+    libraryVersion: '11.6.0700.00397J',
+    iServerVersion: '11.6.0700.00500',
+    librarySource: 'api-status',
+    iServerSource: 'api-status',
+    evidence: ['analysis/library-status.json'],
+  }
+}
+
+function reproduceMarkdown({ result, smokingGun = locatedSmokingGun(), lineage = locatedLineage(), nextChecks } = {}) {
+  const expectedCheck = smokingGun.status === 'located' ? smokingGun.seNextCheck : smokingGun.nextLookup
+  return [
+    ...(result ? ['## Investigation result', '', result, ''] : []),
+    '## Detailed reproduction steps',
+    '',
+    '1. Replay.',
+    '',
+    '### Code-path findings',
+    '',
+    renderCodePathFindings(smokingGun),
+    '',
+    '### Deployment lineage',
+    '',
+    renderDeploymentLineage(lineage),
+    '',
+    '## Recommended ownership',
+    '',
+    renderRecommendedOwnership(routing()),
+    '',
+    '### Recommended next engineering checks',
+    '',
+    nextChecks ?? expectedCheck,
+  ].join('\n')
+}
+
+function completeHunt(overrides = {}) {
+  return {
+    status: 'complete',
+    ticketKeySearch: {
+      command: 'gh search prs "ISSUE-1"',
+      outcome: 'empty',
+      evidence: 'analysis/candidate-hunt/ticket-key-search.txt',
+    },
+    fileBlame: {
+      command: 'git log -S write_date -- ssf.js',
+      outcome: 'hits',
+      evidence: 'analysis/candidate-hunt/file-blame.txt',
+    },
+    ...overrides,
+  }
+}
+
+function huntLocators(record) {
+  return [...new Set([
+    ...(Array.isArray(record.evidence) ? record.evidence : []),
+    ...(typeof record.ticketKeySearch?.evidence === 'string' ? [record.ticketKeySearch.evidence] : []),
+    ...(typeof record.fileBlame?.evidence === 'string' ? [record.fileBlame.evidence] : []),
+  ])]
+}
+
+function writeHunt(root, record) {
+  mkdirSync(join(root, 'analysis', 'candidate-hunt'), { recursive: true })
+  writeJson(root, 'analysis/candidate-hunt.json', record)
+  for (const locator of huntLocators(record)) {
+    writeFileSync(join(root, locator), 'captured hunt command output\n')
   }
 }
 
@@ -210,6 +297,16 @@ function writeReproduceChain(root, { equivalence = equivalentReproduction() } = 
   writeFileSync(join(root, 'analysis', 'client-control.md'), 'captured discriminating evidence')
   writeJson(root, 'analysis/repro-status.json', { inhouseStatus: 'reproduced-confirmed' })
   writeJson(root, 'analysis/reproduction-equivalence.json', equivalence)
+  const smokingGun = locatedSmokingGun()
+  writeJson(root, 'analysis/smoking-gun.json', smokingGun)
+  writeFileSync(join(root, smokingGun.locator), 'case 115 wraps 59.673s to 00 without carrying a minute')
+  writeFileSync(join(root, 'analysis', 'ssf-live-format.json'), '{"rv":"0.006246217131634","observed":"00:08:00"}')
+  const lineage = locatedLineage()
+  writeJson(root, 'analysis/library-status.json', {
+    webVersion: lineage.libraryVersion,
+    iServerVersion: lineage.iServerVersion,
+  })
+  writeJson(root, 'analysis/deployment-lineage.json', lineage)
   return {
     ...v2Ledger(), failureLayer: 'frontend-client',
     failureLayerEvidence: {
@@ -299,7 +396,7 @@ describe('assertWorkflowArtifacts', () => {
     const root = workspace()
     writeRequiredBase(root, 'reproduce-and-diagnose')
     const ledger = writeReproduceChain(root)
-    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
+    const markdown = reproduceMarkdown()
     expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown })).not.toThrow()
     writeJson(root, 'analysis/network/other.json', [])
     expect(() => assertWorkflowArtifacts({
@@ -307,6 +404,115 @@ describe('assertWorkflowArtifacts', () => {
       ledger: { ...ledger, failureLayerEvidence: { ...ledger.failureLayerEvidence, runtimeEvidence: ['analysis/network/other.json'] } },
       markdown,
     })).toThrow(/failure-layer evidence locators must exactly match ledger evidence projection/)
+  })
+
+  it('rejects reproduce mode without a smoking-gun record', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    rmSync(join(root, 'analysis', 'smoking-gun.json'), { force: true })
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger, markdown: reproduceMarkdown(),
+    })).toThrow(/smoking gun is required/)
+  })
+
+  it('rejects reproduce mode when Code-path findings do not match the smoking-gun record', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n### Code-path findings\n\noperator edited\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
+      .toThrow('code-path findings section must exactly match validated smoking-gun record')
+  })
+
+  it('allows artifact-only v2 runs without smoking-gun.json', () => {
+    const root = workspace()
+    writeRequiredBase(root)
+    expect(existsSync(join(root, 'analysis', 'smoking-gun.json'))).toBe(false)
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: artifactOnlyMarkdown(),
+    })).not.toThrow()
+  })
+
+  it('rejects reproduce mode without a deployment-lineage record', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    rmSync(join(root, 'analysis', 'deployment-lineage.json'), { force: true })
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger, markdown: reproduceMarkdown(),
+    })).toThrow(/deployment lineage is required/)
+  })
+
+  it('rejects reproduce mode when Deployment lineage does not match the deployment-lineage record', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    const markdown = reproduceMarkdown().replace(
+      renderDeploymentLineage(locatedLineage()),
+      'operator edited',
+    )
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
+      .toThrow('deployment lineage section must exactly match validated deployment-lineage record')
+  })
+
+  it('allows artifact-only v2 runs without deployment-lineage.json', () => {
+    const root = workspace()
+    writeRequiredBase(root)
+    expect(existsSync(join(root, 'analysis', 'deployment-lineage.json'))).toBe(false)
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: artifactOnlyMarkdown(),
+    })).not.toThrow()
+  })
+
+  it('rejects suspected-regression without a candidate-hunt record', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = { ...writeReproduceChain(root), changeStatus: 'suspected-regression' }
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger, markdown: reproduceMarkdown(),
+    })).toThrow(/candidate hunt is required/)
+  })
+
+  it('rejects suspected-regression with an empty ticket-key search and no fileBlame when the smoking gun is located', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = { ...writeReproduceChain(root), changeStatus: 'suspected-regression' }
+    writeHunt(root, completeHunt({ fileBlame: undefined }))
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger, markdown: reproduceMarkdown(),
+    })).toThrow(/fileBlame is required when ticket-key search is empty and smoking gun is located/)
+  })
+
+  it('accepts suspected-regression with a complete hunt of empty ticket-key search plus fileBlame', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = { ...writeReproduceChain(root), changeStatus: 'suspected-regression' }
+    writeHunt(root, completeHunt())
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger, markdown: reproduceMarkdown(),
+    })).not.toThrow()
+  })
+
+  it('accepts no-regression-evidence with a located smoking gun and no candidate hunt', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = { ...writeReproduceChain(root), changeStatus: 'no-regression-evidence' }
+    expect(existsSync(join(root, 'analysis', 'candidate-hunt.json'))).toBe(false)
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger, markdown: reproduceMarkdown(),
+    })).not.toThrow()
+  })
+
+  it('rejects reproduce mode when recommended next checks omit the smoking-gun SE next check', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'),
+      ledger,
+      markdown: reproduceMarkdown({ nextChecks: '1. Request logs.' }),
+    })).toThrow(/recommended next engineering checks must include the smoking-gun SE next check/)
   })
 
   it('rejects a v2 reproduce chain that uses schemaVersion 1 five-dimension equivalence', () => {
@@ -320,7 +526,7 @@ describe('assertWorkflowArtifacts', () => {
       ['target', 'Information window for the grid visualization'],
       ['customerSymptom', 'Information window opens with no data'],
     ]))
-    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
+    const markdown = reproduceMarkdown()
     expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
       .toThrow('reproduction equivalence schemaVersion must be 2 so surface and objectKind are load-bearing')
   })
@@ -421,7 +627,7 @@ describe('assertWorkflowArtifacts', () => {
       ambiguity: [],
     })
     const ledger = writeReproduceChain(root, { equivalence: hiltonNearbySplit() })
-    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
+    const markdown = reproduceMarkdown()
     expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
       .toThrow(/reproduction-equivalence outcome must be equivalent for reproduced-confirmed/)
   })
@@ -488,19 +694,9 @@ describe('assertWorkflowArtifacts', () => {
       ambiguity: [],
     })
     const ledger = writeReproduceChain(root, { equivalence: nearbySplit11479() })
-    const markdown = [
-      '## Investigation result',
-      '',
-      '**Result:** The customer complaint is the Transaction Conditions authoring editor on a transactional grid: Required Filter On lists only Advanced Expression; Disable lists grid columns.',
-      '',
-      '## Detailed reproduction steps',
-      '',
-      '1. Replay.',
-      '',
-      '## Recommended ownership',
-      '',
-      renderRecommendedOwnership(routing()),
-    ].join('\n')
+    const markdown = reproduceMarkdown({
+      result: '**Result:** The customer complaint is the Transaction Conditions authoring editor on a transactional grid: Required Filter On lists only Advanced Expression; Disable lists grid columns.',
+    })
     expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
       .toThrow(/reproduction-equivalence outcome must be equivalent/)
   })

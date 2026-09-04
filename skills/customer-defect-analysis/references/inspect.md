@@ -3,6 +3,12 @@
 
 Stay on the session from [reproduce.md](./reproduce.md). Pin `-s="${PLAYWRIGHT_CLI_SESSION:-cda-BCFR-5960}"` on every `playwright-cli` call. Hook **before** the failing click — a hook after the click misses the request.
 
+## 0. Capture Library and iServer versions
+
+After login/repro on this same session, fetch `/MicroStrategyLibrary/api/status` (same-origin) first. Persist the JSON at `analysis/library-status.json`. Copy `webVersion` → `libraryVersion` and `iServerVersion` → `iServerVersion` into `analysis/deployment-lineage.json` with source `api-status`. Do not use the Account menu as the only first attempt.
+
+If either version is missing, open Account `[data-feature-id="navbar-account"]` and capture the Version footer as `libraryVersion` with source `account-menu`. Persist iServer from status when present. If iServer is still missing, set status `unresolved` and write `nextLookup` asking to fetch the iServer version. Do not invent versions.
+
 ## 1. Hook, replay, correlate, then dump
 
 `playwright-cli run-code` listeners persist on the page object. Store captures on `page.__cdaCaptures` and console events on `page.__cdaConsole`. Do not stack listeners: skip install when `page.__cdaHooked` is set (or `page.off` the prior handler before `page.on`). Node `require('fs')` is unavailable in run-code — do not write files from inside the snippet. Dump with a second run-code that **returns** the array; write JSON from the shell.
@@ -290,23 +296,20 @@ Write the delta into `analysis/root-cause.md`: which field changed, which unit/f
 
 ## 4. Then search local product clones
 
-After the request delta is written, resolve the source repository using [source-resolution.md](./source-resolution.md), then search the selected checkout for the action name and Filter Panel. If `rg` or the clone is missing, say so — do not hide that as empty hits.
+After the request delta is written, resolve the source repository using [source-resolution.md](./source-resolution.md), then search the resolved clone for the failing action, metric format, and live raw value. If `rg` or the clone is missing, say so — do not hide that as empty hits.
 
 ```bash
-REPO="$HOME/Documents/Repository"
-paths=()
-[ -d "$REPO/web-dossier" ] && paths+=("$REPO/web-dossier")
-[ -d "$REPO/web" ] && paths+=("$REPO/web")
+CLONE="<resolved-clone-path>"
 if ! command -v rg >/dev/null 2>&1; then
   echo "rg is missing; say so in analysis/root-cause.md — do not treat as empty hits."
-elif [ "${#paths[@]}" -eq 0 ]; then
-  echo "clone missing under $REPO; say so in analysis/root-cause.md — do not treat as empty hits."
+elif [ ! -d "$CLONE" ]; then
+  echo "clone missing; say so in analysis/root-cause.md — do not treat as empty hits."
 else
-  rg -n -S 'rebuildDocument|mojoRWManipulation|Filter Panel' "${paths[@]}" | head
+  rg -n -S "$FAILING_ACTION|$METRIC_FORMAT|$LIVE_RAW_VALUE" "$CLONE" | head
 fi
 ```
 
-Record matching paths in `analysis/code-notes.md`. If no clone is present, say so in `analysis/root-cause.md` and continue the RCA from the captured requests — name the gap; do not block inspect on a missing checkout.
+Record matching paths in `analysis/code-notes.md` and capture a snippet under `analysis/` (not a live Git path). Persist `analysis/smoking-gun.json` as `located` or `unresolved`. If no clone is present, say so in `analysis/root-cause.md` and continue the RCA from the captured requests — name the gap; do not block inspect on a missing checkout.
 
 ## 5. Classify the runtime layer before RCA
 
@@ -350,9 +353,11 @@ Follow [skills/jira-cli/references/strategyagile.md](../../jira-cli/references/s
 
 1. Read **Jira Integration** comments on the ticket (bot PR URLs).
 2. Then `gh search prs "<ISSUE-KEY>"`. Keep titles matching `^ISSUE-KEY[;:]`.
-3. If `analysis/code-notes.md` names a source file in GitHub (for example mojojs `AgDataInterface.getNewHeader`), use blame/history to discover candidates.
-4. Inspect each candidate's parent diff, merge date, deployed lineage, and actual changed
-   line. Compare them with the equivalent good/first-bad window.
+3. If that search is empty and `analysis/smoking-gun.json` is `located`, run `git log -S` / blame on the captured path in the resolved clone. Persist the command, exit code, and commit list under `analysis/candidate-hunt/`, and record the hunt in `analysis/candidate-hunt.json`.
+4. If `gh` or Jira exits non-zero, auth fails, or comments could not be read, record `status: hunt-failed` with a stderr locator. Never describe a failed search as an empty search.
+
+Inspect each surviving candidate's parent diff, merge date, deployed lineage, and actual changed
+line. Compare them with the equivalent good/first-bad window.
 
 Assign each candidate one role from `introducing`, `exposing-enabling`,
 `guard-enforcement`, `incomplete-fix`, `repair`, `related`, or `unproven`. A ticket link,
@@ -360,10 +365,8 @@ comment, blame result, nearby guard, or later repair PR is not introducing evide
 
 Call it an introducing PR only when temporal, deployment, parent-diff, end-to-end mechanism, and
 counterfactual/differential gates all pass. Otherwise write the actual role and gaps.
-Do not block inspect on an empty search.
-
-If `gh` or Jira exits non-zero, auth fails, or comments could not be read, record that the
-hunt failed. Do not describe a failed search as an empty search.
+Do not block inspect on an empty search. Persist the recorded hunt even when both ticket-key
+search and file blame are empty.
 
 ## 9. Write the causal ledger and readable projection
 

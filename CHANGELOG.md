@@ -1,3 +1,15 @@
+## [0.17.3.15] - 2026-09-04
+
+### Added
+
+- **SE-facing smoking gun for customer defect analysis.** Reproduce-and-diagnose publish requires `analysis/smoking-gun.json`. **Code-path findings** must match that record (file, live input/output, next unit check) so an SE can start without opening `code-notes.md`.
+- **Mechanism-first introducing-PR hunt.** Suspected or proven regression requires `analysis/candidate-hunt.json`. A ticket-key miss is not the end of the hunt: if the smoking gun is located, run `git log -S` / blame. Blame never auto-labels `introducing`.
+- **Library and iServer versions in Deployment lineage.** Fetch `GET /MicroStrategyLibrary/api/status` (`webVersion` + `iServerVersion`) first; Account menu footer is the 26.08 fallback. Both versions are required for a located lineage.
+
+### Changed
+
+- **Inspect source search** is driven by the failing action, metric format, and live raw value, not a hardcoded Filter Panel grep.
+
 ## [0.17.3.14] - 2026-09-04
 
 ### Added

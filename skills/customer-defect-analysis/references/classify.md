@@ -91,6 +91,9 @@ An `introducing` PR must pass all of these gates:
 Ticket links, comments, blame, and repair PRs are discovery evidence only. When a gate is
 missing, record the candidate's actual role and the evidence gap; do not call it introducing.
 
+Blame and `git log -S` hits stay `unproven` or `related` until those introducing gates pass.
+The candidate hunt never assigns `introducing`.
+
 ## Team routing
 
 Recommend the most appropriate team from evidence, not the current Jira assignee. Rank
