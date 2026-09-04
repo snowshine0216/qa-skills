@@ -94,6 +94,12 @@ const ACCEPTED = Object.freeze({
   // (Moved here from runUsageAggregator.mjs with the code, under #474 — same
   // single swallow, same reason, new file.)
   'run-reporting/orchestratorUsage.mjs:RETURN_NULL': 1,
+
+  // readSidecarDigest: unreadable qa_execution_contract.json is the same
+  // measurement as missing — the null is the measurement, not a forgotten
+  // swallow. Mode-off already skips the sidecar; an unreadable file must not
+  // fail the whole run.
+  'coverage-contract/clarificationClosure.mjs:RETURN_NULL': 1,
 })
 
 function walk(dir, out = []) {

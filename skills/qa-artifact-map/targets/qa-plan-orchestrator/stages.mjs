@@ -14,5 +14,5 @@ export const stages = [
   { stageId: 'phase5a', name: 'Review & Refactor', description: 'Audit context artifacts, refactor draft, produce review notes', agents: 'qa-reviewer + qa-refactor' },
   { stageId: 'phase5b', name: 'Checkpoint Refactor', description: 'Evaluate shipment-readiness checkpoints, refactor draft', agents: 'qa-reviewer + qa-refactor' },
   { stageId: 'phase6', name: 'Quality Refactor', description: 'Final layering, few-shot cleanup, promotion-readiness', agents: 'general-purpose LLM agent (phase6 sub-agent)' },
-  { stageId: 'phase7', name: 'Finalization', description: 'Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` from reviewed executable scenarios, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`)', agents: 'qa-dep-classifier + qa-wiki-compiler (optional)' },
+  { stageId: 'phase7', name: 'Finalization', description: 'Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` and always-emitted `qa_clarification_closure.json`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`)', agents: 'qa-dep-classifier + qa-wiki-compiler (optional)' },
 ]

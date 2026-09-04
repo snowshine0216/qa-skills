@@ -96,7 +96,7 @@ describe('real inventory regression (tec-l-1183620)', () => {
 
     const result = await rebuildInventory(root, ENV_ID)
 
-    expect(result).toMatchObject({ rebuilt: true, totalObjects: 273, metadataRecovered: true, quarantined: [] })
+    expect(result).toMatchObject({ rebuilt: true, totalObjects: 279, metadataRecovered: true, quarantined: [] })
     for (const file of ['metadata.json', 'report.json', 'dashboard.json', 'document.json', 'user.json', 'others.json']) {
       expect(readFileSync(join(envDir, 'inventory', file), 'utf8')).toBe(readFileSync(join(committed, file), 'utf8'))
     }

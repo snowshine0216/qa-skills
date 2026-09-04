@@ -1,3 +1,9 @@
+## [0.17.3.11] - 2026-09-04
+
+### Fixed
+
+- **Remaining `npm test` oracles after #818.** Artifact-map phase 7 description matches SKILL.md’s always-emitted `qa_clarification_closure.json`; Stage 5 knowledge_save tests spawn the checkout `runStage` so the fixture copy is not missing `qa-plan-orchestrator`; inventory rebuild pin is 279; CDT production-promotion authority copies the sealed 140-file tree instead of the dirty live `output/` subject-run dirs.
+
 ## [0.17.3.10] - 2026-09-04
 
 ### Added

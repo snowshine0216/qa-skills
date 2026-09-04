@@ -14,15 +14,15 @@ import { deps, gateInput, oid, realVerification, tree } from "./capsuleFixtures.
 import { production, stageGateArgs } from "./evidenceFixtures.mjs";
 import { addFullWorktree, assertLockedTree, git, lockDirectories, makeHistory, stage1PromotionFixture, synthesizeSuccessor, unlockDirectories,
   writeProtected } from "./gitFixtures.mjs";
-import { producerShapedE2, relocatedArtifactTree, writeEvidence } from "./profileFixtures.mjs";
+import { producerShapedE2, profileArtifacts, relocatedArtifactTree, root, writeEvidence } from "./profileFixtures.mjs";
 import { STAGE_2_CONTRACT, STAGE_3_CONTRACT, STAGE_4_CONTRACT, STAGE_5_CONTRACT, STAGE_6_CONTRACT, SUCCESSOR_CHANGED_PATHS,
   SUCCESSOR_PATHS } from "../../lib/stageTrust/contract.mjs";
 import { fileURLToPath } from "node:url";
 import { validStage4Artifacts } from "../../lib/stageTrust/rollout.mjs";
 import { before, rfc3339 } from "../../lib/stageTrust/observation.mjs";
-import { profileArtifacts, root } from "./profileFixtures.mjs";
+import { sealedProductionHome } from "./productionFixtures.mjs";
 import { rolloutGroup, stage4Groups } from "./rolloutFixtures.mjs";
-import { CANONICAL_REPOSITORY_ROOT, historicalChain, productionPromotion } from "../../stage-trust.mjs";
+import { historicalChain, productionPromotion } from "../../stage-trust.mjs";
 import { authorityPayload } from "../../lib/stageTrust/authority.mjs";
 
 const LAUNCHER = fileURLToPath(new URL("../../stage-trust.mjs", import.meta.url));
@@ -158,21 +158,23 @@ it("rejects an early manifest leaf changed after a later leaf is read", async ()
     .rejects.toThrow("BOUND_ANCESTOR_RACED");
 });
 it("integrates canonical production promotion with capture through a temporary output seam", async () => {
-  const predecessor = "a6bd5b384612764636a973c64f3ed6ed453068e3", paths = stageTrustPaths(CANONICAL_REPOSITORY_ROOT);
-  const productionFs = createStageTrustFs(process.cwd());
-  const promoted = await productionPromotion({ predecessorSeal: paths.stage1PromotionSeal, commit: predecessor }, paths, productionFs);
-  const history = await makeHistory(), outputDir = await mkdtemp(join(tmpdir(), "stage-trust-production-capture-")), fs = createStageTrustFs(history.root);
-  const entries = Object.fromEntries(await Promise.all(SUCCESSOR_PATHS.map(async (path) => [path, await fs.entryAtCommit(history.successor, path)])));
-  const bound = promoted.closure.boundRepositoryBlobs, testFs = { ...fs, approvedPredecessor: predecessor,
-    commitParent: async (commit) => commit === history.successor ? predecessor : productionFs.commitParent(commit),
-    commitTree: async (commit) => commit === predecessor ? productionFs.commitTree(commit) : fs.commitTree(commit),
-    entryAtCommit: async (commit, path) => bound[path] ? { ...bound[path], type: "blob" } : entries[path] ?? fs.entryAtCommit(commit, path),
-    changedPaths: async () => SUCCESSOR_CHANGED_PATHS, isFirstParentAncestor: async () => true, worktreeStatus: async () => "",
-    validatePromotion: (input) => productionPromotion(input, paths, productionFs), verifyRepositoryFiles: async () => {},
-    writePackage: (path, documents, prior, final, selectedCommit) =>
-      fs.writePackage(path, documents, prior, final, null, selectedCommit) };
-  await expect(captureSuccessor({ stage: 2, predecessorSeal: paths.stage1PromotionSeal, predecessorCommit: predecessor,
-    successorCommit: history.successor, outputDir }, testFs)).resolves.toEqual(expect.any(Object));
+  const predecessor = "a6bd5b384612764636a973c64f3ed6ed453068e3", home = await sealedProductionHome();
+  const paths = stageTrustPaths(home), productionFs = createStageTrustFs(process.cwd());
+  try {
+    const promoted = await productionPromotion({ predecessorSeal: paths.stage1PromotionSeal, commit: predecessor }, paths, productionFs);
+    const history = await makeHistory(), outputDir = await mkdtemp(join(tmpdir(), "stage-trust-production-capture-")), fs = createStageTrustFs(history.root);
+    const entries = Object.fromEntries(await Promise.all(SUCCESSOR_PATHS.map(async (path) => [path, await fs.entryAtCommit(history.successor, path)])));
+    const bound = promoted.closure.boundRepositoryBlobs, testFs = { ...fs, approvedPredecessor: predecessor,
+      commitParent: async (commit) => commit === history.successor ? predecessor : productionFs.commitParent(commit),
+      commitTree: async (commit) => commit === predecessor ? productionFs.commitTree(commit) : fs.commitTree(commit),
+      entryAtCommit: async (commit, path) => bound[path] ? { ...bound[path], type: "blob" } : entries[path] ?? fs.entryAtCommit(commit, path),
+      changedPaths: async () => SUCCESSOR_CHANGED_PATHS, isFirstParentAncestor: async () => true, worktreeStatus: async () => "",
+      validatePromotion: (input) => productionPromotion(input, paths, productionFs), verifyRepositoryFiles: async () => {},
+      writePackage: (path, documents, prior, final, selectedCommit) =>
+        fs.writePackage(path, documents, prior, final, null, selectedCommit) };
+    await expect(captureSuccessor({ stage: 2, predecessorSeal: paths.stage1PromotionSeal, predecessorCommit: predecessor,
+      successorCommit: history.successor, outputDir }, testFs)).resolves.toEqual(expect.any(Object));
+  } finally { await rm(home, { recursive: true, force: true }); }
 });
 it("rejects a coherently replaced Stage 5 entry seal without the production approver", async () => {
   const predecessor = { stage4Commit: "a".repeat(40), capsuleChain: {}, referenceRegistry: [{ id: "stage-4:gate-result.json", sha256: "b".repeat(64) }] };

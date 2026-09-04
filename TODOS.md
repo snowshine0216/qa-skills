@@ -14,13 +14,13 @@ Parked programs (do not copy items here):
 
 ## Followups — remaining `npm test` reds after #808 (v0.17.3.9)
 
-These fail on current `main` (Documents checkout `fe3cc71f5`) and are unchanged by the sqlite / Stage 5 close work:
+Landed on `fix/npm-test-remaining-reds` (v0.17.3.11). Live `productionPromotion` against a dirty Documents `output/customer-defect-triage` (`<issueKey>/runs/` extras) still fails; the unit test uses a sealed 140-file copy.
 
-- [ ] **`runStageKnowledgeSave.test.mjs`.** Stage `knowledge_save` finalize exits 1; resume cannot `stat` `cost_report.json`.
-- [ ] **`realInventoryRegression.test.mjs`.** Rebuild of `tec-l-1183620` reports `totalObjects` 281 vs committed 273.
-- [ ] **`stageTrust/authority.test.mjs`.** `RELOCATED_ARTIFACT_TREE_INVALID` on the production-promotion seam.
-- [ ] **`silentFailureInventory.test.mjs`.** Unaccepted swallow `coverage-contract/clarificationClosure.mjs:RETURN_NULL`.
-- [ ] **`qaPlanOrchestrator.test.mjs`.** Artifact-map phase-7 description still omits always-emitted `qa_clarification_closure.json` after #816.
+- [x] **`runStageKnowledgeSave.test.mjs`.** Spawn checkout `runStage.mjs`; fixture copy lacked `qa-plan-orchestrator`.
+- [x] **`realInventoryRegression.test.mjs`.** Rebuild pin 273 → 279 (committed shards were already byte-identical).
+- [x] **`stageTrust/authority.test.mjs`.** Isolate production-promotion from live output dirt via sealed-tree fixture.
+- [x] **`silentFailureInventory.test.mjs`.** Accept `coverage-contract/clarificationClosure.mjs:RETURN_NULL`.
+- [x] **`qaPlanOrchestrator.test.mjs`.** Sync artifact-map phase-7 description with SKILL.md.
 
 ## Followups — customer-defect-analysis evidence workflow (v0.17.3.10)
 
