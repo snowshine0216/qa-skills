@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "vizType": { "statement": "Replace with the customer visualization type.", "evidence": [] },
   "slots": {
     "metrics": [],
@@ -9,5 +9,7 @@
   },
   "filtersAndParameters": { "statement": "Replace with the customer filters and parameters.", "evidence": [] },
   "target": { "kind": "unknown", "statement": "Replace with the customer target.", "evidence": [] },
-  "customerSymptom": { "kind": "unknown", "statement": "Replace with the customer symptom.", "evidence": [] }
+  "customerSymptom": { "kind": "unknown", "statement": "Replace with the customer symptom.", "evidence": [] },
+  "surface": { "kind": "authoring", "statement": "Replace with the customer surface.", "evidence": [] },
+  "objectKind": { "kind": "unknown", "statement": "Replace with the customer object kind.", "evidence": [] }
 }

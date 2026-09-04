@@ -43,6 +43,23 @@ function nearbySplitRecord() {
   }
 }
 
+function nearbySplit11479Record() {
+  return {
+    schemaVersion: 2,
+    comparedTo: 'customer-complaint-contract',
+    dimensions: [
+      dimension('vizType', { observed: 'Transactional grid in the Transaction Conditions editor' }),
+      dimension('slots', { observed: 'empty editor slots' }),
+      dimension('filtersAndParameters', { observed: 'Required Filter On lists only Advanced Expression' }),
+      dimension('target', { observed: 'Transaction Conditions configuration editor' }),
+      dimension('customerSymptom', { observed: 'Required Filter On lists only Advanced Expression' }),
+      dimension('surface', { verdict: 'mismatch', observed: 'consumption Presentation-mode Submit' }),
+      dimension('objectKind', { verdict: 'mismatch', observed: 'field-group Approval Comments' }),
+    ],
+    outcome: 'nearby-split',
+  }
+}
+
 describe('diagnosis-only RCA gate', () => {
   it('starts diagnosis only after a confirmed successful in-house reproduction', () => {
     expect(decideDiagnosis({
@@ -70,6 +87,16 @@ describe('diagnosis-only RCA gate', () => {
       inhouseStatus: 'reproduced-confirmed',
       runtimeEvidence,
       reproductionEquivalence: nearbySplitRecord(),
+    }))
+      .toEqual({ start: false, mode: 'not-started' })
+  })
+
+  it('does not start diagnosis for a 11479-shaped v2 surface and objectKind nearby-split', () => {
+    expect(decideDiagnosis({
+      mode: 'reproduce-and-diagnose',
+      inhouseStatus: 'reproduced-confirmed',
+      runtimeEvidence,
+      reproductionEquivalence: nearbySplit11479Record(),
     }))
       .toEqual({ start: false, mode: 'not-started' })
   })

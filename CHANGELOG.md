@@ -1,3 +1,18 @@
+## [0.17.3.14] - 2026-09-04
+
+### Added
+
+- **Same-ticket complaint lock for defect analysis.** v2 intake detects a ticket-internal narrative split (authoring vs consumption, grid vs field-group, or multiple object ids), snapshots named `documentID=` / Library object ids under `ticket/related-objects/`, and fail-closes publish until `complaint-lock.json` names one primary and labels every competing narrative secondary.
+- **Surface and object-kind are load-bearing.** Complaint-contract v2 records `surface` (`authoring` | `consumption`) and `objectKind` (`grid` | `field-group` | `visualization` | `other` | `unknown`). A consumption field-group Submit against an authoring-grid editor contract is nearby-split and cannot start RCA. Eval 12 covers BCDA-11479.
+
+### Changed
+
+- **Confirm and Investigation result quote the locked primary.** The confirm prompt must quote `lock.primary`; Investigation result must restate its surface, objectKind, and symptom. Secondary observations go under Discriminating control or optional Related observation.
+
+### Security
+
+- **Fail-closed same-ticket identity.** Flattened `Steps to Reproduce:` headings (same-line text) split; a v2 contract whose surface or objectKind disagrees with `lock.primary` cannot publish; v2 reproduce-mode equivalence must be schemaVersion 2 so surface and objectKind are load-bearing.
+
 ## [0.17.3.13] - 2026-09-04
 
 ### Added

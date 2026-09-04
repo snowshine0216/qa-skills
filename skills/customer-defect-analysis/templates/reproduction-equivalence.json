@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "comparedTo": "customer-complaint-contract",
   "dimensions": [
     {
@@ -32,6 +32,20 @@
     },
     {
       "id": "customerSymptom",
+      "loadBearing": true,
+      "verdict": "unknown",
+      "observed": "TBD",
+      "evidence": []
+    },
+    {
+      "id": "surface",
+      "loadBearing": true,
+      "verdict": "unknown",
+      "observed": "TBD",
+      "evidence": []
+    },
+    {
+      "id": "objectKind",
       "loadBearing": true,
       "verdict": "unknown",
       "observed": "TBD",

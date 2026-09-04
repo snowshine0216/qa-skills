@@ -164,6 +164,29 @@ describe('reproduced draft contract', () => {
     })).toBe(true)
   })
 
+  it('accepts optional Related observation immediately after Discriminating control', () => {
+    const withRelated = BCIN_REPRODUCED_DRAFT.replace(
+      '### Discriminating control\nDisable lists columns; Required does not.\n',
+      [
+        '### Discriminating control',
+        'Disable lists columns; Required does not.',
+        '### Related observation',
+        'Submit highlighting is a nearby-split observation, not the customer case.',
+        '',
+      ].join('\n'),
+    )
+    expect(reproducedDraftMeetsContract(withRelated)).toBe(true)
+    expect(reproducedDraftMeetsContract(fixture('eval-12-bcda-11479-editor.md'))).toBe(true)
+  })
+
+  it('rejects Related observation anywhere except after Discriminating control', () => {
+    const beforeControl = BCIN_REPRODUCED_DRAFT.replace(
+      '### Discriminating control\n',
+      '### Related observation\nNearby split.\n### Discriminating control\n',
+    )
+    expect(reproducedDraftMeetsContract(beforeControl)).toBe(false)
+  })
+
   it('rejects the introducing PR heading when regression is not proven', () => {
     const markdown = fixture('reproduced-no-pr.md')
     expect(reproducedDraftMeetsContract(markdown, {

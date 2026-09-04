@@ -4,6 +4,10 @@ export const DIMENSION_IDS = Object.freeze([
   'vizType', 'slots', 'filtersAndParameters', 'target', 'customerSymptom',
 ])
 
+export const V2_DIMENSION_IDS = Object.freeze([
+  ...DIMENSION_IDS, 'surface', 'objectKind',
+])
+
 export const VERDICTS = Object.freeze(['match', 'mismatch', 'unknown'])
 
 export const OUTCOMES = Object.freeze(['equivalent', 'nearby-split', 'not-reproduced', 'blocked'])
@@ -25,7 +29,7 @@ export function validateReproductionEquivalence(record) {
   if (!isRecord(record)) return { valid: false, errors: ['reproduction equivalence must be an object'] }
   const errors = [
     ...shapeErrors(record),
-    ...dimensionErrors(record.dimensions),
+    ...dimensionErrors(record.dimensions, record.schemaVersion),
     ...outcomeErrors(record),
   ]
   return { valid: errors.length === 0, errors }
@@ -33,22 +37,30 @@ export function validateReproductionEquivalence(record) {
 
 function shapeErrors(record) {
   return [
-    ...(record.schemaVersion === 1 ? [] : ['schemaVersion must be 1']),
+    ...([1, 2].includes(record.schemaVersion) ? [] : ['schemaVersion must be 1 or 2']),
     ...(record.comparedTo === COMPARED_TO ? [] : ['comparedTo must be customer-complaint-contract']),
     ...(hasOnlyKeys(record, TOP_LEVEL_KEYS) ? [] : ['reproduction equivalence has extra or missing top-level keys']),
   ]
 }
 
-function dimensionErrors(dimensions) {
-  if (!Array.isArray(dimensions) || dimensions.length !== DIMENSION_IDS.length) {
-    return ['dimensions must contain vizType, slots, filtersAndParameters, target, and customerSymptom once']
+function dimensionIdsFor(schemaVersion) {
+  return schemaVersion === 2 ? V2_DIMENSION_IDS : DIMENSION_IDS
+}
+
+function dimensionListError(ids) {
+  return `dimensions must contain ${ids.slice(0, -1).join(', ')}, and ${ids.at(-1)} once`
+}
+
+function dimensionErrors(dimensions, schemaVersion) {
+  const expected = dimensionIdsFor(schemaVersion)
+  const message = dimensionListError(expected)
+  if (!Array.isArray(dimensions) || dimensions.length !== expected.length) {
+    return [message]
   }
   const ids = dimensions.map((row) => row?.id)
-  const unique = new Set(ids).size === DIMENSION_IDS.length
-  const complete = DIMENSION_IDS.every((id) => ids.includes(id))
-  if (!unique || !complete) {
-    return ['dimensions must contain vizType, slots, filtersAndParameters, target, and customerSymptom once']
-  }
+  const unique = new Set(ids).size === expected.length
+  const complete = expected.every((id) => ids.includes(id))
+  if (!unique || !complete) return [message]
   return dimensions.flatMap(rowErrors)
 }
 

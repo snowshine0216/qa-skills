@@ -28,6 +28,8 @@
 
 <!-- Name the control that distinguishes the failing path from a passing path. -->
 
+<!-- Optional: ### Related observation — lock.secondary only; must not replace the Result. -->
+
 ### Code-path findings
 
 <!-- Keep this concise and human-readable. If there is no code-level clue, say so and skip file dumps. -->
@@ -81,6 +83,8 @@
 ### Discriminating control
 
 <!-- Name the control that distinguishes the failing path, or state that none was available. -->
+
+<!-- Optional: ### Related observation — lock.secondary only; must not replace the Result. -->
 
 ### Code-path findings
 

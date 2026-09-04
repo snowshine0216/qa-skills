@@ -59,8 +59,15 @@ Use environment ID `tec-l-1183620` by default. An operator may explicitly overri
 Judge inventory adequacy and the in-house fixture against the
 **customer-complaint contract**, not TSE reconstruction steps. A Category-trend
 control of a Date-trend customer object is a control, not the fixture. Confirmed
-reproduction requires every load-bearing dimension to be equivalent to that
-contract; a load-bearing mismatch is nearby-split and does not start RCA.
+reproduction requires every load-bearing dimension — including v2 `surface` and
+`objectKind` — to match the locked primary; a load-bearing mismatch is
+nearby-split and does not start RCA. Consumption field-group Submit against an
+authoring-grid editor contract is nearby-split.
+
+Authoring-editor product defects stay `reproduce-and-diagnose` on the editor
+surface. The live action is the editor action named in `lock.primary`
+(Transaction Conditions Required vs Disable), not Presentation-mode Submit.
+`artifact-only` remains customer-configuration / native-mobile skip only.
 
 Before creating or importing any fixture, derive search keywords, object type, and feature capability from the ticket and attachment review, then query the object inventory:
 
@@ -78,8 +85,15 @@ Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (log
 
 `analysis/repro.md` in-house steps must be paste-ready for [jira-comment.md](./jira-comment.md) section 1: env URL, project, user slot, object name/id/folder, numbered steps.
 
+## Confirm gate
+
+Write `analysis/repro.md` and ask the human to confirm with `reproduced` / `yes`.
+The confirm prompt must quote `lock.primary` (`surface`, `objectKind`, `symptom`)
+verbatim. `reproduced` / `yes` applies only to that statement. Do not ask whether a secondary observation matches the ticket. This is the reproduce.md confirm
+gate, not the publish `approve` gate.
+
 ## After a confirmed repro
 
-Stay on the same playwright-cli session and replay the same failing action with network and console hooks already installed: [inspect.md](./inspect.md). A confirmed reproduction whose load-bearing dimensions are equivalent to the customer-complaint contract is the only condition that starts diagnosis-only RCA; it does not prove product scope, regression, or an introducing change. Nearby-split cannot start RCA.
+Stay on the same playwright-cli session and replay the same failing action with network and console hooks already installed: [inspect.md](./inspect.md). A confirmed reproduction whose load-bearing dimensions — including v2 `surface` and `objectKind` — are equivalent to the locked primary is the only condition that starts diagnosis-only RCA; it does not prove product scope, regression, or an introducing change. Nearby-split cannot start RCA.
 
 When the skill ends without inspect, or after inspect/publish/stop, close the named session (`playwright-cli -s="$SESSION" close`). Do not close-all.

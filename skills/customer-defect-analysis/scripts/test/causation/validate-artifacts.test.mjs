@@ -663,4 +663,54 @@ describe('assertPublishableArtifacts', () => {
       ledger,
     })).not.toThrow()
   })
+
+  it('rejects a valid complaint lock whose Investigation result omits lock.primary', () => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: reproducedCommentDraft(ledger),
+      ledger,
+      lock: {
+        schemaVersion: 1,
+        primary: {
+          surface: 'authoring',
+          objectKind: 'grid',
+          objectId: null,
+          symptom: 'Required Filter On lists only Advanced Expression; Disable lists grid columns',
+          evidence: ['ticket/description.md'],
+        },
+        secondary: [{
+          surface: 'consumption',
+          objectKind: 'field-group',
+          objectId: '2B9B600F5D486487DD4E50A46B5C63B6',
+          symptom: 'Submit highlights the whole Approval Comments column',
+          evidence: ['ticket/description.md'],
+        }],
+      },
+    })).toThrow(/Investigation result first paragraph must restate lock\.primary/)
+  })
+
+  it('accepts the eval-12 editor draft when the 11479 lock is supplied', () => {
+    const ledger = baseLedger()
+    expect(() => assertPublishableArtifacts({
+      markdown: fixture('eval-12-bcda-11479-editor.md'),
+      ledger,
+      lock: {
+        schemaVersion: 1,
+        primary: {
+          surface: 'authoring',
+          objectKind: 'grid',
+          objectId: null,
+          symptom: 'Required Filter On lists only Advanced Expression; Disable lists grid columns',
+          evidence: ['ticket/description.md'],
+        },
+        secondary: [{
+          surface: 'consumption',
+          objectKind: 'field-group',
+          objectId: '2B9B600F5D486487DD4E50A46B5C63B6',
+          symptom: 'Submit highlights the whole Approval Comments column',
+          evidence: ['ticket/description.md'],
+        }],
+      },
+    })).not.toThrow()
+  })
 })

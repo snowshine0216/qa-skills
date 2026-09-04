@@ -1,6 +1,13 @@
 **Purpose:** Classify scope and change history independently, then name the owner from evidence rather than the current triage assignee.
 **Related:** [../SKILL.md](../SKILL.md), [./inspect.md](./inspect.md), [./jira-comment.md](./jira-comment.md)
 
+Authoring-editor product defects stay `reproduce-and-diagnose` on the editor
+surface. `artifact-only` remains customer-configuration / native-mobile skip
+only; do not route an editor product defect to artifact-only. Confirmed
+reproduction and diagnosis-only RCA require v2 `surface` and `objectKind` to
+match the locked primary. A consumption field-group Submit against an
+authoring-grid editor contract is nearby-split, not the customer case.
+
 ## Two independent axes
 
 Record both values in `analysis/causation.json` and project them into

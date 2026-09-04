@@ -41,7 +41,7 @@ function makeWorkspace() {
 
 function writeComplaintIdentity(analysisDir) {
   const contract = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     vizType: { statement: 'Grid visualization with metrics', evidence: ['ticket/description.md'] },
     slots: {
       metrics: ['Revenue'], breakBy: [], trend: [],
@@ -61,6 +61,16 @@ function writeComplaintIdentity(analysisDir) {
       statement: 'Information window opens with no data',
       evidence: ['ticket/description.md'],
     },
+    surface: {
+      kind: 'consumption',
+      statement: 'Presentation-mode grid visualization',
+      evidence: ['ticket/description.md'],
+    },
+    objectKind: {
+      kind: 'visualization',
+      statement: 'Grid visualization',
+      evidence: ['ticket/description.md'],
+    },
   }
   const reconstruction = {
     summary: 'Reconstruction follows the original complaint description',
@@ -69,11 +79,13 @@ function writeComplaintIdentity(analysisDir) {
     vizType: { statement: contract.vizType.statement },
     slots: { metrics: ['Revenue'], breakBy: [], trend: [] },
     customerSymptom: { kind: 'target-opens-empty' },
+    surface: { kind: 'consumption' },
+    objectKind: { kind: 'visualization' },
     evidence: ['ticket/description.md'],
   }
   writeFileSync(join(analysisDir, 'complaint-contract.json'), JSON.stringify(contract))
   writeFileSync(join(analysisDir, 'reproduction-equivalence.json'), JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: 2,
     comparedTo: 'customer-complaint-contract',
     dimensions: [
       { id: 'vizType', loadBearing: true, verdict: 'match', observed: contract.vizType.statement, evidence: ['inhouse/repro.png'] },
@@ -81,6 +93,8 @@ function writeComplaintIdentity(analysisDir) {
       { id: 'filtersAndParameters', loadBearing: true, verdict: 'match', observed: contract.filtersAndParameters.statement, evidence: ['inhouse/repro.png'] },
       { id: 'target', loadBearing: true, verdict: 'match', observed: contract.target.statement, evidence: ['inhouse/repro.png'] },
       { id: 'customerSymptom', loadBearing: true, verdict: 'match', observed: contract.customerSymptom.statement, evidence: ['inhouse/repro.png'] },
+      { id: 'surface', loadBearing: true, verdict: 'match', observed: contract.surface.statement, evidence: ['inhouse/repro.png'] },
+      { id: 'objectKind', loadBearing: true, verdict: 'match', observed: contract.objectKind.statement, evidence: ['inhouse/repro.png'] },
     ],
     outcome: 'equivalent',
   }))

@@ -1,0 +1,5 @@
+Expected Behavior: In the transaction condition editor, the Required action only offers Advanced Expression under Filter On and does not list the grid columns, while the Disable action lists them and allows the condition to be built successfully.
+Steps to Reproduce: Please use this customer document to check the issue:
+https://example/mstrWeb?documentID=2B9B600F5D486487DD4E50A46B5C63B6
+1. Run it in Presentation mode, update "Approval Status" on any row to "Reject" and click Submit
+2. It will highlight the whole column of "Approval Comments" unexpectedly.

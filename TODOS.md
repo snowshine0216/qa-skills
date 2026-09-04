@@ -22,6 +22,14 @@ Landed on `fix/npm-test-remaining-reds` (v0.17.3.11). Live `productionPromotion`
 - [x] **`silentFailureInventory.test.mjs`.** Accept `coverage-contract/clarificationClosure.mjs:RETURN_NULL`.
 - [x] **`qaPlanOrchestrator.test.mjs`.** Sync artifact-map phase-7 description with SKILL.md.
 
+## Followups — customer-defect-analysis same-ticket identity (v0.17.3.14)
+
+- [ ] **Inverted lock.primary still blesses TSE consumption.** `lockResolvesSplit` only requires the other surface on secondary; an operator can name consumption as primary.
+- [ ] **Investigation result dual-claim.** Secondary-as-defect is skipped once the primary symptom substring is present.
+- [ ] **Comments and email extracts are not clash corpora.** Surface/kind split ignores `commentsText` and email files.
+- [ ] **`ticket/related-objects/` still counts as original contract evidence.** `isOriginalTicketLocator` excludes only `ticket/related/`.
+- [ ] **Confirm prompt is SKILL grep only.** Publish does not fail-close on the actual `repro.md` question text.
+
 ## Followups — customer-defect-analysis complaint identity (v0.17.3.13)
 
 - [ ] **Fingerprint ADF ordered lists and encoded documentIDs.** Numbered-step overlap still requires `1. ` lines; `documentID=` misses spaced/encoded/`＝` variants, so an unnamed sibling reconstruction can stay `original`.

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "primary": {
+    "surface": "authoring",
+    "objectKind": "unknown",
+    "objectId": null,
+    "symptom": "Replace with the primary customer complaint.",
+    "evidence": []
+  },
+  "secondary": []
+}

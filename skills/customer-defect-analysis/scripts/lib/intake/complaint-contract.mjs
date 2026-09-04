@@ -11,11 +11,18 @@ export const SYMPTOM_KINDS = Object.freeze([
 export const TARGET_KINDS = Object.freeze([
   'information-window',
   'vis-as-filter',
+  'transaction-conditions-editor',
   'other',
   'unknown',
 ])
 
-const TOP_LEVEL_KEYS = Object.freeze([
+export const SURFACE_KINDS = Object.freeze(['authoring', 'consumption'])
+
+export const OBJECT_KINDS = Object.freeze([
+  'grid', 'field-group', 'visualization', 'other', 'unknown',
+])
+
+const V1_KEYS = Object.freeze([
   'schemaVersion',
   'vizType',
   'slots',
@@ -23,6 +30,8 @@ const TOP_LEVEL_KEYS = Object.freeze([
   'target',
   'customerSymptom',
 ])
+
+const V2_KEYS = Object.freeze([...V1_KEYS, 'surface', 'objectKind'])
 
 export function validateComplaintContract(contract, { attachmentsPresent } = {}) {
   if (!isRecord(contract)) return { valid: false, errors: ['complaint contract must be an object'] }
@@ -33,6 +42,10 @@ export function validateComplaintContract(contract, { attachmentsPresent } = {})
     ...statementFieldErrors(contract, 'filtersAndParameters'),
     ...kindedFieldErrors(contract, 'target', TARGET_KINDS),
     ...kindedFieldErrors(contract, 'customerSymptom', SYMPTOM_KINDS),
+    ...(contract.schemaVersion === 2 ? [
+      ...kindedFieldErrors(contract, 'surface', SURFACE_KINDS),
+      ...kindedFieldErrors(contract, 'objectKind', OBJECT_KINDS),
+    ] : []),
     ...originalEvidenceErrors(contract),
     ...attachmentEvidenceErrors(contract, attachmentsPresent),
   ]
@@ -40,9 +53,10 @@ export function validateComplaintContract(contract, { attachmentsPresent } = {})
 }
 
 function shapeErrors(contract) {
+  const keys = contract.schemaVersion === 2 ? V2_KEYS : V1_KEYS
   return [
-    ...(contract.schemaVersion === 1 ? [] : ['schemaVersion must be 1']),
-    ...(hasOnlyKeys(contract, TOP_LEVEL_KEYS) ? [] : ['complaint contract has extra or missing top-level keys']),
+    ...([1, 2].includes(contract.schemaVersion) ? [] : ['schemaVersion must be 1 or 2']),
+    ...(hasOnlyKeys(contract, keys) ? [] : ['complaint contract has extra or missing top-level keys']),
   ]
 }
 
@@ -108,6 +122,8 @@ function evidenceLocators(contract) {
     ...(contract.filtersAndParameters?.evidence ?? []),
     ...(contract.target?.evidence ?? []),
     ...(contract.customerSymptom?.evidence ?? []),
+    ...(contract.surface?.evidence ?? []),
+    ...(contract.objectKind?.evidence ?? []),
   ]
 }
 

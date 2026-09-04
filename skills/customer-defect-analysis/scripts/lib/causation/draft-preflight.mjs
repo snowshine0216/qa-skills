@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   didNotReproDraftMeetsContract,
   markdownH2s,
@@ -6,6 +8,7 @@ import {
   reproducedDraftMeetsContract,
 } from '../draft/comment-structure.mjs'
 import { investigationResultClaimErrors } from '../draft/investigation-claims.mjs'
+import { validateComplaintLock } from '../intake/complaint-lock.mjs'
 import { CLAIM_VOCABULARY } from './ledger-contract.mjs'
 import { validateCausationLedger } from './ledger-validation.mjs'
 
@@ -54,7 +57,7 @@ function claimVocabularyOutsideAllowedSections(markdown) {
   return CLAIM_VOCABULARY.test(prose)
 }
 
-export function assertPublishableArtifacts({ markdown, ledger }) {
+export function assertPublishableArtifacts({ markdown, ledger, lock }) {
   const validation = validateCausationLedger(ledger)
   const errors = [
     ...validation.errors,
@@ -67,7 +70,33 @@ export function assertPublishableArtifacts({ markdown, ledger }) {
     ...(claimVocabularyOutsideAllowedSections(markdown)
       ? ['causal claim vocabulary outside Investigation result and Regression assessment is not allowed']
       : []),
-    ...investigationResultClaimErrors({ markdown, ledger }),
+    ...investigationResultClaimErrors({ markdown, ledger, lock }),
   ]
   if (errors.length > 0) throw new Error(`Causation preflight failed:\n- ${errors.join('\n- ')}`)
+}
+
+export function assertDraftMode({ markdown, mode }) {
+  const artifactOnly = /#{2,3} In-house reproduction decision\s*\n/.test(markdown)
+  const reproduced = /#{2,3} Detailed reproduction steps\s*\n/.test(markdown)
+  if ((mode === 'artifact-only' && (!artifactOnly || reproduced))
+    || (mode === 'reproduce-and-diagnose' && (!reproduced || artifactOnly))) {
+    throw new Error('v2 draft structure must match the persisted intake mode')
+  }
+}
+
+export function assertLockedInvestigationResult({ analysisDir, markdown, ledger }) {
+  const lock = readOptionalComplaintLock(analysisDir)
+  if (!validateComplaintLock(lock).valid) return
+  const errors = investigationResultClaimErrors({ markdown, ledger, lock })
+  if (errors.length > 0) throw new Error(`Causation preflight failed:\n- ${errors.join('\n- ')}`)
+}
+
+function readOptionalComplaintLock(analysisDir) {
+  const path = join(analysisDir, 'complaint-lock.json')
+  if (!existsSync(path)) return null
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    return null
+  }
 }

@@ -1,5 +1,5 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs'
-import { basename, dirname, resolve } from 'node:path'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 
 const MAX_PUBLISH_ARTIFACT_BYTES = 5 * 1024 * 1024
 
@@ -15,7 +15,9 @@ export function readCausationArtifacts({ findingsPath, causationPath }) {
   const causationBytes = readBoundedArtifact(causationPath, 'causation')
   const markdown = findingsBytes.toString('utf8')
   const ledger = JSON.parse(causationBytes.toString('utf8'))
-  return { findingsBytes, markdown, ledger }
+  const lockPath = join(dirname(findingsPath), 'complaint-lock.json')
+  const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, 'utf8')) : null
+  return { findingsBytes, markdown, ledger, lock }
 }
 
 export function deriveRunRoot({ findingsPath, causationPath, runRoot }) {

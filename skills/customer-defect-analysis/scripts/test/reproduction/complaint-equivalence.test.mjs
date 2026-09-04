@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest'
 import {
   DIMENSION_IDS,
   OUTCOMES,
+  V2_DIMENSION_IDS,
   VERDICTS,
   deriveEquivalenceOutcome,
   validateReproductionEquivalence,
 } from '../../lib/reproduction/complaint-equivalence.mjs'
 
 const FIXTURE = new URL('./fixtures/hilton-nearby-split.md', import.meta.url)
+const FIXTURE_11479 = new URL('./fixtures/bcda-11479-nearby-split.md', import.meta.url)
 
 function matchingDimensions() {
   return [
@@ -49,6 +51,9 @@ describe('reproduction complaint equivalence', () => {
   it('names the five load-bearing dimensions and closed enums', () => {
     expect(DIMENSION_IDS).toEqual([
       'vizType', 'slots', 'filtersAndParameters', 'target', 'customerSymptom',
+    ])
+    expect(V2_DIMENSION_IDS).toEqual([
+      ...DIMENSION_IDS, 'surface', 'objectKind',
     ])
     expect(VERDICTS).toEqual(['match', 'mismatch', 'unknown'])
     expect(OUTCOMES).toEqual(['equivalent', 'nearby-split', 'not-reproduced', 'blocked'])
@@ -128,4 +133,65 @@ describe('reproduction complaint equivalence', () => {
     expect(markdown).toMatch(/Date trend/)
     expect(markdown).toMatch(/cannot start/)
   })
+
+  it('derives equivalent when a v2 editor/grid observation matches all seven dimensions', () => {
+    const dimensions = matchingV2Dimensions()
+    expect(deriveEquivalenceOutcome(dimensions)).toBe('equivalent')
+    expect(validateReproductionEquivalence(record({
+      schemaVersion: 2, dimensions, outcome: 'equivalent',
+    }))).toEqual({ valid: true, errors: [] })
+  })
+
+  it('derives nearby-split for 11479 consumption/field-group against an authoring/grid contract', () => {
+    const dimensions = nearbySplit11479Dimensions()
+    const nearby = record({ schemaVersion: 2, dimensions, outcome: 'nearby-split' })
+
+    expect(deriveEquivalenceOutcome(dimensions)).toBe('nearby-split')
+    expect(validateReproductionEquivalence(nearby)).toEqual({ valid: true, errors: [] })
+  })
+
+  it('rejects a v2 record that omits surface or objectKind', () => {
+    const missing = record({
+      schemaVersion: 2,
+      dimensions: matchingDimensions(),
+      outcome: 'equivalent',
+    })
+
+    expect(validateReproductionEquivalence(missing).errors).toEqual(expect.arrayContaining([
+      expect.stringMatching(/dimensions must contain .*surface.*objectKind.* once/),
+    ]))
+  })
+
+  it('projects the 11479 nearby-split dimensions in a readable fixture', () => {
+    const markdown = readFileSync(FIXTURE_11479, 'utf8')
+
+    expect(markdown).toMatch(/nearby-split/)
+    expect(markdown).toMatch(/surface/)
+    expect(markdown).toMatch(/authoring/)
+    expect(markdown).toMatch(/consumption/)
+    expect(markdown).toMatch(/objectKind/)
+    expect(markdown).toMatch(/grid/)
+    expect(markdown).toMatch(/field-group/)
+    expect(markdown).toMatch(/cannot start/)
+  })
 })
+
+function matchingV2Dimensions() {
+  return [
+    ...matchingDimensions(),
+    dim('surface', { observed: 'authoring Transaction Conditions editor' }),
+    dim('objectKind', { observed: 'transactional grid' }),
+  ]
+}
+
+function nearbySplit11479Dimensions() {
+  return [
+    dim('vizType', { observed: 'Transactional grid in the Transaction Conditions editor' }),
+    dim('slots', { observed: 'empty editor slots' }),
+    dim('filtersAndParameters', { observed: 'Required Filter On lists only Advanced Expression' }),
+    dim('target', { observed: 'Transaction Conditions configuration editor' }),
+    dim('customerSymptom', { observed: 'Required Filter On lists only Advanced Expression; Disable lists grid columns' }),
+    dim('surface', { verdict: 'mismatch', observed: 'consumption Presentation-mode Submit' }),
+    dim('objectKind', { verdict: 'mismatch', observed: 'field-group Approval Comments' }),
+  ]
+}

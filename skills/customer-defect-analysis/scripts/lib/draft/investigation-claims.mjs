@@ -1,4 +1,5 @@
 import { markdownSection } from './comment-structure.mjs'
+import { validateComplaintLock } from '../intake/complaint-lock.mjs'
 
 const PHRASES = Object.freeze([
   Object.freeze({ class: 'not-proven', pattern: /\bnot a proven regression\b/i }),
@@ -41,7 +42,7 @@ function hasIntroducingCandidate(ledger) {
   return (ledger?.candidateChanges ?? []).some((item) => item?.role === 'introducing')
 }
 
-export function investigationResultClaimErrors({ markdown, ledger }) {
+export function investigationResultClaimErrors({ markdown, ledger, lock }) {
   const body = investigationBody(markdown)
   const extracted = extractRegressionPhrase(body)
   const expected = regressionPhraseForChangeStatus(ledger?.changeStatus)
@@ -55,5 +56,40 @@ export function investigationResultClaimErrors({ markdown, ledger }) {
     ...(namesIntroducingChange(body) && !hasIntroducingCandidate(ledger)
       ? ['Investigation result cannot name an introducing change without a validated introducing candidate']
       : []),
+    ...lockRestatementErrors(body, lock),
   ]
+}
+
+function lockRestatementErrors(body, lock) {
+  if (lock == null || !validateComplaintLock(lock).valid) return []
+  return [
+    ...missingPrimaryErrors(body, lock.primary),
+    ...secondaryAsDefectErrors(body, lock),
+  ]
+}
+
+function missingPrimaryErrors(body, primary) {
+  return [
+    ['surface', primary.surface],
+    ['objectKind', primary.objectKind],
+    ['symptom', primary.symptom],
+  ].flatMap(([field, value]) => (
+    containsInsensitive(body, value)
+      ? []
+      : [`Investigation result first paragraph must restate lock.primary.${field}`]
+  ))
+}
+
+function secondaryAsDefectErrors(body, lock) {
+  if (containsInsensitive(body, lock.primary.symptom)) return []
+  const treatsSecondary = (lock.secondary ?? []).some((entry) => (
+    typeof entry?.symptom === 'string' && containsInsensitive(body, entry.symptom)
+  ))
+  return treatsSecondary
+    ? ['Investigation result first paragraph cannot treat lock.secondary as the defect']
+    : []
+}
+
+function containsInsensitive(haystack, needle) {
+  return String(haystack).toLowerCase().includes(String(needle).toLowerCase())
 }

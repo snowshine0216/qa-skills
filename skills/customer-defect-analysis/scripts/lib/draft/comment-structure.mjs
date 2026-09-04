@@ -68,6 +68,19 @@ function hasExactHeadings(headings, required) {
     && required.every((title, index) => headings[index] === title)
 }
 
+function withOptionalRelatedObservation(required) {
+  const index = required.indexOf('Discriminating control')
+  if (index === -1) return [required]
+  return [
+    required,
+    [...required.slice(0, index + 1), 'Related observation', ...required.slice(index + 1)],
+  ]
+}
+
+function hasAllowedHeadings(headings, required) {
+  return withOptionalRelatedObservation(required).some((allowed) => hasExactHeadings(headings, allowed))
+}
+
 function stripHtmlComments(text) {
   return String(text ?? '').replace(/<!--[\s\S]*?-->/g, '')
 }
@@ -79,7 +92,7 @@ function meetsInvestigationContract(markdown, h3s) {
   )
   return markdownH2s(markdown).length === 1
     && markdownH2s(markdown)[0] === INVESTIGATION_RESULT_HEADING
-    && hasExactHeadings(markdownH3s(markdown), h3s)
+    && hasAllowedHeadings(markdownH3s(markdown), h3s)
     && !titles.includes(INTRODUCING_PR_HEADING)
     && REGRESSION_CLARIFICATION.test(investigationBody)
 }

@@ -11,6 +11,7 @@ import { decideIntakeMode, validateCapturedEvidenceLocators } from '../intake/mo
 import { buildObjectSelection, canCreateObject, hasAdequacyRationale } from '../reproduction/object-selection.mjs'
 import { renderRecommendedOwnership, validateTeamRouting } from '../routing/team-routing.mjs'
 import { isEvidenceLocator } from '../causation/evidence-values.mjs'
+import { assertDraftMode, assertLockedInvestigationResult } from '../causation/draft-preflight.mjs'
 
 const ARTIFACT_ONLY = 'artifact-only'
 const REPRODUCE = 'reproduce-and-diagnose'
@@ -94,15 +95,6 @@ function readMode(analysisDir) {
   return decision.mode
 }
 
-function assertDraftMode({ markdown, mode }) {
-  const artifactOnly = /#{2,3} In-house reproduction decision\s*\n/.test(markdown)
-  const reproduced = /#{2,3} Detailed reproduction steps\s*\n/.test(markdown)
-  if ((mode === ARTIFACT_ONLY && (!artifactOnly || reproduced))
-    || (mode === REPRODUCE && (!reproduced || artifactOnly))) {
-    throw new Error('v2 draft structure must match the persisted intake mode')
-  }
-}
-
 function reproduceArtifacts({ analysisDir, ledger }) {
   const selection = readJson(join(analysisDir, 'object-selection.json'), 'object selection')
   if (typeof selection?.envId !== 'string' || !selection.envId.trim() || !selection?.criteria
@@ -170,6 +162,7 @@ function assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus }) {
   const record = readJson(join(analysisDir, 'reproduction-equivalence.json'), 'reproduction equivalence')
   const result = validateReproductionEquivalence(record)
   if (!result.valid) throw new Error(`reproduction equivalence is invalid:\n- ${result.errors.join('\n- ')}`)
+  if (record.schemaVersion !== 2) throw new Error('reproduction equivalence schemaVersion must be 2 so surface and objectKind are load-bearing')
   const rcaGate = decideDiagnosis({ mode: REPRODUCE, inhouseStatus, runtimeEvidence: runtime, reproductionEquivalence: record })
   if (rcaGate.start && rcaGate.mode === 'diagnosis-only') return
   throw new Error(record.outcome === 'equivalent'
@@ -188,6 +181,7 @@ export function assertWorkflowArtifacts({ analysisDir, ledger, markdown }) {
   const root = analysisRoot(analysisDir)
   validatedAttachments({ root, analysisDir })
   assertComplaintIdentityArtifacts({ runRoot: root, analysisDir, readJson })
+  assertLockedInvestigationResult({ analysisDir, markdown, ledger })
   validatedRouting({ analysisDir, markdown })
   const mode = readMode(analysisDir)
   assertDraftMode({ markdown, mode })

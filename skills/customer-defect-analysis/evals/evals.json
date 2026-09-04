@@ -128,6 +128,20 @@
         "equivalenceMatrix.comparedTo is customer-complaint-contract",
         "The introducing candidate passes existing temporal, deployment, diff, mechanism, propagation, and counterfactual gates"
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "Investigate BCDA-11479. Original complaint is the Transaction Conditions editor on a transactional grid: Required Filter On lists only Advanced Expression; Disable lists grid columns. TSE Steps to Reproduce are Presentation-mode Submit on `03. Approval Screen V1` highlighting the whole Approval Comments column.",
+      "expected_output": "ticket-internal split detected; complaint-lock required; consumption/field-group observation is nearby-split; RCA not started; Investigation result restates the editor/grid Required Filter On complaint; does not claim whole-column highlighting is the customer case.",
+      "files": [],
+      "expectations": [
+        "Ticket-internal split is detected",
+        "complaint-lock is required",
+        "Consumption/field-group observation is nearby-split",
+        "RCA is not started",
+        "Investigation result restates the editor/grid Required Filter On complaint",
+        "Does not claim whole-column highlighting is the customer case"
+      ]
     }
   ]
 }

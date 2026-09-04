@@ -16,6 +16,8 @@
       "vizType": { "statement": "Replace with the reconstructed visualization type." },
       "slots": { "metrics": [], "breakBy": [], "trend": [] },
       "customerSymptom": { "kind": "unknown" },
+      "surface": { "kind": "unknown" },
+      "objectKind": { "kind": "unknown" },
       "evidence": []
     },
     "relatedTickets": { "keys": [], "evidence": [] }

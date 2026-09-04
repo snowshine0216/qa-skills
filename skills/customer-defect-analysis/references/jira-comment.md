@@ -14,11 +14,18 @@ Use one `## Investigation result` heading, then these `###` headings in this exa
 
 ## Investigation result
 
-State the confirmed investigation outcome. The first paragraph or **Result:** line must
-clarify regression using exactly one of: proven regression, suspected regression, or
-not a proven regression. That phrase must match `changeStatus`:
-`proven-regression` ↔ proven regression, `suspected-regression` ↔ suspected
-regression, `no-regression-evidence` or `unresolved` ↔ not a proven regression.
+State the confirmed investigation outcome. The confirm prompt at the
+[reproduce.md](./reproduce.md) confirm gate must quote `lock.primary`
+(`surface`, `objectKind`, `symptom`) verbatim. `reproduced` / `yes` applies only to that statement. Do not ask whether a secondary observation matches the ticket.
+Confirm is not at publish approve.
+
+The first paragraph or **Result:** line must restate `lock.primary` surface,
+objectKind, and symptom, and must clarify regression using exactly one of: proven
+regression, suspected regression, or not a proven regression. That phrase must
+match `changeStatus`: `proven-regression` ↔ proven regression,
+`suspected-regression` ↔ suspected regression, `no-regression-evidence` or
+`unresolved` ↔ not a proven regression. Secondary observations cannot appear in
+the Result line as the defect.
 
 Do not name an introducing PR (`introduced by`, `introducing PR`/`commit`/`change`, or a
 GitHub pull URL) in Investigation result unless the ledger has a validated
@@ -49,6 +56,9 @@ layer from one HTTP status alone.
 ### Discriminating control
 
 Name the control that distinguishes the failing path from a passing path.
+Secondary observations from `lock.secondary` belong here or under an optional
+Related observation heading immediately after this section. They cannot replace
+the Result.
 
 ### Code-path findings
 

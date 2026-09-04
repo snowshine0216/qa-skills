@@ -29,15 +29,16 @@ bash skills/customer-defect-analysis/scripts/run.sh --help
 bash skills/customer-defect-analysis/scripts/run.sh init <ISSUE_KEY>
 ```
 
-Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{ticket/attachments,ticket/related,customer-env,inhouse,analysis,analysis/network,analysis/console,jira-upload}`.
+Output root: `output/customer-defect-analysis/<ISSUE_KEY>/{ticket/attachments,ticket/related,ticket/related-objects,customer-env,inhouse,analysis,analysis/network,analysis/console,jira-upload}`.
 `init` creates the fact-free `analysis/jira-comment.md` scaffold without overwriting an
 existing draft. Intake produces `analysis/attachment-review.json`,
-`analysis/complaint-contract.json`, `analysis/evidence-layers.json`, and
+`analysis/complaint-contract.json`, `analysis/evidence-layers.json`,
+`analysis/complaint-lock.json` when a ticket-internal split is detected, and
 `analysis/intake-decision.json`; new runs use `schemaVersion: 2` in
 `analysis/causation.json` and its
 readable projection `analysis/root-cause.md`.
 `init` also creates non-overwriting v2 shape scaffolds for attachment review, complaint
-contract, evidence layers, reproduction equivalence, intake decision, team routing,
+contract, complaint lock, evidence layers, reproduction equivalence, intake decision, team routing,
 object selection, runtime evidence, and reproduction status; replace their generic
 values with captured evidence before publish.
 Do not write under `output/customer-defect-triage`. This skill does not drive a browser itself.
@@ -71,13 +72,24 @@ reason plus next request in `analysis/attachment-review.json`. Details:
 [references/attachment-review.md](references/attachment-review.md).
 
 Write `analysis/complaint-contract.json` and `analysis/evidence-layers.json` from the
-original customer complaint, not from a related ticket's reconstruction. Snapshot every
-named related issue key under `ticket/related/<KEY>.json`. Details:
+original customer complaint, not from a related ticket's reconstruction. A v2 contract
+records `surface` (`authoring` or `consumption`) and `objectKind` (`grid`,
+`field-group`, `visualization`, `other`, or `unknown`) as load-bearing identity.
+Snapshot every named related issue key under `ticket/related/<KEY>.json`. Snapshot named
+`documentID=` and Library `/app/<project>/<id>` values under
+`ticket/related-objects/<id>.json`. After attachment review, if a ticket-internal split
+is detected, author `analysis/complaint-lock.json` before leaving intake: exactly one
+primary complaint, every competing narrative labelled secondary. Secondary observations
+cannot be the investigation identity. Details:
 [references/complaint-identity.md](references/complaint-identity.md).
 
 Write `analysis/intake-decision.json` using the evidence locators and rationale. Choose
 `artifact-only` for configuration-related or mobile evidence; otherwise choose
-`reproduce-and-diagnose`. Preserve contradictory signals as ambiguity. Never infer this
+`reproduce-and-diagnose`. Authoring-editor product defects stay
+`reproduce-and-diagnose` on the editor surface; the live action is the editor
+action (Transaction Conditions Required vs Disable), not Presentation-mode Submit.
+Do not route them to artifact-only. `artifact-only` remains customer-configuration /
+native-mobile skip only. Preserve contradictory signals as ambiguity. Never infer this
 early decision from the final causal classification.
 
 **Artifact-only path:** skip the in-house lab attempt. Analyze the reviewed artifacts,
@@ -94,9 +106,13 @@ environment ID `tec-l-1183620` (an explicit environment override is allowed). Pe
 an evidenced no-match. Details: [references/reproduce.md](references/reproduce.md).
 
 Write `analysis/reproduction-equivalence.json` against the customer-complaint
-contract. Write `analysis/repro.md` with reproduced / not / blocked, steps, and screenshot paths.
-Ask the human to confirm with `reproduced` / `yes`. Do not treat `approve` as publish
-until stage 4 after the draft was shown.
+contract, including v2 `surface` and `objectKind`. Confirmed reproduction and RCA
+require those dimensions to match the locked primary. A consumption field-group
+Submit against an authoring-grid editor contract is nearby-split. Write
+`analysis/repro.md` with reproduced / not / blocked, steps, and screenshot paths.
+Ask the human to confirm with `reproduced` / `yes`. The confirm prompt must quote
+`lock.primary` (`surface`, `objectKind`, `symptom`) verbatim. `reproduced` / `yes` applies only to that statement. Do not ask whether a secondary observation matches the ticket. Do not treat `approve` as publish until stage 4 after the
+draft was shown.
 
 Only after confirmed successful in-house reproduction that is **equivalent** to the
 customer-complaint contract, replay the action with network and console hooks
@@ -126,9 +142,11 @@ Follow [references/jira-comment.md](references/jira-comment.md). Fill the scaffo
 `analysis/jira-comment.md` as **markdown**, selecting the artifact-only variant when
 applicable. **Investigation result** must clarify whether the defect is a proven
 regression, a suspected regression, or not a proven regression, matching
-`changeStatus`. Naming an introducing PR requires a validated introducing
-candidate. Keep **Code-path findings** short; do not paste the generated hyp-id
-section into the comment.
+`changeStatus`. The first paragraph must restate `lock.primary` (`surface`,
+`objectKind`, `symptom`). Secondary observations go under Discriminating control
+or optional Related observation; they cannot be the Result. Naming an introducing
+PR requires a validated introducing candidate. Keep **Code-path findings** short;
+do not paste the generated hyp-id section into the comment.
 Classification stays in `analysis/causation.json`; **Regression assessment** is the
 short axes projection. Include evidence-backed **Recommended ownership** (team, reason,
 alternatives, confidence, and next lookup if unknown). Do not put `!file|thumbnail!`
@@ -180,7 +198,7 @@ Do not `close-all` while other sessions may be live.
 
 - [references/read-jira.md](references/read-jira.md) — jira-run wrappers, `--raw` parse, sibling search, `search-jira.sh` ORDER BY trap
 - [references/attachment-review.md](references/attachment-review.md) — complete attachment ledger, safe archive boundary, blocked evidence
-- [references/complaint-identity.md](references/complaint-identity.md) — customer-complaint contract, evidence layers, borrowed reconstruction, reproduction equivalence
+- [references/complaint-identity.md](references/complaint-identity.md) — customer-complaint contract, evidence layers, complaint lock, borrowed reconstruction, reproduction equivalence
 - [references/reproduce.md](references/reproduce.md) — session name, inventory-first selection, default lab, BI Web login
 - [references/inspect.md](references/inspect.md) — correlated network/console capture, runtime layer, source RCA
 - [references/classify.md](references/classify.md) — independent scope/change axes, causal status, PR roles, owner routing

@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { afterEach, describe, expect, it } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
-import { preflightPaths } from '../../lib/publish/causation-preflight.mjs'
+import { preflightPaths, readCausationArtifacts } from '../../lib/publish/causation-preflight.mjs'
 import { reproducedCommentDraft } from '../draft/comment-draft.mjs'
 import { baseLedger, provenRegressionLedger } from '../causation/fixtures.mjs'
 
@@ -80,6 +80,34 @@ describe('preflightPaths evidence boundary', () => {
     materializeBaseEvidence(root)
 
     expect(() => preflightPaths({ ...writeArtifacts(root, ledger), runRoot: root })).not.toThrow()
+  })
+
+  it('loads a sibling complaint lock and fails when Investigation result omits lock.primary', () => {
+    const root = tempDir()
+    const ledger = baseLedger()
+    materializeBaseEvidence(root)
+    const paths = writeArtifacts(root, ledger)
+    expect(readCausationArtifacts(paths).lock).toBeNull()
+    writeFileSync(join(root, 'analysis', 'complaint-lock.json'), JSON.stringify({
+      schemaVersion: 1,
+      primary: {
+        surface: 'authoring',
+        objectKind: 'grid',
+        objectId: null,
+        symptom: 'Required Filter On lists only Advanced Expression; Disable lists grid columns',
+        evidence: ['ticket/description.md'],
+      },
+      secondary: [{
+        surface: 'consumption',
+        objectKind: 'field-group',
+        objectId: '2B9B600F5D486487DD4E50A46B5C63B6',
+        symptom: 'Submit highlights the whole Approval Comments column',
+        evidence: ['ticket/description.md'],
+      }],
+    }))
+    expect(readCausationArtifacts(paths).lock.primary.surface).toBe('authoring')
+    expect(() => preflightPaths({ ...paths, runRoot: root }))
+      .toThrow(/Investigation result first paragraph must restate lock\.primary/)
   })
 
   it('emits the exact validated findings bytes from the preflight CLI', () => {

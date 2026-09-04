@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -8,6 +8,8 @@ import { buildObjectSelection } from '../../lib/reproduction/object-selection.mj
 import { deriveConflicts } from '../../lib/intake/evidence-layers.mjs'
 
 const temps = []
+const FIXTURE_11479 = readFileSync(new URL('../intake/fixtures/bcda-11479-narrative-split.md', import.meta.url), 'utf8')
+const TSE_DOCUMENT_ID = '2B9B600F5D486487DD4E50A46B5C63B6'
 
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'cda-workflow-'))
@@ -38,7 +40,7 @@ function routing() {
 
 function complaintContract() {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     vizType: { statement: 'Grid visualization with metrics', evidence: ['ticket/description.md'] },
     slots: {
       metrics: ['Revenue'], breakBy: [], trend: [],
@@ -58,6 +60,16 @@ function complaintContract() {
       statement: 'Information window opens with no data',
       evidence: ['ticket/description.md'],
     },
+    surface: {
+      kind: 'consumption',
+      statement: 'Presentation-mode grid visualization',
+      evidence: ['ticket/description.md'],
+    },
+    objectKind: {
+      kind: 'visualization',
+      statement: 'Grid visualization',
+      evidence: ['ticket/description.md'],
+    },
   }
 }
 
@@ -69,6 +81,10 @@ function matchingLayers(contract = complaintContract()) {
     vizType: { statement: contract.vizType.statement },
     slots: { metrics: [...contract.slots.metrics], breakBy: [...contract.slots.breakBy], trend: [...contract.slots.trend] },
     customerSymptom: { kind: contract.customerSymptom.kind },
+    ...(contract.schemaVersion === 2 ? {
+      surface: { kind: contract.surface.kind },
+      objectKind: { kind: contract.objectKind.kind },
+    } : {}),
     evidence: ['ticket/description.md'],
   }
   return {
@@ -119,7 +135,9 @@ function equivalentReproduction() {
     ['filtersAndParameters', 'No additional filters recorded in the description'],
     ['target', 'Information window for the grid visualization'],
     ['customerSymptom', 'Information window opens with no data'],
-  ])
+    ['surface', 'consumption Presentation-mode grid visualization'],
+    ['objectKind', 'visualization Grid visualization'],
+  ], 'equivalent', 2)
 }
 
 function hiltonNearbySplit() {
@@ -129,12 +147,26 @@ function hiltonNearbySplit() {
     ['filtersAndParameters', 'Customer-applied date range and hotel filters'],
     ['target', 'Information window for the Iconic KPI'],
     ['customerSymptom', 'target-does-not-open: window never opens', 'mismatch'],
-  ], 'nearby-split')
+    ['surface', 'consumption Presentation-mode information window'],
+    ['objectKind', 'visualization Iconic KPI'],
+  ], 'nearby-split', 2)
 }
 
-function reproductionRecord(rows, outcome = 'equivalent') {
+function nearbySplit11479() {
+  return reproductionRecord([
+    ['vizType', 'Repeating field layout on Approval Screen V1'],
+    ['slots', 'empty editor slots'],
+    ['filtersAndParameters', 'Submit after setting Approval Status to Reject', 'mismatch'],
+    ['target', 'Presentation-mode document 03. Approval Screen V1', 'mismatch'],
+    ['customerSymptom', 'Submit highlights the whole Approval Comments column', 'mismatch'],
+    ['surface', 'consumption Presentation-mode Submit', 'mismatch'],
+    ['objectKind', 'field-group Approval Comments', 'mismatch'],
+  ], 'nearby-split', 2)
+}
+
+function reproductionRecord(rows, outcome = 'equivalent', schemaVersion = 1) {
   return {
-    schemaVersion: 1,
+    schemaVersion,
     comparedTo: 'customer-complaint-contract',
     dimensions: rows.map(([id, observed, verdict = 'match']) => ({
       id, loadBearing: true, verdict, observed, evidence: ['inhouse/repro.png'],
@@ -277,6 +309,22 @@ describe('assertWorkflowArtifacts', () => {
     })).toThrow(/failure-layer evidence locators must exactly match ledger evidence projection/)
   })
 
+  it('rejects a v2 reproduce chain that uses schemaVersion 1 five-dimension equivalence', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    writeJson(root, 'analysis/reproduction-equivalence.json', reproductionRecord([
+      ['vizType', 'Grid visualization with metrics'],
+      ['slots', 'Revenue with no trend'],
+      ['filtersAndParameters', 'No additional filters recorded in the description'],
+      ['target', 'Information window for the grid visualization'],
+      ['customerSymptom', 'Information window opens with no data'],
+    ]))
+    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
+      .toThrow('reproduction equivalence schemaVersion must be 2 so surface and objectKind are load-bearing')
+  })
+
   it('rejects persisted invalid inventory output rather than treating it as a reusable selection', () => {
     const root = workspace()
     writeRequiredBase(root, 'reproduce-and-diagnose')
@@ -386,10 +434,90 @@ describe('assertWorkflowArtifacts', () => {
       analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: artifactOnlyMarkdown(),
     })).not.toThrow()
   })
+
+  it('rejects artifact-only v2 11479-shaped split without a complaint lock', () => {
+    const root = workspace()
+    write11479Identity(root)
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: artifactOnlyMarkdown(),
+    })).toThrow(/complaint lock/)
+  })
+
+  it('rejects artifact-only v2 11479 lock when Investigation result does not restate lock.primary', () => {
+    const root = workspace()
+    write11479Identity(root, { withLock: true })
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: artifactOnlyMarkdown(),
+    })).toThrow(/Investigation result first paragraph must restate lock\.primary/)
+  })
+
+  it('publishes artifact-only v2 11479-shaped split when the lock resolves and Investigation result restates lock.primary', () => {
+    const root = workspace()
+    write11479Identity(root, { withLock: true })
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: artifactOnlyMarkdownWithPrimary(),
+    })).not.toThrow()
+  })
+
+  it('does not require Investigation result restatement for an init placeholder lock', () => {
+    const root = workspace()
+    writeRequiredBase(root)
+    writeJson(root, 'analysis/complaint-lock.json', {
+      schemaVersion: 1,
+      primary: {
+        surface: 'authoring',
+        objectKind: 'unknown',
+        objectId: null,
+        symptom: 'Replace with the primary customer complaint.',
+        evidence: [],
+      },
+      secondary: [],
+    })
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger: v2Ledger(), markdown: artifactOnlyMarkdown(),
+    })).not.toThrow()
+  })
+
+  it('rejects reproduced-confirmed 11479 consumption/field-group against an authoring/grid contract', () => {
+    const root = workspace()
+    write11479Identity(root, { withLock: true })
+    writeJson(root, 'analysis/intake-decision.json', {
+      mode: 'reproduce-and-diagnose',
+      evidence: { configuration: [], mobile: [], web: ['ticket/description.md'] },
+      rationale: 'No configuration or mobile evidence is present, so in-house reproduction and diagnosis are required.',
+      ambiguity: [],
+    })
+    const ledger = writeReproduceChain(root, { equivalence: nearbySplit11479() })
+    const markdown = [
+      '## Investigation result',
+      '',
+      '**Result:** The customer complaint is the Transaction Conditions authoring editor on a transactional grid: Required Filter On lists only Advanced Expression; Disable lists grid columns.',
+      '',
+      '## Detailed reproduction steps',
+      '',
+      '1. Replay.',
+      '',
+      '## Recommended ownership',
+      '',
+      renderRecommendedOwnership(routing()),
+    ].join('\n')
+    expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
+      .toThrow(/reproduction-equivalence outcome must be equivalent/)
+  })
 })
 
 function artifactOnlyMarkdown() {
   return `## In-house reproduction decision\n\nSkipped for configuration evidence.\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}\n\n## Recommended next engineering checks\n\n1. Request logs.`
+}
+
+function artifactOnlyMarkdownWithPrimary() {
+  return [
+    '## Investigation result',
+    '',
+    '**Result:** The customer complaint is the Transaction Conditions authoring editor on a transactional grid: Required Filter On lists only Advanced Expression; Disable lists grid columns.',
+    '',
+    artifactOnlyMarkdown(),
+  ].join('\n')
 }
 
 function writeHiltonIdentity(root, reconstructionProvenance) {
@@ -408,6 +536,16 @@ function writeHiltonIdentity(root, reconstructionProvenance) {
       statement: 'Information window opens with no data',
       evidence: ['ticket/description.md'],
     },
+    surface: {
+      kind: 'consumption',
+      statement: 'Presentation-mode information window',
+      evidence: ['ticket/description.md'],
+    },
+    objectKind: {
+      kind: 'visualization',
+      statement: 'Iconic KPI visualization',
+      evidence: ['ticket/description.md'],
+    },
   }
   const reconstruction = {
     summary: `TSE reconstruction of a metric-only KPI using documentID=${documentId}`,
@@ -415,6 +553,8 @@ function writeHiltonIdentity(root, reconstructionProvenance) {
     vizType: { statement: 'metric-only KPI' },
     slots: { metrics: ['Cost', 'Profit'], breakBy: [], trend: [] },
     customerSymptom: { kind: 'target-does-not-open' },
+    surface: { kind: 'consumption' },
+    objectKind: { kind: 'visualization' },
     evidence: ['ticket/description.md'],
   }
   writeJson(root, 'ticket/jira.json', {
@@ -425,9 +565,16 @@ function writeHiltonIdentity(root, reconstructionProvenance) {
     },
   })
   mkdirSync(join(root, 'ticket', 'related'), { recursive: true })
+  mkdirSync(join(root, 'ticket', 'related-objects'), { recursive: true })
   writeJson(root, `ticket/related/${relatedKey}.json`, {
     key: relatedKey,
     summary: 'Metric-only KPI information window never opens',
+    descriptionText: `documentID=${documentId}`,
+  })
+  writeJson(root, `ticket/related-objects/${documentId}.json`, {
+    id: documentId,
+    source: `related ${relatedKey}`,
+    summary: 'Metric-only KPI document',
     descriptionText: `documentID=${documentId}`,
   })
   writeJson(root, 'analysis/complaint-contract.json', contract)
@@ -447,4 +594,76 @@ function writeHiltonIdentity(root, reconstructionProvenance) {
     },
     conflicts: deriveConflicts({ contract, reconstruction }),
   })
+}
+
+function resolving11479Lock() {
+  return {
+    schemaVersion: 1,
+    primary: {
+      surface: 'authoring',
+      objectKind: 'grid',
+      objectId: null,
+      symptom: 'Required Filter On lists only Advanced Expression; Disable lists grid columns',
+      evidence: ['ticket/description.md'],
+    },
+    secondary: [{
+      surface: 'consumption',
+      objectKind: 'field-group',
+      objectId: TSE_DOCUMENT_ID,
+      symptom: 'Submit highlights the whole Approval Comments column',
+      evidence: ['ticket/description.md'],
+    }],
+  }
+}
+
+function write11479Identity(root, { withLock = false } = {}) {
+  writeRequiredBase(root)
+  writeFileSync(join(root, 'ticket', 'description.md'), FIXTURE_11479)
+  writeJson(root, 'ticket/jira.json', {
+    key: 'BCDA-11479',
+    fields: {
+      attachment: [],
+      summary: 'Transaction condition editor does not list grid columns for the Required action',
+      description: FIXTURE_11479,
+    },
+  })
+  mkdirSync(join(root, 'ticket', 'related-objects'), { recursive: true })
+  writeJson(root, `ticket/related-objects/${TSE_DOCUMENT_ID}.json`, {
+    id: TSE_DOCUMENT_ID,
+    source: 'TSE Steps to Reproduce',
+    summary: '03. Approval Screen V1',
+    descriptionText: `documentID=${TSE_DOCUMENT_ID}`,
+  })
+  const contract = {
+    ...complaintContract(),
+    vizType: { statement: 'Transactional grid in the Transaction Conditions editor', evidence: ['ticket/description.md'] },
+    slots: { metrics: [], breakBy: [], trend: [], evidence: ['ticket/description.md'] },
+    filtersAndParameters: {
+      statement: 'Required Filter On lists only Advanced Expression; Disable lists grid columns',
+      evidence: ['ticket/description.md'],
+    },
+    target: {
+      kind: 'transaction-conditions-editor',
+      statement: 'Transaction Conditions configuration editor',
+      evidence: ['ticket/description.md'],
+    },
+    customerSymptom: {
+      kind: 'wrong-data',
+      statement: 'Required Filter On lists only Advanced Expression; Disable lists grid columns',
+      evidence: ['ticket/description.md'],
+    },
+    surface: {
+      kind: 'authoring',
+      statement: 'Transaction Conditions configuration editor',
+      evidence: ['ticket/description.md'],
+    },
+    objectKind: {
+      kind: 'grid',
+      statement: 'Transactional grid with Audit Number through Approval Status columns',
+      evidence: ['ticket/description.md'],
+    },
+  }
+  writeJson(root, 'analysis/complaint-contract.json', contract)
+  writeJson(root, 'analysis/evidence-layers.json', matchingLayers(contract))
+  if (withLock) writeJson(root, 'analysis/complaint-lock.json', resolving11479Lock())
 }

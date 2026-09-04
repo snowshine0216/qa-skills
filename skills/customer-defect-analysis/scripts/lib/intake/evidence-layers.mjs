@@ -15,7 +15,11 @@ const RECONSTRUCTION_KEYS = Object.freeze([
 
 export function deriveConflicts({ contract, reconstruction }) {
   return [
-    ...kindConflict(contract, reconstruction),
+    ...kindedConflict('customerSymptom', contract?.customerSymptom?.kind, reconstruction?.customerSymptom?.kind, 'customer symptom'),
+    ...(contract?.schemaVersion === 2 ? [
+      ...kindedConflict('surface', contract?.surface?.kind, reconstruction?.surface?.kind, 'surface'),
+      ...kindedConflict('objectKind', contract?.objectKind?.kind, reconstruction?.objectKind?.kind, 'object kind'),
+    ] : []),
     ...vizTypeConflict(contract, reconstruction),
     ...slotConflict(contract, reconstruction),
   ].sort((left, right) => left.dimension.localeCompare(right.dimension))
@@ -29,7 +33,7 @@ export function validateEvidenceLayers({
   }
   const errors = [
     ...namedLayerErrors(layers.layers, contract),
-    ...reconstructionShapeErrors(layers.layers?.reconstruction),
+    ...reconstructionShapeErrors(layers.layers?.reconstruction, contract),
     ...provenanceErrors({ reconstruction: layers.layers?.reconstruction, reconstructionText, relatedSnapshots }),
     ...conflictErrors({ layers, contract }),
     ...relatedKeyErrors({ layers: layers.layers, relatedSnapshots, snapshot, currentKey }),
@@ -37,11 +41,9 @@ export function validateEvidenceLayers({
   return { valid: errors.length === 0, errors }
 }
 
-function kindConflict(contract, reconstruction) {
-  const left = contract?.customerSymptom?.kind
-  const right = reconstruction?.customerSymptom?.kind
+function kindedConflict(dimension, left, right, label) {
   if (left === right) return []
-  return [conflict('customerSymptom', left, right, `customer symptom ${left} disagrees with reconstruction ${right}`)]
+  return [conflict(dimension, left, right, `${label} ${left} disagrees with reconstruction ${right}`)]
 }
 
 function vizTypeConflict(contract, reconstruction) {
@@ -73,20 +75,30 @@ function namedLayerErrors(layerMap, contract) {
   ]
 }
 
-function reconstructionShapeErrors(reconstruction) {
-  if (!isRecord(reconstruction) || !hasOnlyKeys(reconstruction, RECONSTRUCTION_KEYS)) {
+function reconstructionKeys(contract) {
+  return contract?.schemaVersion === 2
+    ? [...RECONSTRUCTION_KEYS.slice(0, 6), 'surface', 'objectKind', 'evidence']
+    : RECONSTRUCTION_KEYS
+}
+function reconstructionShapeErrors(reconstruction, contract) {
+  if (!isRecord(reconstruction) || !hasOnlyKeys(reconstruction, reconstructionKeys(contract))) {
     return ['reconstruction must include provenance, borrowedFrom, vizType, slots, and customerSymptom']
   }
   const slots = reconstruction.slots
   const validSlots = isRecord(slots) && hasOnlyKeys(slots, ['metrics', 'breakBy', 'trend'])
     && ['metrics', 'breakBy', 'trend'].every((field) => Array.isArray(slots[field]))
+  const kindFields = contract?.schemaVersion === 2 ? ['customerSymptom', 'surface', 'objectKind'] : ['customerSymptom']
   return [
-    ...(isRecord(reconstruction.vizType) && hasOnlyKeys(reconstruction.vizType, ['statement'])
-      ? [] : ['reconstruction.vizType must have a statement']),
+    ...(shaped(reconstruction.vizType, 'statement') ? [] : ['reconstruction.vizType must have a statement']),
     ...(validSlots ? [] : ['reconstruction.slots must have metrics, breakBy, and trend arrays']),
-    ...(isRecord(reconstruction.customerSymptom) && hasOnlyKeys(reconstruction.customerSymptom, ['kind'])
-      ? [] : ['reconstruction.customerSymptom must have a kind']),
+    ...kindFields.flatMap((field) => (
+      shaped(reconstruction[field], 'kind') ? [] : [`reconstruction.${field} must have a kind`]
+    )),
   ]
+}
+
+function shaped(value, key) {
+  return isRecord(value) && hasOnlyKeys(value, [key])
 }
 
 function provenanceErrors({ reconstruction, reconstructionText, relatedSnapshots }) {
@@ -150,29 +162,18 @@ function validLayerEvidence(evidence, allowEmpty) {
 }
 
 function contractLocators(contract) {
-  return [
-    ...(contract?.vizType?.evidence ?? []),
-    ...(contract?.slots?.evidence ?? []),
-    ...(contract?.filtersAndParameters?.evidence ?? []),
-    ...(contract?.target?.evidence ?? []),
-    ...(contract?.customerSymptom?.evidence ?? []),
-  ]
+  return ['vizType', 'slots', 'filtersAndParameters', 'target', 'customerSymptom', 'surface', 'objectKind']
+    .flatMap((field) => contract?.[field]?.evidence ?? [])
 }
 
 function slotProjection(slots) {
-  return {
-    metrics: arrayOfStrings(slots?.metrics),
-    breakBy: arrayOfStrings(slots?.breakBy),
-    trend: arrayOfStrings(slots?.trend),
-  }
+  return Object.fromEntries(['metrics', 'breakBy', 'trend'].map((field) => [field, arrayOfStrings(slots?.[field])]))
 }
 
 function normalizeSlots(slots) {
-  return {
-    metrics: slots.metrics.map((value) => value.trim().toLowerCase()),
-    breakBy: slots.breakBy.map((value) => value.trim().toLowerCase()),
-    trend: slots.trend.map((value) => value.trim().toLowerCase()),
-  }
+  return Object.fromEntries(Object.entries(slots).map(([field, values]) => (
+    [field, values.map((value) => value.trim().toLowerCase())]
+  )))
 }
 
 function arrayOfStrings(value) {
