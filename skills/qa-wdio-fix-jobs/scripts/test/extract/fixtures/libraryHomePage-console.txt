@@ -1,0 +1,13 @@
+[Pipeline] sh
++ npm run regression -- --xml=specs/regression/config/LibraryHomePage.config.xml --baseUrl=https://mci-54nav-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.username=mstr --params.credentials.password= --tcList=TC73977,TC73978
+
+<testcase name="TC11111" classname="LibraryHomePage"/>
+Passed test cases: TC11111
+
+--- Failed Summary ---
+Failed test cases: TC73977,TC73978,TC23592,TC73976,TC96787,TC83617,TC84217_01,TC84217_02,TC99551_02
+
+------------------------------ Failed Detail ------------------------------
+[TC73977]
+Failed:sortByDossierName, DossierName in Library should be Dossier Certified, instead we have Dossier renamed
+Failed:Screenshot "TC83617 - Library Page" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/library-main-page/runs/8995#test_7486480 for details.

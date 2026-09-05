@@ -25,6 +25,7 @@ skills/strategy-knowledge/   Local wiki the planner reads and writes
 skills/jira-cli/             Jira CLI wrapper (`jira-run.sh`)
 skills/confluence/           Confluence read/publish
 skills/github/               GitHub via `gh`
+skills/qa-wdio-fix-jobs/     Human-only: fix failing Library WDIO Jenkins jobs (oracles, not inventory)
 skills/customer-defect-triage/ Customer-defect board: Jira ingest, QE proposals, human Assign (port 4319)
 skills/customer-defect-trends/ Manager dashboard over the full Customer Defect population (port 4320; not :4319)
 skills/customer-defect-analysis/ Gated customer-ticket repro / inspect / draft / approve-to-post (human-only)
@@ -125,6 +126,7 @@ this checkout’s `.env` and `jira init` profile are what the skill sees.
 | `fix-tracker` | `jira-run.sh` | — | `gh pr` / `gh api` |
 | `customer-defect-triage` | REST `lib/jira` | — | — |
 | `customer-defect-analysis` | required `jira-run.sh` | — | — |
+| `qa-wdio-fix-jobs` | — | — | optional; Jenkins via `jenkins.mjs` |
 
 **GitHub:** `gh auth login`. Set `GITHUB_TOKEN` in `.env` when a skill needs
 the API token as well as the CLI.
@@ -266,6 +268,12 @@ Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
 | `/customer-defect-triage` | Refresh the customer-defect board from Jira and serve it on `:4319`. Human Assign only — see [Customer Defect Triage](#customer-defect-triage) |
 | `/customer-defect-trends` | Manager dashboard over the full Customer Defect population on `:4320`. Not the `:4319` triage board — see [Customer Defect Trends](#customer-defect-trends) |
 
+**Library WDIO CI (start from a web-dossier session):**
+
+| Slash command | What it does |
+|---|---|
+| `/qa-wdio-fix-jobs` | Extract failed Library WDIO Jenkins jobs, plan probe oracles, then local + CI multi-run. Human-only — see [qa-wdio-fix-jobs](#qa-wdio-fix-jobs) |
+
 `/qa-summary` defaults to `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`
 and will run `/defects-analysis` if none exists (`GITHUB_TOKEN` required, or
 set `PLANNER_PLAN_PATH` to skip).
@@ -286,6 +294,35 @@ bin/feishu-send "Daily QA report ready"
 Jenkins pipelines follow `docs/jenkins-setup.md`. The `Jenkinsfile` runs
 daily RCA at 8:00 AM Asia/Shanghai on weekdays. Customer Defect Triage uses
 `jenkins/customer-defect-triage.Jenkinsfile` for hourly `run-once`.
+
+## qa-wdio-fix-jobs
+
+Human-only loop for **failed Library WDIO Jenkins jobs**. Change oracles (named-probe
+order/presence, chrome/panel shots) instead of freezing today's library inventory.
+Do not auto-start from a topic match.
+
+**Start it from a web-dossier session** (the WDIO worktree), not from a qa-skills-only
+chat:
+
+```
+/qa-wdio-fix-jobs
+jobs: LibraryHomePage_WDIO, ColorThemeDark_WDIO
+exclude: LibraryE2E_Language_WDIO
+```
+
+`bin/qa-skills link` exposes the slash command in other repos. Jenkins HTTP still
+runs from this checkout (`jenkins.mjs`, never curl). Spec edits stay in web-dossier.
+Always POST `ExtraArgs` on retrigger, even when the stored value is empty.
+
+Halt after the purpose/flake/oracle table until a human approves the plan. Then two
+local `HEADLESS=1 --tcList` runs and two Jenkins `SUCCESS` waves with
+`Branch` + `tcList` + stored `ExtraArgs`.
+
+```bash
+bin/qa-skills run qa-wdio-fix-jobs extract --console-file <path>
+```
+
+Detail: [`skills/qa-wdio-fix-jobs/SKILL.md`](skills/qa-wdio-fix-jobs/SKILL.md).
 
 ## Customer Defect Analysis
 

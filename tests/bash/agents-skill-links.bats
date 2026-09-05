@@ -17,6 +17,7 @@ EXPECTED_SKILLS=(
   qa-plan-orchestrator
   qa-summary
   qa-wdio-author
+  qa-wdio-fix-jobs
   strategy-knowledge
   strategy-object-inventory
   tavily-search

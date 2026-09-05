@@ -1,0 +1,12 @@
+[Pipeline] sh
++ npm run regression -- --xml=specs/regression/config/GlobalSearchFilter.config.xml --baseUrl=https://mci-54nav-dev.hypernow.microstrategy.com/MicroStrategyLibrary/ --params.credentials.password=
+
+<testcase name="TC70000" classname="GlobalSearchFilter"/>
+Passed test cases: TC70000
+
+--- Failed Summary ---
+Failed test cases: TC70273,TC70274,TC70276,TC70309,TC70312
+
+------------------------------ Failed Detail ------------------------------
+[TC70273]
+Failed:Screenshot "TC70273 - globalSearch_filterGUI_Initial" doesn't match the baseline. Visit http://10.23.33.4:3000/projects/wdio_ci/suites/globalsearch_filteronsearch/runs/2324#test_7486290 for details.

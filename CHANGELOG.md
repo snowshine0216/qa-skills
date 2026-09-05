@@ -1,3 +1,9 @@
+## [0.17.3.16] - 2026-09-05
+
+### Added
+
+- **qa-wdio-fix-jobs skill.** Human-only loop to extract failed Library WDIO Jenkins jobs, plan named-probe oracles (not frozen inventory), then require two local `HEADLESS=1 --tcList` runs and two Jenkins `SUCCESS` waves with `Branch` + `tcList` + stored `ExtraArgs`. Invoke from a web-dossier session: `/qa-wdio-fix-jobs`. Jenkins HTTP stays on this checkout (`jenkins.mjs`). Root README lists the slash command and the two-CWD rule (qa-skills for Jenkins, web-dossier for spec edits).
+
 ## [0.17.3.15] - 2026-09-04
 
 ### Added

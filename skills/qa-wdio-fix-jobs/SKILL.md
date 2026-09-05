@@ -1,0 +1,146 @@
+---
+name: qa-wdio-fix-jobs
+disable-model-invocation: true
+description: Fix failing Library WDIO Jenkins jobs by changing oracles, not freezing inventory. Human-invoked only.
+version: 0.1.0
+command: bash skills/qa-wdio-fix-jobs/scripts/run.sh
+---
+
+## Preamble (run first)
+
+```bash
+# <!-- qa-skills-telemetry -->
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-qa-wdio-fix-jobs" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-qa-wdio-fix-jobs" 2>/dev/null || true
+_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
+[ -n "$_UPD" ] && echo "$_UPD" || true
+```
+
+**BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, stop and read
+`${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` before anything else.
+
+# qa-wdio-fix-jobs
+
+Fix failing Library WDIO Jenkins jobs by changing oracles, not freezing inventory.
+Human-invoked only (`disable-model-invocation: true`).
+
+- Methodology: [references/methodology.md](references/methodology.md)
+- Plan template: [references/plan-template.md](references/plan-template.md)
+
+## Where to invoke
+
+Start this from a **web-dossier** session (the WDIO worktree). Spec and page-object
+edits stay there. Do not open a qa-skills-only chat and try to patch WDIO.
+
+The human types the skill name. Agents must not start it from "Jenkins is red" or
+"WDIO failed".
+
+```
+/qa-wdio-fix-jobs
+jobs: LibraryHomePage_WDIO, ColorThemeDark_WDIO, ColorThemeRed_WDIO, GlobalSearch_Filter_WDIO
+exclude: LibraryE2E_Language_WDIO
+```
+
+Job URLs from `web_dossier_ci` are fine instead of names.
+
+If `/qa-wdio-fix-jobs` is not a registered slash command in this session, the human
+still names the skill. Read `SKILL.md` from the primary qa-skills checkout
+(`QA_SKILLS_MAIN_ROOT` or `${QA_SKILLS_HOME:-$HOME/.qa-skills}`) and follow it.
+
+**Two CWDs (do not mix):**
+
+| Work | CWD |
+|---|---|
+| `jenkins.mjs` / extract / CI `build` | primary qa-skills checkout (`QA_SKILLS_MAIN_ROOT`) so `.env` and `skills/jenkins` resolve |
+| WDIO spec/page-object edits + local `HEADLESS=1 npx wdio` | the current web-dossier worktree `tests/wdio` |
+
+`bin/qa-skills link` makes the slash command available from web-dossier; linked
+skills inherit the *other* repo CWD, so still `cd` to qa-skills for Jenkins HTTP.
+Never curl Jenkins.
+
+## When to use
+
+| Use | Do not use |
+|---|---|
+| Failed Library WDIO Jenkins jobs whose oracles froze inventory, leaked objects, or photographed the live grid | Product UI bugs (fix the app, not the test) |
+| Human pasted job names/URLs and typed this skill | `LibraryE2E_Language_WDIO` unless the human named it |
+| | `qa-wdio-author` — writing new WDIO coverage |
+
+All Jenkins HTTP goes through `skills/jenkins/scripts/jenkins.mjs` (never curl).
+Use `--ci web_dossier_ci`. Dry-parse a saved console with:
+
+```
+bash skills/qa-wdio-fix-jobs/scripts/run.sh extract --console-file <path>
+```
+
+Run root is the primary checkout (`QA_SKILLS_MAIN_ROOT` override):
+`output/qa-wdio-fix-jobs/<job>/`.
+
+## 1. Extract
+
+Fetch job defaults, the failed build, and console:
+
+```
+node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci job --job "<job>"
+node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci status --job "<job>" --last
+node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci console --job "<job>" --last
+```
+
+Record `Branch`, `ConfigFile`, `ExtraArgs`, `webServerUsername`, `MaxRetry`,
+`TOLERANCE`, `tester`, and `--baseUrl=` from the npm line. Parse Failed Summary
+→ failed TCs only (`Failed test cases:`). Do not add passing TCs from XML.
+
+**Done when:** `parseFailedBuild` has parameters, `baseUrl`, `testerUsername`,
+`failedTcs`, `spectreUrls`, and `assertionLines` for this build.
+
+## 2. Diagnose
+
+For each failed TC, read the spec purpose and assertion; if there is a
+screenshot, inspect Spectre. Classify `isolation leak` | `frozen inventory/catalog`
+| `redundant snapshot` | `real wait/auth`. Fill the four-column table. Do not
+implement yet.
+
+**Done when:** every failed TC has a row with purpose, failure reason, snapshot
+need, and a proposed stable oracle.
+
+## 3. Plan halt
+
+Write `work/fix_plan.md` from [references/plan-template.md](references/plan-template.md).
+It must include the local HEADLESS command with extracted `baseUrl` + tester +
+`tcList`, and the CI retrigger with `Branch=<web-dossier fix branch>`, the same
+`tcList`, and stored `ExtraArgs`. STOP until a human approves.
+
+**Done when:** `work/fix_plan.md` exists with the diagnosis table, local command,
+and CI retrigger table, and a human has approved it.
+
+## 4. Implement
+
+Approved oracle/isolation only. Isolation by target id. Oracles are probe
+behavior, never `count === N` of the whole library. Snapshots only for
+chrome/panels, never the live item grid.
+
+**Done when:** the diff matches the approved table and nothing else.
+
+## 5. Local green
+
+From web-dossier `tests/wdio`, run the extracted `tcList` at least twice against
+the extracted `baseUrl`. Pass = those TCs `👉✅`.
+
+**Done when:** two consecutive local runs show `👉✅` for every extracted TC.
+
+## 6. CI green
+
+Push the web-dossier branch. `jenkins.mjs build` each job with `Branch` +
+`tcList` + `ExtraArgs` (empty string if the stored default is empty); watch
+`SUCCESS`; retrigger once more.
+
+**Done when:** two consecutive Jenkins builds are `SUCCESS` with that
+ParametersAction identity.
+
+## Telemetry (run last)
+
+```bash
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "qa-wdio-fix-jobs" "success" --source "skill-tool" 2>/dev/null || true
+```
+
+Replace `success` with `error` or `unknown` as appropriate.
