@@ -1,0 +1,39 @@
+{
+  "sourcePolicyVersion": "customer-defect-trends-source/v1",
+  "issueType": "Defect",
+  "projects": ["BCFR", "BCED", "BCDA", "BCVE", "BCIN"],
+  "requiredFields": {
+    "affectedCustomers": {
+      "catalogName": "Affected Customers",
+      "fieldId": "customfield_10355",
+      "jqlName": "cf[10355]"
+    },
+    "executiveEscalation": {
+      "catalogName": "Executive Escalation",
+      "fieldId": "customfield_10126",
+      "jqlName": "cf[10126]"
+    },
+    "release": {
+      "catalogName": "Release",
+      "fieldId": "customfield_10422",
+      "jqlName": "cf[10422]"
+    },
+    "regression": {
+      "catalogName": "Regression",
+      "fieldId": "customfield_10040",
+      "jqlName": "cf[10040]"
+    },
+    "issueCategory": {
+      "catalogName": "Issue Category",
+      "fieldId": "customfield_10043",
+      "jqlName": "cf[10043]"
+    }
+  },
+  "indexFields": {
+    "serviceNowCase": {
+      "catalogName": "ServiceNow Case",
+      "fieldId": "customfield_10454",
+      "jqlName": "cf[10454]"
+    }
+  }
+}

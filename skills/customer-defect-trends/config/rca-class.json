@@ -1,0 +1,20 @@
+{
+  "values": [
+    "missed-test",
+    "no-test",
+    "spec-gap",
+    "environment-bound",
+    "unsupported",
+    "upgrade-path",
+    "process-gap"
+  ],
+  "precedence": [
+    "unsupported",
+    "environment-bound",
+    "upgrade-path",
+    "spec-gap",
+    "missed-test",
+    "no-test",
+    "process-gap"
+  ]
+}

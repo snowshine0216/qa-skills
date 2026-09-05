@@ -18,6 +18,7 @@ export default defineConfig({
       // Playwright reject test.use() before either runner can collect a test.
       '**/*.browser.test.mjs',
       'skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs',
+      'skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs',
       // WDIO spec/PO fixtures for TEST_SPAWN_OUTPUT_MODE=materialize; not vitest tests.
       'skills/qa-wdio-author/scripts/test/author/fixtures/materialize/**',
       // SNAPSHOT checkout stubs for analyze (WDIO *.spec.js, not vitest).

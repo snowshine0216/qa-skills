@@ -26,6 +26,7 @@ skills/jira-cli/             Jira CLI wrapper (`jira-run.sh`)
 skills/confluence/           Confluence read/publish
 skills/github/               GitHub via `gh`
 skills/customer-defect-triage/ Customer-defect board: Jira ingest, QE proposals, human Assign (port 4319)
+skills/customer-defect-trends/ Manager dashboard over the full Customer Defect population (port 4320; not :4319)
 skills/customer-defect-analysis/ Gated customer-ticket repro / inspect / draft / approve-to-post (human-only)
 jenkins/customer-defect-triage.Jenkinsfile  Hourly 24×7 customer-defect `run-once` (Asia/Shanghai)
 AGENTS.md                    Agent rules for Claude, Codex, Copilot, and Grok
@@ -263,6 +264,7 @@ Live pipeline eval is deferred unless `QA_BROWSER_EVAL_LIVE=1`. T2 is blocked
 | `/ready-defects` | Ready defects for the current user |
 | `/customer-defect-analysis BCFR-5960` | Gated repro / inspect / draft / approve-to-post for one customer ticket. Human-only — see [Customer Defect Analysis](#customer-defect-analysis) |
 | `/customer-defect-triage` | Refresh the customer-defect board from Jira and serve it on `:4319`. Human Assign only — see [Customer Defect Triage](#customer-defect-triage) |
+| `/customer-defect-trends` | Manager dashboard over the full Customer Defect population on `:4320`. Not the `:4319` triage board — see [Customer Defect Trends](#customer-defect-trends) |
 
 `/qa-summary` defaults to `output/qa-plan-orchestrator/PROJ-1234/qa_plan_final.md`
 and will run `/defects-analysis` if none exists (`GITHUB_TOKEN` required, or
@@ -304,6 +306,36 @@ Invoke `/customer-defect-analysis <key>` (human-only). Help:
 
 ```bash
 bash skills/customer-defect-analysis/scripts/run.sh --help
+```
+
+## Customer Defect Trends
+
+Manager dashboard over the **full** Customer Defect population (open + Done,
+five projects, every Defect Release). Bind is `0.0.0.0:4320`. This is a
+**different product** from Customer Defect Triage on `:4319` (In Triage
+Assign board) and from the knowledge dashboard (`:4318` when CDT owns
+`:4319`). Do not add a tab on `:4319`. Do not write under
+`output/customer-defect-triage` or `~/.qa-skills`.
+
+```bash
+bash skills/customer-defect-trends/scripts/run.sh --help
+bash skills/customer-defect-trends/scripts/run.sh refresh
+bash skills/customer-defect-trends/scripts/run.sh project
+bash skills/customer-defect-trends/scripts/run.sh serve --host 0.0.0.0 --port 4320
+bash skills/customer-defect-trends/scripts/run.sh draft-overlays
+bash skills/customer-defect-trends/scripts/run.sh export-test-planning
+```
+
+Then open **<http://127.0.0.1:4320/>** (Manager) or
+`http://127.0.0.1:4320/overlay` (clerk). Chart routes read
+`projections/manager.json` and `live/customer-index.json`; they never call
+Jira. Customer names live only in that gitignored index and in the
+projection — never on the Trends record or in `export-test-planning`.
+
+Output root:
+
+```text
+<primary checkout>/output/customer-defect-trends
 ```
 
 ## Customer Defect Triage
@@ -360,9 +392,10 @@ adapter will render the table but will not write Jira.
 
 ### 3. Launch the dashboard
 
-This is a different server from the run-trace dashboard (`:4317`) and the
-knowledge dashboard (`:4318` when this page owns `:4319`). Customer-defect
-bind is `0.0.0.0:4319`.
+This is a different server from the run-trace dashboard (`:4317`), the
+knowledge dashboard (`:4318` when this page owns `:4319`), and Customer
+Defect Trends (`:4320`). Customer-defect triage bind is `0.0.0.0:4319`.
+Do not open `:4320` expecting the Assign board.
 
 **Stock serve** (manual only). It reads last-known-good
 (`manifest.json` + `generations/<id>/projection.json`) or, if none, the

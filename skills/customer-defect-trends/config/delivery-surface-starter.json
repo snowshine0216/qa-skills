@@ -1,0 +1,14 @@
+{
+  "tokens": [
+    "Library-Report",
+    "Library-Dashboard",
+    "Library-Document",
+    "BIWeb-Report",
+    "Workstation-Report",
+    "Workstation-Dashboard",
+    "Workstation-Dashboard-Editor",
+    "Workstation-Dashboard-Metric-Editor",
+    "iOS-Dashboard",
+    "Android-Dashboard"
+  ]
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- PROTOTYPE — throwaway. Question: what does a cheap manager view of the locked charts look like?
+     Ticket 11. Not the product. Open this file in a browser (or python3 -m http.server). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prototype — Customer Defect Trends manager page</title>
+  <link rel="stylesheet" href="11-cheap-manager-view.css">
+</head>
+<body>
+  <p class="proto-banner">
+    <strong>PROTOTYPE — not the product.</strong>
+    Standing manager page from ticket 10. Intended reading: majority labeled (unlabeled under 50% per overlay).
+    Volume bars use the 2026-09-04 census (936). Overlay ranks, lead time, and per-bucket Regression counts are fake.
+    Click-through keys are synthetic. No customer names. No ServiceNow ids. Overlay-accept UI is not on this page.
+  </p>
+  <div class="wrap">
+    <header>
+      <h1>Customer Defect Trends</h1>
+      <p class="lede">
+        Manager attention over the full Customer Defect population — open and Done, every Defect Release.
+        Escalated / Regression are independent splits, one visible at a time. Strip is full-corpus and not a filter.
+      </p>
+      <div id="strip" class="mast"></div>
+      <div class="controls">
+        <div id="split" class="control"></div>
+        <div id="lead-mark" class="control"></div>
+      </div>
+    </header>
+    <main>
+      <section id="surfaces" class="block"></section>
+      <section id="capabilities" class="block"></section>
+      <section id="calendar" class="block"></section>
+      <section id="standing" class="block"></section>
+      <section id="rca" class="block"></section>
+    </main>
+  </div>
+  <div id="drawer" class="drawer-root" hidden></div>
+  <script src="11-cheap-manager-view.js"></script>
+</body>
+</html>

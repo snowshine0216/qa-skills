@@ -3,6 +3,7 @@
   "generated_profiles": [
     "android-console-log-analyzer.toml",
     "android-image-comparison-reviewer.toml",
+    "customer-defect-trends-overlay-drafter.toml",
     "explain-defect-writer.toml",
     "image-comparison-reviewer.toml",
     "implementer.toml",

@@ -1,0 +1,32 @@
+@media (max-width: 1100px) {
+  [data-strip] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .release-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 620px) {
+  [data-page="manager"] { padding: 0.8rem 0.75rem 2.4rem; }
+  h1 { font-size: 1.85rem; }
+  [data-strip] { grid-template-columns: 1fr 1fr; }
+  .chart-row { grid-template-columns: 1fr; }
+  .mark, .lead-gap { grid-template-columns: 1fr; }
+  .mark-label, .lead-nums, .n { white-space: normal; }
+  [data-drawer] {
+    left: 0;
+    width: auto;
+    border-left: 0;
+    border-top: 3px solid var(--brass);
+  }
+  [data-bucket-list] th, [data-bucket-list] td { font-size: 0.74rem; }
+}
+
+@media (min-width: 1101px) {
+  [data-page="manager"] main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 1.4rem;
+  }
+  [data-rank="deliverySurface"] { grid-column: 1; }
+  [data-rank="capability"] { grid-column: 2; }
+  [data-rank="customer"] { grid-column: 1 / -1; }
+  [data-release-series], [data-rca] { grid-column: 1 / -1; }
+}

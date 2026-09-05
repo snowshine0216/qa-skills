@@ -9,6 +9,7 @@ const mainRoot = resolveMainWorktreeRoot({ allowFallback: true })
 const evidenceRoot = join(mainRoot, 'output', 'playwright', 'knowledge-ops', 'v1')
 const parityMatch = '**/designParity.browser.test.mjs'
 const triageMatch = '**/customer-defect-triage/scripts/test/browser/**'
+const trendsMatch = '**/customer-defect-trends/scripts/test/browser/**'
 
 const chromiumProject = (name, viewport, theme) => ({
   name,
@@ -32,11 +33,14 @@ export default defineConfig({
   reporter: [['list'], ['./tools/knowledge-dashboard/test/browser/knowledgeOpsReporter.mjs', { outputRoot: evidenceRoot }]],
   use: { reducedMotion: 'reduce', screenshot: 'only-on-failure', trace: 'on-first-retry' },
   projects: [
-    { name: 'compatibility', testIgnore: [parityMatch, triageMatch], use: { ...devices['Desktop Chrome'] } },
+    { name: 'compatibility', testIgnore: [parityMatch, triageMatch, trendsMatch], use: { ...devices['Desktop Chrome'] } },
     {
       name: 'chromium',
-      testDir: 'skills/customer-defect-triage/scripts/test/browser',
-      testMatch: 'customer-defect-triage.spec.mjs',
+      testDir: '.',
+      testMatch: [
+        'skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs',
+        'skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs',
+      ],
       outputDir: 'output/playwright/customer-defect-triage',
       fullyParallel: false,
       use: { ...devices['Desktop Chrome'], screenshot: 'off', trace: 'off', video: 'off' },

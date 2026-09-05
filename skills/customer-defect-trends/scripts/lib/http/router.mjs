@@ -1,0 +1,68 @@
+import { createOverlayReadHandlers, dispatchOverlayRead } from './overlayReads.mjs'
+import { createReadHandlers } from './reads.mjs'
+import { writeError, writeJson } from './security.mjs'
+import { serveStatic } from './static.mjs'
+import { createOverlayWriteHandlers, dispatchDraftHalt, dispatchOverlayWrite } from './writes.mjs'
+
+const ISSUE = /^\/api\/issue\/([^/]+)$/
+
+const parseUrl = (request) => new URL(request.url ?? '/', 'http://localhost')
+
+const splitOf = (params) => {
+  const kind = params.get('split')
+  const side = params.get('side')
+  if (!kind || side == null) return undefined
+  return { kind, side: side === 'yes' }
+}
+
+function parseClick(params) {
+  const kind = params.get('kind')
+  if (!kind) return { error: 'invalid_query' }
+  const split = splitOf(params)
+  if (kind === 'strip') return { kind: 'strip' }
+  if (kind === 'rank') {
+    return { kind, overlay: params.get('overlay'), slug: params.get('slug'), split }
+  }
+  if (kind === 'volume' || kind === 'leadTime' || kind === 'regression') {
+    return { kind, defectRelease: params.get('defectRelease') ?? '', split }
+  }
+  if (kind === 'rca') return { kind, rcaClass: params.get('rcaClass'), split }
+  return { kind, split }
+}
+
+async function dispatchRead(handlers, request) {
+  if (request.method !== 'GET') return null
+  const url = parseUrl(request)
+  if (url.pathname === '/api/manager') return handlers.manager()
+  if (url.pathname === '/api/manager/bucket') {
+    const click = parseClick(url.searchParams)
+    if (click.error) return click
+    return handlers.bucket(click)
+  }
+  const issue = url.pathname.match(ISSUE)
+  if (issue) return handlers.issue(decodeURIComponent(issue[1]))
+  return null
+}
+
+export async function handleRequest(request, response, options) {
+  const reads = createReadHandlers(options)
+  const overlayReads = createOverlayReadHandlers(options)
+  const overlayWrites = createOverlayWriteHandlers(options)
+  try {
+    const read = await dispatchRead(reads, request)
+    if (read?.error === 'invalid_query') return writeError(response, 400, 'invalid_query')
+    if (read?.error) return writeError(response, 404, read.error)
+    if (read) return writeJson(response, 200, read)
+    const overlayRead = await dispatchOverlayRead(overlayReads, request)
+    if (overlayRead?.error) return writeError(response, 404, overlayRead.error)
+    if (overlayRead) return writeJson(response, 200, overlayRead)
+    if (dispatchDraftHalt(request)) return writeError(response, 404, 'not_found')
+    const write = await dispatchOverlayWrite(overlayWrites, request)
+    if (write?.error) return writeError(response, write.status, write.error)
+    if (write) return writeJson(response, write.status, write.body)
+    if (request.method === 'GET' && await serveStatic(parseUrl(request).pathname, response)) return
+    return writeError(response, 404, 'not_found')
+  } catch {
+    return writeError(response, 500, 'internal_error')
+  }
+}

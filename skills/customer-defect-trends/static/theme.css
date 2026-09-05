@@ -1,0 +1,137 @@
+@font-face {
+  font-family: "Big Shoulders Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/big-shoulders-display-latin-700.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Red Hat Text";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/red-hat-text-latin-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Red Hat Text";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/red-hat-text-latin-600.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Red Hat Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/red-hat-mono-latin-500.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --ground: #100e0b;
+  --panel: #19160f;
+  --ink: #f4ecdc;
+  --muted: #c8bca6;
+  --brass: #e8c36a;
+  --brass-dim: #a57c28;
+  --steel: #9aa6b3;
+  --rule: #3f4752;
+  --yes: #e8c36a;
+  --no: #7f98aa;
+  --focus: #7ec8d4;
+  --stamp: #161208;
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --body: "Red Hat Text", "Helvetica Neue", sans-serif;
+  --mono: "Red Hat Mono", "Menlo", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(900px 280px at 8% -8%, rgba(232, 195, 106, 0.09), transparent 50%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 8px),
+    var(--ground);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(232, 195, 106, 0.16) 0 3px, transparent 3px),
+    repeating-linear-gradient(90deg, transparent 0 47px, rgba(157, 166, 179, 0.05) 47px 48px);
+  z-index: 0;
+}
+
+#app { position: relative; z-index: 1; }
+
+[data-page="manager"] {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 1.1rem 1.4rem 3rem 1.7rem;
+  counter-reset: foundry;
+}
+
+h1, h2, h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+h1 { font-size: 2.6rem; line-height: 0.9; color: var(--ink); }
+h2 { font-size: 1.05rem; color: var(--brass); }
+h3 { font-size: 0.78rem; color: var(--steel); letter-spacing: 0.14em; }
+p { margin: 0.2rem 0; }
+
+button {
+  font: inherit;
+  color: var(--ink);
+  background: #17140f;
+  border: 1px solid var(--rule);
+  cursor: pointer;
+}
+
+.n, [data-stat], .lead-nums {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.8rem;
+  top: -3rem;
+  padding: 0.4rem 0.65rem;
+  background: var(--brass);
+  color: var(--stamp);
+  z-index: 4;
+}
+
+.skip-link:focus { top: 0.8rem; }
+
+:focus { outline: none; }
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none; }
+}

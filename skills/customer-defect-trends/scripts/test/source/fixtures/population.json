@@ -1,0 +1,179 @@
+{
+  "withheldAffectedCustomers": "Acme Fixture Co, INC0099999, SN8888888",
+  "plantedCustomerName": "Acme Fixture Co",
+  "plantedIncident": "INC0099999",
+  "plantedServiceNow": "SN8888888",
+  "issues": [
+    {
+      "key": "BCFR-S001",
+      "fields": {
+        "project": { "key": "BCFR" },
+        "created": "2026-01-01T00:00:00.000Z",
+        "resolutiondate": "2026-01-20T00:00:00.000Z",
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "customfield_10422": { "name": "Unscheduled" },
+        "customfield_10126": null,
+        "customfield_10040": { "value": "No" },
+        "customfield_10043": { "value": "Functionality" },
+        "summary": "Acme Fixture Co cannot export INC0099999 SN8888888",
+        "customfield_10355": "Acme Fixture Co, INC0099999, SN8888888"
+      }
+    },
+    {
+      "key": "BCFR-S002",
+      "fields": {
+        "project": { "key": "BCFR" },
+        "created": "2026-02-01T00:00:00.000Z",
+        "resolutiondate": "2026-02-18T12:00:00.000Z",
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "customfield_10422": null,
+        "customfield_10126": { "value": "Yes" },
+        "customfield_10040": { "value": "Yes" },
+        "customfield_10043": null,
+        "summary": "Acme Fixture Co upgrade INC0099999",
+        "customfield_10355": "Acme Fixture Co, Beta Fixture"
+      }
+    },
+    {
+      "key": "BCED-S001",
+      "fields": {
+        "project": { "key": "BCED" },
+        "created": "2026-03-01T00:00:00.000Z",
+        "resolutiondate": null,
+        "status": { "name": "Open", "statusCategory": { "key": "new" } },
+        "customfield_10422": { "name": "26.07" },
+        "customfield_10126": null,
+        "customfield_10040": { "value": "No" },
+        "customfield_10043": { "value": "Functionality" },
+        "summary": "open ticket for Acme Fixture Co",
+        "customfield_10355": "Acme Fixture Co",
+        "customfield_10454": { "value": "case" }
+      }
+    },
+    {
+      "key": "BCDA-S001",
+      "fields": {
+        "project": { "key": "BCDA" },
+        "created": "2026-03-05T00:00:00.000Z",
+        "resolutiondate": "2026-03-09T00:00:00.000Z",
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "customfield_10422": { "name": "Never" },
+        "customfield_10126": null,
+        "customfield_10040": { "value": "TBD" },
+        "customfield_10043": { "value": "Performance" },
+        "summary": "Never train INC0099999",
+        "customfield_10355": "Acme Fixture Co"
+      }
+    },
+    {
+      "key": "BCVE-S001",
+      "fields": {
+        "project": { "key": "BCVE" },
+        "created": "2026-03-10T00:00:00.000Z",
+        "resolutiondate": "2026-03-12T00:00:00.000Z",
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "customfield_10422": { "name": "Urgent Research" },
+        "customfield_10126": null,
+        "customfield_10040": { "value": "No" },
+        "customfield_10043": null,
+        "summary": "Urgent Research SN8888888",
+        "customfield_10355": "Acme Fixture Co"
+      }
+    },
+    {
+      "key": "BCIN-S001",
+      "fields": {
+        "project": { "key": "BCIN" },
+        "created": "2026-04-01T00:00:00.000Z",
+        "resolutiondate": null,
+        "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+        "customfield_10422": { "name": "" },
+        "customfield_10126": null,
+        "customfield_10040": { "value": "Found by new feature testing" },
+        "customfield_10043": null,
+        "summary": "in progress Acme Fixture Co",
+        "customfield_10355": "Acme Fixture Co, SN8888888"
+      }
+    },
+    {
+      "key": "BCFR-S003",
+      "fields": {
+        "project": { "key": "BCFR" },
+        "created": "2026-04-02T00:00:00.000Z",
+        "resolutiondate": "2026-04-04T00:00:00.000Z",
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "customfield_10422": { "name": "25.06.01" },
+        "customfield_10126": null,
+        "customfield_10040": { "value": "No" },
+        "customfield_10043": null,
+        "summary": "patch train Acme Fixture Co",
+        "customfield_10355": "Acme Fixture Co"
+      }
+    },
+    {
+      "key": "BCED-S002",
+      "fields": {
+        "project": { "key": "BCED" },
+        "created": "2026-04-03T00:00:00.000Z",
+        "resolutiondate": "2026-04-05T00:00:00.000Z",
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "customfield_10422": { "name": "Patch" },
+        "customfield_10126": { "value": "Yes" },
+        "customfield_10040": { "value": "No" },
+        "customfield_10043": { "value": "Stability" },
+        "summary": "Patch INC0099999",
+        "customfield_10355": "Acme Fixture Co"
+      }
+    }
+  ],
+  "changelogs": {
+    "BCFR-S001": [
+      {
+        "created": "2026-01-10T00:00:00.000Z",
+        "items": [{ "field": "status", "toString": "In Progress" }]
+      },
+      {
+        "created": "2026-01-12T08:00:00.000Z",
+        "items": [{ "field": "status", "toString": "Done" }]
+      },
+      {
+        "created": "2026-01-13T00:00:00.000Z",
+        "items": [{ "field": "status", "toString": "Reopened" }]
+      },
+      {
+        "created": "2026-01-20T00:00:00.000Z",
+        "items": [{ "field": "status", "toString": "Done" }]
+      }
+    ],
+    "BCFR-S002": [
+      {
+        "created": "2026-02-02T00:00:00.000Z",
+        "items": [{ "field": "assignee", "toString": "qe" }]
+      }
+    ],
+    "BCDA-S001": [
+      {
+        "created": "2026-03-09T00:00:00.000Z",
+        "items": [{ "field": "status", "toString": "Done" }]
+      }
+    ],
+    "BCVE-S001": [
+      {
+        "created": "2026-03-12T00:00:00.000Z",
+        "items": [{ "field": "status", "toString": "Done" }]
+      }
+    ],
+    "BCFR-S003": [
+      {
+        "created": "2026-04-04T00:00:00.000Z",
+        "items": [{ "field": "status", "toString": "Done" }]
+      }
+    ],
+    "BCED-S002": [
+      {
+        "created": "2026-04-05T00:00:00.000Z",
+        "items": [{ "field": "status", "toString": "Done" }]
+      }
+    ]
+  }
+}
