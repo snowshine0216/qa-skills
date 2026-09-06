@@ -818,8 +818,8 @@ The Jira defect-class select (`customfield_10043`) on a Customer Defect (Functio
 _Avoid_: Category (bare), using it as the ranking surface or as RCA class.
 
 **RCA class**:
-A closed single-label overlay on a Customer Defect naming why it reached the customer — the governing test-attention reason. Values: `missed-test`, `no-test`, `spec-gap`, `environment-bound`, `unsupported`, `upgrade-path`, `process-gap`. Empty is Unknown. An assigned class requires an RCA gist. Not Issue Category, not Customer Defect Analysis `scopeDomain`, not Jira resolution.
-_Avoid_: Category, Issue Category as this axis, scopeDomain, root cause (the prose), escape class, Functionality/Performance as this axis, storing Unknown as a member, CDA tokens as values.
+A closed single-label overlay on a Customer Defect naming why it reached the customer — the governing test-attention reason. Values: `missed-test`, `no-test`, `spec-gap`, `environment-bound`, `unsupported`, `upgrade-path`, `process-gap`. Empty is Unknown. An assigned class requires an RCA gist. Display labels: `missed-test` → Missed existing test; `no-test` → No coverage. Stored tokens stay unchanged and are not merged. Not Issue Category, not Customer Defect Analysis `scopeDomain`, not Jira resolution.
+_Avoid_: Category, Issue Category as this axis, scopeDomain, root cause (the prose), escape class, Functionality/Performance as this axis, storing Unknown as a member, CDA tokens as values, merging `no-test` into `missed-test`.
 
 **RCA gist**:
 A sanitized 1–2 sentence pointer stored with an assigned RCA class. Absent when RCA class is Unknown.

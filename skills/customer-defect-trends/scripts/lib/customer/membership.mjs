@@ -1,5 +1,7 @@
 import { indexByKey } from './index.mjs'
 import { customerIdentity } from './parse.mjs'
+import { previewByKey } from './preview.mjs'
+import { jiraUrlFor } from '../http/issueDetail.mjs'
 import { membership, toRow } from '../projection/membership.mjs'
 import { matchesSplit } from '../projection/split.mjs'
 
@@ -50,15 +52,30 @@ const isCustomerClick = (click) => click.kind === 'rank' && click.overlay === 'c
 const customerRows = (records, index, click) =>
   customerBarKeys(records, index, { identity: click.slug, split: click.split }).map(toRow)
 
-export function bucketWithCustomers({ records, click, index }) {
+const attachPreview = (rows, preview, jiraBrowseBase) => {
+  const lookup = previewByKey(preview)
+  return rows.map((row) => {
+    const entry = lookup.get(row.key)
+    return {
+      ...row,
+      summary: entry?.summary ?? '',
+      status: entry?.status ?? '',
+      customers: entry?.customers ? [...entry.customers] : [],
+      jiraUrl: jiraUrlFor(row.key, jiraBrowseBase),
+    }
+  })
+}
+
+export function bucketWithCustomers({ records, click, index, preview, jiraBrowseBase } = {}) {
   if (click.kind === 'strip') {
     return { forbidden: 'strip', rows: [], customers: [] }
   }
   if (index == null && isCustomerClick(click)) {
     return { rows: [], customers: [], reason: 'index-missing' }
   }
-  const rows = isCustomerClick(click)
+  const raw = isCustomerClick(click)
     ? customerRows(records, index, click)
     : membership(records, click).rows
+  const rows = attachPreview(raw, preview, jiraBrowseBase)
   return { rows, ...customerRollup(rows.map((row) => row.key), index) }
 }

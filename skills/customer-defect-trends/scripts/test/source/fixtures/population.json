@@ -15,6 +15,7 @@
         "customfield_10126": null,
         "customfield_10040": { "value": "No" },
         "customfield_10043": { "value": "Functionality" },
+        "customfield_10044": "MicroStrategy ONE June 2025",
         "summary": "Acme Fixture Co cannot export INC0099999 SN8888888",
         "customfield_10355": "Acme Fixture Co, INC0099999, SN8888888"
       }
@@ -30,6 +31,7 @@
         "customfield_10126": { "value": "Yes" },
         "customfield_10040": { "value": "Yes" },
         "customfield_10043": null,
+        "customfield_10044": "11.4.1200.01506",
         "summary": "Acme Fixture Co upgrade INC0099999",
         "customfield_10355": "Acme Fixture Co, Beta Fixture"
       }

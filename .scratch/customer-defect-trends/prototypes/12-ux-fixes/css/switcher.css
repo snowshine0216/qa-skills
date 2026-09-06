@@ -1,0 +1,25 @@
+.proto-switcher {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #111;
+  color: #f4ecdc;
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  font: 12px/1.2 ui-monospace, Menlo, monospace;
+}
+.proto-switcher button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #f4ecdc;
+  background: transparent;
+  color: inherit;
+}
+.proto-switcher .label { min-width: 16rem; text-align: center; }

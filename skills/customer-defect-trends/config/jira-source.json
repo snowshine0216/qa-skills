@@ -27,6 +27,11 @@
       "catalogName": "Issue Category",
       "fieldId": "customfield_10043",
       "jqlName": "cf[10043]"
+    },
+    "reportBuild": {
+      "catalogName": "Build Number",
+      "fieldId": "customfield_10044",
+      "jqlName": "cf[10044]"
     }
   },
   "indexFields": {

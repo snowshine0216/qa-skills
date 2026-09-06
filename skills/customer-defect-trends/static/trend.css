@@ -1,0 +1,65 @@
+.release-stack { display: grid; gap: 1.4rem; }
+.release-tabs, .release-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.25rem;
+}
+.release-tabs button, .release-chips button {
+  padding: 0.4rem 0.75rem;
+  background: var(--panel);
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.release-tabs button[aria-pressed="true"],
+.release-chips button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--panel);
+  border-color: var(--ink);
+}
+
+.trend { width: 100%; max-height: 168px; display: block; }
+.trend-wrap { margin: 0 0 0.4rem; }
+.trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 0.5rem 0;
+  align-items: center;
+}
+.trend-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+  background: var(--ink);
+}
+.trend-swatch.ink { color: var(--ink); background: var(--ink); }
+.trend-swatch.yes { color: var(--yes); background: var(--yes); }
+.trend-swatch.not { color: var(--no); background: var(--no); }
+.trend-swatch.reg { color: var(--reg); background: var(--reg); }
+.trend-swatch.dashed {
+  background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px);
+}
+.trend-grid { stroke: currentColor; stroke-opacity: 0.18; }
+.trend-axis { font-size: 11px; fill: currentColor; }
+.trend-axis-line { stroke: currentColor; }
+.trend-line.trend-ink { stroke: var(--ink); }
+.trend-line.trend-yes { stroke: var(--yes); }
+.trend-line.trend-not { stroke: var(--no); }
+.trend-line.trend-reg { stroke: var(--reg); }
+.trend-dot { cursor: pointer; }
+.trend-dot.trend-ink { fill: var(--ink); }
+.trend-dot.trend-yes { fill: var(--yes); }
+.trend-dot.trend-not { fill: var(--no); }
+.trend-dot.trend-reg { fill: var(--reg); }
+.trend-hit { fill: transparent; stroke: transparent; cursor: pointer; }
+.trend-hit:focus { stroke: var(--ink); stroke-width: 2; }
+.trend-tooltip-panel { fill: var(--panel); stroke: var(--rule); }
+.trend-tooltip-text { fill: var(--ink); font-size: 11px; }

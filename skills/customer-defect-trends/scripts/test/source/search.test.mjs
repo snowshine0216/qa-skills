@@ -10,7 +10,7 @@ const config = JSON.parse(readFileSync(
 ))
 
 describe('searchPopulation', () => {
-  it('searches with population JQL and population fields including index-only customer columns', async () => {
+  it('searches with population JQL, index-only customer columns, and summary for the preview', async () => {
     const calls = []
     const issues = [{ key: 'BCFR-S001', fields: {} }]
     const adapter = {
@@ -27,7 +27,7 @@ describe('searchPopulation', () => {
     expect(calls[0].body.fields).toContain('customfield_10355')
     expect(calls[0].body.fields).toContain('customfield_10454')
     expect(calls[0].body.fields).toContain('customfield_10040')
-    expect(calls[0].body.fields).not.toContain('summary')
+    expect(calls[0].body.fields).toContain('summary')
     expect(calls[0].body.fields).not.toContain('description')
     expect(calls[0].body.fields).not.toContain('comment')
   })

@@ -1,4 +1,6 @@
-import { CUSTOMER_INDEX_SCHEMA_VERSION } from '../../../lib/customer/index.mjs'
+import { CUSTOMER_INDEX_SCHEMA_VERSION, indexByKey } from '../../../lib/customer/index.mjs'
+import { ISSUE_PREVIEW_SCHEMA_VERSION } from '../../../lib/customer/preview.mjs'
+import { DRAFT_SCHEMA_VERSION } from '../../../lib/overlay/draftSchema.mjs'
 import { RCA_CLASSES } from '../../../lib/record/schema.mjs'
 import { censusRecords } from '../../projection/fixtures/census.mjs'
 import { trendsRecord } from '../../projection/fixtures/record.mjs'
@@ -86,6 +88,14 @@ export function unlabeledRecords() {
   return censusRecords()
 }
 
+export function overlayDrafts(records) {
+  return records.map((record, index) => ({
+    schemaVersion: DRAFT_SCHEMA_VERSION,
+    key: record.key,
+    ...overlayFor(index),
+  }))
+}
+
 export function syntheticCustomerIndex(records) {
   const entries = records.flatMap((record, index) => {
     const customers = [
@@ -105,11 +115,25 @@ export function syntheticCustomerIndex(records) {
   }
 }
 
+export function syntheticIssuePreview(records) {
+  const lookup = indexByKey(syntheticCustomerIndex(records))
+  return {
+    schemaVersion: ISSUE_PREVIEW_SCHEMA_VERSION,
+    entries: records.map((record) => ({
+      key: record.key,
+      summary: `Summary for ${record.key}`,
+      status: record.statusCategory === 'done' ? 'Done' : 'To Do',
+      customers: [...(lookup.get(record.key)?.customers ?? [])],
+    })),
+  }
+}
+
 export function majorityLabeledRecords() {
   return censusRecords().map((record, index) => trendsRecord({
     key: record.key,
     project: record.project,
     defectRelease: record.defectRelease,
+    reportBuild: index % 11 === 0 ? 'MicroStrategy ONE September 2025' : '',
     issueCategory: index % 19 === 0 ? 'Reliability' : null,
     created: record.created,
     escalated: index % 5 === 0,

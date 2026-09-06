@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ISSUE_PREVIEW_SCHEMA_VERSION } from '../../lib/customer/preview.mjs'
 import { createTrendsServer } from '../../lib/http/server.mjs'
 import { runTrendsServe } from '../../lib/http/serve.mjs'
 import { staticPathFor } from '../../lib/http/static.mjs'
@@ -34,6 +35,24 @@ const plantedSource = () => ({
   description: 'Export filter failed for Acme Fixture Co on INC0012345.',
   comments: ['Please see INC0012345'],
   affectedCustomersPlaintext: 'Acme Fixture Co, INC0012345',
+})
+
+const plantedPreview = () => ({
+  schemaVersion: ISSUE_PREVIEW_SCHEMA_VERSION,
+  entries: [
+    {
+      key: 'BCFR-A001',
+      summary: 'Export filter failed',
+      status: 'Waiting for customer',
+      customers: ['Acme Fixture Co'],
+    },
+    {
+      key: 'BCFR-Z001',
+      summary: 'Login hangs on first prompt',
+      status: 'In Progress',
+      customers: ['Beta Fixture'],
+    },
+  ],
 })
 
 const injected = (overrides = {}) => ({
@@ -115,8 +134,31 @@ describe('overlay clerk HTTP', () => {
       escalated: true,
       regression: false,
       unlabeled: { deliverySurface: true, capability: true, rcaClass: true },
+      summary: '',
+      status: '',
+      customers: [],
     })
-    expect(JSON.stringify(body)).not.toMatch(/rcaGist|INC0012345|Acme Fixture Co|summary/)
+    expect(JSON.stringify(body)).not.toMatch(/rcaGist|INC0012345/)
+    assertDefense(response)
+  })
+
+  it('GET /api/overlay/queue joins summary, status, and customers from preview', async () => {
+    const { base } = await listen({ readIssuePreview: async () => plantedPreview() })
+    const { response, body } = await json(base, '/api/overlay/queue')
+    expect(response.status).toBe(200)
+    expect(body.attention[0]).toMatchObject({
+      key: 'BCFR-A001',
+      summary: 'Export filter failed',
+      status: 'Waiting for customer',
+      customers: ['Acme Fixture Co'],
+    })
+    expect(body.rest[0]).toMatchObject({
+      key: 'BCFR-Z001',
+      summary: 'Login hangs on first prompt',
+      status: 'In Progress',
+      customers: ['Beta Fixture'],
+    })
+    expect(JSON.stringify(body)).not.toMatch(/rcaGist|INC0012345/)
     assertDefense(response)
   })
 
@@ -137,13 +179,29 @@ describe('overlay clerk HTTP', () => {
     expect(response.status).toBe(200)
     expect(body.key).toBe('BCFR-A001')
     expect(body.draft).toMatchObject({ deliverySurface: ['Library-Prompt'] })
+    expect(body.status).toBe('')
     expect(body.source).toEqual({
       summary: expect.any(String),
       description: expect.any(String),
       comments: expect.any(Array),
     })
+    expect(body.source.comments.length).toBeGreaterThan(0)
     expect(JSON.stringify(body)).not.toMatch(/INC0012345|Acme Fixture Co/)
     expect(body).not.toHaveProperty('affectedCustomersPlaintext')
+    assertDefense(response)
+  })
+
+  it('GET /api/overlay/item/:key prefers live Jira status and keeps comments', async () => {
+    const { base } = await listen({
+      readIssuePreview: async () => plantedPreview(),
+      readDraftInput: async () => ({ ...plantedSource(), status: 'Waiting for customer' }),
+    })
+    const { response, body } = await json(base, '/api/overlay/item/BCFR-A001')
+    expect(response.status).toBe(200)
+    expect(body.status).toBe('Waiting for customer')
+    expect(body.source.comments).toEqual(expect.any(Array))
+    expect(body.source.comments.length).toBeGreaterThan(0)
+    expect(JSON.stringify(body.source)).not.toMatch(/INC0012345|Acme Fixture Co/)
     assertDefense(response)
   })
 
@@ -182,6 +240,45 @@ describe('overlay clerk HTTP', () => {
     expect(after.body.rankings.deliverySurface.bars.map((bar) => bar.slug)).toContain('Library-Prompt')
     expect(after.body.strip.unlabeled.deliverySurface.labeled).toBeGreaterThan(0)
     assertDefense(response)
+  })
+
+  it('POST accept with an edited field and note writes judger-feedback', async () => {
+    const outputRoot = tempRoot()
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001' }))
+    await writeDraft(outputRoot, {
+      schemaVersion: 'customer-defect-trends-draft/v1',
+      key: 'BCFR-T001',
+      deliverySurface: ['Library-Prompt'],
+      capability: ['export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    })
+    await writeManagerProjection(outputRoot, { skillDir: SKILL_DIR })
+    const result = await runTrendsServe({
+      args: ['--host', '127.0.0.1', '--port', '0', '--output-dir', outputRoot],
+      runtime: {
+        serveOnce: false,
+        skillDir: SKILL_DIR,
+        readAffectedCustomers: async () => '',
+      },
+    })
+    opened.push(result.server)
+    const { response } = await postAccept(`http://127.0.0.1:${result.bind.port}`, {
+      key: 'BCFR-T001',
+      overlay: {
+        deliverySurface: ['Library-Prompt'],
+        capability: ['search'],
+        rcaClass: 'missed-test',
+        rcaGist: 'Coverage missed the export filter.',
+      },
+      note: 'capability is search',
+    })
+    expect(response.status).toBe(200)
+    const names = readdirSync(join(outputRoot, 'judger-feedback'))
+    expect(names).toHaveLength(1)
+    const row = JSON.parse(readFileSync(join(outputRoot, 'judger-feedback', names[0]), 'utf8'))
+    expect(row.fieldsChanged).toContain('capability')
+    expect(row.note).toBe('capability is search')
   })
 
   it('POST gist with INC is GIST_PII_REJECTED and leaves rcaClass null', async () => {

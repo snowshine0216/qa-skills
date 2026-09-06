@@ -5,6 +5,7 @@ import { trendsRecord } from './fixtures/record.mjs'
 const ROW_KEYS = [
   'key',
   'defectRelease',
+  'reportBuild',
   'escalated',
   'regression',
   'rcaClass',
@@ -104,6 +105,102 @@ describe('membership', () => {
     const result = membership(planted(), { kind: 'rca', rcaClass: 'missed-test' })
     expect(keysOf(result)).toEqual(['BCFR-M001'])
     expect(membership(planted(), { kind: 'rca', rcaClass: 'spec-gap' }).rows).toHaveLength(1)
+  })
+
+  it('lists every record of that RCA class when side is all', () => {
+    const records = [
+      ...planted(),
+      trendsRecord({
+        key: 'BCFR-M008',
+        defectRelease: '26.07',
+        rcaClass: 'missed-test',
+        escalated: true,
+        regression: true,
+      }),
+    ]
+    const result = membership(records, {
+      kind: 'rca',
+      rcaClass: 'missed-test',
+      split: 'escalated',
+      side: 'all',
+    })
+    expect(keysOf(result)).toEqual(['BCFR-M001', 'BCFR-M008'])
+  })
+
+  it('filters RCA yes/no against the current split field', () => {
+    const records = [
+      ...planted(),
+      trendsRecord({
+        key: 'BCFR-M008',
+        defectRelease: '26.07',
+        rcaClass: 'missed-test',
+        escalated: true,
+        regression: false,
+      }),
+    ]
+    const yes = membership(records, {
+      kind: 'rca',
+      rcaClass: 'missed-test',
+      split: 'escalated',
+      side: 'yes',
+    })
+    const no = membership(records, {
+      kind: 'rca',
+      rcaClass: 'missed-test',
+      split: 'escalated',
+      side: 'no',
+    })
+    expect(keysOf(yes)).toEqual(['BCFR-M008'])
+    expect(keysOf(no)).toEqual(['BCFR-M001'])
+  })
+
+  it('lists keys whose parsed Build Number matches a generated click', () => {
+    const records = [
+      ...planted(),
+      trendsRecord({
+        key: 'BCFR-M008',
+        defectRelease: 'Never',
+        reportBuild: 'MicroStrategy ONE June 2025',
+      }),
+      trendsRecord({
+        key: 'BCFR-M009',
+        defectRelease: '26.07',
+        reportBuild: 'MicroStrategy ONE June 2025',
+      }),
+      trendsRecord({
+        key: 'BCFR-M010',
+        defectRelease: '26.07',
+        reportBuild: '11.4.1200.01506',
+      }),
+    ]
+    const result = membership(records, { kind: 'generated', defectRelease: '25.07' })
+    expect(keysOf(result)).toEqual(['BCFR-M008', 'BCFR-M009'])
+    expect(result.rows[0].reportBuild).toBe('MicroStrategy ONE June 2025')
+  })
+
+  it('lists every generated key without a split and only Escalated-yes when that side is set', () => {
+    const records = [
+      trendsRecord({
+        key: 'BCFR-G001',
+        defectRelease: '26.07',
+        reportBuild: 'MicroStrategy ONE September 2025',
+        escalated: true,
+      }),
+      trendsRecord({
+        key: 'BCFR-G002',
+        defectRelease: 'Never',
+        reportBuild: 'MicroStrategy ONE September 2025',
+        escalated: false,
+      }),
+    ]
+    const all = membership(records, { kind: 'generated', defectRelease: '25.10' })
+    const escalated = membership(records, {
+      kind: 'generated',
+      defectRelease: '25.10',
+      split: { kind: 'escalated', side: true },
+    })
+    expect(keysOf(all)).toEqual(['BCFR-G001', 'BCFR-G002'])
+    expect(keysOf(escalated)).toEqual(['BCFR-G001'])
   })
 
   it('treats empty Release and Unscheduled as different volume key sets', () => {

@@ -1,35 +1,53 @@
 import { escapeHtml } from './escape.mjs'
-import { releaseLabel, tokensText } from './state.mjs'
+import { releaseLabel } from './state.mjs'
 
 const yesNo = (value) => (value ? 'Yes' : '—')
 const caseYesNo = (value) => (value ? 'Yes' : 'No')
 
+const customerText = (row) => (row.customers?.length ? row.customers.join(', ') : '—')
+
+const keyHref = (row) => row.jiraUrl || `/browse/${row.key}`
+
 const bucketRow = (row) => {
   const status = row.statusCategory === 'done' ? 'done' : 'open'
+  const key = escapeHtml(row.key)
   return `<tr data-bucket-row data-release="${escapeHtml(row.defectRelease)}" data-status="${status}">
-    <td><button type="button" data-issue-key="${escapeHtml(row.key)}">${escapeHtml(row.key)}</button></td>
+    <td>
+      <a href="${escapeHtml(keyHref(row))}" target="_blank" rel="noopener noreferrer">${key}</a>
+      <button type="button" data-issue-key="${key}">Details</button>
+    </td>
+    <td>${escapeHtml(row.summary || '—')}</td>
+    <td>${escapeHtml(customerText(row))}</td>
+    <td>${escapeHtml(row.status || '—')}</td>
     <td>${escapeHtml(releaseLabel(row.defectRelease))}</td>
+    <td>${escapeHtml(row.reportBuild || '—')}</td>
     <td>${yesNo(row.escalated)}</td>
     <td>${yesNo(row.regression)}</td>
-    <td>${escapeHtml(row.rcaClass ?? '—')}</td>
-    <td>${escapeHtml(tokensText(row.deliverySurface))}</td>
-    <td>${escapeHtml(tokensText(row.capability))}</td>
-    <td>${status === 'done' ? 'Done' : 'open'}</td>
   </tr>`
 }
 
 const keysTable = (rows) => `
   <table data-bucket-list>
+    <colgroup>
+      <col class="bucket-col-key" />
+      <col class="bucket-col-summary" />
+      <col class="bucket-col-customer" />
+      <col class="bucket-col-status" />
+      <col class="bucket-col-release" />
+      <col class="bucket-col-build" />
+      <col class="bucket-col-flag" />
+      <col class="bucket-col-flag" />
+    </colgroup>
     <thead>
       <tr>
         <th>Key</th>
+        <th>Summary</th>
+        <th>Customer</th>
+        <th>Status</th>
         <th>Defect Release</th>
+        <th>Build Number</th>
         <th>Escalated</th>
         <th>Regression</th>
-        <th>RCA class</th>
-        <th>Delivery surface</th>
-        <th>Capability</th>
-        <th>Done vs open</th>
       </tr>
     </thead>
     <tbody>${rows.map(bucketRow).join('')}</tbody>
@@ -100,10 +118,11 @@ const detailHtml = (issue) => `
       ${field('created', issue.created)}
       ${field('firstToDoneAt', issue.firstToDoneAt ?? '—')}
       ${field('statusCategory', issue.statusCategory)}
+      ${field('Build Number', issue.reportBuild || '—')}
       ${field('Affected Customers', issue.affectedCustomersText || '—')}
       ${serviceNowField(issue.hasServiceNowCase === true)}
     </dl>
-    <p><a href="${escapeHtml(issue.jiraUrl)}" data-jira-link>Jira</a></p>
+    <p><a href="${escapeHtml(issue.jiraUrl)}" data-jira-link target="_blank" rel="noopener noreferrer">Jira</a></p>
   </div>
 `
 
@@ -114,7 +133,7 @@ const drawerBody = (drawer) => (
 export function renderDrawer(drawer) {
   const hidden = drawer.open ? '' : ' hidden'
   return `
-    <aside data-drawer data-open="${drawer.open}" aria-label="Drill-down"${hidden}>
+    <aside data-drawer data-open="${drawer.open}" role="dialog" aria-modal="true" aria-label="Drill-down"${hidden}>
       ${drawer.open ? drawerBody(drawer) : ''}
     </aside>
   `

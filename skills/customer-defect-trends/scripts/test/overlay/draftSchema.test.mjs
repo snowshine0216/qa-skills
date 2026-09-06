@@ -4,12 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   DRAFT_SCHEMA_VERSION,
+  listDrafts,
   readDraft,
   validateDraft,
   writeDraft,
 } from '../../lib/overlay/draftSchema.mjs'
 import { listRecords, writeRecord } from '../../lib/record/persist.mjs'
 import { projectRecords } from '../../lib/projection/project.mjs'
+import { writeManagerProjection } from '../../lib/projection/write.mjs'
 import { trendsRecord } from '../projection/fixtures/record.mjs'
 
 const dirs = []
@@ -61,6 +63,9 @@ describe('writeDraft', () => {
     expect(projection.strip.unlabeled.deliverySurface.unlabeledRate).toBe(1)
     expect(projection.strip.unlabeled.capability.unlabeledRate).toBe(1)
     expect(projection.strip.unlabeled.rcaClass.unlabeledRate).toBe(1)
+    const { projection: manager } = await writeManagerProjection(outputRoot)
+    expect(manager.strip.unlabeled.deliverySurface.unlabeledRate).toBe(0)
+    expect(manager.rankings.deliverySurface.bars.map((bar) => bar.slug)).toEqual(['Library-Report'])
   })
 
   it('does not treat a file under drafts/ as a Trends record even if dropped in records/', async () => {
@@ -90,5 +95,26 @@ describe('readDraft', () => {
       capability: ['export'],
       rcaClass: 'missed-test',
     })
+  })
+})
+
+describe('listDrafts', () => {
+  it('returns an empty list when the drafts directory is missing', async () => {
+    expect(await listDrafts(tempRoot())).toEqual([])
+  })
+
+  it('skips invalid files and sorts valid drafts by key', async () => {
+    const outputRoot = tempRoot()
+    await writeDraft(outputRoot, validDraft({ key: 'BCFR-T002' }))
+    await writeDraft(outputRoot, validDraft({ key: 'BCFR-T001' }))
+    writeFileSync(join(outputRoot, 'drafts', 'broken.json'), '{not json')
+    writeFileSync(
+      join(outputRoot, 'drafts', 'invalid.json'),
+      `${JSON.stringify({ key: 'BCFR-T003' }, null, 2)}\n`,
+    )
+    expect((await listDrafts(outputRoot)).map((draft) => draft.key)).toEqual([
+      'BCFR-T001',
+      'BCFR-T002',
+    ])
   })
 })

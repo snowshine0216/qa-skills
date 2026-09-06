@@ -1,15 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listRecords, recordPath, writeRecord, readRecord } from '../../lib/record/persist.mjs'
 
 const validRecord = (key = 'BCFR-S001') => ({
-  schemaVersion: 'customer-defect-trends-record/v1',
+  schemaVersion: 'customer-defect-trends-record/v2',
   key,
   project: key.split('-')[0],
   defectRelease: '',
+  reportBuild: '',
   escalated: false,
   regression: false,
   issueCategory: null,
@@ -87,5 +88,65 @@ describe('persist', () => {
 
   it('returns an empty list when the records directory is missing', async () => {
     expect(await listRecords(tempRoot())).toEqual([])
+  })
+
+  it('migrates a v1 on-disk record without reportBuild on read and list', async () => {
+    const outputRoot = tempRoot()
+    const v1 = {
+      schemaVersion: 'customer-defect-trends-record/v1',
+      key: 'BCFR-S001',
+      project: 'BCFR',
+      defectRelease: 'Unscheduled',
+      escalated: false,
+      regression: false,
+      issueCategory: null,
+      deliverySurface: ['Library'],
+      capability: ['Export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'coverage missed this path',
+      created: '2026-01-15T10:00:00.000Z',
+      firstToDoneAt: '2026-02-01T00:00:00.000Z',
+      statusCategory: 'done',
+      overlay: {
+        deliverySurfaceAcceptedAt: '2026-02-02T00:00:00.000Z',
+        capabilityAcceptedAt: '2026-02-03T00:00:00.000Z',
+        rcaAcceptedAt: '2026-02-04T00:00:00.000Z',
+      },
+    }
+    mkdirSync(join(outputRoot, 'records'), { recursive: true })
+    writeFileSync(join(outputRoot, 'records', 'BCFR-S001.json'), JSON.stringify(v1))
+    const migrated = await readRecord(outputRoot, 'BCFR-S001')
+    expect(migrated).toMatchObject({
+      schemaVersion: 'customer-defect-trends-record/v2',
+      key: 'BCFR-S001',
+      reportBuild: '',
+      firstToDoneAt: '2026-02-01T00:00:00.000Z',
+      overlay: {
+        deliverySurfaceAcceptedAt: '2026-02-02T00:00:00.000Z',
+        capabilityAcceptedAt: '2026-02-03T00:00:00.000Z',
+        rcaAcceptedAt: '2026-02-04T00:00:00.000Z',
+      },
+    })
+    expect(migrated).not.toHaveProperty('schemaVersion', 'customer-defect-trends-record/v1')
+    const listed = await listRecords(outputRoot)
+    expect(listed).toHaveLength(1)
+    expect(listed[0]).toEqual(migrated)
+  })
+
+  it('round-trips a strict v2 record', async () => {
+    const outputRoot = tempRoot()
+    const record = validRecord('BCFR-S001')
+    await writeRecord(outputRoot, record)
+    expect(await readRecord(outputRoot, 'BCFR-S001')).toEqual(record)
+    expect(await listRecords(outputRoot)).toEqual([record])
+  })
+
+  it('still throws when a persisted record has a forbidden key', async () => {
+    const outputRoot = tempRoot()
+    const forbidden = { ...validRecord('BCFR-S001'), summary: 'nope' }
+    mkdirSync(join(outputRoot, 'records'), { recursive: true })
+    writeFileSync(join(outputRoot, 'records', 'BCFR-S001.json'), JSON.stringify(forbidden))
+    await expect(readRecord(outputRoot, 'BCFR-S001')).rejects.toThrow(/forbidden|must not/i)
+    await expect(listRecords(outputRoot)).rejects.toThrow(/forbidden|must not/i)
   })
 })

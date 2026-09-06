@@ -23,10 +23,17 @@ function parseClick(params) {
   if (kind === 'rank') {
     return { kind, overlay: params.get('overlay'), slug: params.get('slug'), split }
   }
-  if (kind === 'volume' || kind === 'leadTime' || kind === 'regression') {
+  if (kind === 'volume' || kind === 'leadTime' || kind === 'regression' || kind === 'generated') {
     return { kind, defectRelease: params.get('defectRelease') ?? '', split }
   }
-  if (kind === 'rca') return { kind, rcaClass: params.get('rcaClass'), split }
+  if (kind === 'rca') {
+    return {
+      kind,
+      rcaClass: params.get('rcaClass'),
+      split: params.get('split') || undefined,
+      side: params.get('side') || 'all',
+    }
+  }
   return { kind, split }
 }
 

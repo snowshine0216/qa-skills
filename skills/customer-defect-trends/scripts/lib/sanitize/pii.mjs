@@ -1,3 +1,5 @@
+import { parseCustomers } from '../customer/parse.mjs'
+
 const INC_RE = /\bINC\d+\b/gi
 const SN_RE = /\bSN\d+\b/gi
 const SNOW_URL_RE = /https?:\/\/microstrategy\.service-now\.com\S*/gi
@@ -23,11 +25,7 @@ export function stripTicketLocalNames(text, names) {
 const stripIdsAndUrls = (text) => stripIncidentIds(stripServiceNowUrls(text))
 
 export function parseAffectedCustomerNames(plaintext) {
-  if (typeof plaintext !== 'string' || plaintext.length === 0) return []
-  return plaintext
-    .split(/[,\n]/)
-    .map((part) => stripIdsAndUrls(part).trim())
-    .filter((part) => part.length > 0)
+  return parseCustomers(plaintext).customers
 }
 
 export function stripPii(text, names) {

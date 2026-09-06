@@ -8,13 +8,14 @@ Build Customer Defect Trends from the approved spec and plan. Not Customer Defec
 
 - Plan: [plans/2026-09-04-customer-defect-trends.md](../../plans/2026-09-04-customer-defect-trends.md)
 - Just closed: **Stage 5 — Customer ranking, live Issue detail, export, ops polish** (PR #830, squashed into `wayfinder/customer-defect-trends` as `65437987c`)
-- Next: none (Stage 5 was the last stage)
-- Remaining after that: open the integration → `main` PR; do not merge it from this skill
+- Next: none (Stage 5 was the last stage; workstream landed on `main`)
+- Remaining after that: none
 - Integration branch: `wayfinder/customer-defect-trends` (worktree kept at `/Users/xuyin/.grok/worktrees/repository-qa-skills/2026-09-04-87d0fc68`)
 
 ## Branch + PR
 
 - Branch: `wayfinder/customer-defect-trends`
+- Integration → `main` PR: [#831](https://github.com/xuyin_mstr/qa-skills/pull/831) — MERGED (squash `d3789d684`, 2026-09-05T04:47:53Z)
 - Stage 5 PR: [#830](https://github.com/xuyin_mstr/qa-skills/pull/830) — MERGED (squash `65437987c`)
 - Stage 4 PR: [#828](https://github.com/xuyin_mstr/qa-skills/pull/828) — MERGED (squash `6a4c13901`)
 - Stage 3 PR: [#827](https://github.com/xuyin_mstr/qa-skills/pull/827) — MERGED (squash `02a70d7bd`)
@@ -24,6 +25,8 @@ Build Customer Defect Trends from the approved spec and plan. Not Customer Defec
 
 ## Environment & ports
 
+- Live `serve` is running detached from this worktree: `Listening on 0.0.0.0:4320` (bash pid 78937, node 78946, ppid 1, own session). Manager: `http://127.0.0.1:4320/` and `http://HANM8031-B.local:4320`. Clerk: `http://127.0.0.1:4320/overlay`. Customer Defect Triage remains on `:4319`.
+- Production output this turn: 938 records + `live/customer-index.json` + `projections/manager.json` under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends` (`refresh` 2026-09-05T04:48:39Z–04:50:17Z, then `project`). `GET /api/manager` `strip.population` = 938, `stillOpen` = 90, Customer ranking bars = 15. Delivery surface / Capability bars = 0 until overlay accept.
 - `serve` binds `0.0.0.0:4320` (`--host` / `--port` override). Chart, bucket, and Issue detail routes read `projections/manager.json`, records, and `live/customer-index.json`; they never call Jira. Missing projection → `404 { error: 'projection_missing' }`. Missing index → Customer ranking `bars: []` + `reason: 'index-missing'`; bucket `{ customers: [], reason: 'index-missing' }`. Overlay item/accept MAY GET Jira for sanitized source and the name denylist; they never PUT/POST issue.
 - Verbs: `refresh`, `project`, `serve`, `draft-overlays` (`SPAWN_MANIFEST:` then `--resume`), `accept-overlay`, `export-test-planning`.
 - Routes now: `GET /` (Manager, standing Customer ranking, no accept chrome), `GET /overlay` (clerk), `GET /api/manager`, `GET /api/manager/bucket` (keys + customer rollup), `GET /api/issue/:key` (stripped customers text + `hasServiceNowCase`), `GET /api/overlay/queue`, `GET /api/overlay/item/:key`, `POST /api/overlay/accept` (16 KiB). No draft-dispatch HTTP route.
@@ -54,10 +57,12 @@ Build Customer Defect Trends from the approved spec and plan. Not Customer Defec
 - [x] Stage 3 closed. `serve` binds `0.0.0.0:4320`. `GET /` is the standing Manager page. Customer ranking not shipped. Evidence this turn: A1 19 passed; A2 Playwright 9 passed; A3 3 passed; isolation green; pre-push 2793 passed. E1–E3 [docs/handoffs/evidence/customer-defect-trends/s3/manager-page.md](evidence/customer-defect-trends/s3/manager-page.md). Squash `02a70d7bd` (PR #827). Operator confirmed eyeball 2026-09-05.
 - [x] Stage 4 closed. Overlay clerk on `/overlay` (Attention set first). Persist-on-accept, ADD, gist required, `GIST_PII_REJECTED`, spawn-manifest drafts. Evidence: A1 25 passed; A2 24 passed; A3 4 passed; A4 36 passed; A5 Playwright 12 passed; isolation green; pre-push 2795 passed. E1–E2 [docs/handoffs/evidence/customer-defect-trends/s4/clerk-and-manager.md](evidence/customer-defect-trends/s4/clerk-and-manager.md). Squash `6a4c13901` (PR #828). Operator confirmed eyeball 2026-09-05.
 - [x] Stage 5 closed. Standing Customer ranking on `/` from `live/customer-index.json`. Drawer Keys/Customers. Issue detail stripped text + `hasServiceNowCase`. `export-test-planning`. README `:4320` ≠ `:4319`. Evidence this turn: A1 40 passed; A2 Playwright 16 passed; A3 README 4320 rows; A4 spec + CONTEXT **Customer ranking**; isolation green; pre-push 2795 passed. E1–E4 [docs/handoffs/evidence/customer-defect-trends/s5/docs.md](evidence/customer-defect-trends/s5/docs.md). Squash `65437987c` (PR #830). Operator confirmed eyeball 2026-09-05.
+- [x] Integration landed on `main`. Operator asked to merge. Squash-merged [#831](https://github.com/xuyin_mstr/qa-skills/pull/831) as `d3789d684` (2026-09-05T04:47:53Z). `origin/main` tip: `Customer Defect Trends: stages 1–5 (#831)`. `main` is not branch-protected; no required checks.
+- [x] Live corpus + `serve` started from this worktree. `refresh` wrote 938 records (census 2026-09-04 was 936); `project` wrote `manager.json`; `GET /` 200, no `overlay-accept` / `Accept overlay`; `GET /overlay` 200; `GET /api/manager` population 938; overlay queue attention 186 / rest 752; `GET /api/manager/bucket?kind=volume&defectRelease=Never` rows 242; Issue detail has `affectedCustomersText` + boolean `hasServiceNowCase`. `:4319` still answers.
 
 ## Remaining (ordered)
 
-1. Merge the integration → `main` PR when the operator wants the workstream landed. `/stage-done` opened that PR and did not merge it.
+- none
 
 ## Deviations
 
@@ -111,5 +116,5 @@ Build Customer Defect Trends from the approved spec and plan. Not Customer Defec
 ## Next command to run
 
 ```bash
-gh pr view --web
+open http://127.0.0.1:4320/
 ```

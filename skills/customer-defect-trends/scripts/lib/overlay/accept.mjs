@@ -7,6 +7,7 @@ import { readRecord, writeRecord } from '../record/persist.mjs'
 import { RCA_CLASSES, validateRecord } from '../record/schema.mjs'
 import { parseAffectedCustomerNames } from '../sanitize/pii.mjs'
 import { assertGistClean } from '../sanitize/gist.mjs'
+import { maybeWriteJudgerFeedback } from './feedback.mjs'
 import { addOverlayTokens } from './registries.mjs'
 
 const DEFAULT_SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -108,6 +109,7 @@ export async function acceptOverlay({
   key,
   overlay,
   now,
+  note,
   skillDir = DEFAULT_SKILL_DIR,
   readAffectedCustomers,
   jiraAdapter,
@@ -129,5 +131,12 @@ export async function acceptOverlay({
   }
   await appendAcceptAudit(outputRoot, auditLine({ now: acceptedAt, key, overlay }))
   await writeManagerProjection(outputRoot, { skillDir })
+  await maybeWriteJudgerFeedback({
+    outputRoot,
+    key,
+    overlay,
+    note,
+    at: acceptedAt,
+  })
   return next
 }

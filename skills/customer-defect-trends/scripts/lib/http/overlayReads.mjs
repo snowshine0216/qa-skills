@@ -1,3 +1,4 @@
+import { previewByKey } from '../customer/preview.mjs'
 import { buildQueue } from '../overlay/queue.mjs'
 import { sanitizeDraftSource } from '../sanitize/draftSource.mjs'
 
@@ -13,7 +14,23 @@ const emptySource = () => ({
   affectedCustomersPlaintext: '',
 })
 
-export function toQueueItem(record) {
+const previewFields = (entry) => ({
+  summary: typeof entry?.summary === 'string' ? entry.summary : '',
+  status: typeof entry?.status === 'string' ? entry.status : '',
+  customers: Array.isArray(entry?.customers) ? [...entry.customers] : [],
+})
+
+const overlayStatus = (raw, entry) => {
+  const live = typeof raw?.status === 'string' ? raw.status : ''
+  return live || previewFields(entry).status
+}
+
+const loadPreview = async (readIssuePreview) => {
+  if (typeof readIssuePreview !== 'function') return null
+  return readIssuePreview()
+}
+
+export function toQueueItem(record, preview) {
   return {
     key: record.key,
     escalated: record.escalated,
@@ -23,18 +40,20 @@ export function toQueueItem(record) {
       capability: record.capability.length === 0,
       rcaClass: record.rcaClass === null,
     },
+    ...previewFields(preview),
   }
 }
 
-export function toQueuePayload(records) {
+export function toQueuePayload(records, preview) {
   const list = records ?? []
   const byKey = new Map(list.map((record) => [record.key, record]))
+  const lookup = previewByKey(preview)
   const queue = buildQueue(list)
-  const itemsOf = (keys) => keys.map((key) => toQueueItem(byKey.get(key)))
+  const itemsOf = (keys) => keys.map((key) => toQueueItem(byKey.get(key), lookup.get(key)))
   return { attention: itemsOf(queue.attention), rest: itemsOf(queue.rest) }
 }
 
-export function toOverlayItem({ record, draft, source }) {
+export function toOverlayItem({ record, draft, source, status, customers }) {
   return {
     key: record.key,
     escalated: record.escalated,
@@ -46,6 +65,8 @@ export function toOverlayItem({ record, draft, source }) {
     overlay: { ...record.overlay },
     draft: draft ?? null,
     source,
+    status: typeof status === 'string' ? status : '',
+    customers: Array.isArray(customers) ? [...customers] : [],
   }
 }
 
@@ -56,15 +77,23 @@ export function createOverlayReadHandlers({
   readRecord,
   readDraft,
   readDraftInput,
+  readIssuePreview,
 } = {}) {
   return Object.freeze({
-    queue: async () => toQueuePayload(await listRecords()),
+    queue: async () => toQueuePayload(await listRecords(), await loadPreview(readIssuePreview)),
     item: async (key) => {
       const record = await readRecord(key)
       if (!record) return { error: 'not_found' }
       const draft = readDraft ? await readDraft(key) : null
       const raw = readDraftInput ? await readDraftInput(key) : emptySource()
-      return toOverlayItem({ record, draft, source: sanitizeDraftSource(raw) })
+      const entry = previewByKey(await loadPreview(readIssuePreview)).get(key)
+      return toOverlayItem({
+        record,
+        draft,
+        source: sanitizeDraftSource(raw),
+        status: overlayStatus(raw, entry),
+        customers: previewFields(entry).customers,
+      })
     },
   })
 }

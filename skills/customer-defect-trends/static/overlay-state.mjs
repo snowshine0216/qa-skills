@@ -6,9 +6,19 @@ export const emptyForm = () => ({
   capability: '',
   rcaClass: '',
   rcaGist: '',
+  note: '',
 })
 
 const listText = (values) => (Array.isArray(values) && values.length > 0 ? values.join(', ') : '')
+
+const emptyTokens = (values) => !Array.isArray(values) || values.length === 0
+
+export const draftMissing = (item) =>
+  item != null
+  && item.draft == null
+  && emptyTokens(item.deliverySurface)
+  && emptyTokens(item.capability)
+  && item.rcaClass == null
 
 export function formFromItem(item) {
   const draft = item?.draft
@@ -17,6 +27,7 @@ export function formFromItem(item) {
     capability: listText(item?.capability) || listText(draft?.capability),
     rcaClass: item?.rcaClass || draft?.rcaClass || '',
     rcaGist: item?.rcaGist || draft?.rcaGist || '',
+    note: '',
   }
 }
 
@@ -35,13 +46,37 @@ export function overlayFromForm(form) {
   return overlay
 }
 
+export const UNASSIGNED_CUSTOMER = 'Unassigned'
+
+const customerNames = (item) => {
+  const names = (item?.customers ?? []).filter((name) => typeof name === 'string' && name.length > 0)
+  return names.length > 0 ? names : [UNASSIGNED_CUSTOMER]
+}
+
+export function groupItemsByCustomer(items) {
+  const groups = new Map()
+  for (const item of items ?? []) {
+    for (const name of customerNames(item)) {
+      groups.set(name, [...(groups.get(name) ?? []), item])
+    }
+  }
+  return [...groups.entries()].map(([customer, grouped]) => ({
+    customer,
+    count: grouped.length,
+    items: grouped,
+  }))
+}
+
 export const initialOverlayState = () => ({
   queue: { attention: [], rest: [] },
   selectedKey: null,
   item: null,
   form: emptyForm(),
   error: null,
+  groupBy: true,
 })
+
+export const withGroupBy = (state, groupBy) => ({ ...state, groupBy: groupBy === true })
 
 export const withQueue = (state, queue) => ({
   ...state,

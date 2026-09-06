@@ -43,6 +43,7 @@ export function createOverlayWriteHandlers({
           outputRoot,
           key: body.key,
           overlay: body.overlay,
+          note: typeof body.note === 'string' ? body.note : undefined,
           skillDir,
           readAffectedCustomers,
           jiraAdapter,

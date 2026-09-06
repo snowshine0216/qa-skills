@@ -1,4 +1,6 @@
+import { rcaLabel } from '../scripts/lib/overlay/rcaLabels.mjs'
 import { escapeHtml } from './escape.mjs'
+import { draftMissing } from './overlay-state.mjs'
 
 const RCA_CLASSES = Object.freeze([
   'missed-test',
@@ -29,7 +31,7 @@ const sourceBlock = (label, text) => `
 `
 
 const option = (value, selected) =>
-  `<option value="${escapeHtml(value)}"${selected === value ? ' selected' : ''}>${escapeHtml(value)}</option>`
+  `<option value="${escapeHtml(value)}"${selected === value ? ' selected' : ''}>${escapeHtml(rcaLabel(value))}</option>`
 
 const errorHtml = (error) => {
   if (!error) return '<p data-accept-error hidden></p>'
@@ -37,11 +39,32 @@ const errorHtml = (error) => {
   return `<p data-accept-error role="alert">${escapeHtml(copy)}</p>`
 }
 
-export function renderOverlaySource(item) {
+const customerLabel = (customers) => {
+  const names = (customers ?? []).filter((name) => typeof name === 'string' && name.length > 0)
+  return names.length > 0 ? names.join(', ') : 'Unassigned'
+}
+
+const queueCustomers = (state, key) => {
+  const items = [...(state.queue?.attention ?? []), ...(state.queue?.rest ?? [])]
+  const match = items.find((item) => item.key === key)
+  return match?.customers ?? []
+}
+
+const DRAFT_MISSING_COPY =
+  'No draft at drafts/<KEY>.json. Generate defaults with draft-overlays, then --resume. Fields stay empty until a draft exists. Stamp remains human.'
+
+const draftMissingHtml = (item) => {
+  if (!draftMissing(item)) return ''
+  return `<p class="draft-missing" data-draft-missing>${escapeHtml(DRAFT_MISSING_COPY)}</p>`
+}
+
+export function renderOverlaySource(item, customers) {
   const source = item?.source ?? { summary: '', description: '', comments: [] }
+  const names = Array.isArray(customers) ? customers : item?.customers
   return `
     <section class="source-card">
-      <h2>Sanitized source</h2>
+      <h2>${escapeHtml(item?.key ?? 'Sanitized source')}</h2>
+      <p class="meta"><strong>Status</strong> ${escapeHtml(item?.status || '—')} · <strong>Customer</strong> ${escapeHtml(customerLabel(names))}</p>
       <div data-source-pane>
         ${sourceBlock('Summary', source.summary)}
         ${sourceBlock('Description', source.description)}
@@ -63,10 +86,11 @@ export function renderOverlayForm(state) {
     `
   }
   return `
-    ${renderOverlaySource(item)}
+    ${renderOverlaySource(item, item.customers ?? queueCustomers(state, item.key))}
     <form class="stamp-card" data-overlay-form>
       <h2>Stamp overlay</h2>
       <p class="lede">Human fill is enough. A draft prefills; you still have to stamp.</p>
+      ${draftMissingHtml(item)}
       <label>Delivery surface
         <input data-field="deliverySurface" name="deliverySurface" value="${escapeHtml(form.deliverySurface)}" autocomplete="off">
       </label>
@@ -81,6 +105,9 @@ export function renderOverlayForm(state) {
       </label>
       <label>RCA gist
         <textarea data-field="rcaGist" name="rcaGist" rows="4">${escapeHtml(form.rcaGist)}</textarea>
+      </label>
+      <label>If you changed the draft, tell the judger why (optional)
+        <textarea data-field="note" name="note" rows="2" placeholder="e.g. this is environment-bound, not missed-test">${escapeHtml(form.note ?? '')}</textarea>
       </label>
       ${errorHtml(state.error)}
       <button type="submit" data-accept>Stamp overlay</button>

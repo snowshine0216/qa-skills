@@ -4,24 +4,9 @@ import { censusRecords } from './fixtures/census.mjs'
 import { trendsRecord } from './fixtures/record.mjs'
 
 const CENSUS_CALENDAR_NAMES = [
-  '23.03 (11.3.9)',
-  '23.12 (11.3.12)',
-  '24.03',
-  '24.06',
-  '24.12',
-  '25.02',
-  '25.03',
-  '25.04',
-  '25.05',
-  '25.06',
-  '25.06.01',
-  '25.07',
-  '25.08',
-  '25.09',
   '25.10',
   '25.11',
   '25.12',
-  '25.12.01',
   '26.01',
   '26.02',
   '26.03',
@@ -32,7 +17,6 @@ const CENSUS_CALENDAR_NAMES = [
   '26.08',
   '26.09',
   '26.10',
-  '26.12',
 ]
 
 const CENSUS_STANDING_NAMES = [
@@ -55,10 +39,13 @@ describe('projectReleases', () => {
     expect(result.caption).toBe(LEAD_TIME_CAPTION)
     expect(result.calendar.names).toEqual(CENSUS_CALENDAR_NAMES)
     expect(result.calendar.names).toEqual(result.calendar.buckets.map((bucket) => bucket.name))
-    expect(result.calendar.names).toContain('25.06')
-    expect(result.calendar.names).toContain('25.06.01')
-    expect(result.calendar.names.indexOf('25.06')).not.toBe(result.calendar.names.indexOf('25.06.01'))
+    expect(result.calendar.names).not.toContain('25.06')
+    expect(result.calendar.names).not.toContain('25.06.01')
+    expect(result.calendar.names).not.toContain('25.12.01')
+    expect(result.calendar.names).not.toContain('25.09')
+    expect(result.calendar.names).not.toContain('26.12')
     expect(result.standing.names).toEqual(CENSUS_STANDING_NAMES)
+    expect(result.standing.names).not.toContain('26.12')
     expect(result.standing.names).toEqual(result.standing.buckets.map((bucket) => bucket.name))
     expect(bucketNamed(result.standing, 'Unscheduled').volume).toBe(31)
     expect(bucketNamed(result.standing, '').volume).toBe(12)
@@ -186,5 +173,110 @@ describe('projectReleases', () => {
     const result = projectReleases(records)
     expect(result.standing.names).toEqual(['__proto__', 'constructor'])
     expect(result.calendar.names).toEqual([])
+  })
+
+  it('unions generated-only calendar tokens and counts generated vs unlabeled', () => {
+    const records = [
+      trendsRecord({
+        key: 'BCFR-T001',
+        defectRelease: '26.07',
+        reportBuild: 'MicroStrategy ONE September 2025',
+      }),
+      trendsRecord({
+        key: 'BCFR-T002',
+        defectRelease: '26.07',
+        reportBuild: 'MicroStrategy ONE September 2025',
+      }),
+      trendsRecord({
+        key: 'BCFR-T003',
+        defectRelease: 'Never',
+        reportBuild: 'MicroStrategy ONE October 2025',
+      }),
+      trendsRecord({
+        key: 'BCFR-T004',
+        defectRelease: '26.07',
+        reportBuild: '11.4.1200.01506',
+      }),
+      trendsRecord({
+        key: 'BCFR-T005',
+        defectRelease: '26.07',
+        reportBuild: '',
+      }),
+    ]
+    const result = projectReleases(records)
+    expect(result.calendar.names).toEqual(['25.10', '25.11', '26.07'])
+    expect(result.calendar.generatedUnlabeled).toBe(1)
+    expect(bucketNamed(result.calendar, '25.10')).toMatchObject({
+      name: '25.10',
+      volume: 0,
+      generated: 2,
+      generatedSplits: {
+        escalated: { yes: 0, no: 2 },
+        regression: { yes: 0, no: 2 },
+      },
+    })
+    const generatedOnly = bucketNamed(result.calendar, '25.10')
+    expect(generatedOnly.generatedSplits.escalated.yes + generatedOnly.generatedSplits.escalated.no)
+      .toBe(generatedOnly.generated)
+    expect(generatedOnly.generatedSplits.regression.yes + generatedOnly.generatedSplits.regression.no)
+      .toBe(generatedOnly.generated)
+    expect(bucketNamed(result.calendar, '25.11')).toMatchObject({
+      name: '25.11',
+      volume: 0,
+      generated: 1,
+    })
+    expect(bucketNamed(result.calendar, '26.07')).toMatchObject({
+      name: '26.07',
+      volume: 4,
+      generated: 0,
+    })
+    expect(result.standing.names).toEqual(['Never'])
+    expect(bucketNamed(result.standing, 'Never').volume).toBe(1)
+    expect(bucketNamed(result.standing, 'Never')).not.toHaveProperty('generated')
+    expect(bucketNamed(result.standing, 'Never')).not.toHaveProperty('generatedSplits')
+  })
+
+  it('splits generated members by Escalated and Regression independently of assignment volume', () => {
+    const records = [
+      trendsRecord({
+        key: 'BCFR-T001',
+        defectRelease: 'Never',
+        reportBuild: 'MicroStrategy ONE September 2025',
+        escalated: true,
+        regression: true,
+      }),
+      trendsRecord({
+        key: 'BCFR-T002',
+        defectRelease: '26.07',
+        reportBuild: 'MicroStrategy ONE September 2025',
+        escalated: false,
+        regression: true,
+      }),
+      trendsRecord({
+        key: 'BCFR-T003',
+        defectRelease: '26.07',
+        reportBuild: 'MicroStrategy ONE September 2025',
+        escalated: false,
+        regression: false,
+      }),
+    ]
+    const bucket = bucketNamed(projectReleases(records).calendar, '25.10')
+    expect(bucket.volume).toBe(0)
+    expect(bucket.generated).toBe(3)
+    expect(bucket.generatedSplits).toEqual({
+      escalated: { yes: 1, no: 2 },
+      regression: { yes: 2, no: 1 },
+    })
+    expect(bucket.generatedSplits.escalated.yes + bucket.generatedSplits.escalated.no)
+      .toBe(bucket.generated)
+    expect(bucket.generatedSplits.regression.yes + bucket.generatedSplits.regression.no)
+      .toBe(bucket.generated)
+  })
+
+  it('leaves census calendar names unchanged when reportBuild is empty', () => {
+    const result = projectReleases(censusRecords())
+    expect(result.calendar.names).toEqual(CENSUS_CALENDAR_NAMES)
+    expect(result.calendar.generatedUnlabeled).toBe(0)
+    expect(result.calendar.buckets.every((bucket) => bucket.generated === 0)).toBe(true)
   })
 })

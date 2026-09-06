@@ -3,12 +3,12 @@ import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { startClerkServer } from './clerk-server.mjs'
 import { startFixtureServer } from './fixture-server.mjs'
-import { NEVER_OPEN_KEY, PLANTED_INC } from './fixtures/manager.mjs'
+import { GISTS, NEVER_OPEN_KEY, PLANTED_INC } from './fixtures/manager.mjs'
+import { niceMax } from '../../../static/charts/trend-model.mjs'
 import {
   CAPTURE_DIR,
   assertKeysUnclipped,
   assertNoClip,
-  assertNoCustomerNamesInKeys,
   bucketReleases,
   bucketStatuses,
   capture,
@@ -45,11 +45,20 @@ test.beforeEach(async () => {
   await clerkHarness?.reset()
 })
 
-const volumeNeverYes = (page) =>
-  page.locator('button[data-click][data-kind="volume"][data-release="Never"][data-side="yes"]')
+const volumeCalendarYes = (page) =>
+  page.locator('button[data-click][data-kind="volume"][data-release="26.07"][data-type="all"]')
 
-const leadNeverYes = (page) =>
-  page.locator('button[data-click][data-kind="leadTime"][data-release="Never"][data-side="yes"]')
+const leadCalendarYes = (page) =>
+  page.locator('button[data-click][data-kind="leadTime"][data-release="26.07"][data-type="all"]')
+
+const isolateReleaseType = async (page, type) => {
+  const loc = (chip) => page.locator(`[data-release-type="${chip}"]`)
+  if (await loc(type).getAttribute('aria-pressed') !== 'true') await loc(type).click()
+  for (const chip of ['all', 'escalated', 'regression']) {
+    if (chip === type) continue
+    if (await loc(chip).getAttribute('aria-pressed') === 'true') await loc(chip).click()
+  }
+}
 
 test('0-labeled page shows empty rankings and still draws volume', async ({ page }) => {
   test.setTimeout(90_000)
@@ -61,7 +70,7 @@ test('0-labeled page shows empty rankings and still draws volume', async ({ page
   expect(rankCopy).not.toMatch(/Unknown/)
   await expect(page.locator('[data-rank="deliverySurface"] button[data-click]')).toHaveCount(0)
   await expect(page.locator('[data-release-series="calendar"] [data-chart="volume"]')).toBeVisible()
-  await expect(page.locator('[data-release-series="standing"] [data-chart="volume"]')).toBeVisible()
+  await expect(page.locator('[data-release-series="standing"]')).toHaveCount(0)
   await capture(page, 'unlabeled.png')
   await scanAxe(page, '0-labeled')
 })
@@ -78,8 +87,9 @@ test('majority-labeled standing page at 1440', async ({ page }) => {
   expect(headings[1]).toMatch(/Capability/)
   expect(headings[2]).toMatch(/Customer ranking/)
   expect(headings[3]).toMatch(/Calendar/)
-  expect(headings[4]).toMatch(/Standing/)
-  expect(headings[5]).toMatch(/RCA/)
+  expect(headings[4]).toMatch(/RCA/)
+  expect(headings).toHaveLength(5)
+  expect(headings.join('\n')).not.toMatch(/Standing/)
   await expect(page.locator('[data-rca] tbody tr')).toHaveCount(7)
   await expect(page.getByRole('heading', { name: /Customer ranking/i })).toBeVisible()
   const html = await page.content()
@@ -117,19 +127,25 @@ test('volume bar click lists only that Release', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
-  await volumeNeverYes(page).click()
+  await volumeCalendarYes(page).click()
   await expect(page.locator('[data-drawer][data-open="true"]')).toBeVisible()
   await expect(page.locator('[data-bucket-list] [data-bucket-row]').first()).toBeVisible()
   const releases = await bucketReleases(page)
   expect(releases.length).toBeGreaterThan(0)
-  expect(releases.every((name) => name === 'Never')).toBe(true)
+  expect(releases.every((name) => name === '26.07')).toBe(true)
+  const keyLink = page.locator('[data-bucket-list] [data-bucket-row] a[target="_blank"][rel="noopener noreferrer"]').first()
+  await expect(keyLink).toBeVisible()
+  const key = (await keyLink.innerText()).trim()
+  expect(await keyLink.getAttribute('href')).toBe(`https://strategyagile.atlassian.net/browse/${key}`)
+  await expect(page.locator('[data-bucket-list] [data-issue-key]').first()).toHaveText('Details')
 })
 
 test('lead-time bar click lists Done keys only', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
-  await leadNeverYes(page).click()
+  await page.locator('[data-chart-tab="lead"]').click()
+  await leadCalendarYes(page).click()
   await expect(page.locator('[data-bucket-list] [data-bucket-row]').first()).toBeVisible()
   const statuses = await bucketStatuses(page)
   expect(statuses.length).toBeGreaterThan(0)
@@ -141,7 +157,7 @@ test('issue detail shows gist or dash and no overlay-accept', async ({ page }) =
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
-  await volumeNeverYes(page).click()
+  await volumeCalendarYes(page).click()
   await page.locator('[data-bucket-list] [data-issue-key]').first().click()
   const detail = page.locator('[data-issue-detail]')
   await expect(detail).toBeVisible()
@@ -172,8 +188,15 @@ test('drawer at 1440 keeps keys unclipped', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
-  await volumeNeverYes(page).click()
+  await volumeCalendarYes(page).click()
   await expect(page.locator('[data-issue-key]').first()).toBeVisible()
+  const drawerWidth = await page.locator('[data-drawer]').evaluate((node) => node.getBoundingClientRect().width)
+  expect(drawerWidth).toBeGreaterThan(900)
+  const columnWidths = await page.locator('[data-bucket-list] th').evaluateAll((headers) =>
+    Object.fromEntries(headers.map((header) => [header.textContent.trim(), header.getBoundingClientRect().width])),
+  )
+  expect(columnWidths.Summary).toBeGreaterThan(columnWidths.Customer)
+  expect(columnWidths.Summary).toBeGreaterThan(columnWidths['Build Number'])
   await assertKeysUnclipped(page)
   await page.locator('[data-bucket-list] [data-issue-key]').first().click()
   await expect(page.locator('[data-issue-detail]')).toBeVisible()
@@ -202,12 +225,77 @@ test('overlay clerk lists Attention set first and hides planted INC', async ({ p
   await scanAxe(page, 'overlay-clerk')
 })
 
-test('stamping overlay updates manager ranking without accept chrome', async ({ page }) => {
+test('overlay queue ticket shows preview summary and groups by customer by default', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openClerk(page, clerkHarness.url)
+  await expect(page.locator('[data-overlay-key="BCFR-A001"]')).toContainText('Summary for BCFR-A001')
+  await expect(page.locator('.group-h').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Group by customer' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Flat list' }).click()
+  await expect(page.getByRole('button', { name: 'Flat list' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.group-h')).toHaveCount(0)
+})
+
+test('overlay queue rail scrolls independently of the stamp form', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openClerk(page, clerkHarness.url)
+  const overflowY = await page.locator('.queue-rail').evaluate((node) => getComputedStyle(node).overflowY)
+  expect(['auto', 'scroll']).toContain(overflowY)
+  const restLast = page.locator('[data-queue="rest"] [data-overlay-key]').last()
+  await expect(restLast).toBeVisible()
+  const key = await restLast.getAttribute('data-overlay-key')
+  await restLast.click()
+  await expect(page.locator(`[data-overlay-key="${key}"]`).first()).toHaveAttribute('aria-current', 'true')
+  const form = page.locator('[data-overlay-form]')
+  await expect(form).toBeVisible()
+  const intersects = await form.evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    return box.bottom > 0 && box.top < window.innerHeight && box.right > 0 && box.left < window.innerWidth
+  })
+  expect(intersects).toBe(true)
+})
+
+test('overlay form is prefilled from the draft and stamps without typing', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openClerk(page, clerkHarness.url)
   await expect(page.locator('[data-overlay-key="BCFR-A001"]')).toHaveAttribute('aria-current', 'true')
-  await page.locator('[data-field="deliverySurface"]').fill('Library-Prompt')
+  await expect(page.locator('[data-draft-missing]')).toHaveCount(0)
+  await expect(page.locator('[data-field="deliverySurface"]')).toHaveValue('Library-Prompt')
+  await expect(page.locator('[data-field="capability"]')).toHaveValue('export')
+  await expect(page.locator('[data-field="rcaClass"]')).toHaveValue('missed-test')
+  await expect(page.locator('[data-field="rcaGist"]')).toHaveValue('Coverage missed the export filter.')
+  const accept = page.waitForResponse((response) => (
+    response.url().includes('/api/overlay/accept') && response.request().method() === 'POST'
+  ))
+  await page.locator('button[data-accept]').click()
+  expect((await accept).status()).toBe(200)
+})
+
+test('overlay form shows draft-missing when the selected item has no draft', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openClerk(page, clerkHarness.url)
+  await page.locator('[data-overlay-key="BCFR-Z001"]').click()
+  await expect(page.locator('[data-overlay-key="BCFR-Z001"]')).toHaveAttribute('aria-current', 'true')
+  await expect(page.locator('[data-draft-missing]')).toBeVisible()
+  await expect(page.locator('[data-draft-missing]')).toContainText('draft-overlays')
+  await expect(page.locator('[data-draft-missing]')).toContainText('--resume')
+  await expect(page.locator('[data-field="deliverySurface"]')).toHaveValue('')
+  await expect(page.locator('[data-field="capability"]')).toHaveValue('')
+})
+
+test('stamping overlay updates manager ranking without accept chrome', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, clerkHarness.url)
+  await expect(page.locator('[data-rank="deliverySurface"]')).toContainText('Library-Prompt')
+  expect(await page.content()).not.toMatch(/overlay-accept|Accept overlay/i)
+  await openClerk(page, clerkHarness.url)
+  await expect(page.locator('[data-overlay-key="BCFR-A001"]')).toHaveAttribute('aria-current', 'true')
+  await page.locator('[data-field="deliverySurface"]').fill('Library-Report')
   await page.locator('[data-field="capability"]').fill('export')
   await page.locator('[data-field="rcaClass"]').selectOption('missed-test')
   await page.locator('[data-field="rcaGist"]').fill('Coverage missed the export filter.')
@@ -217,7 +305,8 @@ test('stamping overlay updates manager ranking without accept chrome', async ({ 
   await page.locator('button[data-accept]').click()
   expect((await accept).status()).toBe(200)
   await openView(page, clerkHarness.url)
-  await expect(page.locator('[data-rank="deliverySurface"]')).toContainText('Library-Prompt')
+  await expect(page.locator('[data-rank="deliverySurface"]')).toContainText('Library-Report')
+  await expect(page.locator('[data-rank="deliverySurface"]')).not.toContainText('Library-Prompt')
   expect(await page.content()).not.toMatch(/overlay-accept|Accept overlay/i)
   await capture(page, 'manager-after-accept.png')
   await scanAxe(page, 'manager-after-accept')
@@ -251,24 +340,61 @@ test('standing Customer ranking shows fixture names and hides planted INC', asyn
   await scanAxe(page, 'customer-ranking')
 })
 
-test('customer bar click lists that customer keys without a names column', async ({ page }) => {
+test('customer ranking stays Done / not Done after the page split changes', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  const rank = page.locator('[data-rank="customer"]')
+  await expect(rank).toContainText('Done')
+  await expect(rank).toContainText('not Done')
+  await page.locator('[data-split]').getByRole('button', { name: 'Regression vs not' }).click()
+  await expect(rank).toContainText('Done')
+  expect(await rank.innerText()).not.toMatch(/Regression/)
+  await expect(page.locator('[data-rank="deliverySurface"]')).toContainText('Regression')
+})
+
+test('customer Done bar lists done keys and not Done lists the rest', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  const rank = page.locator('[data-rank="customer"]')
+  await rank.locator('button[data-click][data-slug="acme fixture co"][data-side="yes"]').click()
+  await expect(page.locator('[data-bucket-list] [data-bucket-row]').first()).toBeVisible()
+  const doneStatuses = await bucketStatuses(page)
+  expect(doneStatuses.length).toBeGreaterThan(0)
+  expect(doneStatuses.every((status) => status === 'done')).toBe(true)
+  const noBar = rank.locator('button[data-click][data-slug="acme fixture co"][data-side="no"]')
+  const noCount = Number((await noBar.locator('.mark-label').innerText()).match(/(\d+)\s*$/)?.[1] ?? 0)
+  if (noCount > 0) {
+    await page.locator('[data-drawer-close]').click()
+    await noBar.click()
+    await expect(page.locator('[data-bucket-list] [data-bucket-row][data-status="open"]').first()).toBeVisible()
+    const openStatuses = await bucketStatuses(page)
+    expect(openStatuses.length).toBeGreaterThan(0)
+    expect(openStatuses.every((status) => status !== 'done')).toBe(true)
+  }
+})
+
+test('customer bar click lists that customer keys with a Customer column', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
   await page.locator('[data-rank="customer"] button[data-click][data-slug="acme fixture co"]').first().click()
   await expect(page.locator('[data-drawer][data-open="true"]')).toBeVisible()
   await expect(page.locator('[data-bucket-list] [data-bucket-row]').first()).toBeVisible()
-  await assertNoCustomerNamesInKeys(page)
+  await expect(page.locator('[data-bucket-list] thead')).toContainText('Customer')
+  await expect(page.locator('[data-bucket-list]')).toContainText('Acme Fixture Co')
   expect(await page.locator('[data-bucket-list] [data-bucket-row]').count()).toBeGreaterThan(0)
 })
 
-test('volume drawer Keys has no names column; Customers is that bucket only', async ({ page }) => {
+test('volume drawer Keys shows Summary; Customers is that bucket only', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
-  await volumeNeverYes(page).click()
+  await volumeCalendarYes(page).click()
   await expect(page.locator('[data-drawer][data-open="true"]')).toBeVisible()
-  await assertNoCustomerNamesInKeys(page)
+  await expect(page.locator('[data-bucket-list] thead')).toContainText('Summary')
+  await expect(page.locator('[data-bucket-list]')).toContainText('Summary for')
   await page.getByRole('button', { name: 'Customers' }).click()
   const customers = page.locator('[data-customer-list]')
   await expect(customers).toBeVisible()
@@ -283,7 +409,7 @@ test('issue detail shows stripped text, hasServiceNowCase, and a Jira link', asy
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
-  await volumeNeverYes(page).click()
+  await volumeCalendarYes(page).click()
   await page.locator('[data-bucket-list] [data-issue-key]').first().click()
   const detail = page.locator('[data-issue-detail]')
   await expect(detail).toBeVisible()
@@ -294,19 +420,378 @@ test('issue detail shows stripped text, hasServiceNowCase, and a Jira link', asy
   await expect(detail.getByText('Affected Customers')).toBeVisible()
   const link = detail.locator('[data-jira-link]')
   await expect(link).toBeVisible()
-  expect(await link.getAttribute('href')).toMatch(/^\/browse\//)
+  const key = await detail.locator('h2[data-issue-key]').getAttribute('data-issue-key')
+  expect(await link.getAttribute('href')).toBe(`https://strategyagile.atlassian.net/browse/${key}`)
+  expect(await link.getAttribute('target')).toBe('_blank')
+  expect(await link.getAttribute('rel')).toBe('noopener noreferrer')
   expect(await page.content()).not.toMatch(new RegExp(PLANTED_INC))
   expect(await detail.innerText()).not.toMatch(/overlay-accept|Accept overlay/)
   await capture(page, 'issue-detail.png', { fullPage: false })
   await scanAxe(page, 'issue-detail')
 })
 
+test('calendar tabs switch the chronological trend title', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  const trend = page.locator('[data-trend]')
+  await expect(trend).toBeVisible()
+  await expect(trend).toHaveAttribute('aria-label', 'Volume — chronological trend')
+  const axisText = await page.locator('[data-trend] text').allTextContents()
+  expect(axisText.some((value) => /^\d+$/.test(value.trim()))).toBe(true)
+  const projection = await page.evaluate(async () => (await fetch('/api/manager')).json())
+  const generatedMax = Math.max(
+    ...projection.releases.calendar.buckets.map((bucket) => bucket.generated ?? 0),
+  )
+  const fixedMax = Math.max(
+    ...projection.releases.calendar.buckets.map((bucket) => bucket.volume ?? 0),
+  )
+  await expect(page.locator('[data-trend-axis="generated"]')).toHaveAttribute(
+    'data-axis-max',
+    String(niceMax(generatedMax)),
+  )
+  await expect(page.locator('[data-trend-axis="fixed"]')).toHaveAttribute(
+    'data-axis-max',
+    String(niceMax(fixedMax)),
+  )
+  expect(String(niceMax(generatedMax))).not.toBe('150')
+  await page.locator('[data-chart-tab="lead"]').click()
+  await expect(page.locator('[data-trend]')).toHaveAttribute(
+    'aria-label',
+    'Fix lead time — chronological trend',
+  )
+})
+
+test('calendar type chips default to all three and isolate Escalated series', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  await expect(page.locator('[data-chart-tab="volume"]')).toBeVisible()
+  await expect(page.locator('[data-chart-tab="lead"]')).toBeVisible()
+  await expect(page.locator('[data-chart-tab="regression"]')).toHaveCount(0)
+  for (const type of ['all', 'escalated', 'regression']) {
+    await expect(page.locator(`[data-release-type="${type}"]`)).toHaveAttribute('aria-pressed', 'true')
+  }
+  await expect(page.locator('[data-volume-metric="generated"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-volume-metric="fixed"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('circle.trend-hit[data-series="generated-all"]').first()).toBeVisible()
+  await page.locator('[data-release-type="all"]').click()
+  await page.locator('[data-release-type="regression"]').click()
+  await expect(page.locator('[data-release-type="escalated"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-release-type="all"]')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('[data-release-type="regression"]')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('circle.trend-hit[data-series="generated-all"]')).toHaveCount(0)
+  await expect(page.locator('circle.trend-hit[data-series="generated-regression"]')).toHaveCount(0)
+  await expect(page.locator('circle.trend-hit[data-series="fixed-all"]')).toHaveCount(0)
+  const escalated = page.locator('circle.trend-hit[data-series="generated-escalated"]').first()
+  await expect(escalated).toBeVisible()
+  const bucketResponse = page.waitForResponse((response) => (
+    new URL(response.url()).pathname === '/api/manager/bucket'
+  ))
+  await escalated.click()
+  const params = new URL((await bucketResponse).url()).searchParams
+  expect(params.get('kind')).toBe('generated')
+  expect(params.get('split')).toBe('escalated')
+  expect(params.get('side')).toBe('yes')
+})
+
+test('hovering and focusing trend points shows their release, series, and value', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route('**/api/manager', async (route) => {
+    const response = await route.fetch()
+    const projection = await response.json()
+    const calendar = projection.releases.calendar
+    await route.fulfill({
+      response,
+      json: {
+        ...projection,
+        releases: {
+          ...projection.releases,
+          calendar: {
+            ...calendar,
+            buckets: calendar.buckets.map((bucket) => (
+              bucket.name === '25.10' ? { ...bucket, generated: 103 } : bucket
+            )),
+          },
+        },
+      },
+    })
+  })
+  await openView(page, harness.url)
+  const fixed = page.locator('circle.trend-hit[data-series="fixed-all"][data-release="26.07"]')
+  const fixedNode = await fixed.elementHandle()
+  await fixed.hover()
+  expect(await fixedNode.evaluate((node) => node.isConnected)).toBe(true)
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('26.07')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Fixed (All) 43')
+  const generated = page.locator('circle.trend-hit[data-series="generated-all"][data-release="25.10"]')
+  const generatedNode = await generated.elementHandle()
+  await generated.hover()
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('25.10')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Generated (All) 103')
+  const tooltipBounds = await page.locator('[data-trend-tooltip]').evaluate((tooltip) => {
+    const frame = tooltip.closest('svg').viewBox.baseVal
+    const transform = tooltip.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/)
+    const panel = tooltip.querySelector('rect')
+    const x = Number(transform[1]) + Number(panel.getAttribute('x'))
+    const y = Number(transform[2]) + Number(panel.getAttribute('y'))
+    const width = Number(panel.getAttribute('width'))
+    const height = Number(panel.getAttribute('height'))
+    return {
+      left: x,
+      right: x + width,
+      top: y,
+      bottom: y + height,
+      frameLeft: frame.x,
+      frameRight: frame.x + frame.width,
+      frameTop: frame.y,
+      frameBottom: frame.y + frame.height,
+    }
+  })
+  expect(tooltipBounds.left).toBeGreaterThanOrEqual(tooltipBounds.frameLeft - 0.5)
+  expect(tooltipBounds.right).toBeLessThanOrEqual(tooltipBounds.frameRight + 0.5)
+  expect(tooltipBounds.top).toBeGreaterThanOrEqual(tooltipBounds.frameTop - 0.5)
+  expect(tooltipBounds.bottom).toBeLessThanOrEqual(tooltipBounds.frameBottom + 0.5)
+  await generated.focus()
+  expect(await generatedNode.evaluate((node) => node.isConnected && document.activeElement === node)).toBe(true)
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('25.10')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Generated (All) 103')
+  const laterFixed = page.locator('circle.trend-hit[data-series="fixed-all"][data-release="26.08"]')
+  const laterFixedNode = await laterFixed.elementHandle()
+  await laterFixed.hover()
+  expect(await laterFixedNode.evaluate((node) => node.isConnected)).toBe(true)
+  expect(await generatedNode.evaluate((node) => document.activeElement === node)).toBe(true)
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('26.08')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Fixed (All) 30')
+  await generated.evaluate((node) => node.blur())
+  await page.locator('.masthead').hover()
+  await expect(page.locator('[data-trend-tooltip]')).toHaveCount(0)
+})
+
+test('visible trend coordinates activate their matching series', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route('**/api/manager', async (route) => {
+    const response = await route.fetch()
+    const projection = await response.json()
+    const calendar = projection.releases.calendar
+    await route.fulfill({
+      response,
+      json: {
+        ...projection,
+        releases: {
+          ...projection.releases,
+          calendar: {
+            ...calendar,
+            buckets: calendar.buckets.map((bucket) => (
+              bucket.name === '25.10' ? { ...bucket, generated: 103 } : bucket
+            )),
+          },
+        },
+      },
+    })
+  })
+  await openView(page, harness.url)
+  const misaligned = await page.locator('[data-trend]').evaluate((trend) => {
+    const dots = [...trend.querySelectorAll('circle.trend-dot')]
+    return dots.flatMap((dot) => {
+      const selector = [
+        `circle.trend-hit[data-series="${dot.dataset.series}"]`,
+        `[data-release="${dot.dataset.release}"]`,
+        `[data-trend-point="${dot.dataset.trendPoint}"]`,
+      ].join('')
+      const hit = trend.querySelector(selector)
+      return hit && hit.getAttribute('cx') === dot.getAttribute('cx')
+        && hit.getAttribute('cy') === dot.getAttribute('cy')
+        ? []
+        : [`${dot.dataset.series}/${dot.dataset.release}`]
+    })
+  })
+  expect(misaligned).toEqual([])
+  const dot = page.locator('circle.trend-dot[data-series="generated-all"][data-release="25.10"]')
+  await dot.scrollIntoViewIfNeeded()
+  const bounds = await dot.boundingBox()
+  const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+  await page.mouse.move(point.x, point.y)
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Generated (All) 103')
+  const bucketResponse = page.waitForResponse((response) => (
+    new URL(response.url()).pathname === '/api/manager/bucket'
+  ))
+  await page.mouse.click(point.x, point.y)
+  expect(new URL((await bucketResponse).url()).searchParams.get('kind')).toBe('generated')
+})
+
+test('nearby natural trend points activate the visible point under the pointer', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  await page.locator('[data-release-type="escalated"]').click()
+  await page.locator('[data-release-type="regression"]').click()
+  const generated = page.locator(
+    'circle.trend-dot[data-series="generated-all"][data-release="26.10"]',
+  )
+  await generated.scrollIntoViewIfNeeded()
+  const bounds = await generated.boundingBox()
+  const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+  await page.mouse.move(point.x, point.y)
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('26.10')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Generated (All) 0')
+  const bucketResponse = page.waitForResponse((response) => (
+    new URL(response.url()).pathname === '/api/manager/bucket'
+  ))
+  await page.mouse.click(point.x, point.y)
+  expect(new URL((await bucketResponse).url()).searchParams.get('kind')).toBe('generated')
+})
+
+test('keyboard trend drilldown focuses Close and restores the exact point', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  const selector = 'circle.trend-hit[data-series="fixed-all"][data-release="26.07"]'
+  await page.locator(selector).focus()
+  await page.keyboard.press('Enter')
+  const drawer = page.locator('[data-drawer][data-open="true"]')
+  await expect(drawer).toHaveAttribute('role', 'dialog')
+  await expect(drawer).toHaveAttribute('aria-modal', 'true')
+  const close = drawer.locator('[data-drawer-close]').first()
+  await expect(close).toBeFocused()
+  await close.press('Enter')
+  await expect(page.locator('[data-drawer][data-open="false"]')).toBeHidden()
+  await expect(page.locator(selector)).toBeFocused()
+})
+
+test('every trend series opens its matching nonzero bucket', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  const cases = [
+    { tab: 'volume', series: 'generated-all', label: 'Generated (All)', release: '25.10' },
+    { tab: 'volume', series: 'fixed-all', label: 'Fixed (All)', release: '26.07' },
+    { tab: 'lead', series: 'median-all', label: 'Median (All)', release: '26.07' },
+    { tab: 'lead', series: 'p75-all', label: 'p75 (All)', release: '26.07' },
+    { tab: 'lead', series: 'median-escalated', label: 'Median (Escalated)', release: '26.07', escalated: 'Yes' },
+  ]
+  await expect(page.locator('[data-chart-tab="regression"]')).toHaveCount(0)
+  for (const item of cases) {
+    await page.locator(`[data-chart-tab="${item.tab}"]`).click()
+    await isolateReleaseType(page, item.series.split('-').at(-1))
+    const point = page.locator(
+      `circle.trend-hit[data-series="${item.series}"][data-release="${item.release}"]`,
+    )
+    const value = Number((await point.getAttribute('aria-label')).match(/([\d.]+)$/)?.[1])
+    expect(value).toBeGreaterThan(0)
+    await point.hover()
+    await expect(page.locator('[data-trend-tooltip]')).toContainText(item.release)
+    await expect(page.locator('[data-trend-tooltip]')).toContainText(`${item.label} ${value}`)
+    await point.click()
+    await expect(page.locator('[data-drawer][data-open="true"]')).toBeVisible()
+    await expect(page.locator('[data-bucket-list] [data-bucket-row]').first()).toBeVisible()
+    if (item.series.startsWith('generated')) {
+      await expect(page.locator('[data-bucket-list] tbody')).toContainText('MicroStrategy ONE September 2025')
+    } else {
+      expect((await bucketReleases(page)).every((release) => release === item.release)).toBe(true)
+    }
+    if (item.tab === 'lead') {
+      expect((await bucketStatuses(page)).every((status) => status === 'done')).toBe(true)
+    }
+    if (item.escalated) {
+      const values = await page.locator('[data-bucket-row] td:nth-child(7)').allTextContents()
+      expect(values.every((valueText) => valueText.trim() === item.escalated)).toBe(true)
+    }
+    await page.locator('[data-drawer-close]').click()
+  }
+})
+
+test('calendar tabs use tracked releases from 25.10 through 26.10 with no patch', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  const volumeLabels = await page.locator('[data-trend] text').allTextContents()
+  expect(volumeLabels).not.toContain('25.09')
+  expect(volumeLabels).not.toContain('25.12.01')
+  expect(volumeLabels).not.toContain('26.12')
+  expect(volumeLabels).toContain('25.10')
+  expect(volumeLabels).toContain('26.10')
+  await page.locator('[data-chart-tab="lead"]').click()
+  const trendLabels = await page.locator('[data-trend] text').allTextContents()
+  expect(trendLabels).not.toContain('25.09')
+  expect(trendLabels).not.toContain('25.12.01')
+  expect(trendLabels).not.toContain('26.10.01')
+  expect(trendLabels).not.toContain('26.12')
+  expect(trendLabels).toContain('25.10')
+  expect(trendLabels).toContain('26.10')
+  const detailLabels = await page.locator('[data-chart="leadTime"] .chart-row > .name').allTextContents()
+  expect(detailLabels[0]).toBe('25.10')
+  expect(detailLabels.at(-1)).toBe('26.10')
+  const days = await page.locator('[data-chart="leadTime"] .lead-nums').allTextContents()
+  expect(days.length).toBeGreaterThan(0)
+  expect(days.every((value) => /^\d+\.\d \/ \d+\.\d$/.test(value.trim()))).toBe(true)
+})
+
+test('bar plots start immediately after their compact labels', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  const gaps = await page.locator('.mark:has(.bar-svg), .mark:has(.lead-svg)').evaluateAll((marks) =>
+    marks.slice(0, 12).map((mark) => {
+      const label = mark.querySelector('.mark-label').getBoundingClientRect()
+      const plot = mark.querySelector('svg').getBoundingClientRect()
+      return plot.left - label.right
+    }),
+  )
+  expect(gaps.length).toBeGreaterThan(0)
+  expect(gaps.every((gap) => gap >= 0 && gap < 24)).toBe(true)
+})
+
+test('clicking RCA class missed-test opens the bucket list with Summary', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  await page.locator(
+    'button[data-click][data-kind="rca"][data-rca-class="missed-test"][data-side="all"]',
+  ).click()
+  await expect(page.locator('[data-drawer][data-open="true"]')).toBeVisible()
+  await expect(page.locator('[data-bucket-list] thead')).toContainText('Summary')
+})
+
+test('clicking RCA class missed-test with draft-only fixture lists draft keys', async ({ page }) => {
+  test.setTimeout(90_000)
+  harness.use('draft-filled')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  await page.locator(
+    'button[data-click][data-kind="rca"][data-rca-class="missed-test"][data-side="all"]',
+  ).click()
+  const rows = page.locator('[data-bucket-list] [data-bucket-row]')
+  await expect(rows.first()).toBeVisible()
+  expect(await rows.count()).toBeGreaterThanOrEqual(1)
+  await rows.first().locator('[data-issue-key]').click()
+  const gist = page.locator('[data-issue-detail] [data-gist]')
+  await expect(gist).toBeVisible()
+  await expect(gist).toHaveText(GISTS['missed-test'])
+  await expect(gist).not.toHaveText('—')
+})
+
 test('drawer at 390 keeps keys unclipped', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 390, height: 844 })
   await openView(page, harness.url)
-  await volumeNeverYes(page).click()
+  await volumeCalendarYes(page).click()
   await expect(page.locator('[data-issue-key]').first()).toBeVisible()
+  const visibleHeaders = await page.locator('[data-bucket-list] th').evaluateAll((headers) => (
+    headers
+      .filter((header) => getComputedStyle(header).display !== 'none' && header.getBoundingClientRect().width > 0)
+      .map((header) => header.textContent.trim())
+  ))
+  expect(visibleHeaders).toEqual(['Key', 'Summary'])
+  const columnWidths = await page.locator('[data-bucket-list] th').evaluateAll((headers) => (
+    headers.slice(0, 2).map((header) => header.getBoundingClientRect().width)
+  ))
+  const visibleWidth = columnWidths[0] + columnWidths[1]
+  expect(columnWidths[0] / visibleWidth).toBeGreaterThan(0.25)
+  expect(columnWidths[0] / visibleWidth).toBeLessThan(0.31)
+  await expect(page.locator('[data-bucket-list] [data-issue-key]').first()).toBeVisible()
   await assertKeysUnclipped(page)
   await page.locator('[data-bucket-list] [data-issue-key]').first().click()
   await expect(page.locator('[data-issue-detail]')).toBeVisible()
@@ -314,4 +799,33 @@ test('drawer at 390 keeps keys unclipped', async ({ page }) => {
   await assertKeysUnclipped(page)
   await capture(page, 'drawer-mobile.png', { fullPage: false })
   await scanAxe(page, 'drawer-mobile')
+})
+
+test('trend at 390 scrolls locally at readable geometry without page overflow', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openView(page, harness.url)
+  const scroll = page.locator('[data-trend-scroll]')
+  await scroll.scrollIntoViewIfNeeded()
+  const geometry = await scroll.evaluate((container) => {
+    const trend = container.querySelector('[data-trend]')
+    const points = [...trend.querySelectorAll('.trend-hit[data-series="generated-all"]')]
+      .slice(0, 2)
+      .map((point) => point.getBoundingClientRect().x + point.getBoundingClientRect().width / 2)
+    return {
+      clientWidth: container.clientWidth,
+      scrollWidth: container.scrollWidth,
+      trendWidth: trend.getBoundingClientRect().width,
+      overflowX: getComputedStyle(container).overflowX,
+      pointGap: points[1] - points[0],
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }
+  })
+  expect(geometry.overflowX).toBe('auto')
+  expect(geometry.clientWidth).toBeLessThan(geometry.scrollWidth)
+  expect(geometry.trendWidth).toBeGreaterThanOrEqual(1040)
+  expect(geometry.pointGap).toBeGreaterThanOrEqual(28)
+  expect(geometry.pageOverflow).toBeLessThanOrEqual(1)
+  await scroll.evaluate((container) => { container.scrollLeft = 180 })
+  expect(await scroll.evaluate((container) => container.scrollLeft)).toBeGreaterThan(0)
 })

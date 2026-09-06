@@ -16,6 +16,17 @@ describe('parseAffectedCustomerNames', () => {
   it('trims and drops empty parts', () => {
     expect(parseAffectedCustomerNames('  Acme Fixture Co  ,  , \n')).toEqual(['Acme Fixture Co'])
   })
+
+  it('uses brace display names and still drops INC/SN tokens', () => {
+    expect(parseAffectedCustomerNames('{Acme Fixture Co} - INC999')).toEqual(['Acme Fixture Co'])
+    expect(parseAffectedCustomerNames('{Acme Fixture Co, Inc.} - INC999')).toEqual([
+      'Acme Fixture Co, Inc.',
+    ])
+    expect(parseAffectedCustomerNames('{A} - INC1;{B} - INC2')).toEqual(['A', 'B'])
+    expect(parseAffectedCustomerNames('}').join('\n')).not.toMatch(/\}/)
+    expect(parseAffectedCustomerNames('{Acme Fixture Co} - INC999').some((name) => /INC|SN/i.test(name)))
+      .toBe(false)
+  })
 })
 
 describe('stripIncidentIds', () => {

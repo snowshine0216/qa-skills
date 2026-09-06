@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeCustomerIndex } from '../../lib/customer/index.mjs'
+import { writeDraft } from '../../lib/overlay/draftSchema.mjs'
 import { writeRecord } from '../../lib/record/persist.mjs'
 import { MANAGER_SCHEMA_VERSION } from '../../lib/projection/project.mjs'
 import {
@@ -92,6 +93,27 @@ describe('writeManagerProjection', () => {
     expect(projection.rankings.customer.bars).toEqual([])
     const record = JSON.parse(readFileSync(join(outputRoot, 'records', 'BCFR-T001.json'), 'utf8'))
     expect(record).not.toHaveProperty('customers')
+  })
+
+  it('uses draft overlay tokens in ranking and strip until stamp', async () => {
+    const outputRoot = tempRoot()
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001' }))
+    await writeDraft(outputRoot, {
+      schemaVersion: 'customer-defect-trends-draft/v1',
+      key: 'BCFR-T001',
+      deliverySurface: ['Library-Prompt'],
+      capability: ['export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    })
+    const { projection } = await writeManagerProjection(outputRoot)
+    expect(projection.rankings.deliverySurface.bars.map((bar) => bar.slug)).toEqual(['Library-Prompt'])
+    expect(projection.strip.unlabeled.deliverySurface.unlabeledRate).toBe(0)
+    expect(projection.strip.unlabeled.capability.unlabeledRate).toBe(0)
+    expect(projection.strip.unlabeled.rcaClass.unlabeledRate).toBe(0)
+    const record = JSON.parse(readFileSync(join(outputRoot, 'records', 'BCFR-T001.json'), 'utf8'))
+    expect(record.deliverySurface).toEqual([])
+    expect(record.rcaClass).toBeNull()
   })
 })
 

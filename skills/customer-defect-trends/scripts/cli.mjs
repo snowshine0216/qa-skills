@@ -106,9 +106,14 @@ const overlayJiraFor = (args) => {
 async function dispatchDraftOverlays(args, io) {
   const outputRoot = resolveTrendsOutputRoot({ outputDir: args.outputDir })
   if (args.resume) {
-    const result = await resumeDraftOverlays({ outputRoot })
-    io.stdout(`wrote ${result.written.length} draft(s)\n`)
-    return 0
+    try {
+      const result = await resumeDraftOverlays({ outputRoot })
+      io.stdout(`wrote ${result.written.length} draft(s)\n`)
+      return 0
+    } catch (error) {
+      io.stderr(`${error.message}\n`)
+      return 1
+    }
   }
   const { adapter, jiraConfig } = overlayJiraFor(args)
   const result = await draftOverlays({

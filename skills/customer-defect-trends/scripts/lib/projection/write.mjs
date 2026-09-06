@@ -1,8 +1,10 @@
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readCustomerIndex } from '../customer/index.mjs'
+import { listDrafts } from '../overlay/draftSchema.mjs'
 import { listRecords } from '../record/persist.mjs'
 import { projectRecords } from './project.mjs'
+import { applyDrafts } from './withDrafts.mjs'
 
 export function managerProjectionPath(outputRoot) {
   return join(outputRoot, 'projections', 'manager.json')
@@ -46,9 +48,10 @@ const resolveCustomerIndex = (outputRoot, options) => {
 
 export async function writeManagerProjection(outputRoot, options = {}) {
   const records = options.records ?? await listRecords(outputRoot)
+  const drafts = options.drafts ?? await listDrafts(outputRoot)
   const registries = await resolveRegistries(outputRoot, options)
   const customerIndex = await resolveCustomerIndex(outputRoot, options)
-  const projection = projectRecords(records, registries, customerIndex)
+  const projection = projectRecords(applyDrafts(records, drafts), registries, customerIndex)
   const path = managerProjectionPath(outputRoot)
   await writeJsonAtomic(path, projection)
   return { path, projection }

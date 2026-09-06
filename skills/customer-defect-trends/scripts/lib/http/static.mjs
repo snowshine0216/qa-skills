@@ -5,6 +5,15 @@ import { CSP, NOSNIFF } from './constants.mjs'
 
 export const STATIC_ROOT = fileURLToPath(new URL('../../../static/', import.meta.url))
 
+const SHARED_MODULES = Object.freeze({
+  '/scripts/lib/series/defectRelease.mjs': fileURLToPath(
+    new URL('../../lib/series/defectRelease.mjs', import.meta.url),
+  ),
+  '/scripts/lib/overlay/rcaLabels.mjs': fileURLToPath(
+    new URL('../../lib/overlay/rcaLabels.mjs', import.meta.url),
+  ),
+})
+
 const TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -26,6 +35,7 @@ const PAGE_FILES = Object.freeze({
 })
 
 export function staticPathFor(pathname) {
+  if (Object.hasOwn(SHARED_MODULES, pathname)) return SHARED_MODULES[pathname]
   const raw = PAGE_FILES[pathname] ?? pathname.replace(/^\/+/, '')
   const resolved = normalize(join(STATIC_ROOT, raw))
   const rel = relative(STATIC_ROOT, resolved)

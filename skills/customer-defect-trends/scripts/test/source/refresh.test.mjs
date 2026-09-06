@@ -8,6 +8,7 @@ import { createFixtureAdapter, loadFixtureAdapter } from '../../lib/source/fixtu
 import { refresh } from '../../lib/source/refresh.mjs'
 import { readRecord, writeRecord } from '../../lib/record/persist.mjs'
 import { readCustomerIndex } from '../../lib/customer/index.mjs'
+import { readIssuePreview } from '../../lib/customer/preview.mjs'
 
 const FIXTURE_PATH = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/population.json')
 const CONFIG_PATH = join(dirname(fileURLToPath(import.meta.url)), '../../../config/jira-source.json')
@@ -57,10 +58,13 @@ describe('refresh', () => {
     const byKey = await loadByKey(outputRoot)
     expect(byKey['BCFR-S001'].firstToDoneAt).toBe('2026-01-12T08:00:00.000Z')
     expect(byKey['BCFR-S001'].defectRelease).toBe('Unscheduled')
+    expect(byKey['BCFR-S001'].reportBuild).toBe('MicroStrategy ONE June 2025')
+    expect(byKey['BCFR-S001'].schemaVersion).toBe('customer-defect-trends-record/v2')
     expect(byKey['BCFR-S001'].escalated).toBe(false)
     expect(byKey['BCFR-S001'].regression).toBe(false)
     expect(byKey['BCFR-S002'].firstToDoneAt).toBe('2026-02-18T12:00:00.000Z')
     expect(byKey['BCFR-S002'].defectRelease).toBe('')
+    expect(byKey['BCFR-S002'].reportBuild).toBe('11.4.1200.01506')
     expect(byKey['BCFR-S002'].escalated).toBe(true)
     expect(byKey['BCFR-S002'].regression).toBe(true)
     expect(byKey['BCED-S001'].firstToDoneAt).toBeNull()
@@ -76,12 +80,16 @@ describe('refresh', () => {
       expect(record.rcaClass).toBeNull()
       expect(record).not.toHaveProperty('customers')
       expect(record).not.toHaveProperty('hasServiceNowCase')
+      expect(record).not.toHaveProperty('summary')
+      expect(record).not.toHaveProperty('status')
       const text = JSON.stringify(record)
       for (const planted of PLANTED) expect(text).not.toContain(planted)
     }
 
     const indexPath = join(outputRoot, 'live', 'customer-index.json')
     expect(existsSync(indexPath)).toBe(true)
+    const previewPath = join(outputRoot, 'live', 'issue-preview.json')
+    expect(existsSync(previewPath)).toBe(true)
     const index = await readCustomerIndex(outputRoot)
     expect(index.entries.map((entry) => entry.key).sort()).toEqual(keys)
     const indexByKey = Object.fromEntries(index.entries.map((entry) => [entry.key, entry]))
@@ -97,7 +105,33 @@ describe('refresh', () => {
       expect(names).not.toContain('SN8888888')
       expect(names).not.toContain('INC0099999')
     }
+    const preview = await readIssuePreview(outputRoot)
+    expect(preview.entries.map((entry) => entry.key).sort()).toEqual(keys)
+    const previewByKey = Object.fromEntries(preview.entries.map((entry) => [entry.key, entry]))
+    expect(previewByKey['BCFR-S001'].summary).toBe('Acme Fixture Co cannot export INC0099999 SN8888888')
+    expect(previewByKey['BCFR-S001'].status).toBe('Done')
+    expect(previewByKey['BCED-S001'].status).toBe('Open')
+    expect(previewByKey['BCIN-S001'].status).toBe('In Progress')
+    expect(previewByKey['BCFR-S002'].customers).toEqual(['Acme Fixture Co', 'Beta Fixture'])
+    for (const entry of preview.entries) {
+      expect(entry).toEqual({
+        key: entry.key,
+        summary: entry.summary,
+        status: entry.status,
+        customers: entry.customers,
+      })
+      expect(entry).not.toHaveProperty('hasServiceNowCase')
+      expect(entry.customers).toContain('Acme Fixture Co')
+      const names = entry.customers.join('\n')
+      expect(names).not.toContain('INC')
+      expect(names).not.toContain('SN8888888')
+      expect(names).not.toContain('INC0099999')
+    }
     expect(readdirSync(outputRoot).sort()).toEqual(['live', 'records'])
+    expect(readdirSync(join(outputRoot, 'live')).sort()).toEqual([
+      'customer-index.json',
+      'issue-preview.json',
+    ])
     expect(readdirSync(MODULE_DIR).includes('records')).toBe(false)
   })
 
@@ -107,10 +141,11 @@ describe('refresh', () => {
     const fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf8'))
     const first = fixture.issues.find((issue) => issue.key === 'BCFR-S001')
     await writeRecord(outputRoot, {
-      schemaVersion: 'customer-defect-trends-record/v1',
+      schemaVersion: 'customer-defect-trends-record/v2',
       key: 'BCFR-S001',
       project: 'BCFR',
       defectRelease: 'Unscheduled',
+      reportBuild: '',
       escalated: false,
       regression: false,
       issueCategory: 'Functionality',

@@ -1,3 +1,19 @@
+## [0.17.3.17] - 2026-09-06
+
+### Added
+
+- **Customer Defect Trends calendar types.** Volume and Fix lead time tabs with All / Escalated / Regression chips; Volume plots Generated (`reportBuild` calendar) and Fixed (Defect Release assignment) with data-driven dual axes. Lead shows median and p75 per type.
+
+### Changed
+
+- **RCA mix labels.** `missed-test` displays as Missed existing test; `no-test` displays as No coverage. Stored tokens unchanged.
+
+### Fixed
+
+- **Overlay bucket identity.** RCA, Delivery surface, and Capability clicks apply matching drafts until stamp, so labeled bars no longer open an empty list.
+- **Draft resume.** `--resume` exits 1 when a listed overlay batch file is missing.
+- **Issue-detail gist.** Draft or stamped gists that still match the sanitizer are omitted from `/api/issue/:key`.
+
 ## [0.17.3.16] - 2026-09-05
 
 ### Added

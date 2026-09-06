@@ -21,7 +21,12 @@ export function bucketQuery(click) {
     params.set('overlay', click.overlay)
     params.set('slug', click.slug)
   }
-  if (click.kind === 'volume' || click.kind === 'leadTime' || click.kind === 'regression') {
+  if (
+    click.kind === 'volume'
+    || click.kind === 'leadTime'
+    || click.kind === 'regression'
+    || click.kind === 'generated'
+  ) {
     params.set('defectRelease', click.defectRelease ?? '')
   }
   if (click.kind === 'rca') params.set('rcaClass', click.rcaClass)
@@ -35,3 +40,12 @@ export function bucketQuery(click) {
 export const loadManager = () => getJson('/api/manager')
 export const loadBucket = (click) => getJson(`/api/manager/bucket${bucketQuery(click)}`)
 export const loadIssue = (key) => getJson(`/api/issue/${encodeURIComponent(key)}`)
+
+export const listenProjectionRefresh = (load) => {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') load()
+  })
+  new BroadcastChannel('customer-defect-trends').addEventListener('message', (event) => {
+    if (event.data?.type === 'overlay-accepted') load()
+  })
+}

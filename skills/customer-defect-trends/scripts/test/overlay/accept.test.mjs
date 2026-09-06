@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { acceptOverlay } from '../../lib/overlay/accept.mjs'
 import { listRecords, readRecord, writeRecord } from '../../lib/record/persist.mjs'
 import { projectRecords } from '../../lib/projection/project.mjs'
+import { writeManagerProjection } from '../../lib/projection/write.mjs'
 import { writeDraft } from '../../lib/overlay/draftSchema.mjs'
 import { trendsRecord } from '../projection/fixtures/record.mjs'
 
@@ -157,7 +158,7 @@ describe('acceptOverlay', () => {
     expect(projection.strip.unlabeled.deliverySurface.labeled).toBe(1)
   })
 
-  it('does not let drafts change projectRecords unlabeled rates', async () => {
+  it('keeps raw projectRecords unlabeled and lets writeManagerProjection use drafts until stamp', async () => {
     const outputRoot = tempRoot()
     await seed(outputRoot)
     await writeDraft(outputRoot, {
@@ -168,8 +169,18 @@ describe('acceptOverlay', () => {
       rcaClass: 'missed-test',
       rcaGist: 'Coverage missed the export filter.',
     })
-    const projection = projectRecords(await listRecords(outputRoot))
-    expect(projection.strip.unlabeled.deliverySurface.unlabeledRate).toBe(1)
+    const records = await listRecords(outputRoot)
+    expect(projectRecords(records).strip.unlabeled.deliverySurface.unlabeledRate).toBe(1)
+    const { projection } = await writeManagerProjection(outputRoot, { skillDir: SKILL_DIR })
+    expect(projection.strip.unlabeled.deliverySurface.unlabeledRate).toBe(0)
+    expect(projection.rankings.deliverySurface.bars.map((bar) => bar.slug)).toEqual(['Library-Prompt'])
+    await accept(outputRoot, { deliverySurface: ['Library-Report'] })
+    const stamped = JSON.parse(readFileSync(
+      join(outputRoot, 'projections', 'manager.json'),
+      'utf8',
+    ))
+    expect(stamped.rankings.deliverySurface.bars.map((bar) => bar.slug)).toEqual(['Library-Report'])
+    expect(stamped.rankings.deliverySurface.bars.some((bar) => bar.slug === 'Library-Prompt')).toBe(false)
   })
 
   it('passes injected jiraConfig to getIssue and rejects ADF customer names in gist', async () => {
@@ -196,5 +207,77 @@ describe('acceptOverlay', () => {
     })).rejects.toThrow(/GIST_PII_REJECTED/)
     expect(getIssue).toHaveBeenCalledWith(jiraConfig, 'BCFR-T001')
     expect(await readRecord(outputRoot, 'BCFR-T001')).toMatchObject({ rcaClass: null, rcaGist: null })
+  })
+
+  it('writes judger-feedback when a stamped field differs from the draft', async () => {
+    const outputRoot = tempRoot()
+    await seed(outputRoot)
+    await writeDraft(outputRoot, {
+      schemaVersion: 'customer-defect-trends-draft/v1',
+      key: 'BCFR-T001',
+      deliverySurface: ['Library-Prompt'],
+      capability: ['export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    })
+    await accept(outputRoot, {
+      deliverySurface: ['Library-Prompt'],
+      capability: ['search'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    })
+    const dir = join(outputRoot, 'judger-feedback')
+    const names = readdirSync(dir)
+    expect(names).toEqual(['BCFR-T001-2026-09-05T12-00-00.000Z.json'])
+    const row = JSON.parse(readFileSync(join(dir, names[0]), 'utf8'))
+    expect(row.key).toBe('BCFR-T001')
+    expect(row.fieldsChanged).toEqual(['capability'])
+    expect(row.accepted.capability).toEqual(['search'])
+    expect(row.draft.capability).toEqual(['export'])
+    expect(JSON.stringify(row)).not.toContain('Acme Fixture Co')
+  })
+
+  it('writes no judger-feedback for an unedited stamp without a note', async () => {
+    const outputRoot = tempRoot()
+    await seed(outputRoot)
+    await writeDraft(outputRoot, {
+      schemaVersion: 'customer-defect-trends-draft/v1',
+      key: 'BCFR-T001',
+      deliverySurface: ['Library-Prompt'],
+      capability: ['export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    })
+    await accept(outputRoot, {
+      deliverySurface: ['Library-Prompt'],
+      capability: ['export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    })
+    expect(existsSync(join(outputRoot, 'judger-feedback'))).toBe(false)
+  })
+
+  it('writes judger-feedback when the stamp matches the draft but note is nonempty', async () => {
+    const outputRoot = tempRoot()
+    await seed(outputRoot)
+    await writeDraft(outputRoot, {
+      schemaVersion: 'customer-defect-trends-draft/v1',
+      key: 'BCFR-T001',
+      deliverySurface: ['Library-Prompt'],
+      capability: ['export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    })
+    await accept(outputRoot, {
+      deliverySurface: ['Library-Prompt'],
+      capability: ['export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    }, { note: 'keep the draft; gist needed a comma' })
+    const names = readdirSync(join(outputRoot, 'judger-feedback'))
+    expect(names).toHaveLength(1)
+    const row = JSON.parse(readFileSync(join(outputRoot, 'judger-feedback', names[0]), 'utf8'))
+    expect(row.fieldsChanged).toEqual([])
+    expect(row.note).toBe('keep the draft; gist needed a comma')
   })
 })

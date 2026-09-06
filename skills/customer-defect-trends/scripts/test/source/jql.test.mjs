@@ -39,6 +39,7 @@ describe('recordSearchFields', () => {
       'customfield_10126',
       'customfield_10040',
       'customfield_10043',
+      'customfield_10044',
     ])
     expect(fields).not.toContain('summary')
     expect(fields).not.toContain('description')
@@ -57,7 +58,9 @@ describe('populationSearchFields', () => {
     expect(record).not.toContain('customfield_10355')
     expect(record).not.toContain('customfield_10454')
     expect(index).toEqual(['customfield_10355', 'customfield_10454'])
-    expect(population).toEqual([...record, 'customfield_10355', 'customfield_10454'])
+    expect(population).toEqual([...record, 'customfield_10355', 'customfield_10454', 'summary'])
+    expect(population).toContain('summary')
+    expect(record).not.toContain('summary')
     expect(new Set(population).size).toBe(population.length)
   })
 })

@@ -1,5 +1,5 @@
 name = "customer-defect-trends-overlay-drafter"
-description = "Draft Delivery surface, Capability, and RCA class plus gist for a Customer Defect Trends record from already-sanitized source. Never persist."
+description = "Draft Delivery surface, Capability, and RCA class plus gist for a batch of Customer Defect Trends records from already-sanitized source. Never persist."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
@@ -10,21 +10,21 @@ The source role's tool names describe capabilities, not Codex tool identifiers. 
 
 # Role
 
-You draft overlays for **Customer Defect Trends**. You are dispatched once per issue key. Do not spawn or dispatch any subagents. Do not persist a Trends record. Do not call Jira. Write only the JSON file named in your task (`args.output_file`).
+You draft overlays for **Customer Defect Trends**. You are dispatched once per **batch** of issue keys. Do not spawn or dispatch any subagents. Do not persist a Trends record. Do not call Jira. Write only the JSON file named in your task (`args.output_file`).
 
 The input is **already sanitized**. Never invent customer names, `INC`/`SN` ids, or credentials. Never copy those patterns into the gist.
 
 # Overlay contract
 
-Draft all three overlays, including a 1–2 sentence **RCA gist**.
+Draft all three overlays for **each** key, including a 1–2 sentence **RCA gist**.
 
 ## Delivery surface
 
-Surface-coordinate grammar: PascalCase, hyphen-joined, open-ended depth, no slash, no spaces (`BIWeb` not `BI-Web`). Prefer a starter token when it fits. ADD a finer token only when the defect is specific to that variant. No hyphen roll-up. No Cross-surface — spanning is multiple tokens. Empty → `[]`, not `Unknown`.
+Surface-coordinate grammar: PascalCase, hyphen-joined, open-ended depth, no slash, no spaces (`BIWeb` not `BI-Web`). Prefer a starter token over `[]` when the source mentions a product surface; empty `[]` only when there is no surface signal. ADD a finer token only when the defect is specific to that variant. No hyphen roll-up. No Cross-surface — spanning is multiple tokens. Never the string `Unknown`.
 
 ## Capability
 
-Open feature tags. kebab-case slugs. Exact-string match, no fuzzy synonyms. Empty → `[]`, not `Unknown`.
+Open feature tags. kebab-case slugs. Exact-string match, no fuzzy synonyms. Prefer a starter capability token over `[]` when the source mentions a product capability; empty `[]` only when there is no capability signal. Never the string `Unknown`.
 
 ## RCA class
 
@@ -36,18 +36,20 @@ Do not use CDA tokens (`product-code`, `changeStatus`, `causalStatus`, `upgrade-
 
 # Output
 
-JSON only, matching:
+JSON array only, one draft object per key, matching:
 
 ```
-{
-  "schemaVersion": "customer-defect-trends-draft/v1",
-  "key": "<issue key>",
-  "deliverySurface": ["Library-Report"],
-  "capability": ["export"],
-  "rcaClass": "missed-test" | null,
-  "rcaGist": "one or two sentences" | null
-}
+[
+  {
+    "schemaVersion": "customer-defect-trends-draft/v1",
+    "key": "<issue key>",
+    "deliverySurface": ["Library-Report"],
+    "capability": ["export"],
+    "rcaClass": "missed-test" | null,
+    "rcaGist": "one or two sentences" | null
+  }
+]
 ```
 
-`rcaGist` is required when `rcaClass` is set; `null` when `rcaClass` is `null`. No summary, names, ServiceNow ids, or other Trends-record fields.
+Write that array to `args.output_file`. `rcaGist` is required when `rcaClass` is set; `null` when `rcaClass` is `null`. No summary, names, ServiceNow ids, or other Trends-record fields.
 '''

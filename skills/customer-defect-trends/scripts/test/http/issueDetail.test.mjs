@@ -26,9 +26,18 @@ describe('issueDetail', () => {
       key: 'BCFR-T001',
       project: 'BCFR',
       defectRelease: 'Never',
+      reportBuild: '',
       rcaGist: null,
       statusCategory: 'done',
     })
+  })
+
+  it('includes the raw reportBuild string', () => {
+    const labeled = issueDetail(trendsRecord({
+      key: 'BCFR-T001',
+      reportBuild: 'MicroStrategy ONE June 2025',
+    }))
+    expect(labeled.reportBuild).toBe('MicroStrategy ONE June 2025')
   })
 
   it('uses empty text and false when the index entry is missing', () => {
@@ -55,6 +64,17 @@ describe('issueDetail', () => {
     expect(frozen.deliverySurface).toEqual(['Library-Report'])
   })
 
+  it('omits a gist that still matches the sanitizer', () => {
+    const dirty = trendsRecord({
+      key: 'BCFR-T001',
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed INC0012345 for Acme Fixture Co',
+    })
+    const result = issueDetail(dirty, { customers: ['Acme Fixture Co'] })
+    expect(result.rcaClass).toBe('missed-test')
+    expect(result.rcaGist).toBeNull()
+  })
+
   it('omits planted INC ids, customers array, and raw field ids from the payload', () => {
     const result = issueDetail(record, {
       customers: ['Acme Fixture Co', 'INC999'],
@@ -63,12 +83,21 @@ describe('issueDetail', () => {
     expect(result.affectedCustomersText).toBe('Acme Fixture Co')
     expect(result).not.toHaveProperty('customers')
     expect(result).not.toHaveProperty('summary')
+    expect(result).not.toHaveProperty('status')
     expect(result).not.toHaveProperty('customfield_10355')
     expect(JSON.stringify(result)).not.toMatch(/INC999|customfield_10355/)
+    expect(record).not.toHaveProperty('summary')
   })
 
   it('builds a deterministic browse URL from jiraBrowseBase', () => {
     const result = issueDetail(record, null, { jiraBrowseBase: 'https://jira.example/' })
     expect(result.jiraUrl).toBe('https://jira.example/browse/BCFR-T001')
+  })
+
+  it('builds an absolute StrategyAgile browse URL from jiraBrowseBase', () => {
+    const result = issueDetail(record, null, {
+      jiraBrowseBase: 'https://strategyagile.atlassian.net',
+    })
+    expect(result.jiraUrl).toBe('https://strategyagile.atlassian.net/browse/BCFR-T001')
   })
 })

@@ -7,6 +7,7 @@ const config = {
     executiveEscalation: { fieldId: 'customfield_10126' },
     regression: { fieldId: 'customfield_10040' },
     issueCategory: { fieldId: 'customfield_10043' },
+    reportBuild: { fieldId: 'customfield_10044' },
   },
 }
 
@@ -47,6 +48,21 @@ describe('snapshotFromIssue', () => {
     expect(record).not.toHaveProperty('summary')
     expect(record).not.toHaveProperty('affectedCustomers')
     expect(JSON.stringify(record)).not.toMatch(/Acme Fixture Co|INC0099999/)
+    expect(record.reportBuild).toBe('')
+  })
+
+  it('copies a Build Number string as reportBuild and blanks non-strings', () => {
+    const labeled = snapshotFromIssue(issue({
+      fields: { customfield_10044: 'MicroStrategy ONE June 2025' },
+    }), { config })
+    const numeric = snapshotFromIssue(issue({
+      fields: { customfield_10044: 11.4 },
+    }), { config })
+    const missing = snapshotFromIssue(issue({ fields: { customfield_10044: null } }), { config })
+    expect(labeled.reportBuild).toBe('MicroStrategy ONE June 2025')
+    expect(numeric.reportBuild).toBe('')
+    expect(missing.reportBuild).toBe('')
+    expect(labeled.schemaVersion).toBe('customer-defect-trends-record/v2')
   })
 
   it('treats missing Release as empty, distinct from Unscheduled', () => {

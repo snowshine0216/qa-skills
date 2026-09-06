@@ -67,6 +67,36 @@ describe('parseCustomers', () => {
     expect(parseCustomers('Acme Fixture Co, INC999').customers).toEqual(['Acme Fixture Co'])
     expect(parseCustomers('Acme Fixture Co, SN123').customers).toEqual(['Acme Fixture Co'])
   })
+
+  it('uses top-level brace spans as display names and strips a trailing - token', () => {
+    expect(parseCustomers('{Acme Fixture Co} - INC999')).toEqual({
+      customers: ['Acme Fixture Co'],
+      hasServiceNowCase: true,
+    })
+  })
+
+  it('keeps a comma inside braces as one display name', () => {
+    expect(parseCustomers('{Acme Fixture Co, Inc.} - INC999')).toEqual({
+      customers: ['Acme Fixture Co, Inc.'],
+      hasServiceNowCase: true,
+    })
+  })
+
+  it('splits semicolon-joined brace spans into two names', () => {
+    expect(parseCustomers('{A} - INC1;{B} - INC2')).toEqual({
+      customers: ['A', 'B'],
+      hasServiceNowCase: true,
+    })
+  })
+
+  it('drops junk tokens such as } and Inc. -', () => {
+    expect(parseCustomers('}').customers).toEqual([])
+    expect(parseCustomers('Inc. -').customers).toEqual([])
+    expect(parseCustomers('{Acme Fixture Co} - INC999; }; Inc. -').customers).toEqual([
+      'Acme Fixture Co',
+    ])
+    expect(parseCustomers('Acme Fixture Co, }, Inc. -').customers).toEqual(['Acme Fixture Co'])
+  })
 })
 
 describe('parseIssueCustomers', () => {

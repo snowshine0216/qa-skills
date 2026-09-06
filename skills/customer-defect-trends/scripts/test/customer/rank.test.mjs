@@ -6,6 +6,7 @@ import { trendsRecord } from '../projection/fixtures/record.mjs'
 const emptySplits = {
   escalated: { yes: 0, no: 1 },
   regression: { yes: 0, no: 1 },
+  done: { yes: 1, no: 0 },
 }
 
 const indexOf = (entries) => ({
@@ -128,6 +129,7 @@ describe('projectCustomerRanking', () => {
         splits: {
           escalated: { yes: 1, no: 0 },
           regression: { yes: 0, no: 1 },
+          done: { yes: 1, no: 0 },
         },
       },
     ])

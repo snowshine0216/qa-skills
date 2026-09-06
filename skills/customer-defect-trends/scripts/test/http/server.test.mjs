@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { CUSTOMER_INDEX_SCHEMA_VERSION } from '../../lib/customer/index.mjs'
 import { createReadHandlers } from '../../lib/http/reads.mjs'
 import { DEFAULT_BIND, createTrendsServer } from '../../lib/http/server.mjs'
-import { runTrendsServe } from '../../lib/http/serve.mjs'
+import { createTrendsHttpOptions, runTrendsServe } from '../../lib/http/serve.mjs'
 import { projectRecords } from '../../lib/projection/project.mjs'
 import { trendsRecord } from '../projection/fixtures/record.mjs'
 
@@ -161,6 +161,7 @@ describe('trends HTTP server', () => {
       key: 'BCFR-T001',
       project: 'BCFR',
       defectRelease: 'Never',
+      reportBuild: '',
       escalated: false,
       regression: false,
       issueCategory: null,
@@ -202,6 +203,48 @@ describe('trends HTTP server', () => {
     expect(jira.calls).toBe(0)
   })
 
+  it('falls jiraBrowseBase back to jiraConfig.baseUrl', () => {
+    const options = createTrendsHttpOptions({
+      runtime: { jiraConfig: { baseUrl: 'https://strategyagile.atlassian.net' } },
+    })
+    expect(options.jiraBrowseBase).toBe('https://strategyagile.atlassian.net')
+  })
+
+  it('keeps an explicit jiraBrowseBase over jiraConfig.baseUrl', () => {
+    const options = createTrendsHttpOptions({
+      runtime: {
+        jiraBrowseBase: 'https://jira.example',
+        jiraConfig: { baseUrl: 'https://strategyagile.atlassian.net' },
+      },
+    })
+    expect(options.jiraBrowseBase).toBe('https://jira.example')
+  })
+
+  it('returns an absolute jiraUrl when jiraBrowseBase is set', async () => {
+    const { base } = await listen({ jiraBrowseBase: 'https://strategyagile.atlassian.net' })
+    const { body } = await json(base, '/api/issue/BCFR-T001')
+    expect(body.jiraUrl).toBe('https://strategyagile.atlassian.net/browse/BCFR-T001')
+  })
+
+  it('returns an absolute jiraUrl from createTrendsHttpOptions jiraConfig.baseUrl', async () => {
+    const options = createTrendsHttpOptions({
+      runtime: {
+        ...injected(),
+        readCustomerIndex: async () => null,
+        jiraConfig: { baseUrl: 'https://strategyagile.atlassian.net' },
+      },
+    })
+    expect(options.jiraBrowseBase).toBe('https://strategyagile.atlassian.net')
+    const server = createTrendsServer(options)
+    opened.push(server)
+    await new Promise((resolveListen, reject) => {
+      server.once('error', reject)
+      server.listen(0, '127.0.0.1', resolveListen)
+    })
+    const { body } = await json(`http://127.0.0.1:${server.address().port}`, '/api/issue/BCFR-T001')
+    expect(body.jiraUrl).toBe('https://strategyagile.atlassian.net/browse/BCFR-T001')
+  })
+
   it('rolls up customers on a volume bucket from the injected index', async () => {
     const jira = fakeJira()
     const { base } = await listen({ ...withIndex(jira.adapter) })
@@ -230,6 +273,60 @@ describe('trends HTTP server', () => {
     const { body } = await json(base, '/api/manager/bucket?kind=rank&overlay=customer&slug=acme%20fixture%20co')
     expect(body.rows.map((row) => row.key)).toEqual(['BCFR-T001', 'BCFR-T003'])
     expect(jira.calls).toBe(0)
+  })
+
+  const unlabeledDraft = {
+    schemaVersion: 'customer-defect-trends-draft/v1',
+    key: 'BCFR-T001',
+    deliverySurface: ['Library-Prompt'],
+    capability: ['export'],
+    rcaClass: 'missed-test',
+    rcaGist: 'Coverage missed the export filter.',
+  }
+
+  it('lists draft-filled RCA and rank buckets without writing the draft onto records', async () => {
+    const { base } = await listen({ listDrafts: async () => [unlabeledDraft] })
+    const rca = await json(base, '/api/manager/bucket?kind=rca&rcaClass=missed-test')
+    expect(rca.body.rows.map((row) => row.key)).toEqual(['BCFR-T001'])
+    const surface = await json(
+      base,
+      '/api/manager/bucket?kind=rank&overlay=deliverySurface&slug=Library-Prompt',
+    )
+    expect(surface.body.rows.map((row) => row.key)).toEqual(['BCFR-T001'])
+    const capability = await json(
+      base,
+      '/api/manager/bucket?kind=rank&overlay=capability&slug=export',
+    )
+    expect(capability.body.rows.map((row) => row.key)).toEqual(['BCFR-T001'])
+    expect(records[0].rcaClass).toBeNull()
+    expect(records[0].deliverySurface).toEqual([])
+    expect(records[0].capability).toEqual([])
+  })
+
+  it('keeps overlay buckets empty for unlabeled records when drafts are missing', async () => {
+    const { base } = await listen()
+    const rca = await json(base, '/api/manager/bucket?kind=rca&rcaClass=missed-test')
+    expect(rca.body.rows).toEqual([])
+    const surface = await json(
+      base,
+      '/api/manager/bucket?kind=rank&overlay=deliverySurface&slug=Library-Prompt',
+    )
+    expect(surface.body.rows).toEqual([])
+  })
+
+  it('returns draft RCA class and gist on issue detail without persisting the draft', async () => {
+    const { base } = await listen({ listDrafts: async () => [unlabeledDraft] })
+    const { body } = await json(base, '/api/issue/BCFR-T001')
+    expect(body.rcaClass).toBe('missed-test')
+    expect(body.rcaGist).toBe('Coverage missed the export filter.')
+    expect(records[0].rcaClass).toBeNull()
+    expect(records[0].rcaGist).toBeNull()
+  })
+
+  it('wires listDrafts from runtime into HTTP options', () => {
+    const listDrafts = async () => []
+    const options = createTrendsHttpOptions({ runtime: { listDrafts } })
+    expect(options.listDrafts).toBe(listDrafts)
   })
 
   it('GET /api/manager stays 200 with a missing index and does not call Jira', async () => {

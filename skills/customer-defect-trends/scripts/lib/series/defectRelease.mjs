@@ -8,6 +8,14 @@ export function classifySeries(name) {
   return isCalendarShaped(name) ? 'calendar' : 'standing'
 }
 
+export const CALENDAR_FLOOR = Object.freeze({ yy: 25, mm: 10 })
+export const CALENDAR_CEILING = Object.freeze({ yy: 26, mm: 12 })
+
+const compareYymm = (left, right) => {
+  if (left.yy !== right.yy) return left.yy - right.yy
+  return left.mm - right.mm
+}
+
 export function calendarSortKey(name) {
   if (!isCalendarShaped(name)) return null
   const match = name.match(/^(\d{2})\.(\d{2})(?:\.(\d+))?/)
@@ -17,6 +25,13 @@ export function calendarSortKey(name) {
     mm: Number(match[2]),
     patch: match[3] === undefined ? 0 : Number(match[3]),
   }
+}
+
+export function isTrackedCalendarRelease(name) {
+  const key = calendarSortKey(name)
+  if (key === null || key.patch !== 0) return false
+  if (compareYymm(key, CALENDAR_FLOOR) < 0) return false
+  return compareYymm(key, CALENDAR_CEILING) < 0
 }
 
 const byCalendarKey = (left, right) => {

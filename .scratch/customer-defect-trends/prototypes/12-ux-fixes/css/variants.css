@@ -1,0 +1,171 @@
+/* PROTOTYPE 12 — three skins. A restores ticket 11 paper. B keeps foundry. C is a stamp desk. */
+
+[data-variant="A"] {
+  --paper: #f2ead8;
+  --ink: #16120c;
+  --muted: #6b6256;
+  --rule: #cbb99a;
+  --panel: #fffaf0;
+  --esc: #9f1239;
+  --not: #3e4a58;
+  --reg: #1e3a5f;
+  --focus: #0f3d2e;
+  --banner: #fde68a;
+  --yes: #9f1239;
+  --no: #3e4a58;
+  --display: "Iowan Old Style", Palatino, Georgia, serif;
+  --body: "Avenir Next", "Segoe UI", sans-serif;
+  --stamp: #16120c;
+  --brass: #16120c;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(22, 18, 12, 0.05) 1px, transparent 0) 0 0 / 7px 7px,
+    var(--paper);
+  color: var(--ink);
+  font: 14px/1.45 var(--body);
+}
+[data-variant="A"] .proto-banner { background: var(--banner); color: #3f2a04; border-bottom: 1px solid #e8c35a; }
+[data-variant="A"] h1, [data-variant="A"] h2, [data-variant="A"] .mast p { font-family: var(--display); }
+[data-variant="A"] .mast { background: var(--ink); border: 1px solid var(--ink); }
+[data-variant="A"] .mast article, [data-variant="A"] .block, [data-variant="A"] .drawer,
+[data-variant="A"] .queue-rail, [data-variant="A"] .source-card, [data-variant="A"] .stamp-card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+}
+[data-variant="A"] .seg { border: 1px solid var(--ink); background: var(--panel); }
+[data-variant="A"] .seg button { border: 0; background: transparent; color: var(--ink); }
+[data-variant="A"] .release-tabs button {
+  background: var(--panel);
+  border: 1px solid var(--ink);
+  color: var(--ink);
+}
+[data-variant="A"] .release-tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--panel);
+}
+[data-variant="A"] .bar.yes, [data-variant="A"] .range.yes .p75 { background: var(--esc); }
+[data-variant="A"] .bar.not, [data-variant="A"] .range.not .p75 { background: var(--not); }
+[data-variant="A"] .range.yes .p75 { background: color-mix(in srgb, var(--esc) 35%, transparent); }
+[data-variant="A"] .range.not .p75 { background: color-mix(in srgb, var(--not) 40%, transparent); }
+[data-variant="A"] [data-accept], [data-variant="A"] .more {
+  background: var(--ink);
+  color: var(--panel);
+  border: 1px solid var(--ink);
+}
+[data-variant="A"] .ticket-hopper button { background: #f6f0e2; border: 1px solid var(--rule); border-left: 3px solid var(--ink); }
+[data-variant="A"] .ticket-hopper button[aria-current="true"] { background: #efe4cc; }
+[data-variant="A"] .source-block pre, [data-variant="A"] .state-dump,
+[data-variant="A"] .stamp-card input, [data-variant="A"] .stamp-card select, [data-variant="A"] .stamp-card textarea {
+  background: #f6f0e2;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+[data-variant="B"] {
+  --ground: #100e0b;
+  --panel: #19160f;
+  --ink: #f4ecdc;
+  --muted: #c8bca6;
+  --rule: #3f4752;
+  --yes: #e8c36a;
+  --no: #7f98aa;
+  --focus: #7ec8d4;
+  --brass: #e8c36a;
+  --stamp: #161208;
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --body: "Red Hat Text", "Helvetica Neue", sans-serif;
+  background: var(--ground);
+  color: var(--ink);
+  font: 14px/1.45 var(--body);
+}
+[data-variant="B"] .proto-banner { background: #241e14; color: var(--brass); border-bottom: 1px solid var(--rule); }
+[data-variant="B"] h1, [data-variant="B"] h2 { font-family: var(--display); text-transform: uppercase; letter-spacing: 0.04em; }
+[data-variant="B"] .mast article, [data-variant="B"] .block, [data-variant="B"] .drawer,
+[data-variant="B"] .queue-rail, [data-variant="B"] .source-card, [data-variant="B"] .stamp-card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+}
+[data-variant="B"] .drawer { background: #14120d; border-left: 3px solid var(--brass); }
+[data-variant="B"] .seg button, [data-variant="B"] .split button {
+  background: #17140f;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+}
+[data-variant="B"] .seg button[aria-pressed="true"], [data-variant="B"] .split button[aria-pressed="true"] {
+  background: var(--brass);
+  color: var(--stamp);
+  border-color: var(--brass);
+}
+[data-variant="B"] .bar.yes { background: var(--yes); }
+[data-variant="B"] .bar.not { background: var(--no); }
+[data-variant="B"] .range { background: #2a2620; }
+[data-variant="B"] .range.yes .p75 { background: var(--yes); }
+[data-variant="B"] .range.not .p75 { background: var(--no); }
+[data-variant="B"] .range .med { background: var(--ink); }
+[data-variant="B"] [data-accept], [data-variant="B"] .more {
+  background: var(--brass);
+  color: var(--stamp);
+  border-color: var(--brass);
+}
+[data-variant="B"] .ticket-hopper button { background: #17140f; border: 1px solid var(--rule); border-left: 3px solid var(--brass); color: var(--ink); }
+[data-variant="B"] .ticket-hopper button[aria-current="true"] { background: #241e14; }
+[data-variant="B"] .source-block pre, [data-variant="B"] .state-dump,
+[data-variant="B"] .stamp-card input, [data-variant="B"] .stamp-card select, [data-variant="B"] .stamp-card textarea {
+  background: #120f0b;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+
+[data-variant="C"] {
+  --paper: #eef1ea;
+  --ink: #1b241c;
+  --muted: #5d6a5f;
+  --rule: #c5d0c4;
+  --panel: #fbfdf8;
+  --yes: #0f6a56;
+  --no: #6a5340;
+  --focus: #1d4e89;
+  --brass: #0f6a56;
+  --stamp: #fbfdf8;
+  --display: "DIN Alternate", "Century Gothic", Futura, sans-serif;
+  --body: "Gill Sans", "Trebuchet MS", sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.45 var(--body);
+}
+[data-variant="C"] .proto-banner { background: #0f6a56; color: #fbfdf8; }
+[data-variant="C"] h1, [data-variant="C"] h2 { font-family: var(--display); letter-spacing: 0.02em; }
+[data-variant="C"] .mast { gap: 8px; background: transparent; }
+[data-variant="C"] .mast article, [data-variant="C"] .block, [data-variant="C"] .drawer,
+[data-variant="C"] .queue-rail, [data-variant="C"] .source-card, [data-variant="C"] .stamp-card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+[data-variant="C"] .seg button, [data-variant="C"] .split button, [data-variant="C"] .release-tabs button {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}
+[data-variant="C"] .seg button[aria-pressed="true"], [data-variant="C"] .split button[aria-pressed="true"],
+[data-variant="C"] .release-tabs button[aria-pressed="true"] {
+  background: var(--yes);
+  color: var(--stamp);
+  border-color: var(--yes);
+}
+[data-variant="C"] .bar.yes { background: var(--yes); }
+[data-variant="C"] .bar.not { background: var(--no); }
+[data-variant="C"] .range.yes .p75 { background: color-mix(in srgb, var(--yes) 45%, transparent); }
+[data-variant="C"] .range.not .p75 { background: color-mix(in srgb, var(--no) 45%, transparent); }
+[data-variant="C"] [data-accept], [data-variant="C"] .more {
+  background: var(--yes);
+  color: var(--stamp);
+  border: 0;
+}
+[data-variant="C"] .ticket-hopper button { background: var(--panel); border: 1px solid var(--rule); color: var(--ink); }
+[data-variant="C"] .ticket-hopper button[aria-current="true"] { outline: 2px solid var(--yes); }
+[data-variant="C"] .source-block pre, [data-variant="C"] .state-dump,
+[data-variant="C"] .stamp-card input, [data-variant="C"] .stamp-card select, [data-variant="C"] .stamp-card textarea {
+  background: #eef1ea;
+  border: 1px solid var(--rule);
+  color: var(--ink);
+}

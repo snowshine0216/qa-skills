@@ -9,6 +9,9 @@ export function snapshotFromIssue(issue, options = {}) {
     key: issue?.key,
     project: projectKey(fields),
     defectRelease: versionName(fields[required.release?.fieldId]),
+    reportBuild: typeof fields[required.reportBuild?.fieldId] === 'string'
+      ? fields[required.reportBuild.fieldId]
+      : '',
     escalated: isYes(fields[required.executiveEscalation?.fieldId]),
     regression: isYes(fields[required.regression?.fieldId]),
     issueCategory: optionValue(fields[required.issueCategory?.fieldId]),

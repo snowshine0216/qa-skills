@@ -1,7 +1,9 @@
 import { createTrendsServer } from '../../lib/http/server.mjs'
 import { projectRecords } from '../../lib/projection/project.mjs'
+import { applyDrafts } from '../../lib/projection/withDrafts.mjs'
 import {
-  majorityLabeledRecords, syntheticCustomerIndex, unlabeledRecords,
+  majorityLabeledRecords, overlayDrafts, syntheticCustomerIndex, syntheticIssuePreview,
+  unlabeledRecords,
 } from './fixtures/manager.mjs'
 
 const listen = (server) => new Promise((resolve, reject) => {
@@ -12,17 +14,30 @@ const listen = (server) => new Promise((resolve, reject) => {
 export const startFixtureServer = async () => {
   const unlabeled = unlabeledRecords()
   const majority = majorityLabeledRecords()
+  const drafts = overlayDrafts(unlabeled)
   // INC999 is planted only as this comment. Display names stay Acme Fixture Co
   // and Beta Fixture; the standing page must never leak the token.
   const index = syntheticCustomerIndex(majority)
+  const previews = {
+    '0-labeled': syntheticIssuePreview(unlabeled),
+    'majority-labeled': syntheticIssuePreview(majority),
+    'draft-filled': syntheticIssuePreview(unlabeled),
+  }
   const emptyRegistries = { deliverySurface: [], capability: [] }
   const projections = {
     '0-labeled': projectRecords(unlabeled, emptyRegistries, index),
     'majority-labeled': projectRecords(majority, emptyRegistries, index),
+    'draft-filled': projectRecords(applyDrafts(unlabeled, drafts), emptyRegistries, index),
   }
   const records = {
     '0-labeled': unlabeled,
     'majority-labeled': majority,
+    'draft-filled': unlabeled,
+  }
+  const draftLists = {
+    '0-labeled': [],
+    'majority-labeled': [],
+    'draft-filled': drafts,
   }
   let fixture = 'majority-labeled'
   const currentRecords = () => records[fixture]
@@ -32,7 +47,10 @@ export const startFixtureServer = async () => {
     readProjection: async () => projections[fixture],
     listRecords: async () => currentRecords(),
     readRecord: async (key) => keys.get(key) ?? null,
+    listDrafts: async () => draftLists[fixture] ?? [],
     readCustomerIndex: async () => index,
+    readIssuePreview: async () => previews[fixture],
+    jiraBrowseBase: 'https://strategyagile.atlassian.net',
   })
   await listen(server)
   return {

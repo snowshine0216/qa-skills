@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { SCHEMA_VERSION } from '../record/schema.mjs'
 
 export const CUSTOMER_INDEX_SCHEMA_VERSION = 'customer-defect-trends-customer-index/v1'
 
@@ -7,8 +8,6 @@ const INDEX_KEYS = Object.freeze(['schemaVersion', 'entries'])
 const ENTRY_KEYS = Object.freeze(['key', 'customers', 'hasServiceNowCase'])
 const KEY_PATTERN = /^[A-Z][A-Z0-9]+-[A-Z0-9]+$/
 const LEFTOVER_RE = /\bINC\d+\b|\bSN\d+\b|microstrategy\.service-now\.com/i
-const RECORD_SCHEMA_VERSION = 'customer-defect-trends-record/v1'
-
 const throwInvalid = (message) => {
   throw new Error(message)
 }
@@ -52,7 +51,7 @@ function assertEntry(entry) {
 }
 
 const looksLikeTrendsRecord = (index) =>
-  index.schemaVersion === RECORD_SCHEMA_VERSION
+  index.schemaVersion === SCHEMA_VERSION
   || Object.hasOwn(index, 'defectRelease')
   || Object.hasOwn(index, 'overlay')
 

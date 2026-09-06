@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 'customer-defect-trends-record/v1'
+export const SCHEMA_VERSION = 'customer-defect-trends-record/v2'
 
 export const FORBIDDEN_RECORD_KEYS = Object.freeze([
   'summary',
@@ -26,6 +26,7 @@ const RECORD_KEYS = Object.freeze([
   'key',
   'project',
   'defectRelease',
+  'reportBuild',
   'escalated',
   'regression',
   'issueCategory',
@@ -98,6 +99,7 @@ export function validateRecord(record) {
     throwInvalid('project must be a Jira project key')
   }
   if (typeof record.defectRelease !== 'string') throwInvalid('defectRelease must be a string')
+  if (typeof record.reportBuild !== 'string') throwInvalid('reportBuild must be a string')
   if (typeof record.escalated !== 'boolean') throwInvalid('escalated must be a boolean')
   if (typeof record.regression !== 'boolean') throwInvalid('regression must be a boolean')
   if (!(record.issueCategory === null || typeof record.issueCategory === 'string')) {
@@ -130,6 +132,7 @@ export function normalizeRecord(input) {
     key: input?.key,
     project: input?.project,
     defectRelease: typeof input?.defectRelease === 'string' ? input.defectRelease : '',
+    reportBuild: typeof input?.reportBuild === 'string' ? input.reportBuild : '',
     escalated: Boolean(input?.escalated),
     regression: Boolean(input?.regression),
     issueCategory: input?.issueCategory ?? null,
@@ -147,4 +150,18 @@ export function normalizeRecord(input) {
     },
   }
   return validateRecord(record)
+}
+
+const LEGACY_SCHEMA_VERSION = 'customer-defect-trends-record/v1'
+
+export function migrateRecord(input) {
+  if (input == null) return input
+  if (input.schemaVersion === LEGACY_SCHEMA_VERSION || !Object.hasOwn(input, 'reportBuild')) {
+    return normalizeRecord({
+      ...input,
+      schemaVersion: SCHEMA_VERSION,
+      reportBuild: typeof input.reportBuild === 'string' ? input.reportBuild : '',
+    })
+  }
+  return validateRecord(input)
 }

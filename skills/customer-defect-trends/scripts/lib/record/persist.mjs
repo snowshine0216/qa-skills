@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { validateRecord } from './schema.mjs'
+import { migrateRecord, validateRecord } from './schema.mjs'
 
 export function recordPath(outputRoot, key) {
   if (typeof key !== 'string' || key.includes('/') || key.includes('\\') || key.includes('..')) {
@@ -18,8 +18,7 @@ export async function writeRecord(outputRoot, record) {
 }
 
 export async function readRecord(outputRoot, key) {
-  const value = await readJson(recordPath(outputRoot, key), null)
-  return value ? validateRecord(value) : null
+  return migrateRecord(await readJson(recordPath(outputRoot, key), null))
 }
 
 const byKey = (left, right) => left.key.localeCompare(right.key)
@@ -32,7 +31,7 @@ export async function listRecords(outputRoot) {
   })
   const files = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
   const records = await Promise.all(
-    files.map(async (entry) => validateRecord(await readJson(join(dir, entry.name)))),
+    files.map(async (entry) => migrateRecord(await readJson(join(dir, entry.name)))),
   )
   return records.toSorted(byKey)
 }

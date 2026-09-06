@@ -38,12 +38,13 @@ skills/customer-defect-trends/
 │   ├── render-strip.mjs
 │   ├── render-rank.mjs
 │   ├── render-release.mjs
+│   ├── release-controls.mjs
 │   ├── render-rca.mjs
 │   ├── render-drawer.mjs
 │   ├── render-overlay-queue.mjs
 │   ├── render-overlay-form.mjs
 │   ├── render-overlay-shell.mjs
-│   ├── charts/{bar,lead-mark}.mjs
+│   ├── charts/{bar,lead-mark,trend,trend-model}.mjs
 │   └── fonts/
 └── scripts/
     ├── run.sh
@@ -52,13 +53,13 @@ skills/customer-defect-trends/
     │   ├── runtime/outputRoot.mjs
     │   ├── source/{jql,fields,search,fixture,refresh}.mjs
     │   ├── clock/{firstToDone,leadTime}.mjs
-    │   ├── series/defectRelease.mjs
+    │   ├── series/{defectRelease,buildNumber}.mjs
     │   ├── record/{schema,persist,snapshot}.mjs
-    │   ├── projection/{strip,rank,release,rca,split,membership,project,write}.mjs
+    │   ├── projection/{strip,rank,release,rca,split,membership,project,write,withDrafts}.mjs
     │   ├── http/{constants,security,listen,static,reads,overlayReads,writes,router,server,serve,issueDetail}.mjs
     │   ├── sanitize/{credentials,pii,gist,draftSource}.mjs
-    │   ├── overlay/{accept,registries,queue,draftSchema,spawn,spawnTask}.mjs
-    │   ├── customer/{parse,index,membership,rank}.mjs
+    │   ├── overlay/{accept,registries,queue,draftSchema,spawn,spawnTask,rcaLabels}.mjs
+    │   ├── customer/{parse,index,preview,membership,rank}.mjs
     │   └── export/testPlanning.mjs
     └── test/
         ├── runtime/
@@ -87,12 +88,13 @@ This skill does not import `skills/customer-defect-triage/**` or `tools/knowledg
 │   ├── delivery-surface.json   # living token list (Stage 4)
 │   └── capability.json
 ├── overlay-accepts.jsonl       # overlay accept audit (Stage 4)
-├── drafts/<KEY>.json           # model drafts; not chart state (Stage 4)
+├── drafts/<KEY>.json           # model drafts; fill manager overlay charts until stamp
 ├── snapshots/<refresh-id>/     # optional refresh snapshots
 ├── projections/
 │   └── manager.json            # Stage 2+
 └── live/                       # gitignored product cache (covered by repo `output/*`)
-    └── customer-index.json     # { key, customers: [displayName, …], hasServiceNowCase }; never the Trends record
+    ├── customer-index.json     # { key, customers: [displayName, …], hasServiceNowCase }; never the Trends record
+    └── issue-preview.json      # { key, summary, status, customers }; never the Trends record; no hasServiceNowCase
 ```
 
-`refresh` rebuilds `live/customer-index.json` from Affected Customers (`customfield_10355`) and ServiceNow Case (`customfield_10454`). Those two fields never land on `records/<KEY>.json`. `project` folds the index into `projections/manager.json` so the standing Customer ranking can render. `manager.json` may contain display names (output/, gitignored). Export and the Trends record do not. A missing index does not call Jira from `serve`. Do not put customer names, ServiceNow ids, summary, `hasServiceNowCase`, or derived Fix lead time on the Trends record.
+`refresh` rebuilds `live/customer-index.json` from Affected Customers (`customfield_10355`) and ServiceNow Case (`customfield_10454`), and `live/issue-preview.json` from Jira `summary`, `status.name`, and the same brace-parsed customer display names. Those fields never land on `records/<KEY>.json`. `refresh` copies Jira Build Number (`customfield_10044`) onto the Trends record as raw `reportBuild` (schema `customer-defect-trends-record/v2`). Calendar tokens are derived at project time; they are not stored. Tracked calendar-shaped Defect Release is `YY.MM` on or after `25.10` through `26.10`, with no `.01` patch, excluding `26.12`. `project` folds the index into `projections/manager.json` so the standing Customer ranking can render, and merges matching `drafts/<KEY>.json` into Delivery surface / Capability / RCA until stamp. Stamp rebuilds `manager.json`. Overlay accept is human. `manager.json` may contain display names (output/, gitignored). Export and the Trends record do not. A missing index does not call Jira from `serve`. Do not put customer names, ServiceNow ids, summary, `hasServiceNowCase`, or derived Fix lead time on the Trends record.

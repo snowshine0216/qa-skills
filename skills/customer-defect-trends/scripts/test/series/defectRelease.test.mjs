@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CALENDAR_CEILING,
+  CALENDAR_FLOOR,
   CALENDAR_SHAPED,
   calendarSortKey,
   classifySeries,
   isCalendarShaped,
+  isTrackedCalendarRelease,
   sortCalendarNames,
   sortStandingBuckets,
 } from '../../lib/series/defectRelease.mjs'
@@ -72,6 +75,49 @@ describe('isCalendarShaped / classifySeries', () => {
   it('treats empty string as standing, not calendar', () => {
     expect(isCalendarShaped('')).toBe(false)
     expect(classifySeries('')).toBe('standing')
+  })
+})
+
+describe('isTrackedCalendarRelease', () => {
+  it('keeps calendar-shaped YY.MM names on or after 25.10 through 26.11 with no patch', () => {
+    expect(CALENDAR_FLOOR).toEqual({ yy: 25, mm: 10 })
+    expect(CALENDAR_CEILING).toEqual({ yy: 26, mm: 12 })
+    expect(isTrackedCalendarRelease('25.10')).toBe(true)
+    expect(isTrackedCalendarRelease('25.11')).toBe(true)
+    expect(isTrackedCalendarRelease('25.12')).toBe(true)
+    expect(isTrackedCalendarRelease('26.01')).toBe(true)
+    expect(isTrackedCalendarRelease('26.07')).toBe(true)
+    expect(isTrackedCalendarRelease('26.10')).toBe(true)
+    expect(isTrackedCalendarRelease('26.11')).toBe(true)
+  })
+
+  it('drops names at or after exclusive ceiling 26.12', () => {
+    expect(CALENDAR_CEILING).toEqual({ yy: 26, mm: 12 })
+    expect(isTrackedCalendarRelease('26.12')).toBe(false)
+    expect(isTrackedCalendarRelease('27.01')).toBe(false)
+  })
+
+  it('drops names below 25.10, dotted patches, and standing aliases', () => {
+    expect(isTrackedCalendarRelease('25.09')).toBe(false)
+    expect(isTrackedCalendarRelease('25.07')).toBe(false)
+    expect(isTrackedCalendarRelease('24.12')).toBe(false)
+    expect(isTrackedCalendarRelease('25.06')).toBe(false)
+    expect(isTrackedCalendarRelease('25.06.01')).toBe(false)
+    expect(isTrackedCalendarRelease('25.12.01')).toBe(false)
+    expect(isTrackedCalendarRelease('26.10.01')).toBe(false)
+    expect(isTrackedCalendarRelease('23.03 (11.3.9)')).toBe(false)
+    expect(isTrackedCalendarRelease('Never')).toBe(false)
+  })
+
+  it('does not change calendar-shaped classification for dotted patches', () => {
+    expect(isCalendarShaped('25.06.01')).toBe(true)
+    expect(isTrackedCalendarRelease('25.06.01')).toBe(false)
+  })
+
+  it('keeps untracked calendar names calendar-shaped, not standing', () => {
+    expect(isCalendarShaped('26.12')).toBe(true)
+    expect(classifySeries('26.12')).toBe('calendar')
+    expect(isTrackedCalendarRelease('26.12')).toBe(false)
   })
 })
 

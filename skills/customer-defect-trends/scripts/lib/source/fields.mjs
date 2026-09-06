@@ -14,6 +14,7 @@ export function recordSearchFields(config) {
     required.executiveEscalation?.fieldId,
     required.regression?.fieldId,
     required.issueCategory?.fieldId,
+    required.reportBuild?.fieldId,
   ]
 }
 
@@ -25,7 +26,7 @@ export function indexSearchFields(config) {
 }
 
 export function populationSearchFields(config) {
-  return [...new Set([...recordSearchFields(config), ...indexSearchFields(config)])]
+  return [...new Set([...recordSearchFields(config), ...indexSearchFields(config), 'summary'])]
 }
 
 export const optionValue = (field) => (typeof field?.value === 'string' ? field.value : null)

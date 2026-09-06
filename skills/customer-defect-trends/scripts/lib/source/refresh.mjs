@@ -1,6 +1,7 @@
 import { firstToDoneAt } from '../clock/firstToDone.mjs'
 import { writeCustomerIndex } from '../customer/index.mjs'
 import { parseIssueCustomers } from '../customer/parse.mjs'
+import { writeIssuePreview } from '../customer/preview.mjs'
 import { readRecord, writeRecord } from '../record/persist.mjs'
 import { snapshotFromIssue } from '../record/snapshot.mjs'
 import { statusCategoryKey } from './fields.mjs'
@@ -30,16 +31,32 @@ async function persistIssue({ outputRoot, issue, existing, changelog, config }) 
   return record
 }
 
-function indexEntryFromIssue(issue, config) {
+function customersFromIssue(issue, config) {
   const fields = issue?.fields ?? {}
-  const parsed = parseIssueCustomers({
+  return parseIssueCustomers({
     affectedCustomers: fields[config?.requiredFields?.affectedCustomers?.fieldId],
     serviceNowCase: fields[config?.indexFields?.serviceNowCase?.fieldId],
   })
+}
+
+function indexEntryFromIssue(issue, config) {
+  const parsed = customersFromIssue(issue, config)
   return {
     key: issue.key,
     customers: parsed.customers,
     hasServiceNowCase: parsed.hasServiceNowCase,
+  }
+}
+
+const fieldString = (value) => (typeof value === 'string' ? value : '')
+
+function previewEntryFromIssue(issue, config) {
+  const fields = issue?.fields ?? {}
+  return {
+    key: issue.key,
+    summary: fieldString(fields.summary),
+    status: fieldString(fields.status?.name),
+    customers: customersFromIssue(issue, config).customers,
   }
 }
 
@@ -61,6 +78,8 @@ export async function refresh({ outputRoot, adapter, config, jiraConfig = {} }) 
     }))
   }
   const entries = issues.map((issue) => indexEntryFromIssue(issue, config))
+  const previewEntries = issues.map((issue) => previewEntryFromIssue(issue, config))
   await writeCustomerIndex(outputRoot, entries)
+  await writeIssuePreview(outputRoot, previewEntries)
   return { written: records.length, records, indexWritten: entries.length }
 }

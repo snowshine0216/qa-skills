@@ -1,5 +1,11 @@
 import { aggregateLeadTime, leadTimeDays } from '../clock/leadTime.mjs'
-import { classifySeries, sortCalendarNames, sortStandingBuckets } from '../series/defectRelease.mjs'
+import { parseBuildNumber } from '../series/buildNumber.mjs'
+import {
+  classifySeries,
+  isTrackedCalendarRelease,
+  sortCalendarNames,
+  sortStandingBuckets,
+} from '../series/defectRelease.mjs'
 
 export const LEAD_TIME_CAPTION = 'Done only; every resolution; waiting not subtracted'
 
@@ -75,17 +81,55 @@ const isCalendarName = (name) => classifySeries(name) === 'calendar'
 
 const isStandingName = (name) => classifySeries(name) === 'standing'
 
+const calendarTokenOf = (record) => parseBuildNumber(record.reportBuild).calendar
+
+const generatedTokensOf = (records) =>
+  records.map(calendarTokenOf).filter((token) => token !== '')
+
+const generatedMembersFor = (records, name) =>
+  records.filter((record) => calendarTokenOf(record) === name)
+
+const splitCountsOf = (records, field) => ({
+  yes: records.filter((record) => record[field] === true).length,
+  no: records.filter((record) => record[field] === false).length,
+})
+
+const generatedSplitsOf = (records) => ({
+  escalated: splitCountsOf(records, 'escalated'),
+  regression: splitCountsOf(records, 'regression'),
+})
+
+const unlabeledGeneratedCount = (records) =>
+  records.filter((record) => {
+    const raw = record.reportBuild
+    if (typeof raw !== 'string' || raw === '') return false
+    return calendarTokenOf(record) === ''
+  }).length
+
+const calendarBucket = (name, members, records) => {
+  const generatedMembers = generatedMembersFor(records, name)
+  return {
+    ...buildBucket(name, members),
+    generated: generatedMembers.length,
+    generatedSplits: generatedSplitsOf(generatedMembers),
+  }
+}
+
 export function projectReleases(records) {
   const grouped = groupByRelease(records)
   const names = Object.keys(grouped)
-  const calendarNames = sortCalendarNames(names.filter(isCalendarName))
+  const calendarNames = sortCalendarNames([
+    ...names.filter(isCalendarName),
+    ...generatedTokensOf(records),
+  ]).filter(isTrackedCalendarRelease)
   const standingBuckets = sortStandingBuckets(
     names.filter(isStandingName).map((name) => buildBucket(name, grouped[name])),
   )
   return {
     calendar: {
       names: calendarNames,
-      buckets: calendarNames.map((name) => buildBucket(name, grouped[name])),
+      buckets: calendarNames.map((name) => calendarBucket(name, grouped[name] ?? [], records)),
+      generatedUnlabeled: unlabeledGeneratedCount(records),
     },
     standing: {
       names: standingBuckets.map((bucket) => bucket.name),

@@ -5,6 +5,7 @@ import { trendsRecord } from './fixtures/record.mjs'
 const zeroSplits = {
   escalated: { yes: 0, no: 0 },
   regression: { yes: 0, no: 0 },
+  done: { yes: 0, no: 0 },
 }
 
 describe('projectRca', () => {
@@ -91,6 +92,7 @@ describe('projectRca', () => {
       splits: {
         escalated: { yes: 1, no: 1 },
         regression: { yes: 1, no: 1 },
+        done: { yes: 2, no: 0 },
       },
     })
     expect(result.rows[1].splits).toEqual(zeroSplits)

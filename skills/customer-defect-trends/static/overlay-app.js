@@ -8,6 +8,7 @@ import {
   overlayFromForm,
   withError,
   withForm,
+  withGroupBy,
   withItem,
   withQueue,
 } from './overlay-state.mjs'
@@ -17,8 +18,9 @@ let state = initialOverlayState()
 
 const paint = () => {
   app.innerHTML = renderOverlayShell({
-    queue: renderOverlayQueue(state.queue, state.selectedKey),
+    queue: renderOverlayQueue(state.queue, state.selectedKey, state.groupBy),
     work: renderOverlayForm(state),
+    groupBy: state.groupBy,
   })
 }
 
@@ -45,6 +47,7 @@ const formOf = (formEl) => ({
   capability: String(formEl.elements.capability?.value ?? ''),
   rcaClass: String(formEl.elements.rcaClass?.value ?? ''),
   rcaGist: String(formEl.elements.rcaGist?.value ?? ''),
+  note: String(formEl.elements.note?.value ?? ''),
 })
 
 const onStamp = async (formEl) => {
@@ -53,17 +56,25 @@ const onStamp = async (formEl) => {
   const { response, body } = await postOverlayAccept({
     key: state.selectedKey,
     overlay: overlayFromForm(form),
+    note: form.note,
   })
   if (!response.ok) {
     state = withError(state, body?.error ?? 'invalid')
     paint()
     return
   }
+  new BroadcastChannel('customer-defect-trends').postMessage({ type: 'overlay-accepted' })
   await loadQueue()
   await selectKey(state.selectedKey)
 }
 
 app.addEventListener('click', (event) => {
+  const group = event.target.closest('[data-group]')
+  if (group) {
+    state = withGroupBy(state, group.getAttribute('data-group') === '1')
+    paint()
+    return
+  }
   const key = event.target.closest('[data-overlay-key]')
   if (!key) return
   const next = key.getAttribute('data-overlay-key')

@@ -2,6 +2,9 @@ import { adfToText } from '../../../../../lib/jira/adf.mjs'
 import { stripIncidentIds, stripServiceNowUrls } from '../sanitize/pii.mjs'
 
 const SNOW_CASE_RE = /microstrategy\.service-now\.com|\bINC\d+\b|\bSN\d+\b/i
+const TRAILING_TOKEN_RE = /\s+-\s+\S+\s*$/
+const JUNK_ENTITY_RE = /^(Inc\.|LLC|Ltd\.|GmbH)\s*-?$/i
+const JUNK_PUNCT_RE = /^[-,;]+$/
 
 export function customerIdentity(displayName) {
   return String(displayName ?? '').trim().toLowerCase()
@@ -13,17 +16,58 @@ export function plainFromAdfOrText(value) {
   return adfToText(value)
 }
 
-const cleanedPart = (part) => stripIncidentIds(stripServiceNowUrls(part)).trim()
+const collapseWs = (text) => text.replace(/\s+/g, ' ').trim()
 
-const firstSeenCustomers = (plaintext) => {
+const isJunk = (display) => (
+  display.length === 0
+  || display === '{'
+  || display === '}'
+  || JUNK_ENTITY_RE.test(display)
+  || JUNK_PUNCT_RE.test(display)
+)
+
+const cleanedFallbackPart = (part) => collapseWs(stripIncidentIds(stripServiceNowUrls(part)))
+
+const displayFromBraceInner = (inner) => collapseWs(
+  stripIncidentIds(stripServiceNowUrls(collapseWs(inner).replace(TRAILING_TOKEN_RE, ''))),
+)
+
+function topLevelBraceInners(plaintext) {
+  const inners = []
+  let depth = 0
+  let start = -1
+  for (let i = 0; i < plaintext.length; i += 1) {
+    const ch = plaintext[i]
+    if (ch === '{') {
+      if (depth === 0) start = i + 1
+      depth += 1
+      continue
+    }
+    if (ch !== '}' || depth === 0) continue
+    depth -= 1
+    if (depth === 0 && start >= 0) {
+      inners.push(plaintext.slice(start, i))
+      start = -1
+    }
+  }
+  return inners
+}
+
+function firstSeenCustomers(names) {
   const seen = new Set()
-  return plaintext.split(/[,\n]/).reduce((customers, part) => {
-    const display = cleanedPart(part)
+  return names.reduce((customers, display) => {
+    if (isJunk(display)) return customers
     const identity = customerIdentity(display)
-    if (display.length === 0 || seen.has(identity)) return customers
+    if (identity.length === 0 || seen.has(identity)) return customers
     seen.add(identity)
     return [...customers, display]
   }, [])
+}
+
+const namesFromPlaintext = (plaintext) => {
+  const inners = topLevelBraceInners(plaintext)
+  if (inners.length > 0) return firstSeenCustomers(inners.map(displayFromBraceInner))
+  return firstSeenCustomers(plaintext.split(/[,\n]/).map(cleanedFallbackPart))
 }
 
 export function parseCustomers(plaintext) {
@@ -31,7 +75,7 @@ export function parseCustomers(plaintext) {
     return { customers: [], hasServiceNowCase: false }
   }
   return {
-    customers: firstSeenCustomers(plaintext),
+    customers: namesFromPlaintext(plaintext),
     hasServiceNowCase: SNOW_CASE_RE.test(plaintext),
   }
 }

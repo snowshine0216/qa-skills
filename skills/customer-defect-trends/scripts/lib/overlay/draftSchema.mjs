@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { FORBIDDEN_RECORD_KEYS, RCA_CLASSES } from '../record/schema.mjs'
@@ -75,4 +76,26 @@ export async function writeDraft(outputRoot, draft) {
 export async function readDraft(outputRoot, key) {
   const value = await readJson(draftPath(outputRoot, key), null)
   return value ? validateDraft(value) : null
+}
+
+const byKey = (left, right) => left.key.localeCompare(right.key)
+
+const readListedDraft = async (path) => {
+  try {
+    const value = await readJson(path, null)
+    return value ? validateDraft(value) : null
+  } catch {
+    return null
+  }
+}
+
+export async function listDrafts(outputRoot) {
+  const dir = join(outputRoot, 'drafts')
+  const entries = await readdir(dir, { withFileTypes: true }).catch((error) => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  const files = entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+  const drafts = await Promise.all(files.map((entry) => readListedDraft(join(dir, entry.name))))
+  return drafts.filter(Boolean).toSorted(byKey)
 }

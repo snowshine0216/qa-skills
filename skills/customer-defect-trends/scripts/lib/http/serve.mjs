@@ -3,8 +3,9 @@ import { fileURLToPath } from 'node:url'
 import { getJiraConfig } from '../../../../../lib/jira/client.mjs'
 import { readJson } from '../../../../../lib/json-io.mjs'
 import { readCustomerIndex as readCustomerIndexFromDisk } from '../customer/index.mjs'
+import { readIssuePreview as readIssuePreviewFromDisk } from '../customer/preview.mjs'
 import { fetchIssueDraftInput } from '../overlay/spawn.mjs'
-import { readDraft as readDraftFromDisk } from '../overlay/draftSchema.mjs'
+import { listDrafts as listDraftsFromDisk, readDraft as readDraftFromDisk } from '../overlay/draftSchema.mjs'
 import { managerProjectionPath } from '../projection/write.mjs'
 import { listRecords as listRecordsFromDisk, readRecord as readRecordFromDisk } from '../record/persist.mjs'
 import { resolveTrendsOutputRoot } from '../runtime/outputRoot.mjs'
@@ -32,7 +33,9 @@ const diskReaders = (outputRoot, skillDir, runtime) => ({
   listRecords: async () => listRecordsFromDisk(outputRoot),
   readRecord: async (key) => readRecordFromDisk(outputRoot, key),
   readCustomerIndex: async () => readCustomerIndexFromDisk(outputRoot),
+  readIssuePreview: async () => readIssuePreviewFromDisk(outputRoot),
   readDraft: async (key) => readDraftFromDisk(outputRoot, key),
+  listDrafts: async () => (outputRoot ? listDraftsFromDisk(outputRoot) : []),
   readDraftInput: async (key) => {
     if (!runtime.jiraAdapter) return emptyDraftInput()
     return fetchIssueDraftInput({
@@ -74,8 +77,10 @@ export function createTrendsHttpOptions({
     listRecords: pickReader(runtime, 'listRecords', disk.listRecords),
     readRecord: pickReader(runtime, 'readRecord', disk.readRecord),
     readCustomerIndex: pickReader(runtime, 'readCustomerIndex', disk.readCustomerIndex),
-    jiraBrowseBase: runtime.jiraBrowseBase,
+    readIssuePreview: pickReader(runtime, 'readIssuePreview', disk.readIssuePreview),
+    jiraBrowseBase: runtime.jiraBrowseBase ?? runtime.jiraConfig?.baseUrl ?? '',
     readDraft: pickReader(runtime, 'readDraft', disk.readDraft),
+    listDrafts: pickReader(runtime, 'listDrafts', disk.listDrafts),
     readDraftInput: pickReader(runtime, 'readDraftInput', disk.readDraftInput),
   }
 }
