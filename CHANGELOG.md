@@ -1,3 +1,15 @@
+## [0.17.3.19] - 2026-09-07
+
+### Fixed
+
+- **Clarification Other feedback.** Operators can pick Other and type an opinion in Questions column O when the supplied labels do not suffice. Status and ingest accept non-empty trimmed prose; empty Other stays invalid. Expected projection renders Other statements instead of throwing on extras.
+
+## [0.17.3.18] - 2026-09-07
+
+### Fixed
+
+- **Clarification workbook Choice dropdowns.** ExcelJS `definedNames.add` was called as `(name, locStr)`; the API is `(locStr, name)`, so `list_<question_id>` ranges never serialized and Questions Choice lists were empty. Named ranges now round-trip, and `_ChoiceLists` stays visible so Excel for Mac can resolve `INDIRECT("list_"&$K2)`.
+
 ## [0.17.3.17] - 2026-09-06
 
 ### Added

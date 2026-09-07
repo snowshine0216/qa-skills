@@ -50,6 +50,15 @@ describe('deriveItemStatus', () => {
     expect(deriveItemStatus(item({
       selected_choice_id: 'other',
       other_payload: 'still shows',
+    }))).toBe('invalid')
+    expect(deriveItemStatus(item({
+      selected_choice_id: 'other',
+      other_payload: null,
+      ...ENVELOPE,
+    }))).toBe('invalid')
+    expect(deriveItemStatus(item({
+      selected_choice_id: 'other',
+      other_payload: '',
       ...ENVELOPE,
     }))).toBe('invalid')
     expect(deriveItemStatus(item({
@@ -62,6 +71,11 @@ describe('deriveItemStatus', () => {
 
   it('is accepted for a complete closing answer and stale when bindings no longer match', () => {
     expect(deriveItemStatus(item({ selected_choice_id: 'ch_appear1', ...ENVELOPE }))).toBe('accepted')
+    expect(deriveItemStatus(item({
+      selected_choice_id: 'other',
+      other_payload: 'still shows',
+      ...ENVELOPE,
+    }))).toBe('accepted')
     expect(deriveItemStatus(item({
       selected_choice_id: 'other',
       other_payload: { relation: 'fade-then-hold' },

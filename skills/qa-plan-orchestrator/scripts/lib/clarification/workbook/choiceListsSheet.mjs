@@ -15,7 +15,6 @@ function columnLetter(index) {
 export async function addChoiceListsSheet(book, packet) {
   const sheet = book.addWorksheet('_ChoiceLists', {
     properties: { tabColor: { argb: 'FF666666' } },
-    state: 'hidden',
   })
   ;(packet.items || []).forEach((item, index) => {
     const col = index + 1
@@ -30,7 +29,7 @@ export async function addChoiceListsSheet(book, packet) {
       cell.font = fontBase
     })
     const last = 1 + labels.length
-    book.definedNames.add(`list_${item.question_id}`, `'_ChoiceLists'!$${letter}$2:$${letter}$${last}`)
+    book.definedNames.add(`'_ChoiceLists'!$${letter}$2:$${letter}$${last}`, `list_${item.question_id}`)
     sheet.getColumn(col).width = 42
   })
   await protectSheet(sheet)

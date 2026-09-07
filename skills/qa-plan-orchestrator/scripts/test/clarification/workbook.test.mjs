@@ -63,10 +63,54 @@ describe('clarification workbook projection', () => {
     const machine = book.getWorksheet('_Machine')
     expect(machine.getCell('A5').value).toBe('packet_sha256')
     expect(machine.getCell('B5').value).toBe(packetDigest(packet))
-    expect(book.getWorksheet('_ChoiceLists').state).toBe('hidden')
+    expect(book.getWorksheet('_ChoiceLists').state).not.toBe('hidden')
+    expect(book.getWorksheet('_ChoiceLists').state).not.toBe('veryHidden')
     expect(questions.getColumn('A').width).toBeGreaterThanOrEqual(6)
     expect(questions.getColumn('D').width).toBeGreaterThanOrEqual(40)
     expect(questions.getColumn('F').width).toBeGreaterThanOrEqual(20)
+    expect(questions.getCell(1, 15).value).toBe('Other feedback')
+    const other = questions.getCell('O2')
+    expect(other.fill?.fgColor?.argb).toMatch(/FFF2CC$/)
+    expect(other.font?.color?.argb).toMatch(/0000FF$/)
+    expect(other.protection?.locked).toBe(false)
+    expect(questions.getColumn('O').hidden).not.toBe(true)
+    for (const letter of ['I', 'J', 'K', 'L', 'M', 'N']) {
+      expect(questions.getColumn(letter).hidden).toBe(true)
+    }
+    const statusFormula = questions.getCell('G2').value?.formula || questions.getCell('G2').value
+    expect(statusFormula).toContain('TRIM(O2)')
+    expect(statusFormula).toContain('TRIM(QuestionDetail!K2)')
+  })
+
+  it('tells the operator to type Other feedback on Questions', async () => {
+    const dir = runDir()
+    const packet = twoItemPacket()
+    const result = await emitClarificationRound({ runDir: dir, packet })
+    const book = new ExcelJS.Workbook()
+    await book.xlsx.readFile(result.workbook_path)
+    const texts = []
+    book.getWorksheet('Instructions').eachRow((row) => {
+      row.eachCell((cell) => {
+        if (typeof cell.value === 'string') texts.push(cell.value)
+      })
+    })
+    const copy = texts.join('\n')
+    expect(copy).not.toMatch(/unconstrained expected sentences/)
+    expect(copy).toMatch(/Other feedback/)
+  })
+
+  it('emits one workbook-scoped list_<question_id> named range per question', async () => {
+    const dir = runDir()
+    const packet = twoItemPacket()
+    const result = await emitClarificationRound({ runDir: dir, packet })
+    const book = new ExcelJS.Workbook()
+    await book.xlsx.readFile(result.workbook_path)
+    const names = new Map((book.definedNames.model || []).map((entry) => [entry.name, entry.ranges]))
+    for (const [index, item] of (packet.items || []).entries()) {
+      const letter = String.fromCharCode(65 + index)
+      const last = 1 + (item.choices || []).length
+      expect(names.get(`list_${item.question_id}`)).toEqual([`'_ChoiceLists'!$${letter}$2:$${letter}$${last}`])
+    }
   })
 
   it('prints visible sheets landscape, fit-to-width, with print areas', async () => {
@@ -82,7 +126,7 @@ describe('clarification workbook projection', () => {
       expect(setup.fitToPage).toBe(true)
       expect(setup.fitToWidth).toBe(1)
     }
-    expect(book.getWorksheet('Questions').pageSetup.printArea).toBe(`A1:H${last}`)
+    expect(book.getWorksheet('Questions').pageSetup.printArea).toBe(`A1:H${last}&&O1:O${last}`)
     expect(book.getWorksheet('Instructions').pageSetup.printArea).toBe('A1:E22')
     expect(book.getWorksheet('Summary').pageSetup.printArea).toBe('A1:F18')
   })

@@ -51,6 +51,7 @@ function questionRows(sheet) {
     const property = cellText(sheet.getCell(`C${row}`))
     const questionText = cellText(sheet.getCell(`D${row}`))
     const emitted = cellText(sheet.getCell(`N${row}`))
+    const otherFeedback = cellText(sheet.getCell(`O${row}`))
     if (!questionId && !choice && !questionText && !property) continue
     rows.push({
       row,
@@ -60,6 +61,7 @@ function questionRows(sheet) {
       question_text: questionText,
       choice_label: choice,
       emitted_fingerprint: emitted,
+      other_feedback: otherFeedback,
     })
   }
   return rows
@@ -99,10 +101,17 @@ export function workbookAnswersFromRows(rows, extras, packetItems) {
     seen.add(row.question_id)
     const item = known.get(row.question_id)
     const extra = extras.get(row.question_id) || {}
+    const otherFeedback = typeof row.other_feedback === 'string'
+      ? row.other_feedback.trim()
+      : row.other_feedback
+    const otherPayload = otherFeedback != null && otherFeedback !== ''
+      ? parseMaybeJson(otherFeedback)
+      : extra.other_payload
     answers.push({
       question_id: row.question_id,
       selected_choice_id: choiceIdFromLabel(item, row.choice_label),
       ...extra,
+      other_payload: otherPayload,
     })
   }
   return answers

@@ -5,11 +5,11 @@ export function choiceIdFormula(row, lastChoiceRow) {
 }
 
 export function statusFormula(row) {
-  const other = `QuestionDetail!K${row}`
+  const other = `OR(TRIM(O${row})<>"",TRIM(QuestionDetail!K${row})<>"")`
   const reject = `QuestionDetail!L${row}`
   const split = `QuestionDetail!M${row}`
   return {
-    formula: `IF($J${row}="vacated","vacated",IF($F${row}="","open",IF($I${row}="#INVALID_LABEL","invalid",IF($I${row}="unknown","unknown",IF($I${row}="reject_question",IF(AND(${reject}<>"",OR(${reject}<>"must_split",${split}<>"")),"rejected_question","invalid"),IF($I${row}="other",IF(${other}<>"","accepted","invalid"),"accepted"))))))`,
+    formula: `IF($J${row}="vacated","vacated",IF($F${row}="","open",IF($I${row}="#INVALID_LABEL","invalid",IF($I${row}="unknown","unknown",IF($I${row}="reject_question",IF(AND(${reject}<>"",OR(${reject}<>"must_split",${split}<>"")),"rejected_question","invalid"),IF($I${row}="other",IF(${other},"accepted","invalid"),"accepted"))))))`,
   }
 }
 

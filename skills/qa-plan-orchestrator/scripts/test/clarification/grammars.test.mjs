@@ -27,11 +27,24 @@ describe('validateOtherPayload — expected_transition', () => {
     expect(validateOtherPayload('expected_transition', { relation: 'fade-then-hold' }).ok).toBe(true)
   })
 
-  it('rejects unconstrained prose', () => {
-    expect(validateOtherPayload('expected_transition', 'still shows').ok).toBe(false)
+  it('accepts non-empty trimmed prose as a statement', () => {
+    expect(validateOtherPayload('expected_transition', 'still shows')).toEqual({
+      ok: true,
+      closing_value: { statement: 'still shows' },
+    })
+    expect(validateOtherPayload('expected_transition', '  the clock should still show  ')).toEqual({
+      ok: true,
+      closing_value: { statement: 'the clock should still show' },
+    })
+  })
+
+  it('rejects empty prose and non-statement relation objects', () => {
     expect(validateOtherPayload('expected_transition', { relation: 'still shows' }).ok).toBe(false)
     expect(validateOtherPayload('expected_transition', { relation: 'should work' }).ok).toBe(false)
     expect(validateOtherPayload('expected_transition', { relation: 'match the reference' }).ok).toBe(false)
+    expect(validateOtherPayload('expected_transition', '').ok).toBe(false)
+    expect(validateOtherPayload('expected_transition', '   ').ok).toBe(false)
+    expect(validateOtherPayload('expected_transition', null).ok).toBe(false)
   })
 })
 

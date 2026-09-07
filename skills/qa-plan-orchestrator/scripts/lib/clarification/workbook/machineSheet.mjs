@@ -39,7 +39,7 @@ function writeMachineMeta(sheet, packet, digest) {
     ['feature_id', packet.feature_id, null],
     ['asked_at', packet.asked_at, null],
     ['packet_sha256', digest, 'Question-side only. User envelope is not in this digest.'],
-    ['ingest_reads', 'Questions Choice plus QuestionDetail extras; identity from column K', null],
+    ['ingest_reads', 'Questions Choice + Other feedback (column O) plus QuestionDetail extras; identity from column K', null],
     ['protection', 'Sheet protection is UX. Digest mismatch is the fail-closed handle.', null],
   ]
   meta.forEach(([label, value, note], index) => {

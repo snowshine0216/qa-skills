@@ -31,6 +31,7 @@ const HEADERS = Object.freeze([
   '#', 'Kind', 'Property', 'Question', 'Why this blocks',
   'Choice', 'Status', 'Cue',
   'choice_id', 'Vacated', 'question_id', 'tamper', 'live_fingerprint', 'emitted_fingerprint',
+  'Other feedback',
 ])
 
 function applicabilityRows(items) {
@@ -41,19 +42,28 @@ function applicabilityRows(items) {
   return rows
 }
 
+function headerNote(name) {
+  if (name === 'Other feedback') {
+    return 'Type feedback here when Choice is Other so Status can be accepted.'
+  }
+  if (name === 'Choice') {
+    return 'User-owned. Unlocked. Pick a label. Other feedback is column O; Reject extras are on QuestionDetail.'
+  }
+  if (name === 'Status' || name === 'Cue') {
+    return 'Formula preview. Locked. Validator wins on ingest.'
+  }
+  return 'Machine-owned. Locked. Do not edit.'
+}
+
 function writeHeaders(sheet) {
   sheet.getRow(1).height = 32
   HEADERS.forEach((name, index) => {
     const letter = String.fromCharCode(65 + index)
-    const isChoice = name === 'Choice'
+    const isUser = name === 'Choice' || name === 'Other feedback'
     const isDerived = name === 'Status' || name === 'Cue'
-    const fill = isChoice ? fillGold : isDerived ? fillHeaderDark : fillNavy
+    const fill = isUser ? fillGold : isDerived ? fillHeaderDark : fillNavy
     const cell = fillCell(sheet, `${letter}1`, name, { font: fontHeader, fill, alignment: alignCenter })
-    note(cell, isChoice
-      ? 'User-owned. Unlocked. Pick a label. Other/Reject extras are on QuestionDetail.'
-      : isDerived
-        ? 'Formula preview. Locked. Validator wins on ingest.'
-        : 'Machine-owned. Locked. Do not edit.')
+    note(cell, headerNote(name))
   })
 }
 
@@ -77,6 +87,9 @@ function writeItemRow(sheet, item, row, lastChoiceRow, appRows) {
   fillCell(sheet, `F${row}`, null, {
     font: fontInput, fill: fillUser, alignment: alignLeftTop, protection: unlocked, border: thickLeftBorder,
   })
+  fillCell(sheet, `O${row}`, null, {
+    font: fontInput, fill: fillUser, alignment: alignLeftTop, protection: unlocked, border: thickLeftBorder,
+  })
   fillCell(sheet, `I${row}`, choiceIdFormula(row, lastChoiceRow), { font: fontMono, alignment: alignCenter })
   fillCell(sheet, `J${row}`, vacatedFormula(row, appRows[item.claim_key]), { font: fontFormula, alignment: alignCenter })
   fillCell(sheet, `G${row}`, statusFormula(row), { font: fontFormula, alignment: alignCenter })
@@ -91,10 +104,10 @@ function writeItemRow(sheet, item, row, lastChoiceRow, appRows) {
 function decorateQuestions(sheet, last) {
   applyColWidths(sheet, {
     A: 6, B: 22, C: 18, D: 54, E: 36, F: 42, G: 18, H: 14,
-    I: 16, J: 12, K: 14, L: 12, M: 20, N: 20,
+    I: 16, J: 12, K: 14, L: 12, M: 20, N: 20, O: 42,
   })
   if (last >= 2) {
-    sheet.autoFilter = { from: 'A1', to: `H${last}` }
+    sheet.autoFilter = { from: 'A1', to: `O${last}` }
     sheet.dataValidations.add(`F2:F${last}`, {
       type: 'list',
       allowBlank: true,
@@ -104,12 +117,12 @@ function decorateQuestions(sheet, last) {
       error: "Pick a label from this question's list. Ingest maps the label to choice_id.",
       showInputMessage: true,
       promptTitle: 'Select a choice',
-      prompt: 'This is the only cell you type on Questions. Unknown and Reject question do not close.',
+      prompt: 'Editable cells on Questions are Choice and Other feedback. Unknown and Reject question do not close.',
     })
   }
   freezeAt(sheet, 5, 1, 'F2')
   ;['I', 'J', 'K', 'L', 'M', 'N'].forEach((letter) => { sheet.getColumn(letter).hidden = true })
-  applyPageSetup(sheet, { printArea: `A1:H${last}`, printTitlesRow: '1:1' })
+  applyPageSetup(sheet, { printArea: `A1:H${last}&&O1:O${last}`, printTitlesRow: '1:1' })
 }
 
 export async function addQuestionsSheet(book, packet) {

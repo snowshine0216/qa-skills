@@ -98,7 +98,13 @@ async function fillWorkbookAnswers(path, packet, answers) {
       const item = byId.get(answer.question_id)
       const choice = (item?.choices || []).find((entry) => entry.choice_id === answer.selected_choice_id)
       if (choice) questions.getCell(`F${row}`).value = choice.label
-      if (answer.other_payload != null) detail.getCell(`K${row}`).value = JSON.stringify(answer.other_payload)
+      if (answer.other_payload != null) {
+        const cellValue = typeof answer.other_payload === 'object'
+          ? JSON.stringify(answer.other_payload)
+          : answer.other_payload
+        questions.getCell(`O${row}`).value = cellValue
+        detail.getCell(`K${row}`).value = cellValue
+      }
       if (answer.reject_reason_kind) detail.getCell(`L${row}`).value = answer.reject_reason_kind
       break
     }

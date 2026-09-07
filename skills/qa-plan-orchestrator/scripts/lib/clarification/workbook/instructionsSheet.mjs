@@ -19,9 +19,9 @@ import { applyColWidths, applyPageSetup, fillCell, protectSheet } from './sheetU
 
 const STEPS = Object.freeze([
   ['1. Open Summary', 'Confirm schema_version is qa-clarification/v1 and Closure preview is HALT before you start.'],
-  ['2. Filter Questions', 'Frozen context is columns A–E. The only editable column is Choice. Status and Cue are formulas.'],
-  ['3. Answer every row', 'Pick a dropdown label. Unknown and Reject question do not close. A closing choice is enough on this sheet.'],
-  ['4. Only if Cue is needs_fix', 'Other and Reject extras live on QuestionDetail. Responder, role, and answered_at are stamped on ingest, not typed here.'],
+  ['2. Filter Questions', 'Frozen context is columns A–E. Editable columns are Choice and Other feedback. Status and Cue are formulas.'],
+  ['3. Answer every row', 'Pick a dropdown label. If none suffice, pick Other and type your opinion in Other feedback. Status becomes accepted when that cell is non-empty. Unknown and Reject question still do not close.'],
+  ['4. Only if Cue is needs_fix', 'Reject extras remain on QuestionDetail. Other feedback is on Questions. Envelope still stamped on ingest.'],
   ['5. Check Status and Cue', 'Preview only. Ingest recomputes status; the validator wins.'],
   ['6. Save this file', 'A later resume reads this same path. Grey cells, Choices, Evidence, and _Machine are machine-owned.'],
 ])
@@ -29,7 +29,7 @@ const STEPS = Object.freeze([
 const DOS = Object.freeze([
   'Update the original workbook in place.',
   'Use the dropdown labels; ingest maps them to choice_id.',
-  'If Cue is needs_fix for Other or Reject, fill the extras on QuestionDetail.',
+  'If you pick Other, type feedback in Other feedback so Status can be accepted.',
   'Leave a sibling unanswered when applicability is not_applicable; it previews vacated.',
 ])
 
@@ -37,7 +37,7 @@ const DONTS = Object.freeze([
   'Do not create a parallel answers workbook or paste answers in chat.',
   'Do not edit grey cells, Choices, Evidence, or _Machine.',
   'Do not treat Unknown, observation, or implementation as a close.',
-  'Do not type unconstrained expected sentences into Other.',
+  'Do not leave Other feedback blank after picking Other.',
 ])
 
 function writeBanner(sheet) {
@@ -70,7 +70,7 @@ function writeLegend(sheet) {
   sheet.mergeCells('A12:E12')
   fillCell(sheet, 'A12', 'Color and lock legend', { font: fontTitle, fill: fillWhite, alignment: alignLeftMid })
   const legend = [
-    ['A13', 'Yellow + blue text', fillUser, fontInput, 'Choice on Questions; Other/Reject extras on QuestionDetail. Unlocked.'],
+    ['A13', 'Yellow + blue text', fillUser, fontInput, 'Choice and Other feedback on Questions; Reject extras on QuestionDetail. Unlocked.'],
     ['A14', 'Grey + black text', fillGrey, fontBase, 'Machine-owned identity, evidence, choices, recommendation. Locked.'],
     ['A15', 'Formula black', fillWhite, fontBase, 'Status, Cue, choice_id, tamper flag. Locked.'],
     ['A16', 'Amber kind cell', fillAmber, fontBase, 'contradictory_evidence. Still one row, one implicated property.'],

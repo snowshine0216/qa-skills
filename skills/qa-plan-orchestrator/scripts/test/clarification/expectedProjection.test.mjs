@@ -57,6 +57,21 @@ describe('renderExpected', () => {
       error_recovery: { outcome: 'show error' },
     }))).toBe(`${CORE_EXPECTED}; error_recovery: show error`)
   })
+
+  it('renders Other prose as the expected relation without throwing on extras', () => {
+    expect(renderExpected(coreProperties({
+      expected_transition: { statement: 'the clock should still show' },
+    }))).toBe('Clock label: the clock should still show Clock label')
+    expect(renderExpected(coreProperties({
+      expected_transition: 'the clock should still show',
+    }))).toBe('Clock label: the clock should still show Clock label')
+    expect(renderExpected(coreProperties({
+      comparison: { statement: 'match the saved Public Filters folder' },
+    }))).toBe(`${CORE_EXPECTED}; comparison: match the saved Public Filters folder`)
+    expect(renderExpected(coreProperties({
+      comparison: 'match the saved Public Filters folder',
+    }))).toBe(`${CORE_EXPECTED}; comparison: match the saved Public Filters folder`)
+  })
 })
 
 describe('covering action projections', () => {

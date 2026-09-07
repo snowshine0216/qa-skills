@@ -42,7 +42,9 @@ function writeDetailHeaders(sheet) {
     const cell = fillCell(sheet, `${letter}1`, name, {
       font: fontHeader, fill: fillGold, alignment: alignCenter,
     })
-    note(cell, 'Only if Questions Cue is needs_fix for Other or Reject.')
+    note(cell, name === 'Other payload'
+      ? 'Prefer Questions Other feedback. This unlocked column remains an optional fallback, not a formula.'
+      : 'Only if Questions Cue is needs_fix for Other or Reject.')
   })
 }
 

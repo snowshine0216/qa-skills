@@ -15,17 +15,37 @@ const PAYLOAD = Object.freeze({
   fixture_identity: (value) => value.fixture_class,
 })
 
+function proseText(value) {
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    return trimmed || null
+  }
+  if (value && typeof value === 'object' && typeof value.statement === 'string') {
+    const trimmed = value.statement.trim()
+    return trimmed || null
+  }
+  return null
+}
+
 function extraClauses(properties) {
   return EXTRA_PROPERTIES.flatMap((property) => {
     const value = properties?.[property]
     if (!value || !PAYLOAD[property]) return []
+    const prose = proseText(value)
+    if (prose) return [`${property}: ${prose}`]
     return [`${property}: ${PAYLOAD[property](value)}`]
   })
 }
 
+function transitionText(value) {
+  if (value == null) return null
+  if (typeof value.relation === 'string' && value.relation) return value.relation
+  return proseText(value)
+}
+
 export function renderExpected(properties = {}) {
   const label = properties.affected_property?.label
-  const relation = properties.expected_transition?.relation
+  const relation = transitionText(properties.expected_transition)
   const referent = properties.observable_oracle?.referent?.label
   if (!label || !relation || !referent) return null
   const core = `${label}: ${relation} ${referent}`
@@ -34,9 +54,9 @@ export function renderExpected(properties = {}) {
 }
 
 export function renderTriggerAction(properties = {}) {
-  return properties.trigger_action?.statement ?? null
+  return properties.trigger_action?.statement ?? proseText(properties.trigger_action)
 }
 
 export function renderPrecondition(properties = {}) {
-  return properties.precondition?.statement ?? null
+  return properties.precondition?.statement ?? proseText(properties.precondition)
 }

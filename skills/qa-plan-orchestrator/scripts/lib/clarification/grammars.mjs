@@ -164,9 +164,23 @@ export function validateClosingValue(implicatedProperty, value) {
   return validator(value)
 }
 
+function otherStatement(value) {
+  if (!isPlainObject(value) || typeof value.statement !== 'string') return fail()
+  const trimmed = value.statement.trim()
+  return trimmed ? ok({ statement: trimmed }) : fail()
+}
+
 export function validateOtherPayload(implicatedProperty, value) {
-  if (implicatedProperty === 'expected_transition') return expectedTransitionOther(value)
-  return validateClosingValue(implicatedProperty, value)
+  if (!allowsOtherChoice(implicatedProperty) || value == null) return fail()
+  if (typeof value === 'string' || typeof value === 'number') {
+    const trimmed = String(value).trim()
+    return trimmed ? ok({ statement: trimmed }) : fail()
+  }
+  const structured = implicatedProperty === 'expected_transition'
+    ? expectedTransitionOther(value)
+    : validateClosingValue(implicatedProperty, value)
+  if (structured.ok) return structured
+  return otherStatement(value)
 }
 
 export function allowsOtherChoice(implicatedProperty) {

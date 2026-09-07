@@ -100,7 +100,13 @@ async function fillWorkbook(path, fills) {
       if (questions.getCell(`K${row}`).value === fill.question_id) {
         if (fill.choice != null) questions.getCell(`F${row}`).value = fill.choice
         if (fill.question_text != null) questions.getCell(`D${row}`).value = fill.question_text
-        if (fill.other_payload != null) detail.getCell(`K${row}`).value = fill.other_payload
+        if (fill.other_payload != null) {
+          const cellValue = typeof fill.other_payload === 'object'
+            ? JSON.stringify(fill.other_payload)
+            : fill.other_payload
+          questions.getCell(`O${row}`).value = cellValue
+          detail.getCell(`K${row}`).value = cellValue
+        }
         if (fill.reject_reason_kind != null) detail.getCell(`L${row}`).value = fill.reject_reason_kind
         if (fill.split_coordinates != null) detail.getCell(`M${row}`).value = fill.split_coordinates
         if (fill.correction_hint != null) detail.getCell(`N${row}`).value = fill.correction_hint
@@ -175,6 +181,76 @@ describe('ingestClarificationRound workbook', () => {
     expect(result.items.some((item) => item.status === 'open')).toBe(true)
     expect(result.closed).toBe(false)
     publicationAbsent(dir)
+  })
+
+  it('accepts Other when Questions Other feedback has operator prose', async () => {
+    const dir = runDir()
+    const packet = twoItemPacket()
+    const emitted = await emitClarificationRound({ runDir: dir, packet })
+    const transition = itemByProperty(packet, 'expected_transition')
+    const prose = 'the supplied choices miss the save-folder default'
+    await fillWorkbook(emitted.workbook_path, [
+      { question_id: transition.question_id, choice: 'Other', other_payload: prose },
+    ])
+    const result = await ingestClarificationRound({ runDir: dir, env: ENV, now: NOW })
+    const transitionResult = result.items.find((item) => item.question_id === transition.question_id)
+    expect(transitionResult.selected_choice_id).toBe('other')
+    expect(transitionResult.status).toBe('accepted')
+    expect(transitionResult.other_payload).toBe(prose)
+    expect(result.closed).toBe(false)
+    publicationAbsent(dir)
+  })
+
+  it('accepts Other from QuestionDetail K when Questions Other feedback is blank', async () => {
+    const dir = runDir()
+    const packet = twoItemPacket()
+    const emitted = await emitClarificationRound({ runDir: dir, packet })
+    const transition = itemByProperty(packet, 'expected_transition')
+    const prose = 'the supplied choices miss the save-folder default'
+    await fillWorkbook(emitted.workbook_path, [
+      { question_id: transition.question_id, choice: 'Other', other_payload: prose },
+    ])
+    const book = new ExcelJS.Workbook()
+    await book.xlsx.readFile(emitted.workbook_path)
+    const questions = book.getWorksheet('Questions')
+    const last = Number(questions.actualRowCount || questions.rowCount || 2)
+    for (let row = 2; row <= last; row += 1) {
+      if (questions.getCell(`K${row}`).value === transition.question_id) {
+        questions.getCell(`O${row}`).value = null
+        break
+      }
+    }
+    await book.xlsx.writeFile(emitted.workbook_path)
+    const result = await ingestClarificationRound({ runDir: dir, env: ENV, now: NOW })
+    const transitionResult = result.items.find((item) => item.question_id === transition.question_id)
+    expect(transitionResult.status).toBe('accepted')
+    expect(transitionResult.other_payload).toBe(prose)
+  })
+
+  it('ignores whitespace-only Other feedback and uses QuestionDetail K', async () => {
+    const dir = runDir()
+    const packet = twoItemPacket()
+    const emitted = await emitClarificationRound({ runDir: dir, packet })
+    const transition = itemByProperty(packet, 'expected_transition')
+    const prose = 'the supplied choices miss the save-folder default'
+    await fillWorkbook(emitted.workbook_path, [
+      { question_id: transition.question_id, choice: 'Other', other_payload: prose },
+    ])
+    const book = new ExcelJS.Workbook()
+    await book.xlsx.readFile(emitted.workbook_path)
+    const questions = book.getWorksheet('Questions')
+    const last = Number(questions.actualRowCount || questions.rowCount || 2)
+    for (let row = 2; row <= last; row += 1) {
+      if (questions.getCell(`K${row}`).value === transition.question_id) {
+        questions.getCell(`O${row}`).value = '   '
+        break
+      }
+    }
+    await book.xlsx.writeFile(emitted.workbook_path)
+    const result = await ingestClarificationRound({ runDir: dir, env: ENV, now: NOW })
+    const transitionResult = result.items.find((item) => item.question_id === transition.question_id)
+    expect(transitionResult.status).toBe('accepted')
+    expect(transitionResult.other_payload).toBe(prose)
   })
 })
 
