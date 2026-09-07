@@ -1,3 +1,13 @@
+## [0.17.3.20] - 2026-09-07
+
+### Added
+
+- **CDA reproduced-env password in Jira.** Reproduce-and-diagnose comments must include User and Password for each host that was actually logged into. Publish fails closed if Environment is missing a real password. Artifact-only stays credential-free.
+
+### Fixed
+
+- Unfilled Environment template prompts (`<password from the ticket…>`) are treated as placeholders, not posted passwords.
+
 ## [0.17.3.19] - 2026-09-07
 
 ### Fixed

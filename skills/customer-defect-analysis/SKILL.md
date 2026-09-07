@@ -103,7 +103,9 @@ Before creating or importing a fixture, query
 [strategy-object-inventory](../strategy-object-inventory/SKILL.md) using default
 environment ID `tec-l-1183620` (an explicit environment override is allowed). Persist
 `analysis/object-selection.json`; reuse an adequate object and only create/import after
-an evidenced no-match. Details: [references/reproduce.md](references/reproduce.md).
+an evidenced no-match. After each real login, write the matching
+`analysis/repro-status.json` `logins` row (`env`, `url`, `project`, `user` — never
+password). Details: [references/reproduce.md](references/reproduce.md).
 
 Write `analysis/reproduction-equivalence.json` against the customer-complaint
 contract, including v2 `surface` and `objectKind`. Confirmed reproduction and RCA
@@ -155,6 +157,9 @@ Classification stays in `analysis/causation.json`; **Regression assessment** is 
 short axes projection. Include evidence-backed **Recommended ownership** (team, reason,
 alternatives, confidence, and next lookup if unknown). Do not put `!file|thumbnail!`
 lines in the draft; publish appends thumbnails for validated `--file` inputs.
+**Environment and fixture** must include User and Password for each used login on
+reproduce-and-diagnose drafts. Artifact-only Environment stays credential-free. Do
+not put tokens, cookies, or API keys in the comment.
 For existing operators, **How to reproduce in-house** maps to the scaffold's Detailed
 reproduction steps, and **What we tried in-house** maps to its In-house reproduction
 decision; use the template headings rather than adding legacy headings.

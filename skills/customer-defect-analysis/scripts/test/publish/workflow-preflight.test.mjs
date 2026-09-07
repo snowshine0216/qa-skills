@@ -66,10 +66,33 @@ function locatedLineage() {
   }
 }
 
-function reproduceMarkdown({ result, smokingGun = locatedSmokingGun(), lineage = locatedLineage(), nextChecks } = {}) {
+const INHOUSE_LOGIN = Object.freeze({
+  env: 'inhouse',
+  url: 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary',
+  project: 'MicroStrategy Tutorial',
+  user: 'mstr1',
+})
+
+function inhouseEnvironment({ omitPassword = false } = {}) {
+  const lines = [
+    `**In-house:** \`${INHOUSE_LOGIN.url}\``,
+    `- Project: ${INHOUSE_LOGIN.project}`,
+    `- User: \`${INHOUSE_LOGIN.user}\``,
+  ]
+  if (!omitPassword) lines.push('- Password: `FixturePass123`')
+  return lines.join('\n')
+}
+
+function reproduceMarkdown({
+  result, smokingGun = locatedSmokingGun(), lineage = locatedLineage(), nextChecks, environment,
+} = {}) {
   const expectedCheck = smokingGun.status === 'located' ? smokingGun.seNextCheck : smokingGun.nextLookup
   return [
     ...(result ? ['## Investigation result', '', result, ''] : []),
+    '### Environment and fixture',
+    '',
+    environment ?? inhouseEnvironment(),
+    '',
     '## Detailed reproduction steps',
     '',
     '1. Replay.',
@@ -295,7 +318,10 @@ function writeReproduceChain(root, { equivalence = equivalentReproduction() } = 
     clientFailureEvidence: ['analysis/console/events.json'], discriminatingEvidence: ['analysis/client-control.md'],
   })
   writeFileSync(join(root, 'analysis', 'client-control.md'), 'captured discriminating evidence')
-  writeJson(root, 'analysis/repro-status.json', { inhouseStatus: 'reproduced-confirmed' })
+  writeJson(root, 'analysis/repro-status.json', {
+    inhouseStatus: 'reproduced-confirmed',
+    logins: [INHOUSE_LOGIN],
+  })
   writeJson(root, 'analysis/reproduction-equivalence.json', equivalence)
   const smokingGun = locatedSmokingGun()
   writeJson(root, 'analysis/smoking-gun.json', smokingGun)
@@ -392,6 +418,39 @@ describe('assertWorkflowArtifacts', () => {
       .toThrow(/object selection is required/)
   })
 
+  it('rejects reproduced-confirmed without a logins key', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    writeJson(root, 'analysis/repro-status.json', { inhouseStatus: 'reproduced-confirmed' })
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'), ledger, markdown: reproduceMarkdown(),
+    })).toThrow(/logins/)
+  })
+
+  it('rejects a complete reproduce chain whose Environment omits Password', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'),
+      ledger,
+      markdown: reproduceMarkdown({ environment: inhouseEnvironment({ omitPassword: true }) }),
+    })).toThrow(/in-house Environment block is missing Password/)
+  })
+
+  it('rejects --file customer-env without a ticket-env login', () => {
+    const root = workspace()
+    writeRequiredBase(root, 'reproduce-and-diagnose')
+    const ledger = writeReproduceChain(root)
+    expect(() => assertWorkflowArtifacts({
+      analysisDir: join(root, 'analysis'),
+      ledger,
+      markdown: reproduceMarkdown(),
+      publishFiles: ['/tmp/customer-env/shot.png'],
+    })).toThrow(/ticket-env/)
+  })
+
   it('accepts a complete reproduce-mode v2 evidence chain', () => {
     const root = workspace()
     writeRequiredBase(root, 'reproduce-and-diagnose')
@@ -420,7 +479,7 @@ describe('assertWorkflowArtifacts', () => {
     const root = workspace()
     writeRequiredBase(root, 'reproduce-and-diagnose')
     const ledger = writeReproduceChain(root)
-    const markdown = `## Detailed reproduction steps\n\n1. Replay.\n\n### Code-path findings\n\noperator edited\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
+    const markdown = `### Environment and fixture\n\n${inhouseEnvironment()}\n\n## Detailed reproduction steps\n\n1. Replay.\n\n### Code-path findings\n\noperator edited\n\n## Recommended ownership\n\n${renderRecommendedOwnership(routing())}`
     expect(() => assertWorkflowArtifacts({ analysisDir: join(root, 'analysis'), ledger, markdown }))
       .toThrow('code-path findings section must exactly match validated smoking-gun record')
   })

@@ -12,6 +12,12 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — CDA reproduced-env password (v0.17.3.20)
+
+- [ ] **Duplicate env headers keep the first block.** A later `- Password: [REDACTED]` can still ship in the posted comment.
+- [ ] **`--file` with a missing operand becomes `''`.** Outside-tree `customer-env` detection is skipped instead of failing preflight.
+- [ ] **Jira wiki `}}` in a ticket password can break monospace wrapping.** Same injection surface as other comment fields.
+
 ## Followups — remaining `npm test` reds after #808 (v0.17.3.9)
 
 Landed on `fix/npm-test-remaining-reds` (v0.17.3.11). Live `productionPromotion` against a dirty Documents `output/customer-defect-triage` (`<issueKey>/runs/` extras) still fails; the unit test uses a sealed 140-file copy.

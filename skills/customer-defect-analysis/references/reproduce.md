@@ -1,4 +1,4 @@
-**Purpose:** Reproduce on the ticket env, then on a healthy in-house project, without leaking passwords or misreading lab limits as product bugs.
+**Purpose:** Reproduce on the ticket env, then on a healthy in-house project. Lab URL and login password belong in `analysis/repro.md` and Jira Environment; they must not appear in JSON, network, or console files. Do not misread lab limits as product bugs.
 **Related:** [../SKILL.md](../SKILL.md), [./jira-comment.md](./jira-comment.md), [../../strategy-test/SKILL.md](../../strategy-test/SKILL.md), [../../playwright-cli/SKILL.md](../../playwright-cli/SKILL.md)
 
 Read strategy-test topics lazily. Do not copy their selectors wholesale.
@@ -54,7 +54,9 @@ Warehouse **ODBC** timeouts and **I-Server memory** exhaustion on a lab box are 
 
 ## In-house environment and object selection
 
-Use environment ID `tec-l-1183620` by default. An operator may explicitly override the ID, but must resolve its actual host, project, and credentials from `QA_BI_*` / `QA_LIBRARY_*` or `skills/strategy-test/env.json`; do not embed a lab URL or credentials in run artifacts. Did-not-repro is a valid result — screenshot the healthy state.
+Use environment ID `tec-l-1183620` by default. An operator may explicitly override the ID, but must resolve its actual host, project, and credentials from `QA_BI_*` / `QA_LIBRARY_*` or `skills/strategy-test/env.json`. Lab URL and login password belong in `analysis/repro.md` and Jira Environment; they must not appear in JSON, network, or console files. Did-not-repro is a valid result — screenshot the healthy state.
+
+After each real login, persist a `logins` row in `analysis/repro-status.json` (`env`, `url`, `project`, `user` — never password).
 
 Judge inventory adequacy and the in-house fixture against the
 **customer-complaint contract**, not TSE reconstruction steps. A Category-trend
@@ -83,7 +85,7 @@ Topic map when you need selectors or waits: `skills/strategy-test/SKILL.md` (log
 
 ## Paste-ready in-house steps
 
-`analysis/repro.md` in-house steps must be paste-ready for [jira-comment.md](./jira-comment.md) section 1: env URL, project, user slot, object name/id/folder, numbered steps.
+`analysis/repro.md` in-house steps must be paste-ready for [jira-comment.md](./jira-comment.md) section 1: env URL, project, user, Password, object name/id/folder, numbered steps.
 
 ## Confirm gate
 

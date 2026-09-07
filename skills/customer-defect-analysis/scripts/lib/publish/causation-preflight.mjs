@@ -8,7 +8,21 @@ import { assertWorkflowArtifacts } from './workflow-preflight.mjs'
 export { assertEvidenceArtifacts } from './evidence-files.mjs'
 export { deriveRunRoot, readCausationArtifacts } from './publish-artifacts.mjs'
 
-export function preflightPaths({ findingsPath, causationPath, runRoot }) {
+export function parsePreflightArgv(argv) {
+  const publishFiles = []
+  const rest = []
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--file') {
+      publishFiles.push(argv[i + 1] ?? '')
+      i += 1
+      continue
+    }
+    rest.push(argv[i])
+  }
+  return { publishFiles, rest }
+}
+
+export function preflightPaths({ findingsPath, causationPath, runRoot, publishFiles = [] }) {
   const resolvedRunRoot = deriveRunRoot({ findingsPath, causationPath, runRoot })
   const artifacts = readCausationArtifacts({ findingsPath, causationPath })
   assertPublishableArtifacts(artifacts)
@@ -16,6 +30,7 @@ export function preflightPaths({ findingsPath, causationPath, runRoot }) {
     analysisDir: dirname(causationPath),
     ledger: artifacts.ledger,
     markdown: artifacts.markdown,
+    publishFiles,
   })
   assertEvidenceArtifacts({
     causationPath,
@@ -27,9 +42,10 @@ export function preflightPaths({ findingsPath, causationPath, runRoot }) {
 }
 
 function main(argv) {
-  const [findingsPath, causationPath, runRoot] = argv
+  const { publishFiles, rest } = parsePreflightArgv(argv)
+  const [findingsPath, causationPath, runRoot] = rest
   if (!findingsPath || !causationPath) throw new Error('findings and causation paths are required')
-  const findingsBytes = preflightPaths({ findingsPath, causationPath, runRoot })
+  const findingsBytes = preflightPaths({ findingsPath, causationPath, runRoot, publishFiles })
   process.stdout.write(findingsBytes)
 }
 

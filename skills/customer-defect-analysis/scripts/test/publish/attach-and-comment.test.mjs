@@ -280,7 +280,15 @@ describe('attach-and-comment.sh', () => {
     }))
     writeFileSync(join(root, 'analysis/network/captures.json'), JSON.stringify([{ actionId: 'repro-1', timestamp: 12, method: 'GET', url: '/api/repro', status: 200 }]))
     writeFileSync(join(root, 'analysis/console/events.json'), JSON.stringify([{ actionId: 'repro-1', timestamp: 13, level: 'error', message: 'render', source: {}, stack: null }]))
-    writeFileSync(join(cwd, 'repro-status.json'), JSON.stringify({ inhouseStatus: 'reproduced-confirmed' }))
+    writeFileSync(join(cwd, 'repro-status.json'), JSON.stringify({
+      inhouseStatus: 'reproduced-confirmed',
+      logins: [{
+        env: 'inhouse',
+        url: 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary',
+        project: 'MicroStrategy Tutorial',
+        user: 'mstr1',
+      }],
+    }))
     writeFileSync(join(cwd, 'failure-layer.json'), JSON.stringify({
       failureLayer: 'frontend-client', serverContractSatisfied: true,
       runtimeEvidence: layerEvidence.runtimeEvidence,
@@ -370,7 +378,7 @@ describe('attach-and-comment.sh', () => {
 
     expect(result.status).toBe(0)
     expect(readFileSync(findingsPath, 'utf8')).toContain('MUTATED AFTER PREFLIGHT')
-    expect(result.stdout).toContain('Open the object.')
+    expect(result.stdout).toContain('FixturePass123')
     expect(result.stdout).not.toContain('MUTATED AFTER PREFLIGHT')
   })
 

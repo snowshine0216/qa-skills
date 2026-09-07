@@ -25,6 +25,24 @@ function investigationResult(ledger, result) {
   return result ?? `**Result:** Investigation finished. ${regressionClarification(ledger.changeStatus)}`
 }
 
+export const FIXTURE_PASSWORD = 'FixturePass123'
+
+export const FIXTURE_INHOUSE_LOGIN = Object.freeze({
+  env: 'inhouse',
+  url: 'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary',
+  project: 'MicroStrategy Tutorial',
+  user: 'mstr1',
+})
+
+export function fixtureInhouseEnvironment() {
+  return [
+    `**In-house:** \`${FIXTURE_INHOUSE_LOGIN.url}\``,
+    `- Project: ${FIXTURE_INHOUSE_LOGIN.project}`,
+    `- User: \`${FIXTURE_INHOUSE_LOGIN.user}\``,
+    `- Password: \`${FIXTURE_PASSWORD}\``,
+  ].join('\n')
+}
+
 function scaffoldDraft(ledger, headings, overrides = {}) {
   const bodies = {
     'Environment and fixture': overrides.environment ?? 'Safe lab environment. Open the object.',
@@ -50,7 +68,10 @@ function scaffoldDraft(ledger, headings, overrides = {}) {
 }
 
 export function reproducedCommentDraft(ledger, overrides = {}) {
-  return scaffoldDraft(ledger, REPRODUCED_SCAFFOLD_HEADINGS, overrides)
+  return scaffoldDraft(ledger, REPRODUCED_SCAFFOLD_HEADINGS, {
+    environment: fixtureInhouseEnvironment(),
+    ...overrides,
+  })
 }
 
 export function artifactOnlyCommentDraft(ledger, overrides = {}) {

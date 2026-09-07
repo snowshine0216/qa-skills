@@ -3,8 +3,9 @@
 **Related:** [../SKILL.md](../SKILL.md), [./classify.md](./classify.md),
 [./publish.md](./publish.md)
 
-Write Markdown only. Do not put credentials, thumbnails, internal speculation, or a
-causal conclusion outside **Investigation result** and **Regression assessment**.
+Write Markdown only. Do not put tokens, cookies, API keys, unused-env credentials,
+thumbnails, internal speculation, or a causal conclusion outside **Investigation
+result** and **Regression assessment**.
 Classification lives in `analysis/causation.json`. Do not paste the generated hyp-id
 dump into the Jira comment. There is no separate introducing-PR heading; do not add one.
 
@@ -33,8 +34,12 @@ GitHub pull URL) in Investigation result unless the ledger has a validated
 
 ### Environment and fixture
 
-Name the safe environment and selected reusable fixture or reviewed artifacts. Never
-include a password or secret.
+Name the safe environment and selected reusable fixture or reviewed artifacts. For
+reproduce-and-diagnose, include one labeled block per used login. Write **In-house:**
+and **Ticket env:** exactly. Each used block must include Project, User, and Password.
+In-house-only is valid; Ticket env is required only when that login was used.
+Artifact-only Environment stays credential-free. Do not put tokens, cookies, API keys,
+or unused-env credentials in this section.
 
 ### Detailed reproduction steps
 

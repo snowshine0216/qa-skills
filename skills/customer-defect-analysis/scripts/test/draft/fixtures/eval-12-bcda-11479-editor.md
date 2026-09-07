@@ -6,7 +6,10 @@
 
 ### Environment and fixture
 
-**Env:** in-house Library, Tutorial, user `mstr1`.
+**In-house:** `https://example.labs.microstrategy.com/MicroStrategyLibrary`
+- Project: MicroStrategy Tutorial
+- User: `mstr1`
+- Password: `FixturePass123`
 
 **Object:** transactional grid in the Transaction Conditions configuration editor.
 

@@ -11,7 +11,9 @@ Both dry-run and live publish run the same causal preflight before loading Jira
 credentials, resolving attachment uploads, or calling Jira. Preflight blocks malformed
 ledgers, a Regression assessment that does not project the ledger axes, causal
 claim vocabulary outside Investigation result and Regression assessment, invalid
-headings, and invalid proof artifacts. Classification lives in the ledger; do not
+headings, and invalid proof artifacts. reproduce-and-diagnose preflight requires a
+valid `logins` array in `analysis/repro-status.json` and matching Environment passwords
+in the findings file for those rows. Classification lives in the ledger; do not
 require the findings file to equal the generated hyp-id dump.
 
 Every proof-bearing evidence entry is a run-root-relative captured artifact path. A URL

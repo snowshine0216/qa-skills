@@ -6,7 +6,16 @@
 
 ### Environment and fixture
 
-<!-- Identify the safe environment, reusable fixture, or reviewed artifact set. Do not include credentials. -->
+<!-- One labeled block per used login. In-house first; Ticket env only when used.
+**In-house:** `<library-url>`
+- Project: <project>
+- User: `<user>`
+- Password: `<password from the ticket or QA_LIBRARY_* / QA_BI_*>`
+**Ticket env:** `<ticket-library-url>`
+- Project: <project>
+- User: `<user>`
+- Password: `<password from the ticket>`
+Do not invent passwords. -->
 
 ### Detailed reproduction steps
 
@@ -62,7 +71,7 @@
 
 ### Environment and fixture
 
-<!-- List reviewed artifacts and relevant ticket environment details. -->
+<!-- List reviewed artifacts and relevant ticket environment details. Do not include credentials. -->
 
 ### In-house reproduction decision
 

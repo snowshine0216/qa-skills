@@ -15,9 +15,9 @@ import { buildObjectSelection, canCreateObject, hasAdequacyRationale } from '../
 import { renderRecommendedOwnership, validateTeamRouting } from '../routing/team-routing.mjs'
 import { isEvidenceLocator } from '../causation/evidence-values.mjs'
 import { assertDraftMode, assertLockedInvestigationResult } from '../causation/draft-preflight.mjs'
+import { assertEnvironmentLogins, customerEnvWasUsed, validateReproLogins } from '../draft/environment-logins.mjs'
 
 const ARTIFACT_ONLY = 'artifact-only', REPRODUCE = 'reproduce-and-diagnose'
-
 function readJson(path, label) {
   if (!existsSync(path)) throw new Error(`${label} is required before publish`)
   try {
@@ -26,7 +26,6 @@ function readJson(path, label) {
     throw new Error(`${label} must be valid JSON`)
   }
 }
-
 function analysisRoot(analysisDir) {
   return join(analysisDir, '..')
 }
@@ -97,7 +96,7 @@ function readMode(analysisDir) {
   return decision.mode
 }
 
-function reproduceArtifacts({ analysisDir, ledger, markdown }) {
+function reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }) {
   const selection = readJson(join(analysisDir, 'object-selection.json'), 'object selection')
   if (typeof selection?.envId !== 'string' || !selection.envId.trim() || !selection?.criteria
     || !Array.isArray(selection?.candidates) || !selection?.inventoryQuery) {
@@ -157,6 +156,9 @@ function reproduceArtifacts({ analysisDir, ledger, markdown }) {
     throw new Error('failure-layer runtime evidence must match validated runtime artifacts')
   }
   const repro = readJson(join(analysisDir, 'repro-status.json'), 'reproduction status')
+  const logins = validateReproLogins(repro)
+  if (!logins.valid) throw new Error(logins.errors.join('\n'))
+  assertEnvironmentLogins({ markdown, reproStatus: repro, customerEnvUsed: customerEnvWasUsed({ runRoot: analysisRoot(analysisDir), publishFiles }) })
   assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus: repro?.inhouseStatus })
   const smokingGun = readJson(join(analysisDir, 'smoking-gun.json'), 'smoking gun')
   const smokingGunResult = validateSmokingGun(smokingGun)
@@ -179,7 +181,7 @@ function assertEquivalentReproduction({ analysisDir, runtime, inhouseStatus }) {
     : 'reproduction-equivalence outcome must be equivalent for reproduced-confirmed')
 }
 
-export function assertWorkflowArtifacts({ analysisDir, ledger, markdown }) {
+export function assertWorkflowArtifacts({ analysisDir, ledger, markdown, publishFiles = [] }) {
   const markers = [join(analysisDir, 'workflow-schema.json'), join(analysisDir, '.cda-v2-init')]
   const siblings = ['intake-decision.json', 'attachment-review.json', 'team-routing.json', 'object-selection.json', 'runtime-evidence.json', 'failure-layer.json']
   const v2Workspace = markers.some(existsSync) || siblings.some((name) => existsSync(join(analysisDir, name)))
@@ -193,5 +195,5 @@ export function assertWorkflowArtifacts({ analysisDir, ledger, markdown }) {
   const mode = readMode(analysisDir)
   assertDraftMode({ markdown, mode })
   if (mode === ARTIFACT_ONLY && ledger.failureLayer !== 'unresolved') throw new Error('artifact-only mode requires causation failureLayer: unresolved')
-  if (mode === REPRODUCE) reproduceArtifacts({ analysisDir, ledger, markdown })
+  if (mode === REPRODUCE) reproduceArtifacts({ analysisDir, ledger, markdown, publishFiles })
 }

@@ -111,7 +111,13 @@ cleanup_publish_temps() {
 trap cleanup_publish_temps EXIT
 validated_findings_snapshot="$(mktemp "${TMPDIR:-/tmp}/cda-validated-findings.XXXXXX")"
 chmod 600 "${validated_findings_snapshot}"
-if ! node "${CAUSATION_PREFLIGHT_JS}" "${FINDINGS}" "${CAUSATION}" \
+preflight_args=("${FINDINGS}" "${CAUSATION}")
+if [[ ${#FILES[@]} -gt 0 ]]; then
+  for f in "${FILES[@]}"; do
+    preflight_args+=(--file "$f")
+  done
+fi
+if ! node "${CAUSATION_PREFLIGHT_JS}" "${preflight_args[@]}" \
   > "${validated_findings_snapshot}"; then
   exit 1
 fi
