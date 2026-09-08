@@ -88,6 +88,11 @@ describe('phase4aScenarioSections', () => {
     expect(text).toMatch(/boundar/i)
   })
 
+  it('buildDimensionIterationSection teaches that unit-coverage suggestions are additional', () => {
+    const text = buildDimensionIterationSection({ runDir: ARGS.runDir })
+    expect(text).toContain('unit-coverage suggestions are additional')
+  })
+
   it('buildCommonSetupSection is static and pins the CS-N grammar', () => {
     const text = buildCommonSetupSection()
     expect(text).toContain('## Common Setup (mandatory when preambles repeat)')

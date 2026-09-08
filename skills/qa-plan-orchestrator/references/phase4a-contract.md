@@ -74,6 +74,8 @@ Content dimensions (`coverage_spine.json` `dimensions[]`, each `{id, values[]}`)
 
 One dimension per line, repeatable; `<dimension-id>` and every `<value>` selected VERBATIM from this run's `coverage_spine.json` `dimensions[]` — never invented, exactly as the `Applies to:` line selects from `platform_matrix`. For every spine dimension the draft does exactly one of **enumerate** (per-value scenarios when behavior differs), **iterate** (one scenario whose steps execute each declared value), or **disposition** (a justified `unconfirmed` / `out-of-scope` / `deferred: below-budget` ledger row). Bare representative sampling is a contract violation; the phase-6 validator proves each value row per-value (enumerated substring or a matching `Iterates:` declaration).
 
+API-route on a spine value is evidence origin, not a skip for the client journey. If `feasibility.authoring_surfaces` includes a client host (Library, Workstation, Webstation, BIWeb) and `feasibility.routes` includes `api`, the draft MUST include a Core Functional Flows (not extra EndToEnd) client journey that Saves/exercises that kind on that host. `## Automation suggestions` unit rows are additional, never a substitute: unit-coverage suggestions are additional. Hide-gates, operator Out of Scope, and unused API `type: replace` remain skippable.
+
 ## Common Setup Grammar
 
 When two or more scenarios share an identical sign-in / open / navigate-to preamble, factor it into a `## Common Setup` section rather than restating it per scenario. This grammar is parsed verbatim by `skills/qa-browser-test/scripts/lib/commonSetup.mjs` (Task 2.2b) — the authoring contract and the consumer parser are the same source of truth:

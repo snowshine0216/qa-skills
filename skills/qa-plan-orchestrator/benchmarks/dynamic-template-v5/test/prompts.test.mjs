@@ -108,6 +108,43 @@ describe('dynamic-template-v5 prompts', () => {
     expect(prompt).toContain('When a Clarification covering occupancy table is prepended, copy those action/expected bytes exactly.')
     expect(prompt).toContain('other_payload')
     expect(prompt).toContain('P0/P1 persist')
+    expect(prompt).toContain('coverage_spine.json')
+    expect(prompt).toContain('unit-coverage suggestions are additional')
+  })
+
+  it('points the drafter at coverage_spine.json without inlining it', async () => {
+    const { buildAnalyzePrompt, buildDraftPrompt, buildRefactorPrompt } = await loadSubject()
+    const draft = buildDraftPrompt({
+      snapshot,
+      briefPath: '/run/coverage_brief.json',
+      templatePath: '/run/qa-plan-coverage-boilerplate.md',
+      templateSha256: 'template-sha-123',
+      outputPath: '/run/qa_plan_final.md',
+      spinePath: '/run/coverage_spine.json',
+    })
+    expect(draft).toContain('/run/coverage_spine.json')
+    expect(draft).toContain('coverage_spine.json')
+    expect(draft).toContain('unit-coverage suggestions are additional')
+    expect(draft).not.toMatch(/"authoring_surfaces"\s*:/)
+
+    const analyze = buildAnalyzePrompt({
+      snapshot,
+      lensRegistry: [{ id: 'bounded-recovery', title: 'Bounded recovery', canonical_layer: 'Error Handling / Recovery', explanation: 'Exercise controlled faults.' }],
+      outputJsonPath: '/run/coverage_brief.json',
+      outputMarkdownPath: '/run/coverage_brief.md',
+      spinePath: '/run/coverage_spine.json',
+    })
+    expect(analyze).toContain('coverage_spine.json')
+    expect(analyze).toContain('unit-coverage suggestions are additional')
+
+    const refactor = buildRefactorPrompt({
+      briefPath: '/run/coverage_brief.json',
+      planPath: '/run/qa_plan_final.md',
+      validationPath: '/run/plan_validation.json',
+      reviewPath: '/run/review_findings.md',
+      outputPath: '/run/qa_plan_refactored.md',
+    })
+    expect(refactor).toContain('unit-coverage suggestions are additional')
   })
 
   it('binds conditional review and refactor to deterministic findings without exposing the control', async () => {

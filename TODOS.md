@@ -12,6 +12,11 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — QPO API-evidenced client journeys (v0.17.3.23)
+
+- [ ] **Host token aliases.** Gate uses exact `Webstation` / `BIWeb`; resolver examples still say `WebStation`. Case/alias mismatch fail-opens.
+- [ ] **Proof category.** Any in-scope client scenario currently clears the gap; prompts ask for Core Functional Flows, not extra EndToEnd.
+
 ## Followups — QPO Phase 7 double-generation (v0.17.3.22)
 
 Plan: [`docs/plans/2026-09-07-qpo-phase7-double-generation.md`](docs/plans/2026-09-07-qpo-phase7-double-generation.md). Stage 3 ships on `fix/qpo-phase7-double-generation-s3`.

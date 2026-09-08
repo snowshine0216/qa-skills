@@ -151,6 +151,16 @@ describe('operator docs pin the milestone and execution-contract facts', () => {
     expect(sidecar).toMatch(/<=\s*2\.0/)
   })
 
+  it('SKILL.md states API-route is not a client skip and unit-coverage suggestions are additional', () => {
+    const simplified = section(SKILL_MD, /^### Dynamic-template-v5/)
+    expect(simplified, 'the simplified generator section is gone or renamed').not.toBeNull()
+    expect(simplified).toContain('API-route is evidence origin, not a client skip')
+    expect(simplified).toContain('unit-coverage suggestions are additional')
+    expect(simplified).toContain('Core Functional Flows')
+    expect(simplified).toMatch(/hide-gate|Out of Scope/i)
+    expect(simplified).toMatch(/type: replace/)
+  })
+
   it('governance names the three milestone exit authorities and forbids self-approval', () => {
     const milestones = section(GOVERNANCE_MD, /^## Milestone approval authorities/)
     expect(milestones, 'the Milestone approval authorities section is gone or renamed').not.toBeNull()

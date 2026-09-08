@@ -65,7 +65,7 @@ function unjustifiedDispositionFailures(spine) {
 // verbatim substring of the title or any step action/expected (deterministic, ADR
 // 0012, never similarity). Iterated — an `iterates` entry names the same dimension
 // and includes the value exactly.
-function scenarioProvesValue(scen, dimensionId, value) {
+export function scenarioProvesValue(scen, dimensionId, value) {
   const haystacks = [scen.title || '', ...(scen.steps || []).flatMap((s) => [s.action || '', s.expected || ''])]
   if (haystacks.some((h) => h.includes(value))) return true
   return (scen.iterates || []).some((e) => e.dimension === dimensionId && (e.values || []).includes(value))

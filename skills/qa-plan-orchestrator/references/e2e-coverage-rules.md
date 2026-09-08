@@ -31,7 +31,7 @@ When the design enumerates multiple parallel features (e.g., "1. Copy Selectors 
 
 When the AC inventory has more AC rows than the 3-per-feature E2E budget, consolidate AC's that share a golden journey into a single E2E scenario with composite tag `[AC1,AC3,AC4,AC5,AC12]`, and move the granular per-AC step-by-step verification into Core Functional Flows. The AC coverage audit recognizes composite tags — every AC's `[AC<N>]` substring is counted as `mapped` regardless of which top layer holds it.
 
-Granular per-step verification belongs in Core Functional Flows. EndToEnd narrates a complete user workflow; Core Functional Flows verifies each design component, destination case, and edge case in detail.
+Granular per-step verification belongs in Core Functional Flows. EndToEnd narrates a complete user workflow; Core Functional Flows verifies each design component, destination case, and edge case in detail. API-evidenced kinds (spine `feasibility.routes` includes `api` while `authoring_surfaces` includes a client host) belong in Core Functional Flows, not extra EndToEnd rows; unit-coverage suggestions are additional.
 
 ## Feature Surface Coverage Rule
 

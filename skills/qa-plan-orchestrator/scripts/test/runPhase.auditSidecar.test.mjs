@@ -362,21 +362,22 @@ describe('phase5a/phase5b/phase6 post-validation schema-validates the audit side
 })
 
 // Item 3 (fix-round-1): no test exercised the guarded conditional spread in
-// postValidatePhase6 that appends the phase6 vocabulary/spine-coverage
-// checks to runValidations only when `spine.platform_matrix` exists (Task
-// 3.5). The inline `...(spine.platform_matrix ? [...] : [])` ternary is
-// extracted into a named, exported, pure helper — buildSpineValidationChecks
-// — mirroring the existing buildAuditSidecarShapeCheck zero-or-N pattern in
-// the same file, so the "spine absent -> contributes nothing" claim is
-// provable directly (composition style) without a heavy phase6 fixture
-// (no run dir, no draft files, no state — same "no heavy fixture" bar this
-// file already holds loadAuditSidecar/buildAuditSidecarShapeCheck to).
-describe('phase6 spine validation checks are a zero-or-two guarded helper (Task 3.5, Item 3 fix-round-1)', () => {
+// postValidatePhase6 that appends the phase6 vocabulary/spine-coverage/
+// api-journey checks to runValidations only when `spine.platform_matrix`
+// exists (Task 3.5). The inline `...(spine.platform_matrix ? [...] : [])`
+// ternary is extracted into a named, exported, pure helper —
+// buildSpineValidationChecks — mirroring the existing
+// buildAuditSidecarShapeCheck zero-or-N pattern in the same file, so the
+// "spine absent -> contributes nothing" claim is provable directly
+// (composition style) without a heavy phase6 fixture (no run dir, no draft
+// files, no state — same "no heavy fixture" bar this file already holds
+// loadAuditSidecar/buildAuditSidecarShapeCheck to).
+describe('phase6 spine validation checks are a zero-or-three guarded helper (Task 3.5, Item 3 fix-round-1)', () => {
   it('spine absent (no platform_matrix, e.g. {} from loadCoverageSpine) contributes zero checks', () => {
     expect(buildSpineValidationChecks({}, [], {}, {})).toEqual([])
   })
 
-  it('spine present (platform_matrix defined) contributes exactly the phase6 vocabulary + spine-coverage checks', () => {
+  it('spine present (platform_matrix defined) contributes exactly the phase6 vocabulary + spine-coverage + api-journey checks', () => {
     const spine = {
       platform_matrix: [{ token: 'Library-Report', modes: ['authoring'], def: '…' }],
       dimensions: [],
@@ -384,7 +385,11 @@ describe('phase6 spine validation checks are a zero-or-two guarded helper (Task 
     }
     const advisoryContext = { run: {}, phaseId: 'phase6' }
     const checks = buildSpineValidationChecks(spine, [], {}, advisoryContext)
-    expect(checks.map((c) => c.label)).toEqual(['phase6 vocabulary tuple membership', 'phase6 spine coverage'])
+    expect(checks.map((c) => c.label)).toEqual([
+      'phase6 vocabulary tuple membership',
+      'phase6 spine coverage',
+      'api-evidenced client journey',
+    ])
     expect(checks.every((c) => c.advisoryContext === advisoryContext)).toBe(true)
   })
 

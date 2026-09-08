@@ -21,6 +21,7 @@ async function buildPrompt(runDir, action, run, requiredFamilies = REQUIRED_FAMI
   const snapshot = await readJson(join(runDir, 'source_snapshot.json'))
   const featureId = snapshot.feature_id || 'BCIN-8194'
   const outputPath = join(runDir, outputNameFor(action))
+  const spinePath = join(runDir, 'coverage_spine.json')
   const common = {
     briefPath: join(runDir, 'coverage_brief.json'),
     planPath: join(runDir, 'qa_plan_final.md'),
@@ -38,6 +39,7 @@ async function buildPrompt(runDir, action, run, requiredFamilies = REQUIRED_FAMI
         outputMarkdownPath: join(runDir, 'coverage_brief.md'),
         featureId,
         requiredFamilies,
+        spinePath,
       }),
     }
   }
@@ -51,6 +53,7 @@ async function buildPrompt(runDir, action, run, requiredFamilies = REQUIRED_FAMI
         templateSha256: run.experiment.template_sha256,
         outputPath,
         featureId,
+        spinePath,
       }),
     }
   }

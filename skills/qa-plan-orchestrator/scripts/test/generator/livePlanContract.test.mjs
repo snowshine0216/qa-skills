@@ -213,3 +213,67 @@ describe('livePlanContract automation extras', () => {
     expect(text).toMatch(/empty skip|iServer/)
   })
 })
+
+describe('livePlanContract api-evidenced client journey extras', () => {
+  const UNCOVERED = 'api-evidenced client kind uncovered: predicate-kind=Call Center form'
+  const spine = {
+    platform_matrix: MATRIX,
+    dimensions: [{
+      id: 'predicate-kind',
+      values: [{
+        value: 'Call Center form',
+        feasibility: { routes: ['api'], authoring_surfaces: ['Library'] },
+      }],
+    }],
+  }
+  const emptyCif = '## Change-impact findings\n\nNo Change-impact findings minted\n'
+  const unitTable = [
+    '## Automation suggestions',
+    '',
+    '### Unit-coverage suggestions',
+    '',
+    '| change_id | repo | path | function | cases | sentinel | state |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| PR-1 | product | src/filters.ts | saveFilter | Call Center form | — | merged |',
+    '',
+    '### E2e-coverage suggestions',
+    '',
+    'No e2e-coverage suggestions',
+  ].join('\n')
+
+  it('adds uncovered gap when only a unit table names the api/Library value', () => {
+    const plan = [
+      'Feature QA Plan (WRAP-X)',
+      '- Core Functional Flows',
+      '    - Mixed kinds',
+      '        * <P0> Save as a Filter persists a named predicate kind',
+      '            - Applies to: Library-Report/authoring',
+      '            - Click Save as a Filter',
+      '                - The standalone filter matches the source',
+      '## Pre-Requisites',
+      emptyCif,
+      '## Journey Synthesis Table',
+      unitTable,
+    ].join('\n')
+    const result = livePlanContract(plan, recorded, { platformMatrix: MATRIX, spine })
+    expect(result.blocking_gaps.some((gap) => gap.includes(UNCOVERED))).toBe(true)
+  })
+
+  it('does not add uncovered gap when Library Iterates proves the value', () => {
+    const plan = [
+      'Feature QA Plan (WRAP-X)',
+      '- Core Functional Flows',
+      '    - Mixed kinds',
+      '        * <P0> Save as a Filter persists each named predicate kind',
+      '            - Applies to: Library-Report/authoring',
+      '            - Iterates: predicate-kind = Call Center form',
+      '            - Click Save as a Filter',
+      '                - The standalone filter matches the source',
+      '## Pre-Requisites',
+      emptyCif,
+      '## Journey Synthesis Table',
+    ].join('\n')
+    const result = livePlanContract(plan, recorded, { platformMatrix: MATRIX, spine })
+    expect(result.blocking_gaps.some((gap) => gap.includes(UNCOVERED))).toBe(false)
+  })
+})

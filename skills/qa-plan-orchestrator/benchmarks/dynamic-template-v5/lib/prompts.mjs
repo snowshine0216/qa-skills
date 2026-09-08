@@ -6,13 +6,26 @@ const sourceIndex = (snapshot) => snapshot.files
 
 const familyUnion = (requiredFamilies) => requiredFamilies.map((id) => `'${id}'`).join(' | ')
 
+const CLIENT_JOURNEY_RULE = [
+  'API-route on a spine value is evidence origin, not a skip for the client journey.',
+  'If feasibility.authoring_surfaces includes a client host (Library, Workstation, Webstation, BIWeb) and feasibility.routes includes api, the draft MUST include a Core Functional Flows (not extra EndToEnd) client journey that Saves/exercises that kind on that host.',
+  '## Automation suggestions unit rows are additional, never a substitute: unit-coverage suggestions are additional.',
+  'Hide-gates, operator Out of Scope, and unused API type: replace remain skippable.',
+].join(' ')
+
+const coverageSpineLine = (spinePath) => (
+  spinePath
+    ? `Coverage spine: ${spinePath} — read this path; do not inline the JSON.`
+    : 'Coverage spine: coverage_spine.json — read this path when present; do not inline the JSON.'
+)
+
 const frozenEvidence = (snapshot) => [
   `Frozen source snapshot SHA-256: ${snapshot.sha256}`,
   'Use every listed source family. Do not retrieve new evidence and do not read outside this snapshot.',
   sourceIndex(snapshot),
 ].join('\n')
 
-export function buildAnalyzePrompt({ snapshot, lensRegistry, outputJsonPath, outputMarkdownPath, featureId = 'BCIN-8194', requiredFamilies = DEFAULT_FAMILIES }) {
+export function buildAnalyzePrompt({ snapshot, lensRegistry, outputJsonPath, outputMarkdownPath, featureId = 'BCIN-8194', requiredFamilies = DEFAULT_FAMILIES, spinePath }) {
   const lenses = lensRegistry.map((lens) => `- ${lens.id} → ${lens.canonical_layer}: ${lens.explanation}`).join('\n')
   const contract = [
     `Root: { schema_version: '1.0.0', feature_id: '${featureId}', source_families: SourceFamily[], risks: Risk[], lens_dispositions: LensDisposition[] }`,
@@ -24,6 +37,8 @@ export function buildAnalyzePrompt({ snapshot, lensRegistry, outputJsonPath, out
   return [
     `Analyze ${featureId} evidence into a typed coverage brief before drafting any scenarios.`,
     frozenEvidence(snapshot),
+    coverageSpineLine(spinePath),
+    CLIENT_JOURNEY_RULE,
     `Required coverage lenses:\n${lenses}`,
     `Required JSON contract:\n${contract}`,
     'Assign stable sequential risk IDs RISK-001, RISK-002, and so on. Every risk and lens disposition must cite source_refs.',
@@ -33,15 +48,17 @@ export function buildAnalyzePrompt({ snapshot, lensRegistry, outputJsonPath, out
   ].join('\n\n')
 }
 
-export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSha256, outputPath, featureId = 'BCIN-8194' }) {
+export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSha256, outputPath, featureId = 'BCIN-8194', spinePath }) {
   return [
     `Draft the final ${featureId} QA plan from the typed coverage brief and frozen evidence.`,
     frozenEvidence(snapshot),
     `Coverage brief: ${briefPath}`,
+    coverageSpineLine(spinePath),
     `Coverage boilerplate: ${templatePath}`,
     `Coverage boilerplate SHA-256: ${templateSha256}`,
     `Include the exact binding comment near the title: <!-- template_sha256: ${templateSha256} -->`,
     'Preserve every RISK-### ID, lens disposition, source-family trace, canonical layer, and Journey Synthesis row required by the boilerplate.',
+    CLIENT_JOURNEY_RULE,
     'When evidence does not support a scenario, write an explicit source-backed exclusion under Out of Scope / Assumptions; do not speculate.',
     'Write a - Clarification covering subcategory with one * <P3> Covering <claim_key> per in-scope clarification claim.',
     'Each covering pair uses action = renderTriggerAction and expected = core renderExpected (`Label: relation referent`).',
@@ -73,6 +90,7 @@ export function buildRefactorPrompt({ briefPath, planPath, validationPath, revie
     `Review findings: ${reviewPath}`,
     'The deterministic contract is authoritative: clear every deterministic validation gap, even when the review disputes its representation.',
     'Preserve supported scenarios and source traceability. Resolve unsupported requirements with source-backed exclusions, never speculation.',
+    CLIENT_JOURNEY_RULE,
     `Write only the refactored final plan to ${outputPath}.`,
   ].join('\n\n')
 }

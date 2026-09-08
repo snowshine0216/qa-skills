@@ -374,6 +374,8 @@ BARE-SAMPLING BAN: exercising ONE value in the steps while the Scenario Mapping 
 
 UNIFORM-VALUE RULE: uniform values belong in ONE \`Iterates:\` scenario; separate per-value scenarios are allowed only when behavior or the oracle DIFFERS per value. No single value dimension may exceed 15% of the draft's executable checks without distinct-path evidence.
 
+API-ROUTE IS NOT A CLIENT SKIP: an API route on a spine value is evidence origin, not a skip for the client journey. If \`feasibility.authoring_surfaces\` includes a client host (Library, Workstation, Webstation, BIWeb) and \`feasibility.routes\` includes \`api\`, the draft MUST include a Core Functional Flows (not extra EndToEnd) client journey that Saves/exercises that kind on that host. \`## Automation suggestions\` unit rows are additional, never a substitute: unit-coverage suggestions are additional. Hide-gates, operator Out of Scope, and unused API \`type: replace\` remain skippable.
+
 ## Value roles (mandatory when dimensions[].values[] carry role metadata)
 
 When a spine dimension's \`values[]\` entries are OBJECTS carrying \`role\` metadata (\`representative\` / \`promoted\` / \`collapsed\` — the Task 4B value-equivalence contract), the enumerate-vs-iterate choice is already decided per value; draft exactly:

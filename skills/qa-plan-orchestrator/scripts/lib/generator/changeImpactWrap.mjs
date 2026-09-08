@@ -22,7 +22,7 @@ export async function loadMintInputs(runDir) {
   const spine = await readJson(join(runDir, 'coverage_spine.json'), {})
   const platformMatrix = Array.isArray(spine.platform_matrix) ? spine.platform_matrix : []
   const atoms = mintFindings(generatorVisibleTraceabilityRows(traceText), platformMatrix)
-  return { featureId, platformMatrix, atoms }
+  return { featureId, platformMatrix, atoms, spine }
 }
 
 export async function prependMintBrief(runDir, pending) {
@@ -45,7 +45,7 @@ async function rewritePlans(runDir, atoms) {
   }))
 }
 
-async function persistLiveGaps(runDir, requiredFamilies, platformMatrix) {
+async function persistLiveGaps(runDir, requiredFamilies, liveOptions) {
   const taskPath = join(runDir, 'task.json')
   const [task, run, brief] = await Promise.all([
     readJson(taskPath),
@@ -61,7 +61,7 @@ async function persistLiveGaps(runDir, requiredFamilies, platformMatrix) {
     requiredFamilies,
     templateSha256: run.experiment?.template_sha256 ?? null,
     featureId: task.feature_id || run.feature_id,
-  }, { platformMatrix })
+  }, liveOptions)
   const dynamic_state = { ...task.dynamic_state, validation: live }
   await writeJsonAtomic(taskPath, { ...task, dynamic_state })
   return nextAction(dynamic_state)
@@ -69,8 +69,8 @@ async function persistLiveGaps(runDir, requiredFamilies, platformMatrix) {
 
 export async function applyChangeImpactComplete({ runDir, action, requiredFamilies }) {
   if (!MINT_ACTIONS.has(action)) return null
-  const { atoms, platformMatrix } = await loadMintInputs(runDir)
+  const { atoms, platformMatrix, spine } = await loadMintInputs(runDir)
   await rewritePlans(runDir, atoms)
   await rewriteAutomationPlans(runDir)
-  return persistLiveGaps(runDir, requiredFamilies, platformMatrix)
+  return persistLiveGaps(runDir, requiredFamilies, { platformMatrix, spine })
 }

@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileExists, readJson } from '../../../../../lib/json-io.mjs'
 import { augmentSpineMappingFromDraft, validateSpineCoverage, validateVocabulary } from './spineCoverageValidator.mjs'
+import { apiEvidenceClientJourneyFailures } from './apiEvidenceClientJourney.mjs'
 
 // Pure: rough per-run evidence-size signal feeding the priority budget (Task
 // 2.3, spec §3). Counts populated rows under `## Scenario Mapping Table` —
@@ -169,18 +170,20 @@ export async function loadCoverageLedgerDocument(featureId, runDir) {
   return JSON.parse(await readFile(jsonPath, 'utf8'))
 }
 
-// Pure: build zero or two runValidations check entries for the phase6
-// spine-coverage/vocabulary validators (Task 3.5, spec §3-§4, ADR 0012/0015).
-// Mirrors buildAuditSidecarShapeCheck's zero-or-N pattern: skipped entirely
-// (no entries) when spine.platform_matrix is absent — pre-Milestone-④ runs
-// have no coverage_spine.json (loadCoverageSpine returns {}), keeping the
-// pipeline green. Extracted (rather than left as an inline ternary spread)
-// so "spine absent -> contributes nothing" is directly testable without a
-// heavy phase6 fixture.
+// Pure: build zero or three runValidations check entries for the phase6
+// spine-coverage/vocabulary/api-journey validators (Task 3.5, spec §3-§4,
+// ADR 0012/0015). Mirrors buildAuditSidecarShapeCheck's zero-or-N pattern:
+// skipped entirely (no entries) when spine.platform_matrix is absent —
+// pre-Milestone-④ runs have no coverage_spine.json (loadCoverageSpine
+// returns {}), keeping the pipeline green. Extracted (rather than left as
+// an inline ternary spread) so "spine absent -> contributes nothing" is
+// directly testable without a heavy phase6 fixture.
 export function buildSpineValidationChecks(spine, parsedScenarios, spineMappingTable, advisoryContext) {
   if (!spine?.platform_matrix) return []
+  const apiJourneyFailures = apiEvidenceClientJourneyFailures(spine, parsedScenarios)
   return [
     { label: 'phase6 vocabulary tuple membership', result: validateVocabulary(parsedScenarios, spine.platform_matrix, spine.dimensions), advisoryContext },
     { label: 'phase6 spine coverage', result: validateSpineCoverage(spine, parsedScenarios, spineMappingTable), advisoryContext },
+    { label: 'api-evidenced client journey', result: { ok: apiJourneyFailures.length === 0, failures: apiJourneyFailures }, advisoryContext },
   ]
 }

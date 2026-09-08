@@ -46,11 +46,17 @@ describe('phase 4a Dimension iteration mandate (item 003)', () => {
     expect(p).toMatch(/repeat for all data types/i) // the banned prose roll-up, referenced as banned
   })
 
+  it('the 4a mandate teaches that unit-coverage suggestions are additional', () => {
+    const p = buildPhase4aDescription({ featureId: 'X', runDir: '/r', paths: { outputDraftPath: '/r/d.md' }, task: { priority_budget: { budget: 40 } }, featureTokenBlock: '' })
+    expect(p).toContain('unit-coverage suggestions are additional')
+  })
+
   it('the phase4a-contract.md embeds the same grammar line and a Forbidden Structure Iterates entry', () => {
     const grammar = canonicalGrammarLine()
     const contract = readFileSync(join(REPO_ROOT, 'skills/qa-plan-orchestrator/references/phase4a-contract.md'), 'utf8')
     expect(contract).toContain(grammar)
     expect(contract).toMatch(/without an `Iterates:` declaration line/)
+    expect(contract).toContain('unit-coverage suggestions are additional')
   })
 
   it('the 4b preservation block embeds the byte-identical grammar and an Iterates preservation clause', () => {

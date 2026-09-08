@@ -1,3 +1,9 @@
+## [0.17.3.23] - 2026-09-08
+
+### Fixed
+
+- **API-route is evidence origin, not a client skip.** Simplified v5 and phase-6 fail closed (`api-evidenced client kind uncovered`) when a spine value has `routes` including `api` and `authoring_surfaces` including Library, Workstation, Webstation, or BIWeb, but no in-scope client journey. Unit-coverage suggestion rows are additional, never a substitute. Hide-gates, operator Out of Scope, and unused API `type: replace` stay skippable. v5 analyze/draft/refactor prompts receive `coverage_spine.json` as a path to read.
+
 ## [0.17.3.22] - 2026-09-08
 
 ### Fixed

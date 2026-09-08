@@ -94,6 +94,10 @@ resolver now has a following clarification gate.
 | 5b | Checkpoint Refactor | Evaluate shipment-readiness checkpoints, refactor draft |
 | 7 | Finalization | Promote best draft to `qa_plan_final.md`, emit hash-bound `qa_automation_requirements.json` and always-emitted `qa_clarification_closure.json`, send Feishu notification (Teams optional via `NOTIFY_TEAMS=true`) |
 
+#### API-route is evidence origin, not a client skip
+
+A spine value whose `feasibility.routes` includes `api` and whose `authoring_surfaces` includes a client host (Library, Workstation, Webstation, BIWeb) still needs a **Core Functional Flows** client journey on that host. Modeling/API tests prove the kind exists; they do not replace Save as a Filter / Save All as a Filter (or the equivalent user action). `## Automation suggestions` unit rows are additional, never a substitute: unit-coverage suggestions are additional. Hide-gates, operator Out of Scope, and unused API `type: replace` remain skippable. Simplified v5 now fails closed (`api-evidenced client kind uncovered`) when those journeys are missing.
+
 ## Usage
 
 ```bash

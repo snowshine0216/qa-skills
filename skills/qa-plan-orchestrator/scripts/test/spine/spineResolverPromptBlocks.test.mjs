@@ -100,6 +100,12 @@ describe('valueEquivalenceBlock (Task 4B)', () => {
     expect(text).toMatch(/observab/i)
   })
 
+  it('teaches that API-only routes do not skip a client journey when authoring_surfaces include Library', () => {
+    expect(text).toContain('Library')
+    expect(text).toMatch(/API-only `routes` do not skip a client journey/)
+    expect(text).toContain('unit-coverage suggestions are additional')
+  })
+
   it('is wired into buildSpineResolverPrompt', () => {
     const prompt = buildSpineResolverPrompt({ featureId: 'X1', runDir: '/run', decision: {} })
     expect(prompt).toContain('references/value-boundary-classes.md')
