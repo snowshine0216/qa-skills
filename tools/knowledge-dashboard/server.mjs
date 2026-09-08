@@ -97,6 +97,7 @@ async function createContext({
   const partitionRootProvider = () => releasePartitions({ roots, config })
   const artifacts = createArtifactReader({
     repoRoot: roots.mainRoot, knowledgeRoot: roots.knowledgeRoot, sourceId: config.default_source,
+    syncRoot: roots.syncRoot,
     partitionRootProvider: async () => (await partitionRootProvider()).filter(item => item.partitionRoot).map(item => ({
       sourceId: item.source.id, release: item.release, root: item.partitionRoot,
     })),

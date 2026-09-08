@@ -1,3 +1,10 @@
+## [0.17.3.25] - 2026-09-08
+
+### Fixed
+
+- **Sync all releases no longer 404s on `content/undefined`.** Live Confluence children expose `id`; folder selection now maps `page_id ?? id` so all-releases sync uses real page IDs.
+- **Dashboard inventory loads after all-releases sync.** Partition proposals whose `body_path` traverses to the confluence-sync mirror are inlined for preview instead of failing confinement and 400ing `/api/artifacts`.
+
 ## [0.17.3.24] - 2026-09-08
 
 ### Fixed

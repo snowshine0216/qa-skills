@@ -190,3 +190,51 @@ describe('dashboard readers over the committed corpus', () => {
     expect(detail.case.trace.rejected.length).toBeGreaterThan(0)
   })
 })
+
+describe('inventory preview for confluence-sync staging proposals', () => {
+  let syncRoot
+
+  beforeAll(async () => {
+    syncRoot = await mkdtemp(resolve(tmpdir(), 'knowledge-dashboard-sync-mirror-'))
+    const partitionRoot = resolve(syncRoot, 'staging', 'source-a', '26.08')
+    const mirrorBody = 'FULL_MIRROR_BODY unique-sync-root-page-bytes-26.08\n'
+    const proposalId = 'proposal:sync-mirror-body'
+    const proposal = {
+      semantic_digest: `sha256:${'c'.repeat(64)}`, source_snapshot: `sha256:${'d'.repeat(64)}`,
+      source: { artifact_id: 'source:sync-mirror', title: 'Sync mirror page' },
+      article: {
+        title: 'Sync mirror proposal', type: 'domain', slug: 'sync-mirror-proposal', compatibility_tags: [],
+        available_at: '2026-08-05T00:00:00.000Z', facets: {},
+        body_path: '../../../mirror/source-a/26.08/pages/1/versions/1/page.md',
+        body_preview: 'short stub preview',
+      },
+    }
+    await mkdir(resolve(partitionRoot, 'inventory'), { recursive: true })
+    await mkdir(resolve(partitionRoot, 'staging'), { recursive: true })
+    await mkdir(resolve(syncRoot, 'mirror', 'source-a', '26.08', 'pages', '1', 'versions', '1'), { recursive: true })
+    await writeFile(resolve(syncRoot, 'mirror', 'source-a', '26.08', 'pages', '1', 'versions', '1', 'page.md'), mirrorBody)
+    await writeFile(resolve(partitionRoot, 'staging', 'sync-mirror-body.json'), JSON.stringify(proposal))
+    await writeFile(resolve(partitionRoot, 'inventory', 'artifacts.json'), JSON.stringify({ artifacts: [{
+      artifact_id: proposalId, kind: 'staging-proposal', status: 'staged',
+      path: 'staging/sync-mirror-body.json', title: 'Sync mirror proposal',
+    }] }))
+  })
+
+  afterAll(async () => {
+    await rm(syncRoot, { recursive: true, force: true })
+  })
+
+  it('resolves a partition proposal body_path that traverses to the sync-root mirror', async () => {
+    const partitionRoot = resolve(syncRoot, 'staging', 'source-a', '26.08')
+    const mirrorBody = 'FULL_MIRROR_BODY unique-sync-root-page-bytes-26.08\n'
+    const proposalId = 'proposal:sync-mirror-body'
+    const reader = createArtifactReader({
+      repoRoot, knowledgeRoot, sourceId: 'source-a', syncRoot,
+      partitionRootProvider: async () => [{ sourceId: 'source-a', release: '26.08', root: partitionRoot }],
+    })
+
+    await expect(reader.inventoryPreview(proposalId)).resolves.toMatchObject({
+      promotion_preview: { candidate_content: expect.stringContaining(mirrorBody) },
+    })
+  })
+})

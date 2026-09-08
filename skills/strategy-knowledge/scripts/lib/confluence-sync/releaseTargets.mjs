@@ -11,7 +11,7 @@ export function normalizeReleaseKey(title) {
 const parsePattern = pattern => new RegExp(pattern, 'i')
 
 const toReleaseFolder = folder => Object.freeze({
-  page_id: String(folder.page_id),
+  page_id: String(folder.page_id ?? folder.id),
   title: String(folder.title),
   release_key: normalizeReleaseKey(folder.title),
 })

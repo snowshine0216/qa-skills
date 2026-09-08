@@ -29,6 +29,22 @@ describe('releaseTargets', () => {
     expect(result.diagnostics).toEqual([])
   })
 
+  it('maps live listChildren rows with id (no page_id) to numeric page_id values in the same deterministic order', () => {
+    const children = [
+      { id: '301', title: 'Notes', parent_id: '100' },
+      { id: '303', title: '26.07', parent_id: '100' },
+      { id: '302', title: '26.08', parent_id: '100' },
+    ]
+
+    const result = selectReleaseFolders(children, '^(\\d{2})[._](\\d{2})$')
+
+    expect(result.folders).toEqual([
+      { page_id: '303', title: '26.07', release_key: '26.07' },
+      { page_id: '302', title: '26.08', release_key: '26.08' },
+    ])
+    expect(result.diagnostics).toEqual([])
+  })
+
   it('reports release key collisions with both page IDs when normalized folders disagree on identity', () => {
     const children = [
       { page_id: '401', title: '26.8', parent_id: '100' },

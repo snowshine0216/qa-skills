@@ -12,6 +12,13 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — knowledge sync all-releases (v0.17.3.25)
+
+- [ ] **Surface preview fallback.** `rewriteProposalBodyPath` clears `body_path` and keeps the short stub when the mirror file is missing or unreadable, with `fallback_reason: null`. Review Center can present that stub as publisher bytes.
+- [ ] **Cap inlined mirror reads.** Preview `readFile` has no size bound; a large attachment or scratch file under `syncRoot` can inflate `/api/artifacts` and digest mapping.
+- [ ] **Publish partition proposals.** `publishProposal` still rejects `../../../mirror/...` `body_path`. Dashboard preview and apply-feedback are not the same bytes path.
+- [ ] **Staging partitions lack `manifest.json`.** After all-releases sync, summary/releases fail closed with `Incomplete release partition for cqt-feature-qa/25.04` because the manifest lives under the mirror, not the staging partition.
+
 ## Followups — Customer Defect Trends chart caps (v0.17.3.24)
 
 - [ ] **Define over-cap trend rendering.** Keep the requested 75-ticket / 150-day axes while preserving visible, focusable evidence when future values exceed those caps.

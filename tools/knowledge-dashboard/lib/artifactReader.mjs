@@ -4,6 +4,7 @@ import { normalizeInventory } from './knowledgeInventory.mjs'
 import { readConfinedPreview } from './pathPolicy.mjs'
 import { referenceId } from './referenceReader.mjs'
 import { resolveCandidatePublication } from '../../../skills/strategy-knowledge/scripts/lib/corpus/proposalPublication.mjs'
+import { rewriteProposalBodyPath } from './rewriteProposalBodyPath.mjs'
 
 const TEXT_EXTENSIONS = new Set(['.md', '.json', '.txt', '.html', '.csv', '.yaml', '.yml'])
 const REVIEW_MAX_BYTES = 16 * 1024 * 1024
@@ -182,7 +183,7 @@ export function createArtifactReader(context) {
       if (proposalPreview.truncated) throw new Error(`Staging proposal exceeds the ${REVIEW_MAX_BYTES} bytes limit`)
       const proposal = JSON.parse(proposalPreview.bytes.toString('utf8'))
       const resolved = await resolveCandidatePublication({
-        knowledgeRoot: root, proposal,
+        knowledgeRoot: root, proposal: await rewriteProposalBodyPath({ proposal, knowledgeRoot: root, syncRoot: context.syncRoot }),
       })
       promotionPreview = Object.freeze({
         ...resolved,
