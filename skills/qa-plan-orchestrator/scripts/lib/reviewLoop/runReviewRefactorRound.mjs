@@ -14,6 +14,7 @@ import {
   preparePhase5aSeededRound,
 } from './phase5aSeededRound.mjs'
 import { loadPendingRefactorRepair } from './refactorRepairPaths.mjs'
+import { extractDisposition } from '../postValidate/reviewDispositionParsing.mjs'
 
 async function hasContent(path) {
   try {
@@ -41,8 +42,14 @@ async function dispatchAgent(agent, phaseId, runDir, runSingleAgentFn) {
   })
 }
 
+function isPhase5bAcceptDisposition(phaseId, deltaContent) {
+  return phaseId === 'phase5b'
+    && extractDisposition(deltaContent, ['## Final Disposition']) === 'accept'
+}
+
 async function dispatchRefactorLeg({
   phaseId, featureId, runDir, task, round, paths, runSingleAgentFn, includeSeedsOnFail,
+  skipAcceptDisposition = true,
 }) {
   let refactor
   try {
@@ -58,6 +65,8 @@ async function dispatchRefactorLeg({
     inputDraftPath: refactor.inputDraftPath,
     outputDraftPath: refactor.outputDraftPath,
   })
+  const deltaContent = await readFile(refactor.reviewDeltaPath, 'utf8')
+  if (skipAcceptDisposition && isPhase5bAcceptDisposition(phaseId, deltaContent)) return paths
   await dispatchAgent(refactor, phaseId, runDir, runSingleAgentFn)
   return paths
 }
@@ -146,6 +155,7 @@ export async function runReviewRefactorRound({
     return dispatchRefactorLeg({
       phaseId, featureId, runDir, task, round, paths, runSingleAgentFn,
       includeSeedsOnFail: false,
+      skipAcceptDisposition: false,
     })
   }
 

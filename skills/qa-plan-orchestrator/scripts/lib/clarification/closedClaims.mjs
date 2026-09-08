@@ -6,7 +6,7 @@ import { classifyGroup } from './evidence.mjs'
 import { validateClosingValue } from './grammars.mjs'
 import { evidenceBindingSha256 } from './closure.mjs'
 
-const EXECUTABLE_CORE = Object.freeze([
+export const EXECUTABLE_CORE = Object.freeze([
   'trigger_action', 'affected_property', 'expected_transition', 'observable_oracle',
 ])
 const CLOSED = new Set(['accepted', 'vacated'])
@@ -23,15 +23,32 @@ function selectedClosingValue(decision) {
   return decision?.selected_choice_id === 'other' ? decision.other_payload : null
 }
 
-function resolvedClaimKey(group, closingValue) {
+function usableDeclared(value) {
+  if (typeof value !== 'string' || value.length === 0 || value === MISSING_IDENTITY) return null
+  return value
+}
+
+function affectedFromGroup(group, closingValue) {
+  if (group.implicated_property !== 'affected_property') return group.affected_property
+  return closingValue?.name
+    ?? usableDeclared(group.declared_affected_property)
+    ?? (group.affected_property === MISSING_IDENTITY ? null : group.affected_property)
+}
+
+function resolvedIdentity(group, closingValue) {
   const trigger = group.trigger === MISSING_IDENTITY ? [] : group.trigger
-  const affected = group.implicated_property === 'affected_property'
-    ? (closingValue?.name ?? (group.affected_property === MISSING_IDENTITY ? null : group.affected_property))
-    : group.affected_property
+  return {
+    trigger_ref_hashes: Array.isArray(trigger) ? [...trigger] : [],
+    affected_property: affectedFromGroup(group, closingValue) ?? null,
+  }
+}
+
+function resolvedClaimKey(group, closingValue) {
+  const identity = resolvedIdentity(group, closingValue)
   return claimKeyFor({
     coverage_coordinates: group.coverage_coordinates,
-    trigger,
-    affected_property: affected,
+    trigger: identity.trigger_ref_hashes,
+    affected_property: identity.affected_property,
   })
 }
 
@@ -109,7 +126,7 @@ function claimUnresolved(properties, coveringKind) {
   ))
 }
 
-function toClaim(claimKey, rows) {
+function toClaim(claimKey, rows, identity) {
   const properties = vacateSiblings(rows).sort((a, b) => (
     ALL_PROPERTIES.indexOf(a.implicated_property) - ALL_PROPERTIES.indexOf(b.implicated_property)
   ))
@@ -117,6 +134,8 @@ function toClaim(claimKey, rows) {
   return {
     claim_key: claimKey,
     coverage_coordinates: properties[0]?.coverage_coordinates || [],
+    trigger_ref_hashes: [...(identity?.trigger_ref_hashes || [])],
+    affected_property: identity?.affected_property ?? null,
     covering_kind,
     unresolved: claimUnresolved(properties, covering_kind),
     unconfirmed: rows.some((row) => row.spine_row_status === 'unconfirmed'),
@@ -135,13 +154,14 @@ export function claimsFromProposals(proposals, decisions = {}, featureId, contex
   const byKey = new Map()
   for (const group of groups) {
     const row = { ...propertyRow(group, decisions), spine_row_status: group.spine_row_status }
+    const identity = resolvedIdentity(group, row.closing_value)
     const key = resolvedClaimKey(group, row.closing_value)
-    const current = byKey.get(key) || []
-    byKey.set(key, [...current, row])
+    const current = byKey.get(key) || { rows: [], identity }
+    byKey.set(key, { rows: [...current.rows, row], identity: current.identity })
   }
   return [...byKey.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([claimKey, rows]) => toClaim(claimKey, rows))
+    .map(([claimKey, grouped]) => toClaim(claimKey, grouped.rows, grouped.identity))
 }
 
 export function closingProperties(claim) {

@@ -24,6 +24,7 @@ const TICKET_03_RULES = [
   '- Presence-only expected text without appear, remain-visible, hide, or remain-absent is an expected_transition gap.',
   '- In-menu spine coordinates that are neither evidenced nor excluded are applicability gaps.',
   '- Extra properties without an implication citation are dropped.',
+  '- For every in-scope claim, emit the four executable-core properties (trigger_action, affected_property, expected_transition, observable_oracle) or an applicability not_applicable. Extra properties are not required.',
   '- documentation_weakness, exploratory_unknown, and execution_feasibility are not asked.',
 ]
 

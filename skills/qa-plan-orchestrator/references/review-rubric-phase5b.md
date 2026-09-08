@@ -50,7 +50,7 @@ Run explicit shipment-readiness checkpoints after Phase 5a and before the final 
 ## Required Checkpoints
 
 - `Checkpoint 1` Requirements Traceability
-- `Checkpoint 2` Black-Box Behavior Validation
+- `Checkpoint 2` Black-Box Behavior Validation — do not fail dedicated covering pairs that match `renderExpected`; those pairs are the publication projection, not overlay stubs, and Phase 5b must not rewrite them.
 - `Checkpoint 3` Integration Validation
 - `Checkpoint 4` Environment Fidelity
 - `Checkpoint 5` Regression Impact

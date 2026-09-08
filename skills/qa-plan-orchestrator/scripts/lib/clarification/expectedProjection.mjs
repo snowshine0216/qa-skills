@@ -1,3 +1,4 @@
+import { validateClosingValue } from './grammars.mjs'
 import { EXTRA_PROPERTIES } from './schema.mjs'
 
 const PAYLOAD = Object.freeze({
@@ -31,9 +32,9 @@ function extraClauses(properties) {
   return EXTRA_PROPERTIES.flatMap((property) => {
     const value = properties?.[property]
     if (!value || !PAYLOAD[property]) return []
-    const prose = proseText(value)
-    if (prose) return [`${property}: ${prose}`]
-    return [`${property}: ${PAYLOAD[property](value)}`]
+    const grammar = validateClosingValue(property, value)
+    if (!grammar.ok) return []
+    return [`${property}: ${PAYLOAD[property](grammar.closing_value)}`]
   })
 }
 

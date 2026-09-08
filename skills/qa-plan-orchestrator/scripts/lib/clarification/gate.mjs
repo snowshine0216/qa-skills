@@ -5,6 +5,7 @@ import { emitClarificationRound } from './emitRound.mjs'
 import { ingestClarificationRound } from './ingest.mjs'
 import { loadOrDispatchClarificationProposals } from './analysisDispatch.mjs'
 import { keepAskedItems } from './keepAsked.mjs'
+import { persistMissingCores } from './missingCoresIo.mjs'
 import { loadClarificationDecisions, overlayLiveSpine } from './overlayIo.mjs'
 import { runWithRecapture } from './recapture.mjs'
 import { reopenClarificationQuestions } from './reask.mjs'
@@ -64,7 +65,42 @@ async function packetForGate({ featureId, runDir, env, proposals, askedAt, now, 
     featureType: env.FQPO_FEATURE_TYPE || null,
     legacyReference: env.FQPO_LEGACY_REFERENCE || null,
   })
-  return { ...built.packet, items: keepAskedItems(built.packet.items, decisions) }
+  return {
+    packet: { ...built.packet, items: keepAskedItems(built.packet.items, decisions) },
+    proposals: loaded,
+    spine: liveSpine,
+  }
+}
+
+function haltPacketForUnresolved(rebuilt, decisions) {
+  const filtered = { ...rebuilt.packet, items: keepAskedItems(rebuilt.packet.items, decisions) }
+  if (filtered.items.length > 0) return filtered
+  return rebuilt.packet
+}
+
+async function throwUnresolvedHalt({ persistHalt, haltText = 'HALT_CLARIFICATION_UNRESOLVED\n' }) {
+  const error = clarificationUnresolvedError(haltText)
+  if (persistHalt) await persistHalt(error)
+  throw error
+}
+
+async function haltMissingCores({
+  featureId, runDir, env, proposals, decisions, packet, askedAt, now, spine,
+  resumeVerb, persistHalt,
+}) {
+  const appended = await persistMissingCores({ runDir, env, proposals, decisions, featureId })
+  if (!appended.claims.some((claim) => claim.unresolved)) return { proceed: true, packet }
+  const rebuilt = buildClarificationPacket({
+    featureId,
+    askedAt: askedAt || now,
+    proposals: appended.proposals,
+    spine,
+    featureType: env.FQPO_FEATURE_TYPE || null,
+    legacyReference: env.FQPO_LEGACY_REFERENCE || null,
+  })
+  const next = haltPacketForUnresolved(rebuilt, decisions)
+  if (next.items.length === 0) await throwUnresolvedHalt({ persistHalt })
+  await haltUnresolved({ runDir, packet: next, resumeVerb, featureId, persistHalt })
 }
 
 export async function runClarificationGate({
@@ -75,9 +111,14 @@ export async function runClarificationGate({
   const decisions = await recaptureAndIngest({
     runDir, recapture, outstanding, frozenBound, workbookPath, env, now, spine, reaskIds,
   })
-  const packet = await packetForGate({
+  const built = await packetForGate({
     featureId, runDir, env, proposals, askedAt, now, spine, decisions,
   })
-  if (packet.items.length === 0) return { proceed: true, packet }
-  await haltUnresolved({ runDir, packet, resumeVerb, featureId, persistHalt })
+  if (built.packet.items.length > 0) {
+    await haltUnresolved({ runDir, packet: built.packet, resumeVerb, featureId, persistHalt })
+  }
+  return haltMissingCores({
+    featureId, runDir, env, proposals: built.proposals, decisions, packet: built.packet,
+    askedAt, now, spine: built.spine, resumeVerb, persistHalt,
+  })
 }

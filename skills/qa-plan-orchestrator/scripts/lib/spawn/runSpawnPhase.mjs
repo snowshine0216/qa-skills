@@ -12,12 +12,13 @@ import { writeRoundFeedbackArtifact } from '../postValidate/validationRunner.mjs
 import { archiveFailedRoundOutputs } from '../postValidate/roundArchival.mjs'
 import { runPostValidation } from '../postValidate/runPostValidation.mjs'
 import { Phase5aReviewReturn } from '../postValidate/phase5aCompletionPolicy.mjs'
+import { Phase5bReviewReturn } from '../postValidate/phase5bCompletionPolicy.mjs'
 import { dispatchPhase5aReviewReturn } from './dispatchPhase5aReviewReturn.mjs'
+import { dispatchPhase5bReviewReturn } from './dispatchPhase5bReviewReturn.mjs'
 import { preparePhase3Artifacts, isPhase3ResumeAfterDispatch } from '../postValidate/postValidatePhase3.mjs'
 import { findLatestPhaseDraftPath, resolvePreviousDraftPath, seedOutputDraftCopy } from '../draftPaths/draftPathResolver.mjs'
 import { emitGestureLintArtifact } from './gestureLintArtifact.mjs'
-import { spawnPhase1Agents } from './spawnPhase1.mjs'
-import { finalizeFrozenPhase1 } from './spawnPhase1.mjs'
+import { spawnPhase1Agents, finalizeFrozenPhase1 } from './spawnPhase1.mjs'
 import { readFrozenRuntime } from '../frozenEvidence/runtime.mjs'
 import { spawnPhase4aShards } from './spawnPhase4a.mjs'
 import { spawnPhase4cAgents } from './spawnPhase4c.mjs'
@@ -105,7 +106,6 @@ async function applyMaxAttemptsGuardrail(featureId, runDir, phaseId, state, atte
   }
   return { state: nextState, ceiling, cachedResume }
 }
-
 // Setup + gates half of runSpawnPhase: loads state, applies early-return
 // gates, and runs the max-attempts guardrail. Returns { done: true } for an
 // early return, or the full dispatch context otherwise.
@@ -128,7 +128,6 @@ async function dispatchSpawnPhase(featureId, runDir, phaseId, { state, attemptsK
     await repairPoisonedCacheOnError(() => spawnPhase4cAgents(featureId, runDir, state), { phaseId, featureId, runDir, state, attemptsKey, ceiling, cachedResume })
   } else if (phaseId === 'phase5a' || phaseId === 'phase5b') {
     // Split review: the subagent writes findings, the orchestrator applies them.
-    // The guard that stood here rejected inline dispatch (CLAUDE.md "Spawn Bridge").
     if (phaseId === 'phase5a') {
       const phase5aDraftPath = await resolvePreviousDraftPath(state.task, runDir, 'phase5a')
       if (phase5aDraftPath) {
@@ -167,8 +166,9 @@ export async function runSpawnPhase(featureId, runDir, phaseId) {
   try {
     await runPostValidation(featureId, runDir, phaseId, phaseDurationMs)
   } catch (error) {
-    if (!(error instanceof Phase5aReviewReturn)) throw error
-    await dispatchPhase5aReviewReturn(featureId, runDir)
+    if (error instanceof Phase5aReviewReturn) await dispatchPhase5aReviewReturn(featureId, runDir)
+    else if (error instanceof Phase5bReviewReturn) await dispatchPhase5bReviewReturn(featureId, runDir)
+    else throw error
   }
 }
 

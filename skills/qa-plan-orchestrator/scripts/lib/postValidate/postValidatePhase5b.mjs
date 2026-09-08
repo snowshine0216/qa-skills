@@ -5,14 +5,8 @@
 // (batch-8 step 7), draftBoundaryHelpers (batch-8 step 13),
 // auditSidecarShapeCheck + reviewDispositionParsing (batch-8 step 15),
 // runValidations (batch-8 step 1), readRequiredText (batch-8 step 2).
-//
-// Split into postValidatePhase5b (draft resolution + no-diff gate + finalize),
-// runPhase5bValidations (auxiliary state + the runValidations call +
-// blocking-requirements gate), and reconcilePhase5b (the phase5a-merges
-// sidecar resolution + non-fatal reconciliation try/catch) to clear the
-// 50-line function limit — pure structural split, same pattern as batch-8
-// step 14's postValidatePhase4c split. The try/catch is LIFTED WHOLE into
-// reconcilePhase5b, never re-nested — signal-propagation invariant preserved.
+// Split into postValidatePhase5b, runPhase5bValidations, and reconcilePhase5b
+// — the try/catch is lifted whole into reconcilePhase5b, never re-nested.
 import { resolvePreviousDraftPath, resolveDraftPath, findLatestPhaseDraftPath } from '../draftPaths/draftPathResolver.mjs'
 import { saveState } from '../workflowState/runStateIO.mjs'
 import {
@@ -24,6 +18,7 @@ import { validateDraftCoveragePreservation } from '../coveragePreservation/cover
 import { validateCheckpointAudit } from '../reviewContracts/checkpointAuditContract.mjs'
 import { validateCheckpointDelta, validateCheckpointResolutionConsistency } from '../reviewContracts/checkpointDeltaContract.mjs'
 import { validateJourneySynthesisTablePreservation } from '../reviewContracts/journeySynthesisContract.mjs'
+import { validateClarificationCovering } from '../reviewContracts/clarificationCoveringContract.mjs'
 import { validateExecutableSteps, validateNoDraftUsageSection } from '../reviewContracts/executableStepsContract.mjs'
 import { validateRoundProgression, parseRoundFromDraftPath } from '../reviewContracts/phase5aAcceptanceGateContract.mjs'
 import { loadDesignVocabulary } from '../promptDrafting/designVocabulary.mjs'
@@ -40,6 +35,7 @@ import { readRequiredText } from './requiredTextReader.mjs'
 import { applyPendingReviewNoticeAtBoundary } from './draftBoundaryHelpers.mjs'
 import { loadAuditSidecar, buildAuditSidecarShapeCheck } from './auditSidecarShapeCheck.mjs'
 import { extractDisposition } from './reviewDispositionParsing.mjs'
+import { decidePhase5bCompletion, Phase5bReviewReturn } from './phase5bCompletionPolicy.mjs'
 import { decideReviewTransition } from '../reviewLoop/reviewTransition.mjs'
 import { loadCoverageLedgerDocument } from '../spine/coverageLedgerMapping.mjs'
 import { runPhase5bReconciliation } from '../runPhase5bReconciliation.mjs'
@@ -57,6 +53,7 @@ async function runPhase5bValidations(featureId, runDir, state, { checkpointAudit
   await runValidations('phase5b', runDir, [
     { label: 'phase5b round progression', result: validateRoundProgression({ task: state.task, phaseId: 'phase5b', producedDraftPath: draftPath, expectedDraftPath: '' }) },
     { label: 'phase5b executable steps', result: validateExecutableSteps(afterContent, { designVocab }) },
+    { label: 'phase5b clarification covering', result: validateClarificationCovering({ featureId, runDir, planText: afterContent }) },
     { label: 'phase5b reviewed coverage preservation', result: validateDraftCoveragePreservation(beforeContent, afterContent, { auditSidecar: phase5bAuditSidecar }) },
     { label: 'phase5b journey synthesis preservation', result: validateJourneySynthesisTablePreservation(beforeContent, afterContent, { auditSidecar: phase5bAuditSidecar }) },
     { label: 'phase5b checkpoint audit', result: validateCheckpointAudit(checkpointAuditContent, {
@@ -196,5 +193,7 @@ export async function postValidatePhase5b(featureId, runDir, state) {
   await writeArtifactLookup(featureId, runDir)
   await saveState(nextState)
   await completeRefactorRepair({ phaseId: 'phase5b', runDir, outputFiles: validatedOutputFiles })
-  console.log('PHASE_5B_COMPLETE')
+  const completion = decidePhase5bCompletion({ transition })
+  if (completion.announceComplete) console.log('PHASE_5B_COMPLETE')
+  if (completion.dispatchNextRound) throw new Phase5bReviewReturn()
 }

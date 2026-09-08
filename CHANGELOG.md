@@ -1,3 +1,16 @@
+## [0.17.3.22] - 2026-09-08
+
+### Fixed
+
+- **Covering join is a Phase 5b gate; untyped `other_payload` is not an oracle.** `renderExpected` drops string / `{ statement }` extras. Live v5-draft is prepended with a covering occupancy table of exact `claim_key` / action / expected bytes. 5b post-validate runs `joinCoverings` on the current draft; accept cannot print `PHASE_5B_COMPLETE` when occupancy fails. Product P0/P1 leaves stay human prose.
+
+## [0.17.3.21] - 2026-09-07
+
+### Fixed
+
+- **Executable cores must close before v5-draft.** After clarification ingest, unresolved in-scope claims re-open a non-empty workbook instead of proceeding. Unique source-closed cores merge onto the same claim key. An open `affected_property` gap keeps the parent slug so persist does not mint a sibling `trc_*`. Phase 7 still refuses empty unresolved packets with a halt, not a silent proceed.
+- **Phase 5b self_loop no longer enters Phase 7.** `return phase5b` does not print `PHASE_5B_COMPLETE`; it throws `Phase5bReviewReturn` and re-dispatches the next 5b round so `SPAWN_MANIFEST` exits `run.sh` before finalization. Accept still completes. A 5b accept skips a no-op `qa-refactor` unless a pending refactor-only repair is pinned. (`0.17.3.20` on `main` is the CDA password ship; this self_loop landed with #839.)
+
 ## [0.17.3.20] - 2026-09-07
 
 ### Added

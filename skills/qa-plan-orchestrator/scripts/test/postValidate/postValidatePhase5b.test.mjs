@@ -7,7 +7,7 @@
 // scenario silently missing from the phase5b checkpoint draft, with no
 // audit sidecar entry, must halt the phase. This test must go red under
 // that same mutation.
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, vi } from 'vitest'
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,6 +15,11 @@ import {
   postValidatePhase5b,
   resolveAcceptedPhase5bDraftPath,
 } from '../../lib/postValidate/postValidatePhase5b.mjs'
+import { Phase5bReviewReturn } from '../../lib/postValidate/phase5bCompletionPolicy.mjs'
+import { claimsFromProposals } from '../../lib/clarification/closedClaims.mjs'
+import { joinCoverings } from '../../lib/clarification/coveringJoin.mjs'
+import { claimKeyFor } from '../../lib/clarification/identity.mjs'
+import { COMPOSE, HASH, closedCoreProposals } from '../clarification/fixtures.mjs'
 import { loadState } from '../../lib/workflowState/runStateIO.mjs'
 import {
   FOUNDATIONAL_CHECK_IDS,
@@ -203,6 +208,7 @@ describe('postValidatePhase5b — foundation gate follows the generator stamp', 
 
   it('simplified without a cert or ledger completes 5b post-validation', async () => {
     const featureId = 'TEST-5B-FOUNDATION-SIMP'
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     runDir = mkdtempSync(join(tmpdir(), 'phase5b-foundation-simp-'))
     mkdirSync(join(runDir, 'context'), { recursive: true })
     mkdirSync(join(runDir, 'drafts'), { recursive: true })
@@ -228,9 +234,173 @@ describe('postValidatePhase5b — foundation gate follows the generator stamp', 
     writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}.md`), ACCEPTING_CHECKPOINT_AUDIT)
     writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), ACCEPTING_CHECKPOINT_DELTA)
 
-    await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
-      .resolves.toBeUndefined()
-    expect(existsSync(join(runDir, 'context', `coverage_ledger_${featureId}.json`))).toBe(false)
-    expect(existsSync(join(runDir, 'context', `foundational_readiness_${featureId}.json`))).toBe(false)
+    try {
+      await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
+        .resolves.toBeUndefined()
+      expect(logSpy).toHaveBeenCalledWith('PHASE_5B_COMPLETE')
+      expect(existsSync(join(runDir, 'context', `coverage_ledger_${featureId}.json`))).toBe(false)
+      expect(existsSync(join(runDir, 'context', `foundational_readiness_${featureId}.json`))).toBe(false)
+    } finally {
+      logSpy.mockRestore()
+    }
+  })
+})
+
+const RETURNING_CHECKPOINT_DELTA = [
+  '## Blocking Checkpoint Resolution',
+  '- none',
+  '## Advisory Checkpoint Resolution',
+  '- none',
+  '## Final Disposition',
+  '- return phase5b',
+  '',
+].join('\n')
+
+describe('postValidatePhase5b — completion announcement follows disposition', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  it('throws Phase5bReviewReturn on return phase5b and does not print PHASE_5B_COMPLETE', async () => {
+    const featureId = 'TEST-5B-RETURN-NO-COMPLETE'
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    runDir = mkdtempSync(join(tmpdir(), 'phase5b-return-complete-'))
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    mkdirSync(join(runDir, 'drafts'), { recursive: true })
+    writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+      feature_id: featureId,
+      generator: 'simplified',
+    }))
+    const beforeDraft = [
+      '- Sorting',
+      '    - Ascending',
+      '        - <P1> scenario alpha',
+      '            - Applies to: Library-Report/grid',
+      '            - Open the grid and sort ascending',
+      '                - Rows appear in ascending order',
+      '        - <P1> scenario beta',
+      '            - Applies to: Library-Report/grid',
+      '            - Open the grid and sort descending',
+      '                - Rows appear in descending order',
+      '',
+    ].join('\n')
+    const afterDraft = [
+      '- Sorting',
+      '    - Ascending',
+      '        - <P1> scenario alpha',
+      '            - Applies to: Library-Report/grid',
+      '            - Open the grid and sort ascending',
+      '                - Rows appear in ascending order',
+      '        - <P1> scenario beta',
+      '            - Applies to: Library-Report/grid',
+      '            - Open the grid and sort descending',
+      '                - Rows appear in descending order after the checkpoint rewrite',
+      '',
+    ].join('\n')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), beforeDraft)
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), afterDraft)
+    writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}.md`), ACCEPTING_CHECKPOINT_AUDIT)
+    writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), RETURNING_CHECKPOINT_DELTA)
+
+    try {
+      await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
+        .rejects.toBeInstanceOf(Phase5bReviewReturn)
+      expect(logSpy).not.toHaveBeenCalledWith('PHASE_5B_COMPLETE')
+    } finally {
+      logSpy.mockRestore()
+    }
+  })
+})
+
+const COMPOSE_KEY = claimKeyFor({
+  coverage_coordinates: [COMPOSE],
+  trigger: [HASH.trigger],
+  affected_property: 'clock_label',
+})
+
+const HUMAN_PRODUCT_DRAFT = [
+  '- Sorting',
+  '    - Persist',
+  '        * <P0> Saved filter remains listed',
+  '            - Applies to: Library-Report/grid',
+  '            - Save the filter as a standalone filter',
+  '                - The saved filter remains listed as a standalone filter',
+  '        * <P1> Public Filters folder still lists the saved filter',
+  '            - Applies to: Library-Report/grid',
+  '            - Open Public Filters after saving',
+  '                - The saved filter remains listed as a standalone filter',
+  '',
+].join('\n')
+
+const COVERING_AFTER_DRAFT = [
+  '- Sorting',
+  '    - Persist',
+  '        * <P0> Saved filter remains listed',
+  '            - Applies to: Library-Report/grid',
+  '            - Save the filter as a standalone filter',
+  '                - The saved filter remains listed as a standalone filter',
+  '    - Clarification covering',
+  `        * <P3> Covering ${COMPOSE_KEY}`,
+  '            - Applies to: Overlay-Canvas/compose',
+  '            - Open the widget',
+  '                - Clock label: appear Clock label',
+  '',
+].join('\n')
+
+function seedSimplifiedAcceptRun(featureId, afterDraft) {
+  const runDir = mkdtempSync(join(tmpdir(), 'phase5b-covering-'))
+  mkdirSync(join(runDir, 'context'), { recursive: true })
+  mkdirSync(join(runDir, 'drafts'), { recursive: true })
+  mkdirSync(join(runDir, 'clarification'), { recursive: true })
+  writeFileSync(join(runDir, 'task.json'), JSON.stringify({
+    feature_id: featureId,
+    generator: 'simplified',
+  }))
+  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'), afterDraft)
+  writeFileSync(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'), afterDraft)
+  writeFileSync(join(runDir, 'context', `checkpoint_audit_${featureId}.md`), ACCEPTING_CHECKPOINT_AUDIT)
+  writeFileSync(join(runDir, 'context', `checkpoint_delta_${featureId}.md`), ACCEPTING_CHECKPOINT_DELTA)
+  writeFileSync(
+    join(runDir, 'clarification', 'candidate_claims.json'),
+    `${JSON.stringify(closedCoreProposals(), null, 2)}\n`,
+  )
+  return runDir
+}
+
+describe('postValidatePhase5b — clarification covering is a 5b gate', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+  })
+
+  it('throws on accept when closed claims have no covering pair and does not print PHASE_5B_COMPLETE', async () => {
+    const featureId = 'TEST-5B-COVERING-MISSING'
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    runDir = seedSimplifiedAcceptRun(featureId, HUMAN_PRODUCT_DRAFT)
+
+    try {
+      await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
+        .rejects.toThrow(/phase5b clarification covering|no covering/)
+      expect(logSpy).not.toHaveBeenCalledWith('PHASE_5B_COMPLETE')
+    } finally {
+      logSpy.mockRestore()
+    }
+  })
+
+  it('accepts a draft with human P0 persist leaves and dedicated covering pairs', async () => {
+    const featureId = 'TEST-5B-COVERING-PRESENT'
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    runDir = seedSimplifiedAcceptRun(featureId, COVERING_AFTER_DRAFT)
+    const claims = claimsFromProposals(closedCoreProposals(), {}, featureId)
+
+    try {
+      await expect(postValidatePhase5b(featureId, runDir, await loadState(featureId, runDir)))
+        .resolves.toBeUndefined()
+      expect(logSpy).toHaveBeenCalledWith('PHASE_5B_COMPLETE')
+      expect(joinCoverings({ featureId, planText: COVERING_AFTER_DRAFT, claims }).ok).toBe(true)
+    } finally {
+      logSpy.mockRestore()
+    }
   })
 })

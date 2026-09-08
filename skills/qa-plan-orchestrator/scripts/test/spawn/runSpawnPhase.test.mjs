@@ -365,6 +365,59 @@ describe('runSpawnPhase — Phase 5a review return dispatches the next round', (
   })
 })
 
+describe('runSpawnPhase — Phase 5b review return dispatches the next round', () => {
+  let runDir
+  afterEach(() => {
+    if (runDir) { rmSync(runDir, { recursive: true, force: true }); runDir = undefined }
+    vi.restoreAllMocks()
+  })
+
+  it('propagates OrchestratorSpawnSignal from the next 5b review round', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5B-REVIEW-RETURN'
+    runDir = buildFixture(featureId, {
+      generator: 'simplified',
+      current_phase: 'phase_5b_checkpoint_refactor',
+    })
+
+    const { Phase5bReviewReturn } = await import('../../lib/postValidate/phase5bCompletionPolicy.mjs')
+    const { runPostValidation } = await import('../../lib/postValidate/runPostValidation.mjs')
+    const { OrchestratorSpawnSignal } = await import('../../lib/spawnAgents.mjs')
+    const reviewModule = await import('../../lib/reviewLoop/runReviewRefactorRound.mjs')
+    const spawnSignal = new OrchestratorSpawnSignal('/tmp/phase5b-r2.json')
+    vi.mocked(runPostValidation).mockRejectedValueOnce(new Phase5bReviewReturn())
+    const reviewSpy = vi.spyOn(reviewModule, 'runReviewRefactorRound')
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(spawnSignal)
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5b')).rejects.toBe(spawnSignal)
+    expect(reviewSpy).toHaveBeenCalled()
+    expect(reviewSpy).toHaveBeenLastCalledWith({
+      phaseId: 'phase5b',
+      featureId,
+      runDir,
+      task: expect.any(Object),
+    })
+  })
+
+  it('fails closed if the next 5b round returns without a spawn signal', async () => {
+    const featureId = 'TEST-SPAWN-PHASE5B-REVIEW-RETURN-NO-SPAWN'
+    runDir = buildFixture(featureId, {
+      generator: 'simplified',
+      current_phase: 'phase_5b_checkpoint_refactor',
+    })
+
+    const { Phase5bReviewReturn } = await import('../../lib/postValidate/phase5bCompletionPolicy.mjs')
+    const { runPostValidation } = await import('../../lib/postValidate/runPostValidation.mjs')
+    const reviewModule = await import('../../lib/reviewLoop/runReviewRefactorRound.mjs')
+    vi.mocked(runPostValidation).mockRejectedValueOnce(new Phase5bReviewReturn())
+    vi.spyOn(reviewModule, 'runReviewRefactorRound').mockResolvedValue(undefined)
+
+    await expect(runSpawnPhase(featureId, runDir, 'phase5b')).rejects.toThrow(
+      /expected SPAWN_MANIFEST for the next review round/,
+    )
+  })
+})
+
 describe('runSpawnPhase — phase5b foundation gate follows the generator stamp', () => {
   let runDir
   afterEach(() => {

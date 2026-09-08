@@ -101,6 +101,13 @@ describe('dynamic-template-v5 prompts', () => {
     expect(prompt).toContain('/run/coverage_brief.json')
     expect(prompt).toContain('/run/qa-plan-coverage-boilerplate.md')
     expect(prompt).toContain('/run/qa_plan_final.md')
+    expect(prompt).toContain('- Clarification covering')
+    expect(prompt).toContain('* <P3> Covering <claim_key>')
+    expect(prompt).toContain('renderTriggerAction')
+    expect(prompt).toContain('renderExpected')
+    expect(prompt).toContain('When a Clarification covering occupancy table is prepended, copy those action/expected bytes exactly.')
+    expect(prompt).toContain('other_payload')
+    expect(prompt).toContain('P0/P1 persist')
   })
 
   it('binds conditional review and refactor to deterministic findings without exposing the control', async () => {

@@ -1,9 +1,25 @@
 import { evidenceBindingKey, identityFromProposal } from './identity.mjs'
 import { normalizeEvidenceRef } from './evidence.mjs'
+import { MISSING_IDENTITY } from './schema.mjs'
 
 function firstNonEmpty(current, incoming) {
   if (typeof current === 'string' && current.length > 0) return current
   return incoming ?? current ?? null
+}
+
+function isDeclaredSlug(value) {
+  return typeof value === 'string' && value.length > 0 && value !== MISSING_IDENTITY
+}
+
+function declaredAffectedProperty(proposal) {
+  return Object.prototype.hasOwnProperty.call(proposal || {}, 'affected_property')
+    ? proposal.affected_property
+    : null
+}
+
+function unionDeclaredAffected(existing, incoming) {
+  if (isDeclaredSlug(existing)) return existing
+  return incoming
 }
 
 function remapClosingValues(proposal, unionedRefs) {
@@ -44,6 +60,7 @@ function startGroup(proposal, identity, featureId) {
     recommendation_rationale: proposal.recommendation_rationale ?? null,
     spine_row_status: proposal.spine_row_status ?? null,
     provisional_executable: Boolean(proposal.provisional_executable),
+    declared_affected_property: declaredAffectedProperty(proposal),
   }
 }
 
@@ -75,6 +92,10 @@ function unionGroup(existing, proposal) {
       ? 'unconfirmed'
       : existing.spine_row_status,
     provisional_executable: existing.provisional_executable || Boolean(proposal.provisional_executable),
+    declared_affected_property: unionDeclaredAffected(
+      existing.declared_affected_property,
+      declaredAffectedProperty(proposal),
+    ),
   }
 }
 

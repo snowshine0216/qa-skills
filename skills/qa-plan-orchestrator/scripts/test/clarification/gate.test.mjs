@@ -9,7 +9,10 @@ import { runClarificationGate } from '../../lib/clarification/gate.mjs'
 import { ingestJsonPath, ingestProvenancePath, outstandingPath } from '../../lib/clarification/roundPaths.mjs'
 import { OrchestratorSpawnSignal } from '../../lib/spawnAgents.mjs'
 import { buildClarificationPacket } from '../../lib/clarification/packet.mjs'
-import { CONSUME, overlaySpine, proposal } from './fixtures.mjs'
+import { claimsFromProposals, EXECUTABLE_CORE } from '../../lib/clarification/closedClaims.mjs'
+import { proposalsWithMissingCores } from '../../lib/clarification/missingCores.mjs'
+import { EXTRA_PROPERTIES } from '../../lib/clarification/schema.mjs'
+import { COMPOSE, CONSUME, closedCoreProposals, overlaySpine, proposal } from './fixtures.mjs'
 
 const ASKED_AT = '2026-09-02T12:00:00Z'
 const NOW = '2026-09-02T15:00:00Z'
@@ -132,16 +135,58 @@ async function fillWorkbook(path, fills) {
   const book = new ExcelJS.Workbook()
   await book.xlsx.readFile(path)
   const questions = book.getWorksheet('Questions')
+  const detail = book.getWorksheet('QuestionDetail')
   for (const fill of fills) {
     const last = Number(questions.actualRowCount || questions.rowCount || 2)
     for (let row = 2; row <= last; row += 1) {
       if (questions.getCell(`K${row}`).value === fill.question_id) {
         if (fill.choice != null) questions.getCell(`F${row}`).value = fill.choice
+        if (fill.other_payload != null) {
+          const cellValue = typeof fill.other_payload === 'object'
+            ? JSON.stringify(fill.other_payload)
+            : fill.other_payload
+          questions.getCell(`O${row}`).value = cellValue
+          if (detail) detail.getCell(`K${row}`).value = cellValue
+        }
         break
       }
     }
   }
   await book.xlsx.writeFile(path)
+}
+
+function composeExtras() {
+  return EXTRA_PROPERTIES.map((implicated_property) => proposal({
+    implicated_property,
+    coverage_coordinates: [{ ...COMPOSE }],
+    implication_citation: true,
+    proposed_closing_values: [],
+    question_text: `Clarify ${implicated_property}?`,
+    claim_statement: `${implicated_property} is implicated.`,
+  }))
+}
+
+function otherAccepted(item, payload) {
+  return {
+    question_id: item.question_id,
+    claim_statement: item.claim_statement,
+    evidence_refs: (item.evidence_refs || []).map((ref) => ({ ...ref })),
+    implicated_property: item.implicated_property,
+    status: 'accepted',
+    selected_choice_id: 'other',
+    other_payload: payload,
+    coverage_coordinates: (item.coverage_coordinates || []).map((entry) => ({ ...entry })),
+    choices: item.choices,
+  }
+}
+
+function extrasPacket(extras, spine = overlaySpine(['compose'])) {
+  return buildClarificationPacket({
+    featureId: FEATURE,
+    askedAt: ASKED_AT,
+    proposals: extras,
+    spine,
+  }).packet
 }
 
 async function seedOutstanding(dir) {
@@ -295,7 +340,7 @@ describe('runClarificationGate', () => {
     expect(result.packet.items).toEqual([])
   })
 
-  it('proceeds after closed ingest and does not mint a successor original', async () => {
+  it('halts with missing-core items after gaps-only ingest', async () => {
     const dir = runDir()
     const emitted = await seedOutstanding(dir)
     const packet = JSON.parse(readFileSync(emitted.packet_path, 'utf8'))
@@ -303,10 +348,165 @@ describe('runClarificationGate', () => {
       question_id: item.question_id,
       choice: closingChoice(item).label,
     })))
-    const result = await runClarificationGate(gateInput(dir, { askedAt: NOW }))
+    try {
+      await runClarificationGate(gateInput(dir, { askedAt: NOW }))
+      throw new Error('expected halt')
+    } catch (error) {
+      expect(error.code).toBe(9)
+      expect(error.name).toBe('ClarificationUnresolvedHalt')
+    }
+    const next = readOutstandingPacket(dir)
+    expect(next.packet.items.length).toBeGreaterThan(0)
+    expect(next.packet.items.every((item) => EXECUTABLE_CORE.includes(item.implicated_property))).toBe(true)
+    expect(next.outstanding.packet_sha256).not.toBe(emitted.packet_sha256)
+  })
+
+  it('proceeds after closed cores and does not mint a successor original', async () => {
+    const dir = runDir()
+    writeSpine(dir, overlaySpine(['compose']))
+    const result = await runClarificationGate(gateInput(dir, {
+      proposals: closedCoreProposals(),
+      spine: overlaySpine(['compose']),
+      askedAt: NOW,
+    }))
     expect(result.proceed).toBe(true)
     expect(result.packet.items).toEqual([])
-    expect(JSON.parse(readFileSync(outstandingPath(dir), 'utf8')).packet_sha256).toBe(emitted.packet_sha256)
+    expect(existsSync(outstandingPath(dir))).toBe(false)
+  })
+
+  it('halts with a non-empty missing-core packet after extras are accepted', async () => {
+    const dir = runDir()
+    writeSpine(dir, overlaySpine(['compose', 'consume']))
+    const extras = [COMPOSE, CONSUME].flatMap((coord) => EXTRA_PROPERTIES.map((property) => proposal({
+      implicated_property: property,
+      coverage_coordinates: [{ ...coord }],
+      implication_citation: true,
+      proposed_closing_values: [],
+      question_text: `Clarify ${property}?`,
+      claim_statement: `${property} is implicated.`,
+    })))
+    const packet = buildClarificationPacket({
+      featureId: FEATURE,
+      askedAt: ASKED_AT,
+      proposals: extras,
+      spine: overlaySpine(['compose', 'consume']),
+    }).packet
+    expect(packet.items).toHaveLength(16)
+    writeDecisions(dir, packet.items.map((item) => ({
+      question_id: item.question_id,
+      claim_statement: item.claim_statement,
+      evidence_refs: (item.evidence_refs || []).map((ref) => ({ ...ref })),
+      implicated_property: item.implicated_property,
+      status: 'accepted',
+      selected_choice_id: 'other',
+      other_payload: { statement: 'accepted extra' },
+      coverage_coordinates: (item.coverage_coordinates || []).map((entry) => ({ ...entry })),
+      choices: item.choices,
+    })))
+    try {
+      await runClarificationGate(gateInput(dir, {
+        proposals: extras,
+        spine: overlaySpine(['compose', 'consume']),
+        askedAt: NOW,
+      }))
+      throw new Error('expected halt')
+    } catch (error) {
+      expect(error.code).toBe(9)
+      expect(error.name).toBe('ClarificationUnresolvedHalt')
+      expect(error.message).toContain('HALT_CLARIFICATION_UNRESOLVED')
+    }
+    const next = readOutstandingPacket(dir)
+    expect(next.packet.items.length).toBeGreaterThan(0)
+    expect(next.packet.items.every((item) => EXECUTABLE_CORE.includes(item.implicated_property))).toBe(true)
+    expect(new Set(next.packet.items.map((item) => item.implicated_property))).toEqual(new Set(EXECUTABLE_CORE))
+  })
+
+  it('does not mint a null-affected sibling or proceed while extras-and-core Other answers stay unresolved', async () => {
+    const dir = runDir()
+    const spine = overlaySpine(['compose'])
+    writeSpine(dir, spine)
+    const extras = composeExtras()
+    const extraItems = extrasPacket(extras, spine).items
+    const extraDecisions = extraItems.map((item) => otherAccepted(item, { statement: 'accepted extra' }))
+    const beforeClaims = claimsFromProposals(
+      extras,
+      Object.fromEntries(extraDecisions.map((row) => [row.question_id, row])),
+      FEATURE,
+    )
+    const beforeKeys = beforeClaims.map((claim) => claim.claim_key)
+    expect(beforeKeys).toHaveLength(1)
+    expect(beforeClaims[0].affected_property).toBe('clock_label')
+    const appended = proposalsWithMissingCores(extras, beforeClaims, FEATURE)
+    const coreItems = extrasPacket(appended, spine).items.filter((item) => (
+      EXECUTABLE_CORE.includes(item.implicated_property)
+    ))
+    expect(coreItems.length).toBeGreaterThan(0)
+    const coreDecisions = coreItems.map((item) => otherAccepted(item, { statement: 'Clock label' }))
+    writeDecisions(dir, [...extraDecisions, ...coreDecisions])
+    const decisions = Object.fromEntries(
+      [...extraDecisions, ...coreDecisions].map((row) => [row.question_id, row]),
+    )
+    const afterClaims = claimsFromProposals(appended, decisions, FEATURE)
+    expect(afterClaims.map((claim) => claim.claim_key)).toEqual(beforeKeys)
+    expect(afterClaims.every((claim) => claim.affected_property === 'clock_label')).toBe(true)
+    expect(afterClaims.some((claim) => claim.affected_property == null)).toBe(false)
+
+    let result = null
+    try {
+      result = await runClarificationGate(gateInput(dir, {
+        proposals: extras,
+        spine,
+        askedAt: NOW,
+      }))
+    } catch (error) {
+      expect(error.code).toBe(9)
+      expect(error.name).toBe('ClarificationUnresolvedHalt')
+    }
+    if (result?.proceed) {
+      expect(afterClaims.some((claim) => claim.unresolved)).toBe(false)
+    }
+  })
+
+  it('does not proceed on a second resume after Other-string answers on missing cores', async () => {
+    const dir = runDir()
+    const spine = overlaySpine(['compose'])
+    writeSpine(dir, spine)
+    const extras = composeExtras()
+    writeDecisions(dir, extrasPacket(extras, spine).items.map((item) => (
+      otherAccepted(item, { statement: 'accepted extra' })
+    )))
+    try {
+      await runClarificationGate(gateInput(dir, { proposals: extras, spine, askedAt: NOW }))
+      throw new Error('expected halt')
+    } catch (error) {
+      expect(error.code).toBe(9)
+      expect(error.name).toBe('ClarificationUnresolvedHalt')
+    }
+    const first = readOutstandingPacket(dir)
+    expect(first.packet.items.every((item) => EXECUTABLE_CORE.includes(item.implicated_property))).toBe(true)
+    const parentKeys = claimsFromProposals(extras, {}, FEATURE).map((claim) => claim.claim_key)
+    await fillWorkbook(first.outstanding.workbook_path, first.packet.items.map((item) => ({
+      question_id: item.question_id,
+      choice: 'Other',
+      other_payload: { statement: 'Clock label' },
+    })))
+
+    let result = null
+    try {
+      result = await runClarificationGate(gateInput(dir, { proposals: extras, spine, askedAt: NOW }))
+    } catch (error) {
+      expect(error.code).toBe(9)
+      expect(error.name).toBe('ClarificationUnresolvedHalt')
+    }
+
+    const persisted = JSON.parse(readFileSync(join(dir, 'clarification', 'candidate_claims.json'), 'utf8'))
+    const decisions = JSON.parse(readFileSync(join(dir, 'clarification', 'decisions.json'), 'utf8'))
+    const afterClaims = claimsFromProposals(persisted, decisions, FEATURE)
+    expect(afterClaims.map((claim) => claim.claim_key)).toEqual(parentKeys)
+    expect(afterClaims.every((claim) => claim.affected_property === 'clock_label')).toBe(true)
+    if (result?.proceed) {
+      expect(afterClaims.some((claim) => claim.unresolved)).toBe(false)
+    }
   })
 
   it('omits accepted identities from a successor halt packet', async () => {

@@ -12,6 +12,13 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — QPO Phase 7 double-generation (v0.17.3.22)
+
+Plan: [`docs/plans/2026-09-07-qpo-phase7-double-generation.md`](docs/plans/2026-09-07-qpo-phase7-double-generation.md). Stage 3 ships on `fix/qpo-phase7-double-generation-s3`.
+
+- [x] **Stage 2 — executable cores before v5-draft.** After ingest, unresolved in-scope claims re-open a non-empty workbook; unique source-closed cores append without asking.
+- [x] **Stage 3 — covering join is a 5b gate.** Untyped `other_payload` is dropped from `renderExpected`; 5b accept cannot COMPLETE a draft that fails `joinCoverings`.
+
 ## Followups — CDA reproduced-env password (v0.17.3.20)
 
 - [ ] **Duplicate env headers keep the first block.** A later `- Password: [REDACTED]` can still ship in the posted comment.

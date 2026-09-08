@@ -161,6 +161,30 @@ describe('joinCoverings', () => {
     expect(swapped.failures.join('\n')).toMatch(/expected/)
   })
 
+  it('joins a closed claim whose untyped comparison extra is absent from the expected leaf', () => {
+    const claims = claimsFromProposals(closedCoreProposals(), {}, FEATURE).map((claim) => ({
+      ...claim,
+      properties: [
+        ...claim.properties,
+        {
+          implicated_property: 'comparison',
+          question_id: null,
+          closure_kind: 'source_evidence',
+          closing_value: { statement: "can't understand this question, what does it main?" },
+        },
+      ],
+    }))
+    expect(renderExpected(closingProperties(claims[0]))).toBe(CORE_EXPECTED)
+    const joined = joinCoverings({ featureId: FEATURE, planText: coveringPlan(), claims })
+    expect(joined.ok).toBe(true)
+    expect(joined.coverings[0]).toEqual(expect.objectContaining({
+      claim_key: COMPOSE_KEY,
+      covering_kind: 'executable',
+      action: 'Open the widget',
+      expected: CORE_EXPECTED,
+    }))
+  })
+
   it('binds each claim to the scenario whose matrix includes its platform coordinates', () => {
     const claims = [...closedClaimsFor(COMPOSE), ...closedClaimsFor(CONSUME)]
     const joined = joinCoverings({ featureId: FEATURE, planText: dualCoveringPlan(), claims })

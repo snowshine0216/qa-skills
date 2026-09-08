@@ -43,6 +43,10 @@ export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSh
     `Include the exact binding comment near the title: <!-- template_sha256: ${templateSha256} -->`,
     'Preserve every RISK-### ID, lens disposition, source-family trace, canonical layer, and Journey Synthesis row required by the boilerplate.',
     'When evidence does not support a scenario, write an explicit source-backed exclusion under Out of Scope / Assumptions; do not speculate.',
+    'Write a - Clarification covering subcategory with one * <P3> Covering <claim_key> per in-scope clarification claim.',
+    'Each covering pair uses action = renderTriggerAction and expected = core renderExpected (`Label: relation referent`).',
+    'When a Clarification covering occupancy table is prepended, copy those action/expected bytes exactly.',
+    'Do not copy untyped other_payload onto expected. Do not replace product P0/P1 persist leaves with covering bytes.',
     `Write only the final plan to ${outputPath}.`,
   ].join('\n\n')
 }

@@ -4,7 +4,7 @@ import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { planSha256 } from '../automationRequirements/schema.mjs'
 import { isSimplifiedGenerator } from '../generator/simplifiedSkip.mjs'
 import { isPhasePast } from '../workflowState/phaseOrder.mjs'
-import { claimsFromProposals } from './closedClaims.mjs'
+import { persistMissingCores } from './missingCoresIo.mjs'
 import {
   CLOSURE_FILENAME,
   buildClarificationClosure,
@@ -55,12 +55,28 @@ function refuse(message) {
 
 async function reopenClarificationHalt({ featureId, runDir, proposals, decisions, persistHalt }) {
   const built = buildClarificationPacket({ featureId, proposals })
-  const packet = { ...built.packet, items: keepAskedItems(built.packet.items, decisions) }
-  if (packet.items.length === 0) refuse('clarification is unresolved')
+  const filtered = keepAskedItems(built.packet.items, decisions)
+  const items = filtered.length > 0 ? filtered : built.packet.items
+  if (items.length === 0) return false
+  const packet = { ...built.packet, items }
   const emitted = await emitClarificationRound({ runDir, packet, resumeVerb: 'resume', featureId })
   const error = clarificationUnresolvedError(readFileSync(emitted.halt_path, 'utf8'))
   if (persistHalt) await persistHalt(error)
   throw error
+}
+
+async function refuseOrReopenUnresolved({ featureId, runDir, proposals, decisions, persistHalt, task }) {
+  if (isPhasePast(task?.current_phase, 'phase_clarification')) {
+    const reopened = await reopenClarificationHalt({
+      featureId, runDir, proposals, decisions, persistHalt,
+    })
+    if (!reopened) {
+      const error = clarificationUnresolvedError('HALT_CLARIFICATION_UNRESOLVED\n')
+      if (persistHalt) await persistHalt(error)
+      throw error
+    }
+  }
+  refuse('clarification is unresolved')
 }
 
 export async function writeClarificationClosure(runDir, closure) {
@@ -78,14 +94,15 @@ export async function assertPublicationClosure({
   env = {},
   persistHalt,
 } = {}) {
-  const proposals = loadPublicationProposals(runDir, env)
+  const loaded = loadPublicationProposals(runDir, env)
   const decisions = loadClarificationDecisions(runDir)
-  const claims = claimsFromProposals(proposals, decisions, featureId)
+  const { proposals, claims } = await persistMissingCores({
+    runDir, env, proposals: loaded, decisions, featureId,
+  })
   if (claims.some((claim) => claim.unresolved)) {
-    if (isPhasePast(task?.current_phase, 'phase_clarification')) {
-      await reopenClarificationHalt({ featureId, runDir, proposals, decisions, persistHalt })
-    }
-    refuse('clarification is unresolved')
+    await refuseOrReopenUnresolved({
+      featureId, runDir, proposals, decisions, persistHalt, task,
+    })
   }
   const joined = joinCoverings({
     featureId,

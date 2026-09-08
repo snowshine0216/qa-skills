@@ -67,10 +67,25 @@ describe('renderExpected', () => {
     }))).toBe('Clock label: the clock should still show Clock label')
     expect(renderExpected(coreProperties({
       comparison: { statement: 'match the saved Public Filters folder' },
-    }))).toBe(`${CORE_EXPECTED}; comparison: match the saved Public Filters folder`)
+    }))).toBe(CORE_EXPECTED)
     expect(renderExpected(coreProperties({
       comparison: 'match the saved Public Filters folder',
-    }))).toBe(`${CORE_EXPECTED}; comparison: match the saved Public Filters folder`)
+    }))).toBe(CORE_EXPECTED)
+  })
+
+  it('drops untyped comparison other_payload from the covering expected line', () => {
+    const otherPayload = "can't understand this question, what does it main?"
+    const expected = renderExpected({
+      affected_property: { name: 'save_filter_as', label: 'Save Filter As' },
+      expected_transition: { relation: 'appear' },
+      observable_oracle: { referent: { kind: 'field', locator: 'filter.standalone', label: 'standalone filter' } },
+      comparison: { statement: otherPayload },
+    })
+    expect(expected).toBe('Save Filter As: appear standalone filter')
+    expect(expected).not.toContain(otherPayload)
+    expect(expected).not.toContain('comparison:')
+    expect(renderExpected(coreProperties({ comparison: otherPayload }))).toBe(CORE_EXPECTED)
+    expect(renderExpected(coreProperties({ comparison: { statement: otherPayload } }))).toBe(CORE_EXPECTED)
   })
 })
 
