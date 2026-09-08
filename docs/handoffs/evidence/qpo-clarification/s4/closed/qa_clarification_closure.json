@@ -1,9 +1,9 @@
 {
   "schema_version": "qa-clarification-closure/v1",
   "feature_id": "WIDGET-1",
-  "plan_sha256": "e266d219324427e13a53c83ed8ee21fb9f3974a67572446aa1ff045125b1374f",
+  "plan_sha256": "02bdb5f6be76fc7ee28ea0a7853c4ca966836c15ecc7cbc3638c4a0ccdd16bfd",
   "status": "closed",
-  "closed_at": "2026-09-03T04:42:21.233Z",
+  "closed_at": "2026-09-05T06:53:43.806Z",
   "clarification_sha256": "85d33f83e739832eb5db9be725065e903e6ddb9582b2a2baf4068516b62f0ab2",
   "claims": [
     {

@@ -1,8 +1,8 @@
 {
-  "packet_sha256": "cf4afb2b6880eaeba5454c5a43554b34156e9e91a7e7dde59466fa9136281822",
+  "packet_sha256": "b82906be6fe8118ed6efee636bb12bd56aaaf92a414491383b9c903a18fec58e",
   "transport": "workbook",
-  "packet_path": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qpo-clarification-s3-L3Bp0N/clarification/rounds/cf4afb2b6880eaeba5454c5a43554b34156e9e91a7e7dde59466fa9136281822/clarification-packet.json",
-  "workbook_path": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qpo-clarification-s3-L3Bp0N/clarification/rounds/cf4afb2b6880eaeba5454c5a43554b34156e9e91a7e7dde59466fa9136281822/clarification-workbook.xlsx",
-  "halt_path": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qpo-clarification-s3-L3Bp0N/clarification/rounds/cf4afb2b6880eaeba5454c5a43554b34156e9e91a7e7dde59466fa9136281822/halt.md",
+  "packet_path": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qpo-clarification-s3-CC3kw6/clarification/rounds/b82906be6fe8118ed6efee636bb12bd56aaaf92a414491383b9c903a18fec58e/clarification-packet.json",
+  "workbook_path": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qpo-clarification-s3-CC3kw6/clarification/rounds/b82906be6fe8118ed6efee636bb12bd56aaaf92a414491383b9c903a18fec58e/clarification-workbook.xlsx",
+  "halt_path": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qpo-clarification-s3-CC3kw6/clarification/rounds/b82906be6fe8118ed6efee636bb12bd56aaaf92a414491383b9c903a18fec58e/halt.md",
   "asked_item_count": 2
 }
