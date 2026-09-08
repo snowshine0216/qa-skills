@@ -1665,3 +1665,21 @@ kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data
 - Production code may retain Jira keys, campaign IDs, and lane names where the
   minimal implementation requires them; a broad workflow rewrite or literal-
   purge is explicitly out of scope.
+
+## 2026-09-07 — BCIN-9123 operator-requested Library save-filter coverage
+
+- Library client journeys for Save Report Filter as standalone filters must
+  cover nested report-filter trees, not only a flat three-qualification AND
+  list: nested operator groups (outer AND with nested OR), nested embedded
+  filter objects, and nested/chained prompts.
+- The same Save as a Filter (single qualification) and Save All as a Filter
+  (whole tree) menus must be exercised on every prompt kind the report filter
+  accepts: Value Prompt, Attribute Element List, Attribute Qualification
+  Prompt, Hierarchy Qualification Prompt, Metric Qualification Prompt, and
+  Object Prompt (filter/objects).
+- After Set as Template and Create from report template, File > Save and
+  File > Save As must be re-checked against the inherited report filter.
+  Cover the shortcut origin (Save All with replace-shortcut, and Add to
+  Report Filter) and the inline origin (Save as a Filter without shortcut),
+  then confirm Save as a Filter, Save All as a Filter, and add-shortcut still
+  work on the template-created report.

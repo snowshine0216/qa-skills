@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-9123",
+  "entry": {
+    "design_ingestion": "ingest",
+    "seed_confluence_url": "https://microstrategy.atlassian.net/wiki/spaces/~kawang/pages/6663176463/BCIN-9123+Add+ability+to+Save+Report+Filter+as+standalone+filters",
+    "decided_by": "xuyin",
+    "decided_at": "2026-09-07T01:06:42.949Z"
+  }
+}

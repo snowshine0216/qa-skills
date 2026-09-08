@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "feature_key": "BCIN-9123",
+  "entry": {
+    "feature_type": "parity-port",
+    "legacy_reference": "Developer",
+    "capability_applicability": "required",
+    "capability_matrix": "capability-matrix-developer-88fa0d75",
+    "capability_reference_hash": "88fa0d759f845b47c044c2cd44e29082cf6fea665c30c146374ec7c8f3d699e3"
+  }
+}
