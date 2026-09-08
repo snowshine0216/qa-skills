@@ -6,11 +6,15 @@ export const splitLabels = (split) => {
 
 const emptyDrawer = () => ({
   open: false,
+  kind: null,
   click: null,
   rows: [],
   customers: [],
   reason: null,
   issue: null,
+  metric: null,
+  finding: null,
+  prevention: null,
   view: 'keys',
   returnFocus: null,
 })
@@ -82,11 +86,15 @@ export const openBucket = (
   ...state,
   drawer: {
     open: true,
+    kind: 'bucket',
     click,
     rows,
     customers,
     reason,
     issue: null,
+    metric: null,
+    finding: null,
+    prevention: null,
     view: 'keys',
     returnFocus,
   },
@@ -94,7 +102,40 @@ export const openBucket = (
 
 export const openIssue = (state, issue) => ({
   ...state,
-  drawer: { ...state.drawer, open: true, issue },
+  drawer: { ...state.drawer, open: true, kind: 'issue', issue },
+})
+
+export const openMembers = (state, metric, returnFocus = state.drawer.returnFocus) => ({
+  ...state,
+  drawer: {
+    ...emptyDrawer(),
+    open: true,
+    kind: 'members',
+    metric,
+    returnFocus,
+  },
+})
+
+export const openFinding = (state, finding, returnFocus = state.drawer.returnFocus) => ({
+  ...state,
+  drawer: {
+    ...emptyDrawer(),
+    open: true,
+    kind: 'finding',
+    finding,
+    returnFocus,
+  },
+})
+
+export const openPrevention = (state, prevention, returnFocus = state.drawer.returnFocus) => ({
+  ...state,
+  drawer: {
+    ...emptyDrawer(),
+    open: true,
+    kind: 'prevention',
+    prevention,
+    returnFocus,
+  },
 })
 
 export const closeDrawer = (state) => ({

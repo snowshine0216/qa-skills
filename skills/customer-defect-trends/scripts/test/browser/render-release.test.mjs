@@ -44,7 +44,7 @@ const state = {
 }
 
 describe('renderRelease', () => {
-  it('renders two calendar tabs, type chips, and volume Generated/Fixed marks', () => {
+  it('renders two calendar tabs, type chips, and volume Report-build/Release assignment marks', () => {
     const html = renderRelease('calendar', 'Calendar-shaped Defect Release', pack, state)
     expect(html).toMatch(/data-release-series="calendar"/)
     expect(html).toMatch(/role="group"/)
@@ -57,15 +57,20 @@ describe('renderRelease', () => {
     expect(html).toMatch(/data-release-type="regression"[^>]*aria-pressed="true"/)
     expect(html).toMatch(/data-volume-metric="generated"[^>]*aria-pressed="true"/)
     expect(html).toMatch(/data-volume-metric="fixed"[^>]*aria-pressed="true"/)
+    expect(html).toMatch(/>Report-build</)
+    expect(html).toMatch(/>Release assignment</)
     expect(html).toMatch(/>Volume</)
     expect(html).toMatch(/>Fix lead time</)
     expect(html).toMatch(/data-trend/)
     expect(html).toMatch(/Volume — chronological trend/)
-    expect(html).toMatch(/Chips filter types/)
+    expect(html).toMatch(/report-build calendar versus Defect Release assignment/)
+    expect(html).toMatch(/neither series is introduction, deployment, or proven fix/)
     expect(html).toMatch(/data-chart="volume"/)
     expect(html).toMatch(/data-kind="generated"[^>]*data-type="all"/)
     expect(html).toMatch(/data-kind="volume"[^>]*data-type="all"/)
-    expect(html).toMatch(/gen 12 · fixed 43/)
+    expect(html).toMatch(/report-build 12 · assignment 43/)
+    expect(html).not.toMatch(/Generated versus Fixed/)
+    expect(html).not.toMatch(/gen 12 · fixed 43/)
     expect(html).not.toMatch(/data-chart="leadTime"/)
     expect(html).not.toMatch(/data-chart="regression"/)
     expect(html).not.toMatch(/release-grid/)
@@ -154,7 +159,7 @@ describe('renderRelease', () => {
     expect(html).toMatch(/data-kind="generated"[^>]*data-type="escalated"/)
     expect(html).not.toMatch(/data-type="all"/)
     expect(html).not.toMatch(/data-type="regression"/)
-    expect(html).toMatch(/gen 3 · fixed 5/)
+    expect(html).toMatch(/report-build 3 · assignment 5/)
   })
 
   it('stretches every release bar and lead SVG across its available track', () => {

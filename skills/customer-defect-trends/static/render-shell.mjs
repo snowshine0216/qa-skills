@@ -12,7 +12,10 @@ export function renderSplit(split) {
   `
 }
 
-export function renderShell({ strip, split, ranks, releases, rca, drawer }) {
+export function renderShell({
+  strip, health = '', split, ranks, releases, rca, metrics = '', findings = '',
+  prevention = '', drawer,
+}) {
   return `
     <div data-page="manager">
       <a class="skip-link" href="#main">Skip to content</a>
@@ -21,12 +24,16 @@ export function renderShell({ strip, split, ranks, releases, rca, drawer }) {
         <h1>Customer Defect Trends</h1>
         <p class="lede">Full Customer Defect population — open and Done, every Defect Release.</p>
         ${strip}
+        ${health}
         ${renderSplit(split)}
       </header>
       <main id="main">
         ${ranks}
         ${releases}
         ${rca}
+        ${metrics}
+        ${findings}
+        ${prevention}
       </main>
       ${drawer}
     </div>

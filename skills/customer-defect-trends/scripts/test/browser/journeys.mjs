@@ -6,7 +6,7 @@ import { expect } from '@playwright/test'
 const jsonOut = process.env.PLAYWRIGHT_JSON_OUTPUT_FILE
 export const CAPTURE_DIR = jsonOut
   ? dirname(resolve(jsonOut))
-  : resolve('output/playwright/customer-defect-trends/s5')
+  : resolve('output/playwright/customer-defect-trends/enhancements/s8')
 export const scans = []
 
 export const capturePath = (name) => resolve(CAPTURE_DIR, name)

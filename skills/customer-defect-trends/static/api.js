@@ -40,6 +40,14 @@ export function bucketQuery(click) {
 export const loadManager = () => getJson('/api/manager')
 export const loadBucket = (click) => getJson(`/api/manager/bucket${bucketQuery(click)}`)
 export const loadIssue = (key) => getJson(`/api/issue/${encodeURIComponent(key)}`)
+export const loadMetrics = () => getJson('/api/metrics')
+export const loadMetric = (metricId) => getJson(`/api/metrics/${encodeURIComponent(metricId)}`)
+export const loadInvestigation = () => getJson('/api/investigation')
+export const loadInvestigationFamily = (familyId) =>
+  getJson(`/api/investigation/${encodeURIComponent(familyId)}`)
+export const loadPrevention = () => getJson('/api/prevention')
+export const loadPreventionAction = (actionId) =>
+  getJson(`/api/prevention/${encodeURIComponent(actionId)}`)
 
 export const listenProjectionRefresh = (load) => {
   document.addEventListener('visibilitychange', () => {

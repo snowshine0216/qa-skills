@@ -1,7 +1,9 @@
+import { decisionFromSidecar, decorateRecord } from '../classification/readerState.mjs'
 import { indexByKey } from '../customer/index.mjs'
 import { bucketWithCustomers } from '../customer/membership.mjs'
 import { applyDrafts } from '../projection/withDrafts.mjs'
 import { issueDetail } from './issueDetail.mjs'
+import { currentFrom, withPin } from './pin.mjs'
 
 const readIndex = async (readCustomerIndex) => {
   if (typeof readCustomerIndex !== 'function') return null
@@ -13,38 +15,59 @@ const readPreview = async (readIssuePreview) => {
   return readIssuePreview()
 }
 
-export function createReadHandlers({
-  readProjection,
-  listRecords,
-  readRecord,
-  readCustomerIndex,
-  readIssuePreview,
-  jiraBrowseBase,
-  listDrafts = async () => [],
-} = {}) {
+const decorateLoaded = async (records, { drafts, readAssessment }) => {
+  const decorated = await Promise.all((records ?? []).map(async (record) => {
+    if (record == null) return record
+    const assessment = readAssessment ? await readAssessment(record.key) : null
+    if (!assessment && !record.decision) return record
+    return decorateRecord({
+      record,
+      assessment,
+      decision: decisionFromSidecar(record, assessment),
+      draft: drafts.find((draft) => draft.key === record.key) ?? null,
+    })
+  }))
+  return applyDrafts(decorated, drafts)
+}
+
+export function createReadHandlers(options = {}) {
+  const {
+    readProjection,
+    listRecords,
+    readRecord,
+    readCustomerIndex,
+    readIssuePreview,
+    jiraBrowseBase,
+    listDrafts = async () => [],
+    readAssessment,
+  } = options
   if (typeof readProjection !== 'function') {
     throw new Error('Read handlers require a projection reader')
   }
   const draftsOf = typeof listDrafts === 'function' ? listDrafts : async () => []
-  const withDrafts = async (records) => applyDrafts(records ?? [], await draftsOf())
+  const withDrafts = async (records) => decorateLoaded(records, {
+    drafts: await draftsOf(),
+    readAssessment,
+  })
+  const pin = async (payload) => withPin(payload, await currentFrom(options))
   return Object.freeze({
     manager: async () => {
       const projection = await readProjection()
       if (projection == null) return { error: 'projection_missing' }
-      return projection
+      return pin(projection)
     },
-    bucket: async (click) => bucketWithCustomers({
+    bucket: async (click) => pin(await bucketWithCustomers({
       records: await withDrafts(await listRecords()),
       click,
       index: await readIndex(readCustomerIndex),
       preview: await readPreview(readIssuePreview),
       jiraBrowseBase,
-    }),
+    })),
     issue: async (key) => {
       const record = await readRecord(key)
       const [merged] = await withDrafts(record == null ? [] : [record])
       const entry = indexByKey(await readIndex(readCustomerIndex)).get(key)
-      return issueDetail(merged ?? record, entry, { jiraBrowseBase })
+      return pin(issueDetail(merged ?? record, entry, { jiraBrowseBase }))
     },
   })
 }

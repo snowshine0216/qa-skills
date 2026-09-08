@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { parseBuildNumber } from '../../lib/series/buildNumber.mjs'
 import {
   CALENDAR_CEILING,
   CALENDAR_FLOOR,
@@ -118,6 +119,16 @@ describe('isTrackedCalendarRelease', () => {
     expect(isCalendarShaped('26.12')).toBe(true)
     expect(classifySeries('26.12')).toBe('calendar')
     expect(isTrackedCalendarRelease('26.12')).toBe(false)
+  })
+
+  it('excludes a parsed June token from the chart window and keeps October', () => {
+    const june = parseBuildNumber('MicroStrategy ONE June 2025').calendar
+    const october = parseBuildNumber('MicroStrategy ONE October 2025').calendar
+    expect(june).toBe('25.06')
+    expect(october).toBe('25.10')
+    expect(isTrackedCalendarRelease(june)).toBe(false)
+    expect(isTrackedCalendarRelease(october)).toBe(true)
+    expect(isTrackedCalendarRelease('25.07')).toBe(false)
   })
 })
 

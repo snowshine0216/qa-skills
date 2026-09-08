@@ -19,15 +19,21 @@ skills/customer-defect-trends/
 ├── config/
 │   ├── jira-source.json
 │   ├── delivery-surface-starter.json
-│   └── rca-class.json
+│   ├── rca-class.json
+│   ├── evidence-source.json
+│   └── delivery-source.json
 ├── static/
 │   ├── index.html
 │   ├── overlay.html
 │   ├── theme.css
 │   ├── components.css
 │   ├── overlay.css
+│   ├── overlay-evidence.css
+│   ├── metrics.css
+│   ├── prevention.css
 │   ├── responsive.css
 │   ├── app.js
+│   ├── manager-events.mjs
 │   ├── overlay-app.js
 │   ├── api.js
 │   ├── overlay-api.js
@@ -41,8 +47,14 @@ skills/customer-defect-trends/
 │   ├── release-controls.mjs
 │   ├── render-rca.mjs
 │   ├── render-drawer.mjs
+│   ├── render-health.mjs
+│   ├── render-metrics.mjs
+│   ├── render-findings.mjs
+│   ├── render-members.mjs
+│   ├── render-prevention.mjs
 │   ├── render-overlay-queue.mjs
 │   ├── render-overlay-form.mjs
+│   ├── render-overlay-panels.mjs
 │   ├── render-overlay-shell.mjs
 │   ├── charts/{bar,lead-mark,trend,trend-model}.mjs
 │   └── fonts/
@@ -50,21 +62,31 @@ skills/customer-defect-trends/
     ├── run.sh
     ├── cli.mjs
     ├── lib/
-    │   ├── runtime/outputRoot.mjs
-    │   ├── source/{jql,fields,search,fixture,refresh}.mjs
-    │   ├── clock/{firstToDone,leadTime}.mjs
+    │   ├── runtime/{outputRoot,cliDispatch}.mjs
+    │   ├── source/{jql,fields,search,fixture,refresh,receipts}.mjs
+    │   ├── clock/{firstToDone,leadTime,changelog,mapping,parse,timing,timingSchema}.mjs
+    │   ├── refresh/{pointer,store,lock,membership,status,digest,previous,optional,stageWrite,resume,start,coordinator,resolve,evidenceWrite,assess,analyticsWrite}.mjs
     │   ├── series/{defectRelease,buildNumber}.mjs
     │   ├── record/{schema,persist,snapshot}.mjs
-    │   ├── projection/{strip,rank,release,rca,split,membership,project,write,withDrafts}.mjs
-    │   ├── http/{constants,security,listen,static,reads,overlayReads,writes,router,server,serve,issueDetail}.mjs
+    │   ├── projection/{strip,rank,release,rca,split,membership,project,write,withDrafts,health,quantitative}.mjs
+    │   ├── http/{constants,security,listen,static,reads,overlayReads,overlayReview,writes,router,server,serve,issueDetail,pin,metrics,investigation,prevention}.mjs
     │   ├── sanitize/{credentials,pii,gist,draftSource}.mjs
-    │   ├── overlay/{accept,registries,queue,draftSchema,spawn,spawnTask,rcaLabels}.mjs
+    │   ├── overlay/{accept,registries,queue,draftSchema,spawn,spawnTask,rcaLabels,feedback}.mjs
     │   ├── customer/{parse,index,preview,membership,rank}.mjs
-    │   └── export/testPlanning.mjs
+    │   ├── export/testPlanning.mjs
+    │   ├── evidence/{schema,identity,completeness,applicability,portal,planner,confluence,xmind,execution,capture,search,sanitize,collect,lookup,summary}.mjs
+    │   ├── classification/{schema,confidence,digest,evidenceFacts,evidenceRules,assessmentValidate,assess,batch,effectiveDecision,readerState,assessmentTask,spawn}.mjs
+    │   ├── review/{schema,family,sampling,bounds,qualification,adjudication,authorization,withdrawal,metrics,events}.mjs
+    │   ├── analytics/{schema,metric,families,ratios,cohorts,surfaces,outcomes,outcomeRecords,coverage,matrix,predictors,contrasts,eligibility,findings,models,paths,summarize,assemble,compute,write}.mjs
+    │   ├── investigation/{schema,hypotheses,cda,containment,proof,select,batch,assemble,paths,dossier,write}.mjs
+    │   ├── prevention/{schema,gapMiner,approval,verify,trial,revise,withdraw,adoption,evaluate,paths,dossier,write,assemble,metrics,recommend}.mjs
+    │   ├── delivery/{schema,census,roles,artifact,coverage,churn,deployment,digest,sanitize,identityMap,diff}.mjs
+    │   └── migration/{schema,paths,provenance,axes,attribute,events,shadow,cutover,rollback,report}.mjs
     └── test/
         ├── runtime/
         ├── source/
         │   └── fixtures/population.json
+        ├── refresh/
         ├── clock/
         ├── series/
         ├── record/
@@ -74,27 +96,69 @@ skills/customer-defect-trends/
         ├── overlay/
         ├── customer/
         ├── export/
+        ├── evidence/
+        ├── classification/
+        ├── review/
+        ├── analytics/
+        ├── investigation/
+        ├── prevention/
+        ├── delivery/
+        ├── migration/
         └── browser/
 ```
 
-This skill does not import `skills/customer-defect-triage/**` or `tools/knowledge-dashboard/**`.
+This skill does not import `skills/customer-defect-triage/**`, `tools/knowledge-dashboard/**`, or `skills/qa-plan-gap-miner/**`.
 
 ## Production output layout
 
 ```text
 <primary checkout>/output/customer-defect-trends/
-├── records/<KEY>.json          # one Trends record per Customer Defect
+├── CURRENT.json                # atomic pointer: snapshotId + reviewRevision
+├── refresh.lock                # exclusive refresh lock (reclaimed if pid is dead)
+├── records/<KEY>.json          # legacy per-key tree; snapshot refresh writes under snapshots/
 ├── registries/
 │   ├── delivery-surface.json   # living token list (Stage 4)
 │   └── capability.json
-├── overlay-accepts.jsonl       # overlay accept audit (Stage 4)
+├── overlay-accepts.jsonl       # overlay accept audit (Stage 4); must survive refresh
+├── reviews/events.jsonl        # append-only review events; must survive refresh
+├── migration/events.jsonl      # append-only shadow/cutover/rollback events; must not rewrite review jsonl
 ├── drafts/<KEY>.json           # model drafts; fill manager overlay charts until stamp
-├── snapshots/<refresh-id>/     # optional refresh snapshots
+├── runs/pending.json           # unpublished staging pointer (outside CURRENT)
+├── snapshots/<snapshotId>/
+│   ├── population.json
+│   ├── refresh-manifest.json
+│   ├── records/<KEY>.json      # ACTIVE keys only
+│   ├── history/records/<KEY>.json
+│   ├── timing/<KEY>.json
+│   ├── evidence/<KEY>.json     # Stage 3 lookup sidecar per active key
+│   ├── assessments/<KEY>.json  # Stage 4 terminal assessment per active key
+│   ├── receipts/search.json
+│   ├── receipts/optional.json  # array; may be empty
+│   ├── live/customer-index.json
+│   ├── live/issue-preview.json
+│   ├── delivery/census.json
+│   ├── analytics/metrics.json
+│   ├── analytics/families.json
+│   ├── analytics/matrix.json
+│   ├── analytics/memberships/<metricId>.json
+│   ├── analytics/contrasts.json
+│   ├── investigation/hypotheses.json
+│   ├── investigation/findings.json
+│   ├── investigation/batch.json
+│   ├── investigation/dossiers/<familyId>.json
+│   ├── prevention/actions.json
+│   ├── prevention/trials.json
+│   ├── prevention/evaluations.json
+│   ├── prevention/metrics.json
+│   ├── prevention/dossiers/<actionId>.json
+│   ├── projections/manager.json
+│   └── exports/test-planning.json
 ├── projections/
-│   └── manager.json            # Stage 2+
+│   └── manager.json            # Stage 2+ served tree until snapshot-aware readers
 └── live/                       # gitignored product cache (covered by repo `output/*`)
     ├── customer-index.json     # { key, customers: [displayName, …], hasServiceNowCase }; never the Trends record
     └── issue-preview.json      # { key, summary, status, customers }; never the Trends record; no hasServiceNowCase
 ```
+
 
 `refresh` rebuilds `live/customer-index.json` from Affected Customers (`customfield_10355`) and ServiceNow Case (`customfield_10454`), and `live/issue-preview.json` from Jira `summary`, `status.name`, and the same brace-parsed customer display names. Those fields never land on `records/<KEY>.json`. `refresh` copies Jira Build Number (`customfield_10044`) onto the Trends record as raw `reportBuild` (schema `customer-defect-trends-record/v2`). Calendar tokens are derived at project time; they are not stored. Tracked calendar-shaped Defect Release is `YY.MM` on or after `25.10` through `26.10`, with no `.01` patch, excluding `26.12`. `project` folds the index into `projections/manager.json` so the standing Customer ranking can render, and merges matching `drafts/<KEY>.json` into Delivery surface / Capability / RCA until stamp. Stamp rebuilds `manager.json`. Overlay accept is human. `manager.json` may contain display names (output/, gitignored). Export and the Trends record do not. A missing index does not call Jira from `serve`. Do not put customer names, ServiceNow ids, summary, `hasServiceNowCase`, or derived Fix lead time on the Trends record.

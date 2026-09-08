@@ -149,7 +149,15 @@ describe('trends HTTP server', () => {
   it('forbids strip as a roster', async () => {
     const { base } = await listen()
     const { body } = await json(base, '/api/manager/bucket?kind=strip')
-    expect(body).toEqual({ forbidden: 'strip', rows: [], customers: [] })
+    expect(body).toEqual({
+      forbidden: 'strip',
+      rows: [],
+      customers: [],
+      snapshotId: null,
+      reviewRevision: 0,
+      refreshStatus: null,
+      fullRefreshComplete: false,
+    })
   })
 
   it('returns gist-or-null issue fields with empty customer text when the index is missing', async () => {
@@ -175,6 +183,11 @@ describe('trends HTTP server', () => {
       affectedCustomersText: '',
       hasServiceNowCase: false,
       jiraUrl: '/browse/BCFR-T001',
+      decision: null,
+      snapshotId: null,
+      reviewRevision: 0,
+      refreshStatus: null,
+      fullRefreshComplete: false,
     })
     expect(body).not.toHaveProperty('customers')
     expect(JSON.stringify(body)).not.toMatch(/summary|customfield_10355/)
@@ -336,6 +349,22 @@ describe('trends HTTP server', () => {
     expect(response.status).toBe(200)
     expect(body.strip.population).toBe(3)
     expect(jira.calls).toBe(0)
+  })
+
+  it('includes a public decision on issue detail when an assessment sidecar is injected', async () => {
+    const { base } = await listen({
+      readAssessment: async (key) => (key === 'BCFR-T001'
+        ? {
+          outcome: 'classified',
+          proposed: { rca: { value: 'missed-test', gist: 'Acme Fixture Co INC0012345' } },
+        }
+        : null),
+    })
+    const { body } = await json(base, '/api/issue/BCFR-T001')
+    expect(body.decision.rca.state).toBe('proposed')
+    expect(body.decision.rca.effectiveValue).toBe('missed-test')
+    expect(body).not.toHaveProperty('assessment')
+    expect(JSON.stringify(body)).not.toMatch(/Acme Fixture Co|INC0012345/)
   })
 
   it('returns 404 for a missing issue key', async () => {

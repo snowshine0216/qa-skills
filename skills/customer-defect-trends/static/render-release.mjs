@@ -8,7 +8,7 @@ import { renderReleaseControls } from './release-controls.mjs'
 import { formatRate, releaseLabel, RELEASE_TYPES, VOLUME_METRICS } from './state.mjs'
 
 export const CALENDAR_CAPTION =
-  'Tabs switch the chronological trend and the detail chart. Chips filter types, and on Volume, Generated versus Fixed. Hover or focus a trend point for values; click it to open the matching bucket.'
+  'Tabs switch the chronological trend and the detail chart. Volume plots report-build calendar versus Defect Release assignment; neither series is introduction, deployment, or proven fix. Chips filter types and those two volume metrics. Hover or focus a trend point for values; click it to open the matching bucket.'
 
 const TYPE_SPECS = Object.freeze([
   { key: 'all', label: 'All', tone: 'ink' },
@@ -61,7 +61,7 @@ const volumeMarks = (bucket, types, metrics, max) => types.flatMap((type) => {
   return metrics.map((metric) => markButton({
     kind: metric === 'generated' ? 'generated' : 'volume',
     type,
-    label: `${metric === 'generated' ? 'Generated' : 'Fixed'} (${spec.label})`,
+    label: `${metric === 'generated' ? 'Report-build' : 'Release assignment'} (${spec.label})`,
     value: metric === 'generated' ? typeGenerated(bucket, type) : typeVolume(bucket, type),
     max,
     tone: spec.tone,
@@ -71,7 +71,7 @@ const volumeMarks = (bucket, types, metrics, max) => types.flatMap((type) => {
 
 const volumeSummary = (bucket, types) => {
   const key = summaryType(types)
-  const text = `gen ${typeGenerated(bucket, key)} · fixed ${typeVolume(bucket, key)}`
+  const text = `report-build ${typeGenerated(bucket, key)} · assignment ${typeVolume(bucket, key)}`
   if (!types.includes('regression')) return text
   return `${text} · reg ${bucket.regression.count} · ${formatRate(bucket.regression.rate)}`
 }

@@ -164,7 +164,7 @@ export function renderTrend(rows, tab, controls, tooltip) {
         ${seriesDots(model.series, rows, axes)}
         ${seriesHits(model.series, rows, axes)}
         ${xLabels(rows)}
-        <text class="trend-axis" x="${midX}" y="${TREND_H - 2}" text-anchor="middle">Calendar (YY.MM)</text>
+        <text class="trend-axis" x="${midX}" y="${TREND_H - 2}" text-anchor="middle">Calendar token (YY.MM)</text>
           ${renderTrendTooltip(rows, tab, tooltip, controls)}
         </svg>
       </div>

@@ -10,11 +10,13 @@ import {
   fetchIssueDraftInput,
   loadDraftItems,
 } from '../../lib/overlay/spawn.mjs'
+import { listDrafts } from '../../lib/overlay/draftSchema.mjs'
 import { writeFeedback } from '../../lib/overlay/feedback.mjs'
 import { buildOverlayDraftTask } from '../../lib/overlay/spawnTask.mjs'
 import { listRecords } from '../../lib/record/persist.mjs'
 import { projectRecords } from '../../lib/projection/project.mjs'
 import { writeManagerProjection } from '../../lib/projection/write.mjs'
+import { resolvePublishedRoot } from '../../lib/refresh/resolve.mjs'
 import { sanitizeDraftSource } from '../../lib/sanitize/draftSource.mjs'
 
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -115,11 +117,15 @@ describe('draft-overlays', () => {
       else process.env.TEST_SPAWN_OUTPUT_MODE = original
     }
     expect(draftJsonNames(outputRoot)).toEqual(['BCFR-S002.json'])
-    const projection = projectRecords(await listRecords(outputRoot))
+    const { publishedRoot } = await resolvePublishedRoot(outputRoot)
+    const projection = projectRecords(await listRecords(publishedRoot))
     expect(projection.strip.unlabeled.deliverySurface.unlabeledRate).toBe(1)
     expect(projection.strip.unlabeled.capability.unlabeledRate).toBe(1)
     expect(projection.strip.unlabeled.rcaClass.unlabeledRate).toBe(1)
-    const { projection: manager } = await writeManagerProjection(outputRoot, { skillDir: SKILL_DIR })
+    const { projection: manager } = await writeManagerProjection(publishedRoot, {
+      skillDir: SKILL_DIR,
+      drafts: await listDrafts(outputRoot),
+    })
     expect(manager.rankings.deliverySurface.bars.map((bar) => bar.slug)).toContain('Library-Report')
     expect(manager.strip.unlabeled.deliverySurface.unlabeledRate).toBeLessThan(1)
   })

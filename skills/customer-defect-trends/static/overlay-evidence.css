@@ -1,0 +1,15 @@
+.evidence-card [data-failed-gate],
+.evidence-card [data-source-version],
+.evidence-card [data-tested-identity],
+.evidence-card [data-delivered-identity],
+.evidence-card [data-next-action] {
+  margin: 0.35rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.evidence-card [data-next-action] {
+  color: var(--ink);
+}

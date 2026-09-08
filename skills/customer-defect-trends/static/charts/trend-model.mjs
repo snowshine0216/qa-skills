@@ -31,8 +31,8 @@ const TYPE_META = Object.freeze({
 })
 
 const METRIC_META = Object.freeze({
-  generated: { label: 'Generated', dashed: false, kind: 'generated' },
-  fixed: { label: 'Fixed', dashed: true, kind: 'volume' },
+  generated: { label: 'Report-build', dashed: false, kind: 'generated' },
+  fixed: { label: 'Release assignment', dashed: true, kind: 'volume' },
 })
 
 const typeBucket = (type) => {
@@ -106,7 +106,7 @@ const volumeAxis = (key, side, series) => ({
   max: niceMax(visibleMax(series, key)),
 })
 
-const volumeSeries = (rows, types, volumeMetrics) => types.flatMap((type) =>
+const volumeSeries = (rows, types, volumeMetrics, axisKey) => types.flatMap((type) =>
   volumeMetrics.map((metric) => {
     const meta = METRIC_META[metric]
     const typeMeta = TYPE_META[type]
@@ -116,17 +116,24 @@ const volumeSeries = (rows, types, volumeMetrics) => types.flatMap((type) =>
       values: rows.map((row) => row[volumeField(metric, type)]),
       dashed: meta.dashed,
       tone: typeMeta.tone,
-      axis: metric,
+      axis: axisKey,
       bucket: { kind: meta.kind, ...typeBucket(type) },
     }
   }),
 )
 
+const countAxis = (series) => ({
+  key: 'count',
+  side: 'left',
+  label: 'Tickets',
+  max: niceMax(visibleMax(series, 'count')),
+})
+
 const volumeModel = (rows, { types, volumeMetrics }) => {
-  const series = volumeSeries(rows, types, volumeMetrics)
-  const axes = volumeMetrics.length === 2
-    ? [volumeAxis('generated', 'left', series), volumeAxis('fixed', 'right', series)]
-    : [volumeAxis(volumeMetrics[0], 'left', series)]
+  const shared = volumeMetrics.includes('generated') && volumeMetrics.includes('fixed')
+  const axisKey = shared ? 'count' : volumeMetrics[0]
+  const series = volumeSeries(rows, types, volumeMetrics, axisKey)
+  const axes = shared ? [countAxis(series)] : [volumeAxis(volumeMetrics[0], 'left', series)]
   return {
     title: 'Volume — chronological trend',
     yLabel: 'Tickets',

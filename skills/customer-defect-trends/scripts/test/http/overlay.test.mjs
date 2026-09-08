@@ -7,6 +7,7 @@ import { ISSUE_PREVIEW_SCHEMA_VERSION } from '../../lib/customer/preview.mjs'
 import { createTrendsServer } from '../../lib/http/server.mjs'
 import { runTrendsServe } from '../../lib/http/serve.mjs'
 import { staticPathFor } from '../../lib/http/static.mjs'
+import { toOverlayItem } from '../../lib/http/overlayReads.mjs'
 import { readDraft, writeDraft } from '../../lib/overlay/draftSchema.mjs'
 import { writeManagerProjection } from '../../lib/projection/write.mjs'
 import { projectRecords } from '../../lib/projection/project.mjs'
@@ -95,6 +96,73 @@ const postAccept = (base, body, extra = {}) => json(base, '/api/overlay/accept',
 afterEach(async () => {
   await Promise.all(opened.splice(0).map((server) => new Promise((resolveClose) => server.close(resolveClose))))
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+describe('toOverlayItem', () => {
+  it('includes decision and an assessment summary without customer secrets', () => {
+    const item = toOverlayItem({
+      record: records[0],
+      draft: {
+        schemaVersion: 'customer-defect-trends-draft/v1',
+        key: 'BCFR-A001',
+        deliverySurface: ['Library-Prompt'],
+        capability: ['export'],
+        rcaClass: 'missed-test',
+        rcaGist: 'Coverage missed the export filter.',
+      },
+      source: { summary: 'redacted', description: 'redacted', comments: [] },
+      status: 'In Progress',
+      customers: ['Beta Fixture'],
+      assessment: {
+        outcome: 'classified',
+        sourceBundleDigest: 'a'.repeat(64),
+        proposed: { rca: { testingGapSubtype: 'missed-test', gist: 'Acme Fixture Co INC0012345' } },
+      },
+      decision: {
+        deliverySurface: { state: 'proposed', effectiveValue: ['Library-Prompt'], currentlyVerified: false },
+        capability: { state: 'proposed', effectiveValue: ['export'], currentlyVerified: false },
+        rca: {
+          state: 'conflicted',
+          effectiveValue: 'spec-gap',
+          currentlyVerified: false,
+          conflict: { prior: 'spec-gap', candidate: 'missed-test', evidenceChanged: true },
+        },
+      },
+    })
+    expect(item.decision.rca.state).toBe('conflicted')
+    expect(item.assessment).toEqual({
+      outcome: 'classified',
+      testingGapSubtype: 'missed-test',
+      sourceBundleDigest: 'a'.repeat(64),
+    })
+    expect(item.draft.deliverySurface).toEqual(['Library-Prompt'])
+    expect(JSON.stringify(item)).not.toMatch(/INC0012345|Acme Fixture Co/)
+  })
+
+  it('includes a sanitized evidence summary and blind flag', () => {
+    const item = toOverlayItem({
+      record: records[0],
+      draft: null,
+      source: { summary: 'redacted', description: 'redacted', comments: [] },
+      status: 'In Progress',
+      customers: ['Beta Fixture'],
+      assessment: {
+        outcome: 'insufficient_evidence',
+        sourceBundleDigest: 'c'.repeat(64),
+        proposed: { rca: { testingGapSubtype: null, gist: 'Acme Fixture Co INC0012345' } },
+      },
+      evidence: {
+        evidenceStatus: 'unknown',
+        planned: { status: 'unknown', scenarios: [] },
+        executed: { status: 'unknown', attempts: [] },
+      },
+      blind: true,
+    })
+    expect(item.blind).toBe(true)
+    expect(item.evidence.status).toBe('unknown')
+    expect(item.evidence.status).not.toBe('no-test')
+    expect(JSON.stringify(item.evidence)).not.toMatch(/INC0012345|Acme Fixture Co|no-test/)
+  })
 })
 
 describe('overlay clerk HTTP', () => {
@@ -370,6 +438,27 @@ describe('overlay clerk HTTP', () => {
     const { body } = await json(`http://127.0.0.1:${result.bind.port}`, '/api/overlay/item/BCFR-T001')
     expect(body.draft.deliverySurface).toEqual(['Library-Prompt'])
     expect(JSON.stringify(body.source)).not.toMatch(/INC0012345|Acme Fixture Co/)
+  })
+
+  it('GET /api/overlay/item/:key includes decision and assessment summary', async () => {
+    const { base } = await listen({
+      readAssessment: async (key) => (key === 'BCFR-A001'
+        ? {
+          outcome: 'classified',
+          sourceBundleDigest: 'b'.repeat(64),
+          proposed: { rca: { testingGapSubtype: 'missed-test', gist: 'Acme Fixture Co INC0012345' } },
+        }
+        : null),
+    })
+    const { response, body } = await json(base, '/api/overlay/item/BCFR-A001')
+    expect(response.status).toBe(200)
+    expect(body.assessment).toEqual({
+      outcome: 'classified',
+      testingGapSubtype: 'missed-test',
+      sourceBundleDigest: 'b'.repeat(64),
+    })
+    expect(body.decision.rca.state).toBe('proposed')
+    expect(JSON.stringify(body)).not.toMatch(/INC0012345|Acme Fixture Co/)
   })
 
   it('overlay item GET uses jiraAdapter while manager GET does not', async () => {

@@ -84,12 +84,13 @@ describe('snapshotFromIssue', () => {
     expect(snapshotFromIssue(issue({ fields: { customfield_10040: null } }), { config }).regression).toBe(false)
   })
 
-  it('does not overwrite an already persisted firstToDoneAt or overlay', () => {
+  it('replaces a stale existing firstToDoneAt with the recomputed clock while preserving overlay and deliverySurface', () => {
     const existing = snapshotFromIssue(issue(), {
       config,
       firstToDoneAt: '2026-01-12T00:00:00.000Z',
     })
     existing.deliverySurface = ['Library-Report']
+    existing.capability = ['Export']
     existing.overlay = {
       ...existing.overlay,
       deliverySurfaceAcceptedAt: '2026-03-01T00:00:00.000Z',
@@ -99,8 +100,9 @@ describe('snapshotFromIssue', () => {
       existing,
       firstToDoneAt: '2026-04-01T00:00:00.000Z',
     })
-    expect(next.firstToDoneAt).toBe('2026-01-12T00:00:00.000Z')
+    expect(next.firstToDoneAt).toBe('2026-04-01T00:00:00.000Z')
     expect(next.deliverySurface).toEqual(['Library-Report'])
+    expect(next.capability).toEqual(['Export'])
     expect(next.overlay.deliverySurfaceAcceptedAt).toBe('2026-03-01T00:00:00.000Z')
     expect(next.statusCategory).toBe('done')
   })

@@ -1,4 +1,7 @@
 import { escapeHtml } from './escape.mjs'
+import { renderFindingDetail } from './render-findings.mjs'
+import { renderMembers } from './render-members.mjs'
+import { renderPreventionDetail } from './render-prevention.mjs'
 import { releaseLabel } from './state.mjs'
 
 const yesNo = (value) => (value ? 'Yes' : '—')
@@ -126,9 +129,29 @@ const detailHtml = (issue) => `
   </div>
 `
 
-const drawerBody = (drawer) => (
-  drawer.issue ? detailHtml(drawer.issue) : listHtml(drawer)
-)
+const closeButton = () => `<button type="button" data-drawer-close>Close</button>`
+
+const membersHtml = (drawer) => `
+  ${closeButton()}
+  ${renderMembers(drawer.metric ?? {})}
+`
+
+const findingHtml = (drawer) => `
+  ${closeButton()}
+  ${renderFindingDetail(drawer.finding ?? {})}
+`
+
+const preventionHtml = (drawer) => `
+  ${closeButton()}
+  ${renderPreventionDetail(drawer.prevention ?? {})}
+`
+
+const drawerBody = (drawer) => {
+  if (drawer.kind === 'members') return membersHtml(drawer)
+  if (drawer.kind === 'finding') return findingHtml(drawer)
+  if (drawer.kind === 'prevention') return preventionHtml(drawer)
+  return drawer.issue ? detailHtml(drawer.issue) : listHtml(drawer)
+}
 
 export function renderDrawer(drawer) {
   const hidden = drawer.open ? '' : ' hidden'

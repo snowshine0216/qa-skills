@@ -6,6 +6,7 @@ import { runWithSlidingWindow } from '../../../../../lib/sliding-semaphore.mjs'
 import { runFromManifest } from '../../../../../lib/spawn-from-manifest.mjs'
 import { loadRegistries } from '../projection/write.mjs'
 import { listRecords } from '../record/persist.mjs'
+import { resolvePublishedRoot } from '../refresh/resolve.mjs'
 import { sanitizeDraftSource } from '../sanitize/draftSource.mjs'
 import { loadSourceConfig } from '../source/jql.mjs'
 import { validateDraft, writeDraft } from './draftSchema.mjs'
@@ -105,7 +106,8 @@ function buildBatchRequest({ batch, index, registries, rca, feedbackExamples }) 
 }
 
 export async function draftOverlays({ outputRoot, adapter, skillDir, key, jiraConfig = {} } = {}) {
-  const records = await listRecords(outputRoot)
+  const { publishedRoot } = await resolvePublishedRoot(outputRoot)
+  const records = await listRecords(publishedRoot)
   const keys = resolveDraftKeys(records, key)
   const registries = await loadRegistries({ outputRoot, skillDir })
   const rca = await readJson(join(skillDir, 'config', 'rca-class.json'), { values: [], precedence: [] })

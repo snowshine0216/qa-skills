@@ -1,0 +1,8 @@
+{
+  "sourcePolicyVersion": "customer-defect-trends-delivery-source/v1",
+  "churn": {
+    "excludeKinds": ["generated", "vendor", "binary"],
+    "excludeMerges": true,
+    "renameHandling": "content-delta"
+  }
+}

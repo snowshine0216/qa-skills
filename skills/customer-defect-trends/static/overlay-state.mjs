@@ -67,6 +67,13 @@ export function groupItemsByCustomer(items) {
   }))
 }
 
+export const hideRcaProposal = (state) =>
+  state?.item?.blind === true && state?.blindRevealed !== true
+
+export const isRefreshPaused = (state) =>
+  state?.refreshStatus === 'awaiting_assessment'
+  || (state?.refreshStatus != null && state?.fullRefreshComplete === false)
+
 export const initialOverlayState = () => ({
   queue: { attention: [], rest: [] },
   selectedKey: null,
@@ -74,6 +81,9 @@ export const initialOverlayState = () => ({
   form: emptyForm(),
   error: null,
   groupBy: true,
+  blindRevealed: false,
+  refreshStatus: null,
+  fullRefreshComplete: true,
 })
 
 export const withGroupBy = (state, groupBy) => ({ ...state, groupBy: groupBy === true })
@@ -84,6 +94,8 @@ export const withQueue = (state, queue) => ({
     attention: [...(queue?.attention ?? [])],
     rest: [...(queue?.rest ?? [])],
   },
+  refreshStatus: queue?.refreshStatus ?? null,
+  fullRefreshComplete: queue?.fullRefreshComplete === true,
 })
 
 export const withItem = (state, item) => ({
@@ -92,6 +104,12 @@ export const withItem = (state, item) => ({
   item,
   form: formFromItem(item),
   error: null,
+  blindRevealed: item?.key === state.selectedKey ? state.blindRevealed : false,
+})
+
+export const withBlindRevealed = (state, revealed) => ({
+  ...state,
+  blindRevealed: revealed === true,
 })
 
 export const withForm = (state, form) => ({ ...state, form: { ...state.form, ...form } })

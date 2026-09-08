@@ -181,13 +181,16 @@ describe('trendModel', () => {
     expect(model.series.find((item) => item.key === 'generated-regression').tone).toBe('reg')
   })
 
-  it('sets dual-axis maxima from niceMax of the visible series', () => {
+  it('sets a shared count-scale maximum from niceMax of visible volume values', () => {
     const model = trendModel(toTrendRows(buckets), 'volume', ALL_CONTROLS)
     expect(model.axes).toEqual([
-      { key: 'generated', side: 'left', label: 'Generated', max: niceMax(12) },
-      { key: 'fixed', side: 'right', label: 'Fixed', max: niceMax(43) },
+      { key: 'count', side: 'left', label: 'Tickets', max: niceMax(43) },
     ])
-    expect(model.axes[0].max).toBe(20)
+    expect(model.axes).toHaveLength(1)
+    expect(model.series.every((item) => item.axis === 'count')).toBe(true)
+    expect(model.series.find((item) => item.key === 'generated-all').label).toBe('Report-build (All)')
+    expect(model.series.find((item) => item.key === 'fixed-all').label).toBe('Release assignment (All)')
+    expect(model.axes[0].max).toBe(50)
     expect(model.axes[0].max).not.toBe(150)
   })
 
@@ -198,7 +201,7 @@ describe('trendModel', () => {
     })
     expect(model.series.map((item) => item.key)).toEqual(['generated-all'])
     expect(model.axes).toEqual([
-      { key: 'generated', side: 'left', label: 'Generated', max: niceMax(12) },
+      { key: 'generated', side: 'left', label: 'Report-build', max: niceMax(12) },
     ])
   })
 
@@ -238,7 +241,7 @@ describe('renderTrend', () => {
     expect(trendTooltipViewModel(rows, 'volume', tooltip, ALL_CONTROLS)).toMatchObject({
       x: 58,
       y: plotY(43, niceMax(43)),
-      lines: ['26.07', 'Fixed (All) 43'],
+      lines: ['26.07', 'Release assignment (All) 43'],
     })
     expect(renderTrendTooltip(rows, 'volume', tooltip, ALL_CONTROLS)).toMatch(/<g data-trend-tooltip/)
     expect(renderTrendTooltip(rows, 'volume', null, ALL_CONTROLS)).toBe('')
@@ -276,10 +279,10 @@ describe('renderTrend', () => {
     expect(html).toMatch(/data-trend/)
     expect(html).toMatch(/data-trend-scroll[^>]*tabindex="0"[^>]*role="region"/)
     expect(html).toMatch(/aria-label="Volume — chronological trend"/)
-    expect(html).toMatch(/Generated \(All\)/)
+    expect(html).toMatch(/Report-build \(All\)/)
     expect(html).toMatch(/26\.07/)
-    expect(html).toMatch(/Fixed \(All\)/)
-    expect(html).toMatch(/Calendar \(YY\.MM\)/)
+    expect(html).toMatch(/Release assignment \(All\)/)
+    expect(html).toMatch(/Calendar token \(YY\.MM\)/)
     expect(html).toMatch(/data-trend-point="0"/)
     expect(html).toMatch(/data-kind="generated"/)
     expect(html).toMatch(/data-release="26.07"/)
@@ -291,13 +294,14 @@ describe('renderTrend', () => {
     expect(renderTrend(rows, 'volume', ALL_CONTROLS, null)).not.toMatch(/data-trend-tooltip/)
   })
 
-  it('renders both volume axes from niceMax of visible values', () => {
+  it('renders both volume series on one shared count axis', () => {
     const rows = toTrendRows(buckets)
     const html = renderTrend(rows, 'volume', ALL_CONTROLS, null)
-    expect(html).toMatch(new RegExp(`data-trend-axis="generated"[^>]*data-axis-max="${niceMax(12)}"`))
-    expect(html).toMatch(new RegExp(`data-trend-axis="fixed"[^>]*data-axis-max="${niceMax(43)}"`))
+    expect(html).toMatch(new RegExp(`data-trend-axis="count"[^>]*data-axis-max="${niceMax(43)}"`))
+    expect(html).not.toMatch(/data-trend-axis="generated"/)
+    expect(html).not.toMatch(/data-trend-axis="fixed"/)
     expect(html).not.toMatch(/data-axis-max="150"/)
-    expect(html).toContain(`cy="${plotY(12, niceMax(12))}"`)
+    expect(html).toContain(`cy="${plotY(12, niceMax(43))}"`)
     expect(html).toContain(`cy="${plotY(43, niceMax(43))}"`)
   })
 
@@ -347,9 +351,9 @@ describe('renderTrend', () => {
   })
 
   it.each([
-    ['volume', 'generated-all', 'Generated (All) 12'],
-    ['volume', 'fixed-all', 'Fixed (All) 43'],
-    ['volume', 'fixed-escalated', 'Fixed (Escalated) 5'],
+    ['volume', 'generated-all', 'Report-build (All) 12'],
+    ['volume', 'fixed-all', 'Release assignment (All) 43'],
+    ['volume', 'fixed-escalated', 'Release assignment (Escalated) 5'],
     ['lead', 'median-all', 'Median (All) 19.0'],
     ['lead', 'p75-all', 'p75 (All) 32.0'],
     ['lead', 'median-escalated', 'Median (Escalated) 16.0'],

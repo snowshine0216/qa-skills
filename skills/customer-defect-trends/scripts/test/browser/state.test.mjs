@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  clickFromMark, clickFromTrend, closeDrawer, initialState, openBucket, withChartTab,
-  trendFocusTarget, withDrawerView, withReleaseTypes, withSplit, withTooltip,
-  withVolumeMetrics, formatDays,
+  clickFromMark, clickFromTrend, closeDrawer, initialState, openBucket, openFinding,
+  openMembers, openPrevention, withChartTab, trendFocusTarget, withDrawerView, withReleaseTypes,
+  withSplit, withTooltip, withVolumeMetrics, formatDays,
 } from '../../../static/state.mjs'
 
 const click = { kind: 'volume', defectRelease: 'Never' }
@@ -184,4 +184,39 @@ describe('manager drawer state', () => {
       returnFocus: null,
     })
   })
+
+  it('opens members and finding drawers without mutating the prior state', () => {
+    const start = initialState()
+    const metric = {
+      metricId: 'test-customer-defect-ratio',
+      membership: { numeratorIds: ['fam-t1'], denominatorIds: ['fam-c1'] },
+    }
+    const members = openMembers(start, metric)
+    expect(members.drawer).toMatchObject({
+      open: true,
+      kind: 'members',
+      metric,
+      issue: null,
+    })
+    expect(start.drawer.kind).toBeNull()
+    const finding = { familyId: 'fam-width', claimKind: 'association' }
+    const opened = openFinding(start, finding)
+    expect(opened.drawer).toMatchObject({
+      open: true,
+      kind: 'finding',
+      finding,
+    })
+    expect(start.drawer.open).toBe(false)
+    expect(closeDrawer(members).drawer.kind).toBeNull()
+    const prevention = { actionId: 'prev-active', recommendation: { decision: 'wait-for-evidence' } }
+    const openedPrevention = openPrevention(start, prevention)
+    expect(openedPrevention.drawer).toMatchObject({
+      open: true,
+      kind: 'prevention',
+      prevention,
+    })
+    expect(start.drawer.kind).toBeNull()
+    expect(closeDrawer(openedPrevention).drawer.prevention).toBeNull()
+  })
 })
+

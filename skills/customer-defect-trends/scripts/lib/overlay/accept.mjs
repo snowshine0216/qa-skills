@@ -2,11 +2,14 @@ import { appendFile, mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { adfToText } from '../../../../../lib/jira/adf.mjs'
-import { writeManagerProjection } from '../projection/write.mjs'
+import { loadRegistries, writeManagerProjection } from '../projection/write.mjs'
 import { readRecord, writeRecord } from '../record/persist.mjs'
 import { RCA_CLASSES, validateRecord } from '../record/schema.mjs'
+import { resolvePublishedRoot } from '../refresh/resolve.mjs'
 import { parseAffectedCustomerNames } from '../sanitize/pii.mjs'
 import { assertGistClean } from '../sanitize/gist.mjs'
+import { listDrafts } from './draftSchema.mjs'
+import { maybeAppendUnchangedReview } from '../review/events.mjs'
 import { maybeWriteJudgerFeedback } from './feedback.mjs'
 import { addOverlayTokens } from './registries.mjs'
 
@@ -104,6 +107,38 @@ async function persistGistGuard({ overlay, key, readAffectedCustomers, jiraAdapt
   assertGistClean(overlay.rcaGist, parseAffectedCustomerNames(plaintext))
 }
 
+async function persistAcceptArtifacts({
+  outputRoot, publishedRoot, key, overlay, note, acceptedAt, current, skillDir,
+}) {
+  if (has(overlay, 'deliverySurface') || has(overlay, 'capability')) {
+    await addOverlayTokens({
+      outputRoot,
+      skillDir,
+      deliverySurface: overlay.deliverySurface ?? [],
+      capability: overlay.capability ?? [],
+    })
+  }
+  await appendAcceptAudit(outputRoot, auditLine({ now: acceptedAt, key, overlay }))
+  await writeManagerProjection(publishedRoot, {
+    skillDir,
+    drafts: await listDrafts(outputRoot),
+    registries: await loadRegistries({ outputRoot, skillDir }),
+    pointer: {
+      snapshotId: current?.snapshotId ?? null,
+      reviewRevision: current?.reviewRevision ?? 0,
+    },
+  })
+  await maybeWriteJudgerFeedback({ outputRoot, key, overlay, note, at: acceptedAt })
+  await maybeAppendUnchangedReview({
+    outputRoot,
+    key,
+    overlay,
+    note,
+    snapshotId: current?.snapshotId ?? null,
+    at: acceptedAt,
+  })
+}
+
 export async function acceptOverlay({
   outputRoot,
   key,
@@ -115,28 +150,15 @@ export async function acceptOverlay({
   jiraAdapter,
   jiraConfig,
 } = {}) {
-  const record = await readRecord(outputRoot, key)
+  const { publishedRoot, current } = await resolvePublishedRoot(outputRoot)
+  const record = await readRecord(publishedRoot, key)
   if (!record) throw new Error(`Trends record not found: ${key}`)
   const acceptedAt = now ?? new Date().toISOString()
   const next = validateRecord(applyOverlayFields(record, overlay, acceptedAt))
   await persistGistGuard({ overlay, key, readAffectedCustomers, jiraAdapter, jiraConfig })
-  await writeRecord(outputRoot, next)
-  if (has(overlay, 'deliverySurface') || has(overlay, 'capability')) {
-    await addOverlayTokens({
-      outputRoot,
-      skillDir,
-      deliverySurface: overlay.deliverySurface ?? [],
-      capability: overlay.capability ?? [],
-    })
-  }
-  await appendAcceptAudit(outputRoot, auditLine({ now: acceptedAt, key, overlay }))
-  await writeManagerProjection(outputRoot, { skillDir })
-  await maybeWriteJudgerFeedback({
-    outputRoot,
-    key,
-    overlay,
-    note,
-    at: acceptedAt,
+  await writeRecord(publishedRoot, next)
+  await persistAcceptArtifacts({
+    outputRoot, publishedRoot, key, overlay, note, acceptedAt, current, skillDir,
   })
   return next
 }

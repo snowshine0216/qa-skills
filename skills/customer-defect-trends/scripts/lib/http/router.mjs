@@ -1,4 +1,7 @@
+import { createInvestigationHandlers, dispatchInvestigationRead } from './investigation.mjs'
+import { createMetricsHandlers, dispatchMetricsRead } from './metrics.mjs'
 import { createOverlayReadHandlers, dispatchOverlayRead } from './overlayReads.mjs'
+import { createPreventionHandlers, dispatchPreventionRead } from './prevention.mjs'
 import { createReadHandlers } from './reads.mjs'
 import { writeError, writeJson } from './security.mjs'
 import { serveStatic } from './static.mjs'
@@ -53,6 +56,9 @@ async function dispatchRead(handlers, request) {
 
 export async function handleRequest(request, response, options) {
   const reads = createReadHandlers(options)
+  const metrics = createMetricsHandlers(options)
+  const investigation = createInvestigationHandlers(options)
+  const prevention = createPreventionHandlers(options)
   const overlayReads = createOverlayReadHandlers(options)
   const overlayWrites = createOverlayWriteHandlers(options)
   try {
@@ -60,6 +66,15 @@ export async function handleRequest(request, response, options) {
     if (read?.error === 'invalid_query') return writeError(response, 400, 'invalid_query')
     if (read?.error) return writeError(response, 404, read.error)
     if (read) return writeJson(response, 200, read)
+    const metricsRead = await dispatchMetricsRead(metrics, request)
+    if (metricsRead?.error) return writeError(response, 404, metricsRead.error)
+    if (metricsRead) return writeJson(response, 200, metricsRead)
+    const investigationRead = await dispatchInvestigationRead(investigation, request)
+    if (investigationRead?.error) return writeError(response, 404, investigationRead.error)
+    if (investigationRead) return writeJson(response, 200, investigationRead)
+    const preventionRead = await dispatchPreventionRead(prevention, request)
+    if (preventionRead?.error) return writeError(response, 404, preventionRead.error)
+    if (preventionRead) return writeJson(response, 200, preventionRead)
     const overlayRead = await dispatchOverlayRead(overlayReads, request)
     if (overlayRead?.error) return writeError(response, 404, overlayRead.error)
     if (overlayRead) return writeJson(response, 200, overlayRead)

@@ -1,3 +1,4 @@
+import { chartRecordsFor } from '../classification/readerState.mjs'
 import { RCA_CLASSES } from '../record/schema.mjs'
 import { splitCounts } from './split.mjs'
 
@@ -20,10 +21,11 @@ const rowForClass = (records, rcaClass) => {
 export function projectRca(records) {
   const n = records.length
   const unlabeled = records.filter((record) => record.rcaClass === null).length
+  const verified = chartRecordsFor(records, 'rca')
   return {
     labeled: n - unlabeled,
     unlabeled,
     unlabeledRate: unlabeledRate(unlabeled, n),
-    rows: RCA_CLASSES.map((rcaClass) => rowForClass(records, rcaClass)).toSorted(byCountThenClassOrder),
+    rows: RCA_CLASSES.map((rcaClass) => rowForClass(verified, rcaClass)).toSorted(byCountThenClassOrder),
   }
 }

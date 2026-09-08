@@ -5,10 +5,7 @@ import { writeIssuePreview } from '../customer/preview.mjs'
 import { readRecord, writeRecord } from '../record/persist.mjs'
 import { snapshotFromIssue } from '../record/snapshot.mjs'
 import { statusCategoryKey } from './fields.mjs'
-import { fetchChangelogs, searchPopulation } from './search.mjs'
-
-const needsChangelog = (issue, existing) =>
-  statusCategoryKey(issue?.fields) === 'done' && !existing?.firstToDoneAt
+import { fetchChangelogs, fetchComments, searchPopulation } from './search.mjs'
 
 async function loadExisting(outputRoot, issues) {
   const pairs = await Promise.all(
@@ -17,16 +14,31 @@ async function loadExisting(outputRoot, issues) {
   return new Map(pairs)
 }
 
-async function persistIssue({ outputRoot, issue, existing, changelog, config }) {
-  const record = snapshotFromIssue(issue, {
-    config,
-    existing,
-    firstToDoneAt: existing?.firstToDoneAt ?? firstToDoneAt({
-      statusCategory: statusCategoryKey(issue?.fields),
-      changelog,
-      resolutiondate: issue?.fields?.resolutiondate ?? null,
-    }),
+function clockFromIssue(issue, changelog) {
+  return firstToDoneAt({
+    statusCategory: statusCategoryKey(issue?.fields),
+    changelog,
+    resolutiondate: issue?.fields?.resolutiondate ?? null,
   })
+}
+
+function existingWithoutClock(existing) {
+  if (!existing) return null
+  return Object.fromEntries(
+    Object.entries(existing).filter(([key]) => key !== 'firstToDoneAt'),
+  )
+}
+
+export function recordFromIssue({ issue, existing, changelog, config }) {
+  return snapshotFromIssue(issue, {
+    config,
+    existing: existingWithoutClock(existing),
+    firstToDoneAt: clockFromIssue(issue, changelog),
+  })
+}
+
+async function persistIssue({ outputRoot, issue, existing, changelog, config }) {
+  const record = recordFromIssue({ issue, existing, changelog, config })
   await writeRecord(outputRoot, record)
   return record
 }
@@ -39,7 +51,7 @@ function customersFromIssue(issue, config) {
   })
 }
 
-function indexEntryFromIssue(issue, config) {
+export function indexEntryFromIssue(issue, config) {
   const parsed = customersFromIssue(issue, config)
   return {
     key: issue.key,
@@ -50,7 +62,7 @@ function indexEntryFromIssue(issue, config) {
 
 const fieldString = (value) => (typeof value === 'string' ? value : '')
 
-function previewEntryFromIssue(issue, config) {
+export function previewEntryFromIssue(issue, config) {
   const fields = issue?.fields ?? {}
   return {
     key: issue.key,
@@ -60,26 +72,41 @@ function previewEntryFromIssue(issue, config) {
   }
 }
 
+export async function acquireSources({ adapter, config, jiraConfig }) {
+  const { issues, receipt } = await searchPopulation({ adapter, config, jiraConfig })
+  const keys = issues.map((issue) => issue.key)
+  const [comments, changelogs] = await Promise.all([
+    fetchComments({ adapter, keys, jiraConfig }),
+    fetchChangelogs({ adapter, keys, jiraConfig }),
+  ])
+  return { issues, searchReceipt: receipt, comments, changelogs }
+}
+
 export async function refresh({ outputRoot, adapter, config, jiraConfig = {} }) {
-  const issues = await searchPopulation({ adapter, config, jiraConfig })
-  const existingByKey = await loadExisting(outputRoot, issues)
-  const changelogKeys = issues
-    .filter((issue) => needsChangelog(issue, existingByKey.get(issue.key)))
-    .map((issue) => issue.key)
-  const changelogs = await fetchChangelogs({ adapter, keys: changelogKeys, jiraConfig })
+  const acquired = await acquireSources({ adapter, config, jiraConfig })
+  const existingByKey = await loadExisting(outputRoot, acquired.issues)
   const records = []
-  for (const issue of issues) {
+  for (const issue of acquired.issues) {
     records.push(await persistIssue({
       outputRoot,
       issue,
       existing: existingByKey.get(issue.key) ?? null,
-      changelog: changelogs[issue.key],
+      changelog: acquired.changelogs.changelogs[issue.key],
       config,
     }))
   }
-  const entries = issues.map((issue) => indexEntryFromIssue(issue, config))
-  const previewEntries = issues.map((issue) => previewEntryFromIssue(issue, config))
+  const entries = acquired.issues.map((issue) => indexEntryFromIssue(issue, config))
+  const previewEntries = acquired.issues.map((issue) => previewEntryFromIssue(issue, config))
   await writeCustomerIndex(outputRoot, entries)
   await writeIssuePreview(outputRoot, previewEntries)
-  return { written: records.length, records, indexWritten: entries.length }
+  return {
+    written: records.length,
+    records,
+    indexWritten: entries.length,
+    receipts: [
+      acquired.searchReceipt,
+      ...acquired.comments.receipts,
+      ...acquired.changelogs.receipts,
+    ],
+  }
 }

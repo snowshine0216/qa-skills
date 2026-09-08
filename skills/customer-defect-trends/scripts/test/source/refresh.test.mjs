@@ -39,7 +39,7 @@ describe('refresh', () => {
     const adapter = loadFixtureAdapter(FIXTURE_PATH)
     const changelogKeys = []
     const wrapped = {
-      searchJqlPages: adapter.searchJqlPages,
+      ...adapter,
       getAllIssueChangelog: async (config, key) => {
         changelogKeys.push(key)
         return adapter.getAllIssueChangelog(config, key)
@@ -73,7 +73,7 @@ describe('refresh', () => {
     expect(byKey['BCIN-S001'].statusCategory).toBe('indeterminate')
     expect(byKey['BCDA-S001'].regression).toBe(false)
     expect(byKey['BCDA-S001'].defectRelease).toBe('Never')
-    expect(changelogKeys.sort()).toEqual(['BCDA-S001', 'BCED-S002', 'BCFR-S001', 'BCFR-S002', 'BCFR-S003', 'BCVE-S001'])
+    expect(changelogKeys.sort()).toEqual(keys)
 
     for (const record of Object.values(byKey)) {
       expect(record.deliverySurface).toEqual([])
@@ -135,7 +135,7 @@ describe('refresh', () => {
     expect(readdirSync(MODULE_DIR).includes('records')).toBe(false)
   })
 
-  it('does not overwrite a persisted firstToDoneAt on a later refresh', async () => {
+  it('REF-02 Previously timed issue gets corrected/earlier history', async () => {
     const outputRoot = tempRoot()
     const config = loadSourceConfig(CONFIG_PATH)
     const fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf8'))
@@ -149,15 +149,15 @@ describe('refresh', () => {
       escalated: false,
       regression: false,
       issueCategory: 'Functionality',
-      deliverySurface: [],
+      deliverySurface: ['Library-Report'],
       capability: [],
       rcaClass: null,
       rcaGist: null,
       created: first.fields.created,
-      firstToDoneAt: '2026-01-12T08:00:00.000Z',
+      firstToDoneAt: '2026-01-20T00:00:00.000Z',
       statusCategory: 'done',
       overlay: {
-        deliverySurfaceAcceptedAt: null,
+        deliverySurfaceAcceptedAt: '2026-03-01T00:00:00.000Z',
         capabilityAcceptedAt: null,
         rcaAcceptedAt: null,
       },
@@ -165,15 +165,78 @@ describe('refresh', () => {
     const changelogKeys = []
     const adapter = createFixtureAdapter(fixture)
     const wrapped = {
-      searchJqlPages: adapter.searchJqlPages,
+      ...adapter,
       getAllIssueChangelog: async (jiraConfig, key) => {
         changelogKeys.push(key)
         return adapter.getAllIssueChangelog(jiraConfig, key)
       },
     }
     await refresh({ outputRoot, adapter: wrapped, config })
-    expect(changelogKeys).not.toContain('BCFR-S001')
-    expect((await readRecord(outputRoot, 'BCFR-S001')).firstToDoneAt).toBe('2026-01-12T08:00:00.000Z')
+    expect(changelogKeys).toContain('BCFR-S001')
+    const record = await readRecord(outputRoot, 'BCFR-S001')
+    expect(record.firstToDoneAt).toBe('2026-01-12T08:00:00.000Z')
+    expect(record.deliverySurface).toEqual(['Library-Report'])
+    expect(record.overlay.deliverySurfaceAcceptedAt).toBe('2026-03-01T00:00:00.000Z')
+  })
+
+  describe('REF-06 Population page or required history retrieval fails', () => {
+    it('does not write records when searchJqlPages throws', async () => {
+      const outputRoot = tempRoot()
+      const adapter = {
+        searchJqlPages: async () => {
+          throw new Error('population page failed')
+        },
+      }
+      await expect(refresh({
+        outputRoot,
+        adapter,
+        config: loadSourceConfig(CONFIG_PATH),
+      })).rejects.toThrow('population page failed')
+      expect(existsSync(join(outputRoot, 'records'))).toBe(false)
+    })
+
+    it('leaves a pre-written record unchanged when getAllIssueChangelog throws', async () => {
+      const outputRoot = tempRoot()
+      const config = loadSourceConfig(CONFIG_PATH)
+      const fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf8'))
+      const first = fixture.issues.find((issue) => issue.key === 'BCFR-S001')
+      await writeRecord(outputRoot, {
+        schemaVersion: 'customer-defect-trends-record/v2',
+        key: 'BCFR-S001',
+        project: 'BCFR',
+        defectRelease: 'Unscheduled',
+        reportBuild: 'stale-build',
+        escalated: false,
+        regression: false,
+        issueCategory: 'Functionality',
+        deliverySurface: [],
+        capability: [],
+        rcaClass: null,
+        rcaGist: null,
+        created: first.fields.created,
+        firstToDoneAt: '2026-01-20T00:00:00.000Z',
+        statusCategory: 'done',
+        overlay: {
+          deliverySurfaceAcceptedAt: null,
+          capabilityAcceptedAt: null,
+          rcaAcceptedAt: null,
+        },
+      })
+      const adapter = createFixtureAdapter(fixture)
+      const wrapped = {
+        ...adapter,
+        getAllIssueChangelog: async () => {
+          throw new Error('required history retrieval failed')
+        },
+      }
+      await expect(refresh({ outputRoot, adapter: wrapped, config }))
+        .rejects.toThrow('required history retrieval failed')
+      expect(await readRecord(outputRoot, 'BCFR-S001')).toMatchObject({
+        firstToDoneAt: '2026-01-20T00:00:00.000Z',
+        reportBuild: 'stale-build',
+      })
+      expect(existsSync(join(outputRoot, 'live'))).toBe(false)
+    })
   })
 
   it('never writes under the CDT root or ~/.qa-skills when output-dir is injected', async () => {

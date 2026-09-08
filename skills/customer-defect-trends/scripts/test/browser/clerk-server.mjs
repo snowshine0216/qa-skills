@@ -9,6 +9,15 @@ import { DRAFT_SCHEMA_VERSION, writeDraft } from '../../lib/overlay/draftSchema.
 import { writeManagerProjection } from '../../lib/projection/write.mjs'
 import { writeRecord } from '../../lib/record/persist.mjs'
 import { trendsRecord } from '../projection/fixtures/record.mjs'
+import {
+  clerkAssessment,
+  clerkEvidence,
+  clerkExtraRecords,
+  clerkOverlayFlags,
+  pausedCurrent,
+} from './fixtures/clerk.mjs'
+
+export { CLERK_KEYS } from './fixtures/clerk.mjs'
 
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -60,6 +69,7 @@ const clerkRecords = () => [
     defectRelease: 'Never',
     statusCategory: 'done',
   })),
+  ...clerkExtraRecords(),
 ]
 
 const clerkPreview = (records) => ({
@@ -77,9 +87,10 @@ const listen = (server) => new Promise((resolve, reject) => {
   server.listen(0, '127.0.0.1', resolve)
 })
 
-export async function startClerkServer() {
+export async function startClerkServer({ mode = 'default' } = {}) {
   const outputRoot = mkdtempSync(join(tmpdir(), 'cdt-trends-clerk-'))
   const seed = async () => {
+    rmSync(join(outputRoot, 'reviews'), { recursive: true, force: true })
     await Promise.all(clerkRecords().map((record) => writeRecord(outputRoot, record)))
     await writeDraft(outputRoot, CLERK_A001_DRAFT)
     await writeManagerProjection(outputRoot, { skillDir: SKILL_DIR })
@@ -93,6 +104,10 @@ export async function startClerkServer() {
       readDraftInput: async () => CLERK_PLANTED_SOURCE,
       readAffectedCustomers: async () => 'Acme Fixture Co, INC0012345',
       readIssuePreview: async () => clerkPreview(clerkRecords()),
+      readAssessment: async (key) => clerkAssessment(key),
+      readEvidence: async (key) => clerkEvidence(key),
+      readOverlayFlags: async (key) => clerkOverlayFlags(key),
+      ...(mode === 'paused' ? { readCurrent: async () => pausedCurrent() } : {}),
     },
   }))
   await listen(server)

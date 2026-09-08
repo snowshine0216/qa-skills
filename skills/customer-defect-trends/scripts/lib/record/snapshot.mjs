@@ -20,7 +20,7 @@ export function snapshotFromIssue(issue, options = {}) {
     rcaClass: existing?.rcaClass ?? null,
     rcaGist: existing?.rcaGist ?? null,
     created: fields.created,
-    firstToDoneAt: existing?.firstToDoneAt ?? options.firstToDoneAt ?? null,
+    firstToDoneAt: options.firstToDoneAt ?? null,
     statusCategory: statusCategoryKey(fields),
     overlay: existing?.overlay,
   })

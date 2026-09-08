@@ -1,4 +1,4 @@
-import { loadOverlayItem, loadOverlayQueue, postOverlayAccept } from './overlay-api.js'
+import { loadOverlayItem, loadOverlayQueue, postOverlayAccept, postOverlayReview } from './overlay-api.js'
 import { renderOverlayForm } from './render-overlay-form.mjs'
 import { renderOverlayQueue } from './render-overlay-queue.mjs'
 import { renderOverlayShell } from './render-overlay-shell.mjs'
@@ -6,6 +6,7 @@ import {
   firstQueueKey,
   initialOverlayState,
   overlayFromForm,
+  withBlindRevealed,
   withError,
   withForm,
   withGroupBy,
@@ -21,6 +22,8 @@ const paint = () => {
     queue: renderOverlayQueue(state.queue, state.selectedKey, state.groupBy),
     work: renderOverlayForm(state),
     groupBy: state.groupBy,
+    refreshStatus: state.refreshStatus,
+    fullRefreshComplete: state.fullRefreshComplete,
   })
 }
 
@@ -68,7 +71,36 @@ const onStamp = async (formEl) => {
   await selectKey(state.selectedKey)
 }
 
+const onFieldReview = async (button) => {
+  const field = button.closest('[data-field-review]')?.getAttribute('data-field-review')
+  const outcome = button.getAttribute('data-review-outcome')
+  if (!field || !state.selectedKey) return
+  await postOverlayReview({ key: state.selectedKey, field, outcome })
+}
+
+const onBlindJudgment = async () => {
+  const judgment = app.querySelector('[data-field="blindJudgment"]')?.value ?? ''
+  const { response } = await postOverlayReview({
+    key: state.selectedKey,
+    phase: 'blind-judgment',
+    judgment,
+  })
+  if (!response.ok) return
+  state = withBlindRevealed(state, true)
+  await selectKey(state.selectedKey)
+}
+
 app.addEventListener('click', (event) => {
+  const review = event.target.closest('[data-review-outcome]')
+  if (review) {
+    onFieldReview(review)
+    return
+  }
+  const blind = event.target.closest('[data-blind-submit]')
+  if (blind) {
+    onBlindJudgment()
+    return
+  }
   const group = event.target.closest('[data-group]')
   if (group) {
     state = withGroupBy(state, group.getAttribute('data-group') === '1')

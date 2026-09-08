@@ -1,7 +1,9 @@
 import { acceptOverlay } from '../overlay/accept.mjs'
+import { handleOverlayReview } from './overlayReview.mjs'
 import { hasJsonContentType, isSameOrigin, readJsonBody } from './security.mjs'
 
 const ACCEPT = '/api/overlay/accept'
+const REVIEW = '/api/overlay/review'
 const DRAFT_DISPATCH = /^\/api\/overlay\/(draft|spawn)(?:\/|$)/
 
 const parseUrl = (request) => new URL(request.url ?? '/', 'http://localhost')
@@ -26,13 +28,14 @@ export function dispatchDraftHalt(request) {
   return DRAFT_DISPATCH.test(url.pathname) ? { error: 'not_found' } : null
 }
 
-export function createOverlayWriteHandlers({
-  outputRoot,
-  skillDir,
-  readAffectedCustomers,
-  jiraAdapter,
-  jiraConfig,
-} = {}) {
+export function createOverlayWriteHandlers(options = {}) {
+  const {
+    outputRoot,
+    skillDir,
+    readAffectedCustomers,
+    jiraAdapter,
+    jiraConfig,
+  } = options
   return Object.freeze({
     accept: async (body) => {
       if (typeof body?.key !== 'string' || !isPlainOverlay(body.overlay)) {
@@ -54,6 +57,7 @@ export function createOverlayWriteHandlers({
         return mapAcceptError(error)
       }
     },
+    review: async (body) => handleOverlayReview(options, body),
   })
 }
 
@@ -73,8 +77,10 @@ async function gateMutation(request) {
 
 export async function dispatchOverlayWrite(handlers, request) {
   const url = parseUrl(request)
-  if (request.method !== 'POST' || url.pathname !== ACCEPT) return null
+  if (request.method !== 'POST') return null
+  if (url.pathname !== ACCEPT && url.pathname !== REVIEW) return null
   const gate = await gateMutation(request)
   if (gate.error) return gate
+  if (url.pathname === REVIEW) return handlers.review(gate.body)
   return handlers.accept(gate.body)
 }

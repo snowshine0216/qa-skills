@@ -170,6 +170,77 @@ describe('renderDrawer', () => {
     expect(html).not.toMatch(/overlay-accept|Accept overlay/)
   })
 
+  it('lists denominator ids as well as numerator ids in a members drawer', () => {
+    const html = renderDrawer({
+      open: true,
+      kind: 'members',
+      metric: {
+        metricId: 'test-customer-defect-ratio',
+        membership: {
+          numeratorIds: ['fam-t1', 'chg-1'],
+          denominatorIds: ['fam-c1', 'fam-c2'],
+        },
+      },
+    })
+    expect(html).toMatch(/Numerator/)
+    expect(html).toMatch(/Denominator/)
+    expect(html).toMatch(/fam-t1/)
+    expect(html).toMatch(/chg-1/)
+    expect(html).toMatch(/fam-c1/)
+    expect(html).toMatch(/fam-c2/)
+    expect(html).not.toMatch(/data-bucket-list/)
+    expect(html).not.toMatch(/Acme Fixture Co|INC\d+|SN\d+/)
+  })
+
+  it('renders a finding investigation summary without names or causal wording', () => {
+    const html = renderDrawer({
+      open: true,
+      kind: 'finding',
+      finding: {
+        familyId: 'fam-width',
+        claimKind: 'association',
+        uncertainty: { method: 'wilson-score', riskDifference: { lo: 10.2, hi: 40.1 } },
+        counterexamples: {
+          factorPresentNoEscape: ['chg-present-no-escape'],
+          factorAbsentEscape: ['chg-absent-escape'],
+        },
+      },
+    })
+    expect(html).toMatch(/association/)
+    expect(html).toMatch(/chg-present-no-escape/)
+    expect(html).toMatch(/chg-absent-escape/)
+    expect(html).not.toMatch(/caused|causal/i)
+    expect(html).not.toMatch(/Acme Fixture Co|INC\d+|SN\d+/)
+  })
+
+  it('renders a prevention dossier drawer without accept or clearance controls', () => {
+    const html = renderDrawer({
+      open: true,
+      kind: 'prevention',
+      prevention: {
+        actionId: 'prev-active',
+        reviewKind: 'self-review',
+        independentAudit: { satisfied: false, reason: 'self-review-not-independent-audit' },
+        verification: { kind: 'detection-replay', status: 'unverified' },
+        recommendation: {
+          actionId: 'prev-active',
+          decision: 'wait-for-evidence',
+          unmetConditions: [{ code: 'verification-not-verified', detail: 'verification-not-verified' }],
+          costs: { executionTime: null, falseAlarms: null, maintenance: null, reviewDelay: null },
+          automaticReleaseClearance: false,
+          completionIsNotBenefit: false,
+          effectiveness: { label: 'not-evaluable', reason: 'completion-is-not-effectiveness' },
+        },
+      },
+    })
+    expect(html).toMatch(/wait-for-evidence|Wait for evidence/)
+    expect(html).toMatch(/verification-not-verified/)
+    expect(html).toMatch(/detection-replay/)
+    expect(html).toMatch(/self-review/)
+    expect(html).not.toMatch(/overlay-accept|Accept overlay|Clear release/)
+    expect(html).not.toMatch(/Acme Fixture Co|INC\d+|SN\d+/)
+  })
+
   it('renders a dash when affected customers text is empty', () => {
     const html = renderDrawer({
       open: true,

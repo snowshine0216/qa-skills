@@ -38,6 +38,16 @@ describe('import isolation', () => {
     expect(offenders).toEqual([])
   })
 
+  it('production modules do not import skills/qa-plan-gap-miner', () => {
+    const files = walk(LIB_ROOT).filter((path) => path.endsWith('.mjs'))
+    expect(files.length).toBeGreaterThan(0)
+    const offenders = files.flatMap((path) => {
+      const text = readFileSync(path, 'utf8')
+      return /skills\/qa-plan-gap-miner/.test(text) ? [path] : []
+    })
+    expect(offenders).toEqual([])
+  })
+
   it('static assets do not import customer-defect-triage or knowledge-dashboard', () => {
     const files = walk(STATIC_ROOT).filter((path) => /\.(mjs|js|css|html)$/.test(path))
     expect(files.length).toBeGreaterThan(0)

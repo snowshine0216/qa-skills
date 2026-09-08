@@ -133,7 +133,7 @@ export function majorityLabeledRecords() {
     key: record.key,
     project: record.project,
     defectRelease: record.defectRelease,
-    reportBuild: index % 11 === 0 ? 'MicroStrategy ONE September 2025' : '',
+    reportBuild: index % 11 === 0 ? 'MicroStrategy ONE October 2025' : '',
     issueCategory: index % 19 === 0 ? 'Reliability' : null,
     created: record.created,
     escalated: index % 5 === 0,

@@ -3,8 +3,13 @@ import {
   draftMissing,
   formFromItem,
   groupItemsByCustomer,
+  hideRcaProposal,
   initialOverlayState,
+  isRefreshPaused,
+  withBlindRevealed,
   withGroupBy,
+  withItem,
+  withQueue,
 } from '../../../static/overlay-state.mjs'
 
 describe('draftMissing', () => {
@@ -114,5 +119,38 @@ describe('overlay group-by state', () => {
       { customer: 'Unassigned', count: 1, items: [items[1]] },
     ])
     expect(items).toEqual(frozen)
+  })
+})
+
+describe('overlay blind and refresh pin state', () => {
+  it('hides the RCA proposal only while the selected item is still blind', () => {
+    const item = { key: 'BCFR-B001', blind: true, draft: { rcaClass: 'missed-test' } }
+    const selected = withItem(initialOverlayState(), item)
+    expect(hideRcaProposal(selected)).toBe(true)
+    const revealed = withBlindRevealed(selected, true)
+    expect(hideRcaProposal(revealed)).toBe(false)
+    expect(selected.blindRevealed).toBe(false)
+  })
+
+  it('resets blindRevealed when the selected key changes', () => {
+    const first = withBlindRevealed(
+      withItem(initialOverlayState(), { key: 'BCFR-B001', blind: true }),
+      true,
+    )
+    const next = withItem(first, { key: 'BCFR-A001', blind: false })
+    expect(next.blindRevealed).toBe(false)
+  })
+
+  it('copies refresh pin fields from the queue payload', () => {
+    const next = withQueue(initialOverlayState(), {
+      attention: [],
+      rest: [],
+      refreshStatus: 'awaiting_assessment',
+      fullRefreshComplete: false,
+    })
+    expect(next.refreshStatus).toBe('awaiting_assessment')
+    expect(next.fullRefreshComplete).toBe(false)
+    expect(isRefreshPaused(next)).toBe(true)
+    expect(isRefreshPaused(initialOverlayState())).toBe(false)
   })
 })

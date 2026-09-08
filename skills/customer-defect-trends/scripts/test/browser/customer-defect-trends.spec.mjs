@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { startClerkServer } from './clerk-server.mjs'
+import { CLERK_KEYS, startClerkServer } from './clerk-server.mjs'
 import { startFixtureServer } from './fixture-server.mjs'
 import { GISTS, NEVER_OPEN_KEY, PLANTED_INC } from './fixtures/manager.mjs'
 import { niceMax } from '../../../static/charts/trend-model.mjs'
@@ -22,16 +22,19 @@ import {
 
 let harness
 let clerkHarness
+let pausedClerkHarness
 
 test.beforeAll(async () => {
   await prepareCaptureDir()
   harness = await startFixtureServer()
   clerkHarness = await startClerkServer()
+  pausedClerkHarness = await startClerkServer({ mode: 'paused' })
 })
 
 test.afterAll(async () => {
   await harness?.close()
   await clerkHarness?.close()
+  await pausedClerkHarness?.close()
   const notes = scans.flatMap((scan) =>
     scan.violations
       .filter((item) => item.impact !== 'serious' && item.impact !== 'critical')
@@ -43,6 +46,7 @@ test.afterAll(async () => {
 test.beforeEach(async () => {
   harness.use('majority-labeled')
   await clerkHarness?.reset()
+  await pausedClerkHarness?.reset()
 })
 
 const volumeCalendarYes = (page) =>
@@ -88,7 +92,10 @@ test('majority-labeled standing page at 1440', async ({ page }) => {
   expect(headings[2]).toMatch(/Customer ranking/)
   expect(headings[3]).toMatch(/Calendar/)
   expect(headings[4]).toMatch(/RCA/)
-  expect(headings).toHaveLength(5)
+  expect(headings[5]).toMatch(/Metrics/)
+  expect(headings[6]).toMatch(/Findings/)
+  expect(headings[7]).toMatch(/Preventive actions/)
+  expect(headings).toHaveLength(8)
   expect(headings.join('\n')).not.toMatch(/Standing/)
   await expect(page.locator('[data-rca] tbody tr')).toHaveCount(7)
   await expect(page.getByRole('heading', { name: /Customer ranking/i })).toBeVisible()
@@ -446,15 +453,11 @@ test('calendar tabs switch the chronological trend title', async ({ page }) => {
   const fixedMax = Math.max(
     ...projection.releases.calendar.buckets.map((bucket) => bucket.volume ?? 0),
   )
-  await expect(page.locator('[data-trend-axis="generated"]')).toHaveAttribute(
+  await expect(page.locator('[data-trend-axis="count"]')).toHaveAttribute(
     'data-axis-max',
-    String(niceMax(generatedMax)),
+    String(niceMax(Math.max(generatedMax, fixedMax))),
   )
-  await expect(page.locator('[data-trend-axis="fixed"]')).toHaveAttribute(
-    'data-axis-max',
-    String(niceMax(fixedMax)),
-  )
-  expect(String(niceMax(generatedMax))).not.toBe('150')
+  expect(String(niceMax(Math.max(generatedMax, fixedMax)))).not.toBe('150')
   await page.locator('[data-chart-tab="lead"]').click()
   await expect(page.locator('[data-trend]')).toHaveAttribute(
     'aria-label',
@@ -524,12 +527,12 @@ test('hovering and focusing trend points shows their release, series, and value'
   await fixed.hover()
   expect(await fixedNode.evaluate((node) => node.isConnected)).toBe(true)
   await expect(page.locator('[data-trend-tooltip]')).toContainText('26.07')
-  await expect(page.locator('[data-trend-tooltip]')).toContainText('Fixed (All) 43')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Release assignment (All) 43')
   const generated = page.locator('circle.trend-hit[data-series="generated-all"][data-release="25.10"]')
   const generatedNode = await generated.elementHandle()
   await generated.hover()
   await expect(page.locator('[data-trend-tooltip]')).toContainText('25.10')
-  await expect(page.locator('[data-trend-tooltip]')).toContainText('Generated (All) 103')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Report-build (All) 103')
   const tooltipBounds = await page.locator('[data-trend-tooltip]').evaluate((tooltip) => {
     const frame = tooltip.closest('svg').viewBox.baseVal
     const transform = tooltip.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/)
@@ -556,14 +559,14 @@ test('hovering and focusing trend points shows their release, series, and value'
   await generated.focus()
   expect(await generatedNode.evaluate((node) => node.isConnected && document.activeElement === node)).toBe(true)
   await expect(page.locator('[data-trend-tooltip]')).toContainText('25.10')
-  await expect(page.locator('[data-trend-tooltip]')).toContainText('Generated (All) 103')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Report-build (All) 103')
   const laterFixed = page.locator('circle.trend-hit[data-series="fixed-all"][data-release="26.08"]')
   const laterFixedNode = await laterFixed.elementHandle()
   await laterFixed.hover()
   expect(await laterFixedNode.evaluate((node) => node.isConnected)).toBe(true)
   expect(await generatedNode.evaluate((node) => document.activeElement === node)).toBe(true)
   await expect(page.locator('[data-trend-tooltip]')).toContainText('26.08')
-  await expect(page.locator('[data-trend-tooltip]')).toContainText('Fixed (All) 30')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Release assignment (All) 30')
   await generated.evaluate((node) => node.blur())
   await page.locator('.masthead').hover()
   await expect(page.locator('[data-trend-tooltip]')).toHaveCount(0)
@@ -614,7 +617,7 @@ test('visible trend coordinates activate their matching series', async ({ page }
   const bounds = await dot.boundingBox()
   const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
   await page.mouse.move(point.x, point.y)
-  await expect(page.locator('[data-trend-tooltip]')).toContainText('Generated (All) 103')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Report-build (All) 103')
   const bucketResponse = page.waitForResponse((response) => (
     new URL(response.url()).pathname === '/api/manager/bucket'
   ))
@@ -636,7 +639,7 @@ test('nearby natural trend points activate the visible point under the pointer',
   const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
   await page.mouse.move(point.x, point.y)
   await expect(page.locator('[data-trend-tooltip]')).toContainText('26.10')
-  await expect(page.locator('[data-trend-tooltip]')).toContainText('Generated (All) 0')
+  await expect(page.locator('[data-trend-tooltip]')).toContainText('Report-build (All) 0')
   const bucketResponse = page.waitForResponse((response) => (
     new URL(response.url()).pathname === '/api/manager/bucket'
   ))
@@ -666,8 +669,8 @@ test('every trend series opens its matching nonzero bucket', async ({ page }) =>
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
   const cases = [
-    { tab: 'volume', series: 'generated-all', label: 'Generated (All)', release: '25.10' },
-    { tab: 'volume', series: 'fixed-all', label: 'Fixed (All)', release: '26.07' },
+    { tab: 'volume', series: 'generated-all', label: 'Report-build (All)', release: '25.10' },
+    { tab: 'volume', series: 'fixed-all', label: 'Release assignment (All)', release: '26.07' },
     { tab: 'lead', series: 'median-all', label: 'Median (All)', release: '26.07' },
     { tab: 'lead', series: 'p75-all', label: 'p75 (All)', release: '26.07' },
     { tab: 'lead', series: 'median-escalated', label: 'Median (Escalated)', release: '26.07', escalated: 'Yes' },
@@ -688,7 +691,7 @@ test('every trend series opens its matching nonzero bucket', async ({ page }) =>
     await expect(page.locator('[data-drawer][data-open="true"]')).toBeVisible()
     await expect(page.locator('[data-bucket-list] [data-bucket-row]').first()).toBeVisible()
     if (item.series.startsWith('generated')) {
-      await expect(page.locator('[data-bucket-list] tbody')).toContainText('MicroStrategy ONE September 2025')
+      await expect(page.locator('[data-bucket-list] tbody')).toContainText('MicroStrategy ONE October 2025')
     } else {
       expect((await bucketReleases(page)).every((release) => release === item.release)).toBe(true)
     }
@@ -828,4 +831,168 @@ test('trend at 390 scrolls locally at readable geometry without page overflow', 
   expect(geometry.pageOverflow).toBeLessThanOrEqual(1)
   await scroll.evaluate((container) => { container.scrollLeft = 180 })
   expect(await scroll.evaluate((container) => container.scrollLeft)).toBeGreaterThan(0)
+})
+
+test('clerk evidence packet distinguishes exact-test-not-run from coverage absence', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openClerk(page, clerkHarness.url)
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.exactTest}"]`).click()
+  await expect(page.locator('[data-testing-gap]')).toContainText(/exact test not run/i)
+  await expect(page.locator('[data-testing-gap]')).toContainText(/not coverage absence/i)
+  await capture(page, 'clerk-evidence-exact-test.png')
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.coverageAbsence}"]`).click()
+  await expect(page.locator('[data-testing-gap]')).toContainText(/coverage absence/i)
+  await expect(page.locator('[data-testing-gap]')).not.toContainText(/exact test not run/i)
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.unknown}"]`).click()
+  await expect(page.locator('[data-evidence-status]')).toHaveAttribute('data-evidence-status', 'unknown')
+  expect(await page.locator('[data-evidence-status]').innerText()).not.toMatch(/no-test/)
+  await capture(page, 'clerk-evidence-unknown.png')
+})
+
+test('clerk field review, conflict, and blind audit at 1440', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openClerk(page, clerkHarness.url)
+  await expect(page.locator('[data-field-review="deliverySurface"] [data-review-outcome="accept"]')).toBeVisible()
+  const review = page.waitForResponse((response) => (
+    response.url().includes('/api/overlay/review') && response.request().method() === 'POST'
+  ))
+  await page.locator('[data-field-review="deliverySurface"] [data-review-outcome="accept"]').click()
+  expect((await review).status()).toBe(200)
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.conflict}"]`).click()
+  await expect(page.locator('[data-conflict]')).toBeVisible()
+  await expect(page.locator('[data-conflict]')).toContainText('spec-gap')
+  await expect(page.locator('[data-conflict]')).toContainText('missed-test')
+  await expect(page.locator('[data-conflict]')).toContainText('evidenceChanged')
+  await capture(page, 'clerk-conflict.png')
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.blind}"]`).click()
+  await expect(page.locator('[data-blind-audit]')).toBeVisible()
+  await expect(page.locator('[data-field="rcaClass"]')).toHaveCount(0)
+  await expect(page.locator('[data-confidence]')).toHaveCount(0)
+  await page.locator('[data-field="blindJudgment"]').fill('environment-bound')
+  const judgment = page.waitForResponse((response) => (
+    response.url().includes('/api/overlay/review') && response.request().method() === 'POST'
+  ))
+  await page.locator('[data-blind-submit]').click()
+  expect((await judgment).status()).toBe(200)
+  await expect(page.locator('[data-field="rcaClass"]')).toBeVisible()
+  await expect(page.locator('[data-field="rcaClass"]')).toHaveValue('missed-test')
+  await capture(page, 'clerk-blind-revealed.png')
+})
+
+test('manager quantitative panels at 1440', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  await expect(page.locator('[data-health]')).toBeVisible()
+  await expect(page.locator('[data-calendar-policy]')).toContainText(/policy change/)
+  await expect(page.locator('[data-metrics] table')).toBeVisible()
+  const withheld = page.locator('[data-metrics] tr', {
+    has: page.locator('[data-metric-id="observed-escape-share"]'),
+  })
+  await expect(withheld.locator('[data-metric-value]')).toBeVisible()
+  await expect(withheld.locator('[data-metric-value]')).not.toHaveText('0')
+  await expect(page.locator('[data-findings]')).toContainText('association')
+  await expect(page.locator('[data-prevention] [data-unmet]').first()).toBeVisible()
+  await expect(page.locator('[data-prevention] [data-clearance]').first())
+    .toContainText('Automatic release clearance: no')
+  const projection = await page.evaluate(async () => (await fetch('/api/manager')).json())
+  const generatedMax = Math.max(
+    ...projection.releases.calendar.buckets.map((bucket) => bucket.generated ?? 0),
+  )
+  const fixedMax = Math.max(
+    ...projection.releases.calendar.buckets.map((bucket) => bucket.volume ?? 0),
+  )
+  await expect(page.locator('[data-trend-axis="count"]')).toHaveAttribute(
+    'data-axis-max',
+    String(niceMax(Math.max(generatedMax, fixedMax))),
+  )
+  await capture(page, 'manager-desktop-quantitative.png')
+  await page.locator('[data-prevention]').scrollIntoViewIfNeeded()
+  await capture(page, 'manager-prevention.png')
+  await page.locator('button[data-metric-id="test-customer-defect-ratio"]').click()
+  await expect(page.locator('[data-numerator]')).toBeVisible()
+  await expect(page.locator('[data-denominator]')).toBeVisible()
+  await expect(page.locator('[data-numerator]')).toContainText('chg-1')
+  await expect(page.locator('[data-denominator]')).toContainText('fam-c1')
+  await capture(page, 'manager-denominator-drawer.png', { fullPage: false })
+})
+
+test('manager quantitative panels at 390', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openView(page, harness.url)
+  await expect(page.locator('[data-health]')).toBeVisible()
+  await expect(page.locator('[data-metrics] table')).toBeVisible()
+  await expect(page.locator('[data-findings]')).toBeVisible()
+  await expect(page.locator('[data-prevention]')).toBeVisible()
+  await expect(page.locator('[data-calendar-policy]')).toContainText(/policy change/)
+  await assertNoClip(page)
+  await capture(page, 'manager-mobile-quantitative.png')
+  await page.locator('button[data-metric-id="test-customer-defect-ratio"]').click()
+  await expect(page.locator('[data-members]')).toBeVisible()
+  await assertNoClip(page)
+  if (await page.locator('[data-issue-key]').count() > 0) await assertKeysUnclipped(page)
+})
+
+test('manager and metrics APIs pin the same snapshotId', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  const [manager, metrics] = await page.evaluate(async () => {
+    const [managerBody, metricsBody] = await Promise.all([
+      (await fetch('/api/manager')).json(),
+      (await fetch('/api/metrics')).json(),
+    ])
+    return [managerBody, metricsBody]
+  })
+  expect(manager.snapshotId).toBe('snap-fixture')
+  expect(metrics.snapshotId).toBe(manager.snapshotId)
+})
+
+test('clerk evidence packet shows failed gate identities and next action', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openClerk(page, clerkHarness.url)
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.exactTest}"]`).click()
+  await expect(page.locator('[data-failed-gate]')).toBeVisible()
+  await expect(page.locator('[data-failed-gate]')).toHaveAttribute('data-failed-gate', 'plan-identity')
+  await expect(page.locator('[data-source-version]')).toHaveAttribute('data-source-version', 'plan-v3')
+  await expect(page.locator('[data-tested-identity]')).toHaveAttribute('data-tested-identity', 'tested-lib-a')
+  await expect(page.locator('[data-delivered-identity]')).toHaveAttribute(
+    'data-delivered-identity',
+    'delivered-lib-a',
+  )
+  await expect(page.locator('[data-next-action]')).toBeVisible()
+  await expect(page.locator('[data-next-action]')).toHaveAttribute('data-next-action', 'rerun-exact-test')
+  await expect(page.locator('[data-testing-gap]')).toContainText(/exact test not run/i)
+  await capture(page, 'clerk-next-action.png')
+})
+
+test('clerk paused refresh banner at 1440', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openClerk(page, pausedClerkHarness.url)
+  await expect(page.locator('[data-refresh-status="awaiting_assessment"]')).toBeVisible()
+  await expect(page.locator('[data-refresh-status]')).toContainText(/paused refresh/i)
+  await capture(page, 'clerk-paused-refresh.png')
+})
+
+test('clerk s4 panels at 390', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openClerk(page, clerkHarness.url)
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.exactTest}"]`).click()
+  await expect(page.locator('[data-testing-gap]')).toBeVisible()
+  await capture(page, 'clerk-evidence-mobile.png')
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.conflict}"]`).click()
+  await expect(page.locator('[data-conflict]')).toBeVisible()
+  await capture(page, 'clerk-conflict-mobile.png')
+  await page.locator(`[data-overlay-key="${CLERK_KEYS.blind}"]`).click()
+  await expect(page.locator('[data-blind-audit]')).toBeVisible()
+  await capture(page, 'clerk-blind-mobile.png')
+  await openClerk(page, pausedClerkHarness.url)
+  await expect(page.locator('[data-refresh-status]')).toBeVisible()
+  await capture(page, 'clerk-paused-refresh-mobile.png')
 })

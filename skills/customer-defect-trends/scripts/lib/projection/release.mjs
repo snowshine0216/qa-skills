@@ -1,4 +1,4 @@
-import { aggregateLeadTime, leadTimeDays } from '../clock/leadTime.mjs'
+import { summarizeLeadTimes } from '../clock/leadTime.mjs'
 import { parseBuildNumber } from '../series/buildNumber.mjs'
 import {
   classifySeries,
@@ -20,14 +20,7 @@ const countsOf = (records) => {
   }
 }
 
-const leadTimeOf = (records, nDone) => {
-  const days = records.map(leadTimeDays).filter((value) => typeof value === 'number')
-  if (nDone === 0 || days.length === 0) {
-    return { nDone, medianDays: null, p75Days: null }
-  }
-  const { medianDays, p75Days } = aggregateLeadTime(days)
-  return { nDone, medianDays, p75Days }
-}
+const leadTimeOf = (records) => summarizeLeadTimes(records)
 
 const regressionOf = (records, volume) => {
   const count = records.filter((record) => record.regression === true).length
@@ -38,7 +31,7 @@ const coreStats = (records) => {
   const counts = countsOf(records)
   return {
     ...counts,
-    leadTime: leadTimeOf(records, counts.nDone),
+    leadTime: leadTimeOf(records),
   }
 }
 

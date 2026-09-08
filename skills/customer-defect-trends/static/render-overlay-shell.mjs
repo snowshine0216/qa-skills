@@ -1,4 +1,8 @@
-export function renderOverlayShell({ queue, work, groupBy = true }) {
+import { renderRefreshBanner } from './render-overlay-panels.mjs'
+
+export function renderOverlayShell({
+  queue, work, groupBy = true, refreshStatus = null, fullRefreshComplete = true,
+}) {
   return `
     <a class="skip-link" href="#clerk-main">Skip to work pane</a>
     <header class="masthead clerk-masthead">
@@ -10,6 +14,7 @@ export function renderOverlayShell({ queue, work, groupBy = true }) {
         <button type="button" data-group="1" aria-pressed="${groupBy ? 'true' : 'false'}">Group by customer</button>
       </div>
     </header>
+    ${renderRefreshBanner(refreshStatus, fullRefreshComplete)}
     <div class="clerk-bench clerk">
       ${queue}
       <main id="clerk-main" class="clerk-work">

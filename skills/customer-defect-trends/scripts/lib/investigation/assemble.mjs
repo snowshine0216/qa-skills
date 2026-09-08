@@ -1,0 +1,109 @@
+import { twoByTwo, twoFactorInteraction } from '../analytics/contrasts.mjs'
+import { selectEligibleContrastUnits } from '../analytics/eligibility.mjs'
+import { describeTwoByTwo, describeTwoFactor } from '../analytics/findings.mjs'
+import { fitDriverModel } from '../analytics/models.mjs'
+import { summarizeBatch } from './batch.mjs'
+import { freezeRegistry, gateHypothesis } from './hypotheses.mjs'
+import { classifyDriverClaim } from './proof.mjs'
+
+const asOutcomeFlag = (value) => value === true || value === 'escape'
+
+export function eligibleContrastRows(eligibility) {
+  return (eligibility?.eligible ?? []).map((row) => ({
+    id: row.id,
+    factor: row.factor === true,
+    outcome: asOutcomeFlag(row.outcome),
+  }))
+}
+
+export function resolveContrastInput(input, timing = {}) {
+  if (input.eligibility == null) {
+    return {
+      eligibility: null,
+      contrastRows: input.contrastRows,
+      contrastRowsTwoFactor: input.contrastRowsTwoFactor,
+    }
+  }
+  const eligibility = selectEligibleContrastUnits({
+    windowDays: timing.windowDays,
+    asOf: timing.asOf,
+    cutoffAt: timing.cutoffAt,
+    proofCoverage: input.proofCoverage,
+    ...input.eligibility,
+  })
+  return {
+    eligibility,
+    contrastRows: eligibleContrastRows(eligibility),
+    contrastRowsTwoFactor: input.contrastRowsTwoFactor,
+  }
+}
+
+export function assembleContrasts({ contrastRows, contrastRowsTwoFactor } = {}) {
+  const contrasts = {}
+  if (contrastRows != null) contrasts.twoByTwo = twoByTwo({ rows: contrastRows })
+  if (contrastRowsTwoFactor != null) {
+    contrasts.twoFactor = twoFactorInteraction({ rows: contrastRowsTwoFactor })
+  }
+  return contrasts
+}
+
+export function assembleFindings({ contrastRows, contrastRowsTwoFactor, interval } = {}) {
+  const findings = {}
+  if (contrastRows != null) findings.twoByTwo = describeTwoByTwo({ rows: contrastRows, interval })
+  if (contrastRowsTwoFactor != null) {
+    findings.twoFactor = describeTwoFactor({ rows: contrastRowsTwoFactor, interval })
+  }
+  return findings
+}
+
+function hypothesesOf(spec) {
+  if (spec == null) return null
+  const frozen = freezeRegistry(spec)
+  if (Array.isArray(spec.gates)) {
+    return { ...frozen, gates: spec.gates.map((row) => gateHypothesis(row)) }
+  }
+  if (spec.hypothesisId != null) return { ...frozen, gate: gateHypothesis(spec) }
+  return frozen
+}
+
+function claimsOf(input, findings) {
+  const ledgers = input.investigation?.ledgers
+  if (!Array.isArray(ledgers)) return null
+  return ledgers.map((row) => classifyDriverClaim({
+    finding: row.finding ?? findings.twoByTwo,
+    ledger: row.ledger ?? row,
+    linkedChanges: row.linkedChanges,
+    cdaReuse: row.cdaReuse,
+    applicabilityEvidence: row.applicabilityEvidence,
+  }))
+}
+
+function batchOf(input) {
+  const batch = input.investigation?.batch
+  return batch == null ? null : summarizeBatch(batch)
+}
+
+export function assembleInvestigation(input, { findings, eligibility } = {}) {
+  return {
+    hypotheses: hypothesesOf(input.hypotheses),
+    findings,
+    eligibility,
+    batch: batchOf(input),
+    claims: claimsOf(input, findings ?? {}),
+    models: fitDriverModel(input.modelInput),
+    dossiers: input.investigation?.dossiers ?? null,
+  }
+}
+
+export function assembleDriverAnalytics(input, timing) {
+  const contrastInput = resolveContrastInput(input, timing)
+  const findings = assembleFindings({ ...contrastInput, interval: input.interval })
+  return {
+    contrasts: assembleContrasts(contrastInput),
+    findings,
+    investigation: assembleInvestigation(input, {
+      findings,
+      eligibility: contrastInput.eligibility,
+    }),
+  }
+}

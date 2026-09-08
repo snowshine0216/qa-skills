@@ -3,17 +3,30 @@ import { matchesSplit } from './split.mjs'
 
 const byKey = (left, right) => left.key.localeCompare(right.key)
 
-export const toRow = (record) => ({
-  key: record.key,
-  defectRelease: record.defectRelease,
-  reportBuild: typeof record.reportBuild === 'string' ? record.reportBuild : '',
-  escalated: record.escalated,
-  regression: record.regression,
-  rcaClass: record.rcaClass,
-  deliverySurface: [...record.deliverySurface],
-  capability: [...record.capability],
-  statusCategory: record.statusCategory,
-})
+const decisionStates = (decision) => {
+  if (!decision) return null
+  return {
+    deliverySurface: decision.deliverySurface?.state ?? null,
+    capability: decision.capability?.state ?? null,
+    rca: decision.rca?.state ?? null,
+  }
+}
+
+export const toRow = (record) => {
+  const row = {
+    key: record.key,
+    defectRelease: record.defectRelease,
+    reportBuild: typeof record.reportBuild === 'string' ? record.reportBuild : '',
+    escalated: record.escalated,
+    regression: record.regression,
+    rcaClass: record.rcaClass,
+    deliverySurface: [...record.deliverySurface],
+    capability: [...record.capability],
+    statusCategory: record.statusCategory,
+  }
+  const decision = decisionStates(record.decision)
+  return decision ? { ...row, decision } : row
+}
 
 const matchesClick = (record, click) => {
   if (click.kind === 'rank') return record[click.overlay].includes(click.slug)

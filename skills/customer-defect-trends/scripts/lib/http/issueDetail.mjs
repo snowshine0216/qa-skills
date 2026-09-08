@@ -1,3 +1,4 @@
+import { publicDecision } from '../classification/readerState.mjs'
 import { gistStillMatchesSanitizer } from '../sanitize/gist.mjs'
 
 const LEFTOVER_RE = /\bINC\d+\b|\bSN\d+\b|microstrategy\.service-now\.com/i
@@ -42,5 +43,6 @@ export function issueDetail(record, indexEntry, options = {}) {
     affectedCustomersText: displayNames(indexEntry).join(', '),
     hasServiceNowCase: indexEntry?.hasServiceNowCase === true,
     jiraUrl: jiraUrlFor(record.key, options.jiraBrowseBase),
+    decision: publicDecision(record.decision),
   }
 }

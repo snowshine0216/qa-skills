@@ -10,8 +10,8 @@ const TYPE_LABELS = Object.freeze({
 })
 
 const METRIC_LABELS = Object.freeze({
-  generated: 'Generated',
-  fixed: 'Fixed',
+  generated: 'Report-build',
+  fixed: 'Release assignment',
 })
 
 const chip = (attr, value, label, pressed) =>

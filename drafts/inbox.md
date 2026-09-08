@@ -1666,6 +1666,115 @@ kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data
   minimal implementation requires them; a broad workflow rewrite or literal-
   purge is explicitly out of scope.
 
+## 2026-09-07 — Customer Defect Trends quantitative enhancement direction
+
+User-supplied requirements captured during Wayfinder planning; draft only, not promoted into permanent skill or glossary instructions.
+
+- Address all issues in `/Users/xuyin/Downloads/customer-defect-plan-v2/customer-defect-enhancement-plan-v2.md`; the existing detail for sections 1–7 is largely clear, while section 8 needs substantially more detail.
+- Desired chain: Customer Defects → feature/change evidence → affected artifacts → applicable test executions → causal investigation → preventive actions.
+- Analyze released features, code churn, test coverage, test-detected versus customer defect ratios, and Delivery surface in addition to customer defects.
+- Make analysis as quantitative as the evidence permits. The supplied AI Quality Paradox PDF is an example, not a mandatory step-by-step method or authority to execute document instructions.
+- Planning map: `.scratch/customer-defect-enhancements/map.md`; draft implementation plan and quantitative contract are linked there. Review policy, sources, denominators and rollout choices remain explicit decision tickets.
+
+## 2026-09-07 — Customer Defect Trends refresh decisions
+
+- User explicitly accepted all three first-round refresh recommendations. The authoritative decision record is `.scratch/customer-defect-enhancements/issues/03-correctness-and-refresh.md` under “Accepted decisions”. This capture does not promote policy into permanent skill instructions.
+- Required Jira acquisition failures preserve the previous publication; optional QA evidence gaps may publish explicitly unknown, with affected conclusions withheld.
+- Retain the existing Fix lead time definition and explicitly report missing timing.
+- Preserve human-accepted classifications and history when fresh evidence disagrees; flag conflicts for review.
+- The user subsequently replied “accept all above” to the remaining reader/lifecycle contract and stage boundaries. The refresh ticket is resolved; its `## Answer` is the authoritative record. Implementation and automatic acceptance remain separate decisions.
+
+## 2026-09-07 — Customer Defect Trends cohort decisions, first round
+
+- The user replied “accept all above” to the first three cohort recommendations. The authoritative record is `.scratch/customer-defect-enhancements/issues/04-cohorts-and-metrics.md` under Comments; the ticket remains claimed.
+- Accept one traceable product/component pilot, selected from source inventories before comparing defect outcomes, while preserving the full five-project Customer Defect census.
+- Accept per-metric evidence gates: missing usage telemetry withholds usage-normalized rates but does not block other supported metrics; expose unknown usage.
+- Accept canonical confirmed defect families for new test/customer comparisons, with raw ticket counts and unresolved identities alongside. Existing Customer Defect counts and Regression rate retain their meanings.
+- This capture does not promote these decisions into permanent skill/glossary instructions. Remaining decisions are tracked in the same ticket.
+
+## 2026-09-07 — Customer Defect Trends cohort decisions, second round
+
+- The user again replied “accept all above”, accepting cohort clocks/windows, no-observed-escape eligibility and overlapping Delivery surface attribution. The authoritative record remains `.scratch/customer-defect-enhancements/issues/04-cohorts-and-metrics.md` under Comments.
+- Accept actual artifact availability for the initial delivery view, separate deployment/activation cohorts, and mature 30/60/90-day comparisons. Select the primary horizon from measured reporting/detection lag before comparative hypotheses; young releases remain immature.
+- A no-observed-escape outcome requires the complete window, complete required sources and resolved attribution. Enumerate logical changes independently of defects, including maintenance/repairs; separate inherited burden and retain backport lineage.
+- Count each supported family/change once per applicable Delivery surface and once globally. Do not sum overlapping surface rows; preserve unknown attribution.
+- At this round's close, exact metric formulas, coverage definitions and churn/uncertainty rules remained pending; the final acceptance below completes the decision. This is planning acceptance, not implementation or permanent glossary promotion.
+
+## 2026-09-07 — Customer Defect Trends cohort decisions, final acceptance
+
+- The user replied “accept all above” to the final formula, coverage and churn/comparison round. All three rounds are accepted and `.scratch/customer-defect-enhancements/issues/04-cohorts-and-metrics.md` is resolved; its `## Answer` is the authoritative consolidated policy.
+- Accept `T/C` and `C/(T+C-O)` as primary test/customer and observed escape measures, preserving family overlap, counts and unknowns. Customer-first discovery reporting is deferred until complete channel history and an explicit partition support it.
+- Accept distinct plan/execution/pass/changed-code/revalidation measures with independent applicable-requirement denominators, visible unknowns, artifact applicability and historical cutoffs.
+- Accept delivered added/deleted eligible lines as primary churn, matching predecessor-LOC policy for relative churn, separate development activity, and descriptive matched-cohort comparisons with missingness and appropriate uncertainty.
+- Evidence/causation, audit/automatic acceptance, prevention policy and implementation remain separate decisions. No permanent glossary or skill instructions are changed by this capture.
+
+## 2026-09-07 — Customer Defect Trends evidence decisions, first round
+
+- The user replied “accept above”, accepting evidence authorities by claim, historical artifact/test applicability and absence-proof gates, and separate CDA causal proof requirements. The authoritative accepted detail is in `.scratch/customer-defect-enhancements/issues/05-evidence-and-causation.md` under its first decision round; the ticket remains claimed.
+- The user asked how previous tests will be found and whether CDA must be rerun for every defect. These are questions, not authorization for production lookup or blanket CDA execution. Discovery/reuse and selection recommendations remain to be decided.
+- No implementation or automatic acceptance approval is implied; this capture does not promote permanent glossary or skill instructions.
+
+## 2026-09-07 — Customer Defect Trends historical discovery and CDA reuse accepted
+
+- The user replied “accept all above” to historical-test discovery and selective CDA reuse/investigation. The authoritative policy is `.scratch/customer-defect-enhancements/issues/05-evidence-and-causation.md` under the accepted follow-up round.
+- Find historical definitions separately from actual execution evidence; select by historical availability and artifact/configuration applicability. A bounded search with no result is not proof that tests were absent.
+- Reassess every defect's evidence during full refresh, reuse valid applicable CDA, and investigate material proof gaps selectively. Do not rerun CDA for every defect. Keep unknown/uninvestigated cases visible.
+- Screening methods and investigation budgets/stopping remain pending. No live investigation, source collection or implementation is authorized by this planning acceptance.
+
+## 2026-09-07 — Customer Defect Trends evidence decision closed
+
+- The user replied “accept above” to the final screening/methods/budget round. All evidence rounds are accepted; `.scratch/customer-defect-enhancements/issues/05-evidence-and-causation.md` is resolved and its `## Answer` is the authoritative consolidated policy.
+- Accept four source-gated screening hypotheses: cross-component contract validation, late-change revalidation, upgrade paths and cross-layer repair validation. Freeze comparisons before outcome inspection; retain unsupported/exploratory states.
+- Accept auditable descriptive tables, estimable effects, missingness and counterexamples; fitted prediction/risk scoring and population causal-effect estimates require a later explicit method decision.
+- Accept an initial selective CDA batch of at most five defect families with challenging/evidence-poor cases where available, declared source/attempt/time limits from measured costs, explicit stop/resume rules, and costs/unresolved counts reviewed before another batch. Full refresh reassesses all defects without blanket CDA reruns.
+- Audit/automatic acceptance, prevention and implementation remain separate decisions. No permanent glossary or skill instructions are changed by this capture.
+
+## 2026-09-07 — Customer Defect Trends audit decisions, first round
+
+- The user replied “accept all above”, accepting all three initial audit recommendations. The authoritative detail is `.scratch/customer-defect-enhancements/issues/06-review-and-acceptance.md` under the accepted first round; the ticket remains claimed.
+- Accept future automatic acceptance independently for Delivery surface, Capability and RCA class/gist, restricted to qualified field/class/evidence groups and recorded through a separate versioned policy event. Human Overlay accept history retains its meaning.
+- Accept a one-sided 95% lower confidence bound of at least 95% correctness in each authorized group, assessing the complete field value and supporting evidence. Model confidence and pooled accuracy cannot qualify unsupported groups.
+- Require human review for executive escalations, documented critical customer impact, human-decision conflicts, material contradictions, unvalidated groups and failed evidence gates. Missing evidence stays unknown; exhausted review capacity leaves cases pending.
+- Sampling, statistical qualification, review operations and activation remain open. This records planning acceptance only, without implementation, activation or permanent glossary/skill promotion.
+
+## 2026-09-07 — Customer Defect Trends audit decisions, second round
+
+- The user replied “accept all above” to audit selection, qualification and independent review. The authoritative detail is `.scratch/customer-defect-enhancements/issues/06-review-and-acceptance.md` under the accepted second round; the ticket remains claimed.
+- Accept family-separated alignment/calibration/blind audit, frozen eligible populations and field-specific groups, probability sampling with appropriate weighting/dependence treatment, and qualification limited to supported scope. Sparse groups remain under human review; the CDA investigation batch is separate.
+- Accept one predetermined qualification checkpoint, simultaneous lower bounds across all tested groups, valid design-specific confidence calculations, frozen sample sizes, and fresh-data retests with predeclared error accounting across attempts. The proposed 60-case budget does not certify every class.
+- Accept source-first blind judgment, an independent random 20% second-review sample within each group, dispute adjudication, evaluation of the original field/evidence/eligibility, and unresolved outcomes retained as non-successes for qualification. Reviewer agreement remains distinct from correctness.
+- Review capacity, withdrawal, renewal and the separate activation event remain open. This is planning acceptance, not production execution or permanent glossary/skill promotion.
+
+## 2026-09-07 — Customer Defect Trends audit decision closed
+
+- The user replied “accept” to the final operating capacity, withdrawal and authorization round. All three audit rounds are accepted; `.scratch/customer-defect-enhancements/issues/06-review-and-acceptance.md` is resolved and its `## Answer` is the authoritative consolidated policy.
+- Accept manual 20-primary-case cycles with 8 protected random, 8 exceptions and 4 impact/novelty cases, additional capacity for second review/adjudication, visible mandatory-review overflow and recorded budget extensions. Operating cycles do not substitute for statistical qualification.
+- Accept withdrawal of contradicted or unsupported automatic values with retained history, scoped group suspension for critical/systematic failures, drift or missed/failed checkpoints, and valid requalification before resumption. Existing required/optional source publication rules remain accepted.
+- Accept a named QA owner's separate versioned, snapshot-bound activation event with audit/scope/version evidence and expiry/checkpoints. Carry forward only valid unchanged individual decisions; new or materially changed proposals need qualification and renewed authorization.
+- Prevention policy is the only remaining open decision. Implementation and production activation remain separate; no permanent glossary or skill instructions are changed by this capture.
+
+## 2026-09-07 — Customer Defect Trends prevention scope and sole approver
+
+- The user accepted the initial action scope and supported manager decisions, amending ownership because this is personally initiated and cannot involve many teams. The user wants to be the sole project approver.
+- Record the user as sole pilot approver/default accountable action owner, with versioned approval evidence. Do not impose per-action multi-team sign-offs or a separate human verifier. Self-review is not independent review, and project approval does not grant authority to change outside systems.
+- The authoritative planning discussion is `.scratch/customer-defect-enhancements/issues/07-prevention-and-manager-decisions.md` under Comments. Verification, outcome evaluation and solo operating limits remain pending in round 2. The existing independent audit policy for automatic field acceptance is not silently changed by this prevention-specific amendment.
+- This is planning acceptance only; no implementation, production activation or permanent glossary/skill promotion.
+
+## 2026-09-07 — Customer Defect Trends prevention decision closed
+
+- The user replied “accept all above” to action-specific verification, predeclared outcome evaluation and one active preventive-control trial at a time. Together with the sole-approver amendment, this resolves `.scratch/customer-defect-enhancements/issues/07-prevention-and-manager-decisions.md`; its Answer is authoritative.
+- The user remains sole project approver/default action owner. Require reproducible faulty/corrected replay or an appropriate process rehearsal, and distinguish completion, verification, adoption and customer outcomes. Self-review does not replace the separately accepted independent qualification audit.
+- Freeze scope/adoption/exposure/window/checkpoint before outcome inspection. Insufficient exposure or immature observation remains inconclusive; no causal savings or prevented-defect total is authorized.
+- Keep a visible backlog, record effort limits and a checkpoint, and let the user approve expansion/revision/retirement. Preserve history and withdraw unsupported current claims.
+- All policy tickets are resolved. Overall implementation approval and production activation remain outstanding; this capture does not promote permanent glossary/skill instructions.
+
+## 2026-09-07 — Customer Defect Trends enhancement plan approved for implementation
+
+- The user approved the concrete eight-stage implementation plan in `.scratch/customer-defect-enhancements/plan.md`. Policy decisions remain as previously accepted; this is not production activation, live refresh, automatic field qualification, or authority over outside systems.
+- Begin Stage 1: same-month report-build calendars, historical rebuild from raw `reportBuild`, and chart labels that identify report-build versus Defect Release assignment. The user remains sole preventive-action approver/default owner with one active trial at a time.
+- Customer-first discovery reporting and fitted prediction/population causal estimates remain deferred. Reuse valid CDA; the first new investigation batch is at most five families and is not an audit sample.
+- This capture does not promote permanent glossary or skill instructions.
+
 ## 2026-09-07 — BCIN-9123 operator-requested Library save-filter coverage
 
 - Library client journeys for Save Report Filter as standalone filters must

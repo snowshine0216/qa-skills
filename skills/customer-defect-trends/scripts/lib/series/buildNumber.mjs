@@ -17,24 +17,29 @@ const BUILD_NUMBER = /^(.+?)\s+(January|February|March|April|May|June|July|Augus
 
 const pad2 = (value) => String(value).padStart(2, '0')
 
-const toCalendar = (monthIndex, year) => {
-  const nextMonth = monthIndex + 2
-  if (nextMonth > 12) {
-    return `${pad2((year + 1) % 100)}.01`
+const toCalendar = (monthIndex, year) =>
+  `${pad2(year % 100)}.${pad2(monthIndex + 1)}`
+
+const emptyParse = () => ({ product: null, calendar: '' })
+
+export function matchNamedBuild(value) {
+  if (typeof value !== 'string' || value === '') return null
+  const match = value.trim().match(BUILD_NUMBER)
+  if (!match) return null
+  const monthIndex = MONTHS.findIndex((month) => month.toLowerCase() === match[2].toLowerCase())
+  if (monthIndex < 0) return null
+  return {
+    product: match[1].trim(),
+    monthIndex,
+    year: Number(match[3]),
   }
-  return `${pad2(year % 100)}.${pad2(nextMonth)}`
 }
 
 export function parseBuildNumber(value) {
-  if (typeof value !== 'string' || value === '') {
-    return { product: null, calendar: '' }
-  }
-  const match = value.trim().match(BUILD_NUMBER)
-  if (!match) return { product: null, calendar: '' }
-  const monthIndex = MONTHS.findIndex((month) => month.toLowerCase() === match[2].toLowerCase())
-  if (monthIndex < 0) return { product: null, calendar: '' }
+  const named = matchNamedBuild(value)
+  if (!named) return emptyParse()
   return {
-    product: match[1].trim(),
-    calendar: toCalendar(monthIndex, Number(match[3])),
+    product: named.product,
+    calendar: toCalendar(named.monthIndex, named.year),
   }
 }

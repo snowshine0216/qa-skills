@@ -1,6 +1,13 @@
 import { rcaLabel } from '../scripts/lib/overlay/rcaLabels.mjs'
 import { escapeHtml } from './escape.mjs'
-import { draftMissing } from './overlay-state.mjs'
+import { draftMissing, hideRcaProposal } from './overlay-state.mjs'
+import {
+  renderBlindAudit,
+  renderConfidence,
+  renderConflictPanel,
+  renderEvidencePacket,
+  renderFieldReview,
+} from './render-overlay-panels.mjs'
 
 const RCA_CLASSES = Object.freeze([
   'missed-test',
@@ -74,6 +81,23 @@ export function renderOverlaySource(item, customers) {
   `
 }
 
+const rcaFieldsHtml = (state, form) => {
+  if (hideRcaProposal(state)) return ''
+  return `
+      <label>RCA class
+        <select data-field="rcaClass" name="rcaClass">
+          <option value="">Unknown</option>
+          ${RCA_CLASSES.map((value) => option(value, form.rcaClass)).join('')}
+        </select>
+      </label>
+      ${renderFieldReview('rca')}
+      <label>RCA gist
+        <textarea data-field="rcaGist" name="rcaGist" rows="4">${escapeHtml(form.rcaGist)}</textarea>
+      </label>
+      ${renderConfidence(state)}
+  `
+}
+
 export function renderOverlayForm(state) {
   const item = state.item
   const form = state.form
@@ -86,7 +110,12 @@ export function renderOverlayForm(state) {
     `
   }
   return `
-    ${renderOverlaySource(item, item.customers ?? queueCustomers(state, item.key))}
+    <div class="source-stack">
+      ${renderOverlaySource(item, item.customers ?? queueCustomers(state, item.key))}
+      ${renderEvidencePacket(item)}
+      ${renderConflictPanel(item)}
+      ${renderBlindAudit(state)}
+    </div>
     <form class="stamp-card" data-overlay-form>
       <h2>Stamp overlay</h2>
       <p class="lede">Human fill is enough. A draft prefills; you still have to stamp.</p>
@@ -94,18 +123,12 @@ export function renderOverlayForm(state) {
       <label>Delivery surface
         <input data-field="deliverySurface" name="deliverySurface" value="${escapeHtml(form.deliverySurface)}" autocomplete="off">
       </label>
+      ${renderFieldReview('deliverySurface')}
       <label>Capability
         <input data-field="capability" name="capability" value="${escapeHtml(form.capability)}" autocomplete="off">
       </label>
-      <label>RCA class
-        <select data-field="rcaClass" name="rcaClass">
-          <option value="">Unknown</option>
-          ${RCA_CLASSES.map((value) => option(value, form.rcaClass)).join('')}
-        </select>
-      </label>
-      <label>RCA gist
-        <textarea data-field="rcaGist" name="rcaGist" rows="4">${escapeHtml(form.rcaGist)}</textarea>
-      </label>
+      ${renderFieldReview('capability')}
+      ${rcaFieldsHtml(state, form)}
       <label>If you changed the draft, tell the judger why (optional)
         <textarea data-field="note" name="note" rows="2" placeholder="e.g. this is environment-bound, not missed-test">${escapeHtml(form.note ?? '')}</textarea>
       </label>

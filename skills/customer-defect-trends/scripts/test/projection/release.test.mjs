@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { summarizeLeadTimes } from '../../lib/clock/leadTime.mjs'
 import { LEAD_TIME_CAPTION, projectReleases } from '../../lib/projection/release.mjs'
-import { censusRecords } from './fixtures/census.mjs'
+import { parseBuildNumber } from '../../lib/series/buildNumber.mjs'
+import { isTrackedCalendarRelease } from '../../lib/series/defectRelease.mjs'
+import { censusRecords, RESEARCH_02_RELEASE_COUNTS } from './fixtures/census.mjs'
 import { trendsRecord } from './fixtures/record.mjs'
 
 const CENSUS_CALENDAR_NAMES = [
@@ -75,7 +78,14 @@ describe('projectReleases', () => {
       volume: 1,
       nOpen: 1,
       nDone: 0,
-      leadTime: { nDone: 0, medianDays: null, p75Days: null },
+      leadTime: {
+        nDone: 0,
+        nLeadTimeMeasured: 0,
+        nMissingDuration: 0,
+        nInvalidDuration: 0,
+        medianDays: null,
+        p75Days: null,
+      },
     })
   })
 
@@ -98,7 +108,59 @@ describe('projectReleases', () => {
     const bucket = projectReleases(records).calendar.buckets[0]
     expect(bucket.volume).toBe(2)
     expect(bucket.nDone).toBe(1)
-    expect(bucket.leadTime).toEqual({ nDone: 1, medianDays: 10, p75Days: 10 })
+    expect(bucket.leadTime).toEqual({
+      nDone: 1,
+      nLeadTimeMeasured: 1,
+      nMissingDuration: 0,
+      nInvalidDuration: 0,
+      medianDays: 10,
+      p75Days: 10,
+    })
+  })
+
+  it('reconciles mixed measured, missing, invalid, and open into bucket leadTime counts', () => {
+    const records = [
+      trendsRecord({
+        key: 'BCFR-T001',
+        defectRelease: '26.07',
+        statusCategory: 'done',
+        created: '2026-01-01T00:00:00.000Z',
+        firstToDoneAt: '2026-01-11T00:00:00.000Z',
+      }),
+      trendsRecord({
+        key: 'BCFR-T002',
+        defectRelease: '26.07',
+        statusCategory: 'done',
+        created: '2026-01-01T00:00:00.000Z',
+        firstToDoneAt: null,
+      }),
+      trendsRecord({
+        key: 'BCFR-T003',
+        defectRelease: '26.07',
+        statusCategory: 'done',
+        created: '2026-01-21T00:00:00.000Z',
+        firstToDoneAt: '2026-01-11T00:00:00.000Z',
+      }),
+      trendsRecord({
+        key: 'BCFR-T004',
+        defectRelease: '26.07',
+        statusCategory: 'new',
+        firstToDoneAt: null,
+      }),
+    ]
+    const bucket = projectReleases(records).calendar.buckets[0]
+    expect(bucket.volume).toBe(4)
+    expect(bucket.nDone).toBe(3)
+    expect(bucket.nOpen).toBe(1)
+    expect(bucket.leadTime).toEqual(summarizeLeadTimes(records))
+    expect(bucket.leadTime).toEqual({
+      nDone: 3,
+      nLeadTimeMeasured: 1,
+      nMissingDuration: 1,
+      nInvalidDuration: 1,
+      medianDays: 10,
+      p75Days: 10,
+    })
   })
 
   it('uses bucket volume as the regression-rate denominator', () => {
@@ -180,17 +242,17 @@ describe('projectReleases', () => {
       trendsRecord({
         key: 'BCFR-T001',
         defectRelease: '26.07',
-        reportBuild: 'MicroStrategy ONE September 2025',
+        reportBuild: 'MicroStrategy ONE October 2025',
       }),
       trendsRecord({
         key: 'BCFR-T002',
         defectRelease: '26.07',
-        reportBuild: 'MicroStrategy ONE September 2025',
+        reportBuild: 'MicroStrategy ONE October 2025',
       }),
       trendsRecord({
         key: 'BCFR-T003',
         defectRelease: 'Never',
-        reportBuild: 'MicroStrategy ONE October 2025',
+        reportBuild: 'MicroStrategy ONE November 2025',
       }),
       trendsRecord({
         key: 'BCFR-T004',
@@ -241,21 +303,21 @@ describe('projectReleases', () => {
       trendsRecord({
         key: 'BCFR-T001',
         defectRelease: 'Never',
-        reportBuild: 'MicroStrategy ONE September 2025',
+        reportBuild: 'MicroStrategy ONE October 2025',
         escalated: true,
         regression: true,
       }),
       trendsRecord({
         key: 'BCFR-T002',
         defectRelease: '26.07',
-        reportBuild: 'MicroStrategy ONE September 2025',
+        reportBuild: 'MicroStrategy ONE October 2025',
         escalated: false,
         regression: true,
       }),
       trendsRecord({
         key: 'BCFR-T003',
         defectRelease: '26.07',
-        reportBuild: 'MicroStrategy ONE September 2025',
+        reportBuild: 'MicroStrategy ONE October 2025',
         escalated: false,
         regression: false,
       }),
@@ -278,5 +340,43 @@ describe('projectReleases', () => {
     expect(result.calendar.names).toEqual(CENSUS_CALENDAR_NAMES)
     expect(result.calendar.generatedUnlabeled).toBe(0)
     expect(result.calendar.buckets.every((bucket) => bucket.generated === 0)).toBe(true)
+  })
+
+  it('CAL-03 keeps planted Defect Release 25.07 as assignment volume', () => {
+    expect(RESEARCH_02_RELEASE_COUNTS['25.07']).toBe(25)
+    const assigned = censusRecords().filter((record) => record.defectRelease === '25.07')
+    expect(assigned).toHaveLength(25)
+    expect(assigned.every((record) => record.reportBuild === '')).toBe(true)
+    const result = projectReleases(censusRecords())
+    expect(result.calendar.names).not.toContain('25.07')
+    expect(censusRecords().filter((record) => record.defectRelease === '25.07')).toHaveLength(25)
+  })
+
+  it('parses June and October independently of chart-window inclusion', () => {
+    expect(parseBuildNumber('MicroStrategy ONE June 2025').calendar).toBe('25.06')
+    expect(parseBuildNumber('MicroStrategy ONE October 2025').calendar).toBe('25.10')
+    expect(isTrackedCalendarRelease('25.06')).toBe(false)
+    expect(isTrackedCalendarRelease('25.10')).toBe(true)
+    const records = [
+      trendsRecord({
+        key: 'BCFR-T001',
+        defectRelease: '25.07',
+        reportBuild: 'MicroStrategy ONE June 2025',
+      }),
+      trendsRecord({
+        key: 'BCFR-T002',
+        defectRelease: '26.07',
+        reportBuild: 'MicroStrategy ONE October 2025',
+      }),
+    ]
+    const result = projectReleases(records)
+    expect(result.calendar.names).toEqual(['25.10', '26.07'])
+    expect(result.calendar.names).not.toContain('25.06')
+    expect(result.calendar.names).not.toContain('25.07')
+    expect(result.calendar.names).not.toContain('25.09')
+    expect(bucketNamed(result.calendar, '25.10')).toMatchObject({ volume: 0, generated: 1 })
+    expect(bucketNamed(result.calendar, '26.07')).toMatchObject({ volume: 1, generated: 0 })
+    expect(records[0].defectRelease).toBe('25.07')
+    expect(records[1].defectRelease).toBe('26.07')
   })
 })

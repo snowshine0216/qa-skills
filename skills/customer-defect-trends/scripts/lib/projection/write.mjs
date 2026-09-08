@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { readAnalyticsSnapshot } from '../analytics/write.mjs'
+import { decorateRecordsFromSidecars } from '../classification/loadSidecars.mjs'
 import { readCustomerIndex } from '../customer/index.mjs'
 import { listDrafts } from '../overlay/draftSchema.mjs'
 import { listRecords } from '../record/persist.mjs'
@@ -46,12 +48,26 @@ const resolveCustomerIndex = (outputRoot, options) => {
   return readCustomerIndex(outputRoot)
 }
 
+async function loadAnalyticsBundle(outputRoot) {
+  const bundle = await readAnalyticsSnapshot(outputRoot)
+  if (!Array.isArray(bundle.metrics)) return undefined
+  return bundle
+}
+
 export async function writeManagerProjection(outputRoot, options = {}) {
   const records = options.records ?? await listRecords(outputRoot)
   const drafts = options.drafts ?? await listDrafts(outputRoot)
   const registries = await resolveRegistries(outputRoot, options)
   const customerIndex = await resolveCustomerIndex(outputRoot, options)
-  const projection = projectRecords(applyDrafts(records, drafts), registries, customerIndex)
+  const merged = applyDrafts(records, drafts)
+  const decorated = await decorateRecordsFromSidecars(merged, outputRoot)
+  const projection = projectRecords(
+    decorated,
+    registries,
+    customerIndex,
+    options.pointer,
+    await loadAnalyticsBundle(outputRoot),
+  )
   const path = managerProjectionPath(outputRoot)
   await writeJsonAtomic(path, projection)
   return { path, projection }

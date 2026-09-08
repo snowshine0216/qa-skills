@@ -1,0 +1,184 @@
+import { isAbsolute, join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { getJiraConfig } from '../../../../../lib/jira/client.mjs'
+import { writeTestPlanningExport } from '../export/testPlanning.mjs'
+import { runTrendsServe } from '../http/serve.mjs'
+import { cutover } from '../migration/cutover.mjs'
+import { rollback } from '../migration/rollback.mjs'
+import { runShadow } from '../migration/shadow.mjs'
+import { acceptOverlay } from '../overlay/accept.mjs'
+import { listDrafts } from '../overlay/draftSchema.mjs'
+import { draftOverlays, resumeDraftOverlays } from '../overlay/spawn.mjs'
+import { loadRegistries, writeManagerProjection } from '../projection/write.mjs'
+import { runRefresh } from '../refresh/coordinator.mjs'
+import { resolvePublishedRoot } from '../refresh/resolve.mjs'
+import { resolveTrendsOutputRoot } from './outputRoot.mjs'
+import { loadFixtureAdapter } from '../source/fixture.mjs'
+import { loadSourceConfig } from '../source/jql.mjs'
+import { createLiveAdapter } from '../source/search.mjs'
+
+const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../..')
+const SOURCE_CONFIG = join(SKILL_DIR, 'config', 'jira-source.json')
+
+const resolvePath = (value) => (value && !isAbsolute(value) ? resolve(value) : value)
+
+function refreshStdout(result) {
+  const label = result.refreshStatus === 'published' ? 'published snapshot' : `${result.refreshStatus} snapshot`
+  const suffix = result.fullRefreshComplete ? 'full refresh complete' : 'assessment pending; full refresh incomplete'
+  return `${label} ${result.snapshotId} (${result.written} records); ${suffix}\n`
+}
+
+async function dispatchRefresh(args, io) {
+  const fixturePath = resolvePath(args.jiraFixture)
+  const result = await runRefresh({
+    outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
+    adapter: fixturePath ? loadFixtureAdapter(fixturePath) : createLiveAdapter(),
+    config: loadSourceConfig(SOURCE_CONFIG),
+    jiraConfig: fixturePath ? {} : getJiraConfig(),
+    resume: args.resume,
+  })
+  io.stdout(refreshStdout(result))
+  return result.fullRefreshComplete || result.refreshStatus === 'published' ? 0 : 1
+}
+
+async function dispatchProject(args, io) {
+  const outputRoot = resolveTrendsOutputRoot({ outputDir: args.outputDir })
+  const { publishedRoot, current } = await resolvePublishedRoot(outputRoot)
+  const registries = await loadRegistries({ outputRoot, skillDir: SKILL_DIR })
+  const result = await writeManagerProjection(publishedRoot, {
+    registries,
+    drafts: await listDrafts(outputRoot),
+    pointer: { snapshotId: current?.snapshotId ?? null, reviewRevision: current?.reviewRevision ?? 0 },
+  })
+  io.stdout(`wrote ${result.path} (${result.projection.strip.population} records)\n`)
+  return 0
+}
+
+async function dispatchServe(argv, io, runtime) {
+  const result = await runTrendsServe({ args: argv, runtime })
+  io.stdout(result.stdout)
+  return result.exitCode
+}
+
+const overlayJiraFor = (args) => {
+  const fixturePath = resolvePath(args.jiraFixture)
+  if (fixturePath) return { adapter: loadFixtureAdapter(fixturePath), jiraConfig: {} }
+  return { adapter: createLiveAdapter(), jiraConfig: getJiraConfig() }
+}
+
+async function dispatchDraftOverlays(args, io) {
+  const outputRoot = resolveTrendsOutputRoot({ outputDir: args.outputDir })
+  if (args.resume) {
+    try {
+      const result = await resumeDraftOverlays({ outputRoot })
+      io.stdout(`wrote ${result.written.length} draft(s)\n`)
+      return 0
+    } catch (error) {
+      io.stderr(`${error.message}\n`)
+      return 1
+    }
+  }
+  const { adapter, jiraConfig } = overlayJiraFor(args)
+  const result = await draftOverlays({
+    outputRoot,
+    adapter,
+    skillDir: SKILL_DIR,
+    key: args.key,
+    jiraConfig,
+  })
+  io.stdout(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
+  return 0
+}
+
+async function dispatchAcceptOverlay(args, io) {
+  if (!args.key || args.overlay == null) {
+    io.stderr('accept-overlay requires --key and --overlay\n')
+    return 2
+  }
+  const { adapter, jiraConfig } = overlayJiraFor(args)
+  const record = await acceptOverlay({
+    outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
+    key: args.key,
+    overlay: JSON.parse(args.overlay),
+    skillDir: SKILL_DIR,
+    jiraAdapter: adapter,
+    jiraConfig,
+  })
+  io.stdout(`accepted overlay for ${record.key}\n`)
+  return 0
+}
+
+async function dispatchExportTestPlanning(args, io) {
+  const path = await writeTestPlanningExport(resolveTrendsOutputRoot({ outputDir: args.outputDir }))
+  io.stdout(`wrote ${path}\n`)
+  return 0
+}
+
+async function dispatchShadowMigrate(args, io) {
+  if (!args.baselineDir) {
+    io.stderr('shadow-migrate requires --baseline-dir\n')
+    return 2
+  }
+  const result = await runShadow({
+    baselineRoot: resolvePath(args.baselineDir),
+    shadowRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
+  })
+  io.stdout(`wrote ${result.reportPath}\n`)
+  return 0
+}
+
+async function dispatchCutover(args, io) {
+  if (!args.from || !args.to) {
+    io.stderr('cutover requires --from and --to\n')
+    return 2
+  }
+  try {
+    const result = await cutover({
+      outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
+      fromSnapshotId: args.from,
+      toSnapshotId: args.to,
+      authorization: null,
+    })
+    io.stdout(`pointed CURRENT at ${result.current.snapshotId}\n`)
+    return 0
+  } catch (error) {
+    io.stderr(`${error.message}\n`)
+    return 1
+  }
+}
+
+async function dispatchRollback(args, io) {
+  if (!args.to) {
+    io.stderr('rollback requires --to\n')
+    return 2
+  }
+  try {
+    const result = await rollback({
+      outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
+      toSnapshotId: args.to,
+    })
+    io.stdout(`rolled back CURRENT to ${result.current.snapshotId}\n`)
+    return 0
+  } catch (error) {
+    io.stderr(`${error.message}\n`)
+    return 1
+  }
+}
+
+const VERBS = {
+  refresh: (args, io) => dispatchRefresh(args, io),
+  project: (args, io) => dispatchProject(args, io),
+  serve: (_args, io, argv, runtime) => dispatchServe(argv, io, runtime),
+  'draft-overlays': (args, io) => dispatchDraftOverlays(args, io),
+  'accept-overlay': (args, io) => dispatchAcceptOverlay(args, io),
+  'export-test-planning': (args, io) => dispatchExportTestPlanning(args, io),
+  'shadow-migrate': (args, io) => dispatchShadowMigrate(args, io),
+  cutover: (args, io) => dispatchCutover(args, io),
+  rollback: (args, io) => dispatchRollback(args, io),
+}
+
+export async function dispatchCli(args, io, argv, runtime) {
+  const run = VERBS[args.verb]
+  if (!run) return null
+  return run(args, io, argv, runtime)
+}

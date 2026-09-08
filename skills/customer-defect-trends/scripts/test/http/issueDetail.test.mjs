@@ -100,4 +100,37 @@ describe('issueDetail', () => {
     })
     expect(result.jiraUrl).toBe('https://strategyagile.atlassian.net/browse/BCFR-T001')
   })
+
+  it('includes a public decision and omits assessment gists and customer secrets', () => {
+    const labeled = trendsRecord({
+      key: 'BCFR-T001',
+      rcaClass: 'spec-gap',
+      rcaGist: 'Prompt locale decimal behavior is unspecified.',
+    })
+    const result = issueDetail({
+      ...labeled,
+      decision: {
+        deliverySurface: { state: 'proposed', effectiveValue: [], currentlyVerified: false },
+        capability: { state: 'proposed', effectiveValue: [], currentlyVerified: false },
+        rca: {
+          state: 'conflicted',
+          effectiveValue: 'spec-gap',
+          currentlyVerified: false,
+          conflict: { prior: 'spec-gap', candidate: 'missed-test', evidenceChanged: true },
+        },
+      },
+      assessment: {
+        outcome: 'classified',
+        proposed: { rca: { gist: 'Acme Fixture Co INC0012345' } },
+      },
+    })
+    expect(result.decision.rca).toEqual({
+      state: 'conflicted',
+      effectiveValue: 'spec-gap',
+      currentlyVerified: false,
+      conflict: { prior: 'spec-gap', candidate: 'missed-test', evidenceChanged: true },
+    })
+    expect(result).not.toHaveProperty('assessment')
+    expect(JSON.stringify(result)).not.toMatch(/Acme Fixture Co|INC0012345/)
+  })
 })

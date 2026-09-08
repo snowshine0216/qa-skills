@@ -173,9 +173,10 @@ describe('membership', () => {
         reportBuild: '11.4.1200.01506',
       }),
     ]
-    const result = membership(records, { kind: 'generated', defectRelease: '25.07' })
+    const result = membership(records, { kind: 'generated', defectRelease: '25.06' })
     expect(keysOf(result)).toEqual(['BCFR-M008', 'BCFR-M009'])
     expect(result.rows[0].reportBuild).toBe('MicroStrategy ONE June 2025')
+    expect(result.rows.every((row) => row.defectRelease !== '25.06')).toBe(true)
   })
 
   it('lists every generated key without a split and only Escalated-yes when that side is set', () => {
@@ -183,13 +184,13 @@ describe('membership', () => {
       trendsRecord({
         key: 'BCFR-G001',
         defectRelease: '26.07',
-        reportBuild: 'MicroStrategy ONE September 2025',
+        reportBuild: 'MicroStrategy ONE October 2025',
         escalated: true,
       }),
       trendsRecord({
         key: 'BCFR-G002',
         defectRelease: 'Never',
-        reportBuild: 'MicroStrategy ONE September 2025',
+        reportBuild: 'MicroStrategy ONE October 2025',
         escalated: false,
       }),
     ]
@@ -226,5 +227,29 @@ describe('membership', () => {
     expect(result.rows[0]).not.toHaveProperty('summary')
     expect(result.rows[0].deliverySurface).toEqual(['Library-Report', 'Library-Dashboard'])
     expect(result.rows[0].deliverySurface).not.toBe(records[1].deliverySurface)
+  })
+
+  it('includes per-field decision.state when the record carries a decision', () => {
+    const records = [
+      {
+        ...trendsRecord({
+          key: 'BCFR-M001',
+          defectRelease: 'Never',
+          rcaClass: 'missed-test',
+        }),
+        decision: {
+          deliverySurface: { state: 'proposed' },
+          capability: { state: 'human_accepted' },
+          rca: { state: 'conflicted' },
+        },
+      },
+    ]
+    const result = membership(records, { kind: 'rca', rcaClass: 'missed-test' })
+    expect(result.rows[0].decision).toEqual({
+      deliverySurface: 'proposed',
+      capability: 'human_accepted',
+      rca: 'conflicted',
+    })
+    expect(result.rows[0]).not.toHaveProperty('rcaGist')
   })
 })

@@ -5,6 +5,7 @@ import {
   majorityLabeledRecords, overlayDrafts, syntheticCustomerIndex, syntheticIssuePreview,
   unlabeledRecords,
 } from './fixtures/manager.mjs'
+import { FIXTURE_CURRENT, fixtureAnalytics } from './fixtures/quantitative.mjs'
 
 const listen = (server) => new Promise((resolve, reject) => {
   server.once('error', reject)
@@ -24,10 +25,17 @@ export const startFixtureServer = async () => {
     'draft-filled': syntheticIssuePreview(unlabeled),
   }
   const emptyRegistries = { deliverySurface: [], capability: [] }
+  const analytics = fixtureAnalytics()
   const projections = {
-    '0-labeled': projectRecords(unlabeled, emptyRegistries, index),
-    'majority-labeled': projectRecords(majority, emptyRegistries, index),
-    'draft-filled': projectRecords(applyDrafts(unlabeled, drafts), emptyRegistries, index),
+    '0-labeled': projectRecords(unlabeled, emptyRegistries, index, FIXTURE_CURRENT, analytics),
+    'majority-labeled': projectRecords(majority, emptyRegistries, index, FIXTURE_CURRENT, analytics),
+    'draft-filled': projectRecords(
+      applyDrafts(unlabeled, drafts),
+      emptyRegistries,
+      index,
+      FIXTURE_CURRENT,
+      analytics,
+    ),
   }
   const records = {
     '0-labeled': unlabeled,
@@ -44,6 +52,7 @@ export const startFixtureServer = async () => {
   const byKey = () => new Map(currentRecords().map((record) => [record.key, record]))
   let keys = byKey()
   const server = createTrendsServer({
+    current: FIXTURE_CURRENT,
     readProjection: async () => projections[fixture],
     listRecords: async () => currentRecords(),
     readRecord: async (key) => keys.get(key) ?? null,
@@ -51,6 +60,14 @@ export const startFixtureServer = async () => {
     readCustomerIndex: async () => index,
     readIssuePreview: async () => previews[fixture],
     jiraBrowseBase: 'https://strategyagile.atlassian.net',
+    readMetrics: async () => analytics,
+    readMetric: async (metricId) => {
+      const metric = analytics.metrics.find((row) => row.metricId === metricId)
+      if (!metric) return null
+      return { metric, membership: analytics.memberships[metricId] ?? null }
+    },
+    readInvestigation: async () => analytics.investigation,
+    readPrevention: async () => analytics.prevention,
   })
   await listen(server)
   return {

@@ -1,3 +1,4 @@
+import { chartRecordsFor } from '../classification/readerState.mjs'
 import { splitCounts } from './split.mjs'
 
 const TOP_BARS = 15
@@ -42,7 +43,7 @@ export function projectRanking(records, field) {
   const n = records.length
   const labeled = records.filter((record) => record[field].length > 0).length
   const unlabeled = n - labeled
-  const all = rankBars(records, field)
+  const all = rankBars(chartRecordsFor(records, field), field)
   const more = all.slice(TOP_BARS)
   return {
     field,

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { acceptOverlay } from '../../lib/overlay/accept.mjs'
+import { REVIEW_EVENT_KEYS } from '../../lib/review/schema.mjs'
 import { listRecords, readRecord, writeRecord } from '../../lib/record/persist.mjs'
 import { projectRecords } from '../../lib/projection/project.mjs'
 import { writeManagerProjection } from '../../lib/projection/write.mjs'
@@ -255,6 +256,10 @@ describe('acceptOverlay', () => {
       rcaGist: 'Coverage missed the export filter.',
     })
     expect(existsSync(join(outputRoot, 'judger-feedback'))).toBe(false)
+    const row = JSON.parse(readFileSync(join(outputRoot, 'reviews', 'events.jsonl'), 'utf8').trim())
+    expect(row.outcome).toBe('positive-unchanged')
+    expect(row.key).toBe('BCFR-T001')
+    for (const key of REVIEW_EVENT_KEYS) expect(row).toHaveProperty(key)
   })
 
   it('writes judger-feedback when the stamp matches the draft but note is nonempty', async () => {

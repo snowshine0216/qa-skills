@@ -66,4 +66,26 @@ describe('applyDrafts', () => {
     expect(records[0].deliverySurface).toEqual([])
     expect(drafts[0].deliverySurface).toEqual(['Library-Prompt'])
   })
+
+  it('does not treat a conflicted human field as unlabeled or hide the candidate', () => {
+    const record = {
+      ...trendsRecord({
+        key: 'BCFR-T001',
+        rcaClass: 'spec-gap',
+        rcaGist: 'Prompt locale decimal behavior is unspecified.',
+        overlay: { rcaAcceptedAt: '2026-08-01T00:00:00.000Z' },
+      }),
+      decision: {
+        rca: {
+          state: 'conflicted',
+          effectiveValue: 'spec-gap',
+          currentlyVerified: false,
+          conflict: { prior: 'spec-gap', candidate: 'missed-test', evidenceChanged: true },
+        },
+      },
+    }
+    const merged = applyDrafts([record], [draftFor({ rcaClass: 'process-gap' })])
+    expect(merged[0].rcaClass).toBe('spec-gap')
+    expect(merged[0].decision.rca.conflict.candidate).toBe('missed-test')
+  })
 })

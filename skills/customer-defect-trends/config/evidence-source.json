@@ -1,0 +1,6 @@
+{
+  "sourcePolicyVersion": "customer-defect-trends-evidence-source/v1",
+  "portal": { "allowedOrigins": ["http://127.0.0.1:4173"] },
+  "planner": { "skill": "qa-plan-orchestrator" },
+  "confluence": { "historicalFolderWalk": true }
+}

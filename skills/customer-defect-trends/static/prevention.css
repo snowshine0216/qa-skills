@@ -1,0 +1,64 @@
+[data-prevention] .prevention-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.7rem;
+}
+
+[data-prevention] .prevention-card {
+  display: grid;
+  gap: 0.4rem;
+  text-align: left;
+  border-top: 3px solid var(--brass-dim);
+  padding: 0.7rem 0.75rem 0.8rem;
+}
+
+[data-prevention] .prevention-card strong {
+  font-family: var(--display);
+  font-size: 1.05rem;
+}
+
+[data-prevention] [data-unmet],
+[data-prevention-detail] [data-unmet] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+[data-prevention] [data-unmet-code],
+[data-prevention-detail] [data-unmet-code] {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--steel);
+}
+
+[data-prevention] [data-costs],
+[data-prevention] [data-effectiveness],
+[data-prevention] [data-clearance],
+[data-prevention] [data-completion-not-benefit] {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+[data-prevention] [data-effectiveness],
+[data-prevention-detail] [data-effectiveness] {
+  font-family: var(--mono);
+}
+
+[data-prevention] [data-cost] {
+  display: inline-block;
+  margin-right: 0.55rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+[data-prevention-detail] [data-history] {
+  margin: 0.25rem 0 0.8rem;
+  padding-left: 1.1rem;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+
+@media (max-width: 620px) {
+  [data-prevention] .prevention-cards { grid-template-columns: 1fr; }
+}
