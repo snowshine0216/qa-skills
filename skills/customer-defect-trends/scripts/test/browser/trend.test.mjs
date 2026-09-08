@@ -6,7 +6,7 @@ import {
   nearestTrendPoint, renderTrend, renderTrendTooltip, trendTooltipViewModel,
 } from '../../../static/charts/trend.mjs'
 import {
-  TREND_H, TREND_W, niceMax, plotY, toTrendRows, trendModel,
+  TREND_H, TREND_W, plotY, toTrendRows, trendModel,
 } from '../../../static/charts/trend-model.mjs'
 
 const TREND_CSS = readFileSync(
@@ -181,27 +181,27 @@ describe('trendModel', () => {
     expect(model.series.find((item) => item.key === 'generated-regression').tone).toBe('reg')
   })
 
-  it('sets a shared count-scale maximum from niceMax of visible volume values', () => {
+  it('sets the shared count-scale maximum to 75 tickets', () => {
     const model = trendModel(toTrendRows(buckets), 'volume', ALL_CONTROLS)
     expect(model.axes).toEqual([
-      { key: 'count', side: 'left', label: 'Tickets', max: niceMax(43) },
+      { key: 'count', side: 'left', label: 'Tickets', max: 75 },
     ])
     expect(model.axes).toHaveLength(1)
     expect(model.series.every((item) => item.axis === 'count')).toBe(true)
     expect(model.series.find((item) => item.key === 'generated-all').label).toBe('Report-build (All)')
     expect(model.series.find((item) => item.key === 'fixed-all').label).toBe('Release assignment (All)')
-    expect(model.axes[0].max).toBe(50)
+    expect(model.axes[0].max).toBe(75)
     expect(model.axes[0].max).not.toBe(150)
   })
 
-  it('uses a single axis when only one volume metric is visible', () => {
+  it('uses the 75-ticket axis when only one volume metric is visible', () => {
     const model = trendModel(toTrendRows(buckets), 'volume', {
       types: ['all'],
       volumeMetrics: ['generated'],
     })
     expect(model.series.map((item) => item.key)).toEqual(['generated-all'])
     expect(model.axes).toEqual([
-      { key: 'generated', side: 'left', label: 'Report-build', max: niceMax(12) },
+      { key: 'generated', side: 'left', label: 'Report-build', max: 75 },
     ])
   })
 
@@ -221,6 +221,9 @@ describe('trendModel', () => {
     expect(model.series.find((item) => item.key === 'p75-all').values).toEqual([32, 18])
     expect(model.series.find((item) => item.key === 'median-escalated').values).toEqual([16, null])
     expect(model.series.every((item) => item.dotsOnly !== true)).toBe(true)
+    expect(model.axes).toEqual([
+      { key: 'lead', side: 'left', label: 'Days', max: 150, formatTick: expect.any(Function) },
+    ])
     expect(trendModel(rows, 'regression', ALL_CONTROLS).title).toBe('Volume — chronological trend')
   })
 })
@@ -240,7 +243,7 @@ describe('renderTrend', () => {
     const tooltip = { i: 0, series: 'fixed-all' }
     expect(trendTooltipViewModel(rows, 'volume', tooltip, ALL_CONTROLS)).toMatchObject({
       x: 58,
-      y: plotY(43, niceMax(43)),
+      y: plotY(43, 75),
       lines: ['26.07', 'Release assignment (All) 43'],
     })
     expect(renderTrendTooltip(rows, 'volume', tooltip, ALL_CONTROLS)).toMatch(/<g data-trend-tooltip/)
@@ -297,12 +300,12 @@ describe('renderTrend', () => {
   it('renders both volume series on one shared count axis', () => {
     const rows = toTrendRows(buckets)
     const html = renderTrend(rows, 'volume', ALL_CONTROLS, null)
-    expect(html).toMatch(new RegExp(`data-trend-axis="count"[^>]*data-axis-max="${niceMax(43)}"`))
+    expect(html).toMatch(/data-trend-axis="count"[^>]*data-axis-max="75"/)
     expect(html).not.toMatch(/data-trend-axis="generated"/)
     expect(html).not.toMatch(/data-trend-axis="fixed"/)
     expect(html).not.toMatch(/data-axis-max="150"/)
-    expect(html).toContain(`cy="${plotY(12, niceMax(43))}"`)
-    expect(html).toContain(`cy="${plotY(43, niceMax(43))}"`)
+    expect(html).toContain(`cy="${plotY(12, 75)}"`)
+    expect(html).toContain(`cy="${plotY(43, 75)}"`)
   })
 
   it('places each visible dot and its same-series hit target at identical coordinates', () => {

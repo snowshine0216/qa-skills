@@ -69,7 +69,6 @@
 .pair { display: grid; gap: 0.18rem; }
 .mark, .lead-gap {
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
   gap: 0.4rem;
   align-items: center;
   width: 100%;
@@ -78,6 +77,9 @@
   background: transparent;
   border-color: transparent;
 }
+.mark:not(.lead-mark) { grid-template-columns: 13rem minmax(0, 1fr) auto; }
+.lead-mark { grid-template-columns: 7.5rem minmax(0, 1fr) auto; }
+.lead-gap { grid-template-columns: 7.5rem minmax(0, 1fr) auto; }
 .mark-label, .lead-nums, .n { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
 .bar-svg, .lead-svg { display: block; width: 100%; height: 6px; }
 .lead-range { fill: var(--yes); }

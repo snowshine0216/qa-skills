@@ -5,6 +5,8 @@ export const TREND_H = 168
 export const TREND_PAD = Object.freeze({ l: 58, r: 58, t: 16, b: 48 })
 export const DEFAULT_TYPES = Object.freeze(['all', 'escalated', 'regression'])
 export const DEFAULT_METRICS = Object.freeze(['generated', 'fixed'])
+export const VOLUME_AXIS_MAX = 75
+export const LEAD_AXIS_MAX = 150
 
 export const niceMax = (max) => {
   if (!max || max <= 0) return 1
@@ -94,16 +96,11 @@ const leadField = (stat, type) => {
   return `${prefix}All`
 }
 
-const visibleMax = (series, axis) => Math.max(
-  0,
-  ...series.filter((item) => item.axis === axis).flatMap((item) => item.values).filter((value) => value != null),
-)
-
-const volumeAxis = (key, side, series) => ({
+const volumeAxis = (key, side) => ({
   key,
   side,
   label: METRIC_META[key].label,
-  max: niceMax(visibleMax(series, key)),
+  max: VOLUME_AXIS_MAX,
 })
 
 const volumeSeries = (rows, types, volumeMetrics, axisKey) => types.flatMap((type) =>
@@ -122,18 +119,18 @@ const volumeSeries = (rows, types, volumeMetrics, axisKey) => types.flatMap((typ
   }),
 )
 
-const countAxis = (series) => ({
+const countAxis = () => ({
   key: 'count',
   side: 'left',
   label: 'Tickets',
-  max: niceMax(visibleMax(series, 'count')),
+  max: VOLUME_AXIS_MAX,
 })
 
 const volumeModel = (rows, { types, volumeMetrics }) => {
   const shared = volumeMetrics.includes('generated') && volumeMetrics.includes('fixed')
   const axisKey = shared ? 'count' : volumeMetrics[0]
   const series = volumeSeries(rows, types, volumeMetrics, axisKey)
-  const axes = shared ? [countAxis(series)] : [volumeAxis(volumeMetrics[0], 'left', series)]
+  const axes = shared ? [countAxis()] : [volumeAxis(volumeMetrics[0], 'left')]
   return {
     title: 'Volume — chronological trend',
     yLabel: 'Tickets',
@@ -159,6 +156,13 @@ const leadItem = (rows, type, stat) => {
 const leadModel = (rows, { types }) => ({
   title: 'Fix lead time — chronological trend',
   yLabel: 'Days',
+  axes: [{
+    key: 'lead',
+    side: 'left',
+    label: 'Days',
+    max: LEAD_AXIS_MAX,
+    formatTick: formatDays,
+  }],
   series: types.flatMap((type) => [leadItem(rows, type, 'median'), leadItem(rows, type, 'p75')]),
   formatAxisTick: formatDays,
   tip: pointTip,

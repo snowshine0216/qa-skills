@@ -12,6 +12,11 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — Customer Defect Trends chart caps (v0.17.3.24)
+
+- [ ] **Define over-cap trend rendering.** Keep the requested 75-ticket / 150-day axes while preserving visible, focusable evidence when future values exceed those caps.
+- [ ] **Use cap-specific Y-axis ticks.** Replace rounded quarter labels (`19`, `38`, `56` / `38.0`, `113.0`) with intentional intervals while retaining exact top ticks of 75 and 150.
+
 ## Followups — QPO API-evidenced client journeys (v0.17.3.23)
 
 - [ ] **Host token aliases.** Gate uses exact `Webstation` / `BIWeb`; resolver examples still say `WebStation`. Case/alias mismatch fail-opens.

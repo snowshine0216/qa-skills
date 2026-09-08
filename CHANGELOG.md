@@ -1,3 +1,9 @@
+## [0.17.3.24] - 2026-09-08
+
+### Fixed
+
+- **Customer Defect Trends chart readability.** Volume detail labels no longer overlap their bars; the Volume trend tops out at 75 tickets and Fix lead time tops out at 150 days.
+
 ## [0.17.3.23] - 2026-09-08
 
 ### Fixed

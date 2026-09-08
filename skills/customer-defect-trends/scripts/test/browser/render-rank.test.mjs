@@ -101,10 +101,17 @@ describe('renderRank', () => {
     expect(COMPONENTS_CSS).not.toMatch(/max-width:\s*160px/)
   })
 
-  it('keeps every bar and lead label on a compact fixed track', () => {
-    const rule = COMPONENTS_CSS.match(/\.mark,\s*\.lead-gap\s*\{[^}]*\}/)?.[0]
-    expect(rule).toMatch(/grid-template-columns:\s*7\.5rem minmax\(0, 1fr\) auto/)
-    expect(rule).not.toMatch(/minmax\(7\.5rem,\s*auto\)/)
+  it('keeps lead-time labels compact while widening ordinary ranking labels', () => {
+    const ruleFor = (selector) => [...COMPONENTS_CSS.matchAll(new RegExp(`${selector}\\s*\\{[^}]*\\}`, 'g'))]
+      .map((match) => match[0])
+      .find((rule) => rule.includes('grid-template-columns'))
+    const markRule = ruleFor('\\.mark:not\\(\\.lead-mark\\)')
+    const leadMarkRule = ruleFor('\\.lead-mark')
+    const leadRule = ruleFor('\\.lead-gap')
+    expect(markRule).toMatch(/grid-template-columns:\s*13rem minmax\(0, 1fr\) auto/)
+    expect(leadMarkRule).toMatch(/grid-template-columns:\s*7\.5rem minmax\(0, 1fr\) auto/)
+    expect(leadRule).toMatch(/grid-template-columns:\s*7\.5rem minmax\(0, 1fr\) auto/)
+    expect(markRule).not.toMatch(/minmax\(7\.5rem,\s*auto\)/)
   })
 
   it('stretches every ranking bar SVG across its available track', () => {
