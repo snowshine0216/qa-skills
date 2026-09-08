@@ -66,6 +66,7 @@ describe('dynamic-template-v5 prompts', () => {
     expect(draft).toContain('Draft the final BCVE-6124')
     expect(review).toContain('Review the BCVE-6124')
     expect(refactor).toContain('Refactor the BCVE-6124')
+    expect(refactor).toMatch(/loop-only/)
   })
 
   it('does not force unrequested xf/wiki/confluence/figma when requiredFamilies is passed', async () => {
@@ -110,6 +111,13 @@ describe('dynamic-template-v5 prompts', () => {
     expect(prompt).toContain('P0/P1 persist')
     expect(prompt).toContain('coverage_spine.json')
     expect(prompt).toContain('unit-coverage suggestions are additional')
+    expect(prompt).toMatch(/Iterates/)
+    expect(prompt).toMatch(/loop-only/)
+    expect(prompt).toMatch(/verbatim in the scenario title or action\/expected/)
+    expect(prompt).toContain('SetTemplate')
+    expect(prompt).toContain('editInLibraryWeb')
+    expect(prompt).toContain('editInMstrWeb')
+    expect(prompt).toMatch(/product language/)
   })
 
   it('points the drafter at coverage_spine.json without inlining it', async () => {

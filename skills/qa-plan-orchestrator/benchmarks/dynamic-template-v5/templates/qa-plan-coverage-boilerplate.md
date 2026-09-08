@@ -8,7 +8,7 @@ Choose exactly one form. For fixtures, declare stable names, minimal shapes, and
 
 ## Common Setup
 
-Include non-empty `### CS-N` blocks only when two or more scenarios share an identical preamble.
+Include non-empty named `### CS-N Title` blocks only when two or more scenarios share an identical preamble. Write each block as the heading plus prose paragraphs, not nested bullets, so XMind shows the CS name only.
 
 ## Coverage Draft
 

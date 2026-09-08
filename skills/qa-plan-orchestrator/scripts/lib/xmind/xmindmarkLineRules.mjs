@@ -83,6 +83,11 @@ function headingListShiftFor(state, sourceIndent) {
   return state.headingListShift
 }
 
+function isIteratesBullet(line, stripped) {
+  if (!LEADING_STAR_RE.test(line) && !LEADING_DASH_RE.test(line)) return false
+  return stripped.replace(/^[-*]\s+/, '').startsWith('Iterates:')
+}
+
 function emitNestedBullet(line, state) {
   if (isRootTopLayerBullet(line)) {
     return {
@@ -136,6 +141,8 @@ export function tryBulletRule(line, stripped, state) {
     const node = `- ${key}: ${val}`.replace(/[: ]+$/, '')
     return { emit: [node], state: { ...state, centralEmitted: true, lastTopicIndent: 0 } }
   }
+
+  if (isIteratesBullet(line, stripped)) return { emit: [], state }
 
   if (LEADING_STAR_RE.test(line)) {
     return emitNestedBullet(line.replace(LEADING_STAR_RE, '$1- '), state)

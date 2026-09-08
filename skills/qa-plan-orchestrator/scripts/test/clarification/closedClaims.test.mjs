@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { claimsFromProposals } from '../../lib/clarification/closedClaims.mjs'
 import { claimKeyFor, identityFromProposal } from '../../lib/clarification/identity.mjs'
-import { COMPOSE, CONSUME, HASH, closedCoreProposals, proposal } from './fixtures.mjs'
+import { COMPOSE, CONSUME, HASH, REFERENT, closedCoreProposals, proposal } from './fixtures.mjs'
 
 const FEATURE = 'WIDGET-1'
 const COMPOSE_KEY = claimKeyFor({
@@ -14,6 +14,35 @@ const CONSUME_KEY = claimKeyFor({
   trigger: [HASH.trigger],
   affected_property: 'clock_label',
 })
+
+function emptyTriggerCore({ affected, label, referent }) {
+  const shared = { trigger_ref_hashes: [], affected_property: affected }
+  return [
+    proposal({
+      ...shared,
+      implicated_property: 'trigger_action',
+      proposed_closing_values: [{ closing_value: { statement: 'Open the widget' }, evidence_index: 0 }],
+    }),
+    proposal({
+      ...shared,
+      implicated_property: 'affected_property',
+      proposed_closing_values: [{
+        closing_value: { name: affected, label },
+        evidence_index: 0,
+      }],
+    }),
+    proposal({
+      ...shared,
+      implicated_property: 'expected_transition',
+      proposed_closing_values: [{ closing_value: { relation: 'appear' }, evidence_index: 0 }],
+    }),
+    proposal({
+      ...shared,
+      implicated_property: 'observable_oracle',
+      proposed_closing_values: [{ closing_value: { referent }, evidence_index: 0 }],
+    }),
+  ]
+}
 
 describe('claimsFromProposals', () => {
   it('groups source-closed cores onto one executable claim with null question ids', () => {
@@ -75,5 +104,20 @@ describe('claimsFromProposals', () => {
     const sibling = claims[0].properties.find((row) => row.implicated_property === 'expected_transition')
     expect(sibling.closure_kind).toBe('vacated')
     expect(sibling.closing_value).toBeNull()
+  })
+
+  it('splits source-closed cores at the same coordinates by affected_property name', () => {
+    const overlayReferent = { kind: 'field', locator: 'overlay.title', label: 'Overlay title' }
+    const claims = claimsFromProposals([
+      ...emptyTriggerCore({ affected: 'clock_label', label: 'Clock label', referent: { ...REFERENT } }),
+      ...emptyTriggerCore({ affected: 'overlay_title', label: 'Overlay title', referent: overlayReferent }),
+    ], {}, FEATURE)
+    expect(claims).toHaveLength(2)
+    expect(claims.every((row) => row.unresolved === false)).toBe(true)
+    expect(claims.every((row) => row.covering_kind === 'executable')).toBe(true)
+    expect(claims.map((row) => row.claim_key).sort()).toEqual([
+      claimKeyFor({ coverage_coordinates: [COMPOSE], trigger: [], affected_property: 'clock_label' }),
+      claimKeyFor({ coverage_coordinates: [COMPOSE], trigger: [], affected_property: 'overlay_title' }),
+    ].sort())
   })
 })

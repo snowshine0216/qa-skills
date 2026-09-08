@@ -3,6 +3,8 @@ import { validateDynamicPlan } from '../../../benchmarks/dynamic-template-v5/lib
 import { liveAutomationGaps } from '../automationSuggestions/automationGaps.mjs'
 import { parseFindings } from '../changeImpact/parseFindings.mjs'
 import { apiEvidenceClientJourneyGaps } from '../spine/apiEvidenceClientJourney.mjs'
+import { implementationTokenSpineValueFailures } from '../spine/spineValueProductLanguage.mjs'
+import { singletonIteratesGaps } from './singletonIteratesGaps.mjs'
 
 const SPINE_MODES = new Set(['authoring', 'consumption'])
 
@@ -52,6 +54,8 @@ export function livePlanContract(text, recordedOptions = {}, liveOptions = {}) {
     ...liveChangeImpactGaps(text, liveOptions.platformMatrix ?? []),
     ...liveAutomationGaps(text),
     ...apiEvidenceClientJourneyGaps(text, liveOptions.spine ?? {}),
+    ...singletonIteratesGaps(text),
+    ...implementationTokenSpineValueFailures(liveOptions.spine ?? {}),
   ]
   const blocking_gaps = withGithubPrFamilyAlias(text, [...new Set([...recorded.blocking_gaps, ...extra])])
   return {

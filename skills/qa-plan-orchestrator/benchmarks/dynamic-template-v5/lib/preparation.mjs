@@ -106,7 +106,7 @@ export async function prepareExperiment({
   sourceRunDir,
   trialId = 'v5-pilot-1',
   expectedSourceSha = '494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0',
-  expectedTemplateSha = '7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2',
+  expectedTemplateSha = 'e39e4498559e80cd2bb71c1eeeeaf9442e02718c0bcd6cb6a2fb1113f93afe39',
   featureId = FEATURE,
   existingRunDir,
   requiredFamilies,

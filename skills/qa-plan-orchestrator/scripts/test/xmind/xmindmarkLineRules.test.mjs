@@ -145,6 +145,37 @@ describe('tryBulletRule', () => {
   it('returns null for a non-bullet line', () => {
     expect(tryBulletRule('plain text', 'plain text', BASE_STATE)).toBeNull()
   })
+
+  it('drops an Iterates: bullet without changing state', () => {
+    const incoming = { ...BASE_STATE, lastTopicIndent: 8, headingListShift: 0 }
+    const result = tryBulletRule(
+      '            - Iterates: save-outcome = save-over',
+      '- Iterates: save-outcome = save-over',
+      incoming,
+    )
+    expect(result.emit).toEqual([])
+    expect(result.state).toBe(incoming)
+  })
+
+  it('drops a star Iterates: bullet without changing state', () => {
+    const incoming = { ...BASE_STATE, lastTopicIndent: 8 }
+    const result = tryBulletRule(
+      '            * Iterates: qualification-kind = attribute qualification; set qualification',
+      '* Iterates: qualification-kind = attribute qualification; set qualification',
+      incoming,
+    )
+    expect(result.emit).toEqual([])
+    expect(result.state).toBe(incoming)
+  })
+
+  it('keeps an Applies to: bullet', () => {
+    const result = tryBulletRule(
+      '            - Applies to: Library-Report/consumption',
+      '- Applies to: Library-Report/consumption',
+      BASE_STATE,
+    )
+    expect(result.emit).toEqual(['            - Applies to: Library-Report/consumption'])
+  })
 })
 
 describe('tryNumberedListRule', () => {

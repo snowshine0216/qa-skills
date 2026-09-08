@@ -1,3 +1,10 @@
+## [0.17.3.26] - 2026-09-08
+
+### Fixed
+
+- **Simplified QPO `Iterates:` is loop-only.** One-value stamps, including `save-over; save-over` duplicates, are live blocking gaps. Single-value proof stays a verbatim substring of title, action, or expected. XMind omits `Iterates:` topics and keeps `Applies to:`. Spine values that leak implementation tokens fail closed on simplified (`livePlanContract`) and comprehensive (`validateSpineCoverage`). Phase 7 strips leftover v5 title, Field table, template SHA comment, and `## Coverage Draft` before the deterministic header. Common Setup boilerplate is named prose.
+- **Clarification `affected_property` claims with distinct closing names no longer merge.** `groupKeyFor` splits by a singleton `closing_value.name` so two cores that share a question identity but close different properties stay separate packets.
+
 ## [0.17.3.25] - 2026-09-08
 
 ### Fixed

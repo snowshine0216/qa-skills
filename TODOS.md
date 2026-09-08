@@ -12,6 +12,16 @@ Parked programs (do not copy items here):
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
 - Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
+## Followups — QPO human-readable Iterates (v0.17.3.26)
+
+Plan: [`docs/plans/2026-09-08-qpo-human-readable-iterates.md`](docs/plans/2026-09-08-qpo-human-readable-iterates.md).
+
+- [ ] **Substring false positives on spine product-language.** `IMPLEMENTATION_TOKENS` (`hook`, `service`, …) match inside product words (`webhook`, `filter service`).
+- [ ] **Concatenated / lowercase SetTemplate still parks.** `skipSetTemplate` and `settemplate` miss `\bSetTemplate\b`; camelCase without whitespace also passes.
+- [ ] **v5 title after a SHA comment.** `stripV5DraftPreamble` only drops `Feature QA Plan (…)` when it is the first non-empty line.
+- [ ] **XMind hides any bullet that starts with `Iterates:`.** A real action written that way is dropped; numbered `1. Iterates:` still emits.
+- [ ] **`groupKeyFor` fallback when closing names are empty.** Distinct `affected_property` cores with label-only closings still share `question_id`.
+
 ## Followups — knowledge sync all-releases (v0.17.3.25)
 
 - [ ] **Surface preview fallback.** `rewriteProposalBodyPath` clears `body_path` and keeps the short stub when the mirror file is missing or unreadable, with `fallback_reason: null`. Review Center can present that stub as publisher bytes.

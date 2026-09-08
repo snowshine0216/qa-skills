@@ -122,6 +122,23 @@ describe('validateSpineCoverage', () => {
     expect(validateSpineCoverage(spineWithGoodDisp, scenarios, mapping).ok).toBe(true)
   })
 
+  it('is not ok when the only uncovered issue is an implementation-token value skip SetTemplate', () => {
+    const tokenSpine = {
+      dimensions: [{ id: 'template-prompt-save-as', values: ['skip SetTemplate'] }],
+      interactions: [],
+    }
+    const scenarios = [{
+      title: 'skip SetTemplate keeps the prompt',
+      steps: [{ action: 'save without replacing the template', expected: 'skip SetTemplate' }],
+      matrix: [],
+      iterates: [],
+    }]
+    const mapping = { 'template-prompt-save-as:skip SetTemplate': 'skip SetTemplate keeps the prompt' }
+    const r = validateSpineCoverage(tokenSpine, scenarios, mapping)
+    expect(r.ok).toBe(false)
+    expect(r.failures.join('\n')).toContain('skip SetTemplate')
+  })
+
   // Item 2: spec §4 / CONTEXT.md / the sidecar enum consistently use kebab-case
   // disposition keys (`out-of-scope`), not snake_case. Exact keys only — no
   // dual acceptance of `out_of_scope`.

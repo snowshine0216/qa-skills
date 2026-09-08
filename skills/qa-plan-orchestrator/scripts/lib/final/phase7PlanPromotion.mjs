@@ -22,6 +22,7 @@ import {
 } from '../clarification/publication.mjs'
 import { generateFinalPlanSummaryFromRunDir } from './finalPlanSummary.mjs'
 import { writeXmindmarkCompanion } from './xmindmarkCompanion.mjs'
+import { stripV5DraftPreamble } from './stripV5DraftPreamble.mjs'
 
 // I/O: resolve the source draft to promote at phase 7. Newest-phase-first scan.
 // phase4_5 (XF audit) sits between phase5a and phase4b in the pipeline, so it
@@ -66,10 +67,11 @@ async function assembleFinalPlanContent({ featureId, runDir, state, pendingRevie
   const sourceBody = await readFile(sourcePath, 'utf8')
   // Strip the LLM-generated leading H1 if present so the deterministic header is canonical.
   const bodyWithoutLeadingH1 = sourceBody.replace(/^#\s+[^\n]*\n+/, '')
+  const bodyWithoutV5Preamble = stripV5DraftPreamble(bodyWithoutLeadingH1)
   // Item 5.5: finalization is a persisted-plan write boundary like every
   // phase post-validator — re-derive the notice deterministically rather
   // than trusting it survived every prior phase untouched.
-  return header + applyCapabilityPendingReviewNotice(bodyWithoutLeadingH1, pendingReview, featureId)
+  return header + applyCapabilityPendingReviewNotice(bodyWithoutV5Preamble, pendingReview, featureId)
 }
 
 // Promotes the source draft to qa_plan_final.md with the deterministic header,

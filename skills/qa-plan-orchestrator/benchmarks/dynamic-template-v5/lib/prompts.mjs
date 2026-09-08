@@ -13,6 +13,12 @@ const CLIENT_JOURNEY_RULE = [
   'Hide-gates, operator Out of Scope, and unused API type: replace remain skippable.',
 ].join(' ')
 
+const ITERATES_LOOP_ONLY_RULE = [
+  '`Iterates:` is loop-only: one line per dimension, two or more values, steps execute each declared value.',
+  'Single-value coverage is the spine value verbatim in the scenario title or action/expected, not a one-value Iterates stamp.',
+  'Do not park implementation identifiers (SetTemplate, editInLibraryWeb, editInMstrWeb) on Iterates: to dodge wording lint; spine values must be product language.',
+].join(' ')
+
 const coverageSpineLine = (spinePath) => (
   spinePath
     ? `Coverage spine: ${spinePath} — read this path; do not inline the JSON.`
@@ -59,6 +65,7 @@ export function buildDraftPrompt({ snapshot, briefPath, templatePath, templateSh
     `Include the exact binding comment near the title: <!-- template_sha256: ${templateSha256} -->`,
     'Preserve every RISK-### ID, lens disposition, source-family trace, canonical layer, and Journey Synthesis row required by the boilerplate.',
     CLIENT_JOURNEY_RULE,
+    ITERATES_LOOP_ONLY_RULE,
     'When evidence does not support a scenario, write an explicit source-backed exclusion under Out of Scope / Assumptions; do not speculate.',
     'Write a - Clarification covering subcategory with one * <P3> Covering <claim_key> per in-scope clarification claim.',
     'Each covering pair uses action = renderTriggerAction and expected = core renderExpected (`Label: relation referent`).',
@@ -91,6 +98,7 @@ export function buildRefactorPrompt({ briefPath, planPath, validationPath, revie
     'The deterministic contract is authoritative: clear every deterministic validation gap, even when the review disputes its representation.',
     'Preserve supported scenarios and source traceability. Resolve unsupported requirements with source-backed exclusions, never speculation.',
     CLIENT_JOURNEY_RULE,
+    ITERATES_LOOP_ONLY_RULE,
     `Write only the refactored final plan to ${outputPath}.`,
   ].join('\n\n')
 }

@@ -277,3 +277,50 @@ describe('livePlanContract api-evidenced client journey extras', () => {
     expect(result.blocking_gaps.some((gap) => gap.includes(UNCOVERED))).toBe(false)
   })
 })
+
+describe('livePlanContract singleton Iterates extras', () => {
+  it('treats a one-value Iterates line as a blocking gap', () => {
+    const result = livePlanContract(
+      withSection('            - Iterates: save-outcome = save-over'),
+      recorded,
+      { platformMatrix: MATRIX },
+    )
+    expect(result.blocking_gaps).toContain('missing ## Change-impact findings')
+    expect(result.blocking_gaps).toContain('singleton Iterates: save-outcome = save-over')
+  })
+
+  it('does not gap a two-value Iterates loop', () => {
+    const result = livePlanContract(
+      withSection('            - Iterates: qualification-kind = attribute qualification; set qualification'),
+      recorded,
+      { platformMatrix: MATRIX },
+    )
+    expect(result.blocking_gaps).toContain('missing ## Change-impact findings')
+    expect(result.blocking_gaps).not.toContain(
+      'singleton Iterates: qualification-kind = attribute qualification',
+    )
+    expect(result.blocking_gaps.filter((gap) => gap.startsWith('singleton Iterates:'))).toEqual([])
+  })
+})
+
+describe('livePlanContract implementation-token spine value extras', () => {
+  it('blocks a spine dimension value that is an implementation token', () => {
+    const spine = { dimensions: [{ id: 'template-prompt-save-as', values: ['skip SetTemplate'] }] }
+    const result = livePlanContract(withSection(''), recorded, { platformMatrix: MATRIX, spine })
+    expect(result.blocking_gaps.some((gap) => gap.includes('implementation-token spine value: skip SetTemplate'))).toBe(true)
+  })
+
+  it('does not gap a product-language spine value', () => {
+    const spine = { dimensions: [{ id: 'template-prompt-save-as', values: ['keep existing template prompt'] }] }
+    const result = livePlanContract(withSection(''), recorded, { platformMatrix: MATRIX, spine })
+    expect(result.blocking_gaps.filter((gap) => gap.includes('implementation-token spine value:'))).toEqual([])
+  })
+
+  it('does not invent a required spine when spine is omitted or empty', () => {
+    const omitted = livePlanContract(withSection(''), recorded, { platformMatrix: MATRIX })
+    expect(omitted.blocking_gaps.filter((gap) => gap.includes('implementation-token spine value:'))).toEqual([])
+
+    const empty = livePlanContract(withSection(''), recorded, { platformMatrix: MATRIX, spine: {} })
+    expect(empty.blocking_gaps.filter((gap) => gap.includes('implementation-token spine value:'))).toEqual([])
+  })
+})

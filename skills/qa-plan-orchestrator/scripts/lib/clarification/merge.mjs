@@ -22,6 +22,20 @@ function unionDeclaredAffected(existing, incoming) {
   return incoming
 }
 
+function distinctClosingNames(proposal) {
+  return [...new Set(
+    (proposal.proposed_closing_values || [])
+      .map((entry) => entry?.closing_value?.name)
+      .filter((name) => typeof name === 'string' && name.length > 0),
+  )]
+}
+
+function groupKeyFor(proposal, identity) {
+  if (proposal.implicated_property !== 'affected_property') return identity.question_id
+  const names = distinctClosingNames(proposal)
+  return names.length === 1 ? `${identity.question_id}:${names[0]}` : identity.question_id
+}
+
 function remapClosingValues(proposal, unionedRefs) {
   const original = (proposal.evidence_refs || []).map(normalizeEvidenceRef)
   return (proposal.proposed_closing_values || []).map((entry) => {
@@ -103,9 +117,10 @@ export function mergeByQuestionIdentity(proposals, featureId) {
   const groups = new Map()
   for (const proposal of proposals || []) {
     const identity = identityFromProposal(proposal, featureId)
-    const current = groups.get(identity.question_id)
+    const key = groupKeyFor(proposal, identity)
+    const current = groups.get(key)
     groups.set(
-      identity.question_id,
+      key,
       current ? unionGroup(current, proposal) : startGroup(proposal, identity, featureId),
     )
   }

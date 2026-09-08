@@ -340,6 +340,24 @@ describe('convertMarkdownToXmindmark', () => {
       ].join('\n'))
     })
 
+    it('omits Iterates: topics and keeps Applies to: under a scenario', () => {
+      const md = [
+        '# Feature QA Plan',
+        '- EndToEnd',
+        '    - Happy path',
+        '        * <P0> [happy-path] Edit with current selections keeps prompt answers',
+        '            - Applies to: Library-Report/consumption; Library-Report/authoring',
+        '            - Iterates: qualification-kind = attribute qualification; set qualification',
+        '            - For each declared qualification kind, edit the report',
+        '                - The prompt answers stay',
+      ].join('\n')
+      const result = convertMarkdownToXmindmark(md)
+      expect(result).toContain('Applies to:')
+      expect(result).not.toContain('Iterates:')
+      expect(result).toContain('For each declared qualification kind, edit the report')
+      expect(result).toContain('The prompt answers stay')
+    })
+
     it('leaves a Coverage Draft top-layer tree at root so the empty H2 is omitted', () => {
       const md = [
         '## Coverage Draft',

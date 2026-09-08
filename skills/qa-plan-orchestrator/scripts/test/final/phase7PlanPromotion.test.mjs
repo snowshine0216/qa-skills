@@ -107,6 +107,40 @@ describe('promoteAndWriteFinalPlan', () => {
     expect(written).toContain('Feature QA Plan')
   })
 
+  it('strips leftover v5 title, Field table, and Coverage Draft heading on promote', async () => {
+    runDir = makeRunDir()
+    const v5Body = [
+      '# LLM-generated title (must be stripped)',
+      '',
+      'Feature QA Plan (BCIN-9001)',
+      '',
+      '<!-- template_sha256: abcdef -->',
+      '',
+      '| Field | Value |',
+      '| --- | --- |',
+      '| Feature | leftover v5 |',
+      '',
+      '## Pre-Requisites',
+      '',
+      'No additional fixtures required.',
+      '',
+      '## Coverage Draft',
+      '',
+      '- EndToEnd',
+      '    * <P1> scenario one',
+      '',
+    ].join('\n')
+    writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), v5Body)
+    const result = await promoteAndWriteFinalPlan({ featureId: FEATURE_ID, runDir, state: baseState(), pendingReview: null })
+    const written = readFileSync(result.finalPath, 'utf8')
+    expect(written.match(/# Feature QA Plan/g)).toHaveLength(1)
+    expect(written).not.toMatch(/Feature QA Plan \(/)
+    expect(written).not.toContain('## Coverage Draft')
+    expect(written).not.toContain('| Feature | leftover v5 |')
+    expect(written).toContain('## Pre-Requisites')
+    expect(written).toContain('- EndToEnd')
+  })
+
   it('sets state.run.plan_generated_at as a side effect (consumed by the header it just wrote)', async () => {
     runDir = makeRunDir()
     writeFileSync(join(runDir, 'drafts', 'qa_plan_phase6_r1.md'), PLAN_BODY)

@@ -23,6 +23,10 @@ Example (priority tag stays on the scenario bullet):
     * <P1> [error-recovery] Network drops during save and the user retries via the surfaced recovery banner
 ```
 
+## Simplified generator Iterates (loop-only)
+
+On the simplified (dynamic-template-v5) generator path, `Iterates:` is loop-only: one line per dimension with two or more values, and the scenario steps execute each declared value. Single-value coverage is the spine value verbatim in the scenario title or action/expected, not a one-value `Iterates:` stamp. The exhaustive phase-4a Iterates contract is unchanged.
+
 ## E2E Simplicity Rule (≤ 3 scenarios per feature surface)
 
 EndToEnd is for golden journeys, not per-AC step-by-step verification. Each feature surface enumerated in the design doc gets at MOST 3 EndToEnd scenarios — typically one per required journey type (`[happy-path]`, `[interruption]`, `[error-recovery]`).

@@ -4,7 +4,7 @@ import { runDirFor } from '../../../../../lib/run-trace/layout.mjs'
 import { FEATURE, SKILL, runIdFor } from './runContext.mjs'
 
 const EXPECTED_SOURCE = '494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0'
-const EXPECTED_TEMPLATE = '7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2'
+const EXPECTED_TEMPLATE = 'e39e4498559e80cd2bb71c1eeeeaf9442e02718c0bcd6cb6a2fb1113f93afe39'
 
 async function readJson(path) {
   try { return JSON.parse(await readFile(path, 'utf8')) } catch { return null }

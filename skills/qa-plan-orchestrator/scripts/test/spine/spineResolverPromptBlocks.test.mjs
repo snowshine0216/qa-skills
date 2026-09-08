@@ -106,6 +106,12 @@ describe('valueEquivalenceBlock (Task 4B)', () => {
     expect(text).toContain('unit-coverage suggestions are additional')
   })
 
+  it('requires dimension values to be user-visible product language, never implementation identifiers', () => {
+    expect(text).toMatch(/user-visible product language/)
+    expect(text).toContain('SetTemplate')
+    expect(text).toContain('editInLibraryWeb')
+  })
+
   it('is wired into buildSpineResolverPrompt', () => {
     const prompt = buildSpineResolverPrompt({ featureId: 'X1', runDir: '/run', decision: {} })
     expect(prompt).toContain('references/value-boundary-classes.md')

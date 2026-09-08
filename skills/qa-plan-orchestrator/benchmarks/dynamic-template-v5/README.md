@@ -7,7 +7,7 @@ This benchmark tests one candidate workflow for BCIN-8194: typed six-source anal
 - Feature: `BCIN-8194`
 - Intake families: Jira, Confluence, GitHub/PR, Figma, wiki, and XF
 - Frozen source SHA-256: `494820dc299a3c01c3e8eb83c2763b0c89fc02c98fb65b392d1132f45ebe00d0`
-- Coverage-boilerplate SHA-256: `7900a598e3ad481ff778be8ead61808513fa5a460f6db3741b28cf2ab1f8e3a2`
+- Coverage-boilerplate SHA-256: `e39e4498559e80cd2bb71c1eeeeaf9442e02718c0bcd6cb6a2fb1113f93afe39`
 - Call budget: four; `analyze` and `draft` mandatory, `review` and `refactor` conditional
 - Pilot target: at most eight missing control scenarios and at least 60% weighted semantic retention
 - Official score status: `unscored` until the BCIN-8194 golden obligations receive human approval

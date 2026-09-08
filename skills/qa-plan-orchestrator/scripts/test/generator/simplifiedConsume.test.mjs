@@ -105,7 +105,7 @@ describe('simplified Phase 7 consume', () => {
 
     expect(result.sourcePath).toBe(join(runDir, 'drafts', 'qa_plan_phase4_5_r1.md'))
     expect(written).toContain(`# Feature QA Plan — ${FEATURE_ID}`)
-    expect(written).toContain(`Feature QA Plan (${FEATURE_ID})`)
+    expect(written).not.toMatch(/Feature QA Plan \(/)
     expect(written).toContain('Coverage Lens Dispositions')
     expect(written).toContain(`| Feature ID | ${FEATURE_ID} |`)
     expect(written).toContain('| Plan Generated |')
@@ -128,7 +128,7 @@ describe('simplified Phase 7 consume', () => {
     expect(result.sourcePath).toBe(join(runDir, 'drafts', 'qa_plan_phase5b_r1.md'))
     const written = readFileSync(result.finalPath, 'utf8')
     expect(written).toContain(`# Feature QA Plan — ${FEATURE_ID}`)
-    expect(written).toContain(`Feature QA Plan (${FEATURE_ID})`)
+    expect(written).not.toMatch(/Feature QA Plan \(/)
     expect(written).toContain('Coverage Lens Dispositions')
     expect(existsSync(join(runDir, 'qa_execution_contract.json'))).toBe(false)
   })

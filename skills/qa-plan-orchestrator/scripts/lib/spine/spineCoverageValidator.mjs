@@ -3,6 +3,7 @@
 // the spine's platform_matrix menu. validateSpineCoverage proves every spine value
 // row + declared interaction maps to a scenario or a justified disposition.
 import { isSpineValueEntry, malformedSpineValueMessage, spineValueString } from './spineValueNormalizers.mjs'
+import { implementationTokenSpineValueFailures } from './spineValueProductLanguage.mjs'
 
 function spineValues(dimension) {
   return (Array.isArray(dimension.values) ? dimension.values : []).map(spineValueString)
@@ -183,6 +184,7 @@ export function validateSpineCoverage(spine, scenarios, ledgerMappingTable) {
     ...unjustifiedDispositionFailures(spineObj),
     ...dimensionValueFailures({ spineObj, mapping, disposed, surfaceTokens, byTitle }),
     ...interactionFailures({ spineObj, mapping, disposed, appliesToBlob }),
+    ...implementationTokenSpineValueFailures(spineObj),
   ]
 
   return { ok: failures.length === 0, failures }
