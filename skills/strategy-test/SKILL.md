@@ -184,6 +184,7 @@ strategy-test owns its own evolution loop. Findings are captured here — not in
 - `domain-skills/library/folders.md` — folders
 - `domain-skills/webstation/environment-settings.md` — environment settings
 - `domain-skills/library/release-governance.md` — release governance
+- `domain-skills/webstation/filter-editor.md` — filter editor
 
 ### Entry check (every session)
 

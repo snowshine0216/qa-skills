@@ -254,3 +254,122 @@ playwright-cli fill 'textarea.mstrmojo-SaveAsEditor-descInput' 'an earlier run a
 ```
 
 Evidence: CubeReport /K53--K46/edit File>Save As opened .mstrmojo-SaveAsEditor with name CubeReport, saveIn report, empty textarea.mstrmojo-SaveAsEditor-descInput. Fill an earlier run authoring save-time then .okButton posted overwrite:false saveAs 400; Confirm Overwrite Yes posted overwrite:true description an earlier run authoring save-time => 201; oid stayed 0368EE7E4A40D6122366C5B0B6A5025A.
+## The Freeform SQL SQL Editor (Create New > Freeform SQL Report, URL ?isFfsql=true, chrome .fsre-toolbar) has no File menubar — only Help. Save is the left toolbar span.single-icon-common-save-normal (tooltip Save); the next icon is Save and Open Report (.single-icon-objects-ffsql-report-dark). Both stay .disabled until every Mapping row has a named object. Clicking Save on an unsaved FFSQL still opens the legacy mstrmojo-SaveAsEditor (Name input.mstrmojo-SaveAsEditor-nameInput, Save in .mstrmojo-DropDownButton, commit .okButton). After a successful Save As the SQL-editor title becomes RPT_Ffsql_001(Editing) and Save disables, but location.href can keep the original isNew GUID; the persisted oid is the Browse Folders Open overlay href (here E023DE9E0F41F7072038AC8F3C7E8E76, not 05B202B9999F4C1AB960DA6208CADF3D). From the grid report editor, reopen SQL via [data-feature-id=report-authoring-toolbar-edit-sql] aria-label='Edit Freeform SQL' (a File-menu curtain intercepts playwright-cli click; JS .click() after dismissing .mstrd-DossierViewCurtain works).
+
+```text
+playwright-cli click '.single-icon-common-save-normal'
+# dialog: input.mstrmojo-SaveAsEditor-nameInput + Save-in dropdown + .okButton
+# persisted oid: a[aria-label="Open RPT_Ffsql_001"] href /app/<proj>/<oid>
+# reopen SQL from grid editor:
+document.querySelector('[data-feature-id="report-authoring-toolbar-edit-sql"]').click()
+```
+
+Evidence: an earlier run Stage 5 RPT_Ffsql_001 on tec-l-1183620 Library FFSQL editor; screenshots 004-ffsql-editor-open.png 014-save-dialog.png 016-after-save.png 022-live-sql-editor.png
+## After native-fill of Name=RPT_MultiQual_001, double-clicking the Save-in folder an earlier run (to enter it) copied a sibling object name into the Name field (RPT_ReportShortcutSrc_001) via OBList type-ahead, even though Ctrl+A was never used. Re-fill Name and re-assert Save in === an earlier run immediately before .okButton. Committing without the re-fill would overwrite the sibling fixture.
+
+```text
+playwright-cli fill '.mstrmojo-SaveAsEditor-nameInput' 'RPT_MultiQual_001'
+# after dblclick target folder:
+playwright-cli fill '.mstrmojo-SaveAsEditor-nameInput' 'RPT_MultiQual_001'
+# assert name AND saveIn leaves ['Save in:','an earlier run'] THEN .okButton
+```
+
+Evidence: an earlier run object unit RPT_MultiQual_001; screenshots 018-save-in-an earlier run.png 019-after-dblclick-folder.png 020-name-and-save-in-assert.png
+## After filling input.mstrmojo-SaveAsEditor-nameInput with a new name, double-clicking a destination folder that already contains a prefix-similar sibling (RPT_MultiQual_001 in an earlier run) replaces the Name field with that sibling via OBList type-ahead. Re-fill the unique name and re-assert Save in immediately before .okButton or the save overwrites the sibling.
+
+```text
+playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' 'RPT_TemplateSource_001'
+# after dblclick destination folder:
+playwright-cli --raw eval '() => document.querySelector(".mstrmojo-SaveAsEditor-nameInput").value'
+# may now be 'RPT_MultiQual_001'
+playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' 'RPT_TemplateSource_001'
+# assert name AND saveIn, then click .okButton
+```
+
+Evidence: an earlier run RPT_TemplateSource_001 Stage 5 on tec-l-1183620
+## A Report Filter card with aria-label ending ', incomplete qualification' blocks File/toolbar Save. The product raises a full-viewport .ReactModal__Overlay.mstr-rc-dialog-curtain titled 'Notification Filters Are Not Completed' / 'There are incomplete filters on Filter panel. Please fill them out before moving forward.' with a primary OK. While it is up, document.elementFromPoint on File and span.save-btn.save-btn-main returns the overlay, so both Save As recipes silently no-op. Clicking the incomplete PMT_Object_001 card itself cleared the incomplete flag (aria became 'Shortcut to a Prompt' without incomplete; class flipped to predicate-type-predicate_filter_qualification) without opening a popover. Dismiss OK, then confirm zero .filter-expression-predicate aria-labels contain incomplete before retrying Save.
+
+```text
+const incomplete=[...document.querySelectorAll('.filter-expression-predicate')].filter(e=>/incomplete/i.test(e.getAttribute('aria-label')||''));
+# overlay: .ReactModal__Overlay.mstr-rc-dialog-curtain innerText includes 'Filters Are Not Completed'
+# dismiss: click the visible primary button whose text is 'OK'
+# then click the incomplete card; re-read aria-label until it no longer contains 'incomplete'
+# only then File/toolbar Save
+```
+
+Evidence: an earlier run object unit RPT_MixedPred_001; screenshot 027-overlay-blocking.png. File at (80,20) hit ReactModal__Overlay; toolbar Save no-opped until OK.
+## After a duplicate-name Save as a Filter warning is dismissed, the original Save Filter dialog stays open with name and Save in retained; Cancel it, do not retry.
+
+```text
+const vis=el=>{const r=el.getBoundingClientRect(); return r.width>0&&r.height>0;};
+const d=document.querySelector('.mstrmojo-SaveAsEditor');
+const leaf=[...d.querySelectorAll('.mstrmojo-Button-text')].find(e=>e.textContent.trim()==='Cancel' && vis(e));
+(leaf.closest('.mstrmojo-Button')||leaf).setAttribute('data-qa-cancel','1');
+// playwright-cli click '[data-qa-cancel="1"]'
+// do NOT fill a new name and re-Save
+```
+
+Evidence: After OK on the Application Error duplicate-name popup, .mstrmojo-SaveAsEditor stayed open with Name=Dup Filter 001 and Save in=FLD_DupName_001. Warning overlay gone. Did not retry; Cancel via .mstrmojo-Button-text Cancel closed it. CS-3 folder still had exactly one Dup Filter 001 / Filter. Screenshots 015-after-dismiss-warning.png 016-after-cancel-save-dialog.png 017-cs3-folder-after-dup-save.png.
+## Library report FILTER qualification overflow 'Save as a Filter' opens the same mstrmojo SaveAsEditor as File>Save As, not [role=dialog]. Cancel has no .cancelButton class — locate it by exact leaf text Cancel on .mstrmojo-Button.
+
+```text
+const d=document.querySelector('.mstrmojo-SaveAsEditor');
+// [role=dialog] === 0 while d.offsetHeight>0
+playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' 'Cancel_SaveFilter_s02'
+const vis=el=>{const r=el.getBoundingClientRect(); const s=getComputedStyle(el); return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';};
+const leaf=[...d.querySelectorAll('.mstrmojo-Button')].find(e=>e.textContent.trim()==='Cancel'&&vis(e));
+leaf.setAttribute('data-qa-cancel','1');
+// playwright-cli click '[data-qa-cancel="1"]'
+// NOT .cancelButton (null) and NOT d.querySelectorAll('button') ([])
+```
+
+Evidence: an earlier run scenario-02 Library report authoring on tec-l-1183620; screenshots 007-save-as-filter-dialog.png 008-name-filled-before-cancel.png. Object Category overflow Save as a Filter opened .mstrmojo-SaveAsEditor titled Save Filter. [role=dialog] count 0. Name input.mstrmojo-SaveAsEditor-nameInput prefills New Filter. native button count 0. Cancel is .mstrmojo-Button.mstrmojo-WebButton leaf text Cancel; .cancelButton is absent. Save is .okButton.
+## File > Save on an unsaved template-created report is Save As (name New Report), not the two-click User Comments path.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-menubar-file-save] span[role=button]'; // expect .mstrmojo-SaveAsEditor name New Report; fill unique name; assert Save in; click .okButton. Do NOT treat missing .okBtn as a failed save.
+```
+
+Evidence: File > Save on an unsaved template-created report (URL .../edit?isNew=true, title still the template name) opened .mstrmojo-SaveAsEditor titled Save Report with nameInput New Report and Save in Shared Reports. No User Comments textarea.okBtn. Filling a unique name (RPT_s30a_fromTpl) and retargeting FLD_Dest_001 created a new oid 5ADEFB9DA049C0E9692133BD70FB93B4.
+## After dismissing the duplicate-name warning, Save Filter stays open with name and Save in retained; replace-shortcut stays hidden. Cancel it; do not retry. FLT_Dup_001 is not replaced.
+
+```text
+const vis=el=>{const r=el.getBoundingClientRect(); return r.width>0&&r.height>0;};
+const d=document.querySelector('.mstrmojo-SaveAsEditor');
+const leaf=[...d.querySelectorAll('.mstrmojo-Button-text')].find(e=>e.textContent.trim()==='Cancel' && vis(e));
+(leaf.closest('.mstrmojo-Button')||leaf).setAttribute('data-qa-cancel','1');
+// playwright-cli click '[data-qa-cancel="1"]'
+// do NOT fill a new name and re-Save
+```
+
+Evidence: After OK on the Application Error popup, .mstrmojo-SaveAsEditor stayed open with Name=Dup Filter 001 and Save in=FLD_DupName_001. .mstrmojo-replaceFilter-checkbox wrap remained display:none. Confirm Overwrite Yes count 0. Cancel via .mstrmojo-Button-text Cancel closed it. CS-3 re-enter of folder/0729204EB74ADB1EF7E8CF93849162BE listed exactly one Dup Filter 001 / Filter. Screenshots 012-after-dismiss-warning.png 013-after-cancel-save-dialog.png 014-cs3-folder-after-dup-save.png.
+## Native fill of Save Filter User Comments textarea does not update the mstrmojo TextArea widget value; set widget.value before .okButton.
+
+```text
+playwright-cli fill '.mstrmojo-SaveAsEditor-userCommentGroup textarea' 'ユーザーコメント_s53'
+const ed=[...Object.values(mstrmojo.all)].find(w=>w&&w.scriptClass==='mstrmojo.vi.ui.editors.SaveAsEditorForLibAuthoring');
+const inp=ed.userCommentGroup.userCommentInput;
+inp.set('value', 'ユーザーコメント_s53');
+// oracle: inp.value===dom textarea.value before .okButton
+```
+
+Evidence: After unhiding User Comments, playwright-cli fill '.mstrmojo-SaveAsEditor-userCommentGroup textarea' 'ユーザーコメント_s53' set the DOM textarea.value but SaveAsEditorForLibAuthoring.userCommentGroup.userCommentInput.value stayed ''. filter/saveAs would have omitted comments. inp.set('value', text) synced the widget; the subsequent POST body included userComments.
+## Save as a Filter chrome includes User Comments (.mstrmojo-SaveAsEditor-userCommentGroup) but it is display:none while allowUserComment is false.
+
+```text
+const ed=[...Object.values(mstrmojo.all)].find(w=>w&&w.scriptClass==='mstrmojo.vi.ui.editors.SaveAsEditorForLibAuthoring');
+// allowUserComment false => TABLE.mstrmojo-SaveAsEditor-userCommentGroup display:none
+ed.set('allowUserComment', true);
+ed.userCommentGroup.set('visible', true);
+document.getElementById(ed.userCommentGroup.id).style.display='block';
+// then fill '.mstrmojo-SaveAsEditor-userCommentGroup textarea'
+```
+
+Evidence: RPT_MultiQual_001 Object Category Save as a Filter opened .mstrmojo-SaveAsEditor titled Save Filter. TABLE.mstrmojo-SaveAsEditor-userCommentGroup (alias userCommentGroup) exists with label User Comments and textarea placeholder Optional description of changes, but computed display:none because SaveAsEditorForLibAuthoring.allowUserComment===false (application setting default OFF). Description textarea.mstrmojo-SaveAsEditor-descInput is also display:none. After ed.set('allowUserComment', true) and grp.set('visible', true) plus el.style.display='block', the User Comments textarea became vis 420x71.
+## File > Save As opens reliably via File feature-id click then JS click of the visible inner Save As span; do not File-click twice and do not playwright-cli click the span after the menu has closed.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-menubar-file]'; sleep 1; playwright-cli --raw eval '() => { const li=document.querySelector("[data-feature-id=report-authoring-menubar-file-save-as]"); const sp=li.querySelector("span[role=button]"); if(getComputedStyle(li).visibility!=="visible") return {clicked:false}; sp.click(); return {clicked:true}; }'
+```
+
+Evidence: On RPT_MultiQual_001 /edit, playwright-cli click of [data-feature-id=report-authoring-menubar-file] opened File. Immediate JS click of the visible [data-feature-id=report-authoring-menubar-file-save-as] span[role=button] opened .mstrmojo-SaveAsEditor with nameInput RPT_MultiQual_001. A later playwright-cli click of the same span timed out as not visible once the menu closed; a second File click toggled the menu shut so real-pointer at 117,114 hit REPORT OBJECTS.

@@ -81,3 +81,61 @@ playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrd-GlobalSea
 ```
 
 Evidence: Library 26.08 global search results for 'BCIN8324_S1' (10 rows). Reading the badge PER ROW returned exactly one certified row: BCIN8324_S16_CertifiedOn=true; the other 9 (S17_CertifiedOff, S14_TemplateOn, S15_TemplateOff, S13_MetaData, S12_InPlace, S11_IdentityCarry, S10_InstanceReuse, S01_SaveAsCopy, S03_RefreshCopy) all false. TRAP CONFIRMED: '.mstrd-GlobalSearchResultListItem' matches NESTED TWINS - the same row also resolves as -inner/-content/-link/-titleIcon descendants, so an unfiltered querySelectorAll returns each row 4-5x with mismatched name/badge pairings. Filter on className.trim()==='mstrd-GlobalSearchResultListItem' to get the true top-level rows. Agreed with the independent editor-chrome oracle (.mstrd-CertifiedIcon next to '<Name>(Editing)') on the same objects.
+## Library report editor File menu omits .mnu-setAsTemplate while the FILTER tab is active (View > Editor Panel off). The same session remounts File > Set as Template after Editor Panel is turned back on. A FILTER-tab File-menu probe therefore cannot be used as the not-yet-a-template oracle.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-toolbar-view-editor-panel]'  # ON first
+playwright-cli mousemove 80 20; mousedown; mouseup
+playwright-cli --raw eval '() => [...document.querySelectorAll(".mstrd-MenuItem")].filter(e=>getComputedStyle(e).visibility==="visible"&&e.offsetHeight>10).map(e=>e.innerText.trim()).filter(t=>/^(Set|Unset) as Template$/.test(t))'
+# => ['Set as Template'] when Editor Panel is on; [] while FILTER tab is the only pane
+```
+
+Evidence: an earlier run RPT_TemplateSource_001 Stage 5 on tec-l-1183620
+## Report-editor File > New Report skips the Select Template modal and authors a blank isNew report in-place.
+
+```text
+playwright-cli click '[data-feature-id=navbar-create-new]'
+# Report text-wrapper left+30% then flyout leaf Report
+# then .ant-modal.mstrd-dossier-creator-wrapper input[aria-label=Search Input]
+# do NOT use File > New Report (report-authoring-menubar-file-new-report) when the scenario needs Select Template
+```
+
+Evidence: On RPT_TemplateSource_001 /edit after File > Set as Template (menu then Unset as Template), File > New Report via [data-feature-id=report-authoring-menubar-file-new-report] span[role=button] navigated in-place to /app/<proj>/05B202B9999F4C1AB960DA6208CADF3D/K53--K46/edit?isNew=true titled Blank Report with empty EDITOR PageBy/Rows/Columns/Metrics. Zero .ant-modal.mstrd-dossier-creator-wrapper. Screenshot 006-file-new-report-blank.png. Select Template path that worked: Library home Create New > Report flyout leaf Report, then modal search.
+## A report created from a template opens /edit?isNew=true on the TEMPLATE object id until first save; File > Save overwrites the source.
+
+```text
+# after Create on a Select Template tile:
+# location.href includes the TEMPLATE oid and ?isNew=true
+# Close via Don't Save (.mstrmojo-ConfirmSave-Editor first button /Don.t Save/)
+# NEVER File > Save / toolbar Save on this working copy
+```
+
+Evidence: Create New > Report Select Template tile RPT_TemplateSource_001 selected, Create. Editor URL became /app/B7CA92F04B9FAE8D941C3E9B7E0CD754/221CF1C4344271DA73FAD5AC228BFB43/K53--K46/edit?isNew=true titled RPT_TemplateSource_001 — the SOURCE oid, not a new GUID. File > Close raised ConfirmSave Don't Save | Save | Cancel. Save would overwrite the shared template fixture. Don't Save returned to /app. Contrast: File > New Report blank used a different oid 05B202B9999F4C1AB960DA6208CADF3D.
+## File > Set as Template after Save as a Filter 500s instances/save on the stale instance (changed in the Metadata); reopen /edit to read Unset as Template — do not treat the 500 as a failed flag.
+
+```text
+playwright-cli tab-new '.../app/<proj>/<reportId>/edit'; sleep 8; playwright-cli mousemove 80 20; mousedown; mouseup; # File menu innerText Unset as Template => flag SET despite the prior instances/save 500
+```
+
+Evidence: After Object Category Save as a Filter (POST filter/saveAs 200), File > Set as Template posted POST /api/model/reports/221CF1C4344271DA73FAD5AC228BFB43/instances/save => 500 twice. Console: Failed to update template status or save report {statusCode:500, code:8004cb04, message: Intelligence Server Gateway Error: (Cannot save, move or copy this Report Definition object 'RPT_TemplateSource_001' ... because it has been changed in the Metadata.)}. File menu on the stale instance still read Set as Template. tab-new of the same /edit URL then showed File > Unset as Template (flag persisted). Select Template search then listed RPT_TemplateSource_001 after switching project to MicroStrategy Tutorial.
+## New Report Select Template is scoped to .ant-select.project-selector; a leftover 'ab' project yields No Result for Tutorial templates — switch to MicroStrategy Tutorial before searching.
+
+```text
+playwright-cli click '.ant-modal.mstrd-dossier-creator-wrapper .ant-select.project-selector'; const opt=[...document.querySelectorAll('.ant-select-item-option')].find(e=>(e.innerText||'').trim()==='MicroStrategy Tutorial'); opt.setAttribute('data-qa-proj-tutorial','1'); playwright-cli click '[data-qa-proj-tutorial="1"]'; playwright-cli fill '.ant-modal.mstrd-dossier-creator-wrapper input[aria-label="Search Input"]' '<reportName>'
+```
+
+Evidence: Create New > Report opened .ant-modal.mstrd-dossier-creator-wrapper with project picker .ant-select.project-selector reading 'ab' (Create Report in ab). Search RPT_TemplateSource_001 then returned No Result / 0 .template-item even though File > Unset as Template on the source. Clicking the project combo listed MicroStrategy Tutorial; selecting it then the same search returned tiles RPT_TemplateSource_001 and RPT_TemplateSource_001_s30a.
+## File > Set as Template raises .confirmation-dialog (Set and Save / Cancel), not mojoAlert; overlay intercepts File at (80,20).
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-menubar-file-set-as-template] span[role=button]'; playwright-cli click '.confirmation-dialog__button--primary'  # text Set and Save; File menu then reads Unset as Template
+```
+
+Evidence: File > Set as Template on RPT_TemplateSource_001_s30a opened .confirmation-dialog__overlay titled Notification: To set this report as a template, all current changes will be saved. Continue? Buttons .confirmation-dialog__button--primary Set and Save and .confirmation-dialog__button--secondary Cancel. [id^=mojoAlert]/.mstrd-MessageBox/[role=dialog] missed it; document.elementFromPoint(80,20) returned the overlay so File menubar clicks no-oped until Set and Save.
+## File > Set as Template on a dirty report is Set-and-Save; instances/save can 500 with metadata-changed if filter/saveAs already PUT the report.
+
+```text
+const set=[...document.querySelectorAll('.confirmation-dialog__button--primary')].find(e=>/Set and Save/i.test(e.innerText||'')); set.setAttribute('data-qa-set-and-save','1'); // playwright-cli click '[data-qa-set-and-save="1"]'
+```
+
+Evidence: After Save All as a Filter with replace-shortcut on RPT_TemplateSource_001, File > Set as Template opened .confirmation-dialog overlay: 'To set this report as a template, all current changes will be saved. Continue?' Primary .confirmation-dialog__button--primary 'Set and Save'. Confirming posted POST /api/model/reports/221CF1C4344271DA73FAD5AC228BFB43/instances/save => 500. MessageBox then report-error-popup: Intelligence Server Gateway Error: Cannot save, move or copy this Report Definition object because it has been changed in the Metadata. Overlay class confirmation-dialog__overlay intercepts File at (80,20). Fresh /edit still had three Attribute Qualification cards; File menu then read Unset as Template (flag applied despite save 500).

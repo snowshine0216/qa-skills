@@ -1,6 +1,13 @@
 **Purpose:** Drive the Library workstation attribute editor (`/apps/workstation/#/objects` → right-click attribute → Edit) — duplicate / rename / set Element display / save. This is the only browser-reachable surface that can change an attribute's Element display (BI Web 2021 cannot).
 **Related:** [./README.md](./README.md), [./schema-lock.md](./schema-lock.md), [../../interaction-skills/iframes.md](../../interaction-skills/iframes.md), [../../interaction-skills/dialogs.md](../../interaction-skills/dialogs.md)
+## Workstation #attributeEditor Name is not dirtied by a DOM/native setter (Save stays disabled; breadcrumb still shows Category (1)). playwright-cli fill on the snapshot Name textbox works, but later snapshots collapse #attributeEditor to an empty iframe [active] whose children are unreachable via click or CSS. Reliable rename: playwright-cli run-code with page.frameLocator('#attributeEditor').getByRole('textbox', { name: 'Name' }).fill(...) then .blur(). run-code that uses document.getElementById fails with 'document is not defined' (node context). After changeset commit, close with Cancel, not Save and Close. Save control is a button labelled Show that contains Save / Save and Close / Save and New.
 
+```text
+playwright-cli run-code "async page => { const f = page.frameLocator('#attributeEditor'); const n = f.getByRole('textbox', { name: 'Name' }); await n.fill('Object Category'); await n.blur(); }"
+# then click Save (button text Show wrapping Save) and wait changeset commit 201; then Cancel to close
+```
+
+Evidence: an earlier run object unit RPT_MultiQual_001; screenshots 007-attr-editor-name.png 008-after-type-name.png 009-cat2-renamed.png
 ## Iframe structure
 
 `/MicroStrategyLibrary/apps/workstation/#/objects` hosts two iframes:

@@ -207,3 +207,188 @@ playwright-cli click '.ag-row[row-id="<guid>"] [col-id=name]' --modifiers Contro
 ```
 
 Evidence: RPT_MixedTypes report editor object-browser ag-Grid (11.6.0800.00662, m2021, macOS Playwright). Single-click on a FOLDER row name-cell NAVIGATES into it (level label changes); single-click on an OBJECT row (Attribute/Metric/Report/Filter/Prompt) SELECTS it (.ag-row-selected, aria-selected). Multi-select: playwright-cli click --modifiers ControlOrMeta (=Cmd/Meta on macOS) from the NAME cell added a row (selectedCount 1->2); plain --modifiers Control did NOT multi-select on this Mac (count stayed 1). Shift-click from name cell extends a contiguous range (5 rows). Cmd-click from a non-first (Type) cell does NOT multi-select - it replaces selection with just the clicked row. Grid has rowSelection:multiple (AG Grid deprecation warning), NO per-row selection checkboxes.
+## The New Report dialog (.ant-modal.mstrd-dossier-creator-wrapper) opens with template-test selected (class selected, Default badge), not Blank. Create without an explicit Blank click authors from template-test. Project was already MicroStrategy Tutorial; view-mode default Data Pause Mode.
+
+```text
+playwright-cli --raw eval '() => { const e=[...document.querySelectorAll(".template-item")].find(el=>(el.textContent||"").trim().startsWith("Blank")); e.setAttribute("data-qa-blank-template","1"); return {tagged:true,selected:e.classList.contains("selected")}; }'
+playwright-cli click '[data-qa-blank-template="1"]'
+# gate: Blank .template-item has class selected BEFORE clicking button.create-btn
+```
+
+Evidence: an earlier run object unit RPT_ReportShortcutSrc_001 on tec-l-1183620; screenshot 003-new-report-templates.png
+## Create New > Report flyout leaf 'Freeform SQL Report' (.mstrd-CreateDossierDropdownMenuContainer-submenu-item-title) does not open the Blank-template ant-modal. It opens .ant-modal.mstrd-Editor titled Select Project with .mstrd-RadioButton-label rows (including MicroStrategy Tutorial) plus Remember Selected Project / Cancel / OK. After OK the editor is /app/<proj>/<newGuid>/edit?isNew=true&isFfsql=true. Real-pointer click the Report text-wrapper at left+30% to open the flyout first.
+
+```text
+# flyout open (Report text-wrapper left+30%), then:
+const t=[...document.querySelectorAll('.mstrd-CreateDossierDropdownMenuContainer-submenu-item-title')].find(e=>e.textContent.trim()==='Freeform SQL Report');
+t.closest('.mstrd-CreateDossierDropdownMenuContainer-report-submenu-item').setAttribute('data-qa-ffsql','1');
+playwright-cli click '[data-qa-ffsql="1"]'
+# Select Project:
+playwright-cli click '.mstrd-RadioButton-label:has-text("MicroStrategy Tutorial")'
+playwright-cli click 'button.mstrd-Button--hot:has-text("OK")'
+# URL gains isNew=true&isFfsql=true
+```
+
+Evidence: an earlier run Stage 5 RPT_Ffsql_001 on tec-l-1183620; screenshots 002-create-report-flyout.png 003-select-project-modal.png
+## When ALL OBJECTS is in ag-Grid list presentation, right-click on a Report or Filter row opens an AG Grid context menu .ag-menu-list.ag-focus-managed whose only add item is 'Add to Report Filter' (.ag-menu-option). The documented .ant-dropdown.object-browser-ctx_menu is present but vis=false / empty. A 1s sleep before probing the menu reports menus:[]. Immediate eval after playwright-cli click <sel> right sees the ag-menu. For Report this commits aria 'Shortcut to a Report' (predicate-type-predicate_report_qualification); for Filter, aria 'Shortcut to a Filter' (predicate-type-predicate_filter_qualification). No 'as Embedded' item in this menu.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Report, RPT_ReportShortcutSrc_001."]' right
+# ZERO sleep — then:
+const vis=el=>{const r=el.getBoundingClientRect(); return r.width>2&&r.height>2;};
+const ag=document.querySelector('.ag-menu-list');
+const opt=[...ag.querySelectorAll('.ag-menu-option')].find(e=>(e.textContent||'').trim()==='Add to Report Filter');
+opt.setAttribute('data-qa-add-rf','1');
+# playwright-cli click '[data-qa-add-rf="1"]'
+# verify: .filter-expression-predicate[aria-label="Shortcut to a Report"]
+```
+
+Evidence: an earlier run object unit RPT_QualKinds_001 on tec-l-1183620; screenshots 023-report-ctx-menu.png 024-report-shortcut-added.png
+## A Filter object's React onDoubleClick default action AND the ag-menu 'Add to Report Filter' item each independently add a Shortcut-to-filter qualification. Doing both AND-joins two identical predicates: .filter-editor-field-expression aria-label 'A Group of 2 Qualification' and .report-filter-container text 'Report Filters FLT_NestedPrompt_Region AND FLT_NestedPrompt_Region'. Use ONE path. To drop a duplicate, open the extra node's button.predicate-context-menu (aria 'Qualification Menu: Hit Enter to open the menu.') and click the visible .ant-dropdown-menu-item text 'Delete' (menu also offers NOT / Create a Set / Edit / Save as a Filter). Do not use header clear-all — that would drop the keeper too.
+
+```text
+const menus=[...document.querySelectorAll('button.predicate-context-menu')];
+menus[1].setAttribute('data-qa-pred-menu','1');
+playwright-cli click '[data-qa-pred-menu="1"]'
+const del=[...document.querySelectorAll('.ant-dropdown-menu-item')].find(e=>e.getBoundingClientRect().width>2 && e.innerText.trim()==='Delete');
+del.setAttribute('data-qa-delete-pred','1');
+playwright-cli click '[data-qa-delete-pred="1"]'
+# expect predCount===1 && aria-label==='Shortcut to a Filter'
+```
+
+Evidence: an earlier run object unit RPT_StandaloneFilter_001 on tec-l-1183620 Library 26.x report editor; screenshot 010-report-filter-after-add.png
+## When ALL OBJECTS is in list/grid presentation (search results for a Filter object), right-click 'Add to Report Filter' is an AG-GRID menu, not the documented .ant-dropdown.object-browser-ctx_menu. After playwright-cli click <row> right, .ant-dropdown.object-browser-ctx_menu exists as a 0x0 overlay with innerHTML only '<div class="context-menu-overlay"></div>' and zero .ant-dropdown-menu-item nodes. The visible menu is .ag-menu.ag-popup-child (~200x100) whose items are .ag-menu-option > span.ag-menu-option-part.ag-menu-option-text: 'Add to Report Filter' and 'Edit Properties'. A locator on .ant-dropdown:not(.ant-dropdown-hidden) :text-is('Add to Report Filter') times out. Click the visible .ag-menu-option whose innerText is 'Add to Report Filter'.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Filter, FLT_NestedPrompt_Region."]' right
+# do NOT wait for .ant-dropdown-menu-item — that portal is 0x0
+const opt=[...document.querySelectorAll('.ag-menu-option')].find(e=>e.getBoundingClientRect().width>2 && /Add to Report Filter/.test(e.innerText||''));
+opt.setAttribute('data-qa-add-rf','1');
+playwright-cli click '[data-qa-add-rf="1"]'
+# verify: FILTER tab .filter-expression-predicate[aria-label="Shortcut to a Filter"]
+```
+
+Evidence: an earlier run object unit RPT_StandaloneFilter_001 on tec-l-1183620 Library 26.x report editor; screenshots 008-filter-search.png 009-filter-context-menu.png
+## ALL OBJECTS empty-search 'Search Entire Project' is button.ant-btn-link.search-entire-project-btn-no-result (also a twin .object-toolbar-optional-action-btn). The documented class .search-entire-proj matches zero elements.
+
+```text
+playwright-cli click 'button.search-entire-project-btn-no-result'
+# NOT .search-entire-proj (0 matches)
+```
+
+Evidence: an earlier run RPT_TemplateSource_001 Stage 5 on tec-l-1183620
+## When ALL OBJECTS is in ag-Grid search-results presentation, right-click on a Prompt row opens .ag-menu-list (not .ant-dropdown.object-browser-ctx_menu). Qualification-style prompts (attribute-qual, hierarchy-qual, metric-qual, attribute-element-list) expose .ag-menu-option items 'Add to Report Filter' | 'Edit' | 'Properties'. Object prompts expose the longer template menu (Add to Report Objects/Rows/Columns/Page-by/Report Filter/Report Limit | Edit | Properties). Clicking 'Add to Report Filter' commits a FILTER card whose oracle is .filter-expression-predicate: qualification prompts use aria-label 'Shortcut to a Prompt' and class predicate-type-predicate_prompt_qualification with visible text '<Name>(a qualification)'; an attribute-element-list prompt uses aria-label 'Prompt Qualification' and class predicate-type-predicate_element_list with text '<Name>(Attribute elements)'; an object prompt uses aria-label 'Shortcut to a Prompt' and class predicate-type-predicate_filter_qualification with text just the prompt name (no '(a qualification)' suffix). Hover name is span.mstr-hover-object[aria-label='Prompt, <Name>.']. Double-click remains select-only and does not add the prompt to the filter. Probe the ag-menu immediately after playwright-cli click <row> right — the menu auto-closes during a snapshot delay.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Prompt, PMT_HierQual_001."]' right
+const vis=el=>{const r=el.getBoundingClientRect(); return r.width>2&&r.height>2;};
+const opt=[...document.querySelectorAll('.ag-menu-option')].find(e=>vis(e) && /Add to Report Filter/.test(e.innerText||''));
+opt.setAttribute('data-qa-add-rf','1');
+// playwright-cli click '[data-qa-add-rf="1"]'
+// oracle: .filter-expression-predicate[aria-label="Shortcut to a Prompt"] .mstr-hover-object[aria-label="Prompt, PMT_HierQual_001."]
+```
+
+Evidence: an earlier run object unit RPT_PromptFilter_001 on tec-l-1183620 Library 26.x report editor; screenshots 009-search-attrqual-prompt.png 010-filter-after-first-prompt.png 023-live-reopen-six-prompts.png
+## ALL OBJECTS search for a report fixture returns a Shortcut row and a Report row with the same name; scope Add to Report Filter to aria 'Report, <Name>.' / icon-objects-report.
+
+```text
+const ob=document.querySelector('.objectBrowserContainer');
+[...ob.querySelectorAll('.object-item-container')].map(e=>({aria:e.getAttribute('aria-label'), icon:(String([...e.querySelectorAll('span')].map(s=>s.className).join(' ')).match(/icon-objects-[a-z-]+/)||[])[0]}))
+# pick Report, RPT_ReportShortcutSrc_001. — NOT Shortcut, RPT_ReportShortcutSrc_001.
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Report, RPT_ReportShortcutSrc_001."]' right
+```
+
+Evidence: ALL OBJECTS search for RPT_ReportShortcutSrc_001 at MicroStrategy Tutorial returned two .objectBrowserContainer .object-item-container rows: aria 'Shortcut, RPT_ReportShortcutSrc_001.' (icon-objects-shortcut-placeholder) and aria 'Report, RPT_ReportShortcutSrc_001.' (icon-objects-report). Screenshot 008-all-objects-search.png. Right-clicking the Report row (not the Shortcut tile) opened the add-to-filter menu.
+## ALL OBJECTS search-results right-click Add to Report Filter on a Report is an AG Grid .ag-menu-option, not .ant-dropdown; there is no as-Embedded item; the committed card is Shortcut to a Report.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Report, RPT_ReportShortcutSrc_001."]' right
+# ZERO sleep, then:
+const vis=el=>{const r=el.getBoundingClientRect(); return r.width>2&&r.height>2;};
+const opt=[...document.querySelectorAll('.ag-menu-option')].find(e=>vis(e) && (e.textContent||'').trim()==='Add to Report Filter');
+opt.setAttribute('data-qa-add-rf','1');
+# playwright-cli click '[data-qa-add-rf="1"]'
+# oracle: .filter-expression-predicate[aria-label="Shortcut to a Report"] .mstr-hover-object[aria-label="Report, RPT_ReportShortcutSrc_001."]
+```
+
+Evidence: On RPT_MultiQual_001_s16 ALL OBJECTS search-results (ag-Grid list), right-click Report, RPT_ReportShortcutSrc_001. opened .ag-menu.ag-popup-child with a single .ag-menu-option 'Add to Report Filter'. .ant-dropdown.object-browser-ctx_menu was present but vis=false / items=[]. No 'Add to Report Filter as Embedded' item. Immediate run-code after playwright-cli click <row> right tagged data-qa-add-rf and click committed aria-label 'Shortcut to a Report' class predicate-type-predicate_report_qualification hover 'Report, RPT_ReportShortcutSrc_001.'. Frozen check text that scopes .ant-dropdown:not(.ant-dropdown-hidden) would time out.
+## ALL OBJECTS search-results Filter right-click is an AG Grid menu (Add to Report Filter / Edit / Properties) with no Add to Report Filter as Embedded; tree toggle is disabled while search is active.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Filter, FLT_NestedPrompt_Region."]' right
+# immediate probe: .ag-menu-option texts Add to Report Filter | Edit | Properties
+# .ant-dropdown.object-browser-ctx_menu vis=false 0x0; no as Embedded
+# [aria-label=Toggle Tree Mode] aria-disabled=true until button[aria-label=Clear search field]
+```
+
+Evidence: ALL OBJECTS search for FLT_NestedPrompt_Region in list/grid presentation. playwright-cli click .objectBrowserContainer .object-item-container[aria-label='Filter, FLT_NestedPrompt_Region.'] right immediately showed .ag-menu.ag-popup-child (~200x100) with .ag-menu-option texts Add to Report Filter | Edit | Properties. .ant-dropdown.object-browser-ctx_menu existed at 0x0 with items []. Hover of Add to Report Filter opened no submenu. [aria-label=Toggle Tree Mode] was aria-disabled=true during search so tree presentation could not be used until Clear search field.
+## Tree-mode Filter right-click uses the scenario-scoped .ant-dropdown.object-browser-ctx_menu, but Library 26.x still offers only Add to Report Filter (shortcut), not Add to Report Filter as Embedded.
+
+```text
+playwright-cli click '[data-qa-flt-tree="1"]' right
+# .ant-dropdown.object-browser-ctx_menu:not(.ant-dropdown-hidden) items:
+# Add to Report Filter | Edit | Properties  (no as Embedded)
+playwright-cli click '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text("Add to Report Filter")'
+# oracle: .filter-expression-predicate[aria-label="Shortcut to a Filter"]
+```
+
+Evidence: After Clear search, Toggle Tree Mode, expand Public Objects > Reports > BCIN-8324. Right-click .ant-tree-node-content-wrapper for FLT_NestedPrompt_Region opened visible .ant-dropdown.object-browser-ctx_menu:not(.ant-dropdown-hidden) 142x95 with li items Add to Report Filter (data-menu-id ...-addToReportFilter) | Edit | Properties. Hover Add to Report Filter: no .ant-dropdown-menu-submenu-popup. Same three items as the search-grid ag-menu. No Add to Report Filter as Embedded. Clicking the visible Add to Report Filter item AND-joined a fourth card aria-label Shortcut to a Filter hover Filter, FLT_NestedPrompt_Region. class predicate-type-predicate_filter_qualification.
+## New Report Select Template project combo is session-sticky and may open on a non-Tutorial project; search the template only after asserting .project-selector text is MicroStrategy Tutorial.
+
+```text
+playwright-cli click '.ant-modal.mstrd-dossier-creator-wrapper .ant-select.project-selector'
+# tag .ant-select-item-option whose textContent.trim()==='MicroStrategy Tutorial'
+# assert (.project-selector .ant-select-selection-item).textContent==='MicroStrategy Tutorial'
+# THEN fill input[aria-label=Search Input]
+```
+
+Evidence: New Report modal .ant-modal.mstrd-dossier-creator-wrapper opened with .project-selector selection-item text 'ab' (not MicroStrategy Tutorial) and Default-selected tile 14.7 ffsql. Options included MicroStrategy Tutorial. After clicking data-qa-proj-tutorial, proj became MicroStrategy Tutorial and search RPT_TemplateSource_001 returned 1 tile. Screenshot 008-new-report-modal-wrong-project.png.
+## Editor File > New Report skips Select Template and opens a blank isNew report; use navbar Create New > Report for the template picker.
+
+```text
+playwright-cli click '[data-feature-id=navbar-create-new]'; real-pointer click .mstrd-CreateDossierDropdownMenuContainer-text-wrapper text Report at left+30%; click .mstrd-CreateDossierDropdownMenuContainer-report-submenu-item title Report; then fill .ant-modal.mstrd-dossier-creator-wrapper input[aria-label=Search Input]
+```
+
+Evidence: In the report editor File menu, clicking [data-feature-id=report-authoring-menubar-file-new-report] span[role=button] navigated this tab to /app/<proj>/05B202B9999F4C1AB960DA6208CADF3D/K53--K46/edit?isNew=true titled Blank Report with no .ant-modal.mstrd-dossier-creator-wrapper. Navbar Create New > Report flyout leaf opened the Select Template modal.
+## New Report Select Template search is project-scoped; a sticky last-used project (here ab) yields a false-empty template search.
+
+```text
+const proj=document.querySelector('.ant-modal.mstrd-dossier-creator-wrapper .project-selector .ant-select-selection-item').textContent; // must be MicroStrategy Tutorial before searching template tiles
+```
+
+Evidence: New Report modal .ant-select.project-selector opened on project ab. Search for RPT_TemplateSource_001_s30a returned No Result (0 .template-item). Switching to MicroStrategy Tutorial then the same search returned one tile RPT_TemplateSource_001_s30a. Options include ab, AST - BEW - PLUS, MicroStrategy Tutorial.
+## Report-editor File > New Report creates a Blank Report immediately and skips the Select Template modal.
+
+```text
+playwright-cli click '[data-feature-id=navbar-create-new]'; // then real-pointer Report text-wrapper left+30%; click tagged .mstrd-CreateDossierDropdownMenuContainer-report-submenu-item Report leaf; wait .ant-modal.mstrd-dossier-creator-wrapper input[aria-label='Search Input']
+```
+
+Evidence: On RPT_TemplateSource_001 /edit, File > New Report via [data-feature-id=report-authoring-menubar-file-new-report] (real-pointer at span centre 123,50) navigated the same tab to /app/<proj>/05B202B9999F4C1AB960DA6208CADF3D/K53--K46/edit?isNew=true titled Blank Report. .ant-modal.mstrd-dossier-creator-wrapper never opened. Navbar Create New > Report text-wrapper left+30% then data-qa-report-leaf Report DID open the Select Template modal.
+## Filter Add to Report Filter in ALL OBJECTS search-results is an AG Grid .ag-menu-option; the scenario-scoped .ant-dropdown:not(.ant-dropdown-hidden) only becomes the live menu in tree presentation.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Filter, FLT_NestedPrompt_Region."]' right
+# ZERO sleep: .ag-menu-option Add to Report Filter; do not wait for .ant-dropdown-menu-item
+# tree: playwright-cli click '.ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text("Add to Report Filter")'
+```
+
+Evidence: Covering unit scoped clicks to .ant-dropdown:not(.ant-dropdown-hidden). On ALL OBJECTS search-results that dropdown exists but vis=false 0x0 with empty items; the live menu is .ag-menu.ag-popup-child. After Clear search + Toggle Tree Mode + expand Public Objects > Reports > BCIN-8324, the same Filter row opens the visible ant-dropdown. Shortcut add via .ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item:has-text("Add to Report Filter") committed aria Shortcut to a Filter hover Filter, FLT_NestedPrompt_Region.
+## Library report-authoring Filter right-click still has no Add to Report Filter as Embedded in either search-results AG Grid or tree-mode ant-dropdown; only shortcut Add to Report Filter is offered.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Filter, FLT_NestedPrompt_Region."]' right
+# search: .ag-menu-option texts Add to Report Filter | Edit | Properties; no as Embedded
+playwright-cli click '[data-qa-flt-tree="1"]' right
+# tree: .ant-dropdown:not(.ant-dropdown-hidden) items Add to Report Filter | Edit | Properties
+```
+
+Evidence: RPT_MultiQual_001 /edit ALL OBJECTS Filter FLT_NestedPrompt_Region. Search-results right-click: visible .ag-menu.ag-popup-child 200x100 items Add to Report Filter | Edit | Properties; .ant-dropdown.object-browser-ctx_menu 0x0. Hover Add: no submenu. Tree-mode Public Objects > Reports > BCIN-8324 right-click: visible .ant-dropdown.object-browser-ctx_menu:not(.ant-dropdown-hidden) 142x95, ul children only those three items (data-menu-id ...-addToReportFilter / edit / viewProperties). Hover Add: no .ant-dropdown-menu-submenu-popup. Body/menu text has no 'as Embedded'. Screenshots 006 007 009 010.
+## Plan name FLT_ByRegion_001 is not in ALL OBJECTS; the live Filter is inventory alias FLT_NestedPrompt_Region (oid 2F6D155E1945F43A8698E8821CE15A4F) under Public Objects > Reports > BCIN-8324.
+
+```text
+playwright-cli fill '.objectBrowserContainer input[aria-label="Type text and hit enter to search."]' 'FLT_NestedPrompt_Region'
+playwright-cli press Enter
+# pick .objectBrowserContainer .object-item-container[aria-label="Filter, FLT_NestedPrompt_Region."]
+```
+
+Evidence: ALL OBJECTS search FLT_ByRegion_001 returned 6 fuzzy rows and no exact Filter named FLT_ByRegion_001. Inventory alias search FLT_NestedPrompt_Region returned one .objectBrowserContainer .object-item-container aria Filter, FLT_NestedPrompt_Region. icon-objects-filter. Tree path Public Objects > Reports > BCIN-8324. Shortcut Edit helper path Public Objects > Reports > BCIN-8324. GET /api/objects/2F6D155E1945F43A8698E8821CE15A4F?type=1 => 200.

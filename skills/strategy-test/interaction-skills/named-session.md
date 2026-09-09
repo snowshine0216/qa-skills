@@ -90,6 +90,28 @@ playwright-cli -s="$SESSION" --config=<run>/context/playwright.config.json open
 ```
 
 Evidence: After qa-an earlier run closed, export TMPDIR=<run>/scenarios/scenario-01/attempts/1/scratch then playwright-cli -s=qa-an earlier run open failed with listen EINVAL on .../scratch/pw-1036b886/browser/browser@a953cc.sock. Unsetting TMPDIR and reopening with the run playwright.config.json succeeded.
+## Delaying filter/saveAs via playwright-cli run-code page.route then clicking Save closes the named session, same family as page.on listeners.
+
+```text
+Do not page.route filter/saveAs to hold a Saving spinner. Re-open: playwright-cli -s=qa-an earlier run-w1 --config=<run>/context/playwright.config.json open; one login only.
+```
+
+Evidence: playwright-cli run-code page.route delaying **/api/model/reports/**/filter/saveAs* by 12s returned {routed:true}. The next playwright-cli click of .mstrmojo-SaveAsEditor .mstrmojo-Button.okButton then closed named session qa-an earlier run-w1 (Error: Session closed; list no longer showed the lane). Re-open + one login restored Library home.
+## Observing filter/saveAs via an in-page window.fetch wrapper does not close the named playwright-cli session; page.route delay of the same URL does.
+
+```text
+window.fetch = async (...args) => { const res = await origFetch(...args); if (/filter/saveAs/i.test(url)) window.__qaSaveAs.push({url, status: res.status}); return res; }
+```
+
+Evidence: On qa-an earlier run-w3, eval wrapping window.fetch to record filter/saveAs and /instances URLs survived the subsequent playwright-cli click of .mstrmojo-SaveAsEditor .okButton. Named session stayed open. Contrast: page.route delay of filter/saveAs then the same click closed the named session.
+## Closing leftover unit tabs with playwright-cli tab-close can tear down an in-memory named session; do not tab-close the last live tab.
+
+```text
+# leave the unit tab open, or tab-select 0 and do NOT tab-close the last remaining tab of an in-memory session
+# if list drops the name: playwright-cli -s=qa-an earlier run-w3 --config=<run>/context/playwright.config.json open; one lane-user login only
+```
+
+Evidence: After the scenario passed, playwright-cli tab-close 2 (filter editor) then tab-close 1 (report /edit) left tab 0 Library home. The next tab-select 0 / eval failed with The browser qa-an earlier run-w3 is not open. playwright-cli list no longer showed w3 (in-memory profile). Re-open with run playwright.config.json landed on /auth/ui/loginPage; one login as lane user ai-admin-3 restored /app search+account.
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:

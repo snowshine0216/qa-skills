@@ -1899,6 +1899,29 @@
         "deep": true,
         "last_seen_at": "2026-09-03T01:26:23.643Z"
       }
+    },
+    {
+      "position": 292,
+      "object": {
+        "name": "QA-BCDA11508-InfoWindow-Grid",
+        "object_type": "dashboard",
+        "object_id": "AD8D551940676A53F423D39C2401EE8A",
+        "folder_path": "My Reports",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "information-window",
+          "grid"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/AD8D551940676A53F423D39C2401EE8A/K53--K46",
+        "source": "created",
+        "created_by_run": "customer-defect-analysis/BCDA-11508",
+        "feature_tags": [
+          "BCDA-11508"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-09-08T08:30:16.369Z"
+      }
     }
   ]
 }

@@ -184,6 +184,58 @@ describe('buildLocalReviewRequest — coverage-contract v2 per-shard structured 
     const { prompt } = buildLocalReviewRequest({ shard: SHARD, headerText: HEADER_TEXT, manifest: manifestWithExtra, parsedPlan: PARSED_PLAN, objects: OBJECTS, rubrics: localApplicableRubrics(), strategyTestRunDir: '/runs/abc' })
     expect(prompt).not.toContain('other-unit')
   })
+
+  // Filled Setup on a 28-unit shard is ~52 KiB; 52 KiB shard + ~5 KiB header
+  // already exceeds the header's 64 KiB ceiling before slices. Local review
+  // cannot summarize the shard (it is the review target) so it uses 256 KiB.
+  it('accepts a filled ~52 KiB 28-unit shard without throwing, still bounded by 256 KiB', () => {
+    const unitIds = Array.from({ length: 28 }, (_, i) =>
+      `scenario-${String(i + 1).padStart(2, '0')}--Library-Dashboard--view`)
+    // ~80-char step × 22 ≈ 1.8 KiB Setup per unit → ~52 KiB filled shard.
+    const setupPad = 'Open the Library dashboard, apply the saved filter, and verify the metric grid. '.repeat(22)
+    const text = unitIds.map((id) =>
+      `<!-- unit: ${id} -->\n### ${id} — Login flow\n**Status:** Pending\n\n### Setup\n${setupPad}\n`).join('\n')
+    expect(Buffer.byteLength(text, 'utf8')).toBeGreaterThan(48 * 1024)
+    expect(Buffer.byteLength(text, 'utf8')).toBeLessThan(56 * 1024)
+    const headerText = HEADER_TEXT + 'Prerequisites and environment context. '.repeat(130)
+    expect(Buffer.byteLength(headerText, 'utf8')).toBeGreaterThan(4 * 1024)
+
+    const args = {
+      shard: { id: 'library-01', unitIds, text },
+      headerText, manifest: MANIFEST, parsedPlan: PARSED_PLAN, objects: OBJECTS,
+      rubrics: localApplicableRubrics(), strategyTestRunDir: '/runs/abc',
+    }
+    expect(() => buildLocalReviewRequest(args)).not.toThrow()
+    const { prompt } = buildLocalReviewRequest(args)
+    expect(Buffer.byteLength(prompt, 'utf8')).toBeLessThanOrEqual(256 * 1024)
+  })
+
+  it('omits scenarios/creation_steps/when_to_use from the local objects slice', () => {
+    const uniqueScenarioTitle = 'UNIQUE-LOCAL-SCENARIO-TITLE-CANARY'
+    const uniqueCreationSteps = 'UNIQUE-LOCAL-CREATION-STEPS-CANARY'
+    const uniqueWhenToUse = 'UNIQUE-LOCAL-WHEN-TO-USE-CANARY'
+    const fatObjects = {
+      standalone_files: [],
+      strategy_objects: [{
+        name: 'QA-Dash',
+        object_type: 'dashboard',
+        created: true,
+        reused_from_inventory: false,
+        target_location: '\\QA\\Library',
+        scenarios: [uniqueScenarioTitle],
+        creation_steps: uniqueCreationSteps,
+        when_to_use: uniqueWhenToUse,
+      }],
+    }
+    const { prompt } = buildLocalReviewRequest({
+      shard: SHARD, headerText: HEADER_TEXT, manifest: MANIFEST, parsedPlan: PARSED_PLAN, objects: fatObjects,
+      rubrics: localApplicableRubrics(), strategyTestRunDir: '/runs/abc',
+    })
+    expect(prompt).toContain('QA-Dash')
+    expect(prompt).not.toContain(uniqueScenarioTitle)
+    expect(prompt).not.toContain(uniqueCreationSteps)
+    expect(prompt).not.toContain(uniqueWhenToUse)
+  })
 })
 
 describe('buildHeaderReviewRequest — coverage-contract v2 global structured review', () => {
@@ -235,5 +287,57 @@ describe('buildHeaderReviewRequest — coverage-contract v2 global structured re
     expect(prompt).not.toContain(bigManifest.checks[0].check_id)
     // counts stay available as context
     expect(prompt).toContain('617')
+  })
+
+  it('stays under the 64 KiB ceiling for fat objects by summarizing (not embedding) scenarios/creation_steps/bindings', () => {
+    // A realistic objects_to_create.json — ~27 strategy_objects, each with a fat
+    // scenarios[] plus creation_steps/when_to_use padding, plus bulky binding arrays —
+    // whose full pretty-printed embedding blows well past the 64 KiB reviewer-prompt
+    // ceiling (BCIN-9123: ~50 KiB of strategy_objects → 93667-byte header prompt).
+    // The header review only judges Prerequisites/Environment header text, so it needs
+    // fixture NAMES + types/flags/locations + counts, never the per-object prose arrays.
+    const uniqueScenarioTitle = 'UNIQUE-SCENARIO-TITLE-CANARY-BCIN-9123'
+    const uniqueCreationSteps = 'UNIQUE-CREATION-STEPS-CANARY-DO-NOT-EMBED'
+    const padding = 'P'.repeat(400)
+    const fatScenarios = (includeCanary) => [
+      ...(includeCanary ? [uniqueScenarioTitle] : []),
+      ...Array.from({ length: 24 }, (_, i) => `fat-scenario-title-${String(i).padStart(3, '0')}-${'x'.repeat(40)}`),
+    ]
+    const bigObjects = {
+      strategy_objects: Array.from({ length: 27 }, (_, i) => ({
+        name: `QA-FatObject-${String(i).padStart(2, '0')}`,
+        object_type: 'report',
+        target_location: `\\QA\\Fixtures\\fat-${i}`,
+        created: i % 2 === 0,
+        reused_from_inventory: i % 3 === 0,
+        when_to_use: `when_to_use padding for object ${i}: ${padding}`,
+        creation_steps: i === 0 ? uniqueCreationSteps : `creation_steps padding for object ${i}: ${padding}`,
+        scenarios: fatScenarios(i === 0),
+      })),
+      standalone_files: [],
+      iteration_fixture_bindings: Array.from({ length: 200 }, (_, i) => ({
+        source_scenario_id: `scenario-${String(i).padStart(3, '0')}`,
+        dimension: 'delivery',
+        value: `binding-value-${'y'.repeat(30)}-${i}`,
+        fixture_name: `QA-FatObject-${String(i % 27).padStart(2, '0')}`,
+      })),
+      acceptance_fixture_bindings: Array.from({ length: 200 }, (_, i) => ({
+        source_scenario_id: `scenario-acc-${String(i).padStart(3, '0')}`,
+        fixture_name: `QA-FatObject-${String(i % 27).padStart(2, '0')}`,
+        action: `acceptance-action-${'z'.repeat(40)}-${i}`,
+        expected: `acceptance-expected-${'w'.repeat(40)}-${i}`,
+      })),
+    }
+    const { prompt } = buildHeaderReviewRequest({
+      headerText: HEADER_TEXT, manifest: MANIFEST, envInfo: ENV_INFO, objects: bigObjects,
+      rubrics: headerApplicableRubrics(), strategyTestRunDir: '/runs/abc',
+    })
+    expect(Buffer.byteLength(prompt, 'utf8')).toBeLessThanOrEqual(64 * 1024)
+    // object_inventory ground truth (fixture names) must survive
+    expect(prompt).toContain('QA-FatObject-00')
+    expect(prompt).toContain('QA-FatObject-26')
+    // the raw per-object scenario / creation_steps bulk must NOT be embedded wholesale
+    expect(prompt).not.toContain(uniqueScenarioTitle)
+    expect(prompt).not.toContain(uniqueCreationSteps)
   })
 })

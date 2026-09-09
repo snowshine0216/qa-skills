@@ -1159,6 +1159,69 @@ playwright-cli click '[data-feature-id=library-item-info-context-menu-trigger]';
 ```
 
 Evidence: Browse Folders CubeReport item-info oid 0368EE7E4A40D6122366C5B0B6A5025A at Tutorial > Shared Reports > 02_Users > xuyin > report. Natural .mstrd-InfoPanelSidebarContainer width 340px; no resize handles on the info panel. Visible primary feature-ids: library-item-info-favorite, library-item-info-share-dashboard, library-item-info-manage-subscription, library-item-info-export-excel, library-item-info-export-google-sheets, library-item-info-export-csv, library-item-info-context-menu-trigger (More options). library-item-info-edit-description was not visible in the primary row. Playwright page.getByRole('menuitem', { name: /^Add description$|^Edit description$/ }) after clicking More options returned count=1 visible text Add description fid library-item-info-edit-description. Sibling menuitem Edit fid library-item-info-authoring-enter was present and not clicked. Description body empty; textarea not opened; URL stayed /app.
+## Dismissing the consumption unknown-error MessageBox OK navigates the tab to Library home instead of leaving the failed report open.
+
+```text
+const ok=[...document.querySelectorAll('.mstrd-MessageBox-actionContainer .mstrd-ActionLinkContainer')].find(e=>(e.innerText||'').trim()==='OK'); ok.setAttribute('data-qa-msg-ok','1');
+# playwright-cli click '[data-qa-msg-ok="1"]'
+# after click: location.href is /MicroStrategyLibrary/app, report tab is gone. Capture FilterSummaryBar/footer BEFORE OK, or tab-new the consumption URL again.
+```
+
+Evidence: RPT_MultiQual_001 and RPT_MultiQual_001_s07 consumption both showed mstrd-MessageBox Notification An unknown error has occurred (empty template SQLEngine). Clicking .mstrd-MessageBox-actionContainer .mstrd-ActionLinkContainer text OK replaced the report tab with Library home /MicroStrategyLibrary/app (title Strategy-Default). Same on two attempts.
+## Committed search for Product sales1 returns two same-name reports; pick the row whose link href contains 1C4ED59D8140F80760839EB433F42B5A, not the first name match.
+
+```text
+const want='1C4ED59D8140F80760839EB433F42B5A'; const row=[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem')].filter(e=>e.className.trim()==='mstrd-GlobalSearchResultListItem'&&e.offsetHeight>0).find(e=>((e.querySelector('.mstrd-GlobalSearchResultListItem-link')||{}).getAttribute('href')||'').toUpperCase().includes(want)); row&&row.setAttribute('data-qa-gs','1');
+```
+
+Evidence: Committed Global Search 'Product sales1' returned All (112) Reports (76). Two exact-name Product sales1 rows: href .../C24B10119F45FDF3FFD984B26B6CDBE4 and .../1C4ED59D8140F80760839EB433F42B5A. Tagged the row whose href contains 1C4ED59D8140F80760839EB433F42B5A (RPT_NestedEmbedded_001). Opened authoring via tab-new .../1C4ED59D8140F80760839EB433F42B5A/edit.
+## Library consumption unknown-error Show details is DIV.mstrd-MessageBox-detailsBtn; do not gate the dialog on outer .mstrd-MessageBox offsetHeight (it is 0) and do not look for a button named Show Details.
+
+```text
+const btn=document.querySelector('.mstrd-MessageBox-detailsBtn'); btn.click(); // then read .mstrd-MessageBox-errorDetails.innerText. Outer .mstrd-MessageBox getBoundingClientRect().height===0; inner .mstrd-MessageBox-main--modal is the visible box.
+```
+
+Evidence: On RPT_MultiQual_s66 consumption, .mstrd-MessageBox outer rect is 1680x0 at y=1050 so offsetHeight gates report msgVis=false while inner .mstrd-MessageBox-main--modal is 420x318 at y=366 with title Notification / An unknown error has occurred. Show details is DIV.mstrd-MessageBox-detailsBtn (102x36), not a button. JS click of that DIV expanded .mstrd-MessageBox-errorDetails with SQLEngine empty-template -2147212797. OK remains .mstrd-ActionLinkContainer and was not clicked.
+## A File-saved report created from an empty-template Set-as-Template source (RPT_s30a_fromTpl / RPT_TemplateSource_001 lineage) still fails Library consumption execute; File Save does not make the template resolvable, so .mstrd-FilterSummaryBar never mounts and the shortcut-filter consumption oracle is unobservable without /edit.
+
+```text
+playwright-cli tab-new 'https://<host>/MicroStrategyLibrary/app/<proj>/5ADEFB9DA049C0E9692133BD70FB93B4'
+# wait: .report-wrapper.consumption-mode AND not /edit
+# oracle miss: document.querySelector('.mstrd-FilterSummaryBar') === null; .ag-cell count 0; footer '0 Rows, 0 Columns'
+# dialog: .mstrd-MessageBox-main--modal (outer .mstrd-MessageBox height 0); Show details is DIV.mstrd-MessageBox-detailsBtn
+# details: DSSSQLEngine converting Report : The template in report is empty ... Error Code= -2147212797
+# do NOT click .mstrd-MessageBox-actionContainer .mstrd-ActionLinkContainer OK (tab becomes /app)
+# do NOT click [data-feature-id=navbar-authoring-enter] when the unit forbids /edit
+# [data-feature-id=navbar-reexecute] is absent while the error dialog is up — there is no run-it recovery
+```
+
+Evidence: RPT_s30a_fromTpl oid 5ADEFB9DA049C0E9692133BD70FB93B4 opened twice in consumption (committed-search link then tab-new of the same URL, neither path contains /edit). Both times: .report-wrapper.consumption-mode, footer 0 Rows 0 Columns, 0 .ag-cell, .mstrd-FilterSummaryBar absent, [data-feature-id=navbar-reexecute] absent, .mstrd-MessageBox-main--modal Notification An unknown error has occurred. DIV.mstrd-MessageBox-detailsBtn expanded to DSSSQLEngine empty-template Error Code= -2147212797 (Job 373 then Job 379). POST .../api/model/reports/5ADEFB9DA049C0E9692133BD70FB93B4/instances => 500. Did not click navbar-authoring-enter. Did not click MessageBox OK (that navigates the tab to /app).
+## Save-As copy RPT_TplShortcut_SaveAll_s31 of empty-template RPT_TemplateSource_001 fails Library consumption execute; FilterSummaryBar never mounts so Shortcut-to chips cannot be read.
+
+```text
+const btn=document.querySelector('.mstrd-MessageBox-detailsBtn'); btn.click();
+// .mstrd-MessageBox-errorDetails includes SQLEngine empty-template -2147212797
+// document.querySelector('.mstrd-FilterSummaryBar') === null
+# do NOT click .mstrd-MessageBox-actionContainer .mstrd-ActionLinkContainer text OK — that replaces the report tab with /app
+```
+
+Evidence: Committed-search open of RPT_TplShortcut_SaveAll_s31 (oid 34D6E19BBD468899726AED88BB571B4B) landed /app/<proj>/<oid>/K53--K46 with .report-wrapper.consumption-mode, footer 0 Rows, 0 Columns, .mstrd-FilterSummaryBar count 0. .mstrd-MessageBox-main--modal Notification An unknown error has occurred. JS click of DIV.mstrd-MessageBox-detailsBtn expanded .mstrd-MessageBox-errorDetails: DSSSQLEngine converting Report : The template in report is empty ... Error Code= -2147212797. POST /api/model/reports/<oid>/instances?useDocumentInstance=true&messageId=... => 500. Did not click OK.
+## Empty-template consumption error chrome omits [data-feature-id=navbar-reexecute]; a setup step that says Re-Execute for a fresh run has no control to click.
+
+```text
+document.querySelector('[data-feature-id=navbar-reexecute]') // null while .mstrd-MessageBox-main--modal is up and footer is 0 Rows, 0 Columns
+# do not click [data-feature-id=navbar-authoring-enter] to manufacture /edit
+```
+
+Evidence: On RPT_TplShortcut_SaveAll_s31 consumption after empty-template MessageBox, document.querySelector('[data-feature-id=navbar-reexecute]') was null and querySelectorAll('[data-feature-id=navbar-reexecute], .icon-reexecute, [class*=reexecute]') length 0. Visible navbar fids: navbar-go-to-home, navbar-page-by, navbar-bookmarks, navbar-undo, navbar-redo, library-item-info-favorite, navbar-report-filter, navbar-share, navbar-account, navbar-authoring-enter (Edit), navbar-duplicate. Healthy consumption docs list Re-Execute next to Reset; both were absent in this hasError chrome.
+## Opening Global Search item-info unmounts the exact-name result link; open the report via the in-flow Recommendations imageHolder instead of re-querying .mstrd-GlobalSearchResultListItem-link.
+
+```text
+playwright-cli click '[data-feature-id=library-item-info-toggle]'; // path appears in .mstrd-RecommendationsMainInfo
+playwright-cli click 'a.mstrd-RecommendationsMainInfo-imageHolder[aria-label="RPT_MultiQual_001"]'; playwright-cli tab-list; playwright-cli tab-select <new>
+```
+
+Evidence: Global Search committed-search of RPT_MultiQual_001: exact-name row link existed. After clicking that row's library-item-info-toggle, the in-flow mstrd-RecommendationsMainInfo replaced the first result row; a.mstrd-GlobalSearchResultListItem-link for exact name RPT_MultiQual_001 unmounted (0 matches). Item-info showed path MicroStrategy Tutorial > Shared Reports > an earlier run. a.mstrd-RecommendationsMainInfo-imageHolder[aria-label=RPT_MultiQual_001] still had target=_blank href .../19428C7F7D4AD9C7738449A11C7E973A and opened tab 1.
 ## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving

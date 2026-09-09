@@ -884,6 +884,122 @@
         "last_seen_at": "2026-08-26T04:24:42.096Z",
         "deep": false
       }
+    },
+    {
+      "position": 280,
+      "object": {
+        "name": "FLD_Dest_001",
+        "object_type": "folder",
+        "object_id": "MicroStrategy Tutorial > Public Objects > Filters > FLD_Dest_001",
+        "folder_path": "/Public Filters/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "folder-breadcrumb",
+          "writable-new-folder-menu"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-09-08T06:42:09.475Z",
+        "last_seen_at": "2026-09-08T06:42:09.475Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 281,
+      "object": {
+        "name": "PMT_Object_001",
+        "object_type": "prompt",
+        "object_id": "A196B4CAE2415A2F2C8C8DBE38AE5C59",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "predefined-list",
+          "prompt-predefined-list"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T06:42:10.290Z",
+        "last_seen_at": "2026-09-08T06:42:10.290Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 282,
+      "object": {
+        "name": "FLT_Dup_001",
+        "object_type": "filter",
+        "object_id": null,
+        "folder_path": "/Public Filters/FLD_DupName_001/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "filter-name",
+          "filter-type",
+          "filter-location"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-09-08T06:44:21.711Z",
+        "last_seen_at": "2026-09-08T06:44:21.711Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 283,
+      "object": {
+        "name": "FLD_DupName_001",
+        "object_type": "folder",
+        "object_id": "MicroStrategy Tutorial > Public Objects > Filters > FLD_DupName_001",
+        "folder_path": "/Public Filters/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "folder-breadcrumb",
+          "dup-filter-name",
+          "dup-filter-type"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [],
+        "captured_at": "2026-09-08T06:44:22.173Z",
+        "last_seen_at": "2026-09-08T06:44:22.173Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 287,
+      "object": {
+        "name": "PMT_HierQual_001",
+        "object_type": "prompt",
+        "object_id": "B4AC6E270F4A9C27E78FC0B66B3C5148",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "hierarchy-qualification-prompt"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T07:47:48.418Z",
+        "last_seen_at": "2026-09-08T07:47:48.418Z",
+        "deep": true
+      }
     }
   ]
 }

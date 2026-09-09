@@ -2288,15 +2288,18 @@
         "owner": "mstr1",
         "project": "MicroStrategy Tutorial",
         "capabilities": [
-          "attribute-element-prompt"
+          "attribute-element-prompt",
+          "report-filter"
         ],
         "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3550F5DD1E45212A942920876ACFE3BD",
         "source": "created",
         "created_by_run": "BCIN-8324",
         "feature_tags": [
-          "BCIN-8324"
+          "BCIN-8324",
+          "BCIN-9123"
         ],
-        "last_seen_at": "2026-07-17T05:09:17.689Z"
+        "last_seen_at": "2026-09-08T05:25:38.345Z",
+        "deep": true
       }
     },
     {
@@ -2435,15 +2438,18 @@
         "owner": "mstr1",
         "project": "MicroStrategy Tutorial",
         "capabilities": [
-          "metric-qualification-prompt"
+          "metric-qualification-prompt",
+          "report-filter"
         ],
         "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/E5450999DB415DCDF6CFE4BAF7C8C53D",
         "source": "created",
         "created_by_run": "BCIN-8324",
         "feature_tags": [
-          "BCIN-8324"
+          "BCIN-8324",
+          "BCIN-9123"
         ],
-        "last_seen_at": "2026-07-17T05:09:18.157Z"
+        "last_seen_at": "2026-09-08T05:25:38.241Z",
+        "deep": true
       }
     },
     {
@@ -2477,15 +2483,18 @@
         "owner": "mstr1",
         "project": "MicroStrategy Tutorial",
         "capabilities": [
-          "nested-prompt"
+          "nested-prompt",
+          "report-filter"
         ],
         "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/CD1249EC934C1469D6C661847DA4821A",
         "source": "created",
         "created_by_run": "BCIN-8324",
         "feature_tags": [
-          "BCIN-8324"
+          "BCIN-8324",
+          "BCIN-9123"
         ],
-        "last_seen_at": "2026-07-17T05:09:18.281Z"
+        "last_seen_at": "2026-09-08T05:25:38.550Z",
+        "deep": true
       }
     },
     {
@@ -2605,15 +2614,18 @@
         "project": "MicroStrategy Tutorial",
         "capabilities": [
           "value-prompt",
-          "number-prompt"
+          "number-prompt",
+          "report-filter"
         ],
         "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/84C996EBE54769744A7B50A4B60B4263",
         "source": "created",
         "created_by_run": "BCIN-8324",
         "feature_tags": [
-          "BCIN-8324"
+          "BCIN-8324",
+          "BCIN-9123"
         ],
-        "last_seen_at": "2026-07-17T05:09:18.642Z"
+        "last_seen_at": "2026-09-08T05:25:38.449Z",
+        "deep": true
       }
     },
     {
@@ -2660,6 +2672,332 @@
           "react-report-editor-pr-1692"
         ],
         "last_seen_at": "2026-09-01T02:51:03.170Z"
+      }
+    },
+    {
+      "position": 279,
+      "object": {
+        "name": "Product sales1",
+        "object_type": "report",
+        "object_id": "1C4ED59D8140F80760839EB433F42B5A",
+        "folder_path": "Shared Reports/bxu/02. Reports/embedding",
+        "owner": "bxu",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "embedded-filter",
+          "nested-embedded",
+          "report-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1C4ED59D8140F80760839EB433F42B5A",
+        "source": "created",
+        "created_by_run": "BCIN-9123",
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "deep": true,
+        "last_seen_at": "2026-09-08T05:25:38.137Z"
+      }
+    },
+    {
+      "position": 284,
+      "object": {
+        "name": "RPT_EmptyFilter_001",
+        "object_type": "report",
+        "object_id": "233026B4D3483879712313BCED6DB5DD",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "template-grid",
+          "empty-report-filter-header"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T07:21:39.304Z",
+        "last_seen_at": "2026-09-08T07:21:39.304Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 285,
+      "object": {
+        "name": "RPT_ReportShortcutSrc_001",
+        "object_type": "report",
+        "object_id": "/Shared Reports/BCIN-9123/",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "folder-breadcrumb",
+          "attribute-category",
+          "metric-revenue",
+          "report-grid",
+          "attribute-on-rows",
+          "metric-on-columns"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T07:28:30.568Z",
+        "last_seen_at": "2026-09-08T07:28:30.568Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 286,
+      "object": {
+        "name": "RPT_Ffsql_001",
+        "object_type": "report",
+        "object_id": "E023DE9E0F41F7072038AC8F3C7E8E76",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "ffsql-definition",
+          "ffsql-objects",
+          "freeform-sql",
+          "custom_sql_free_form"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T07:28:30.985Z",
+        "last_seen_at": "2026-09-08T07:28:30.985Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 288,
+      "object": {
+        "name": "RPT_MultiQual_001",
+        "object_type": "report",
+        "object_id": "/Shared Reports/BCIN-9123/",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "folder-breadcrumb",
+          "qualification-object-owner",
+          "qualification-object-category",
+          "qualification-object-status",
+          "report-filter-and-join",
+          "report-filter-and-joined-qualifications"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T08:04:06.693Z",
+        "last_seen_at": "2026-09-08T08:04:06.693Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 289,
+      "object": {
+        "name": "RPT_QualKinds_001",
+        "object_type": "report",
+        "object_id": "/Shared Reports/BCIN-9123/",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "folder-breadcrumb",
+          "attribute-qualification",
+          "set-qualification",
+          "shortcut-to-report",
+          "shortcut-to-filter",
+          "report-grid"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T08:04:07.171Z",
+        "last_seen_at": "2026-09-08T08:04:07.171Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 290,
+      "object": {
+        "name": "RPT_StandaloneFilter_001",
+        "object_type": "report",
+        "object_id": "063907868C474EF0696FBBB7B5DF6D4D",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "template-grid",
+          "shortcut-filter-qualification",
+          "shortcut-to-filter",
+          "attribute-on-rows",
+          "metric-on-columns"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T08:20:35.320Z",
+        "last_seen_at": "2026-09-08T08:20:35.320Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 291,
+      "object": {
+        "name": "RPT_TemplateSource_001",
+        "object_type": "report",
+        "object_id": "221CF1C4344271DA73FAD5AC228BFB43",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "report-filter-three-and-quals",
+          "not-yet-template",
+          "report-filter-and-tree"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T08:23:01.702Z",
+        "last_seen_at": "2026-09-08T08:23:01.702Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 293,
+      "object": {
+        "name": "RPT_NestedFilter_001",
+        "object_type": "report",
+        "object_id": "/Shared Reports/BCIN-9123/",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "folder-breadcrumb",
+          "template-grid",
+          "nested-operator-group",
+          "nested-or-group",
+          "nested-child-attribute-qualification",
+          "nested-child-set-qualification",
+          "sibling-shortcut-filter",
+          "sibling-shortcut-report",
+          "nested-or-attribute-and-set",
+          "shortcut-to-filter",
+          "shortcut-to-report"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T08:58:26.905Z",
+        "last_seen_at": "2026-09-08T08:58:26.905Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 294,
+      "object": {
+        "name": "RPT_MixedPred_001",
+        "object_type": "report",
+        "object_id": "/Shared Reports/BCIN-9123/",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "folder-breadcrumb",
+          "template-grid",
+          "compound-and-or",
+          "call-center-form",
+          "country-form-expression",
+          "metric-qual-embedded-metric",
+          "custom-cost-gt-profit",
+          "report-qualification",
+          "filter-objects-prompt",
+          "brand-elements-prompt",
+          "metric-value-prompt",
+          "report-grid",
+          "metric-qualification-embedded-metric"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T09:07:59.623Z",
+        "last_seen_at": "2026-09-08T09:07:59.623Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 295,
+      "object": {
+        "name": "RPT_PromptFilter_001",
+        "object_type": "report",
+        "object_id": "/Shared Reports/BCIN-9123/",
+        "folder_path": "/Shared Reports/BCIN-9123/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "folder-breadcrumb",
+          "template-grid",
+          "qualification-attr-qual-prompt",
+          "qualification-hier-qual-prompt",
+          "qualification-object-prompt",
+          "qualification-value-prompt",
+          "qualification-attr-element-prompt",
+          "qualification-metric-qual-prompt",
+          "report-filter-and-join",
+          "report-grid",
+          "attribute-qualification-prompt",
+          "hierarchy-qualification-prompt",
+          "object-prompt",
+          "value-prompt",
+          "attribute-element-prompt",
+          "metric-qualification-prompt"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9123"
+        ],
+        "captured_at": "2026-09-08T09:23:49.367Z",
+        "last_seen_at": "2026-09-08T09:23:49.367Z",
+        "deep": true
       }
     }
   ]

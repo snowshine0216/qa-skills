@@ -1,6 +1,86 @@
 **Purpose:** The **folder-targeting** half of the report Save Report (Save As) dialog — reading and asserting the session-sticky **Save in** folder, retargeting through the `.mstrmojo-OBNavigatorPopup` tree, the clip/curtain and hidden-level traps that make a retarget silently no-op, and proving where a saved copy actually landed (browser-only, no REST). The **commit mechanics** (two-click Save vs one-click Save-As, `.okBtn` vs `.okButton`, the name/description fields, Confirm Overwrite, the Save-As dirty-flag defect) live in [./save-and-save-as.md](./save-and-save-as.md) — cross-reference it rather than re-deriving them here.
 **Related:** [./save-and-save-as.md](./save-and-save-as.md), [./object-browser.md](./object-browser.md), [./template-and-certify.md](./template-and-certify.md), [./README.md](./README.md), [../report-editor.md](../report-editor.md)
+## After the first Save As of a never-saved blank report into a Shared Reports subfolder, reopening File > Save As does NOT default Save in to that object's own folder. Name prefills 'New Report' and Save in stays Shared Reports (the parent). Placement proof (A) in save-as-folder-targeting.md therefore fails on this path. Reliable oracle: Browse Folders deep link /app/<projId>/folder/<folderId>?type=8 and read ol.mstrd-folderPath plus the ag-grid name/type row.
 
+```text
+playwright-cli tab-new 'https://<host>/MicroStrategyLibrary/app/<projId>/folder/<folderId>?type=8'
+# poll ol.mstrd-folderPath === 'MicroStrategy Tutorial > Shared Reports > an earlier run'
+# row-id 'row-id-<objId>_<projId>'; .ag-cell[col-id=name]/objectType === RPT_ReportShortcutSrc_001 / Report
+# do NOT treat a post-save File>Save As Save-in of Shared Reports as the object's folder
+```
+
+Evidence: an earlier run object unit RPT_ReportShortcutSrc_001; screenshots 009-save-in-an earlier run.png 011-reopen-save-as-folder-proof.png 012-live-folder-listing.png. Pre-commit Save in leaves were ['Save in:','an earlier run']; immediate File>Save As reopen showed Name 'New Report' and Save in Shared Reports.
+## In .mstrmojo-SaveAsEditor, .mstrmojo-DropDownButton-iconNode is NOT unique to Save in. The Save as type combo (value Grid) is also a DropDownButton and wins querySelector, so a naive iconNode.textContent read returns 'Grid' while Save in is a different combo. Read Save in from visible .mstrmojo-OB-titleTable leaves (['Save in:', '<folder>']).
+
+```text
+const vis = e => { const r=e.getBoundingClientRect(); const s=getComputedStyle(e); return r.width>0 && r.height>0 && s.visibility!=='hidden' && s.display!=='none'; };
+const tt = document.querySelector('.mstrmojo-SaveAsEditor .mstrmojo-OB-titleTable');
+[...tt.querySelectorAll('*')].filter(e => e.children.length===0 && (e.textContent||'').trim() && vis(e)).map(e => e.textContent.trim());
+# => ['Save in:', 'an earlier run']  — do NOT use querySelector('.mstrmojo-DropDownButton-iconNode').textContent
+```
+
+Evidence: an earlier run object unit RPT_ReportShortcutSrc_001; screenshot 008-save-as-dialog.png. querySelector('.mstrmojo-DropDownButton-iconNode').textContent was 'Grid' while the visible Save in combo showed Shared Reports.
+## Double-clicking a target folder in .mstrmojo-SaveAsEditor's lower OBList to set Save in also type-ahead-selects an existing child object and copies that child's name into input.mstrmojo-SaveAsEditor-nameInput. After entering an earlier run, Save in correctly became an earlier run but Name flipped from RPT_StandaloneFilter_001 to RPT_MultiQual_001. A blind .okButton at that point would overwrite the sibling. Re-fill the intended name AFTER folder retarget, then re-assert both Name and Save in immediately before Save.
+
+```text
+# after dblclick of target folder in .mstrmojo-itemwrap:
+playwright-cli fill 'input.mstrmojo-SaveAsEditor-nameInput' 'RPT_StandaloneFilter_001'
+# MANDATORY pre-Save assert (Name AND Save in):
+const vis=e=>e&&e.offsetHeight>0; const tt=[...document.querySelectorAll('.mstrmojo-OB-titleTable')].filter(vis)[0];
+({ name: document.querySelector('.mstrmojo-SaveAsEditor-nameInput').value,
+  saveIn: [...tt.querySelectorAll('*')].filter(e=>vis(e)&&e.children.length===0).map(e=>e.textContent.trim()).filter(Boolean) })
+# expect name==='RPT_StandaloneFilter_001' AND saveIn===['Save in:','an earlier run'] THEN .okButton
+```
+
+Evidence: an earlier run object unit RPT_StandaloneFilter_001; screenshot 013-save-in-an earlier run.png. Name was filled RPT_StandaloneFilter_001; after double-clicking folder an earlier run the nameInput became RPT_MultiQual_001 (a sibling already in that folder).
+## Report Save As cannot walk up from Shared Reports into Public Filters, but the dialog Search box can match folder name FLD_Dest_001 and double-click enters it.
+
+```text
+playwright-cli fill '.mstrmojo-SaveAsEditor .mstrmojo-SearchBox-input' 'FLD_Dest_001'
+playwright-cli press Enter
+# visible .mstrmojo-itemwrap text FLD_Dest_001; real dblclick (two mousedown/mouseup, no sleep) sets Save in to FLD_Dest_001
+# then re-fill name and assert ['Save in:','FLD_Dest_001'] before .okButton
+```
+
+Evidence: Report File>Save As tree only listed Shared Reports / an earlier run / My Reports; Up One Level was disabled at Shared Reports so Public Objects>Filters was not walkable. Filling .mstrmojo-SearchBox-input with FLD_Dest_001 and Enter listed the folder row; double-click entered it (Save in FLD_Dest_001, children (Empty) then later the saved report).
+## Report File>Save As search for FLD_Dest_001 returns (Empty) while Save in is a Shared Reports subfolder; Up One Level to Shared Reports first, then search.
+
+```text
+playwright-cli click '.mstrmojo-SaveAsEditor .mstrmojo-OBListItemIcon.up'
+# wait Save in Shared Reports
+playwright-cli fill '.mstrmojo-SaveAsEditor .mstrmojo-SearchBox-input' 'FLD_Dest_001'
+playwright-cli press Enter
+# then real dblclick the FLD_Dest_001 itemwrap
+```
+
+Evidence: File > Save As on RPT_MultiQual_001 with Save in an earlier run. Filling .mstrmojo-SaveAsEditor .mstrmojo-SearchBox-input FLD_Dest_001 + Enter listed only (Empty). After Up One Level to Shared Reports, the same search listed FLD_Dest_001; real dblclick set Save in to FLD_Dest_001.
+## Save as a Filter Save in must be read from visible .mstrmojo-OB-titleTable leaves; the first .mstrmojo-DropDownButton-iconNode is the hidden Grid type combo, and the Save Filter label is 'Save in' without a colon.
+
+```text
+const vis=e=>{const r=e.getBoundingClientRect(); const s=getComputedStyle(e); return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none';};
+const d=document.querySelector('.mstrmojo-SaveAsEditor');
+const tt=d.querySelector('.mstrmojo-OB-titleTable');
+[...tt.querySelectorAll('*')].filter(e=>e.children.length===0&&(e.textContent||'').trim()&&vis(e)).map(e=>(e.textContent||'').replace(/ /g,' ').trim());
+# Save Filter => ['Save in','Shared Filters']
+# File>Save As => ['Save in:','<folder>']
+# Cancel: [...d.querySelectorAll('.mstrmojo-Button-text')].find(e=>e.textContent.trim()==='Cancel'&&vis(e))
+```
+
+Evidence: an earlier run scenario-59 Save Filter dialog. querySelector('.mstrmojo-SaveAsEditor .mstrmojo-DropDownButton-iconNode').textContent was 'Grid' (vis false, 0x0). Two iconNodes: [{text:'Grid',vis:false},{text:'Shared Filters',vis:true,w:232,h:22}]. Visible .mstrmojo-OB-titleTable leaves were ['Save in','Shared Filters'] without a colon (File > Save As uses ['Save in:', '<folder>']). [role=dialog]=0. Cancel is .mstrmojo-Button-text Cancel; .cancelButton absent; native button count 0.
+## Save Filter navigator has no Public Filters root; reseed from Shared Filters (Public Objects > Filters alias) then dblclick FLD_DupName_001.
+
+```text
+const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;}; const nodes=[...document.querySelectorAll('.mstrmojo-OBNavigatorPopup .mstrmojo-TreeNode-text')].filter(vis).map(e=>(e.textContent||'').replace(/ /g,' ').trim()); // => ['Shared Filters','Shared Reports','My Reports','My Objects'] — no Public Filters. Click Shared Filters centre, then scrollIntoView + two mousedown/mouseup on .mstrmojo-itemwrap text FLD_DupName_001. Assert visible .mstrmojo-OB-titleTable leaves ['Save in','FLD_DupName_001'] before .okButton.
+```
+
+Evidence: Save as a Filter .mstrmojo-SaveAsEditor on RPT_MultiQual_001. Opening .mstrmojo-DropDownButton mounted .mstrmojo-OBNavigatorPopup with four TreeNode-text roots: Shared Filters, Shared Reports, My Reports, My Objects (U+00A0 between words). Zero nodes named Public Filters. Clicking Shared Filters then double-clicking FLD_DupName_001 in visible .mstrmojo-itemwrap set Save in to FLD_DupName_001. Screenshot 007-save-in-tree.png.
+## Save-in TreeNode-text uses U+00A0; a bash-escaped \\s match for Shared Filters returns MISSING. Dump char codes then click coords, or replace(/\u00a0/g,' ').
+
+```text
+const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;}; const nodes=[...document.querySelectorAll('.mstrmojo-OBNavigatorPopup .mstrmojo-TreeNode-text')].filter(vis).map(e=>({t:(e.textContent||'').replace(/\u00a0/g,' ').trim(), codes:[...e.textContent].map(c=>c.charCodeAt(0)), cx:Math.round(e.getBoundingClientRect().x+e.getBoundingClientRect().width/2), cy:Math.round(e.getBoundingClientRect().y+e.getBoundingClientRect().height/2)})); // do NOT CX=$(eval ... return MISSING) into mousemove
+```
+
+Evidence: After opening Save-in dropdown, eval matching TreeNode-text with replace(/\s+/g,' ') === 'Shared Filters' returned MISSING and playwright-cli mousemove crashed (x argument expected number, received MISSING). Immediate dump of visible .mstrmojo-TreeNode-text char codes was [83,104,97,114,101,100,160,70,...] (U+00A0). Clicking dumped centre 883,452 hit SPAN.mstrmojo-TreeNode-text Shared Filters and closed the popup with Save in Shared Filters.
 ## The Save-As dialog is a legacy mstrmojo editor invisible to `[role=dialog]`; its folder-targeting widget map
 
 `File > Save As...` opens `.mstrmojo-SaveAsEditor` — NOT an ant-modal and NOT exposed as `[role=dialog]`. A `[role=dialog]` / `.ant-modal` probe returns 0 while the dialog is fully visible (~452x632, `display:block`), which reads as "the dialog never opened" and sends agents down a false path. Locate it by class, and read the target folder from the `Save in:` dropdown button.

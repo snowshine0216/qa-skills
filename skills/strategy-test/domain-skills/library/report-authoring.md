@@ -97,6 +97,58 @@ const menu=document.querySelector('.mstrd-DropdownMenu-main').getBoundingClientR
 ```
 
 Evidence: On Home and Browse Folders, a real-pointer click at left+30% of .mstrd-CreateDossierDropdownMenuContainer-text-wrapper own-text Report (1530,168 at 1680x1050) opened .mstrd-CreateDossierDropdownMenuContainer-report-submenu at x=1211-1471 y=153 w=260 h=266 beside parent .mstrd-DropdownMenu-main at x=1470-1670 y=47. Gap horiz=0 overlapY=true; menuClipped/flyoutClipped/detached all false. Leaves Report / Freeform SQL Report / Python Query Report each had offsetHeight>0 and elementFromPoint hitOk. Create control stayed in the navbar (Home x=1534, Browse Folders x=1571). Authoring stayed closed (href /app, no .ant-modal.mstrd-dossier-creator-wrapper). Closed the menu by clicking navbar-create-new again, not Escape.
+## In the Library Freeform SQL Mapping panel, clicking 'Create a Freeform Attribute' only enters create-mode: the object cell stays placeholder 'Create a freeform attribute' (.fsre-mapping-search-container.create-mode) and toolbar Save (.single-icon-common-save-normal) stays disabled. Completing the mapping requires typing a name into the mapping .ant-select search input and pressing Enter. After Enter, Form and Data Format columns appear (ID / Text) and Save enables only once every column has a named object.
+
+```text
+playwright-cli click '.fsre-mapping-preview-panel .ant-select'
+playwright-cli click "getByRole('button', { name: 'Create a Freeform Attribute' })"
+# still placeholder — NOT done:
+# .fsre-mapping-search-container.create-mode ; Save remains .disabled
+playwright-cli click '.fsre-mapping-search-container.create-mode .ant-select'
+playwright-cli --raw eval '() => { document.querySelector(".fsre-mapping-search-container.create-mode input").focus(); return document.activeElement.className; }'
+playwright-cli type "FFSQL_Cat_ID"
+playwright-cli press Enter
+# Form/Data Format appear; Save enables after every row is named
+```
+
+Evidence: an earlier run Stage 5 RPT_Ffsql_001 on tec-l-1183620 Library Freeform SQL editor; screenshots 007-after-create-attr-1.png 012-named-first-attribute.png 013-mappings-complete-save-enabled.png
+## Library Freeform SQL editor DB combo is .fsre-dbRole-selector-dropdown. The default selected instance 006-MSTRDemoSQLDB fails Execute SQL with 'Database error connection' / 'Failed to execute SQL due to the complexity.' Searching the combo for Tutorial and picking Tutorial Postgres runs SELECT CATEGORY_ID, CATEGORY_DESC FROM LU_CATEGORY (4 rows: Books/Electronics/Movies/Music). The combo is virtualized; type into .fsre-dbRole-selector-dropdown input.ant-select-selection-search-input rather than scrolling.
+
+```text
+playwright-cli click '.fsre-dbRole-selector-dropdown'
+playwright-cli --raw eval '() => { document.querySelector(".fsre-dbRole-selector-dropdown input.ant-select-selection-search-input").focus(); return {focused:true}; }'
+playwright-cli type "Tutorial"
+# options: TutorialMDX, Tutorial Postgres — pick Tutorial Postgres (SQL), not TutorialMDX
+playwright-cli click '.ant-select-item-option:has-text("Tutorial Postgres")'
+playwright-cli click 'button.mini-toolbar-action-btn:has-text("Execute SQL")'
+```
+
+Evidence: an earlier run Stage 5 RPT_Ffsql_001 on tec-l-1183620; screenshots 009-after-execute-sql.png 010-db-tutorial-postgres.png 011-execute-tutorial-postgres.png
+## RPT_MultiQual_001 consumption execute 500s (cloned ID qualifications). Dismissing the unknown-error MessageBox OK navigates the tab to Library home. Recover with tab-new of the /edit URL rather than retrying consumption or treating OK as logout.
+
+```text
+playwright-cli tab-new 'https://<host>/MicroStrategyLibrary/app/<projId>/19428C7F7D4AD9C7738449A11C7E973A/edit'
+# poll [aria-label="Shortcut, Attributes."] and .ant-tabs-tab-btn .tab-icon.filter-icon
+# do NOT click MessageBox OK expecting to stay on the report; it rewrites the tab to /app
+```
+
+Evidence: an earlier run scenario-02; screenshot 003-consumption-unknown-error.png. Committed-search open of RPT_MultiQual_001 landed consumption /K53--K46 with .mstrd-MessageBox 'Notification An unknown error has occurred.' C3: POST /api/model/reports/<oid>/instances 500 errorCode 8004cb04 Document Execution / Job 5806 / -2147212797; GET type=55 404. Clicking MessageBox OK (.mstrd-ActionLinkContainer) replaced that tab with /MicroStrategyLibrary/app (report URL gone). tab-new .../<oid>/edit then hydrated ALL OBJECTS and FILTER.
+## A prompted report's consumption PromptEditorContainer overlay intercepts navbar-authoring-enter; enter authoring via the /edit URL instead of Apply-then-Edit.
+
+```text
+playwright-cli goto 'https://<host>/MicroStrategyLibrary/app/<projId>/<reportId>/edit'
+# wait .ant-tabs-tab-btn .tab-icon.filter-icon and /Data Retrieval Paused/
+# do NOT click navbar-authoring-enter while .mstrd-PromptEditorContainer-overlay is present
+```
+
+Evidence: Product sales1 consumption .../1C4ED59D8140F80760839EB433F42B5A/K53--K46 mounted .mstrd-PromptEditorContainer (Latitude/Longitude/Select a date). playwright-cli click [data-feature-id=navbar-authoring-enter] timed out: .mstrd-PromptEditorContainer-overlay intercepts pointer events. goto .../1C4ED59D8140F80760839EB433F42B5A/edit opened paused authoring; FILTER Report Filter hydrated with nested Set Qualifications.
+## File > New Report in the report editor creates a blank isNew report and does not open Select Template; use Library home Create New > Report for the template picker.
+
+```text
+playwright-cli click '[data-feature-id=navbar-create-new][aria-label=Create New]'; # then real-pointer left+30% of .mstrd-CreateDossierDropdownMenuContainer-text-wrapper text Report; then item.click() on submenu title Report; wait .ant-modal.mstrd-dossier-creator-wrapper input[aria-label=Search Input]
+```
+
+Evidence: Report editor File > New Report (data-feature-id=report-authoring-menubar-file-new-report) skipped the Select Template modal and navigated this tab to /app/<proj>/05B202B9999F4C1AB960DA6208CADF3D/edit?isNew=true titled Blank Report. Create New from Library home (navbar-create-new, Report text-wrapper left+30%, then submenu Report JS click) opened .ant-modal.mstrd-dossier-creator-wrapper with Search Input and .template-item tiles.
 ## Topics
 
 - [filter-summary.md](./report-authoring/filter-summary.md) — the pinned filter-summary panel in the consumption view: pin button a11y, keyboard/mouse resize, viewport re-clamp, localStorage persistence, frontend-only behavior, and the export-render gap.

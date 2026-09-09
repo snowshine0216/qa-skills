@@ -374,6 +374,123 @@ playwright-cli click 'ol.mstrd-folderPath li:has-text("xuyin") span.mstrd-folder
 ```
 
 Evidence: Browse Folders as ai-admin-2 on MicroStrategy Tutorial. Yield-scrolled .ag-body-viewport. CubeReport and BCDA-7755-AutoStyle mounted in Shared Reports > 02_Users > xuyin > report (folder oid 2AF674FCA44DBE7684763BAC98F69C2B) with aria-label Open info window for CubeReport. / Open info window for BCDA-7755-AutoStyle. AllVizTest mounted in the xuyin parent folder (not dashboard) with Open info window for AllVizTest. ABAInsight mounted in xuyin > dashboard with Open info window for ABAInsight. Hover favorite then Playwright click of that exact aria opened item-info. None of the four folder-grid labels had a Report/Dashboard type suffix.
+## On Library Browse Folders the design/default Save-in folder 'Public Filters' is not a top-level root. After switching Select project to MicroStrategy Tutorial the four roots are Shared Reports / My Reports / Public Objects / My Objects. Expanding Public Objects reveals Prompts, Metrics, Custom Groups, Filters. Selecting Filters yields breadcrumb 'MicroStrategy Tutorial > Public Objects > Filters'. Create the destination under that Filters node, not directly under Public Objects.
+
+```text
+playwright-cli click '.mstrd-searchComboBoxSelect-toggleDropdownIcon'
+# mouse-click .mstrd-Option[aria-label="MicroStrategy Tutorial"] (dropdown height may be 0)
+row.querySelector('.mstrd-FolderTreeRow-toggleIcon').click(); // expand Public Objects
+[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(r=>(r.innerText||'').trim().split('\n')[0]==='Filters').querySelector('.mstrd-FolderTreeRow-wrappedName').click();
+// breadcrumb ol.mstrd-folderPath === 'MicroStrategy Tutorial > Public Objects > Filters'
+```
+
+Evidence: an earlier run Stage 5 FLD_Dest_001; design name Public Filters vs Browse Folders tree
+## Library Browse Folders context-menu New Folder does not open a name dialog. It immediately creates a folder named 'New Folder' and puts the tree row into inline rename (input.mstr-rc-input). If a sibling named 'New Folder' already exists in the parent, the create fails with .mstrd-MessageBox 'Cannot create object because the name is in use. Please use a different name.' Dismiss OK on .mstrd-ActionLinkContainer. Workaround: create under a parent that has no 'New Folder' child, rename via context-menu Rename, then Move to... the intended parent.
+
+```text
+const trig=[...document.querySelectorAll('.ant-dropdown-trigger.mstrd-FolderTreeRow-wrappedName')].find(t=>t.textContent.trim()==='Filters');
+const r=trig.getBoundingClientRect();
+trig.dispatchEvent(new MouseEvent('contextmenu',{button:2,buttons:2,bubbles:true,cancelable:true,view:window,clientX:Math.round(r.x+r.width/2),clientY:Math.round(r.y+r.height/2)}));
+// click .ant-dropdown-menu-item text 'New Folder'
+// if MessageBox: 'Cannot create object because the name is in use.' -> OK via .mstrd-ActionLinkContainer
+// else: input.mstr-rc-input appears with value 'New Folder'; JS focus+select then playwright-cli type '<name>'; press Enter
+```
+
+Evidence: an earlier run Stage 5 FLD_Dest_001 on tec-l-1183620 Browse Folders
+## playwright-cli fill on the Browse Folders tree-row rename input (input.mstr-rc-input, disabled=false, readOnly=false, aria-invalid=false, pointer-events=auto) times out with 'element is not enabled'. JS focus()+select() then playwright-cli type '<name>' then press Enter commits the rename.
+
+```text
+const i=[...document.querySelectorAll('input.mstr-rc-input')].find(el=>el.offsetParent);
+i.focus(); i.select();
+// playwright-cli type "FLD_Dest_001"
+// playwright-cli press Enter
+// do NOT playwright-cli fill 'input.mstr-rc-input' — TimeoutError element is not enabled
+```
+
+Evidence: an earlier run Stage 5 FLD_Dest_001 Browse Folders tree-row rename
+## Library Browse Folders tree children for Public Objects > Filters stay stale after another session creates a folder. Collapse/re-expand Filters and clicking the Filters name do not refetch; a full goto /MicroStrategyLibrary/app then re-open Browse Folders does.
+
+```text
+playwright-cli goto https://<host>/MicroStrategyLibrary/app
+# then click library-sidebar-content-discovery and re-expand Public Objects > Filters
+# do not treat collapse/re-expand of an already-open Filters node as a refresh
+```
+
+Evidence: an earlier run FLT_Dup_001: collapse/re-expand Filters still omitted FLD_DupName_001; goto /app then Browse Folders listed it
+## Browse Folders folder-grid name cells are intercepted by a sibling overlay link a[data-feature-id=library-item-open][aria-label='Open <Name>'] (class mstrd-DossierItemRow-linkOverlay, often also --disabled). playwright-cli click on the .ag-cell-value span times out with 'subtree intercepts pointer events'. Click the overlay anchor instead; its href is the consumption view /app/<proj>/<oid>.
+
+```text
+playwright-cli click 'a[data-feature-id="library-item-open"][aria-label="Open RPT_EmptyFilter_001"]'
+# href: /MicroStrategyLibrary/app/<projectId>/<objectId>
+```
+
+Evidence: an earlier run object unit RPT_EmptyFilter_001 Browse Folders grid at Shared Reports > an earlier run
+## Browse Folders folder-grid name-cell clicks on the inner .ag-cell-wrapper time out: a[data-feature-id=library-item-open][aria-label='Open <Name>'] (class mstrd-DossierItemRow-linkOverlay, often also --disabled) intercepts pointer events. A real playwright-cli click on that overlay opens consumption view (.../app/<proj>/<objId>/K53--K46). The --disabled class does not mean the link is inert.
+
+```text
+playwright-cli click 'a[data-feature-id="library-item-open"][aria-label="Open RPT_ReportShortcutSrc_001"]'
+# lands /app/<proj>/<objId>/K53--K46 (consumption). Do NOT click the .ag-cell-wrapper.
+```
+
+Evidence: an earlier run object unit RPT_ReportShortcutSrc_001; Browse Folders grid at Shared Reports > an earlier run. Click on tagged .ag-cell-wrapper timed out; overlay intercept log named a[data-feature-id=library-item-open].
+## A FLD_Dest_001 folder deep link can render No Files after a successful Save All as a Filter until the selected tree row name is clicked to refetch the grid.
+
+```text
+playwright-cli tab-new 'https://<host>/MicroStrategyLibrary/app/<proj>/folder/4B9CB7BE6A4E7183691BD6A3BE300E69?type=8'
+# breadcrumb may already be FLD_Dest_001 while empty-state is No Files
+const row=[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(r=>(r.innerText||'').includes('FLD_Dest_001'));
+row.querySelector('.mstrd-FolderTreeRow-wrappedName').click();
+# then read .ag-cell[col-id=name] / objectType; overlay a[data-feature-id=library-item-open][aria-label='Open 3 Filters_DI']
+```
+
+Evidence: After filter/saveAs 200, a fresh tab-new of /app/<proj>/folder/4B9CB7BE6A4E7183691BD6A3BE300E69?type=8 showed breadcrumb MicroStrategy Tutorial > Public Objects > Filters > FLD_Dest_001 with empty-state No Files. Clicking the already-selected .mstrd-FolderTreeRow-wrappedName for FLD_Dest_001 refetched the grid to names RPT_MultiQual_001_s07 / Object Category Filter_DI / 3 Filters_DI (types Report / Filter / Filter).
+## Opening a Filter from Browse Folders uses overlay href /app/filter/<proj>/<filterId> even with --disabled; it loads the Library filter editor in the same tab. Do not use home search as a folder-contents oracle.
+
+```text
+playwright-cli click 'a[data-feature-id="library-item-open"][aria-label="Open Object Category Filter_DI"]'
+# href /MicroStrategyLibrary/app/filter/<projId>/<filterId> ; --disabled class does not mean inert
+# same-tab filter editor; oracle .filter-expression-predicate texts
+```
+
+Evidence: Browse Folders at MicroStrategy Tutorial > Public Objects > Filters > FLD_Dest_001 listed Object Category Filter_DI Type=Filter. Overlay a[data-feature-id=library-item-open][aria-label='Open Object Category Filter_DI'] had class mstrd-DossierItemRow-linkOverlay--disabled but was visible and clickable. href=/MicroStrategyLibrary/app/filter/B7CA92F04B9FAE8D941C3E9B7E0CD754/BC6982783A69430DB453AD1ECD70D6DD. Click navigated the SAME tab (not a new tab) to the Library filter editor titled Object Category Filter_DI. Oracle: one .filter-expression-predicate aria Attribute Qualification text 'Object Category ID Equals 1'; Object Owner and Object Status absent from predicates and body.
+## Library CS-3 stale folder listing did not reproduce: after Save as a Filter, first Browse Folders enter of FLD_Dest_001 already showed Object Category Filter_s13; a folder deep link also listed it immediately.
+
+```text
+row.querySelector('.mstrd-FolderTreeRow-wrappedName').click();
+// names include 'Object Category Filter_s13' Type=Filter on first enter
+// deep link /app/<proj>/folder/4B9CB7BE6A4E7183691BD6A3BE300E69?type=8 also lists it (not No Files)
+```
+
+Evidence: After POST /api/model/reports/19428C7F7D4AD9C7738449A11C7E973A/filter/saveAs?showExpressionAs=tree&predicateId=480F2D767EE24DBF9C37D02DA2685DB5 => 200, first Browse Folders click of FLD_Dest_001 .mstrd-FolderTreeRow-wrappedName listed Object Category Filter_s13 Type=Filter (overlay /app/filter/B7CA92F04B9FAE8D941C3E9B7E0CD754/320DC49276044FE1AE857AD3E8A8B759). Breadcrumb MicroStrategy Tutorial > Public Objects > Filters > FLD_Dest_001. Re-click wrappedName still listed it. tab-new folder/4B9CB7BE6A4E7183691BD6A3BE300E69?type=8 also listed it (empty-state not No Files). Screenshots 012-pre-refresh-fld-dest.png 013-post-refresh-fld-dest.png 014-deeplink-immediate.png.
+## An already-open FLD_Dest_001 Browse Folders tab stays stale after Save as a Filter until the selected tree row name is clicked to refetch the grid.
+
+```text
+const row=[...document.querySelectorAll('.mstrd-FolderTreeRow')].find(r=>(r.innerText||'').includes('FLD_Dest_001'));
+row.querySelector('.mstrd-FolderTreeRow-wrappedName').click();
+# then read .ag-cell[col-id=name] / objectType; overlay a[data-feature-id=library-item-open][aria-label='Open Nested Shortcut Report_DI']
+```
+
+Evidence: After filter/saveAs 200, the already-open Browse Folders tab at MicroStrategy Tutorial > Public Objects > Filters > FLD_Dest_001 listed 10 rows and omitted Nested Shortcut Report_DI. Clicking .mstrd-FolderTreeRow-wrappedName for FLD_Dest_001 refetched the grid to include Nested Shortcut Report_DI Type=Filter overlay /app/filter/B7CA92F04B9FAE8D941C3E9B7E0CD754/E2717049D9C74E29ABEAF3EC42015364. Breadcrumb unchanged. Did not use Library home search as a folder-contents oracle.
+## Browse Folders Filter Open overlay can carry mstrd-DossierItemRow-linkOverlay--disabled and still navigate on playwright-cli click of a[data-feature-id=library-item-open].
+
+```text
+const row=[...document.querySelectorAll('.ag-row')].find(r=>((r.querySelector('.ag-cell[col-id=name]')||{}).innerText||'').trim()==='Mixed Compound Filter_DI');
+row.scrollIntoView({block:'center'});
+const open=row.querySelector('a[data-feature-id=library-item-open]');
+open.setAttribute('data-qa-open-mixed','1');
+# elementFromPoint may be .mstrd-DossierItemRow-linkOverlay--disabled; still:
+playwright-cli click '[data-qa-open-mixed="1"]'
+# lands /app/filter/<proj>/<filterId>
+```
+
+Evidence: FLD_Dest_001 Browse Folders row Mixed Compound Filter_DI Type=Filter. a[data-feature-id=library-item-open][aria-label='Open Mixed Compound Filter_DI'] href=/app/filter/B7CA92F04B9FAE8D941C3E9B7E0CD754/6D136316E60F49299E82109E4549E12A was vis 974x47 at y=617. document.elementFromPoint hit DIV.mstrd-DossierItemRow-linkOverlay.mstrd-DossierItemRow-linkOverlay--disabled. playwright-cli click of the tagged overlay still navigated this tab to Mixed Compound Filter_DI /app/filter editor. Do not skip the Open overlay because of the --disabled class.
+## FLD_Dest_001 first virtualized window misses a just-saved filter; yield-scroll finds Object Category Filter_s62 immediately without a tree refetch.
+
+```text
+const vp=document.querySelector('.ag-body-viewport'); vp.scrollTop=0; /* first window may omit Object Category Filter_s62 */ vp.scrollTop += Math.max(180, vp.clientHeight-40); /* yield ~250ms */ [...document.querySelectorAll('.ag-cell[col-id=name]')].map(e=>e.innerText.trim()).includes('Object Category Filter_s62')
+```
+
+Evidence: After POST filter/saveAs 200 for Object Category Filter_s62 into FLD_Dest_001, first Browse Folders deep-link window (scrollTop=0, 21 name cells starting 过滤器_s53) omitted the new filter. Yield-scroll of .ag-body-viewport to scrollTop=823 mounted Object Category Filter_s62 Type=Filter overlay /app/filter/B7CA92F04B9FAE8D941C3E9B7E0CD754/5D917856C9F049FE897F6FFAD3086A76 before any tree refetch. Clicking .mstrd-FolderTreeRow-wrappedName then yield-scroll from 0 again still listed it (Type=Filter, same href). CS-3 stale listing did not reproduce; the first-window miss is ag-grid virtualization.
 ## Library-FolderBrowsing read-access-bypass (IS2) — RESOLVED (earlier dependency-blocked): run as USR_NoFolderPerm (password 1). The suspected bypass does NOT reproduce — a read-denied folder is EXCLUDED from the Browse Folders tree, its deep-link raises a 'Need Permission' gate, and Copy Link / Copy URL is correctly WITHHELD (no context menu on a folder the user cannot read). A readable folder as the same user still shows the full menu incl. Copy Link, proving the affordance is specifically gated, not globally broken.
 
 Evidence: BCDA-10101 scenario-22 re-run 2026-07-25 as USR_NoFolderPerm (guid A5F571954F476C0C138196833E53CBB7).

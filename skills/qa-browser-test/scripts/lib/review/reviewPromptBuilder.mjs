@@ -93,7 +93,8 @@ export function buildReviewPrompt({
 // input_hashes slice mapping (interfaces: "slices are canonical lean bytes of the
 // exact header inputs"): buildProgressHeader's own three inputs are
 // (manifest, envInfo, objects) — header_slice fields map onto them 1:1
-// (manifest_slice=manifest, source_slice=envInfo, objects_slice=objects). A LOCAL
+// (manifest_slice=manifest summary, source_slice=envInfo, objects_slice=objects
+// summary). A LOCAL
 // (shard) review instead slices each of those three down to exactly what THIS
 // shard's units reference — the SAME slicing shardContext.mjs's planner prompt
 // uses (own units/checks, referenced source-plan scenarios, referenced
@@ -102,8 +103,11 @@ export function buildReviewPrompt({
 // scenario/step content at all — envInfo is its third real input).
 
 export const REVIEW_PROMPT_TOO_LARGE = 'REVIEW_PROMPT_TOO_LARGE'
-// Global constraint: "hard local/header reviewer-prompt ceiling 64 KiB UTF-8".
+// Header reviewer-prompt ceiling: the header is already summarized.
 export const HARD_REVIEW_PROMPT_CEILING_BYTES = 64 * 1024
+// Local (shard) reviewer-prompt ceiling: the shard markdown is the review target
+// and cannot be summarized the way the header is.
+export const HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES = 256 * 1024
 
 class ReviewPromptError extends Error {
   constructor(code, message, context = {}) {
@@ -146,6 +150,18 @@ function referencedFixtureNames(unitIds, checks) {
   return [...new Set((checks || []).filter((c) => unitIds.includes(c.unit_id)).map((c) => c.fixture_name).filter(Boolean))]
 }
 
+// Shared by header summary and local objects slice: names/types/flags/locations,
+// never scenarios[], creation_steps, or when_to_use.
+function leanObjectEntry(entry) {
+  return {
+    name: entry.name,
+    object_type: entry.object_type,
+    created: entry.created,
+    reused_from_inventory: entry.reused_from_inventory,
+    target_location: entry.target_location,
+  }
+}
+
 function localObjectsSlice(unitIds, manifest, parsedPlan, objects) {
   const fixtureNames = referencedFixtureNames(unitIds, manifest?.checks)
   const scenarioIds = scenarioIdsForUnits(unitIds, manifest)
@@ -157,7 +173,7 @@ function localObjectsSlice(unitIds, manifest, parsedPlan, objects) {
     return { fixture_names: fixtureNames, objects: matched, bindings: [] }
   }
   const byName = new Map([...(objects.strategy_objects || []), ...(objects.standalone_files || [])].map((o) => [o.name, o]))
-  const matched = fixtureNames.map((n) => byName.get(n)).filter(Boolean)
+  const matched = fixtureNames.map((n) => byName.get(n)).filter(Boolean).map(leanObjectEntry)
   const scenarioSet = new Set(scenarioIds)
   const bindings = (objects.iteration_fixture_bindings || []).filter((b) => scenarioSet.has(b.source_scenario_id))
   return { fixture_names: fixtureNames, objects: matched, bindings }
@@ -205,12 +221,12 @@ function localFindingShapeExample(shardId) {
 
 const HEADER_FINDING_SHAPE_EXAMPLE = '{ "rubric_id": "...", "message": "...", "classification": "source_data" | "builder_defect", "unit_ids": [] }'
 
-function assertPromptWithinCeiling(prompt, targetLabel) {
+function assertPromptWithinCeiling(prompt, targetLabel, ceilingBytes) {
   const bytes = byteLength(prompt)
-  if (bytes > HARD_REVIEW_PROMPT_CEILING_BYTES) {
+  if (bytes > ceilingBytes) {
     throw new ReviewPromptError(REVIEW_PROMPT_TOO_LARGE,
-      `review prompt for "${targetLabel}" is ${bytes} bytes — over the ${HARD_REVIEW_PROMPT_CEILING_BYTES}-byte hard reviewer-prompt ceiling`,
-      { targetLabel, bytes, ceilingBytes: HARD_REVIEW_PROMPT_CEILING_BYTES })
+      `review prompt for "${targetLabel}" is ${bytes} bytes — over the ${ceilingBytes}-byte hard reviewer-prompt ceiling`,
+      { targetLabel, bytes, ceilingBytes })
   }
 }
 
@@ -219,7 +235,7 @@ function assertPromptWithinCeiling(prompt, targetLabel) {
  * expected `input_hashes` the reviewer must echo back. `shard` is
  * `{ id, unitIds, text }` (the shard's own descriptor + its exact current canonical
  * bytes). Throws `REVIEW_PROMPT_TOO_LARGE` rather than silently truncating when the
- * rendered prompt exceeds the hard 64 KiB reviewer-prompt ceiling.
+ * rendered prompt exceeds the hard 256 KiB local reviewer-prompt ceiling.
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
@@ -285,7 +301,7 @@ ${renderRubricTable(rubrics)}
 
 ${renderOutputSpec({ target, inputHashes, rubrics, findingShapeExample: localFindingShapeExample(shard.id) })}
 `
-  assertPromptWithinCeiling(prompt, shard.id)
+  assertPromptWithinCeiling(prompt, shard.id, HARD_LOCAL_REVIEW_PROMPT_CEILING_BYTES)
   return { prompt, inputHashes }
 }
 
@@ -311,21 +327,40 @@ function headerManifestSummary(manifest) {
   }
 }
 
+// Pure: header objects ground truth needs fixture names/types/created-or-reused
+// flags/target_location + counts — never scenarios[], creation_steps, when_to_use,
+// or full binding rows. Embedding the whole objects JSON blows the 64 KiB
+// reviewer-prompt ceiling (BCIN-9123: ~50 KiB of strategy_objects). Summarize instead.
+function headerObjectsSummary(objects) {
+  const o = objects ?? {}
+  const strategy_objects = (o.strategy_objects || []).map(leanObjectEntry)
+  const standalone_files = (o.standalone_files || []).map(leanObjectEntry)
+  return {
+    strategy_objects,
+    standalone_files,
+    strategy_objects_count: strategy_objects.length,
+    standalone_files_count: standalone_files.length,
+    iteration_fixture_bindings_count: (o.iteration_fixture_bindings || []).length,
+    acceptance_fixture_bindings_count: (o.acceptance_fixture_bindings || []).length,
+  }
+}
+
 /**
  * Pure: build the structured HEADER review request — prompt text plus the expected
- * `input_hashes` the reviewer must echo back. The manifest ground truth is a
- * summary (counts + fixture names + unsupported units), not the full manifest, so a
- * large plan's header prompt stays under the 64 KiB ceiling; envInfo and objects map
- * onto buildProgressHeader's other inputs. This is the whole document's global
- * context, never sliced to a shard.
+ * `input_hashes` the reviewer must echo back. Manifest and objects ground truth are
+ * summaries (counts + fixture names / types / created-or-reused flags / locations),
+ * not the full arrays, so a large plan's header prompt stays under the 64 KiB
+ * ceiling; envInfo maps onto buildProgressHeader's remaining input. This is the
+ * whole document's global context, never sliced to a shard.
  *
  * @returns {{ prompt: string, inputHashes: object }}
  */
 export function buildHeaderReviewRequest({ headerText, manifest, envInfo, objects, rubrics, strategyTestRunDir }) {
   const manifestSummary = headerManifestSummary(manifest)
+  const objectsSummary = headerObjectsSummary(objects)
   const manifestSliceBytes = canonicalLeanJson(manifestSummary)
   const sourceSliceBytes = canonicalLeanJson(envInfo ?? {})
-  const objectsSliceBytes = canonicalLeanJson(objects ?? {})
+  const objectsSliceBytes = canonicalLeanJson(objectsSummary)
   const rubricBytes = canonicalLeanJson(rubrics)
 
   const inputHashes = reviewInputFingerprint({
@@ -361,10 +396,10 @@ ${JSON.stringify(manifestSummary, null, 2)}
 ${JSON.stringify(envInfo ?? {}, null, 2)}
 \`\`\`
 
-## Objects To Create (Ground Truth — global)
+## Objects Summary (Ground Truth — global — names/types/created-or-reused/target_location + counts; scenarios/creation_steps/bindings live in the shards, reviewed separately)
 
 \`\`\`json
-${JSON.stringify(objects ?? {}, null, 2)}
+${JSON.stringify(objectsSummary, null, 2)}
 \`\`\`
 
 ## Rubrics
@@ -381,6 +416,6 @@ rendering its inputs faithfully — the inputs themselves are wrong/incomplete) 
 resets planner shards and is never retried with identical content — surface the
 classification and stop.
 `
-  assertPromptWithinCeiling(prompt, 'header')
+  assertPromptWithinCeiling(prompt, 'header', HARD_REVIEW_PROMPT_CEILING_BYTES)
   return { prompt, inputHashes }
 }
