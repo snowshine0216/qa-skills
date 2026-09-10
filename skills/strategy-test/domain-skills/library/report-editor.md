@@ -94,6 +94,15 @@ playwright-cli click '.mstr-advanced-sort-actions button.rc_base_button_Primary_
 ```
 
 Evidence: tec-l-1183620 Library 26.07 renders in Chinese for mstr1 (menu items '升序排序'/'降序排序'/'高级排序...', OK button '确定', Cancel '取消'). On RPT_QuickSortReadyGrid the report grid's col-id values are PERCENT-ENCODED for non-ASCII column names: 年份 -> '%E5%B9%B4%E4%BB%BD0', 呼叫中心 -> '%E5%91%BC%E5%8F%AB%E4%B8%AD%E5%BF%831', 地区 -> '%E5%9C%B0%E5%8C%BA2', while the ASCII-named metric 'Cost' -> 'cost3'. Additionally the /edit editor exposes TWO simultaneously-visible .ag-root grids: the object browser (col-ids name/type/dateModified/description) and the report grid, so an .ag-root index or offsetHeight gate does not disambiguate them.
+## On Library 26.10, appending /edit to a live /K53--K46 consumption URL opens a paused Report Editor; it does not render Server Error.
+
+```text
+playwright-cli goto 'https://<host>/MicroStrategyLibrary/app/<projId>/<reportId>/K53--K46/edit'
+# wait: span.single-icon-library-resume AND /Data Retrieval Paused/
+# report grid: .ag-root ancestor id matching *k<vizKey>* has 0 .ag-cell until Resume
+```
+
+Evidence: Library 26.10 (11.6.1000.00549) on tec-l-1183620. After consumption of 3F1269F1174613C42C4853BE491D0F98 at .../K53--K46, playwright-cli goto the same URL with /edit appended opened title 'normal report, object prompt (Editing)' with span.single-icon-library-resume and visible text 'Grid View (Data Retrieval Paused)'. Report viz-grid *kKFDA44F8A46D3E8CDC0DA87ADEADC8265* had 0 headers/0 rows while paused. No Server Error dialog. One click of the enclosing .btn-wrapper then raised .mstrPromptEditor with Selected:(none).
 ## File>Save in the Library report editor is a TWO-CLICK commit: the 'User Comments' dialog must be committed via .mstrmojo-Button.okBtn or the save silently never fires (empty network log, no error) - a classic false-FAIL generator for persistence tests.
 
 ```text

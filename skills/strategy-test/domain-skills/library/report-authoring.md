@@ -149,6 +149,23 @@ playwright-cli click '[data-feature-id=navbar-create-new][aria-label=Create New]
 ```
 
 Evidence: Report editor File > New Report (data-feature-id=report-authoring-menubar-file-new-report) skipped the Select Template modal and navigated this tab to /app/<proj>/05B202B9999F4C1AB960DA6208CADF3D/edit?isNew=true titled Blank Report. Create New from Library home (navbar-create-new, Report text-wrapper left+30%, then submenu Report JS click) opened .ant-modal.mstrd-dossier-creator-wrapper with Search Input and .template-item tiles.
+## Ordinary Edit is a new paused instance: newDocumentInstance=true plus excludeData=true; that is isSeamlessEditing false.
+
+```text
+POST .../instances?newDocumentInstance=true... => 201
+GET .../instances/<id>?excludeData=true&checkPrompted=true => 200
+!!document.querySelector('span.single-icon-library-resume') // paused
+```
+
+Evidence: After primary Edit face click, network DELETE /api/documents/<oid>/instances/<consumptionInst> 204 then POST /api/model/reports/<oid>/instances?newDocumentInstance=true&isNewReport=false&useDocumentInstance=true 201, then GET .../instances/<newInst>?excludeData=true&checkPrompted=true 200. Editor showed span.single-icon-library-resume and vizKey-scoped grid 0 cells.
+## Ordinary Edit is the navbar-authoring-enter face; the sibling edit-nav-arrow caret is the dropdown and must not be clicked for non-seamless Edit.
+
+```text
+playwright-cli click '[data-feature-id=navbar-authoring-enter]'
+# NOT .icon-v-down.edit-nav-arrow (dropdown; both share aria-label=Edit)
+```
+
+Evidence: Consumption Edit is a split control in .edit-nav-item-inner: primary face DIV[data-feature-id=navbar-authoring-enter].mstr-nav-icon.icon-info_edit 25x25 aria-label=Edit, then .edit-nav-divider, then caret DIV.icon-v-down.edit-nav-arrow 24x25 also aria-label=Edit. Clicking the face (not the caret) navigated this tab to .../K53--K46/edit.
 ## Topics
 
 - [filter-summary.md](./report-authoring/filter-summary.md) — the pinned filter-summary panel in the consumption view: pin button a11y, keyboard/mouse resize, viewport re-clamp, localStorage persistence, frontend-only behavior, and the export-render gap.

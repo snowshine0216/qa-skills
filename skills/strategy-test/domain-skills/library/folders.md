@@ -491,6 +491,13 @@ const vp=document.querySelector('.ag-body-viewport'); vp.scrollTop=0; /* first w
 ```
 
 Evidence: After POST filter/saveAs 200 for Object Category Filter_s62 into FLD_Dest_001, first Browse Folders deep-link window (scrollTop=0, 21 name cells starting 过滤器_s53) omitted the new filter. Yield-scroll of .ag-body-viewport to scrollTop=823 mounted Object Category Filter_s62 Type=Filter overlay /app/filter/B7CA92F04B9FAE8D941C3E9B7E0CD754/5D917856C9F049FE897F6FFAD3086A76 before any tree refetch. Clicking .mstrd-FolderTreeRow-wrappedName then yield-scroll from 0 again still listed it (Type=Filter, same href). CS-3 stale listing did not reproduce; the first-window miss is ag-grid virtualization.
+## Browse Folders can reopen on leftover project 'ab'; switch to MicroStrategy Tutorial via input[aria-label=Select project] before walking Shared Reports.
+
+```text
+playwright-cli click 'input[aria-label="Select project"]'; tag [role=option] text 'MicroStrategy Tutorial'; playwright-cli click '[data-qa-proj="1"]'; assert .mstrd-folderPath includes 'MicroStrategy Tutorial'
+```
+
+Evidence: Lane qa-an earlier run-w3 Browse Folders opened with project combo placeholder/crumb 'ab' (input[aria-label=Select project]) and Shared Reports children BCIN-9122/bxu/Daniel — not Tutorial. After clicking role=option 'MicroStrategy Tutorial', crumb became 'MicroStrategy Tutorial > Shared Reports' and tree listed BCDA-9155, BCIN-8324, BCIN-9123, BCIN-9765 (no an earlier run).
 ## Library-FolderBrowsing read-access-bypass (IS2) — RESOLVED (earlier dependency-blocked): run as USR_NoFolderPerm (password 1). The suspected bypass does NOT reproduce — a read-denied folder is EXCLUDED from the Browse Folders tree, its deep-link raises a 'Need Permission' gate, and Copy Link / Copy URL is correctly WITHHELD (no context menu on a folder the user cannot read). A readable folder as the same user still shows the full menu incl. Copy Link, proving the affordance is specifically gated, not globally broken.
 
 Evidence: BCDA-10101 scenario-22 re-run 2026-07-25 as USR_NoFolderPerm (guid A5F571954F476C0C138196833E53CBB7).

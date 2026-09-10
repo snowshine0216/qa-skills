@@ -56,3 +56,10 @@ playwright-cli click <ExportSettings Export ref>  // -> POST /api/documents/<doc
 ```
 
 Evidence: Share menu (button[aria-label=Share], .mstr-nav-icon.icon-tb_share_n) -> 'Export to PDF' menu item expands an inline EXPORT SETTINGS dialog (heading 'EXPORT SETTINGS') with an 'Export' button. Clicking Export fires POST /api/documents/<id>/instances/<inst>/pdf => 200 and downloads <ReportName>.pdf. The rendered 1-page PDF shows only the grid visualization (Year/Cost/Profit/Profit Margin/Revenue), contains no .mstrd-FilterSummaryPanel-pinButton and no 'pin' token; the Export Engine render path supplies no pin callback so no pin affordance is emitted.
+## Library report editor after Edit with current selections has no .mstrd-FilterSummaryBar; the persist oracle for view filters is FILTER > View Filter .view-filter-tab, not the consumption summary bar.
+
+```text
+document.querySelector('.ant-tabs-tab-btn .tab-icon.filter-icon').click(); const t=[...document.querySelectorAll('.tab-view-tab')].find(e=>(e.innerText||'').trim()==='View Filter'); t.click(); // oracle: document.querySelector('.view-filter-tab').innerText includes 'Category Books'; document.querySelector('.mstrd-FilterSummaryBar') === null; document.querySelector('.mstrPromptEditor') === null
+```
+
+Evidence: After Edit with current selections on 3F1269F1174613C42C4853BE491D0F98, the editor at /K53--K46/edit had .mstrd-FilterSummaryBar count 0 (querySelector null). FILTER tab (JS click .ant-tabs-tab-btn .tab-icon.filter-icon, no TDZ crash) showed Report Filter vs View Filter .tab-view-tab. View Filter active: .view-filter-tab innerText 'Filter Data Category Books', chip aria Attribute Qualification text Category Books. Report grid vizKey *kKFDA44F8A46D3E8CDC0DA87ADEADC8265* cells Books / $506,490 matching consumption VIEW FILTERS | Category (in list Books). .mstrPromptEditor absent.

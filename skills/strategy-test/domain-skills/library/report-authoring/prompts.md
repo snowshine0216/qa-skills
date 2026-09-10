@@ -138,7 +138,125 @@ const r=document.querySelector('.mstrPromptEditor'); r.innerText // after outer 
 ```
 
 Evidence: scenario-38, Library 26.08 (11.6.0800), report RPT_NestedPrompt (CD1249EC934C1469D6C661847DA4821A) -> Save As BCIN8324_S38_NestedPromptCopy (E8F8B564F24B7D6EE2C7CC813E303853). Chain: PMT_NestedOuter_Region (element-list, Region) gates FLT_NestedPrompt_Region (shortcut filter) gates PMT_NestedInner_CallCenter (Call Center elements).
+## Seamless Edit with current selections switches the live instance via PUT .../instances/{id}/renderMode 204; it does not create an excludeData design instance or re-prompt.
 
+```text
+playwright-cli network --filter renderMode  # PUT /api/dossiers/<oid>/instances/<instId>/renderMode => 204. Negative: performance resources matching excludeData=true === []. Oracle: .mstrPromptEditor absent, span.single-icon-library-resume absent, footer Last Updated unchanged.
+```
+
+Evidence: After Edit with current selections on a live prompted consumption instance 23634126864B9FF060D540B534C5B4BB, network showed PUT /api/dossiers/3F1269F1174613C42C4853BE491D0F98/instances/23634126864B9FF060D540B534C5B4BB/renderMode => 204 (twice) then GET the same instance includeTOC resultFlag=3 checkPrompted=true => 200. Zero excludeData=true. Zero POST of a new instance id. URL gained /edit in place (.../K53--K46/edit). Footer Last Updated stayed 09/10/2026 1:48:01 PM (consumption stamp). .mstrPromptEditor absent; span.single-icon-library-resume absent; report-authoring-toolbar-pause present.
+## Seamless Edit with current selections does not carry the consumption undo stack into the report editor: authoring Undo/Redo stay disabled even when consumption Undo was enabled.
+
+```text
+After consumption sort enables [data-feature-id=navbar-undo] (aria-disabled=false), hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer 'Edit with current selections'. Oracle: [data-feature-id=report-authoring-toolbar-undo] and [data-feature-id=report-authoring-toolbar-redo] keep class disabled and aria-disabled=true (opacity 0.5, pointer-events none). Consumption navbar-undo/redo unmount. Do not click navbar-authoring-enter and do not File > Save onto the source.
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption after Cost Sort Ascending, [data-feature-id=navbar-undo] was enabled (aria-disabled=false, class mstr-nav-icon icon-tb_undo, no disabled token). Hover .icon-v-down.edit-nav-arrow opened Edit with current selections; clicking it navigated this tab to .../K53--K46/edit. Authoring [data-feature-id=report-authoring-toolbar-undo] and [data-feature-id=report-authoring-toolbar-redo] were both aria-disabled=true with class disabled, opacity 0.5, pointer-events none. Consumption navbar-undo/redo were absent. Grid Cost-asc order Literature $58,065 ... Science & Technology $155,087 was preserved. .mstrPromptEditor absent; resume absent; Last Updated unchanged 09/10/2026 1:48:01 PM. Did not File > Save.
+## Edit with current selections keeps outline-compact mode but resets group expand/collapse to all-collapsed.
+
+```text
+const scope=document.querySelector('[id*="KFDA44F8A46D3E8CDC0DA87ADEADC8265"]');
+[...scope.querySelectorAll('.ag-row')].filter(r=>r.offsetHeight>0).map(r=>({id:r.getAttribute('row-id'), aria:r.getAttribute('aria-expanded'), level:[...r.classList].find(c=>c.startsWith('ag-row-level-')), text:(r.querySelector('[col-id=ag-Grid-AutoColumn]')||{}).innerText}));
+// consumption after expand 2020: 2020 aria-expanded true + Books/Electronics level-1; 2021 false
+// editor after seamless: 2020 and 2021 both aria-expanded false, no level-1 rows
+```
+
+Evidence: On normalReportOutlineMode 977C11C542DA039CFFC2129C8FD6F0ED, consumption outline-compact (Year auto-column + Cost) had 2020 expanded (aria-expanded true, children Books $510,239 and Electronics $4,970,513) and 2021 collapsed. After hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer 'Edit with current selections', URL gained /edit in place, PUT renderMode 204 twice on instance 1F60D36F984FBA306BF937BDFC82C12D, Last Updated stayed 09/10/2026 2:39:41 PM, .mstrPromptEditor absent. Editor vizKey KFDA44F8A46D3E8CDC0DA87ADEADC8265 still outline-compact (Year + Cost) but both 2020 and 2021 were collapsed (aria-expanded false, ag-row-group-contracted, no ag-row-level-1 children) on first probe and 8s re-probe. Did not File > Save. Screenshots 004-after-expand-2020.png vs 007-editor-after-seamless.png / 008-editor-outline-reprobe.png.
+## Edit with current selections keeps a consumption Number Format change (Cost Automatic $ -> Percentage %) on the editor vizKey grid.
+
+```text
+Change Cost via consumption Number Format Percentage, then hover .icon-v-down.edit-nav-arrow and click .mstrd-EditItemContainer 'Edit with current selections'. Oracle: vizKey-scoped .ag-cell[col-id=cost2] still end with % and match consumption; ALL OBJECTS .ag-root[0] is not the oracle. Do not click navbar-authoring-enter and do not File > Save onto the source.
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption, Cost header Number Format Automatic -> Percentage via .nf-shortcut-percentage + Apply. Consumption Cost cells changed from ,065 / ,289 / ,622 / ,046 / ,381 / ,087 to 5806452.60% / 6328887.50% / 6362162.30% / 7604626.90% / 9038113.50% / 15508727.00%. Hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer Edit with current selections (did not click navbar-authoring-enter). URL gained /edit in place. vizKey KFDA44F8A46D3E8CDC0DA87ADEADC8265 Cost cells matched the percent strings exactly. ALL OBJECTS .ag-root[0] was name/type/dateModified/description. .mstrPromptEditor absent; resume absent; Last Updated unchanged 09/10/2026 3:05:46 PM. Did not File > Save.
+## After seamless Edit with current selections, inspect live object-prompt answers via report-authoring-toolbar-prompt; Cancel (not Apply) leaves .mstrPromptEditor absent and data retrieval on.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-toolbar-prompt]'; # Selected cart is live answers; then playwright-cli click 'div.mstrPromptEditorButtonCancel'. Do not File > Save onto the source.
+```
+
+Evidence: After hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer 'Edit with current selections' on 3F1269F1174613C42C4853BE491D0F98, URL gained /K53--K46/edit, PUT renderMode 204 twice on instance DE217A3D4F43BE6372E4E399848A23A4, .mstrPromptEditor absent, resume absent, pause present, footer 24 Rows, 1 Columns Last Updated unchanged 3:05:46 PM. Opening [data-feature-id=report-authoring-toolbar-prompt] (aria-label Re-Prompt) showed Selected: Category Subcategory and Region Northeast. Cancel via div.mstrPromptEditorButtonCancel restored promptVis false with data retrieval still on. Did not File > Save.
+## RPT_Static physical report with Prompt, do not prompt does not present .mstrPromptEditor on consumption or seamless Edit with current selections; skip CS-2 prompt-answer steps.
+
+```text
+playwright-cli --raw eval '() => ({ promptVis: !![...document.querySelectorAll(".mstrPromptEditor")].find(e=>e.offsetParent), href: location.href })'
+# expect promptVis false on consumption and after Edit with current selections. Do not click navbar-reprompt or Apply.
+```
+
+Evidence: Consumption open of report with Prompt, do not prompt (1EF42E34BA4F3E80C4079FADDB99A4A8) at /K53--K46 (no /edit) showed .mstrPromptEditor count 0, no PromptEditorContainer overlay, REPORT FILTERS Year (in list 2016, 2014), footer 0 Rows, 0 Columns (Last Updated: 09/10/2026 3:30:12 PM). After hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer Edit with current selections, URL gained /edit in place; promptCount 0; resume icon absent; pause toolbar present. Did not invent a prompt cycle.
+## After seamless Edit with current selections, hierarchy-attribute prompt answers remain visible on report-authoring-toolbar-prompt; Cancel leaves .mstrPromptEditor absent and data retrieval on.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-toolbar-prompt]'; # Selected: Year Select In List 2020, 2021, 2022, 2023; then playwright-cli click 'div.mstrPromptEditorButtonCancel'. Oracle: .mstrPromptEditor absent, span.single-icon-library-resume absent, pause present. Do not File > Save onto the source.
+```
+
+Evidence: After Add to Library (navbar-add-to-library-report unmounted), Year header Sort Descending, hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer Edit with current selections (did not click navbar-authoring-enter). URL gained /K53--K46/edit. PUT renderMode 204 twice on instance 4BEF68B6154CFC95A12D5C9E1E79CA0D. .mstrPromptEditor absent; span.single-icon-library-resume absent; span.single-icon-library-pause present; footer Last Updated stayed 09/10/2026 3:32:12 PM with 1461 Rows, 0 Columns and 2023 dates first. Opening [data-feature-id=report-authoring-toolbar-prompt] (aria-label Re-Prompt) showed Selected: Year Select In List 2020, 2021, 2022, 2023 matching consumption. Cancel via div.mstrPromptEditorButtonCancel restored promptVis false with pause still present. Did not File > Save.
+## After seamless Edit with current selections, inspect live Attribute Qualification answers via report-authoring-toolbar-prompt; Cancel leaves .mstrPromptEditor absent and data retrieval on.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-toolbar-prompt]'
+# oracle: .mstrPromptEditor innerText includes 'Selected: Year Qualify ID Equals 2021'
+playwright-cli click 'div.mstrPromptEditorButtonCancel'
+# then: .mstrPromptEditor absent; span.single-icon-library-resume absent; [data-feature-id=report-authoring-toolbar-pause] present
+```
+
+Evidence: After Add to Library then hover .icon-v-down.edit-nav-arrow (caret unmounted; menu already open) and click .mstrd-EditItemContainer 'Edit with current selections' on QA-AttrQual-Prompt-Report 476F29920A4901D9F078F99C4F7EF855, URL gained /K53--K46/edit, PUT renderMode 204 twice on instance 547F0346E74A2805195EEE9F87B79F4E, .mstrPromptEditor absent, resume absent, report-authoring-toolbar-pause present, footer 1 Rows, 2 Columns Last Updated unchanged 09/10/2026 3:36:25 PM, grid 2021 / $4,779 / 12.39%. Opening [data-feature-id=report-authoring-toolbar-prompt] (aria-label Re-Prompt) showed Selected: Year Qualify ID Equals 2021. Cancel via div.mstrPromptEditorButtonCancel restored promptVis false / promptPresent false with data retrieval still on. Did not File > Save. Did not click navbar-authoring-enter.
+## Ordinary Library /edit of a template-prompted report hydrates an empty template with Resume/Re-Execute/Re-Prompt disabled, so CS-4 execute-in-editor cannot start even though Report Properties still lists the Template Objects prompt.
+
+```text
+playwright-cli goto '.../app/<proj>/<oid>/edit'; // wait filter-icon + Data Retrieval Paused
+playwright-cli --raw eval '() => ({axis:[...document.querySelectorAll(".template-editor-content-rows,.template-editor-content-columns,.template-editor-content-metrics")].map(e=>(e.innerText||"").trim()), resumeDis:document.querySelector("[data-feature-id=report-authoring-toolbar-resume]").getAttribute("aria-disabled"), reexecDis:document.querySelector("[data-feature-id=report-authoring-toolbar-re-execute]").getAttribute("aria-disabled")})'
+# => axis Rows (0)/Columns (0)/Metrics (0); resumeDis/reexecDis 'true'. Prompt overlay on consumption intercepts navbar-authoring-enter.
+```
+
+Evidence: Ordinary /edit of TemplatePrompt2 EB7FB10640EEC36251DEC0A47DADC790 on Library 26.10: EDITOR PageBy/Rows/Columns/Metrics all (0), REPORT OBJECTS empty, span.single-icon-library-resume / report-authoring-toolbar-re-execute / report-authoring-toolbar-prompt all aria-disabled=true. File > Report Properties Prompt tab still lists 1 Template Objects Required False. Consumption of the same oid shows .mstrPromptEditor Template Objects (Available template2, Selected template1). Screenshots 003-editor-paused.png 006-report-properties-prompt.png 007-editor-empty-template.png.
+## After execute and continue-edit, the Library report editor replaces the template prompt on the EDITOR template with the executed first-grid objects (template2 Category/Subcategory/Revenue) even though Re-Prompt still shows Template Objects.
+
+```text
+After Template 2 Apply then hover .icon-v-down.edit-nav-arrow and click .mstrd-EditItemContainer 'Edit with current selections':
+playwright-cli --raw eval '() => ({chips:[...document.querySelectorAll(".object-card-item-unit")].filter(e=>e.offsetHeight>0).map(e=>(e.innerText||"").trim()), axis:[...document.querySelectorAll(".template-editor-content-rows,.template-editor-content-columns,.template-editor-content-metrics")].map(e=>(e.innerText||"").replace(/\s+/g," ").trim())})'
+# => chips Category 6, Subcategory, Metric Names, Revenue; axis Rows (2) / Columns (1) / Metrics (1). No Template Objects chip. Re-Prompt still Selected: template2.
+```
+
+Evidence: After answering Template Objects=template2 on TemplatePrompt2 consumption (24 Rows 1 Columns Category/Subcategory/Revenue) then Edit with current selections, URL gained /K53--K46/edit, PUT renderMode 204 twice on instance C23D3720814C3965CC1FC7B61977FF8A. EDITOR chips were Category 6, Subcategory, Metric Names, Revenue (Rows (2)/Columns (1)/Metrics (1)); REPORT OBJECTS listed those same objects; zero prompt chips. Re-Prompt still opened Template Objects with Selected: template2. Footer Last Updated stayed 09/10/2026 3:41:39 PM. Screenshots 010-consumption-template2-grid.png 013-editor-after-execute-continue-edit.png 014-reprompt-still-template-objects.png.
+## After seamless Edit with current selections, metric-qualification answers remain visible as FILTER Report Filter text (PMT_MetricQual_Revenue (a qualification) Revenue > 5000000) while .mstrPromptEditor stays absent; toolbar Re-Prompt echoes the same live answers.
+
+```text
+document.querySelector('.ant-tabs-tab-btn .tab-icon.filter-icon').click(); // Report Filter: PMT_MetricQual_Revenue(a qualification) Revenue > 5000000
+playwright-cli click '[data-feature-id=report-authoring-toolbar-prompt]'; // Selected: Revenue Greater than 5000000 at level Default
+playwright-cli click 'div.mstrPromptEditorButtonCancel'; // .mstrPromptEditor absent, data retrieval on
+```
+
+Evidence: After Edit with current selections on RPT_MetricQualPrompt E5450999DB415DCDF6CFE4BAF7C8C53D, FILTER tab Report Filter showed 'PMT_MetricQual_Revenue(a qualification) Revenue > 5000000' with .mstrPromptEditor absent, resume absent, pause present, footer Last Updated unchanged 09/10/2026 3:36:44 PM. Opening [data-feature-id=report-authoring-toolbar-prompt] then showed Selected: Revenue Greater than 5000000 at level Default. Cancel via div.mstrPromptEditorButtonCancel restored promptVis false with data retrieval still on. vizKey KFDA44F8A46D3E8CDC0DA87ADEADC8265 cells Electronics $24,391,303. PUT renderMode 204 twice on instance CBFAF23C3B44150269005CA3E6BAD63E. Did not File > Save.
+## After seamless Edit with current selections, date Value prompt answers remain visible on report-authoring-toolbar-prompt; Cancel leaves .mstrPromptEditor absent and data retrieval on.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-toolbar-prompt]'
+# oracle: .mstrPromptEditor input[id].value === '1/1/2022'
+playwright-cli click 'div.mstrPromptEditorButtonCancel'
+# then: .mstrPromptEditor absent; span.single-icon-library-resume absent; [data-feature-id=report-authoring-toolbar-pause] present
+```
+
+Evidence: After Add to Library (navbar-add-to-library-report unmounted), Revenue Sort Ascending (Web $2,399,894 then USA $12,458,970; keep only/exclude absent), hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer Edit with current selections (did not click navbar-authoring-enter). URL gained /K53--K46/edit. PUT renderMode 204 twice on instance CA157AC3CF40E2E5127D5AAF8C2D75B8. .mstrPromptEditor absent; resume absent; report-authoring-toolbar-pause present; footer Last Updated unchanged 09/10/2026 4:01:11 PM. Opening [data-feature-id=report-authoring-toolbar-prompt] showed class-less #id_mstr44_txt value 1/1/2022 matching consumption. Cancel via div.mstrPromptEditorButtonCancel restored promptVis false with pause still present. Did not File > Save.
+## After seamless Edit with current selections, metric-level object prompt answers remain visible on report-authoring-toolbar-prompt as Selected: Category; Cancel leaves .mstrPromptEditor absent and data retrieval on.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-toolbar-prompt]'; # Selected: Category; then playwright-cli click 'div.mstrPromptEditorButtonCancel'. Oracle: .mstrPromptEditor absent, span.single-icon-library-resume absent, [data-feature-id=report-authoring-toolbar-pause] present.
+```
+
+Evidence: RPT_LevelPrompt 9D156B05EC42F55B12C9639355358883 consumption answered Selected: Category then Edit with current selections. PUT renderMode 204 twice on instance C0AA1D5CE1470BEB2E59599791328F3C. Editor [data-feature-id=report-authoring-toolbar-prompt] showed Selected: Category. Cancel via div.mstrPromptEditorButtonCancel restored promptVis false with pause present and resume absent. Last Updated stayed 09/10/2026 3:59:56 PM. Did not File > Save.
+## After seamless Edit with current selections, nested Region-gates-CallCenter answers remain as Prompt answers (outer Selected Southeast, inner Selected Atlanta) and FILTER Report Filter still shows the inner prompt qualification; .mstrPromptEditor is absent until Re-Prompt.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-toolbar-prompt]'
+# outer: Selected: Southeast
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+# inner: Selected: Atlanta; Available: Miami
+playwright-cli click 'div.mstrPromptEditorButtonCancel'
+# FILTER: PMT_NestedInner_CallCenter(Attribute elements) Call Center in Atlanta; .mstrPromptEditor absent
+```
+
+Evidence: After hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer 'Edit with current selections' on RPT_NestedPrompt CD1249EC934C1469D6C661847DA4821A (consumption answers Region=Southeast then Call Center=Atlanta, instance 1318BFC9FD4BA35E9B336D9487388FD5), URL gained /K53--K46/edit, PUT renderMode 204 twice, .mstrPromptEditor absent, resume absent, pause present, footer Last Updated unchanged 09/10/2026 4:00:39 PM with Atlanta $1,052,108 + Total. FILTER Report Filter: PMT_NestedInner_CallCenter(Attribute elements) Call Center in Atlanta. Re-Prompt Index 1 Region Selected: Southeast; Apply advanced to inner Selected: Atlanta Available: Miami (1-2 of 2). Cancel via div.mstrPromptEditorButtonCancel restored promptVis false with data retrieval still on. Did not File > Save. Did not click navbar-authoring-enter.
 ## Consumption can prompt before any grid exists; answer it before asserting view data, then use fresh `/edit` + Resume for saved defaults
 
 ```text

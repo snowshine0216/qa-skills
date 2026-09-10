@@ -128,6 +128,74 @@ playwright-cli --raw eval '() => ({
 ```
 
 Evidence: Isolated-tab opens of inventory `subset report` `CDECB1F1A74CC0DBF66DE1960E0D096C` sometimes skipped the dialog (VIEW FILTERS already applied, 2×24 grid). Later search-opens of the same object showed `.mstrPromptEditor` (Subcategory Selected: Art & Architecture) and required Apply, then 1×2. Skipping Apply on a visible prompt leaves an empty grid; waiting for a prompt that never mounts hangs the unit.
+## A Library metric-level object prompt (RPT_LevelPrompt, prompt title '1. Objects / Choose objects from the list.', Available Category/Subcategory/Region) always presents on consumption open with Selected:(none). Apply with empty Selected does NOT raise the 'Please review your answers' required-answer modal; it executes 24 Rows, 1 Columns at the grand-total level (MTR_LevelPromptedRevenue 35023708.15 repeated on every Subcategory row). Re-prompt, Add Category, Apply re-aggregates the same 24-row grid to category totals (Books 2640094.45, Electronics 24391302.85, Movies 4098943.45, Music 3893367.4). 'Required' here means the prompt is always presented, not that Apply is blocked.
+
+```text
+const pe=document.querySelector('.mstrPromptEditor');
+// first open: Selected:(none), Available Category/Subcategory/Region
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+// unanswered: footer 24 Rows, 1 Columns; every metric cell === '35023708.15'
+playwright-cli click '[data-feature-id=navbar-reprompt]'
+playwright-cli click '#ListBlockItem-0-<n>'  // Category; re-read id
+playwright-cli click '.mstrPromptEditor span.mstrBGIcon_tbAdd[title="Add"]'
+// Selected: Category
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+// Category level: Books rows 2640094.45, Electronics 24391302.85
+```
+
+Evidence: an earlier run clone_adapt live-verify of RPT_LevelPrompt 9D156B05EC42F55B12C9639355358883 on tec-l-1183620 Library consumption; screenshots 002-level-prompt-required.png 003-unanswered-level-grid.png 006-result-level-category.png
+## On RPT_NestedPrompt the outer Region element-list prompt paginates Available one item at a time (pager '1 - 1 of 12'). When Canada is already in Selected, page 1 of Available renders '(none)' even though the pager still counts 12; Next page then shows Central. Searching via the prompt Search Box (aria-label Search for:) plus input.mstrBGIcon_tbSearch is the reliable way to locate a named region without paging.
+
+```text
+playwright-cli --raw eval '() => { const r=[...document.querySelectorAll(".mstrPromptEditor")].find(e=>e.offsetParent); const i=[...r.querySelectorAll("input[type=text]")].find(e=>e.getBoundingClientRect().height>0); i.setAttribute("data-qa-search","1"); }'
+playwright-cli fill '[data-qa-search="1"]' 'Central'
+playwright-cli click 'input.mstrBGIcon_tbSearch'
+# Available then shows Central; do not trust page-1 '(none)' as an empty list
+```
+
+Evidence: an earlier run Stage 5 reuse of RPT_NestedPrompt CD1249EC934C1469D6C661847DA4821A; screenshots objects/RPT_NestedPrompt/screenshots/002-outer-region-prompt.png
+## Library metric-qualification prompt RPT_MetricQualPrompt opens with Available: Revenue already highlighted (mstrListBlockItemSelected) and Selected empty. Clicking div.mstrPromptEditorButtonRun in that empty-Selected state executes the unfiltered 4-row Category/Revenue grid (REPORT FILTERS still shows Prompt [PMT_MetricQual_Revenue]). Required validation does not fire until Revenue is moved into Selected via span.mstrBGIcon_tbAdd[title=Add] and the expression Value anchor remains class mstrUndefined — then Apply shows mstrd-MessageBox 'Please review your answers...' with OK = div.mstrd-ActionLinkContainer-text.
+
+```text
+playwright-cli click 'span.mstrBGIcon_tbAdd[title="Add"]'
+# expr: Revenue | Greater than or equal to | Value(mstrUndefined) | at level Default
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+# expect: /Please review your answers/ and vis(.mstrd-MessageBox-main--modal)
+const ok=[...document.querySelectorAll('div.mstrd-ActionLinkContainer-text')].find(e=>e.offsetHeight>0 && e.textContent.trim()==='OK');
+ok.setAttribute('data-qa-notifok','1');
+playwright-cli click '[data-qa-notifok="1"]'
+```
+
+Evidence: an earlier run object unit RPT_MetricQualPrompt (E5450999DB415DCDF6CFE4BAF7C8C53D) on tec-l-1183620 Library 26.10 consumption; screenshots 002-metric-qual-prompt-open.png 003-consumption-after-empty-apply.png 004-metric-qual-expression-unset-value.png 005-required-review-answers.png
+## RPT_HierarchyAttrPrompt (DE332568 - Hierarchy Prompt) consumption presents a Time-hierarchy attribute prompt with default Selected Year In List 2020-2023; Apply is a valid hierarchy-attribute answer.
+
+```text
+const pe=document.querySelector('.mstrPromptEditor'); // Available: Time tree via div.mstrTreeViewNodeShortDisplay[title=Year] class mstrBGIcon_a; Selected: Year Select In List 2020, 2021, 2022, 2023; Apply div.mstrPromptEditorButtonRun. Do not Add the Time hierarchy itself.
+```
+
+Evidence: tab-new of DE332568 - Hierarchy Prompt 4A368F5F7A4037A3C66FEB9E7AFA71DD (no /edit) opened .mstrPromptEditor titled Qualify on Time. Available pane is a Time hierarchy mstrTreeView (Time/Month/Month of Year/Quarter/Year/Day/Datetime; mstrBGIcon_hi on Time, mstrBGIcon_a on attributes), not the Products tree and not a mstrListBlockItem cart. Default Selected was already Year Select In List 2020, 2021, 2022, 2023. Apply via div.mstrPromptEditorButtonRun executed consumption 1461 Rows, 0 Columns with REPORT FILTERS | Year (in list 2020, 2021, 2022, 2023) and headers Year/Month/Day.
+## Library Attribute Qualification prompt Browse values is a nested cart with a second Add and a second OK; highlighted year uses mstrListBlockItemSelectedHover.
+
+```text
+playwright-cli click 'span.mstrBGIcon_tbAdd[title="Add"]'
+# Value is a.prevent-default.mstrUndefined; click then a.mstrTextLinkAnchor 'Browse values...'
+# highlighted year: div.mstrListBlockItemSelectedHover (NOT only mstrListBlockItemSelected)
+# nested Add = rightmost visible span.mstrBGIcon_tbAdd
+# nested OK: do NOT click input[type=button][value=OK] (strict 2); click the nested id, e.g. #id_mstr102
+# oracle: Selected: Year Qualify ID Equals 2021; then div.mstrPromptEditorButtonRun
+```
+
+Evidence: On QA-AttrQual-Prompt-Report (476F29920A4901D9F078F99C4F7EF855) consumption prompt 'Qualify on Year', Available Year was already mstrListBlockItemSelected. span.mstrBGIcon_tbAdd moved it to Selected as 'Year Qualify ID Equals Value' with Value class mstrUndefined. Clicking Value opened Enter value plus Browse values. Nested year picker listed 2020/2021/2022/2023. Highlighted 2021 used class mstrListBlockItemSelectedHover (not mstrListBlockItemSelected), so a two-class query missed it. Two visible span.mstrBGIcon_tbAdd existed (Year cart x~922 vs nested cart x~1172); click the rightmost. After Add, Selected:2021. Nested OK is a second input[type=button][value=OK] (strict-mode 2 matches: nested id_mstr102 and value-editor id_mstr62). Click the nested id. Expression became Year Qualify ID Equals 2021. Apply ran 1-row Year/Revenue/Profit Margin 2021 / $4,779 / 12.39%.
+## Library date Value prompt is a class-less #id_mstrNN_txt inside .mstrCalendarAndTimePicker; fill M/D/YYYY then Apply via div.mstrPromptEditorButtonRun.
+
+```text
+const i=document.querySelector('.mstrPromptEditor input[id]'); i.setAttribute('data-qa-date','1');
+playwright-cli fill '[data-qa-date="1"]' '1/1/2022'
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+# oracle: .mstrd-FilterSummaryBar includes 'Day ID [greater than or equal to 01/01/2022]'
+```
+
+Evidence: Consumption of RPT_ValuePromptDate C017D7E5E344F04AD4DD85A4D660C557 opened .mstrPromptEditor titled Day Value 'Enter a date value for Day.' The Value field is class-less #id_mstr21_txt inside .mstrCalendarAndTimePicker (x=574 y=206 w=140 h=28). playwright-cli fill of 1/1/2022 then div.mstrPromptEditorButtonRun executed 2 Rows, 1 Columns Country/Revenue USA $12,458,970 Web $2,399,894 with REPORT FILTERS | Day ID [greater than or equal to 01/01/2022] and Last Updated 09/10/2026 4:01:11 PM.
 ## Overview — prompt types at runtime
 
 | User-facing type | What the user does | Underlying prompt type |

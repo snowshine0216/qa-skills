@@ -1222,6 +1222,281 @@ playwright-cli click 'a.mstrd-RecommendationsMainInfo-imageHolder[aria-label="RP
 ```
 
 Evidence: Global Search committed-search of RPT_MultiQual_001: exact-name row link existed. After clicking that row's library-item-info-toggle, the in-flow mstrd-RecommendationsMainInfo replaced the first result row; a.mstrd-GlobalSearchResultListItem-link for exact name RPT_MultiQual_001 unmounted (0 matches). Item-info showed path MicroStrategy Tutorial > Shared Reports > an earlier run. a.mstrd-RecommendationsMainInfo-imageHolder[aria-label=RPT_MultiQual_001] still had target=_blank href .../19428C7F7D4AD9C7738449A11C7E973A and opened tab 1.
+## Committed Global Search for exact name 'normal report, object prompt' returns two same-name report rows. The operator-specified source is the mstr1 row whose link href contains 3F1269F1174613C42C4853BE491D0F98, not the bxu row 65C097E7214AB58F86E550B1A9D0A6EF. Info-toggle aria-label is also duplicated, so click the tagged row's [data-feature-id=library-item-info-toggle], not the bare aria-label.
+
+```text
+const want='3F1269F1174613C42C4853BE491D0F98'; const row=[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem')].filter(e=>e.className.trim()==='mstrd-GlobalSearchResultListItem'&&e.offsetHeight>0).find(e=>((e.querySelector('.mstrd-GlobalSearchResultListItem-link')||{}).getAttribute('href')||'').toUpperCase().includes(want)); row.setAttribute('data-qa-gs','1'); const toggle=row.querySelector('[data-feature-id=library-item-info-toggle]'); toggle.setAttribute('data-qa-info','1');
+# playwright-cli click '[data-qa-info="1"]'
+# NOT playwright-cli click '[aria-label="Open info window for normal report, object prompt."]' (strict-mode: mstr1 + bxu)
+```
+
+Evidence: an earlier run RPT_NormalObjectPrompt committed Global Search 'normal report, object prompt'
+## On Library 26.10 (Version 11.6.1000.00549, October 2026), a live report consumption instance can omit the documented footer Path breadcrumb. footer.report-footer held only the leaf .report-footer__right status string; .report-footer__left and nav.mstrd-FolderBreadcrumbFooter were absent. Folder path and object id were still readable from Global Search item-info (.mstrd-RecommendationsMainInfo).
+
+```text
+playwright-cli --raw eval '() => ({ footer: (document.querySelector(".report-footer")||{}).innerText, left: document.querySelector(".report-footer__left"), crumb: document.querySelector(".mstrd-FolderBreadcrumbFooter") })'
+# expected older 26.x: left nav.mstrd-FolderBreadcrumbFooter[aria-label=Path]
+# observed 26.10: left null, crumb null, footer only '24 Rows, 1 Columns (Last Updated: ...)'
+# location oracle instead: committed search -> click the row's [data-feature-id=library-item-info-toggle] (scope to the href that contains the object id) -> .mstrd-RecommendationsMainInfo innerText includes object id and 'MicroStrategy Tutorial > Shared Reports > BCDA-9155'
+```
+
+Evidence: an earlier run RPT_NormalObjectPrompt consumption of 3F1269F1174613C42C4853BE491D0F98 on Library 11.6.1000.00549 (October 2026)
+## Library report consumption outline-compact is a single .ag-header-cell[col-id=ag-Grid-AutoColumn] (header text Year). Group rows carry row-id containing OUTLINE_SPLITTER and class ag-row-group-contracted with a visible .ag-group-contracted / .ag-icon-tree-closed expander. A real click on that expander sets aria-expanded true and renders children as ag-row-level-1 in the SAME auto-column (Category Books $510,239 and Electronics $4,970,513 under 2020) — Category is not a separate column header. Expand did not enable navbar Reset (still 'original status') and did not navigate to /edit.
+
+```text
+const row=[...document.querySelectorAll('.ag-row')].find(r=>(r.getAttribute('row-id')||'').includes('OUTLINE_SPLITTER;2020'));
+row.querySelector('.ag-group-contracted').setAttribute('data-qa-expand-2020','1');
+# playwright-cli click '[data-qa-expand-2020="1"]'
+# after: aria-expanded true; children ag-row-level-1 text 'Books $510,239' / 'Electronics $4,970,513' in col-id ag-Grid-AutoColumn; headers remain Year, Cost
+```
+
+Evidence: an earlier run RPT_OutlineCompact live-verify of normalReportOutlineMode 977C11C542DA039CFFC2129C8FD6F0ED on tec-l-1183620 Library consumption; screenshots 003-consumption-grid.png 004-outline-expanded.png
+## Library Global Search result list scrolls on .mstrd-SearchResultsListContainer-content, not on ReactVirtualized__Grid.
+
+```text
+const content=document.querySelector('.mstrd-SearchResultsListContainer-content');
+content.scrollTop += 1800;
+const names=[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem-link')].map(a=>(a.textContent||'').trim());
+// do not scroll .ReactVirtualized__Grid — overflowY is visible and height===scrollHeight
+```
+
+Evidence: Committed Global Search for RPT_FlatGrid on Library 26.10 tec-l-1183620: All (129) Reports (129). Only 14 .mstrd-GlobalSearchResultListItem-link nodes were in the DOM at scrollTop 0. .ReactVirtualized__Grid.ReactVirtualized__List measured 1200x30514 with overflowY visible (scrollTop never moves). The actual scroller is .mstrd-SearchResultsListContainer-content (overflowY auto, clientHeight 960, scrollHeight 30517). Stepping that node's scrollTop by 1800 collected 128 unique names; exact name RPT_FlatGrid stayed 0.
+## Report consumption Edit is a split control; the caret is .icon-v-down.edit-nav-arrow and needs a real pointer click. Do not click navbar-authoring-enter for Edit with current selections.
+
+```text
+playwright-cli mousemove 1613 24; playwright-cli mousedown; playwright-cli mouseup  # .icon-v-down.edit-nav-arrow centre; then click .mstrd-EditItemContainer 'Edit with current selections'. NEVER click [data-feature-id=navbar-authoring-enter] for the seamless path.
+```
+
+Evidence: On Library 26.10 consumption of normal report, object prompt (3F1269F1174613C42C4853BE491D0F98), the Edit control is a split button: primary face [data-feature-id=navbar-authoring-enter].icon-info_edit (25x25) plus sibling DIV.icon-v-down.edit-nav-arrow (24x25, aria-label=Edit, aria-expanded). Parent LI has class has-arrow. playwright-cli click '.icon-v-down.edit-nav-arrow' returned success but left aria-expanded=false and no menu. Real-pointer mousemove+mousedown+mouseup at the caret centre opened .mstrd-DropdownMenu--dockRight whose only visible item is .mstrd-EditItemContainer text 'Edit with current selections' (no Edit without data).
+## Library report consumption Edit caret is .icon-v-down.edit-nav-arrow; playwright-cli click no-ops, real-pointer opens a menu whose only item is Edit with current selections.
+
+```text
+const a=document.querySelector('.icon-v-down.edit-nav-arrow'); const r=a.getBoundingClientRect(); const cx=Math.round(r.x+r.width/2), cy=Math.round(r.y+r.height/2); // playwright-cli mousemove cx cy; mousedown; mouseup. Do NOT click [data-feature-id=navbar-authoring-enter] (ordinary Edit / saved base load). Menu: .mstrd-DropdownMenu text 'Edit with current selections'. Tag span.mstr-menu-content then click.
+```
+
+Evidence: On normal report, object prompt 3F1269F1174613C42C4853BE491D0F98 consumption after Add to Library, Edit is a split control: primary face [data-feature-id=navbar-authoring-enter] 25x25 at x=1575 (ordinary Edit) plus sibling DIV.icon-v-down.edit-nav-arrow aria-label=Edit role=button 24x25 at x=1601. playwright-cli click of the tagged caret left aria-expanded=false and no menu. Real-pointer mousemove 1613,24 then mousedown/mouseup opened .mstrd-DropdownMenu with only item 'Edit with current selections'. Choosing that item navigated this tab to .../K53--K46/edit without .mstrPromptEditor.
+## Library report consumption Add to Library is [data-feature-id=navbar-add-to-library-report], not library-item-context-menu-add-to-library.
+
+```text
+playwright-cli click '[data-feature-id=navbar-add-to-library-report]' // after click the fid is gone; [data-feature-id=library-item-context-menu-add-to-library] stays absent
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption after answering the object prompt, [data-feature-id=library-item-context-menu-add-to-library] was absent. Visible Add to Library was [data-feature-id=navbar-add-to-library-report] aria-label 'Add to library: Use this option to add this report to your library'. Clicking it hid the control (addStillVis false) and left the tab on the same consumption URL. CS-5 then proceeded to view-filter + Edit with current selections.
+## Report consumption Add to Library is navbar-add-to-library-report, not library-item-context-menu-add-to-library.
+
+```text
+playwright-cli click '[data-feature-id=navbar-add-to-library-report]'
+# after click: document.querySelector('[data-feature-id=navbar-add-to-library-report]') is gone (already a shortcut)
+```
+
+Evidence: Library 26.10 consumption of 3F1269F1174613C42C4853BE491D0F98. Visible toolbar control was [data-feature-id=navbar-add-to-library-report] aria-label 'Add to library: Use this option to add this report to your library' with innerText 'Add to Library'. [data-feature-id=library-item-context-menu-add-to-library] was absent. After playwright-cli click of navbar-add-to-library-report the control unmounted (addGone true).
+## Consumption Filter Data element-list ticks are native input[type=checkbox]; use playwright-cli check, because click toggles and .ag-checked is absent.
+
+```text
+const grid=document.querySelector('.element-grid-custom');
+const row=[...grid.querySelectorAll('.ag-row')].find(r=>/^\s*Electronics\s*$/.test((r.innerText||'').trim()));
+const inp=row.querySelector('input[type=checkbox]'); inp.setAttribute('data-qa-elinp','1');
+playwright-cli check '[data-qa-elinp="1"]'
+# assert inp.checked===true; do not wait for .ag-checked
+```
+
+Evidence: Filter Data view-filter element picker (.element-grid-custom) for Category listed Books/Electronics/Movies/Music. Each row has a class-less input[type=checkbox] in .ag-column-first. playwright-cli click on that input reported success but a later click on the first cell toggled it off (checked true then false). playwright-cli check on the tagged input set Electronics.checked true and wrapper class ant-checkbox-wrapper was not used here (native ag-grid checkbox).
+## An open Show Subtotals ReactModal curtain intercepts navbar-authoring-enter until Done/Cancel.
+
+```text
+document.querySelector('.ReactModal__Overlay.mstr-rc-dialog-curtain')
+playwright-cli click 'button:has-text("Cancel")'
+# then playwright-cli click '[data-feature-id=navbar-authoring-enter]'
+```
+
+Evidence: Show Totals opened ReactModal Show Subtotals with overlay class ReactModal__Overlay mstr-rc-dialog-curtain. playwright-cli click [data-feature-id=navbar-authoring-enter] then timed out: that overlay intercepts pointer events. Dismiss via button text Done or Cancel before Edit.
+## Library report consumption Add to Library is navbar-add-to-library-report, not library-item-context-menu-add-to-library.
+
+```text
+playwright-cli click '[data-feature-id=navbar-add-to-library-report]'
+```
+
+Evidence: On source 3F1269F1174613C42C4853BE491D0F98 consumption, [data-feature-id=library-item-context-menu-add-to-library] was absent. Visible Add to Library was BUTTON [data-feature-id=navbar-add-to-library-report] aria-label 'Add to library: Use this option to add this report to your library'. After click the button unmounted; URL stayed /K53--K46 without /edit.
+## Committed Global Search for exact name RPT_WithPageBy ranks inventory object RPT_BCIN8337_WithPageByStructure first; opening the first row silently substitutes the unresolved fixture.
+
+```text
+const rows=[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem')].filter(e=>e.className.trim()==='mstrd-GlobalSearchResultListItem'&&e.offsetHeight>0);
+const exact=rows.filter(e=>((e.querySelector('.mstrd-GlobalSearchResultListItem-link')||{}).textContent||'').trim()==='RPT_WithPageBy');
+// exact.length===0 on this env. Do NOT click the first row (RPT_BCIN8337_WithPageByStructure). Block fixture/DEPENDENCY_BLOCKED.
+```
+
+Evidence: Committed Global Search query RPT_WithPageBy on Library 26.10 tec-l-1183620: title Global Search - Library, counts All (129) Reports (129), 0 .mstrd-QuickSearchShortcutItem. First visible .mstrd-GlobalSearchResultListItem-link was RPT_BCIN8337_WithPageByStructure (By mstr1). Exact-name rows with textContent === RPT_WithPageBy: 0. Stepping .mstrd-SearchResultsListContainer-content scrollTop by 1800 collected 124 unique names; RPT_WithPageBy stayed 0; RPT_BCIN8337_WithPageByStructure was the only WithPageBy-ish name. Did not click the first row. Screenshot 002-search-rpt-withpageby-missing.png.
+## Report consumption Edit caret needs hover then playwright-cli click; split CLI mousedown/mouseup at the caret centre can no-op even when elementFromPoint hits the arrow.
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'; sleep 2; playwright-cli click '.icon-v-down.edit-nav-arrow'; then click .mstrd-EditItemContainer 'Edit with current selections'. NEVER click [data-feature-id=navbar-authoring-enter] for the seamless path. Split CLI mousemove/mousedown/mouseup at the caret centre may leave aria-expanded=false.
+```
+
+Evidence: On Library 26.10 consumption of operator subtotal 6AEC78726846331E768A9FAEC827AA3B, split CLI mousemove 1613 24 then mousedown/mouseup (with and without a 1s gap) left .icon-v-down.edit-nav-arrow aria-expanded=false and 0 .mstrd-DropdownMenu. elementFromPoint at the caret centre hit the caret (hitOk true, no tooltip). hover '.icon-v-down.edit-nav-arrow' then playwright-cli click of the same selector opened .mstrd-DropdownMenu whose only item was .mstrd-EditItemContainer 'Edit with current selections'. Did not click navbar-authoring-enter.
+## When Edit-caret mousemove+mousedown/up no-ops, playwright-cli hover on .icon-v-down.edit-nav-arrow opens Edit with current selections.
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'; then tag .mstrd-EditItemContainer / span.mstr-menu-content 'Edit with current selections' and click. Do NOT click [data-feature-id=navbar-authoring-enter].
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption after Add to Library and Cost descending sort, isolated playwright-cli mousemove 1613 24 then mousedown/mouseup (caret centre, elementFromPoint hit .icon-v-down.edit-nav-arrow) left aria-expanded=false and no .mstrd-DropdownMenu. A later playwright-cli hover '.icon-v-down.edit-nav-arrow' opened .mstrd-DropdownMenu--dockRight whose only visible item was .mstrd-EditItemContainer text 'Edit with current selections'. The caret locator then unmounted (run-code getAttribute timed out). Tagging the LI and clicking it navigated this tab to .../K53--K46/edit without .mstrPromptEditor.
+## Library report consumption Add Attributes is the xtab header menu .mnu--add-attr; it is disabled until an unused template attribute exists, then Before/After opens a CheckList MenuEditor committed with OK.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=category0]' right
+# Add Attributes disabled when no unused attrs: .mnu--add-attr.disabled
+# after Remove of an attr, hover Add Attributes -> Before/After; hover After:
+# .mstrmojo-ui-MenuEditor .mstrmojo-ui-CheckList .item.unit  (click -> .selected)
+# then playwright-cli click '.mstrmojo-ui-MenuEditor .mstrmojo-Button.hot'  # OK
+# verify consumption headers include the added name; axis is After the right-clicked header
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption, Category+Subcategory already on the grid made header-RMC Add Attributes class 'item non-int mnu--add-attr disabled'. After Remove of Subcategory, the same item became 'item pop mnu--add-attr'. Hover opened Before/After; After hover opened .mstrmojo-ui-MenuEditor with .mstrmojo-ui-CheckList .item.unit 'Subcategory' plus .mstrmojo-Button.hot OK. Clicking the unit selected it (class 'selected'); OK restored headers Category, Subcategory, Cost and 6 Books rows.
+## Report consumption Edit caret real-pointer can no-op on the first down/up; hover the tagged caret then mousedown/mouseup with no pause between them.
+
+```text
+const a=document.querySelector('.icon-v-down.edit-nav-arrow'); a.setAttribute('data-qa-caret','1');
+playwright-cli hover '[data-qa-caret="1"]'
+# then mousemove 1613 24; mousedown; mouseup  (no sleep between down/up)
+# NOT playwright-cli click '.icon-v-down.edit-nav-arrow' and NOT [data-feature-id=navbar-authoring-enter]
+# menu: .mstrd-DropdownMenu--dockRight .mstrd-EditItemContainer text 'Edit with current selections'
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption after Add Attributes, .icon-v-down.edit-nav-arrow centre was 1613,24 and elementFromPoint hitOk true. First real-pointer mousemove+mousedown+mouseup (0.2s between down/up) left aria-expanded false and 0 .mstrd-DropdownMenu. Recovery: tag caret, playwright-cli hover, mousemove 1613 24, mousedown then mouseup with no pause — opened .mstrd-DropdownMenu--dockRight whose only item is .mstrd-EditItemContainer 'Edit with current selections'.
+## Library report consumption cell and header menus do not expose Keep Only or Exclude (dashboard-only gesture).
+
+```text
+playwright-cli click '.ag-cell[col-id=category0]' right
+# menu: Drill, Copy Cell, Copy Cell with Header — no Keep Only/Exclude
+playwright-cli click '.ag-header-cell[col-id=category0]' right
+# menu: Sort Ascending/Descending, Advanced Sort ..., Drill, Show Totals, Display Attribute Forms, Move, Add Attributes, Remove
+```
+
+Evidence: On source 3F1269F1174613C42C4853BE491D0F98 Library report consumption (clean 4-row Category/Cost after Reset+prompt Apply Category + Region Northeast): right-click Books .ag-cell[col-id=category0] opened .mstrmojo-xtab-menu mnu--xtab-cell with only Drill / Copy Cell / Copy Cell with Header. Right-click Category header opened Sort Ascending/Descending, Advanced Sort ..., Drill, Show Totals, Display Attribute Forms, Move, Add Attributes, Remove. No Keep Only or Exclude item, including hidden. Same absence on leftover Electronics+Subcategory grid (Cameras cell: Sort/Drill/Number Format/Copy; Category header: Sort/Drill/Hide All Totals/Edit Totals/Display Attribute Forms/Move/Add Attributes disabled/Remove). Shift+F10 on Cameras matched the cell menu. mstrmojo VIBox menuCfg empty; no keep/exclude/include across menuBtnInfo. Visualization Options hover-btn 0x0. Body text had no Keep Only/Exclude. Screenshots 005/006/007/011/012.
+## Library report consumption Reset is an inline Yes/No confirm; Yes re-prompts instead of restoring the live executed instance.
+
+```text
+playwright-cli click '[aria-label=Reset].icon-tb_reset'
+# inline Reset? Yes / No (not .mstrd-MessageBox)
+playwright-cli click 'button.mstrd-Button:has-text("Yes")'
+# then .mstrPromptEditor visible; footer 0 Rows, 0 Columns
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption, [aria-label=Reset].icon-tb_reset was aria-disabled=true while VIEW FILTERS Category Electronics plus totals were showing (treated as original status). After later enabling, click opened an inline Reset? Yes/No bar (BUTTON.mstrd-Button Yes at x=231 y=12; No at x=276). Yes did not restore the executed grid: it re-opened .mstrPromptEditor at 0 Rows, 0 Columns with Selected:(none) and Region Northeast pre-filled. Apply after adding Category returned the clean 4-row Category/Cost grid. Screenshot 008/009.
+## Library report consumption Display Attribute Forms is .mnu--xtab-attr-forms opening .report-attr-forms-dialog; uncheck the default-forms box before ID/DESC can be changed.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=callCenter1]' right
+playwright-cli click '.item.mnu--xtab-attr-forms'
+# dialog: .ReactModal__Content.report-attr-forms-dialog
+playwright-cli uncheck '.report-attr-forms-default input.ant-checkbox-input'
+# then check the ID wrapper; skip Hyperlink if unused
+playwright-cli click '.report-attr-forms-dialog button.ant-btn-primary:has-text("Done")'
+# oracle: extra .ag-header-cell[col-id=callCenter1_1] plus numeric ID cells
+```
+
+Evidence: On Revenue per Customer 2DA151E14F2F906EBBDC2F8F4546D032 consumption, right-click .ag-header-cell[col-id=callCenter1] opened .mstrmojo-xtab-menu with item .mnu--xtab-attr-forms 'Display Attribute Forms'. Click opened ReactModal .report-attr-forms-dialog titled Attribute Forms - Call Center. 'Use the attribute default list of forms' was checked and .report-attr-forms-selection had class disabled, so DESC/ID/Hyperlink checkboxes were ant-checkbox-wrapper-disabled. Unchecking .report-attr-forms-default input.ant-checkbox-input enabled the list. Checking ID then Done added col-id callCenter1_1 with IDs 8/14/5/17/11 beside DESC Milwaukee/Fargo. Hyperlink left unchecked. Did not File > Save.
+## playwright-cli check on report-attr-forms-dialog ant-checkbox can Error 'did not change its state' while the React wrapper is already checked.
+
+```text
+const wrap=[...document.querySelectorAll('.report-attr-forms-dialog .ant-checkbox-wrapper')].find(e=>(e.innerText||'').trim()==='ID');
+const inp=wrap.querySelector('input');
+inp.setAttribute('data-qa-form-id','1');
+playwright-cli check '[data-qa-form-id="1"]'
+# ignore CLI Error; re-probe wrap.className includes ant-checkbox-wrapper-checked and inp.checked===true
+```
+
+Evidence: In .report-attr-forms-dialog after unchecking default-forms, tagged the ID input.ant-checkbox-input and ran playwright-cli check. CLI printed Error: Clicking the checkbox did not change its state, but a follow-up probe showed the ID .ant-checkbox-wrapper with checked:true. Done then added callCenter1_1 ID cells. Native input.checked is not the React oracle here.
+## Updating an existing consumption view-filter element list is Qualification Menu Edit plus native checkbox uncheck/check, then Done and Apply — adding a first filter is not enough for this CS-2 extra-manipulation check.
+
+```text
+playwright-cli click '[data-feature-id=navbar-report-filter]'
+# tag button.predicate-context-menu on the Category card, click, then Edit
+# .element-grid-custom rows have native input[type=checkbox]; click toggles
+playwright-cli uncheck '[data-qa-el-books="1"]'
+playwright-cli check '[data-qa-el-elec="1"]'
+playwright-cli click '[data-qa-vf-done="1"]'
+playwright-cli click '.filter-apply-button button'
+# oracle: .mstrd-FilterSummaryBar includes 'VIEW FILTERS | Category (in list Electronics)' and not Books
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption leftover VIEW FILTERS Category (in list Books) / grid Books $506,490. Opened Filter Data via [data-feature-id=navbar-report-filter] (bare aria-label=Filter is a 2-element miss). Qualification Menu Edit opened .element-grid-custom with Books checked. playwright-cli uncheck Books then check Electronics enabled Done. After Apply, bar VIEW FILTERS | Category (in list Electronics) and grid Electronics $4,909,404. After Edit with current selections, FILTER > View Filter chip Category Electronics; .mstrd-FilterSummaryBar count 0 in editor.
+## Hover on the consumption Edit caret can open Edit with current selections and unmount the caret, so a subsequent click of .icon-v-down.edit-nav-arrow fails even though the menu is already open.
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'; then if .mstrd-EditItemContainer 'Edit with current selections' is visible, click that LI (tag span.mstr-menu-content). Do not require a second click of the caret; it may already be gone. NEVER click [data-feature-id=navbar-authoring-enter].
+```
+
+Evidence: On Library 26.10 consumption of operator-confirmed advanced sort FB98AE216C4E7C2620956FAF7FBD5FC1, .icon-v-down.edit-nav-arrow was 24x25 at 1601,11 (centre 1613,24) and elementFromPoint hit the caret. playwright-cli hover opened .mstrd-DropdownMenu--dockRight whose only item was .mstrd-EditItemContainer 'Edit with current selections' and unmounted the caret. The follow-up playwright-cli click '.icon-v-down.edit-nav-arrow' then printed Error: does not match any elements (exit 0). Tagging the already-open LI and clicking [data-qa-seamless=1] navigated this tab to .../K53--K46/edit. Did not click navbar-authoring-enter.
+## Committed Global Search for exact name RPT_NormalElementPrompt returns 0 exact-name rows while ranking unrelated RPT_* first and listing RPT_PromptFilter_001 / RPT_AttributeElementPrompt; opening those silently substitutes the unresolved element-prompt fixture.
+
+```text
+const rows=[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem')].filter(e=>e.className.trim()==='mstrd-GlobalSearchResultListItem'&&e.offsetHeight>0);
+const exact=rows.filter(e=>((e.querySelector('.mstrd-GlobalSearchResultListItem-link')||{}).textContent||'').trim()==='RPT_NormalElementPrompt');
+// exact.length===0 on this env. Do NOT click RPT_PromptFilter_001 or RPT_AttributeElementPrompt. Block fixture/DEPENDENCY_BLOCKED.
+```
+
+Evidence: Committed Global Search query RPT_NormalElementPrompt on Library 26.10 tec-l-1183620: title Global Search - Library, counts All (130) Reports (130), 0 .mstrd-QuickSearchShortcutItem. First visible .mstrd-GlobalSearchResultListItem-link was RPT_GrossRevenue. Exact-name rows with textContent === RPT_NormalElementPrompt: 0. Stepping .mstrd-SearchResultsListContainer-content collected 129 unique names; RPT_NormalElementPrompt stayed 0. The same list DID include RPT_PromptFilter_001 and RPT_AttributeElementPrompt. Did not click either substitute. Screenshot 002-search-rpt-normalelementprompt-missing.png.
+## Library report consumption header Move is a.mnu--move-unit; hover opens To Columns (.mnu--move-columns) / To Page-by (.mnu--move-page-by) when the object is already on rows.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=category0]' right
+playwright-cli hover '.mnu--move-unit'
+playwright-cli click '.mnu--move-columns'
+# submenu when object is on rows: To Columns / To Page-by (no To Rows). Classes: a.mnu--move-columns, a.mnu--move-page-by.
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption, Category was on rows (headers Category+Cost, 4 Rows 1 Columns). playwright-cli click '.ag-header-cell[col-id=category0]' right opened .mstrmojo-xtab-menu with item a.item.pop.mnu--move-unit text Move. playwright-cli hover '.mnu--move-unit' opened a sibling .mstrmojo-ui-Menu with a.mnu--move-columns 'To Columns' and a.mnu--move-page-by 'To Page-by' (no To Rows because Category was already on rows). Click .mnu--move-columns flipped Category onto columns: group headers Books/Electronics/Movies/Music, footer 1 Rows 4 Columns. After Edit with current selections, editor .template-editor-content-columns chips were Category + Metric Names and Rows (0).
+## Library report consumption Number Format is .mstrmojo-vi-ui-editors-NumberFormatterEditor; change category via .nf-shortcut-percentage (or currency/fixed) then click .nf-editor-btn-apply, which is disabled until a change.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=cost2]' right
+# tag a.mstrmojo-ui-Menu-item text 'Number Format' then click
+playwright-cli click '.mstrmojo-Button.nf-shortcut-percentage'
+# oracle: .nf-category text Percentage; .nf-editor-btn-apply no longer disabled
+playwright-cli click '.nf-editor-btn-apply'
+# cells ,065 -> 5806452.60%
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption, right-click .ag-header-cell[col-id=cost2] opened .mstrmojo-xtab-menu with Number Format as a.item.mstrmojo-ui-Menu-item (no mnu-- class). Click opened .mstrmojo-Editor.mstrmojo-vi-ui-editors-NumberFormatterEditor.modal titled Number Format. Category is .mstrmojo-ui-Pulldown.nf-PullDown.nf-category (initial Automatic). Shortcuts .mstrmojo-Button.nf-shortcut-currency / .nf-shortcut-percentage / .nf-shortcut-fixed. Apply .nf-editor-btn-apply starts with class disabled until the category changes. Clicking .nf-shortcut-percentage set category Percentage and enabled Apply. After Apply, Cost cells ,065.. became 5806452.60%.. Dialog then unmounted.
+## A My Library shortcut consumption open of a prompted report can skip the first-run prompt and reopen the last executed instance; use navbar-reprompt to record Selected.
+
+```text
+playwright-cli click '[data-feature-id=navbar-reprompt]'; # then read .mstrPromptEditor Selected cart; Apply via div.mstrPromptEditorButtonRun
+```
+
+Evidence: Lane qa-an earlier run-w4 as ai-admin-4 tab-new of 3F1269F1174613C42C4853BE491D0F98 (no /edit). Add to Library was already absent. First hydrate skipped .mstrPromptEditor and rendered 24 Rows, 1 Columns Category/Subcategory/Cost with REPORT FILTERS Region (DESC)=Northeast (Last Updated 09/10/2026 3:05:46 PM). navbar-reprompt then showed Selected: Category Subcategory and Region Northeast. Apply left the same grid.
+## Hover on the consumption Edit caret can open Edit with current selections and unmount the caret; click the already-open LI, never navbar-authoring-enter.
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'
+# if .mstrd-EditItemContainer 'Edit with current selections' is visible, tag and click it.
+# Do not click .icon-v-down.edit-nav-arrow again; it may already be gone.
+# NEVER click [data-feature-id=navbar-authoring-enter].
+```
+
+Evidence: After Remove of Subcategory on 3F1269F1174613C42C4853BE491D0F98, hover of tagged .icon-v-down.edit-nav-arrow (centre 1613,24) opened .mstrd-DropdownMenu whose only item was .mstrd-EditItemContainer 'Edit with current selections' and unmounted the caret. Clicking [data-qa-seamless=1] navigated this tab to .../K53--K46/edit. PUT renderMode 204 twice on instance E07C469DCE4A684601A08D8EFC5A475E. Did not click navbar-authoring-enter. Did not File > Save.
+## On an object-prompted report, consumption Add Attributes stays disabled until the unused attribute is in the prompt Selected list; re-prompt and Add it before Remove can leave one attribute plus one metric.
+
+```text
+playwright-cli click '[data-feature-id=navbar-reprompt]'
+# Available Subcategory, Selected Category; click row then:
+playwright-cli click '.mstrPromptEditor span.mstrBGIcon_tbAdd[title="Add"]'
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+# then:
+playwright-cli click '.ag-header-cell[col-id=subcategory1]' right
+playwright-cli click 'a.mnu--xtab-remove'
+```
+
+Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption leftover Category+Cost (4 rows), header-RMC Add Attributes was class 'item non-int mnu--add-attr disabled' even though Subcategory exists in the project. navbar-reprompt opened the object prompt with Available: Subcategory and Selected: Category. Adding Subcategory then Apply produced headers Category, Subcategory, Cost (24 rows). Header-RMC a.mnu--xtab-remove on .ag-header-cell[col-id=subcategory1] restored Category+Cost (4 rows).
+## A Library report consumption open can be a live executed instance even at 0 Rows, 0 Columns when the authored report filter excludes all data; do not treat the empty-view message as a failed load or invent a prompt.
+
+```text
+playwright-cli --raw eval '() => ({ footer: (document.querySelector(".report-footer__right")||{}).innerText, empty: /No data returned for this view/.test(document.body.innerText||""), prompt: !!document.querySelector(".mstrPromptEditor") })'
+# empty+Last Updated+prompt false => live instance; proceed to Add to Library then Edit with current selections
+```
+
+Evidence: Same live instance 2557EA053549CB652470309F37A9F9E3 executed with 0 .ag-cell and body text 'No data returned for this view. This might be because the applied filter excludes all data.' Footer still had Last Updated 09/10/2026 3:30:12 PM. POST .../instances?useDocumentInstance=true&messageId=2557EA... => 201 then GET checkPrompted=true => 200. Seamless Edit PUT renderMode 204 twice on that same instance; Last Updated unchanged.
 ## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving
