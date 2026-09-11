@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   clickFromMark, clickFromTrend, closeDrawer, initialState, openBucket, openFinding,
-  openMembers, openPrevention, withChartTab, trendFocusTarget, withDrawerView, withReleaseTypes,
-  withSplit, withTooltip, withVolumeMetrics, formatDays,
+  openMembers, openPrevention, withChartTab, trendFocusTarget, withDrawerView, withFeatureRelease,
+  withReleaseTypes, withSplit, withTooltip, withVolumeMetrics, formatDays,
 } from '../../../static/state.mjs'
 
 const click = { kind: 'volume', defectRelease: 'Never' }
@@ -28,6 +28,15 @@ describe('manager drawer state', () => {
     expect(initialState().releaseTypes).toEqual(['all', 'escalated', 'regression'])
     expect(initialState().volumeMetrics).toEqual(['generated', 'fixed'])
     expect(initialState().tooltip).toBeNull()
+    expect(initialState().featureRelease).toBeNull()
+  })
+
+  it('sets featureRelease immutably', () => {
+    const start = initialState()
+    const next = withFeatureRelease(start, '25.12')
+    expect(next.featureRelease).toBe('25.12')
+    expect(start.featureRelease).toBeNull()
+    expect(withFeatureRelease(next, '25.12')).toBe(next)
   })
 
   it('toggles release types immutably and refuses to clear the last type', () => {

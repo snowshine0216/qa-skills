@@ -1,0 +1,18 @@
+{
+  "projects": [
+    "BI-Integrations CTC",
+    "BI-Modeling Editors CTC",
+    "BI-Dashboards CTC",
+    "BI-Framework CTC",
+    "BI-SecAuth CTC"
+  ],
+  "issueType": "Feature",
+  "releaseField": "Release[Version Picker (single version)]",
+  "qaOwnerField": "QA Owner[User Picker (single user)]",
+  "qaOwnerExclude": [
+    { "accountId": "557058:dc4024d3-c1b5-48d2-9500-d7b2c8094f0f", "displayName": "Mingzhi Zhu" },
+    { "accountId": "5adf2f2f2d1bf924e1fbe451", "displayName": "Yuwei Yang" },
+    { "accountId": "5b72cdd67cefaf05bcc3681a", "displayName": "Meijing (Iris) Zhou" }
+  ],
+  "githubOwners": ["mstr-kiai"]
+}

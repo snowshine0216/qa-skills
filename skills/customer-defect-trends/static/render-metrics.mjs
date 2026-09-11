@@ -20,11 +20,39 @@ const metricRow = (metric) => {
   </tr>`
 }
 
-export function renderMetrics(metrics) {
+const cohortOf = (options) => options?.cohort ?? options?.features ?? null
+
+const cohortRelease = (cohort, options) => options?.featureRelease ?? cohort.release
+
+const cohortCount = (cohort, release) => {
+  const rows = Array.isArray(cohort.rows) ? cohort.rows : []
+  const matched = rows.filter((row) => row.release === release)
+  return matched.length > 0 ? matched.length : rows.length
+}
+
+const capturedDiffsOf = (cohort, release) => {
+  if (!Number.isFinite(cohort.capturedDiffs)) return null
+  const rows = Array.isArray(cohort.rows) ? cohort.rows : []
+  const matched = rows.filter((row) => row.release === release)
+  if (matched.length === 0) return cohort.capturedDiffs
+  return matched.filter((row) => Number.isFinite(row.churnLoc)).length
+}
+
+const metricsHeading = (options) => {
+  const cohort = cohortOf(options)
+  const release = cohort == null ? null : cohortRelease(cohort, options)
+  if (!release) return 'Metrics'
+  const n = cohortCount(cohort, release)
+  const captured = capturedDiffsOf(cohort, release)
+  if (captured == null) return `Metrics — Jira Release ${release} · ${n} features`
+  return `Metrics — Jira Release ${release} · ${n} features · ${captured}/${n} features with diffs`
+}
+
+export function renderMetrics(metrics, options) {
   if (!Array.isArray(metrics)) return ''
   return `
     <section class="block" data-metrics>
-      <h2>Metrics</h2>
+      <h2>${escapeHtml(metricsHeading(options))}</h2>
       <p class="caption">Value is withheld or unknown when the rate cannot be computed; that is not a zero. Click a metric for numerator and denominator members.</p>
       <table class="mix">
         <thead>

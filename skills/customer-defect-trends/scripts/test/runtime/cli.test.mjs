@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { main, parseArgs, usage } from '../../cli.mjs'
+import { buildCqtCohort } from '../../lib/analytics/cqtCohort.mjs'
+import { analyticsMetricsPath } from '../../lib/analytics/paths.mjs'
 import { writeCustomerIndex } from '../../lib/customer/index.mjs'
 import { shadowReportPath } from '../../lib/migration/paths.mjs'
 import { MANAGER_SCHEMA_VERSION } from '../../lib/projection/project.mjs'
@@ -11,6 +13,10 @@ import { snapshotDir } from '../../lib/refresh/store.mjs'
 import { baselineBundle, plantSnapshotTree, shadowBundle } from '../migration/fixtures/bundles.mjs'
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '../source/fixtures/population.json')
+const RELEASE_COHORT_FIXTURE = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../analytics/fixtures/release-cohort-population.json',
+)
 const dirs = []
 const tempRoot = () => {
   const dir = mkdtempSync(join(tmpdir(), 'cdt-trends-cli-'))
@@ -37,6 +43,8 @@ describe('cli', () => {
       verb: 'refresh',
       outputDir: '/tmp/out',
       jiraFixture: 'x.json',
+      analyticsInput: null,
+      deliveryIndexDir: null,
       host: null,
       port: null,
       help: false,
@@ -46,6 +54,9 @@ describe('cli', () => {
       baselineDir: null,
       from: null,
       to: null,
+      release: null,
+      feature: null,
+      gist: null,
     })
   })
 
@@ -73,8 +84,46 @@ describe('cli', () => {
     expect(stdout).not.toMatch(/assessment pending/)
   })
 
+  it('refresh --analytics-input publishes metrics that are not all analytics-input-absent', async () => {
+    expect(usage()).toMatch(/--analytics-input/)
+    const outputRoot = tempRoot()
+    const analyticsPath = join(tempRoot(), 'analytics-input.json')
+    writeFileSync(analyticsPath, `${JSON.stringify(buildCqtCohort({
+      features: [{ featureKey: 'FEAT-1' }, { featureKey: 'FEAT-2' }],
+      testDefects: [{ key: 'T-1' }, { key: 'T-2' }, { key: 'T-3' }],
+      customerDefects: [{ key: 'C-1' }, { key: 'C-2' }],
+    }), null, 2)}\n`)
+    expect(parseArgs([
+      'refresh',
+      '--output-dir',
+      outputRoot,
+      '--jira-fixture',
+      FIXTURE,
+      '--analytics-input',
+      analyticsPath,
+    ]).analyticsInput).toBe(analyticsPath)
+    const logs = []
+    const code = await main(
+      ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE, '--analytics-input', analyticsPath],
+      { stdout: (text) => logs.push(text) },
+    )
+    expect(code).toBe(0)
+    const snapshotRoot = snapshotDir(outputRoot, currentOf(outputRoot).snapshotId)
+    const metrics = JSON.parse(readFileSync(analyticsMetricsPath(snapshotRoot), 'utf8'))
+    expect(metrics.every((metric) => metric.reason === 'analytics-input-absent')).toBe(false)
+    const volume = metrics.find((metric) => metric.metricId === 'released-change-volume')
+    expect(volume.status).toBe('computed')
+    expect(volume.value).toBe(2)
+    const ratio = metrics.find((metric) => metric.metricId === 'test-customer-defect-ratio')
+    expect(ratio.value).toBe(3 / 2)
+    expect(ratio.value).not.toBe(4)
+    expect(logs.join('')).toMatch(/published snapshot/)
+  })
+
   it('lists project in usage', () => {
     expect(usage()).toMatch(/project/)
+    expect(usage()).toMatch(/--delivery-index-dir/)
+    expect(parseArgs(['project', '--delivery-index-dir', '/tmp/cqt']).deliveryIndexDir).toBe('/tmp/cqt')
   })
 
   it('refresh then project writes manager.json for the fixture population', async () => {
@@ -86,16 +135,235 @@ describe('cli', () => {
       io,
     )).toBe(0)
     expect(await main(['project', '--output-dir', outputRoot], io)).toBe(0)
-    const publishedRoot = snapshotDir(outputRoot, currentOf(outputRoot).snapshotId)
+    const current = currentOf(outputRoot)
+    const publishedRoot = snapshotDir(outputRoot, current.snapshotId)
     const path = join(publishedRoot, 'projections', 'manager.json')
     expect(existsSync(path)).toBe(true)
     const projection = JSON.parse(readFileSync(path, 'utf8'))
     expect(projection.schemaVersion).toBe(MANAGER_SCHEMA_VERSION)
-    expect(projection.snapshotId).toBe(currentOf(outputRoot).snapshotId)
+    expect(projection.snapshotId).toBe(current.snapshotId)
+    expect(projection.health.snapshotId).toBe(current.snapshotId)
+    expect(projection.health.refreshStatus).toBe(current.refreshStatus)
+    expect(projection.health.refreshStatus).toBe('published')
+    expect(projection.health.fullRefreshComplete).toBe(true)
+    expect(projection.health.lastSuccessfulRefreshAt).toBe(current.publishedAt)
     const recordCount = jsonNames(join(publishedRoot, 'records')).length
     expect(recordCount).toBe(8)
     expect(projection.strip.population).toBe(recordCount)
+    expect(projection.releases.calendar.buckets.length).toBeGreaterThan(0)
+    expect(projection.releases.calendar.buckets.every((bucket) => bucket.featuresReleased === 0)).toBe(true)
     expect(logs.join('')).toContain(`wrote ${path} (8 records)`)
+  })
+
+  it('project --analytics-input writes cohort metrics onto the published snapshot without a new snapshot', async () => {
+    expect(usage()).toMatch(/project --analytics-input/)
+    const skillMd = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../SKILL.md'), 'utf8')
+    expect(skillMd).toMatch(/project --analytics-input/)
+    const outputRoot = tempRoot()
+    const analyticsPath = join(tempRoot(), 'cqt-source.json')
+    writeFileSync(analyticsPath, `${JSON.stringify({
+      features: [{ featureKey: 'FEAT-1' }, { featureKey: 'FEAT-2' }],
+      testDefects: [{ key: 'T-1' }, { key: 'T-2' }, { key: 'T-3' }],
+      customerDefects: [{ key: 'C-1' }, { key: 'C-2' }],
+      asOf: '2026-09-10T00:00:00.000Z',
+      windowDays: 90,
+      cutoffAt: '2025-12-31T00:00:00.000Z',
+    }, null, 2)}\n`)
+    expect(await main(
+      ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE],
+      { stdout: () => {} },
+    )).toBe(0)
+    const current = currentOf(outputRoot)
+    const snapshotRoot = snapshotDir(outputRoot, current.snapshotId)
+    const absent = JSON.parse(readFileSync(analyticsMetricsPath(snapshotRoot), 'utf8'))
+    expect(absent.find((metric) => metric.metricId === 'released-change-volume').reason)
+      .toBe('analytics-input-absent')
+    const logs = []
+    const code = await main(
+      ['project', '--output-dir', outputRoot, '--analytics-input', analyticsPath],
+      { stdout: (text) => logs.push(text) },
+    )
+    expect(code).toBe(0)
+    expect(currentOf(outputRoot).snapshotId).toBe(current.snapshotId)
+    const metrics = JSON.parse(readFileSync(analyticsMetricsPath(snapshotRoot), 'utf8'))
+    const volume = metrics.find((metric) => metric.metricId === 'released-change-volume')
+    expect(volume.status).toBe('computed')
+    expect(volume.value).toBe(2)
+    const ratio = metrics.find((metric) => metric.metricId === 'test-customer-defect-ratio')
+    expect(ratio.value).toBe(3 / 2)
+    expect(ratio.value).not.toBe(4)
+    const projection = JSON.parse(readFileSync(join(snapshotRoot, 'projections', 'manager.json'), 'utf8'))
+    const projectedVolume = projection.analytics.metrics.find((row) => row.metricId === 'released-change-volume')
+    expect(projectedVolume.status).toBe('computed')
+    expect(projectedVolume.value).toBe(2)
+    const projectedRatio = projection.analytics.metrics.find((row) => row.metricId === 'test-customer-defect-ratio')
+    expect(projectedRatio.status).toBe('computed')
+    expect(projectedRatio.value).toBe(3 / 2)
+    expect(projectedRatio.value).not.toBe(4)
+    expect(projection.health.refreshStatus).toBe('published')
+    expect(projection.health.fullRefreshComplete).toBe(true)
+    expect(projection.health.snapshotId).toBe(current.snapshotId)
+    expect(logs.join('')).toContain(`wrote ${join(snapshotRoot, 'projections', 'manager.json')}`)
+  })
+
+  it('project --delivery-index-dir overlays CQT feature counts onto matching calendar buckets', async () => {
+    expect(usage()).toMatch(/--delivery-index-dir/)
+    expect(parseArgs(['project', '--delivery-index-dir', '/tmp/cqt']).deliveryIndexDir).toBe('/tmp/cqt')
+    const skillMd = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../SKILL.md'), 'utf8')
+    expect(skillMd).toMatch(/--delivery-index-dir DIR/)
+    const outputRoot = tempRoot()
+    expect(await main(
+      ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE],
+      { stdout: () => {} },
+    )).toBe(0)
+    const deliveryIndexDir = join(outputRoot, 'cqt')
+    mkdirSync(deliveryIndexDir, { recursive: true })
+    writeFileSync(
+      join(deliveryIndexDir, 'index-26.07.json'),
+      `${JSON.stringify({ features: [{ featureKey: 'FEAT-1' }, { featureKey: 'FEAT-2' }] }, null, 2)}\n`,
+    )
+    expect(await main(
+      ['project', '--output-dir', outputRoot, '--delivery-index-dir', deliveryIndexDir],
+      { stdout: () => {} },
+    )).toBe(0)
+    const publishedRoot = snapshotDir(outputRoot, currentOf(outputRoot).snapshotId)
+    const projection = JSON.parse(readFileSync(join(publishedRoot, 'projections', 'manager.json'), 'utf8'))
+    const bucket = projection.releases.calendar.buckets.find((row) => row.name === '26.07')
+    expect(bucket).toMatchObject({ name: '26.07', featuresReleased: 2, churnLoc: null })
+  })
+
+  it('lists ingest-cohort and --release in usage', () => {
+    expect(usage()).toMatch(/ingest-cohort/)
+    expect(usage()).toMatch(/--release/)
+    expect(parseArgs(['ingest-cohort', '--release', '25.12'])).toEqual({
+      verb: 'ingest-cohort',
+      outputDir: null,
+      jiraFixture: null,
+      analyticsInput: null,
+      deliveryIndexDir: null,
+      host: null,
+      port: null,
+      help: false,
+      resume: false,
+      key: null,
+      overlay: null,
+      baselineDir: null,
+      from: null,
+      to: null,
+      release: '25.12',
+      feature: null,
+      gist: null,
+    })
+    const skillMd = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../SKILL.md'), 'utf8')
+    expect(skillMd).toMatch(/ingest-cohort/)
+    expect(skillMd).toMatch(/--release YY\.MM/)
+    expect(skillMd).toMatch(/Automatic acceptance is not enabled/)
+  })
+
+  it('ingest-cohort --release 25.12 writes Feature census onto the published snapshot', async () => {
+    const outputRoot = tempRoot()
+    expect(await main(
+      ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE],
+      { stdout: () => {} },
+    )).toBe(0)
+    const current = currentOf(outputRoot)
+    const recordsDir = publishedRecordsDir(outputRoot)
+    for (const name of jsonNames(recordsDir).slice(0, 2)) {
+      const path = join(recordsDir, name)
+      const record = JSON.parse(readFileSync(path, 'utf8'))
+      writeFileSync(path, `${JSON.stringify({
+        ...record,
+        reportBuild: 'MicroStrategy ONE December 2025',
+      }, null, 2)}\n`)
+    }
+    const logs = []
+    const code = await main(
+      [
+        'ingest-cohort',
+        '--release',
+        '25.12',
+        '--output-dir',
+        outputRoot,
+        '--jira-fixture',
+        RELEASE_COHORT_FIXTURE,
+      ],
+      { stdout: (text) => logs.push(text) },
+    )
+    expect(code).toBe(0)
+    expect(currentOf(outputRoot).snapshotId).toBe(current.snapshotId)
+    const snapshotRoot = snapshotDir(outputRoot, current.snapshotId)
+    const metrics = JSON.parse(readFileSync(analyticsMetricsPath(snapshotRoot), 'utf8'))
+    const volume = metrics.find((metric) => metric.metricId === 'released-change-volume')
+    expect(volume.status).toBe('computed')
+    expect(volume.value).toBe(2)
+    const ratio = metrics.find((metric) => metric.metricId === 'test-customer-defect-ratio')
+    expect(ratio.value).toBe(3 / 2)
+    expect(ratio.value).not.toBe(4)
+    const sidecar = JSON.parse(readFileSync(join(snapshotRoot, 'cohorts', '25.12', 'features.json'), 'utf8'))
+    expect(sidecar.release).toBe('25.12')
+    expect(sidecar.cohortId).toBe('jira-release-25.12')
+    expect(sidecar.features.map((row) => row.key)).toEqual(['FEAT-1', 'FEAT-2'])
+    expect(sidecar.features.every((row) => row.outcome === 'unresolved')).toBe(true)
+    const prsPath = join(snapshotRoot, 'cohorts', '25.12', 'prs.json')
+    expect(existsSync(prsPath)).toBe(true)
+    const prs = JSON.parse(readFileSync(prsPath, 'utf8'))
+    expect(prs.features.map((row) => row.key)).toEqual(['FEAT-1', 'FEAT-2'])
+    expect(prs.features.some((row) => Array.isArray(row.prs) && row.prs.length === 0)).toBe(true)
+    const feat1Prs = prs.features.find((row) => row.key === 'FEAT-1').prs
+    expect(feat1Prs).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        url: 'https://github.com/mstr-kiai/web-dossier/pull/42',
+        owner: 'mstr-kiai',
+        repo: 'web-dossier',
+        number: 42,
+      }),
+    ]))
+    expect(feat1Prs.map((row) => row.number)).not.toContain(9)
+    const projection = JSON.parse(readFileSync(join(snapshotRoot, 'projections', 'manager.json'), 'utf8'))
+    expect(projection.health.refreshStatus).toBe('published')
+    expect(projection.health.snapshotId).toBe(current.snapshotId)
+    expect(projection.features.rows.map((row) => row.key)).toEqual(['FEAT-1', 'FEAT-2'])
+    expect(projection.features.rows.find((row) => row.key === 'FEAT-1').prs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          url: 'https://github.com/mstr-kiai/web-dossier/pull/42',
+          owner: 'mstr-kiai',
+          repo: 'web-dossier',
+          number: 42,
+        }),
+      ]),
+    )
+    expect(projection.features.rows.some((row) => row.prs.length === 0)).toBe(true)
+    expect(JSON.stringify(projection.features.rows)).not.toMatch(/"loc"|churnLoc":[1-9]/)
+    const churn = metrics.find((metric) => metric.metricId === 'delivered-code-churn')
+    expect(churn.status).toBe('withheld')
+    expect(churn.reason).toBe('minority-prs-captured')
+    expect(churn.value).toBeNull()
+    expect(churn.value).not.toBe(0)
+    const stdout = logs.join('')
+    expect(stdout).toContain('ingested cohort jira-release-25.12 (2 features, 3 test, 2 customer)\n')
+    expect(stdout).toContain(`wrote ${join(snapshotRoot, 'projections', 'manager.json')}`)
+  })
+
+  it('ingest-cohort without --release exits 2', async () => {
+    const logs = []
+    const code = await main(
+      ['ingest-cohort', '--output-dir', tempRoot()],
+      { stdout: (text) => logs.push(text), stderr: (text) => logs.push(text) },
+    )
+    expect(code).toBe(2)
+    expect(logs.join('')).toMatch(/ingest-cohort/)
+    expect(logs.join('')).toMatch(/--release/)
+  })
+
+  it('ingest-cohort with an invalid --release token exits 2', async () => {
+    const logs = []
+    const code = await main(
+      ['ingest-cohort', '--release', 'foo', '--output-dir', tempRoot()],
+      { stdout: (text) => logs.push(text), stderr: (text) => logs.push(text) },
+    )
+    expect(code).toBe(2)
+    expect(logs.join('')).toMatch(/Usage:/)
   })
 
   it('lists serve in usage and binds via serveOnce', async () => {
@@ -105,6 +373,8 @@ describe('cli', () => {
       verb: 'serve',
       outputDir: null,
       jiraFixture: null,
+      analyticsInput: null,
+      deliveryIndexDir: null,
       host: '127.0.0.1',
       port: '0',
       help: false,
@@ -114,6 +384,9 @@ describe('cli', () => {
       baselineDir: null,
       from: null,
       to: null,
+      release: null,
+      feature: null,
+      gist: null,
     })
     const logs = []
     const code = await main(
@@ -142,6 +415,8 @@ describe('cli', () => {
       verb: 'accept-overlay',
       outputDir: '/tmp/out',
       jiraFixture: null,
+      analyticsInput: null,
+      deliveryIndexDir: null,
       host: null,
       port: null,
       help: false,
@@ -151,11 +426,56 @@ describe('cli', () => {
       baselineDir: null,
       from: null,
       to: null,
+      release: null,
+      feature: null,
+      gist: null,
     })
     expect(parseArgs(['draft-overlays', '--resume'])).toMatchObject({
       verb: 'draft-overlays',
       resume: true,
     })
+  })
+
+  it('lists tag-introductions and accept-introduction in usage', () => {
+    expect(usage()).toMatch(/tag-introductions/)
+    expect(usage()).toMatch(/accept-introduction/)
+    expect(parseArgs(['tag-introductions', '--release', '25.12', '--resume'])).toMatchObject({
+      verb: 'tag-introductions',
+      release: '25.12',
+      resume: true,
+    })
+    expect(parseArgs([
+      'accept-introduction',
+      '--release',
+      '25.12',
+      '--key',
+      'BCFR-C001',
+      '--feature',
+      'FEAT-1',
+    ])).toMatchObject({
+      verb: 'accept-introduction',
+      release: '25.12',
+      key: 'BCFR-C001',
+      feature: 'FEAT-1',
+    })
+    expect(parseArgs([
+      'accept-introduction',
+      '--key',
+      'BCFR-C001',
+      '--feature',
+      'none',
+      '--gist',
+      'Coverage missed the export filter.',
+    ])).toMatchObject({
+      verb: 'accept-introduction',
+      key: 'BCFR-C001',
+      feature: 'none',
+      gist: 'Coverage missed the export filter.',
+    })
+    const skillMd = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../SKILL.md'), 'utf8')
+    expect(skillMd).toMatch(/tag-introductions/)
+    expect(skillMd).toMatch(/accept-introduction/)
+    expect(skillMd).toMatch(/Automatic acceptance is not enabled/)
   })
 
   it('accept-overlay persists a partial bundle via CLI', async () => {
@@ -234,6 +554,8 @@ describe('cli', () => {
       verb: 'shadow-migrate',
       outputDir: '/tmp/b',
       jiraFixture: null,
+      analyticsInput: null,
+      deliveryIndexDir: null,
       host: null,
       port: null,
       help: false,
@@ -243,6 +565,9 @@ describe('cli', () => {
       baselineDir: '/tmp/a',
       from: null,
       to: null,
+      release: null,
+      feature: null,
+      gist: null,
     })
     expect(parseArgs(['cutover', '--output-dir', '/tmp/out', '--from', 'snap-a', '--to', 'snap-b'])).toMatchObject({
       verb: 'cutover',

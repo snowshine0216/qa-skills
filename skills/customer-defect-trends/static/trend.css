@@ -44,6 +44,8 @@
 .trend-swatch.yes { color: var(--yes); background: var(--yes); }
 .trend-swatch.not { color: var(--no); background: var(--no); }
 .trend-swatch.reg { color: var(--reg); background: var(--reg); }
+.trend-swatch.feat { color: var(--focus); background: var(--focus); }
+.trend-swatch.churn { color: var(--no); background: var(--no); }
 .trend-swatch.dashed {
   background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px);
 }
@@ -54,11 +56,15 @@
 .trend-line.trend-yes { stroke: var(--yes); }
 .trend-line.trend-not { stroke: var(--no); }
 .trend-line.trend-reg { stroke: var(--reg); }
+.trend-line.trend-feat { stroke: var(--focus); }
+.trend-line.trend-churn { stroke: var(--no); }
 .trend-dot { cursor: pointer; }
 .trend-dot.trend-ink { fill: var(--ink); }
 .trend-dot.trend-yes { fill: var(--yes); }
 .trend-dot.trend-not { fill: var(--no); }
 .trend-dot.trend-reg { fill: var(--reg); }
+.trend-dot.trend-feat { fill: var(--focus); }
+.trend-dot.trend-churn { fill: var(--no); }
 .trend-hit { fill: transparent; stroke: transparent; cursor: pointer; }
 .trend-hit:focus { stroke: var(--ink); stroke-width: 2; }
 .trend-tooltip-panel { fill: var(--panel); stroke: var(--rule); }

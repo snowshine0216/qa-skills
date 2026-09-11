@@ -4,7 +4,8 @@ import { applyReleaseControl } from './release-controls.mjs'
 import { trendRowsFor } from './render-release.mjs'
 import {
   clickFromMark, clickFromTrend, closeDrawer, openBucket, openFinding, openIssue, openMembers,
-  openPrevention, trendFocusTarget, withDrawerView, withExpanded, withSplit, withTooltip,
+  openPrevention, trendFocusTarget, withDrawerView, withExpanded, withFeatureRelease, withSplit,
+  withTooltip,
 } from './state.mjs'
 
 const pointerPosition = (event) => {
@@ -101,6 +102,13 @@ const onPrevention = async (ctx, event) => {
 const onClick = async (ctx, event) => {
   const split = event.target.closest('[data-split-choice]')
   if (split) return commit(ctx, withSplit(ctx.getState(), split.getAttribute('data-split-choice')))
+  const featureRelease = event.target.closest('[data-feature-release]')
+  if (featureRelease) {
+    return commit(ctx, withFeatureRelease(
+      ctx.getState(),
+      featureRelease.getAttribute('data-feature-release'),
+    ))
+  }
   const controls = applyReleaseControl(ctx.getState(), event.target)
   if (controls) return commit(ctx, controls)
   const point = trendPointFromEvent(event)

@@ -10,7 +10,7 @@ const squaredDistance = (point, target) => (
 )
 
 export const nearestTrendPoint = (points, target) => points.reduce((nearest, point) => (
-  !nearest || squaredDistance(point, target) <= squaredDistance(nearest, target)
+  !nearest || squaredDistance(point, target) < squaredDistance(nearest, target)
     ? point
     : nearest
 ), null)
@@ -71,7 +71,7 @@ const seriesAttrs = (item, row) => {
   const bucket = item.bucket ?? {}
   return [
     `data-series="${escapeHtml(item.key)}"`,
-    `data-kind="${escapeHtml(bucket.kind)}"`,
+    bucket.kind ? `data-kind="${escapeHtml(bucket.kind)}"` : '',
     `data-release="${escapeHtml(row.name)}"`,
     bucket.type ? `data-type="${escapeHtml(bucket.type)}"` : '',
   ].filter(Boolean).join(' ')

@@ -1,0 +1,79 @@
+{
+  "issues": [
+    {
+      "key": "FEAT-1",
+      "fields": {
+        "summary": "Release feature one",
+        "issuetype": { "name": "Feature" },
+        "status": { "name": "Done" }
+      }
+    },
+    {
+      "key": "FEAT-2",
+      "fields": {
+        "summary": "Release feature two",
+        "issuetype": { "name": "Feature" },
+        "status": { "name": "Done" }
+      }
+    },
+    {
+      "key": "T-1",
+      "fields": {
+        "summary": "Child defect one",
+        "issuetype": { "name": "Defect" },
+        "parent": { "key": "FEAT-1" }
+      }
+    },
+    {
+      "key": "T-2",
+      "fields": {
+        "summary": "Child defect two",
+        "issuetype": { "name": "Defect" },
+        "parent": { "key": "FEAT-1" }
+      }
+    },
+    {
+      "key": "T-3",
+      "fields": {
+        "summary": "Child defect three",
+        "issuetype": { "name": "Defect" },
+        "parent": { "key": "FEAT-2" }
+      }
+    },
+    {
+      "key": "STORY-1",
+      "fields": {
+        "summary": "Child story one",
+        "issuetype": { "name": "Story" },
+        "parent": { "key": "FEAT-1" }
+      }
+    },
+    {
+      "key": "TASK-1",
+      "fields": {
+        "summary": "Child task one",
+        "issuetype": { "name": "Task" },
+        "parent": { "key": "FEAT-2" }
+      }
+    }
+  ],
+  "comments": {
+    "FEAT-1": [
+      "see https://github.com/mstr-kiai/web-dossier/pull/42"
+    ]
+  },
+  "pullRequests": [
+    {
+      "title": "FEAT-1; library filter",
+      "url": "https://github.com/mstr-kiai/web-dossier/pull/7",
+      "number": 7,
+      "repository": { "nameWithOwner": "mstr-kiai/web-dossier" }
+    },
+    {
+      "title": "BCIN-9779; noise",
+      "url": "https://github.com/mstr-kiai/web-dossier/pull/9",
+      "number": 9,
+      "repository": { "nameWithOwner": "mstr-kiai/web-dossier" }
+    }
+  ]
+}

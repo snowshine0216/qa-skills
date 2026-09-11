@@ -44,7 +44,7 @@ const linkedTo = (defects, changeId) =>
 const couldBelong = (defects, changeId) =>
   defects.filter((defect) => (defect.couldBelongTo ?? []).includes(changeId))
 
-function labelOutcome({ changeId, defects, outcomeSources, window }) {
+export function labelOutcome({ changeId, defects, outcomeSources, window }) {
   const linked = linkedTo(defects, changeId)
   if (linked.some((defect) => defect.attribution === 'resolved')) {
     return { outcome: 'escape', knownCustomerEscape: true }

@@ -155,4 +155,49 @@ describe('buildOutcomeMetrics', () => {
     expect(families[0].linkedChangeIds).toEqual([OUTCOME_CHANGE_IDS.escape])
     expect(exposure.quantity).toBe(50)
   })
+
+  it('withholds proven-introduction-share as not-cda-proof when selected-only has customer families', () => {
+    const census = freezeCensus(outcomeCensus())
+    const families = linkedFamilies()
+    const metrics = buildOutcomeMetrics({
+      ...outcomeContext,
+      census,
+      families,
+    })
+    const proven = byMetricId(metrics)['proven-introduction-share']
+    expect(proven.status).toBe('withheld')
+    expect(proven.eligibility).toBe('not-evaluable')
+    expect(proven.value).toBeNull()
+    expect(proven.value).not.toBe(0)
+    expect(proven.reason).toBe('not-cda-proof')
+  })
+
+  it('computes proven-introduction-share under census proofCoverage', () => {
+    const census = freezeCensus(outcomeCensus())
+    const families = linkedFamilies()
+    const metrics = buildOutcomeMetrics({
+      ...outcomeContext,
+      census,
+      families,
+      proofCoverage: 'census',
+    })
+    const proven = byMetricId(metrics)['proven-introduction-share']
+    expect(proven.status).toBe('computed')
+    expect(proven.eligibility).toBe('eligible')
+    expect(proven.reason).toBeNull()
+  })
+
+  it('withholds proven-introduction-share when there are no customer families', () => {
+    const census = freezeCensus(outcomeCensus())
+    const metrics = buildOutcomeMetrics({
+      ...outcomeContext,
+      census,
+      families: [],
+    })
+    const proven = byMetricId(metrics)['proven-introduction-share']
+    expect(proven.status).toBe('withheld')
+    expect(proven.reason).toBe('zero-customer-denominator')
+    expect(proven.value).toBeNull()
+    expect(proven.value).not.toBe(0)
+  })
 })

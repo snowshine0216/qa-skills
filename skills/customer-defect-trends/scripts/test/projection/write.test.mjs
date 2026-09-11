@@ -142,6 +142,100 @@ describe('writeManagerProjection', () => {
     expect(projection.strip.unlabeled.rcaClass.labeled).toBe(1)
   })
 
+  it('keeps featuresReleased at 0 without deliveryIndexDir or delivery', async () => {
+    const outputRoot = tempRoot()
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001', defectRelease: '25.12' }))
+    mkdirSync(join(outputRoot, 'cqt'), { recursive: true })
+    writeFileSync(
+      join(outputRoot, 'cqt', 'index-25.12.json'),
+      `${JSON.stringify({ features: [{ featureKey: 'FEAT-1' }, { featureKey: 'FEAT-2' }] }, null, 2)}\n`,
+    )
+    const { projection } = await writeManagerProjection(outputRoot)
+    expect(projection.releases.calendar.buckets[0]).toMatchObject({
+      name: '25.12',
+      featuresReleased: 0,
+      churnLoc: null,
+    })
+  })
+
+  it('attaches featuresReleased from deliveryIndexDir CQT index files', async () => {
+    const outputRoot = tempRoot()
+    const deliveryIndexDir = join(outputRoot, 'cqt-index')
+    mkdirSync(deliveryIndexDir, { recursive: true })
+    writeFileSync(
+      join(deliveryIndexDir, 'index-25.12.json'),
+      `${JSON.stringify({
+        release: '25.12',
+        featureCount: 409,
+        features: Array.from({ length: 18 }, (_, i) => ({ featureKey: `FEAT-${i + 1}`, count: 1 })),
+      }, null, 2)}\n`,
+    )
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001', defectRelease: '25.12' }))
+    const { projection } = await writeManagerProjection(outputRoot, { deliveryIndexDir })
+    expect(projection.releases.calendar.buckets[0]).toMatchObject({
+      name: '25.12',
+      featuresReleased: 18,
+      churnLoc: null,
+    })
+  })
+
+  it('lets a 31-row Feature sidecar win over deliveryIndexDir CQT 18', async () => {
+    const outputRoot = tempRoot()
+    const deliveryIndexDir = join(outputRoot, 'cqt-index')
+    mkdirSync(deliveryIndexDir, { recursive: true })
+    writeFileSync(
+      join(deliveryIndexDir, 'index-25.12.json'),
+      `${JSON.stringify({
+        release: '25.12',
+        featureCount: 409,
+        features: Array.from({ length: 18 }, (_, i) => ({ featureKey: `CQT-${i + 1}`, count: 1 })),
+      }, null, 2)}\n`,
+    )
+    mkdirSync(join(outputRoot, 'cohorts', '25.12'), { recursive: true })
+    writeFileSync(
+      join(outputRoot, 'cohorts', '25.12', 'features.json'),
+      `${JSON.stringify({
+        release: '25.12',
+        cohortId: 'jira-release-25.12',
+        features: Array.from({ length: 31 }, (_, i) => ({
+          key: `FEAT-${i + 1}`,
+          summary: `Feature ${i + 1}`,
+          release: '25.12',
+          defectKeys: [],
+          outcome: 'unresolved',
+        })),
+      }, null, 2)}\n`,
+    )
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001', defectRelease: '25.12' }))
+    const { projection } = await writeManagerProjection(outputRoot, { deliveryIndexDir })
+    expect(projection.releases.calendar.buckets[0]).toMatchObject({
+      name: '25.12',
+      featuresReleased: 31,
+      churnLoc: null,
+    })
+    expect(projection.features.rows).toHaveLength(31)
+  })
+
+  it('prefers options.delivery over deliveryIndexDir', async () => {
+    const outputRoot = tempRoot()
+    const deliveryIndexDir = join(outputRoot, 'cqt-index')
+    mkdirSync(deliveryIndexDir, { recursive: true })
+    writeFileSync(
+      join(deliveryIndexDir, 'index-25.12.json'),
+      `${JSON.stringify({ features: [{ featureKey: 'FEAT-1' }, { featureKey: 'FEAT-2' }] }, null, 2)}\n`,
+    )
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001', defectRelease: '25.12' }))
+    const { projection } = await writeManagerProjection(outputRoot, {
+      deliveryIndexDir,
+      delivery: { featuresByCalendar: { '25.12': 18 } },
+    })
+    expect(projection.releases.calendar.buckets[0]).toMatchObject({
+      name: '25.12',
+      featuresReleased: 18,
+      churnLoc: null,
+    })
+  })
+
   it('loads analytics/metrics.json onto the manager payload with the same snapshotId and no leakage', async () => {
     const outputRoot = tempRoot()
     const snapshotId = 'snap-write-analytics'
@@ -163,6 +257,118 @@ describe('writeManagerProjection', () => {
     expect(projection.health.calendarPolicyCaption).toBe(CALENDAR_POLICY_CAPTION)
     expect(projection.health.calendarPolicyVersion).toBe(CURRENT_CALENDAR_POLICY)
     expect(projection.health.snapshotId).toBe(snapshotId)
+  })
+
+  it('leaves features null when no cohort sidecar exists', async () => {
+    const outputRoot = tempRoot()
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001' }))
+    const { projection } = await writeManagerProjection(outputRoot)
+    expect(projection.features).toBeNull()
+  })
+
+  it('loads planted cohorts/25.12/features.json onto the manager projection', async () => {
+    const outputRoot = tempRoot()
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001' }))
+    mkdirSync(join(outputRoot, 'cohorts', '25.12'), { recursive: true })
+    writeFileSync(
+      join(outputRoot, 'cohorts', '25.12', 'features.json'),
+      `${JSON.stringify({
+        release: '25.12',
+        cohortId: 'jira-release-25.12',
+        features: [
+          {
+            key: 'FEAT-1',
+            summary: 'One',
+            release: '25.12',
+            defectKeys: ['T-1', 'T-2'],
+            outcome: 'unresolved',
+          },
+          {
+            key: 'FEAT-2',
+            summary: 'Two',
+            release: '25.12',
+            defectKeys: ['T-3'],
+            outcome: 'unresolved',
+          },
+        ],
+      }, null, 2)}\n`,
+    )
+    mkdirSync(join(outputRoot, 'cohorts', 'not-a-release'), { recursive: true })
+    writeFileSync(
+      join(outputRoot, 'cohorts', 'not-a-release', 'features.json'),
+      `${JSON.stringify({ release: 'not-a-release', features: [{ key: 'SKIP' }] }, null, 2)}\n`,
+    )
+    const { projection } = await writeManagerProjection(outputRoot)
+    expect(projection.features.rows).toHaveLength(2)
+    expect(projection.features.release).toBe('25.12')
+    expect(projection.features.cohortId).toBe('jira-release-25.12')
+    expect(projection.features.releases).toEqual(['25.12'])
+    expect(projection.features.rows.map((row) => row.key)).toEqual(['FEAT-1', 'FEAT-2'])
+    expect(projection.features.rows.map((row) => row.prs)).toEqual([[], []])
+  })
+
+  it('merges planted cohorts/25.12/prs.json onto Feature rows', async () => {
+    const outputRoot = tempRoot()
+    await writeRecord(outputRoot, trendsRecord({ key: 'BCFR-T001' }))
+    mkdirSync(join(outputRoot, 'cohorts', '25.12'), { recursive: true })
+    writeFileSync(
+      join(outputRoot, 'cohorts', '25.12', 'features.json'),
+      `${JSON.stringify({
+        release: '25.12',
+        cohortId: 'jira-release-25.12',
+        features: [
+          {
+            key: 'FEAT-1',
+            summary: 'One',
+            release: '25.12',
+            defectKeys: ['T-1'],
+            outcome: 'unresolved',
+          },
+          {
+            key: 'FEAT-2',
+            summary: 'Two',
+            release: '25.12',
+            defectKeys: [],
+            outcome: 'unresolved',
+          },
+        ],
+      }, null, 2)}\n`,
+    )
+    writeFileSync(
+      join(outputRoot, 'cohorts', '25.12', 'prs.json'),
+      `${JSON.stringify({
+        release: '25.12',
+        cohortId: 'jira-release-25.12',
+        features: [
+          {
+            key: 'FEAT-1',
+            storyKeys: ['STORY-1'],
+            prs: [{
+              url: 'https://github.com/mstr-kiai/web-dossier/pull/42',
+              owner: 'mstr-kiai',
+              repo: 'web-dossier',
+              number: 42,
+            }],
+          },
+          {
+            key: 'FEAT-2',
+            storyKeys: [],
+            prs: [],
+          },
+        ],
+      }, null, 2)}\n`,
+    )
+    const { projection } = await writeManagerProjection(outputRoot)
+    expect(projection.features.rows.find((row) => row.key === 'FEAT-1')).toMatchObject({
+      storyKeys: ['STORY-1'],
+      prs: [{
+        url: 'https://github.com/mstr-kiai/web-dossier/pull/42',
+        owner: 'mstr-kiai',
+        repo: 'web-dossier',
+        number: 42,
+      }],
+    })
+    expect(projection.features.rows.find((row) => row.key === 'FEAT-2').prs).toEqual([])
   })
 })
 

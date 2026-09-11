@@ -1,0 +1,10 @@
+population 942
+snapshotId 2026-09-08T08-05-54-444Z
+features.release 25.12
+features.rows 31
+features.caption Feature details — Jira Release 25.12 · 31 features · unresolved means no Feature↔customer link yet; it is not no-known-escape.
+released-change-volume computed 31 n 31 d None None
+test-customer-defect-ratio computed 7.597014925373134 n 509 d 67 None
+observed-escape-share computed 0.11631944444444445 n 67 d 576 None
+changes-with-observed-escapes withheld None n 0 d 0 no-denominator
+overlap {'tCount': 509, 'cCount': 67, 'oCount': 0, 'unionCount': 576}

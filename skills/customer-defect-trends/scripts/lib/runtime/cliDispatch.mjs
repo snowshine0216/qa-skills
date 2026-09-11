@@ -10,16 +10,19 @@ import { acceptOverlay } from '../overlay/accept.mjs'
 import { listDrafts } from '../overlay/draftSchema.mjs'
 import { draftOverlays, resumeDraftOverlays } from '../overlay/spawn.mjs'
 import { loadRegistries, writeManagerProjection } from '../projection/write.mjs'
+import { persistRefreshAnalytics } from '../refresh/analyticsWrite.mjs'
 import { runRefresh } from '../refresh/coordinator.mjs'
 import { resolvePublishedRoot } from '../refresh/resolve.mjs'
 import { resolveTrendsOutputRoot } from './outputRoot.mjs'
+import { dispatchIngestCohort } from './ingestCohort.mjs'
+import { dispatchAcceptIntroduction, dispatchTagIntroductions } from './introductions.mjs'
+import { loadAnalyticsInput } from '../analytics/cqtCohortRead.mjs'
 import { loadFixtureAdapter } from '../source/fixture.mjs'
 import { loadSourceConfig } from '../source/jql.mjs'
 import { createLiveAdapter } from '../source/search.mjs'
 
 const SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const SOURCE_CONFIG = join(SKILL_DIR, 'config', 'jira-source.json')
-
 const resolvePath = (value) => (value && !isAbsolute(value) ? resolve(value) : value)
 
 function refreshStdout(result) {
@@ -30,12 +33,14 @@ function refreshStdout(result) {
 
 async function dispatchRefresh(args, io) {
   const fixturePath = resolvePath(args.jiraFixture)
+  const analyticsPath = resolvePath(args.analyticsInput)
   const result = await runRefresh({
     outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
     adapter: fixturePath ? loadFixtureAdapter(fixturePath) : createLiveAdapter(),
     config: loadSourceConfig(SOURCE_CONFIG),
     jiraConfig: fixturePath ? {} : getJiraConfig(),
     resume: args.resume,
+    analyticsInput: analyticsPath ? await loadAnalyticsInput(analyticsPath) : undefined,
   })
   io.stdout(refreshStdout(result))
   return result.fullRefreshComplete || result.refreshStatus === 'published' ? 0 : 1
@@ -44,11 +49,20 @@ async function dispatchRefresh(args, io) {
 async function dispatchProject(args, io) {
   const outputRoot = resolveTrendsOutputRoot({ outputDir: args.outputDir })
   const { publishedRoot, current } = await resolvePublishedRoot(outputRoot)
+  if (args.analyticsInput) {
+    await persistRefreshAnalytics(
+      publishedRoot,
+      current?.snapshotId ?? null,
+      await loadAnalyticsInput(resolvePath(args.analyticsInput)),
+    )
+  }
   const registries = await loadRegistries({ outputRoot, skillDir: SKILL_DIR })
+  const deliveryIndexDir = resolvePath(args.deliveryIndexDir)
   const result = await writeManagerProjection(publishedRoot, {
     registries,
     drafts: await listDrafts(outputRoot),
-    pointer: { snapshotId: current?.snapshotId ?? null, reviewRevision: current?.reviewRevision ?? 0 },
+    pointer: current,
+    ...(deliveryIndexDir ? { deliveryIndexDir } : {}),
   })
   io.stdout(`wrote ${result.path} (${result.projection.strip.population} records)\n`)
   return 0
@@ -62,8 +76,7 @@ async function dispatchServe(argv, io, runtime) {
 
 const overlayJiraFor = (args) => {
   const fixturePath = resolvePath(args.jiraFixture)
-  if (fixturePath) return { adapter: loadFixtureAdapter(fixturePath), jiraConfig: {} }
-  return { adapter: createLiveAdapter(), jiraConfig: getJiraConfig() }
+  return fixturePath ? { adapter: loadFixtureAdapter(fixturePath), jiraConfig: {} } : { adapter: createLiveAdapter(), jiraConfig: getJiraConfig() }
 }
 
 async function dispatchDraftOverlays(args, io) {
@@ -168,15 +181,17 @@ async function dispatchRollback(args, io) {
 const VERBS = {
   refresh: (args, io) => dispatchRefresh(args, io),
   project: (args, io) => dispatchProject(args, io),
+  'ingest-cohort': (args, io) => dispatchIngestCohort(args, io),
   serve: (_args, io, argv, runtime) => dispatchServe(argv, io, runtime),
   'draft-overlays': (args, io) => dispatchDraftOverlays(args, io),
   'accept-overlay': (args, io) => dispatchAcceptOverlay(args, io),
+  'tag-introductions': (args, io) => dispatchTagIntroductions(args, io),
+  'accept-introduction': (args, io) => dispatchAcceptIntroduction(args, io),
   'export-test-planning': (args, io) => dispatchExportTestPlanning(args, io),
   'shadow-migrate': (args, io) => dispatchShadowMigrate(args, io),
   cutover: (args, io) => dispatchCutover(args, io),
   rollback: (args, io) => dispatchRollback(args, io),
 }
-
 export async function dispatchCli(args, io, argv, runtime) {
   const run = VERBS[args.verb]
   if (!run) return null

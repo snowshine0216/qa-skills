@@ -1,6 +1,8 @@
 import { summarizeDecisions } from '../classification/readerState.mjs'
 import { projectCustomerRanking } from '../customer/rank.mjs'
 import { CURRENT_CALENDAR_POLICY } from '../series/calendarPolicy.mjs'
+import { overlayCohortCensus } from './deliveryCalendar.mjs'
+import { projectFeatures } from './features.mjs'
 import { projectHealth } from './health.mjs'
 import { projectQuantitative } from './quantitative.mjs'
 import { projectRanking } from './rank.mjs'
@@ -27,6 +29,9 @@ export function projectRecords(
   customerIndex = null,
   pointer = {},
   analyticsBundle,
+  delivery,
+  featureSidecars,
+  introductionDrafts,
 ) {
   void registries
   return {
@@ -40,7 +45,7 @@ export function projectRecords(
       capability: projectRanking(records, 'capability'),
       customer: projectCustomerRanking(records, customerIndex),
     },
-    releases: projectReleases(records),
+    releases: projectReleases(records, overlayCohortCensus(delivery, featureSidecars)),
     rca: projectRca(records),
     decisions: summarizeDecisions(records),
     captions: {
@@ -53,5 +58,6 @@ export function projectRecords(
       sourceFailures: analyticsBundle?.sourceFailures,
     }),
     analytics: analyticsProjection(pointer, analyticsBundle),
+    features: projectFeatures(featureSidecars, pointer, introductionDrafts),
   }
 }

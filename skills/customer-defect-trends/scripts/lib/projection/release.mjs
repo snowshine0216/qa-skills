@@ -99,16 +99,22 @@ const unlabeledGeneratedCount = (records) =>
     return calendarTokenOf(record) === ''
   }).length
 
-const calendarBucket = (name, members, records) => {
+const deliveryOf = (name, delivery) => ({
+  featuresReleased: delivery?.featuresByCalendar?.[name] ?? 0,
+  churnLoc: delivery?.churnByCalendar?.[name] ?? null,
+})
+
+const calendarBucket = (name, members, records, delivery) => {
   const generatedMembers = generatedMembersFor(records, name)
   return {
     ...buildBucket(name, members),
     generated: generatedMembers.length,
     generatedSplits: generatedSplitsOf(generatedMembers),
+    ...deliveryOf(name, delivery),
   }
 }
 
-export function projectReleases(records) {
+export function projectReleases(records, delivery) {
   const grouped = groupByRelease(records)
   const names = Object.keys(grouped)
   const calendarNames = sortCalendarNames([
@@ -121,7 +127,9 @@ export function projectReleases(records) {
   return {
     calendar: {
       names: calendarNames,
-      buckets: calendarNames.map((name) => calendarBucket(name, grouped[name] ?? [], records)),
+      buckets: calendarNames.map((name) => (
+        calendarBucket(name, grouped[name] ?? [], records, delivery)
+      )),
       generatedUnlabeled: unlabeledGeneratedCount(records),
     },
     standing: {

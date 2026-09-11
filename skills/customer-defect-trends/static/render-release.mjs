@@ -8,7 +8,7 @@ import { renderReleaseControls } from './release-controls.mjs'
 import { formatRate, releaseLabel, RELEASE_TYPES, VOLUME_METRICS } from './state.mjs'
 
 export const CALENDAR_CAPTION =
-  'Tabs switch the chronological trend and the detail chart. Volume plots report-build calendar versus Defect Release assignment; neither series is introduction, deployment, or proven fix. Chips filter types and those two volume metrics. Hover or focus a trend point for values; click it to open the matching bucket.'
+  'Tabs switch the chronological trend and the detail chart. Volume plots report-build calendar versus Defect Release assignment; neither series is introduction, deployment, or proven fix. Features released share that count scale; code churn uses a separate LOC axis. Chips filter types and those two volume metrics, not the delivery overlays. Hover or focus a trend point for values; click it to open the matching bucket.'
 
 const TYPE_SPECS = Object.freeze([
   { key: 'all', label: 'All', tone: 'ink' },

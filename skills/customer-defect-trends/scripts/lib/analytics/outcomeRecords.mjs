@@ -144,41 +144,37 @@ export function timeToFirstMetric({ eventDays, context, missingness }) {
   })
 }
 
+const provenShareFields = (context, numeratorIds, denominatorIds, missingness) => ({
+  ...context,
+  populationPolicy: 'confirmed-defect-families',
+  attributionPolicy: 'global-unique',
+  metricId: 'proven-introduction-share',
+  unit: 'share',
+  numerator: membership(numeratorIds),
+  denominator: membership(denominatorIds),
+  missingness,
+})
+
 export function provenShareMetric({
   customerFamilies, introducingIds, proofCoverage, isProven, context, missingness,
 }) {
-  const familyContext = {
-    ...context,
-    populationPolicy: 'confirmed-defect-families',
-    attributionPolicy: 'global-unique',
-  }
   const customerIds = customerFamilies.map((family) => family.familyId)
   const provenIds = customerFamilies
     .filter((family) => isProven(family, introducingIds))
     .map((family) => family.familyId)
+  const fields = provenShareFields(context, provenIds, customerIds, missingness)
   if (customerIds.length === 0) {
-    return withholdMetric({
-      ...familyContext,
-      metricId: 'proven-introduction-share',
-      unit: 'share',
-      numerator: membership([]),
-      denominator: membership([]),
-      missingness,
-      reason: 'zero-customer-denominator',
-    })
+    return withholdMetric({ ...fields, reason: 'zero-customer-denominator' })
   }
-  const selectedOnly = (proofCoverage ?? 'selected-only') === 'selected-only'
+  if ((proofCoverage ?? 'selected-only') === 'selected-only') {
+    return withholdMetric({ ...fields, reason: 'not-cda-proof', eligibility: 'not-evaluable' })
+  }
   return buildMetricRecord({
-    ...familyContext,
-    metricId: 'proven-introduction-share',
-    unit: 'share',
-    numerator: membership(provenIds),
-    denominator: membership(customerIds),
-    missingness,
+    ...fields,
     status: 'computed',
     value: provenIds.length / customerIds.length,
     reason: null,
-    eligibility: selectedOnly ? 'not-evaluable' : 'eligible',
+    eligibility: 'eligible',
   })
 }
 

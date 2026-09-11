@@ -1,4 +1,5 @@
 import { formatDays } from '../state.mjs'
+import { CHURN_AXIS_LABEL, deliverySeries, hasChurn } from './trend-delivery.mjs'
 
 export const TREND_W = 1040
 export const TREND_H = 168
@@ -70,6 +71,8 @@ export function toTrendRows(buckets) {
     p75Esc: sideLead(bucket, 'escalated', 'p75Days'),
     medReg: sideLead(bucket, 'regression', 'medianDays'),
     p75Reg: sideLead(bucket, 'regression', 'p75Days'),
+    featuresReleased: bucket.featuresReleased ?? 0,
+    churnLoc: bucket.churnLoc ?? null,
   }))
 }
 
@@ -126,11 +129,24 @@ const countAxis = () => ({
   max: VOLUME_AXIS_MAX,
 })
 
+const churnAxis = (rows) => ({
+  key: 'churn',
+  side: 'right',
+  label: CHURN_AXIS_LABEL,
+  max: niceMax(Math.max(0, ...rows.map((row) => row.churnLoc).filter((value) => value != null))),
+})
+
 const volumeModel = (rows, { types, volumeMetrics }) => {
   const shared = volumeMetrics.includes('generated') && volumeMetrics.includes('fixed')
   const axisKey = shared ? 'count' : volumeMetrics[0]
-  const series = volumeSeries(rows, types, volumeMetrics, axisKey)
-  const axes = shared ? [countAxis()] : [volumeAxis(volumeMetrics[0], 'left')]
+  const series = [
+    ...volumeSeries(rows, types, volumeMetrics, axisKey),
+    ...deliverySeries(rows, axisKey),
+  ]
+  const axes = [
+    ...(shared ? [countAxis()] : [volumeAxis(volumeMetrics[0], 'left')]),
+    ...(hasChurn(rows) ? [churnAxis(rows)] : []),
+  ]
   return {
     title: 'Volume — chronological trend',
     yLabel: 'Tickets',

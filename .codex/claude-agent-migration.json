@@ -4,6 +4,7 @@
     "android-console-log-analyzer.toml",
     "android-image-comparison-reviewer.toml",
     "customer-defect-trends-assessment-drafter.toml",
+    "customer-defect-trends-introduction-drafter.toml",
     "customer-defect-trends-overlay-drafter.toml",
     "explain-defect-writer.toml",
     "image-comparison-reviewer.toml",

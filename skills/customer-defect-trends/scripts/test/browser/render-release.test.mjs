@@ -65,6 +65,8 @@ describe('renderRelease', () => {
     expect(html).toMatch(/Volume — chronological trend/)
     expect(html).toMatch(/report-build calendar versus Defect Release assignment/)
     expect(html).toMatch(/neither series is introduction, deployment, or proven fix/)
+    expect(html).toMatch(/Features released share that count scale/)
+    expect(html).toMatch(/code churn uses a separate LOC axis/)
     expect(html).toMatch(/data-chart="volume"/)
     expect(html).toMatch(/data-kind="generated"[^>]*data-type="all"/)
     expect(html).toMatch(/data-kind="volume"[^>]*data-type="all"/)

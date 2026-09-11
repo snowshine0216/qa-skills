@@ -379,4 +379,31 @@ describe('projectReleases', () => {
     expect(records[0].defectRelease).toBe('25.07')
     expect(records[1].defectRelease).toBe('26.07')
   })
+
+  it('attaches calendar featuresReleased and churnLoc from optional delivery stats', () => {
+    const records = [
+      trendsRecord({ key: 'BCFR-T001', defectRelease: '25.12' }),
+      trendsRecord({ key: 'BCFR-T002', defectRelease: '26.01' }),
+    ]
+    const result = projectReleases(records, {
+      featuresByCalendar: { '25.12': 18 },
+      churnByCalendar: { '25.12': 1234, '26.01': null },
+    })
+    expect(bucketNamed(result.calendar, '25.12')).toMatchObject({
+      featuresReleased: 18,
+      churnLoc: 1234,
+    })
+    expect(bucketNamed(result.calendar, '26.01')).toMatchObject({
+      featuresReleased: 0,
+      churnLoc: null,
+    })
+  })
+
+  it('defaults missing delivery overlays to zero features and null churn', () => {
+    const bucket = projectReleases([
+      trendsRecord({ key: 'BCFR-T001', defectRelease: '25.12' }),
+    ]).calendar.buckets[0]
+    expect(bucket.featuresReleased).toBe(0)
+    expect(bucket.churnLoc).toBeNull()
+  })
 })

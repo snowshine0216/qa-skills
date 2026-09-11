@@ -120,6 +120,8 @@ describe('toTrendRows', () => {
         p75Esc: 28,
         medReg: 18,
         p75Reg: 30,
+        featuresReleased: 0,
+        churnLoc: null,
       },
       {
         name: '26.08',
@@ -136,6 +138,8 @@ describe('toTrendRows', () => {
         p75Esc: null,
         medReg: null,
         p75Reg: null,
+        featuresReleased: 0,
+        churnLoc: null,
       },
     ])
   })
@@ -153,7 +157,18 @@ describe('toTrendRows', () => {
       p75All: null,
       medEsc: null,
       p75Esc: null,
+      featuresReleased: 0,
+      churnLoc: null,
     })
+  })
+
+  it('copies calendar delivery overlays including null churn', () => {
+    const rows = toTrendRows([
+      { name: '25.12', volume: 4, featuresReleased: 18, churnLoc: 1234 },
+      { name: '26.01', volume: 2, featuresReleased: 0, churnLoc: null },
+    ])
+    expect(rows[0]).toMatchObject({ featuresReleased: 18, churnLoc: 1234 })
+    expect(rows[1]).toMatchObject({ featuresReleased: 0, churnLoc: null })
   })
 })
 
@@ -170,6 +185,7 @@ describe('trendModel', () => {
       'fixed-escalated',
       'generated-regression',
       'fixed-regression',
+      'features-released',
     ])
     expect(model.series.find((item) => item.key === 'generated-all').values).toEqual([12, 4])
     expect(model.series.find((item) => item.key === 'fixed-all').values).toEqual([43, 10])
@@ -199,10 +215,14 @@ describe('trendModel', () => {
       types: ['all'],
       volumeMetrics: ['generated'],
     })
-    expect(model.series.map((item) => item.key)).toEqual(['generated-all'])
+    expect(model.series.map((item) => item.key)).toEqual([
+      'generated-all',
+      'features-released',
+    ])
     expect(model.axes).toEqual([
       { key: 'generated', side: 'left', label: 'Report-build', max: 75 },
     ])
+    expect(model.series.find((item) => item.key === 'features-released').axis).toBe('generated')
   })
 
   it('plots median and p75 for every visible lead type without a regression tab', () => {
@@ -226,6 +246,66 @@ describe('trendModel', () => {
     ])
     expect(trendModel(rows, 'regression', ALL_CONTROLS).title).toBe('Volume — chronological trend')
   })
+
+  it('plots features-released on the shared count axis', () => {
+    const model = trendModel(toTrendRows(buckets), 'volume', ALL_CONTROLS)
+    const overlay = model.series.find((item) => item.key === 'features-released')
+    expect(overlay).toMatchObject({
+      key: 'features-released',
+      label: 'Features released',
+      axis: 'count',
+      values: [0, 0],
+    })
+    expect(model.series.filter((item) => item.key !== 'code-churn').every((item) => item.axis === 'count'))
+      .toBe(true)
+    expect(model.axes.filter((axis) => axis.key === 'count')).toHaveLength(1)
+    expect(model.axes[0].max).toBe(75)
+  })
+
+  it('adds a right-hand churn axis when any row has non-null churn', () => {
+    const rows = toTrendRows(buckets).map((row, index) => ({
+      ...row,
+      featuresReleased: index === 0 ? 18 : 0,
+      churnLoc: index === 0 ? 1234 : null,
+    }))
+    const model = trendModel(rows, 'volume', ALL_CONTROLS)
+    expect(model.series.find((item) => item.key === 'features-released').values).toEqual([18, 0])
+    expect(model.series.find((item) => item.key === 'code-churn')).toMatchObject({
+      key: 'code-churn',
+      label: 'Code churn',
+      axis: 'churn',
+      values: [1234, null],
+    })
+    expect(model.series.filter((item) => item.key !== 'code-churn').every((item) => item.axis === 'count'))
+      .toBe(true)
+    expect(model.axes.map((axis) => axis.key)).toEqual(['count', 'churn'])
+    expect(model.axes[0]).toMatchObject({ key: 'count', side: 'left', max: 75 })
+    expect(model.axes[1]).toMatchObject({
+      key: 'churn',
+      side: 'right',
+      label: 'churn (LOC)',
+    })
+  })
+
+  it('keeps delivery overlays when type chips hide ticket series', () => {
+    const rows = toTrendRows(buckets).map((row, index) => ({
+      ...row,
+      featuresReleased: 18,
+      churnLoc: index === 0 ? 1234 : 0,
+    }))
+    const model = trendModel(rows, 'volume', {
+      types: ['escalated'],
+      volumeMetrics: ['fixed'],
+    })
+    expect(model.series.map((item) => item.key)).toEqual([
+      'fixed-escalated',
+      'features-released',
+      'code-churn',
+    ])
+    expect(model.series.find((item) => item.key === 'fixed-escalated').axis).toBe('fixed')
+    expect(model.series.find((item) => item.key === 'features-released').axis).toBe('fixed')
+    expect(model.series.find((item) => item.key === 'code-churn').axis).toBe('churn')
+  })
 })
 
 describe('renderTrend', () => {
@@ -236,6 +316,10 @@ describe('renderTrend', () => {
     ]
     expect(nearestTrendPoint(points, { x: 58, y: 120 })).toEqual(points[0])
     expect(nearestTrendPoint(points, { x: 58, y: 115.84 })).toEqual(points[1])
+    expect(nearestTrendPoint([
+      { series: 'generated-all', x: 58, y: 120 },
+      { series: 'features-released', x: 58, y: 120 },
+    ], { x: 58, y: 120 })).toEqual({ series: 'generated-all', x: 58, y: 120 })
   })
 
   it('builds a pure tooltip view model and standalone SVG fragment', () => {
@@ -303,9 +387,33 @@ describe('renderTrend', () => {
     expect(html).toMatch(/data-trend-axis="count"[^>]*data-axis-max="75"/)
     expect(html).not.toMatch(/data-trend-axis="generated"/)
     expect(html).not.toMatch(/data-trend-axis="fixed"/)
+    expect(html).not.toMatch(/data-trend-axis="churn"/)
     expect(html).not.toMatch(/data-axis-max="150"/)
     expect(html).toContain(`cy="${plotY(12, 75)}"`)
     expect(html).toContain(`cy="${plotY(43, 75)}"`)
+  })
+
+  it('renders a right-hand churn axis and omits null churn points', () => {
+    const rows = toTrendRows(buckets).map((row, index) => ({
+      ...row,
+      featuresReleased: index === 0 ? 18 : 0,
+      churnLoc: index === 0 ? 1234 : null,
+    }))
+    const html = renderTrend(rows, 'volume', ALL_CONTROLS, null)
+    expect(html).toMatch(/data-trend-axis="count"[^>]*data-axis-max="75"/)
+    expect(html).toMatch(/data-trend-axis="churn"/)
+    expect(html).toMatch(/>churn \(LOC\)</)
+    expect(html).toMatch(/Features released/)
+    expect(html).toMatch(/Code churn/)
+    const churnHits = (html.match(/<circle class="trend-(?:dot|hit)[^>]*>/g) ?? [])
+      .filter((tag) => svgAttribute(tag, 'data-series') === 'code-churn')
+    expect(churnHits.some((tag) => svgAttribute(tag, 'data-release') === '26.07')).toBe(true)
+    expect(churnHits.some((tag) => svgAttribute(tag, 'data-release') === '26.08')).toBe(false)
+    const churnPath = html.match(/<path class="trend-line[^>]*d="([^"]+)"/g)
+      ?.find((tag) => tag.includes('trend-churn'))
+      ?.match(/d="([^"]+)"/)?.[1]
+    expect(churnPath).toMatch(/^M/)
+    expect(churnPath).not.toMatch(/ L/)
   })
 
   it('places each visible dot and its same-series hit target at identical coordinates', () => {

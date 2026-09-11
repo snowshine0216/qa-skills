@@ -13,8 +13,8 @@ export function renderSplit(split) {
 }
 
 export function renderShell({
-  strip, health = '', split, ranks, releases, rca, metrics = '', findings = '',
-  prevention = '', drawer,
+  strip, health = '', split, ranks, releases, rca, metrics = '', features = '',
+  findings = '', prevention = '', drawer,
 }) {
   return `
     <div data-page="manager">
@@ -32,6 +32,7 @@ export function renderShell({
         ${releases}
         ${rca}
         ${metrics}
+        ${features}
         ${findings}
         ${prevention}
       </main>

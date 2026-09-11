@@ -1,6 +1,7 @@
 import { listenProjectionRefresh, loadManager } from './api.js'
 import { attachManagerEvents } from './manager-events.mjs'
 import { renderDrawer } from './render-drawer.mjs'
+import { renderFeatureDetails } from './render-feature-details.mjs'
 import { renderFindings } from './render-findings.mjs'
 import { renderHealth } from './render-health.mjs'
 import { renderMetrics } from './render-metrics.mjs'
@@ -34,7 +35,11 @@ const paint = () => {
       state,
     ),
     rca: renderRca(projection.rca, state.split),
-    metrics: renderMetrics(projection.analytics?.metrics),
+    metrics: renderMetrics(projection.analytics?.metrics, {
+      cohort: projection.features,
+      featureRelease: state.featureRelease,
+    }),
+    features: renderFeatureDetails(projection.features, state),
     findings: renderFindings(projection.analytics?.findings),
     prevention: renderPrevention(projection.analytics?.prevention),
     drawer: renderDrawer(state.drawer),

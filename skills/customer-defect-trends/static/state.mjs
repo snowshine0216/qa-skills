@@ -28,6 +28,7 @@ export const initialState = () => ({
   releaseTypes: [...RELEASE_TYPES],
   volumeMetrics: [...VOLUME_METRICS],
   tooltip: null,
+  featureRelease: null,
   expanded: { deliverySurface: false, capability: false, customer: false },
   drawer: emptyDrawer(),
 })
@@ -42,6 +43,10 @@ const toggleMembership = (selected, value, canonical) => {
 }
 
 export const withSplit = (state, split) => ({ ...state, split, tooltip: null })
+
+export const withFeatureRelease = (state, featureRelease) => (
+  state.featureRelease === featureRelease ? state : { ...state, featureRelease }
+)
 
 export const withChartTab = (state, chartTab) => ({ ...state, chartTab, tooltip: null })
 

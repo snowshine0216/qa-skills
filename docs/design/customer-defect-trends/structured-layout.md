@@ -21,7 +21,8 @@ skills/customer-defect-trends/
 │   ├── delivery-surface-starter.json
 │   ├── rca-class.json
 │   ├── evidence-source.json
-│   └── delivery-source.json
+│   ├── delivery-source.json
+│   └── release-cohort.json
 ├── static/
 │   ├── index.html
 │   ├── overlay.html
@@ -49,6 +50,7 @@ skills/customer-defect-trends/
 │   ├── render-drawer.mjs
 │   ├── render-health.mjs
 │   ├── render-metrics.mjs
+│   ├── render-feature-details.mjs
 │   ├── render-findings.mjs
 │   ├── render-members.mjs
 │   ├── render-prevention.mjs
@@ -56,28 +58,29 @@ skills/customer-defect-trends/
 │   ├── render-overlay-form.mjs
 │   ├── render-overlay-panels.mjs
 │   ├── render-overlay-shell.mjs
-│   ├── charts/{bar,lead-mark,trend,trend-model}.mjs
+│   ├── charts/{bar,lead-mark,trend,trend-model,trend-delivery}.mjs
 │   └── fonts/
 └── scripts/
     ├── run.sh
     ├── cli.mjs
     ├── lib/
-    │   ├── runtime/{outputRoot,cliDispatch}.mjs
+    │   ├── runtime/{outputRoot,cliDispatch,ingestCohort,introductions}.mjs
     │   ├── source/{jql,fields,search,fixture,refresh,receipts}.mjs
     │   ├── clock/{firstToDone,leadTime,changelog,mapping,parse,timing,timingSchema}.mjs
     │   ├── refresh/{pointer,store,lock,membership,status,digest,previous,optional,stageWrite,resume,start,coordinator,resolve,evidenceWrite,assess,analyticsWrite}.mjs
     │   ├── series/{defectRelease,buildNumber}.mjs
     │   ├── record/{schema,persist,snapshot}.mjs
-    │   ├── projection/{strip,rank,release,rca,split,membership,project,write,withDrafts,health,quantitative}.mjs
+    │   ├── projection/{strip,rank,release,rca,split,membership,project,write,withDrafts,health,quantitative,deliveryCalendar,features}.mjs
     │   ├── http/{constants,security,listen,static,reads,overlayReads,overlayReview,writes,router,server,serve,issueDetail,pin,metrics,investigation,prevention}.mjs
     │   ├── sanitize/{credentials,pii,gist,draftSource}.mjs
     │   ├── overlay/{accept,registries,queue,draftSchema,spawn,spawnTask,rcaLabels,feedback}.mjs
+    │   ├── introduction/{schema,draftSchema,spawn,spawnLoad,spawnTask,accept,stamps,display}.mjs
     │   ├── customer/{parse,index,preview,membership,rank}.mjs
     │   ├── export/testPlanning.mjs
     │   ├── evidence/{schema,identity,completeness,applicability,portal,planner,confluence,xmind,execution,capture,search,sanitize,collect,lookup,summary}.mjs
     │   ├── classification/{schema,confidence,digest,evidenceFacts,evidenceRules,assessmentValidate,assess,batch,effectiveDecision,readerState,assessmentTask,spawn}.mjs
     │   ├── review/{schema,family,sampling,bounds,qualification,adjudication,authorization,withdrawal,metrics,events}.mjs
-    │   ├── analytics/{schema,metric,families,ratios,cohorts,surfaces,outcomes,outcomeRecords,coverage,matrix,predictors,contrasts,eligibility,findings,models,paths,summarize,assemble,compute,write}.mjs
+    │   ├── analytics/{schema,metric,families,ratios,cohorts,surfaces,outcomes,outcomeRecords,coverage,matrix,predictors,contrasts,eligibility,findings,models,paths,summarize,assemble,compute,write,cqtCohort,cqtCohortRead,releaseJql,releaseCohort,releaseCohortRead,introductionDefects,prDiscovery,prHarvest,githubAdapter,churnMajority,prDiffs}.mjs
     │   ├── investigation/{schema,hypotheses,cda,containment,proof,select,batch,assemble,paths,dossier,write}.mjs
     │   ├── prevention/{schema,gapMiner,approval,verify,trial,revise,withdraw,adoption,evaluate,paths,dossier,write,assemble,metrics,recommend}.mjs
     │   ├── delivery/{schema,census,roles,artifact,coverage,churn,deployment,digest,sanitize,identityMap,diff}.mjs
@@ -94,6 +97,7 @@ skills/customer-defect-trends/
         ├── http/
         ├── sanitize/
         ├── overlay/
+        ├── introduction/
         ├── customer/
         ├── export/
         ├── evidence/
@@ -123,6 +127,7 @@ This skill does not import `skills/customer-defect-triage/**`, `tools/knowledge-
 ├── reviews/events.jsonl        # append-only review events; must survive refresh
 ├── migration/events.jsonl      # append-only shadow/cutover/rollback events; must not rewrite review jsonl
 ├── drafts/<KEY>.json           # model drafts; fill manager overlay charts until stamp
+├── drafts/introductions/<KEY>.json  # C→Feature drafts; fill Feature details Escape until stamp
 ├── runs/pending.json           # unpublished staging pointer (outside CURRENT)
 ├── snapshots/<snapshotId>/
 │   ├── population.json
@@ -142,6 +147,9 @@ This skill does not import `skills/customer-defect-triage/**`, `tools/knowledge-
 │   ├── analytics/matrix.json
 │   ├── analytics/memberships/<metricId>.json
 │   ├── analytics/contrasts.json
+│   ├── cohorts/<YY.MM>/features.json
+│   ├── cohorts/<YY.MM>/prs.json
+│   ├── cohorts/<YY.MM>/introductions/<KEY>.json
 │   ├── investigation/hypotheses.json
 │   ├── investigation/findings.json
 │   ├── investigation/batch.json

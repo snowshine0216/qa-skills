@@ -2,13 +2,15 @@ import { splitCensusForWindow } from './cohorts.mjs'
 import { partitionCoverage } from './coverage.mjs'
 import { joinDefectFamilies, partitionFamilies } from './families.mjs'
 import { buildValidationMatrix } from './matrix.mjs'
+import { buildMetricRecord, withholdMetric } from './metric.mjs'
+import { measureMajorityChurn } from './churnMajority.mjs'
 import { buildOutcomeMetrics } from './outcomes.mjs'
 import { buildRatioMetrics, summarizeOverlap } from './ratios.mjs'
 import { reconcileSurfaceMemberships } from './surfaces.mjs'
 import { measureLateChangeShare } from '../delivery/diff.mjs'
 import { assembleDriverAnalytics } from '../investigation/assemble.mjs'
 import { assemblePrevention } from '../prevention/assemble.mjs'
-import { extractMemberships, placeholderCensus, stampMetric } from './assemble.mjs'
+import { completeMetricSet, extractMemberships, placeholderCensus, stampMetric } from './assemble.mjs'
 
 function windowOf(input) {
   const asOf = input.asOf ?? input.window?.asOf ?? input.census?.window?.asOf ?? null
@@ -30,6 +32,35 @@ function resolveCensus(input, snapshotId, sourceDigests) {
     censusAbsent: true,
     censusForWrite: undefined,
   }
+}
+
+function deliveredChurnMetrics(input, snapshotId, sourceDigests) {
+  if (!Array.isArray(input.churnFeatures)) return []
+  const measured = measureMajorityChurn(input.churnFeatures)
+  const capturedIds = input.churnFeatures
+    .filter((row) => Number.isFinite(row?.loc))
+    .map((row) => row.key)
+    .filter(Boolean)
+    .sort()
+  const allIds = input.churnFeatures.map((row) => row.key).filter(Boolean).sort()
+  const missingIds = allIds.filter((key) => !capturedIds.includes(key))
+  const context = {
+    metricId: 'delivered-code-churn',
+    snapshotId,
+    sourceDigests,
+    unit: 'loc',
+    numerator: { ids: capturedIds, count: capturedIds.length },
+    denominator: { ids: allIds, count: allIds.length },
+    missingness: {
+      ids: missingIds,
+      count: missingIds.length,
+      reason: missingIds.length ? 'diff-not-captured' : null,
+    },
+  }
+  if (measured.majority) {
+    return [buildMetricRecord({ ...context, status: 'computed', value: measured.loc, reason: null })]
+  }
+  return [withholdMetric({ ...context, reason: 'minority-prs-captured' })]
 }
 
 function optionalLayers(input, snapshotId, sourceDigests, timing) {
@@ -60,7 +91,7 @@ export function computeAnalytics(input = {}) {
   const families = joinDefectFamilies(Array.isArray(input.findings) ? input.findings : [])
   const parts = partitionFamilies(families, { cutoffAt: timing.cutoffAt })
   const extras = optionalLayers(input, snapshotId, sourceDigests, timing)
-  const packed = extractMemberships([
+  const packed = extractMemberships(completeMetricSet([
     splitCensusForWindow({ census, windowDays: timing.windowDays, asOf: timing.asOf }).volumeMetric,
     ...buildRatioMetrics({
       ...parts, snapshotId, sourceDigests, window: timing.window, cohortId: census.cohortId,
@@ -79,7 +110,8 @@ export function computeAnalytics(input = {}) {
     ...extras.coverageMetrics,
     ...(extras.matrix ? [extras.matrix.revalidationMetric] : []),
     ...(extras.lateMetric ? [extras.lateMetric] : []),
-  ].map(stamp))
+    ...deliveredChurnMetrics(input, snapshotId, sourceDigests),
+  ], { snapshotId, sourceDigests }).map(stamp))
   const driver = assembleDriverAnalytics(input, timing)
   const prevention = assemblePrevention(input)
   return {

@@ -84,6 +84,7 @@ describe('manager module size', () => {
       'manager-events.mjs',
       'render-health.mjs',
       'render-metrics.mjs',
+      'render-feature-details.mjs',
       'render-findings.mjs',
       'render-members.mjs',
       'render-prevention.mjs',

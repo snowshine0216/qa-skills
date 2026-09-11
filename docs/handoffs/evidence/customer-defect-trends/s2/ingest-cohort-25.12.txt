@@ -1,0 +1,2 @@
+ingested cohort jira-release-25.12 (31 features, 509 test, 67 customer)
+wrote /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/snapshots/2026-09-08T08-05-54-444Z/projections/manager.json (942 records)

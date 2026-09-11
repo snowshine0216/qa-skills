@@ -1,6 +1,50 @@
-import { membershipRef } from './metric.mjs'
+import { membershipRef, withholdMetric } from './metric.mjs'
+import { METRIC_IDS } from './schema.mjs'
 
 const LARGE_MEMBERSHIP = 16
+
+const GAP_REASONS = Object.freeze({
+  'delivered-code-churn': 'missing-churn-input',
+  'relative-delivered-churn': 'missing-predecessor-loc',
+  'development-activity-churn': 'undefined-until-diffs',
+  'change-spread': 'undefined-until-diffs',
+  'late-change-share': 'undefined-until-diffs',
+  'repeated-modification-share': 'undefined-until-diffs',
+  'behavioral-plan-coverage': 'no-requirement-inventory',
+  'applicable-execution-coverage': 'no-requirement-inventory',
+  'applicable-pass-coverage': 'no-requirement-inventory',
+  'changed-code-coverage': 'missing-instrumentation',
+  'change-revalidation-completeness': 'no-denominator',
+  'confirmed-test-detection-yield': 'missing-execution-input',
+  'test-infrastructure-failure-share': 'missing-execution-input',
+})
+
+const SHARE_MARKERS = Object.freeze(['share', 'coverage', 'yield', 'completeness'])
+
+const gapUnit = (metricId) => {
+  if (String(metricId).endsWith('-churn')) return 'loc'
+  return SHARE_MARKERS.some((marker) => String(metricId).includes(marker)) ? 'share' : null
+}
+
+const firstByMetricId = (metrics) => {
+  const byId = new Map()
+  for (const metric of metrics ?? []) {
+    if (metric?.metricId && !byId.has(metric.metricId)) byId.set(metric.metricId, metric)
+  }
+  return byId
+}
+
+const gapRecord = (metricId, context) => withholdMetric({
+  ...context,
+  metricId,
+  unit: gapUnit(metricId),
+  reason: GAP_REASONS[metricId] ?? 'no-denominator',
+})
+
+export function completeMetricSet(metrics, context = {}) {
+  const existing = firstByMetricId(metrics)
+  return METRIC_IDS.map((metricId) => existing.get(metricId) ?? gapRecord(metricId, context))
+}
 
 const idsOf = (part) => (Array.isArray(part?.ids) ? part.ids : null)
 

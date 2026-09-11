@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeAnalytics } from '../../lib/analytics/compute.mjs'
+import { METRIC_IDS } from '../../lib/analytics/schema.mjs'
 import { digestOf } from '../../lib/delivery/digest.mjs'
 import { freezeContrastRows, goldenTwoByTwoRows } from './fixtures/contrasts.mjs'
 import {
@@ -43,6 +44,24 @@ const goldenInput = (extra = {}) => ({
   sourceDigests: SOURCE_DIGESTS,
   ...extra,
 })
+
+const UNUSED_WHEN_ABSENT = Object.freeze([
+  Object.freeze(['delivered-code-churn', 'missing-churn-input', 'loc']),
+  Object.freeze(['relative-delivered-churn', 'missing-predecessor-loc', 'loc']),
+  Object.freeze(['development-activity-churn', 'undefined-until-diffs', 'loc']),
+  Object.freeze(['change-spread', 'undefined-until-diffs', null]),
+  Object.freeze(['late-change-share', 'undefined-until-diffs', 'share']),
+  Object.freeze(['repeated-modification-share', 'undefined-until-diffs', 'share']),
+  Object.freeze(['behavioral-plan-coverage', 'no-requirement-inventory', 'share']),
+  Object.freeze(['applicable-execution-coverage', 'no-requirement-inventory', 'share']),
+  Object.freeze(['applicable-pass-coverage', 'no-requirement-inventory', 'share']),
+  Object.freeze(['changed-code-coverage', 'missing-instrumentation', 'share']),
+  Object.freeze(['change-revalidation-completeness', 'no-denominator', 'share']),
+  Object.freeze(['confirmed-test-detection-yield', 'missing-execution-input', 'share']),
+  Object.freeze(['test-infrastructure-failure-share', 'missing-execution-input', 'share']),
+])
+
+const metricIdsOf = (metrics) => metrics.map((metric) => metric.metricId)
 
 describe('computeAnalytics same-snapshot pin', () => {
   it('QNT-02 same-snapshot pin keeps golden T=20 C=5 O=2 as ratio 4 and escape share 5/23 with no leakage', () => {
@@ -189,9 +208,62 @@ describe('computeAnalytics same-snapshot pin', () => {
     }))
     const metric = byMetricId(result.metrics)['applicable-pass-coverage']
     expect(metric).toBeDefined()
+    expect(metric.status).toBe('computed')
+    expect(metric.reason).not.toBe('no-requirement-inventory')
     expect(metric.value).not.toBeGreaterThan(0)
     expect(JSON.stringify(requirementCells)).toBe(beforeCells)
     expect(JSON.stringify(executedChecks)).toBe(beforeChecks)
+  })
+})
+
+describe('computeAnalytics METRIC_IDS completeness', () => {
+  it('emits each METRIC_IDS row exactly once on goldenInput', () => {
+    const result = computeAnalytics(goldenInput())
+    const ids = metricIdsOf(result.metrics)
+    expect(new Set(ids)).toEqual(new Set(METRIC_IDS))
+    expect(ids).toEqual([...METRIC_IDS])
+    expect(ids).toHaveLength(new Set(ids).size)
+  })
+
+  it('emits each METRIC_IDS row exactly once when census is omitted', () => {
+    const result = computeAnalytics({ snapshotId: SNAPSHOT, sourceDigests: SOURCE_DIGESTS })
+    const ids = metricIdsOf(result.metrics)
+    expect(new Set(ids)).toEqual(new Set(METRIC_IDS))
+    expect(ids).toEqual([...METRIC_IDS])
+    expect(ids).toHaveLength(new Set(ids).size)
+  })
+
+  it('withholds unused schema ids with honest reasons and null values, not 0', () => {
+    const result = computeAnalytics(goldenInput())
+    const rows = byMetricId(result.metrics)
+    for (const [metricId, reason, unit] of UNUSED_WHEN_ABSENT) {
+      expect(rows[metricId].status).toBe('withheld')
+      expect(rows[metricId].value).toBeNull()
+      expect(rows[metricId].value).not.toBe(0)
+      expect(rows[metricId].reason).toBe(reason)
+      if (unit != null) expect(rows[metricId].unit).toBe(unit)
+    }
+    expect(rows['customer-first-discovery-share'].status).toBe('deferred')
+    expect(rows['customer-first-discovery-share'].reason).toBe('customer-first-discovery-deferred')
+    expect(rows['customer-first-discovery-share'].value).toBeNull()
+  })
+
+  it('withholds proven-introduction-share as not-cda-proof on selected-only goldenInput', () => {
+    const result = computeAnalytics(goldenInput())
+    const metric = byMetricId(result.metrics)['proven-introduction-share']
+    expect(metric.status).toBe('withheld')
+    expect(metric.eligibility).toBe('not-evaluable')
+    expect(metric.value).toBeNull()
+    expect(metric.value).not.toBe(0)
+    expect(metric.reason).toBe('not-cda-proof')
+  })
+
+  it('computes proven-introduction-share when proofCoverage is census', () => {
+    const result = computeAnalytics(goldenInput({ proofCoverage: 'census' }))
+    const metric = byMetricId(result.metrics)['proven-introduction-share']
+    expect(metric.status).toBe('computed')
+    expect(metric.eligibility).toBe('eligible')
+    expect(metric.reason).toBeNull()
   })
 })
 
@@ -336,6 +408,58 @@ describe('computeAnalytics investigation findings', () => {
     expect(result.investigation.claims[0].claimKind).toBe('association')
     expect(result.investigation.claims[0].proofStatus).toBe('failed-counterfactual')
     expect(JSON.stringify(result.investigation.claims)).not.toMatch(CAUSAL)
+  })
+})
+
+const churnRows = (captured, n, loc = 10) => [
+  ...Array.from({ length: captured }, (_, i) => ({ key: `C-${i + 1}`, loc })),
+  ...Array.from({ length: n - captured }, (_, i) => ({ key: `M-${i + 1}` })),
+]
+
+describe('computeAnalytics delivered-code-churn', () => {
+  it('withholds delivered-code-churn and relative-delivered-churn when churnFeatures is absent', () => {
+    const result = computeAnalytics(goldenInput())
+    const rows = byMetricId(result.metrics)
+    expect(rows['delivered-code-churn'].status).toBe('withheld')
+    expect(rows['delivered-code-churn'].value).toBeNull()
+    expect(rows['delivered-code-churn'].value).not.toBe(0)
+    expect(rows['delivered-code-churn'].reason).toBe('missing-churn-input')
+    expect(rows['relative-delivered-churn'].status).toBe('withheld')
+    expect(rows['relative-delivered-churn'].value).toBeNull()
+    expect(rows['relative-delivered-churn'].value).not.toBe(0)
+    expect(rows['relative-delivered-churn'].reason).toBe('missing-predecessor-loc')
+  })
+
+  it('computes the captured loc sum when 16/31 features have diffs', () => {
+    const result = computeAnalytics(goldenInput({ churnFeatures: churnRows(16, 31, 10) }))
+    const metric = byMetricId(result.metrics)['delivered-code-churn']
+    expect(metric.status).toBe('computed')
+    expect(metric.value).toBe(160)
+    expect(metric.reason).toBeNull()
+    expect(metric.unit).toBe('loc')
+    expect(metric.numerator.count).toBe(16)
+    expect(metric.denominator.count).toBe(31)
+    expect(metric.missingness.ids).toEqual(
+      Array.from({ length: 15 }, (_, i) => `M-${i + 1}`).sort(),
+    )
+    expect(metric.missingness.count).toBe(15)
+    const relative = byMetricId(result.metrics)['relative-delivered-churn']
+    expect(relative.status).toBe('withheld')
+    expect(relative.reason).toBe('missing-predecessor-loc')
+    expect(relative.value).toBeNull()
+    expect(relative.value).not.toBe(0)
+  })
+
+  it('withholds minority-prs-captured with value null, not 0', () => {
+    const result = computeAnalytics(goldenInput({ churnFeatures: churnRows(15, 31, 10) }))
+    const metric = byMetricId(result.metrics)['delivered-code-churn']
+    expect(metric.status).toBe('withheld')
+    expect(metric.reason).toBe('minority-prs-captured')
+    expect(metric.value).toBeNull()
+    expect(metric.value).not.toBe(0)
+    expect(metric.missingness.ids).toEqual(
+      Array.from({ length: 16 }, (_, i) => `M-${i + 1}`).sort(),
+    )
   })
 })
 
