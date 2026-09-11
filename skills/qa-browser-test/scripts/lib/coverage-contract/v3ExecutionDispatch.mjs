@@ -29,6 +29,7 @@ import {
 } from '../scenario-execution/executionScope.mjs'
 import { prepareV3InventoryLaneDispatch } from './v3InventoryLaneDispatch.mjs'
 import { planV3PoolLaunches, resolveV3LaneLimit } from './v3PoolSelection.mjs'
+import { laneAccountsFromAuth } from './producerAccount.mjs'
 import { readStageDispatches, recordStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
 import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
@@ -59,11 +60,13 @@ async function recordV3Dispatches(runDir, entries, manifest, manifestPath, paral
     request_index: index, ...dispatchLedgerEvidence(runDir, request),
   })))
 }
-async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events) {
+async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events, frozenManifest) {
   const requestedLanes = resolveV3LaneLimit(process.env)
   const dispatches = await readStageDispatches(opts.runDir, 'execution_v3')
   const pool = planV3PoolLaunches({
     runDir: opts.runDir, selected, scenarios: task.scenarios, events, dispatches, laneLimit: requestedLanes,
+    manifest: frozenManifest,
+    laneAccounts: laneAccountsFromAuth(await readJson(join(opts.runDir, 'lane_auth.json'), null)),
   })
   if (pool.launches.length === 0) return { ...state, task, run }
   const lanePreparation = await prepareV3InventoryLaneDispatch({
@@ -170,7 +173,7 @@ async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   if (runnable.length > 0) {
     await assertStrategyTestRunUsable(run, { repoRoot: resolveRepoRoot(), stage: 'execution' })
     const envInfo = await readJson(join(opts.runDir, 'context', 'environment.json'), {})
-    return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events)
+    return emitV3ExecutionManifest(state, opts, stagedTask, stagedRun, runnable, envInfo, events, frozenManifest)
   }
   if (exhausted.length > 0) throw new Error(exhaustedUnitMessage(exhausted))
   const idle = classifyIdleDispatch(

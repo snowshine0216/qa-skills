@@ -109,6 +109,41 @@ describe('buildManifest', () => {
     }])
   })
 
+  it('stamps instance_requirement on schema-2 units without changing the typed dependency edge', () => {
+    const persistPlan = {
+      scenarios: [{
+        id: 'scenario-11',
+        title: 'Edit with current selections remain visible',
+        priority: 'P1',
+        matrix: [
+          { surface: 'Library-Report', mode: 'authoring' },
+          { surface: 'Library-Report', mode: 'consumption' },
+        ],
+        iterates: [{ dimension: 'metric-data-type', values: ['Date'] }],
+      }],
+    }
+    const manifest = buildManifest({
+      parsedPlan: persistPlan,
+      objectsToCreate: {
+        iteration_fixture_bindings: [
+          { source_scenario_id: 'scenario-11', dimension: 'metric-data-type', value: 'Date', fixture_name: 'QA-Library-Report' },
+        ],
+      },
+      envBuildIdentity: { env: 'test-env', build: '11.6.0700' },
+      policy: {},
+      contractVersion: 2,
+    })
+    const authoring = manifest.execution_units.find((unit) => unit.mode === 'authoring')
+    const consumption = manifest.execution_units.find((unit) => unit.mode === 'consumption')
+    expect(authoring.instance_requirement).toBe('saved_object')
+    expect(consumption.instance_requirement).toBe('retained_live_instance')
+    expect(manifest.dependencies).toEqual([{
+      from: authoring.id,
+      to: consumption.id,
+      type: 'requires_artifact',
+    }])
+  })
+
   it('carries source_scenarios with id/title/priority', () => {
     const manifest = build()
     expect(manifest.source_scenarios).toEqual([{ id: 'scenario-01', title: 'Metric data type formatting', priority: 'P1' }])

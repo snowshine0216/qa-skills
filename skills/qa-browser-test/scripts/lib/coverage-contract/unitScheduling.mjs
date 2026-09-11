@@ -1,4 +1,5 @@
 import { deriveStatusFromComponents } from '../object-provisioning/componentReadiness.mjs'
+import { resolveInstanceRequirement } from './instanceRequirement.mjs'
 
 // Task 5 (fix A2, part 3): the ONLY blocked reasons this stage ever persists to disk —
 // a done unit is not blocked (TERMINAL_STATE), and a scope filter is request-level
@@ -73,6 +74,10 @@ export function isObjectEntryReady(entry) {
 // checks all share its fixture binding) — never from the consumer's.
 export function buildDependencyView(manifest, unitId) {
   const deps = (manifest.dependencies || []).filter((d) => d.to === unitId)
+  const consumer = (manifest.execution_units || []).find((unit) => (unit.id ?? unit.unit_id) === unitId) ?? {}
+  const consumerChecks = (manifest.checks || []).filter((check) => check.unit_id === unitId)
+  const requirement = resolveInstanceRequirement({ ...consumer, checks: consumerChecks })
+  const accountUsername = consumer.producer_account_username ?? null
   return {
     id: unitId,
     dependencies: deps.map((d) => ({
@@ -80,6 +85,8 @@ export function buildDependencyView(manifest, unitId) {
       fixtureName: (manifest.checks || []).find((c) => c.unit_id === d.from)?.fixture_name ?? null,
       envBuildIdentity: manifest.env_build_identity ?? null,
       contractVersion: manifest.coverage_contract_version ?? null,
+      requirement,
+      ...(accountUsername ? { accountUsername } : {}),
     })),
   }
 }

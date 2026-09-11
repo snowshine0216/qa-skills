@@ -10,6 +10,7 @@ import {
 } from '../../lib/coverage-contract/scheduler.mjs'
 import { computeScratchFingerprint } from '../../lib/coverage-contract/scratchLifecycle.mjs'
 import { RECOVERY_REMOVE_ALL_FILTERS } from '../../lib/coverage-contract/initialStateCheck.mjs'
+import { buildDependencyView } from '../../lib/coverage-contract/unitScheduling.mjs'
 
 const ENV_BUILD = { env: 'test-env', build: '11.6.0700' }
 const FIXTURE = 'QA-MetricType-Report'
@@ -136,6 +137,38 @@ describe('isUnitEligible — consume identity for retained live state', () => {
       instance_state: { viewFilterChips: ['Electronics'], instanceId: 'inst-w5' },
     })]
     expect(isUnitEligible(unit, new Map(), events)).toBe(true)
+  })
+
+  it('rejects a wrong-account ready event when requirement comes from the consumer unit, not a hand-built dep', () => {
+    const manifest = {
+      coverage_contract_version: CONTRACT_VERSION,
+      env_build_identity: ENV_BUILD,
+      execution_units: [
+        { id: 'scenario-04--Library-Report--authoring', mode: 'authoring' },
+        {
+          id: 'scenario-04--Library-Report--consumption',
+          mode: 'consumption',
+          instance_requirement: 'retained_live_instance',
+          producer_account_username: 'ai-admin-2',
+        },
+      ],
+      checks: [{ unit_id: 'scenario-04--Library-Report--authoring', fixture_name: FIXTURE }],
+      dependencies: [{
+        from: 'scenario-04--Library-Report--authoring',
+        to: 'scenario-04--Library-Report--consumption',
+        type: 'requires_artifact',
+      }],
+    }
+    const view = buildDependencyView(manifest, 'scenario-04--Library-Report--consumption')
+    expect(view.dependencies[0].requirement).toBe('retained_live_instance')
+    expect('requirement' in manifest.dependencies[0]).toBe(false)
+    expect(isUnitEligible(view, new Map(), [artifactReadyEvent({
+      producer_identity: {
+        fixtureOid: FIXTURE,
+        accountUsername: 'ai-admin-5',
+        requirement: 'retained_live_instance',
+      },
+    })])).toBe(false)
   })
 })
 

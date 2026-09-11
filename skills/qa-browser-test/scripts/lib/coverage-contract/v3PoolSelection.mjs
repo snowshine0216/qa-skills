@@ -1,6 +1,7 @@
 import { advanceDispatchPool } from '../dispatch-control/advanceDispatchPool.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
+import { projectProducerAccounts } from './producerAccountProjection.mjs'
 
 const identity = (event) => event.id ?? event.scenario_id
 
@@ -72,13 +73,14 @@ function inventoryUnitsByLane({ menu, active, assignments, scenarios, free, laun
 }
 
 export function planV3PoolLaunches({
-  runDir, selected, scenarios, events, dispatches, laneLimit, laneAccounts,
+  runDir, selected, scenarios, events, dispatches, laneLimit, laneAccounts, manifest,
 }) {
   const sourceEvents = Array.isArray(events) ? events : []
   const active = activeScenarioStarts(sourceEvents)
   const occupancy = occupancyFromActive(active, dispatches)
+  const projected = projectProducerAccounts(selected, manifest, sourceEvents)
   const launches = selectV3PoolLaunches({
-    selected, events: sourceEvents, laneLimit, occupancy, laneAccounts,
+    selected: projected, events: sourceEvents, laneLimit, occupancy, laneAccounts,
   })
   if (active.length === 0 || laneLimit <= 1) {
     return { launches, laneSessions: null, laneNumbers: null, inventoryUnits: launches, reservations: [] }
