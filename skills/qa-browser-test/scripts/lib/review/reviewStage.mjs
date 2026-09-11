@@ -31,6 +31,7 @@ import { completeV3ReviewIfEnforced } from './reviewV3Completion.mjs'
 import { reviewSpawnAttempts, assertReviewSpawnBudget } from './reviewSpawnBudget.mjs'
 import { resumeFromReviewOutput } from './reviewResume.mjs'
 import { dispatchReviewSpawn } from './reviewSpawnDispatch.mjs'
+import { applyCopiedReviewSkip } from '../test-plan/planReuseReviewSkip.mjs'
 
 // Exported for in-process regression coverage of the review loop's failure paths
 // (reviewExhaustion.test.mjs), matching the existing runProfileCollection /
@@ -49,6 +50,7 @@ import { dispatchReviewSpawn } from './reviewSpawnDispatch.mjs'
 export async function runReview(state, opts) {
   const { task } = state
   if (task.stages.review.status === 'completed') return state
+  if (opts.runDir) await applyCopiedReviewSkip(opts.runDir)
 
   const v3Completed = await completeV3ReviewIfEnforced(state, opts)
   if (v3Completed) return v3Completed

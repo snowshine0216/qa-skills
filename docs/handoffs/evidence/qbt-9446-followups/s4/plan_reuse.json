@@ -1,0 +1,10 @@
+{
+  "source_run_dir": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/plan-reuse-e1-src-3hVmja",
+  "fingerprint": "6d11ad3ee1abbc03d1a40ff1b66481a0d6a5cff5cf085c66b34947c3e17dea99",
+  "copied": [
+    "coverage_execution_manifest.json",
+    "test_progress/",
+    "reviews/test-plan/"
+  ],
+  "skipped_reason": null
+}

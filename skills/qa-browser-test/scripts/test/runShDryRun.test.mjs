@@ -35,6 +35,13 @@ function soleRunDir(root, feature) {
 // Task 18: --help must advertise the migration verb (pure-bash usage heredoc,
 // answered before nvm sourcing — cheap to assert via a real subprocess).
 describe('run.sh --help', () => {
+  it('lists --reuse-plan-from as fingerprint-gated and ineligible for invalidated runs', () => {
+    const result = spawnResilient('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('--reuse-plan-from <runDir>')
+    expect(result.stdout).toMatch(/Invalidated\s+runs are ineligible/)
+  })
+
   it('lists the migrate-run-artifacts verb with its no-options contract', () => {
     const result = spawnResilient('bash', [RUN_SH, '--help'], { encoding: 'utf8', timeout: 15000 })
     expect(result.status).toBe(0)

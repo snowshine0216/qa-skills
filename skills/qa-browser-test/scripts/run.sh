@@ -56,6 +56,9 @@ Optional:
   --objects-to-create <path>       Pre-existing objects_to_create.json (rich or flat schema).
                                    Stage 2 audits and enriches it against the QA plan
                                    instead of regenerating from scratch.
+  --reuse-plan-from <runDir>       Copy frozen Stage 3/4 plan artifacts from a named prior
+                                   run dir when a complete fingerprint matches. Invalidated
+                                   runs are ineligible. Default is today's generate path.
   --run-id <id>                    Run identifier (defaults to Jira key in filename, or parent dir name)
   --no-headless                    Show browser (disable headless mode)
   --scenario-timeout <min>         Per-scenario timeout in minutes (default: 10)
@@ -457,6 +460,7 @@ fi
 # Parse args — env flag arrays are populated in parse order for envParserCli.
 QA_PLAN=""
 OBJECTS_TO_CREATE=""
+REUSE_PLAN_FROM=""
 RUN_ID=""
 NO_HEADLESS=""
 SCENARIO_TIMEOUT="10"
@@ -524,6 +528,15 @@ while [[ $# -gt 0 ]]; do
       OBJECTS_TO_CREATE="${1:-}"
       if [[ -z "${OBJECTS_TO_CREATE}" ]]; then
         printf 'Error: --objects-to-create requires a path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --reuse-plan-from)
+      shift
+      REUSE_PLAN_FROM="${1:-}"
+      if [[ -z "${REUSE_PLAN_FROM}" ]]; then
+        printf 'Error: --reuse-plan-from requires a runDir\n\n' >&2
         usage >&2
         exit 1
       fi
@@ -825,7 +838,7 @@ run_stage profile_collection \
   ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"}
 
 log_info "--- Stage 3: Test Plan Creation ---"
-run_stage test_plan
+run_stage test_plan ${REUSE_PLAN_FROM:+--reuse-plan-from "${REUSE_PLAN_FROM}"}
 
 log_info "--- Stage 4: Review ---"
 run_stage review

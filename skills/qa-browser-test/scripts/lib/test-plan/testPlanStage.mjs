@@ -20,6 +20,7 @@ import { projectV3ManifestIntoState } from './testPlanV3Projection.mjs'
 import { dispatchV2PlannerWave } from './testPlanV2Dispatch.mjs'
 import { countTestPlanSpawns, resolveTestPlanResume } from './testPlanSpawnBudget.mjs'
 import { dispatchV1Planner } from './testPlanV1Dispatch.mjs'
+import { tryReuseTestPlan } from './planReuseStage.mjs'
 
 const isV3Candidate = (runDir) => resolveRolloutMode() === 'enforce'
   && existsSync(join(runDir, 'context', 'qa_execution_contract.json'))
@@ -61,6 +62,10 @@ async function runLegacyTestPlan(state, opts) {
   return resumed ?? dispatchV1Planner(state, opts, spawnCount)
 }
 
-export const runTestPlan = (state, opts) => isV3Candidate(opts.runDir)
-  ? runV3TestPlan(state, opts)
-  : runLegacyTestPlan(state, opts)
+export async function runTestPlan(state, opts) {
+  const reused = await tryReuseTestPlan(state, opts)
+  if (reused) return reused
+  return isV3Candidate(opts.runDir)
+    ? runV3TestPlan(state, opts)
+    : runLegacyTestPlan(state, opts)
+}
