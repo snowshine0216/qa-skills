@@ -1749,6 +1749,37 @@ playwright-cli click '.mstrd-EditItemContainer'
 ```
 
 Evidence: Lane qa-an earlier run-w3 as ai-admin-3 opened Save As copy RPT_NormalObjectPrompt oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD via committed Global Search Reports-tab row (href .../0C8EF0EE.../K53--K46 no /edit; source 3F1269F1174613C42C4853BE491D0F98 not listed). Leftover executed instance skipped .mstrPromptEditor. navbar-reprompt recorded Selected: Category Subcategory, Available (none), Region Northeast; Apply left 7 Rows VIEW FILTERS Category Electronics. mousemove 800 400 then 1613 24 opened one-item .mstrd-EditItemContainer Edit with current selections and unmounted the caret; navbar-authoring-enter was not clicked. Clicking only that container navigated this tab to .../K53--K46/edit. After the click, CLI network showed PUT .../instances/E20B1EBE594E98C247921CAA3424BE2F/renderMode => 204 twice, zero POST /instances, zero excludeData, zero /instances/save or saveAs. Editor Rows (2) Category Subcategory and REPORT OBJECTS Category Subcategory Cost; FILTER tabs Report Filter and View Filter only (no Prompt answers tab); .mstrPromptEditor absent; pause present; resume absent; Last Updated unchanged 09/11/2026 9:45:59 AM. Did not File > Save.
+## Year-header Show Totals on a metric-less date report opens a Show Subtotals modal whose curtain intercepts the Edit caret until Done/Cancel.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=year0]' right
+playwright-cli click 'a.mnu--report-editor-show-total'
+# dialog: .mstr-rc-dialog.subtotals-editor; overlay .ReactModal__Overlay.mstr-rc-dialog-curtain
+playwright-cli click '.subtotals-editor button.ant-btn-primary:has-text("Done")'
+# do not hover .icon-v-down.edit-nav-arrow while overlay.pointerEvents==='auto'
+```
+
+Evidence: On RPT_HierarchyAttrPrompt consumption (oid 33C395813644C11CE74FF4A5BA1DFD22, Year/Month/Day date grid, 1461 Rows 0 Columns), Year header right-click listed Show Totals (a.mnu--report-editor-show-total). Clicking it opened ReactModal .mstr-rc-dialog.subtotals-editor titled 'Show Subtotals - RPT_HierarchyAttrPrompt' with Remove Subtotals / Done / Cancel. A full-viewport .ReactModal__Overlay.mstr-rc-dialog-curtain (pointer-events auto) sat over the page so elementFromPoint at the Edit caret centre hit the curtain, not .icon-v-down.edit-nav-arrow. Clicking .subtotals-editor button.ant-btn-primary text Done closed the dialog (overlay gone). Visible Total cells stayed 0 on this metric-less date grid; footer stayed 1461 Rows, 0 Columns.
+## Once an element-prompted Library report consumption instance is already open, Edit with current selections issues PUT renderMode 204 on that live instance, keeps the prompt dialog absent, and leaves the element prompt answers visible as FILTER Report Filter PMT_AttributeElementPrompt Country in USA (FILTER has no Prompt answers tab).
+
+```text
+playwright-cli mousemove 800 400
+playwright-cli mousemove 1613 24
+playwright-cli click '.mstrd-EditItemContainer'
+# NOT [data-feature-id=navbar-authoring-enter]
+# after click: PUT .../instances/{id}/renderMode => 204 (twice); .mstrPromptEditor absent; FILTER Report Filter PMT_AttributeElementPrompt Country in USA; FILTER Report Filter + View Filter only
+```
+
+Evidence: Lane qa-an earlier run-w1 as ai-admin-1 opened Save As copy RPT_NormalElementPrompt oid 61AAD41909469AD01590CBAC71ACD863 via committed Global Search Reports-tab row (href .../61AAD419.../K53--K46 no /edit; source 5A228EED344F5D9E9D560EBEC4FFE3B8 not listed). Fresh .mstrPromptEditor Index 1 Year / 2 Time / 3 Objects / 4 Country / *6 Number. Answered Country Selected USA via Index TOC then Country-cart Add; filled required Number 1000; Apply via div.mstrPromptEditorButtonRun. Grid 0 Rows because Revenue equals 1000 excludes all data; bar Country (in list USA). Add to Library clicked then unmounted. Persist-list: Filter Data plus Based On Empty/Category/Revenue then Cancel; Keep Only/Exclude absent (0 cells); page-by 0. mousemove 800 400 then 1613 24 opened one-item .mstrd-EditItemContainer Edit with current selections and unmounted the caret; navbar-authoring-enter was not clicked. Clicking only that container navigated this tab to .../K53--K46/edit. PUT .../instances/19BD606FBE49925BF64EF18669F3F888/renderMode => 204 twice; POST newDocumentInstance=false 201; zero excludeData; zero /instances/save or saveAs. FILTER Report Filter PMT_AttributeElementPrompt Country in USA; FILTER tabs Report Filter and View Filter only (no Prompt answers tab); .mstrPromptEditor absent; pause present; resume absent. Did not File > Save.
+## View-filter element picker ticks via the row's raw selected-column checkbox, not the element name cell.
+
+```text
+const row=[...document.querySelectorAll('.ag-row')].find(e=>/2021/.test(e.innerText||'')&&e.closest('.mstrd-DropdownMenu,.mstrd-FilterPanel'));
+row.querySelector('input[type=checkbox]').setAttribute('data-qa-yr-cb','1');
+playwright-cli click 'input[type=checkbox][data-qa-yr-cb="1"]'
+```
+
+Evidence: Consumption Filter Data Based On Year element picker row 2021 has col-id=selected wrapping a raw input[type=checkbox] (no ag-checkbox-input-wrapper). playwright-cli click of the name cell 2021 left checked=false and Done disabled. Click of input[type=checkbox] in that row checked it and enabled Done.
 ## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving

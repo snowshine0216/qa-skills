@@ -303,6 +303,26 @@ playwright-cli click '.mstrd-EditItemContainer'
 ```
 
 Evidence: Save As copy RPT_Static oid A1EB82778E4A99FAD05BFA9484ED4C8C opened in consumption /K53--K46 (not /edit, not source 1EF42E34BA4F3E80C4079FADDB99A4A8, not RPT_OptionalPrompt). No .mstrPromptEditor. Add to Library unmounted. REPORT FILTERS Year (in list 2016, 2014) with empty-data message and footer 0 Rows, 0 Columns (Last Updated: 09/11/2026 10:10:25 AM). Leave/re-enter .icon-v-down.edit-nav-arrow (mousemove 800 400 then 1613 24) opened one-item .mstrd-EditItemContainer Edit with current selections and unmounted the caret. Clicking only that LI navigated this tab to .../K53--K46/edit. POST .../instances?newDocumentInstance=false&isNewReport=false&useDocumentInstance=true => 201 instance DA5FDA5BB440C8298554548199B0042F; PUT .../renderMode => 204 twice; zero excludeData. promptVis false; Pause Data Retrieval present; resume absent; Last Updated unchanged. FILTER Report Filters Year 2016 2014; Prompt answers absent. Toolbar Re-Prompt exists but no dialog. Did not click navbar-authoring-enter. Did not File > Save.
+## After seamless Edit with current selections, hierarchy-attribute answers remain as FILTER Report Filter Year in 2020-2023 and as Re-Prompt Selected Year Select In List 2020-2023; Cancel leaves the prompt dialog absent with data retrieval on.
+
+```text
+document.querySelector('.ant-tabs-tab-btn .tab-icon.filter-icon').click();
+# FILTER tabs Report Filter / View Filter; predicate 'Year in 2020, 2021, 2022, 2023'
+playwright-cli click '[data-feature-id=report-authoring-toolbar-prompt]'
+# Selected: Year Select In List 2020, 2021, 2022, 2023
+playwright-cli click 'div.mstrPromptEditorButtonCancel'
+# .mstrPromptEditor absent; span.single-icon-library-resume absent; report-authoring-toolbar-pause present
+```
+
+Evidence: After hover leave/re-enter .icon-v-down.edit-nav-arrow then click only .mstrd-EditItemContainer on Save As copy RPT_HierarchyAttrPrompt 33C395813644C11CE74FF4A5BA1DFD22, URL gained /K53--K46/edit. POST instances?newDocumentInstance=false 201 then PUT .../instances/C94E7F205C4EFEE7CD5CDF97E882DAA0/renderMode 204 twice; zero excludeData. FILTER tabs were Report Filter and View Filter only (no Prompt answers tab). Report Filter predicate aria Prompt Qualification text 'Attributes of the Time hierarchy(a qualification) Year in 2020, 2021, 2022, 2023'. Opening [data-feature-id=report-authoring-toolbar-prompt] showed Selected: Year Select In List 2020, 2021, 2022, 2023 matching consumption. Cancel via div.mstrPromptEditorButtonCancel restored promptVis false, pecH 0, pause present, resume absent. Did not File > Save onto source 4A368F5F7A4037A3C66FEB9E7AFA71DD.
+## Attribute Qualification answers remain after seamless Edit as FILTER Report Filter predicate_prompt_qualification, not a Prompt answers sub-tab.
+
+```text
+document.querySelector('.ant-tabs-tab-btn .tab-icon.filter-icon').click(); [...document.querySelectorAll('.tab-view-tab')].map(e=>e.innerText.trim()); // ['Report Filter','View Filter']
+(document.querySelector('.filter-expression-predicate.predicate-type-predicate_prompt_qualification')||{}).innerText; // QA-AttrQual-Prompt(a qualification) Year (ID) = 2021
+```
+
+Evidence: After Edit with current selections on RPT_AttrQualPrompt 503AAEE5494AC5DB83178F81CE2E3B2B, FILTER sub-tabs were Report Filter and View Filter only (no Prompt answers tab). Report Filter showed QA-AttrQual-Prompt(a qualification) Year (ID) = 2021 with class predicate-type-predicate_prompt_qualification aria Shortcut to a Prompt. .mstrPromptEditor absent; pecH 0; pause present; resume absent; PUT renderMode 204 twice on instance C397276BDA47AFFA4C891CB8DD6FA1DD; zero excludeData.
 ## Consumption can prompt before any grid exists; answer it before asserting view data, then use fresh `/edit` + Resume for saved defaults
 
 ```text

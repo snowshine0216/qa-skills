@@ -227,6 +227,13 @@ playwright-cli click 'div.mstrPromptEditorButtonRun'
 ```
 
 Evidence: Save As copy RPT_NormalElementPrompt 61AAD41909469AD01590CBAC71ACD863 (cloned from RPT_PromptFilter_001) consumption prompt Index is 1 Year, 2 Time, 3 Objects, 4 Country, 5 Revenue, required *6 Number. Country is the element-list cart (Available USA/Spain/England/France/Germany/Canada/Web). Required Number is input id_mstr210_txt and commits as REPORT FILTERS Revenue [equals 1000]. After Apply, grid is 0 Rows, 0 Columns with 'No data returned for this view' because Revenue equals 1000 excludes all data. Persist-list view-filter Based On opened Empty. Click Index tr.mstrPromptTOCListItem for Country to scroll that cart into view before Add.
+## Library Attribute Qualification prompt on Qualify-on-Year is a cart: Add Year then commit the mstrUndefined Value via its own OK before Apply.
+
+```text
+playwright-cli click 'span.mstrBGIcon_tbAdd[title="Add"]'; click Value a.prevent-default.mstrUndefined; fill the class-less prompt input; click 'input[type=button][value=OK]'; assert Selected Year Qualify ID Equals 2021; playwright-cli click 'div.mstrPromptEditorButtonRun'
+```
+
+Evidence: RPT_AttrQualPrompt Save As copy 503AAEE5494AC5DB83178F81CE2E3B2B consumption prompt: Qualify on Year. Available Year (mstrListBlockItemSelected). Add expanded Selected Year Qualify ID Equals Value (a.prevent-default.mstrUndefined). Click Value, fill class-less #id_mstr57_txt 2021, input[type=button][value=OK]. Selected became Year Qualify ID Equals 2021. Apply div.mstrPromptEditorButtonRun executed 1 row Year 2021 Revenue $4,779 Profit Margin 12.39% with REPORT FILTERS Year ID [equals 2021].
 ## Overview — prompt types at runtime
 
 | User-facing type | What the user does | Underlying prompt type |
