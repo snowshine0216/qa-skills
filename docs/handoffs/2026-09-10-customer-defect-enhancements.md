@@ -10,15 +10,15 @@ Plan: [docs/plans/2026-09-10-cdt-release-cohort.md](../plans/2026-09-10-cdt-rele
 
 - Plan: `docs/plans/2026-09-10-cdt-release-cohort.md`
 - Just closed: **Stage 5 — Complete Metrics table (remaining withheld rows)** (PR #858, squashed into `codex/cdt-release-cohort` as `ddc4d71b9`)
-- Next: none in the five-stage plan. Final integration → `main` PR is opened, not merged.
+- Next: none in the five-stage plan. All stages landed on `main`.
 - Remaining after that: live 25.12 tagging campaign (operator, not a code stage). Do not auto-stamp.
-- Integration branch: `codex/cdt-release-cohort` (worktree kept at `/Users/xuyin/.codex/worktrees/a2cf/qa-skills`)
+- Integration branch: `codex/cdt-release-cohort` (worktree kept at `/Users/xuyin/.codex/worktrees/a2cf/qa-skills`, reset to `origin/main`)
 
 ## Branch + PR
 
-- Branch: `codex/cdt-release-cohort` (integration; Stage 5 sub-branch deleted after squash)
+- Branch: `codex/cdt-release-cohort` (integration; now matches `main`)
 - Stage 5 PR: #858 merged — https://github.com/xuyin_mstr/qa-skills/pull/858
-- Final integration → `main` PR: #859 — https://github.com/xuyin_mstr/qa-skills/pull/859 — open against `main`, not merged
+- Final integration → `main` PR: #859 **merged** — https://github.com/xuyin_mstr/qa-skills/pull/859 — squash `52cd9c58c` on `main`
 
 ## Environment & ports
 
@@ -51,16 +51,16 @@ Stage 5 (closed this session):
 - [x] E1 Metrics — caption 25.12; full 24-row set; withheld/deferred readable; `proven-introduction-share` withheld `not-cda-proof` not computed 0 — `docs/handoffs/evidence/customer-defect-trends/release-cohort-s5/s5-metrics.png` (operator confirmed). Extra: `s5-features.png` unresolved glossary
 - [x] Live 25.12 churn **is** collected (read-only confirm): `prs.json` 31 Features, 450/450 loc, 30/31 captured, only `BCDA-2867` empty; `delivered-code-churn` computed **154850**. E1 fixture had no `prs.json`, so that screenshot withholds `missing-churn-input` on purpose
 - [x] Squash merge SHA `ddc4d71b9` on `codex/cdt-release-cohort`
+- [x] Final integration → `main` PR #859 merged as `52cd9c58c` (2026-09-11). Later `main` commits (strategy-test) are unrelated.
 
 ## Remaining (ordered)
 
-- [ ] Merge #859 into `main` when asked (open, not merged)
-- [ ] **After that PR lands on `main`:** live 25.12 tagging campaign (see **After all stages** below). Do not auto-stamp.
-- [ ] Optional after merge: recompute live `analytics/metrics.json` from the existing sidecar so `:4320` shows the 24-row table. Not `ingest-cohort`. See Gotchas.
+- [ ] Live 25.12 tagging campaign (see **After all stages** below). Do not auto-stamp.
+- [ ] Optional: recompute live `analytics/metrics.json` from the existing sidecar so `:4320` shows the 24-row table. Not `ingest-cohort`. See Gotchas.
 
 ## After all stages — live 25.12 tagging + dashboard
 
-Do this **once the integration PR is on `main`** (or you are serving this integration branch on purpose). It is an operator campaign, not a code stage. Automatic acceptance stays off.
+Do this now: #859 is on `main` (`52cd9c58c`). It is an operator campaign, not a code stage. Automatic acceptance stays off.
 
 Default output (no `--output-dir`) is the primary checkout:
 
@@ -183,7 +183,7 @@ bash skills/customer-defect-trends/scripts/run.sh serve
 ## Next command to run
 
 ```
-gh pr view 859 --web
+bash skills/customer-defect-trends/scripts/run.sh tag-introductions --release 25.12
 ```
 
-Final integration → `main` PR: https://github.com/xuyin_mstr/qa-skills/pull/859 — open, not merged. After it lands, run the **After all stages** tagging campaign (not a code stage).
+#859 is on `main`. That command starts the live 25.12 tagging campaign (manifest only; does not stamp). See **After all stages**. Optional first: recompute live metrics.json from the existing `prs.json` sidecar so `/` shows 24 rows — do not recrawl Jira.
