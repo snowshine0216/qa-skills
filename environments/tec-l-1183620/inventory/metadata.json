@@ -36,13 +36,7 @@
       "recursive": true
     },
     {
-      "path": "Shared Reports/02_Users/bxu",
-      "folder_id": "BDD8B54E6C4EB92E09FDF9B53143C8A9",
-      "recursive": true
-    },
-    {
-      "path": "Shared Reports/02_Users/xuyin",
-      "folder_id": "0805717A4A4C224D9269C6B77C9D3436",
+      "path": "Shared Reports/BCIN-9446",
       "recursive": true
     }
   ],
@@ -50,29 +44,29 @@
   "shards": {
     "report": {
       "file": "report.json",
-      "count": 143,
-      "sha256": "c0d0ebc9574248ef06e18a0a2ea6e78d7aa2232f1f90964b231acc59c61aa1b3"
+      "count": 102,
+      "sha256": "4f303bd8d00c4c43fc65d346ffd68b99c81515853189b8eb59182ecad934d940"
     },
     "dashboard": {
       "file": "dashboard.json",
-      "count": 91,
-      "sha256": "6e7dde8970ab3a37e3aa4db2f38b0f6e8c1dee154b1dc6130786e7ee4476334e"
+      "count": 92,
+      "sha256": "4bafd5915e34dfa997892c5e19431cc1ab4a9154f19ca319e1f497eb11e498e0"
     },
     "document": {
       "file": "document.json",
       "count": 10,
-      "sha256": "e2854dc88fde570256501f8082a5df499caec6c7656222c43dbe0dfa6126f8d7"
+      "sha256": "2fa37f6a9fe77b3ceb503ecc507a44bbb3b65ea2fa67c0d2b3b5fb533ad43f4c"
     },
     "user": {
       "file": "user.json",
       "count": 8,
-      "sha256": "2b4e004a9a4daed27ae514f6ecde0bed24c4b01ba18a8f988a87f66a7695692a"
+      "sha256": "dd81788b30d6f0cff6999d0b6da123b6ead100af08cba5ef65aad2fd40988ce1"
     },
     "others": {
       "file": "others.json",
       "count": 49,
-      "sha256": "965c9a6446f89133306045a7ffa054d0985379fbc7f7da95d5ac631592bc53f1"
+      "sha256": "c196f942d2bb3a693eb3439e60063753b0a88f67f6a42a5597802c1936d38e60"
     }
   },
-  "total_objects": 301
+  "total_objects": 261
 }
