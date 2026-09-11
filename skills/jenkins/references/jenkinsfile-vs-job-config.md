@@ -10,34 +10,41 @@ Keep these in the Jenkinsfile:
 - stages, checkout, test command *shape*
 - Reading job params (`params.Email`, `$Owner`, `$ConfigFile`, …)
 - Shared post: Allure, archive, `cleanWs`
-- Env-locked facts on a dedicated adapter Jenkinsfile (54nav URL, credential id in `libraryTest/Jenkinsfile_web_54nav.groovy`)
+- Env-locked facts on a dedicated adapter Jenkinsfile (`testUrl` and credential id in `libraryTest/Jenkinsfile_web_54nav.groovy` — not a `parameters {}` entry)
 - Runtime-only parent-forwarded inputs (`MSTR_PLATFORM_VERSION`)
 
-Read `params.Email` / `$Owner` in stages and post. That is pipeline-owned *use*. Keep those names off Declarative `parameters {}` — a `parameters {}` entry makes Jenkins take ownership and overwrite or delete the job value on the next run.
+Read `params.Email` / `$Owner` in stages and post. That is pipeline-owned *use*.
 
 ## job-owned
 
-Declare Email, Owner, Team, ConfigFile, ExtraArgs, TestURL, envID, passwords, triggers, buildDiscarder, disableConcurrentBuilds, and quiet period on the Jenkins job. Keep those names off Declarative `parameters {}` and `properties {}` — listing a job-owned name there makes Jenkins take ownership and overwrite or delete the job value on the next run.
+Declare these on the Jenkins job. Do **not add** them to a shared Jenkinsfile's Declarative `parameters {}`:
 
 | Kind | Examples | Why |
 |---|---|---|
 | Job identity | Email, Owner, Team | Shared file must not stamp one person onto every consumer |
 | Per-job test selection | ConfigFile, ExtraArgs | LibraryHome rule already |
-| Per-job env/secrets | TestURL, envID, passwords | Credentials store + job defaults |
-| Job policy | triggers, buildDiscarder, disableConcurrentBuilds, quiet period | properties/parameters overwrite the job |
+| Job policy | triggers, `buildDiscarder`, `disableConcurrentBuilds`, quiet period | Declarative `options {}` / `triggers {}` overwrite the job |
 
-Env-locked TestURL and credential id on a dedicated adapter (`libraryTest/Jenkinsfile_web_54nav.groovy`) are pipeline-owned. The same names on a shared Jenkinsfile are job-owned.
+Secrets live in Credentials Store. Bind them. Do not add password string defaults in the Jenkinsfile or as plaintext job parameters.
+
+Env-locked URL and credential id on a dedicated adapter (`libraryTest/Jenkinsfile_web_54nav.groovy`) are pipeline-owned as adapter arguments. Leave existing `TestURL`, `envID`, `Password`, `webServerPassword`, and `DBUrl` declarations on the shared `libraryTest/Jenkinsfile_web.groovy` until a dedicated migration of **every** consumer.
 
 ## DeclarativeJobPropertyTrackerAction
 
-Names listed in Declarative `parameters {}` are tracked on `DeclarativeJobPropertyTrackerAction`. Next run overwrites those job defaults from the Jenkinsfile. Names in the tracker but missing from the Jenkinsfile are deleted from the job. Names on the job and absent from both the Jenkinsfile and the tracker are preserved (external / job-owned).
+Names listed in Declarative `parameters {}` are tracked. Next run overwrites those job defaults from the Jenkinsfile. Names in the tracker but missing from the Jenkinsfile are deleted from the job. Names on the job and absent from both the Jenkinsfile **and** the tracker are preserved.
 
-The same tracker covers `properties {}` / `options {}` / `triggers {}` for job-owned policy.
+Declarative has `parameters {}`, `options {}`, and `triggers {}`. It has no `properties {}` directive. Scripted `properties()` replaces **all** job properties — do not use it to set one job-owned name.
 
 ## Moving a name to job-owned
 
-Keep the existing job; edit parameters and `DeclarativeJobPropertyTrackerAction` in place. Do not regenerate jobs.
+This file classifies names. Email and Owner on libraryTest already moved. Do not strip any other name from a shared Jenkinsfile as a drive-by.
 
-On `web_dossier_ci` (`tec-l-1081462.labs.microstrategy.com:8080`), libraryTest jobs keep Email and Owner as job parameters. `libraryTest/Jenkinsfile_web.groovy` is shared by many jobs; identity cannot live there.
+A new move is a dedicated migration. Fail closed: if any step fails, leave the Jenkinsfile unchanged.
 
-When moving a name from Jenkinsfile to job-owned, remove it from `DeclarativeJobPropertyTrackerAction` in the same quiet window as the Jenkinsfile change. A Jenkinsfile-only change leaves the name in the tracker, and the next run deletes the job parameter.
+1. List consumers with Script Console `Jenkins.instance.getAllItems(WorkflowJob)` filtered by `definition.scriptPath`. `jenkins.mjs jobs` does not return `scriptPath` and misses folder jobs. Abort if the list is empty.
+2. Refuse if any matching job is building or queued. Re-check immediately before the Jenkinsfile change.
+3. Confirm each job already has the `ParameterDefinition`. Preserve current defaults. Do not regenerate jobs. Do not call scripted `properties()`.
+4. Remove the name from `DeclarativeJobPropertyTrackerAction` on **every** listed job via `jenkins.mjs … groovy` (not curl). Treat HTTP 200 with a stacktrace as failure. Require a `SUMMARY` line with `remainingTrackerOwned=0`. Abort if any edit fails.
+5. Only then remove the name from the Jenkinsfile.
+
+On `web_dossier_ci` (`tec-l-1081462.labs.microstrategy.com:8080`), libraryTest jobs keep Email and Owner as job parameters. `libraryTest/Jenkinsfile_web.groovy` is shared; identity cannot live there. Leave that file's remaining `parameters {}` in place.

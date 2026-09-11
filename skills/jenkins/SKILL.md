@@ -20,7 +20,7 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 Interact with one or more Jenkins CI/CD instances through REST API.
 
-**job-owned** vs **pipeline-owned** — adding or editing a Jenkinsfile, job parameters, Email, Owner, Team, ConfigFile, ExtraArgs, Declarative `parameters {}`, or `properties {}`: [references/jenkinsfile-vs-job-config.md](references/jenkinsfile-vs-job-config.md).
+**job-owned** vs **pipeline-owned** — required before adding or editing a Jenkinsfile, job parameters, Email, Owner, Team, ConfigFile, ExtraArgs, or Declarative `parameters {}` / `options {}` / `triggers {}`: [references/jenkinsfile-vs-job-config.md](references/jenkinsfile-vs-job-config.md). Do not remove a name from a shared Jenkinsfile until every matching job's tracker is updated.
 
 ## Multi-CI Configuration
 
