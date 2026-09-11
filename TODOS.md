@@ -7,6 +7,13 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — QBT 9446 landing leftovers (v0.17.3.30)
+
+- [ ] **Persist classified scheduler wait on the v2 launch path.** `persistClassifiedWait` is v3-only; v2 `persistNoSelectionWait` / `persistIdleWait` pass `eligible_unit_ids: []` so they cannot stamp `parent_idle_after_spawn`.
+- [ ] **Treat `invalidated-review-*` as a sibling of `runs/`.** Current scan only lists inside the run dir; the 9446 marker sits next to `runs/`.
+- [ ] **Schema-2 `--resume` content_hash.** Stamping `instance_requirement` on `buildManifest` changes `content_hash`, so an in-flight schema-2 run frozen on 0.17.3.29 can throw stale-manifest on this tree. Legacy v1 is protected.
+- [ ] **Consume-compat leftover-account when `artifact_ready.accountUsername` is null.** Missing consumer account is eligible (needed for freeze-time retained-live); leftover My Library risk remains if producer username is also missing.
+
 ## Followups — BCIN-9446 QBT run improvements (v0.17.3.29)
 
 Plan: [`docs/plans/2026-09-11-qbt-9446-followups.md`](docs/plans/2026-09-11-qbt-9446-followups.md).
