@@ -50,7 +50,7 @@
       }
     },
     {
-      "position": 21,
+      "position": 20,
       "object": {
         "name": "QA-AttrQual-Category-Import-Document",
         "object_type": "document",
@@ -74,7 +74,7 @@
       }
     },
     {
-      "position": 25,
+      "position": 24,
       "object": {
         "name": "QA-AttrQual-Prompt-Document",
         "object_type": "document",
@@ -98,7 +98,7 @@
       }
     },
     {
-      "position": 28,
+      "position": 27,
       "object": {
         "name": "QA-AttrQual-Subcategory-Import-Document",
         "object_type": "document",
@@ -122,7 +122,7 @@
       }
     },
     {
-      "position": 33,
+      "position": 32,
       "object": {
         "name": "QA-ElemList-Prompt-Document",
         "object_type": "document",
@@ -145,7 +145,7 @@
       }
     },
     {
-      "position": 37,
+      "position": 36,
       "object": {
         "name": "QA-ExprConst-Prompt-Document",
         "object_type": "document",
@@ -168,7 +168,7 @@
       }
     },
     {
-      "position": 40,
+      "position": 39,
       "object": {
         "name": "QA-HierQual-Import-Document",
         "object_type": "document",
@@ -191,7 +191,7 @@
       }
     },
     {
-      "position": 44,
+      "position": 43,
       "object": {
         "name": "QA-MultiSection-Import-Document",
         "object_type": "document",
@@ -215,7 +215,7 @@
       }
     },
     {
-      "position": 62,
+      "position": 59,
       "object": {
         "name": "CT.Auto_Document",
         "object_type": "document",

@@ -15,6 +15,7 @@ import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.
 import { readInventory, rebuildInventory } from '../lib/inventoryRepository.mjs'
 import { emptyInventory } from '../lib/inventoryStore.mjs'
 import { queryCore } from '../lib/queryCore.mjs'
+import { PRUNE_NAMES } from '../lib/inventoryCurateSpec.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = execSync(`git -C "${SCRIPT_DIR}" rev-parse --show-toplevel`, { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim()
@@ -37,6 +38,13 @@ const sameIdentity = (left, right) =>
   hasObjectId(left) && hasObjectId(right)
     ? left.object_id === right.object_id
     : left.object_type === right.object_type && left.name === right.name
+
+const mentions8337 = (value) => /bcin-8337/i.test(String(value ?? ''))
+
+const is8337Repaired = (object) =>
+  mentions8337(object.folder_path) || (object.feature_tags ?? []).some(mentions8337)
+
+const isPilotDashboard = (object) => object.object_type === 'dashboard' && object.name === 'Sales data Dashboard'
 
 const tempEnvironment = () => {
   const root = mkdtempSync(join(tmpdir(), 'inventory-archive-isolation-'))
@@ -66,24 +74,41 @@ describe('archive isolation', () => {
 })
 
 describe('real inventory regression (tec-l-1183620)', () => {
-  it('preserves aggregate and limited queries exactly', async () => {
+  it('keeps leftover v1 identities, drops prune names, and pins 8337/9446/8324 queries', async () => {
     const v1 = JSON.parse(readFileSync(ARCHIVE_V1_PATH, 'utf8'))
     const v2 = await readInventory(REPO_ROOT, ENV_ID, emptyInventory({ id: ENV_ID }))
-    // Post-migration changes are pinned explicitly: 8 new users plus one pre-existing dashboard
-    // tagged for BCIN-8194. Projecting that dashboard back to its archived row, stripping the
-    // users, and dropping v2 rows with no v1 identity must re-produce v1 byte-for-byte.
     const added = v2.objects.filter((o) => o.object_type === 'user' && (o.feature_tags ?? []).includes('BCIN-8194'))
-    const pilotDashboard = v2.objects.find((o) => o.object_type === 'dashboard' && o.name === 'Sales data Dashboard')
-    const archivedDashboard = v1.objects.find((o) => o.object_type === 'dashboard' && o.name === 'Sales data Dashboard')
+    const pilotDashboard = v2.objects.find(isPilotDashboard)
     expect(added).toHaveLength(8)
     expect(pilotDashboard.feature_tags).toContain('BCIN-8194')
-    const normalized = v2.objects
-      .filter((o) => !added.includes(o) && v1.objects.some((row) => sameIdentity(o, row)))
-      .map((o) => o === pilotDashboard ? archivedDashboard : o)
-    expect({ ...v2, last_scanned_at: v1.last_scanned_at, objects: normalized }).toEqual(v1)
-    for (const feature of ['BCIN-8324', 'BCIN-8337', 'BCED-4945']) {
-      expect(queryCore(v2, { feature, limit: 30 })).toEqual(queryCore(v1, { feature, limit: 30 }))
+
+    for (const row of v2.objects) {
+      if (is8337Repaired(row) || isPilotDashboard(row)) continue
+      const archived = v1.objects.find((candidate) => sameIdentity(row, candidate))
+      if (!archived) continue
+      expect(row.name).toBe(archived.name)
+      expect(row.object_id).toBe(archived.object_id)
     }
+
+    const prunedReports = v2.objects.filter((o) => o.object_type === 'report' && PRUNE_NAMES.has(o.name))
+    expect(prunedReports).toEqual([])
+
+    expect(queryCore(v2, { feature: 'BCED-4945', limit: 30 })).toEqual(queryCore(v1, { feature: 'BCED-4945', limit: 30 }))
+
+    const names8337 = queryCore(v2, { feature: 'BCIN-8337', limit: 30 }).map((o) => o.name)
+    expect(names8337).toEqual(expect.arrayContaining([
+      'RPT_RankShortcutGrid', 'RPT_FlatStructure', 'RPT_BCIN8337_SubtotaledStructure',
+    ]))
+    expect(names8337).not.toContain('Rank-shortcut grid')
+    expect(names8337).not.toContain('Quick-sort-ready grid')
+
+    const tagged9446 = queryCore(v2, { feature: 'BCIN-9446', limit: 30 })
+    expect(tagged9446).toHaveLength(26)
+    expect(tagged9446.find((o) => o.name === 'RPT_NormalObjectPrompt')?.object_id).toBe('0C8EF0EE9F4988A505BC08B2A2E1D2DD')
+    expect(tagged9446.find((o) => o.name === 'DSH_DossierShortcut')?.object_id).toBe('855CDC15634ABCA9D68801AAE39F0F6E')
+
+    const levelPrompt = queryCore(v2, { feature: 'BCIN-8324', keywords: 'RPT_LevelPrompt' })
+    expect(levelPrompt.some((o) => o.object_id === '9D156B05EC42F55B12C9639355358883')).toBe(true)
   })
 
   // rebuild validates shard objects more strictly than the shared read path does. Real data must
@@ -96,7 +121,7 @@ describe('real inventory regression (tec-l-1183620)', () => {
 
     const result = await rebuildInventory(root, ENV_ID)
 
-    expect(result).toMatchObject({ rebuilt: true, totalObjects: 279, metadataRecovered: true, quarantined: [] })
+    expect(result).toMatchObject({ rebuilt: true, totalObjects: 261, metadataRecovered: true, quarantined: [] })
     for (const file of ['metadata.json', 'report.json', 'dashboard.json', 'document.json', 'user.json', 'others.json']) {
       expect(readFileSync(join(envDir, 'inventory', file), 'utf8')).toBe(readFileSync(join(committed, file), 'utf8'))
     }

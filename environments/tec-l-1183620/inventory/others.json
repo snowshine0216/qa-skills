@@ -3,7 +3,7 @@
   "category": "others",
   "entries": [
     {
-      "position": 22,
+      "position": 21,
       "object": {
         "name": "QA-AttrQual-Category-Import-Prompt",
         "object_type": "prompt",
@@ -27,7 +27,7 @@
       }
     },
     {
-      "position": 24,
+      "position": 23,
       "object": {
         "name": "QA-AttrQual-Prompt",
         "object_type": "prompt",
@@ -51,7 +51,7 @@
       }
     },
     {
-      "position": 29,
+      "position": 28,
       "object": {
         "name": "QA-AttrQual-Subcategory-Import-Prompt",
         "object_type": "prompt",
@@ -75,7 +75,7 @@
       }
     },
     {
-      "position": 31,
+      "position": 30,
       "object": {
         "name": "QA-ElemList-Prompt",
         "object_type": "prompt",
@@ -98,7 +98,7 @@
       }
     },
     {
-      "position": 35,
+      "position": 34,
       "object": {
         "name": "QA-ExprConst-Prompt",
         "object_type": "prompt",
@@ -121,7 +121,7 @@
       }
     },
     {
-      "position": 41,
+      "position": 40,
       "object": {
         "name": "QA-HierQual-Import-Prompt",
         "object_type": "prompt",
@@ -144,7 +144,7 @@
       }
     },
     {
-      "position": 45,
+      "position": 44,
       "object": {
         "name": "QA-MultiSection-Import-Prompt",
         "object_type": "prompt",
@@ -168,7 +168,7 @@
       }
     },
     {
-      "position": 72,
+      "position": 68,
       "object": {
         "name": "default_theme",
         "object_type": "theme",
@@ -187,7 +187,7 @@
       }
     },
     {
-      "position": 73,
+      "position": 69,
       "object": {
         "name": "Elements of Subcategory",
         "object_type": "prompt",
@@ -208,7 +208,7 @@
       }
     },
     {
-      "position": 74,
+      "position": 70,
       "object": {
         "name": "Elements of 商品大类",
         "object_type": "prompt",
@@ -229,7 +229,7 @@
       }
     },
     {
-      "position": 75,
+      "position": 71,
       "object": {
         "name": "legend _theme",
         "object_type": "theme",
@@ -248,7 +248,7 @@
       }
     },
     {
-      "position": 99,
+      "position": 88,
       "object": {
         "name": "Elements of Category",
         "object_type": "prompt",
@@ -269,7 +269,7 @@
       }
     },
     {
-      "position": 153,
+      "position": 115,
       "object": {
         "name": "theme-test",
         "object_type": "theme",
@@ -288,7 +288,7 @@
       }
     },
     {
-      "position": 166,
+      "position": 126,
       "object": {
         "name": "Elements of Customer",
         "object_type": "prompt",
@@ -309,7 +309,7 @@
       }
     },
     {
-      "position": 167,
+      "position": 127,
       "object": {
         "name": "Elements of Day",
         "object_type": "prompt",
@@ -330,7 +330,7 @@
       }
     },
     {
-      "position": 218,
+      "position": 157,
       "object": {
         "name": "FLT_BCIN8324_CatBooks",
         "object_type": "filter",
@@ -349,7 +349,7 @@
       }
     },
     {
-      "position": 219,
+      "position": 158,
       "object": {
         "name": "FLT_BCIN8324_CatElectronics",
         "object_type": "filter",
@@ -368,7 +368,7 @@
       }
     },
     {
-      "position": 220,
+      "position": 159,
       "object": {
         "name": "FLT_NestedPrompt_Region",
         "object_type": "filter",
@@ -387,7 +387,7 @@
       }
     },
     {
-      "position": 221,
+      "position": 160,
       "object": {
         "name": "PMT_AttributeElementPrompt",
         "object_type": "prompt",
@@ -406,7 +406,7 @@
       }
     },
     {
-      "position": 222,
+      "position": 161,
       "object": {
         "name": "PMT_DefaultAnswerPrompt",
         "object_type": "prompt",
@@ -425,7 +425,7 @@
       }
     },
     {
-      "position": 223,
+      "position": 162,
       "object": {
         "name": "PMT_FilterSelection",
         "object_type": "prompt",
@@ -444,7 +444,7 @@
       }
     },
     {
-      "position": 224,
+      "position": 163,
       "object": {
         "name": "PMT_LevelPrompt",
         "object_type": "prompt",
@@ -463,7 +463,7 @@
       }
     },
     {
-      "position": 225,
+      "position": 164,
       "object": {
         "name": "PMT_MetricQual_Revenue",
         "object_type": "prompt",
@@ -482,7 +482,7 @@
       }
     },
     {
-      "position": 226,
+      "position": 165,
       "object": {
         "name": "PMT_NestedInner_CallCenter",
         "object_type": "prompt",
@@ -501,7 +501,7 @@
       }
     },
     {
-      "position": 227,
+      "position": 166,
       "object": {
         "name": "PMT_NestedOuter_Region",
         "object_type": "prompt",
@@ -520,7 +520,7 @@
       }
     },
     {
-      "position": 228,
+      "position": 167,
       "object": {
         "name": "PMT_Optional_Category",
         "object_type": "prompt",
@@ -539,7 +539,7 @@
       }
     },
     {
-      "position": 229,
+      "position": 168,
       "object": {
         "name": "PMT_PA_ProbeCanonical",
         "object_type": "prompt",
@@ -558,7 +558,7 @@
       }
     },
     {
-      "position": 230,
+      "position": 169,
       "object": {
         "name": "PMT_PersonalAnswerPrompt",
         "object_type": "prompt",
@@ -577,7 +577,7 @@
       }
     },
     {
-      "position": 231,
+      "position": 170,
       "object": {
         "name": "PMT_Required_Region",
         "object_type": "prompt",
@@ -596,7 +596,7 @@
       }
     },
     {
-      "position": 232,
+      "position": 171,
       "object": {
         "name": "PMT_ValuePromptBigDecimal",
         "object_type": "prompt",
@@ -615,7 +615,7 @@
       }
     },
     {
-      "position": 233,
+      "position": 172,
       "object": {
         "name": "PMT_ValuePromptDate",
         "object_type": "prompt",
@@ -634,7 +634,7 @@
       }
     },
     {
-      "position": 234,
+      "position": 173,
       "object": {
         "name": "PMT_ValuePromptNumber",
         "object_type": "prompt",
@@ -653,7 +653,7 @@
       }
     },
     {
-      "position": 235,
+      "position": 174,
       "object": {
         "name": "PMT_ValuePromptText",
         "object_type": "prompt",
@@ -672,7 +672,7 @@
       }
     },
     {
-      "position": 261,
+      "position": 200,
       "object": {
         "name": "QA-Foo",
         "object_type": "other",
@@ -691,7 +691,7 @@
       }
     },
     {
-      "position": 262,
+      "position": 201,
       "object": {
         "name": "QA-NoManifest",
         "object_type": "other",
@@ -710,7 +710,7 @@
       }
     },
     {
-      "position": 263,
+      "position": 202,
       "object": {
         "name": "QA-NoArtifact",
         "object_type": "other",
@@ -729,7 +729,7 @@
       }
     },
     {
-      "position": 264,
+      "position": 203,
       "object": {
         "name": "QA-Inverted",
         "object_type": "other",
@@ -748,7 +748,7 @@
       }
     },
     {
-      "position": 265,
+      "position": 204,
       "object": {
         "name": "QA-Normal",
         "object_type": "other",
@@ -767,7 +767,7 @@
       }
     },
     {
-      "position": 266,
+      "position": 205,
       "object": {
         "name": "A",
         "object_type": "other",
@@ -786,7 +786,7 @@
       }
     },
     {
-      "position": 267,
+      "position": 206,
       "object": {
         "name": "QA-AllReady",
         "object_type": "other",
@@ -808,7 +808,7 @@
       }
     },
     {
-      "position": 268,
+      "position": 207,
       "object": {
         "name": "QA-StatusAgree",
         "object_type": "other",
@@ -829,7 +829,7 @@
       }
     },
     {
-      "position": 269,
+      "position": 208,
       "object": {
         "name": "QA-LegacyPin",
         "object_type": "other",
@@ -848,7 +848,7 @@
       }
     },
     {
-      "position": 270,
+      "position": 209,
       "object": {
         "name": "QA-Par",
         "object_type": "other",
@@ -867,7 +867,7 @@
       }
     },
     {
-      "position": 271,
+      "position": 210,
       "object": {
         "name": "QA-Ser",
         "object_type": "other",
@@ -886,7 +886,7 @@
       }
     },
     {
-      "position": 280,
+      "position": 219,
       "object": {
         "name": "FLD_Dest_001",
         "object_type": "folder",
@@ -908,7 +908,7 @@
       }
     },
     {
-      "position": 281,
+      "position": 220,
       "object": {
         "name": "PMT_Object_001",
         "object_type": "prompt",
@@ -933,7 +933,7 @@
       }
     },
     {
-      "position": 282,
+      "position": 221,
       "object": {
         "name": "FLT_Dup_001",
         "object_type": "filter",
@@ -956,7 +956,7 @@
       }
     },
     {
-      "position": 283,
+      "position": 222,
       "object": {
         "name": "FLD_DupName_001",
         "object_type": "folder",
@@ -979,7 +979,7 @@
       }
     },
     {
-      "position": 287,
+      "position": 226,
       "object": {
         "name": "PMT_HierQual_001",
         "object_type": "prompt",
