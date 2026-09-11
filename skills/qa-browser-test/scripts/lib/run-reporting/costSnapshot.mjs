@@ -17,7 +17,7 @@ function finiteDuration(value) {
 
 export function usageReportFromSidecar({ kind, unitId, usage }) {
   if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null
-  const prefix = kind === 'object' ? 'object' : 'execution'
+  const prefix = kind === 'object' ? 'object' : kind === 'standalone' ? 'standalone' : 'execution'
   const duration_ms = finiteDuration(usage.duration_ms)
   const timing_source = typeof usage.timing_source === 'string' && usage.timing_source
     ? usage.timing_source
