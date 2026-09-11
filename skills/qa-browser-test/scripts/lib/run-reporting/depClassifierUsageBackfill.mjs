@@ -21,15 +21,22 @@ import { constants } from 'node:fs'
 import { readFile, mkdir, open, lstat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { estimateTokensFromText, estimateUsdCost } from './usageEstimator.mjs'
+import { unavailableCacheAndTools } from './usageEstimateFields.mjs'
 import { traceSilentFailure, describeCause } from '../trace/silentFailure.mjs'
 
-/** Pure: the estimated sidecar body for one agent output. */
-export function estimatedSidecarFor(resultText) {
-  const inputTokens = estimateTokensFromText(resultText)
-  const { usd } = estimateUsdCost({ inputTokens, outputTokens: 0, model: 'claude-opus-4' })
+/** Pure: the estimated sidecar body for one agent output. Result text is output. */
+export function estimatedSidecarFor(resultText, promptText = '') {
+  const inputTokens = estimateTokensFromText(promptText)
+  const outputTokens = estimateTokensFromText(resultText)
+  const { usd } = estimateUsdCost({ inputTokens, outputTokens, model: 'claude-opus-4' })
   return {
-    input_tokens: inputTokens, output_tokens: 0, cache_read_tokens: 0, cache_creation_tokens: 0,
-    tool_uses: 0, duration_ms: 0, usd_estimate: usd, tokens_source: 'estimated_backfill', rate_source: 'fallback_opus',
+    input_tokens: inputTokens,
+    output_tokens: outputTokens,
+    ...unavailableCacheAndTools(),
+    duration_ms: 0,
+    usd_estimate: usd,
+    tokens_source: 'estimated_backfill',
+    rate_source: 'fallback_opus',
   }
 }
 
@@ -66,8 +73,19 @@ export async function writeEstimatedSidecar({ runDir, req, writeSidecar }) {
     return
   }
 
+  let promptText = ''
   try {
-    await writeSidecar({ dir: dirname(sidecarPath), usagePath: sidecarPath, sidecar: estimatedSidecarFor(resultText) })
+    promptText = await readFile(`${req.outputFile}.prompt.txt`, 'utf8')
+  } catch {
+    promptText = ''
+  }
+
+  try {
+    await writeSidecar({
+      dir: dirname(sidecarPath),
+      usagePath: sidecarPath,
+      sidecar: estimatedSidecarFor(resultText, promptText),
+    })
   } catch (error) {
     await traceSilentFailure(runDir, {
       step: 'write_usage_sidecar',

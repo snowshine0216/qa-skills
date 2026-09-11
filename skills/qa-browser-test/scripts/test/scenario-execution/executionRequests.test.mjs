@@ -61,3 +61,31 @@ describe('buildExecutionRequests — mixed proven-absence projection', () => {
     expect(entry.prompt).toMatch(/already proved.*Pause.*absent/i)
   })
 })
+
+describe('buildExecutionRequests — retained-live lane affinity', () => {
+  it('pins a retained-live consumer to the producer account instead of round-robin lane 1', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qbt-affinity-request-'))
+    const consumption = {
+      id: 's11-consumption',
+      title: 'Consumption keeps the live filter',
+      instance_requirement: 'retained_live_instance',
+      producer_account_username: 'ai-admin-2',
+    }
+    const authoring = { id: 's12-authoring', title: 'Authoring has no affinity' }
+    const laneSessions = ['qa-aff-w1', 'qa-aff-w2']
+
+    const { entries } = await buildExecutionRequests({ run: { strategy_test_run_dir: '/strategy-run' } }, {
+      runDir: join(root, 'run'), selected: [consumption, authoring], generationFor: () => 1,
+      parallel: true, laneSessions,
+      laneAccounts: [
+        { lane: 1, username: 'ai-admin-1' },
+        { lane: 2, username: 'ai-admin-2' },
+      ],
+      envInfo: { url: 'https://example.test' }, invariantsDoc: [],
+    })
+
+    const consumptionEntry = entries.find((entry) => entry.scenario.id === 's11-consumption')
+    expect(consumptionEntry.laneSession).toBe('qa-aff-w2')
+    expect(entries.find((entry) => entry.scenario.id === 's12-authoring').laneSession).not.toBe('qa-aff-w2')
+  })
+})

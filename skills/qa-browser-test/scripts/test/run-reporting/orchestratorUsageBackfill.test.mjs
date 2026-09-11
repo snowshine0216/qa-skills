@@ -159,9 +159,12 @@ describe('backfillOrchestratorUsageSidecars', () => {
 
     expect(existsSync(sidecar('final-report'))).toBe(true)
     const written = JSON.parse(readFileSync(sidecar('final-report'), 'utf8'))
-    expect(written.input_tokens).toBeGreaterThan(0)
+    expect(written.output_tokens).toBeGreaterThan(0)
+    expect(written.input_tokens).toBe(0)
     // Never presented as a real agent-reported count — it is an estimate from the output.
     expect(written.tokens_source).toBe('estimated_backfill')
+    expect(written.cache_tokens_source).toBe('unavailable')
+    expect(written.tool_uses_source).toBe('unavailable')
   })
 
   it('still backfills the dep-classifier, whose JSON output cannot carry the block at all', async () => {

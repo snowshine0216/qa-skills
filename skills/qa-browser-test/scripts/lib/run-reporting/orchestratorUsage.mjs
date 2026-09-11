@@ -4,9 +4,14 @@
 
 import { readFile, readdir, access, realpath } from 'node:fs/promises'
 import { dirname, join, extname, isAbsolute, relative, resolve, sep } from 'node:path'
-import { parseAgentUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
+import { parseAgentUsageBlock, parseUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { sidecarPathFor, writeEstimatedSidecar, defaultWriteSidecar } from './depClassifierUsageBackfill.mjs'
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
+import {
+  totalsFromUsageJson,
+  normalizeParsedUsage,
+  emptyOrchestratorCapture,
+} from './usageRecord.mjs'
 
 export const SPAWN_MANIFEST_GLOB = /^spawn_manifest_.*\.json$/
 export const PER_UNIT_AGENTS = new Set(['qa-object-creator', 'qa-scenario-executor', 'qa-standalone-file-creator'])
@@ -109,42 +114,18 @@ async function readJsonSidecarUsage(req) {
   if (!confined) return null
   const json = await readJsonFile(actualSidecar, null)
   if (!json) return null
-  const totals = totalsFromUsageJson(json)
-  return {
-    total_tokens: totals.total_tokens,
-    tool_uses: totals.tool_uses,
-    duration_ms: totals.duration_ms,
-    // Carried so the RUN-LEVEL label can tell an estimate from an agent-reported count.
-    // Without it a backfilled sidecar contributed tokens to the total while the total still
-    // called itself 'not_reported' — a number with a provenance that disowned it.
-    tokens_source: totals.tokens_source,
-  }
+  return totalsFromUsageJson(json)
 }
-// A markdown output reports usage two ways, in priority order: its own `## Usage` block (a
-// real agent-reported count) or, failing that, the `<label>.usage.json` sidecar beside it.
-// Before #474 only the block was consulted for markdown, so an agent that simply did not emit
-// one — the qa-run-summarizer, every run — vanished from the total with no fallback.
+// A markdown output reports usage in priority order: `## Usage` list fields,
+// then `<usage>` tags, then the `<label>.usage.json` sidecar beside it.
 export async function readMarkdownUsage(req) {
   if (PER_UNIT_AGENTS.has(req.agentName)) return null
   if (extname(req.outputFile) === '.json') return readJsonSidecarUsage(req)
   let raw
   try { raw = await readFile(req.outputFile, 'utf8') } catch { return null }
-  return parseAgentUsageBlock(raw) ?? readJsonSidecarUsage(req)
-}
-export function totalsFromUsageJson(json) {
-  const input = Number(json.input_tokens ?? 0)
-  const output = Number(json.output_tokens ?? 0)
-  const cacheRead = Number(json.cache_read_tokens ?? 0)
-  const cacheCreate = Number(json.cache_creation_tokens ?? 0)
-  return {
-    total_tokens: input + output + cacheRead + cacheCreate,
-    input_tokens: input,
-    output_tokens: output,
-    tool_uses: Number(json.tool_uses ?? 0),
-    duration_ms: Number(json.duration_ms ?? 0),
-    usd_estimate: Number(json.usd_estimate ?? 0),
-    tokens_source: typeof json.tokens_source === 'string' ? json.tokens_source : 'not_reported',
-  }
+  return normalizeParsedUsage(parseUsageBlock(raw))
+    ?? normalizeParsedUsage(parseAgentUsageBlock(raw))
+    ?? readJsonSidecarUsage(req)
 }
 async function fileExists(path) {
   try { await access(path); return true } catch { return false }
@@ -153,10 +134,7 @@ async function fileExists(path) {
 /** I/O: aggregate every orchestrator-level request with explicit usage provenance. */
 export async function captureOrchestratorUsage(runDir) {
   const requests = await collectEffectiveRequests(runDir)
-  const out = {
-    capturedKeys: [], missingKeys: [], sources: new Set(),
-    total_tokens: 0, tool_uses: 0, duration_ms: 0, addedTokens: false,
-  }
+  const out = emptyOrchestratorCapture()
   for (const req of requests) {
     const tokens = await readMarkdownUsage(req)
     if (!tokens) {
@@ -165,6 +143,9 @@ export async function captureOrchestratorUsage(runDir) {
     }
     out.capturedKeys.push(req.label)
     out.total_tokens += Number(tokens.total_tokens ?? 0)
+    out.input_tokens += Number(tokens.input_tokens ?? 0)
+    out.output_tokens += Number(tokens.output_tokens ?? 0)
+    out.usd_estimate += Number(tokens.usd_estimate ?? 0)
     out.tool_uses += Number(tokens.tool_uses ?? 0)
     out.duration_ms += Number(tokens.duration_ms ?? 0)
     out.sources.add(tokens.tokens_source ?? 'agent_reported')

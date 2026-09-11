@@ -26,7 +26,7 @@ import { commitCheckLocked } from './atomicCheckCommit.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
 import { commitUnitScreenshots } from './commitScreenshotPhase.mjs'
 import { recordKnownAbsence } from '../run-context/knownAbsenceStore.mjs'
-import { provenPauseAbsenceProof } from '../scenario-execution/provenAbsence.mjs'
+import { provenAbsenceProof } from '../scenario-execution/provenAbsence.mjs'
 import { readScenarioCommitDeclarations } from './scenarioCommitDeclarations.mjs'
 
 const unitContainerDir = (runDir, kind, unitId) => kind === 'object'
@@ -127,7 +127,7 @@ async function buildCommittedMeta({ runDir, containerDir, kind, unitId, attempt,
 async function recordCommittedProvenAbsence({ runDir, containerDir, kind, unitId, dispatchedScenario, recordAbsence }) {
   if (kind !== 'scenario') return
   const result = await readJson(unitResultPath(containerDir), null)
-  const proof = provenPauseAbsenceProof(dispatchedScenario, result)
+  const proof = provenAbsenceProof(dispatchedScenario, result)
   if (proof) await recordAbsence(runDir, proof)
 }
 

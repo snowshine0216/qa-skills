@@ -15,6 +15,9 @@ import {
 import { inspectDefectCandidates } from './defectCandidateContract.mjs'
 import { triageScenarioCandidates, candidateToDefect } from './candidateTriage.mjs'
 import { writeDefects } from './productDefectStore.mjs'
+import { attemptIdFromPath, decorateCandidates } from './candidateTriageDecorate.mjs'
+import { correlationsFromResult, partitionByFallbackSuppression } from './fallbackSuppression.mjs'
+import { groupSurvivingCandidates } from './candidateFingerprintGroups.mjs'
 
 export const PRODUCT_DEFECTS_FILENAME = 'product_defects.jsonl'
 export const CANDIDATE_TRIAGE_FILENAME = 'defect_candidates_triage.json'
@@ -48,23 +51,33 @@ const decorateFailure = (failure, scenarioId, resultPath) => ({
   ...failure,
 })
 
+function emptyInspect(resultPath, extra = {}) {
+  return {
+    readable: false, rawCount: 0, signals: [], failures: [],
+    resultPath, attemptId: attemptIdFromPath(resultPath), correlations: [],
+    ...extra,
+  }
+}
+
 async function inspectResult(resultPath, scenarioId) {
+  const attemptId = attemptIdFromPath(resultPath)
   const { value, failure } = await readJsonOrFailure(resultPath, null)
   if (failure) {
-    return {
-      readable: false,
-      rawCount: 0,
-      signals: [],
+    return emptyInspect(resultPath, {
+      attemptId,
       failures: [decorateFailure({ code: 'RESULT_UNREADABLE', candidate_index: null, detail: failure }, scenarioId, resultPath)],
-    }
+    })
   }
-  if (value === null) return { readable: false, rawCount: 0, signals: [], failures: [] }
+  if (value === null) return emptyInspect(resultPath, { attemptId })
   const inspected = inspectDefectCandidates(value)
   return {
     readable: true,
     rawCount: inspected.rawCount,
     signals: inspected.signals,
     failures: inspected.failures.map((item) => decorateFailure(item, scenarioId, resultPath)),
+    resultPath,
+    attemptId,
+    correlations: correlationsFromResult(value, { unitId: scenarioId, attemptId }),
   }
 }
 
@@ -87,6 +100,11 @@ async function triageOneScenario({ runDir, scenarioId, allowlist, detectedAt }) 
   const inspected = await readUnitAttemptSignals(runDir, scenarioId)
   const perAttemptSignals = inspected.filter((item) => item.readable).map((item) => item.signals)
   const triage = triageScenarioCandidates({ perAttemptSignals, allowlist })
+  const decorated = decorateCandidates(triage.candidates, inspected, scenarioId)
+  const { surviving, suppressed } = partitionByFallbackSuppression(
+    decorated,
+    inspected.flatMap((item) => item.correlations ?? []),
+  )
   return {
     scenario_id: scenarioId,
     counts: {
@@ -94,11 +112,13 @@ async function triageOneScenario({ runDir, scenarioId, allowlist, detectedAt }) 
       valid: triage.counts.raw,
       allowlisted: triage.counts.allowlisted,
       deduplicated: triage.counts.deduplicated,
-      surviving: triage.counts.surviving,
+      fallback_suppressed: suppressed.length,
+      surviving: surviving.length,
     },
     failures: inspected.flatMap((item) => item.failures),
-    defects: triage.candidates.map((candidate) =>
+    defects: surviving.map((candidate) =>
       candidateToDefect({ scenarioId, candidate, detectedAt })),
+    surviving,
   }
 }
 
@@ -111,6 +131,7 @@ function reportCounts(perScenario) {
     valid_candidates: sum(perScenario, (item) => item.counts.valid),
     allowlisted_candidates: sum(perScenario, (item) => item.counts.allowlisted),
     deduplicated_candidates: sum(perScenario, (item) => item.counts.deduplicated),
+    fallback_suppressed_candidates: sum(perScenario, (item) => item.counts.fallback_suppressed ?? 0),
     surviving_product_defect_candidates: sum(perScenario, (item) => item.counts.surviving),
     triage_failures: failures.length,
   }
@@ -155,6 +176,7 @@ export async function runCandidateTriage({ runDir, allowlist = [], now = nowIso 
       counts: scenarioCounts,
     })),
     triage_failures: failures,
+    groups: groupSurvivingCandidates(perScenario.flatMap((item) => item.surviving ?? [])),
   })
   if (defects.length > 0) await writeDefects(path, defects)
   else await removeStore(path)

@@ -14,17 +14,26 @@ describe('buildSuggestionSpawnRequest', () => {
     expect(result.manifest.requests[0].dispatch.args.task).toContain('/tmp/R1/final_report.md')
   })
 
-  it('embeds the absolute strategy-test cost_report.json path in the manifest task', () => {
+  it('embeds the QBT cost snapshot as the primary input and labels nested strategy-test cost secondary', () => {
     const result = buildSuggestionSpawnRequest({ runId: 'R1', runDir: '/tmp/R1', strategyTestRunDir: '/runs/strategy/S1' })
     const task = result.manifest.requests[0].dispatch.args.task
+    expect(task).toContain('/tmp/R1/cost_report.json')
+    expect(task).toContain('/tmp/R1/run_usage.json')
+    expect(task).toContain('/tmp/R1/final_report.md')
+    expect(task).toMatch(/\bObservation\b/)
+    expect(task).toMatch(/\bInference\b/)
+    expect(task).toMatch(/\bUnknown\b/)
     expect(task).toContain('/runs/strategy/S1/cost_report.json')
+    expect(task).toMatch(/knowledge-session|nested/i)
+    expect(task).toMatch(/not billed browser time/i)
   })
 
-  it('uses (unavailable) placeholder when costReportAvailable is false', () => {
+  it('uses (unavailable) placeholder when the QBT cost snapshot is missing', () => {
     const result = buildSuggestionSpawnRequest({ runId: 'R1', runDir: '/tmp/R1', strategyTestRunDir: '/runs/strategy/S1', costReportAvailable: false })
     const task = result.manifest.requests[0].dispatch.args.task
     expect(task).toContain('(unavailable)')
-    expect(task).not.toContain('cost_report.json')
+    expect(task).not.toContain('/tmp/R1/cost_report.json')
+    expect(task).toContain('/runs/strategy/S1/cost_report.json')
   })
 
   it('throws when strategyTestRunDir is missing', () => {

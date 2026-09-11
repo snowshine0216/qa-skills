@@ -1,3 +1,17 @@
+## [0.17.3.29] - 2026-09-11
+
+### Fixed
+
+- **QBT cost reports no longer zero out admitted unit durations or treat character estimates as billed exact totals.** Coverage denominators use selected execution units; skipped object-creation is N/A. A deterministic `cost_report` snapshot is published before the summarizer; the suggester reads that snapshot with Observation/Inference/Unknown labels.
+- **Knowledge-save no longer reports latest-sync promotions as the run total.** Cumulative distinct `promoted_at` ids, latest-sync, and finalize remaining are labeled separately.
+- **Malformed finding JSON reports parser position and a schema-valid example including `captured_at`.** Capture recipes serialize with `JSON.stringify`. C3 triage groups fingerprints without blanket 404/MIME suppression.
+- **Keep Only/Exclude proven-absence is context-bound** and will not skip a different object when `v3` context is missing. Filter Data is not treated as Keep Only.
+
+### Added
+
+- Producer/consumer instance requirements (`fresh_instance` / `saved_object` / `retained_live_instance`) and account affinity for retained-live consumption when producer identity is present.
+- Canonical recipe indexes in Library consumption-view for Keep Only absence, Filter Data, and Edit caret.
+
 ## [0.17.3.28] - 2026-09-11
 
 ### Changed

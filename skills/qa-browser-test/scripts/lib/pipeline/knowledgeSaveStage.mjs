@@ -4,7 +4,8 @@
 // knowledge_save stage driver here verbatim from runStage.mjs. runKnowledgeSave
 // has since been decomposed under the qa-browser-test size ratchet: how the
 // finalize result and an unusable binding are READ moved to
-// knowledgeFinalizeOutcome.mjs, leaving the order of the guards here —
+// knowledgeFinalizeOutcome.mjs, and promotion-summary projection to
+// knowledgePromotionSummary.mjs, leaving the order of the guards here —
 // characterized by test/pipeline/knowledgeSaveStageOrdering.test.mjs.
 //
 // This stage never fails a run. Every problem it meets becomes a `skipped` with a
@@ -13,13 +14,13 @@
 // (pipeline/stageDispatch.mjs) saves.
 
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import { assertStrategyTestRunUsable, resolveStrategyTestRunDir } from '../../../../../lib/strategy-test/runBinding.mjs'
 import { classifyFinalizeResult, unusableBindingReason } from './knowledgeFinalizeOutcome.mjs'
+import { readPromotionSummary } from './knowledgePromotionSummary.mjs'
 
 // I/O: the two terminal transitions, each written out three times before. `skipped`
 // carries a reason; `completed` never does. Neither persists — the caller saves.
@@ -29,48 +30,6 @@ const finishAs = async (state, task, run, opts, extra) => {
 }
 const skipStage = (state, task, run, opts, skipped_reason) =>
   finishAs(state, task, run, opts, { status: 'skipped', skipped_reason })
-
-function normalizePromotionSummary(report) {
-  const skipReasonsValid = report?.skipped_by_reason !== null
-    && typeof report?.skipped_by_reason === 'object'
-    && !Array.isArray(report.skipped_by_reason)
-    && Object.values(report.skipped_by_reason).every(Array.isArray)
-  if (!Number.isInteger(report?.promoted_count)
-      || !Number.isInteger(report?.skipped_count)
-      || !skipReasonsValid
-      || !Array.isArray(report?.force_promoted)) {
-    throw new Error('sync_report.json has an invalid promotion summary')
-  }
-  return {
-    promoted_count: report.promoted_count,
-    skipped_count: report.skipped_count,
-    skipped_by_reason: report.skipped_by_reason,
-    force_promoted: report.force_promoted,
-  }
-}
-
-function unavailablePromotionSummary(error) {
-  const unavailableReason = error?.code === 'ENOENT'
-    ? 'sync_report.json is missing'
-    : 'sync_report.json is unreadable'
-  return {
-    available: false,
-    unavailable_reason: unavailableReason,
-    promoted_count: null,
-    skipped_count: null,
-    skipped_by_reason: {},
-    force_promoted: [],
-  }
-}
-
-async function readPromotionSummary(strategyTestRunDir) {
-  try {
-    const raw = await readFile(join(strategyTestRunDir, 'sync_report.json'), 'utf8')
-    return normalizePromotionSummary(JSON.parse(raw))
-  } catch (error) {
-    return unavailablePromotionSummary(error)
-  }
-}
 
 const completeStage = async (state, task, run, opts, strategyTestRunDir) => {
   const promotionSummary = await readPromotionSummary(strategyTestRunDir)

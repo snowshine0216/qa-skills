@@ -44,12 +44,13 @@ export function mergeProvenAbsenceProjection(result, projection) {
       || projection.dropped_checks.length === 0 || !projection?.citation?.proving_unit
       || !projection?.citation?.evidence?.result_path) return result
   const key = projection.citation.key
+  const control = key === 'library.keep-only-exclude' ? 'Keep Only/Exclude' : 'Pause'
   const priorErrors = Array.isArray(result.errors) ? result.errors : []
   const alreadyMerged = priorErrors.some((error) => error?.proven_absence_key === key)
   const errors = alreadyMerged ? priorErrors : [...priorErrors, {
     code: 'UI_CONTROL_ABSENT',
     proven_absence_key: key,
-    detail: `Pause-family checks were dropped because ${projection.citation.proving_unit} already proved the control absent.`,
+    detail: `${control}-family checks were dropped because ${projection.citation.proving_unit} already proved the control absent.`,
     proving_unit: projection.citation.proving_unit,
     evidence: projection.citation.evidence,
     dropped_checks: projection.dropped_checks,

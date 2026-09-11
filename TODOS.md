@@ -7,6 +7,14 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — BCIN-9446 QBT run improvements (v0.17.3.29)
+
+- [ ] **Stamp producer identity onto live v3 `artifact_ready` / typed deps / projected units** so consume-compat and lane affinity run on real dispatches, not only injected tests.
+- [ ] **Instrument scheduler wait reasons** for the 10h43m no-active-unit gap before changing lane fill or dropping authoring prerequisites.
+- [ ] **Matched performance pilot** (same scenarios, fixtures, build, accounts, required checks) before any cache or prompt-size savings claim.
+- [ ] **Cross-run static-plan reuse** only behind a complete fingerprint; do not import the invalidated prior BCIN-9446 run.
+- [ ] **QBT cost snapshot standalone `test-data/*.usage.json` rows** so admitted tables include those sidecars.
+
 ## Followups — tec-l-1183620 inventory concision (v0.17.3.28)
 
 - [ ] **Deep-scan seven BCIN-8337 reports with null GUIDs.** Live Library names are still the old prose (`Rank-shortcut grid`, …), so `--deep` must search those names, then write the 32-char id onto the renamed inventory rows: `RPT_ColMetricPositions`, `RPT_RowMetrics`, `RPT_RowMetricPositions`, `RPT_ColMetricMultiRowAttr`, `RPT_RankShortcutGrid`, `RPT_BCIN8337_MultiFormAttrGrid`, `RPT_BCIN8337_EmptyRowAxis`.

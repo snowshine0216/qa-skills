@@ -84,9 +84,15 @@ const ACCEPTED = Object.freeze({
   // false, bytes: null` IS the finding there, not a swallowed error.
   'trace/observedIo.mjs:CONSOLE_ONLY': 1,
 
-  // usageEstimator's readTextOrNull feeds parseJsonOrSymbol, which converts the
-  // null into an explicit `{ ok: false, reason: 'missing' }` its caller reports.
-  'run-reporting/usageEstimator.mjs:RETURN_NULL': 1,
+  // usagePromptLookup's readTextOrNull / readdirSync miss feeds parseJsonOrSymbol,
+  // which converts the null into an explicit `{ ok: false, reason: 'missing' }`
+  // its caller reports. The null is the measurement, not a swallowed error.
+  'run-reporting/usagePromptLookup.mjs:RETURN_NULL': 1,
+
+  // usageModelProvenance's readReceiptFile / readdirSync: an unreadable
+  // receipt is the same measurement as missing — the null is the
+  // measurement, not a forgotten swallow.
+  'run-reporting/usageModelProvenance.mjs:RETURN_NULL': 1,
 
   // orchestratorUsage's readMarkdownUsage: an agent output with no usage block is
   // the NORMAL case for most agents, and the run-level `tokens_source` label

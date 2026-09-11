@@ -6,8 +6,10 @@ import {
   batchSecondaryCanaries,
   activateAfterFailure,
   isCheckTerminal,
+  isConsumeCompatible,
 } from '../../lib/coverage-contract/scheduler.mjs'
 import { computeScratchFingerprint } from '../../lib/coverage-contract/scratchLifecycle.mjs'
+import { RECOVERY_REMOVE_ALL_FILTERS } from '../../lib/coverage-contract/initialStateCheck.mjs'
 
 const ENV_BUILD = { env: 'test-env', build: '11.6.0700' }
 const FIXTURE = 'QA-MetricType-Report'
@@ -95,6 +97,80 @@ describe('isUnitEligible — requires_pass', () => {
     const dep = requiresArtifactDep({ type: 'requires_pass' })
     const unit = { id: 'scenario-04--Library-Report--consumption', dependencies: [dep] }
     expect(isUnitEligible(unit, { 'scenario-04--Library-Report--authoring': 'pass' }, [])).toBe(true)
+  })
+})
+
+describe('isUnitEligible — consume identity for retained live state', () => {
+  const liveDep = () => requiresArtifactDep({
+    requirement: 'retained_live_instance',
+    accountUsername: 'ai-admin-2',
+  })
+
+  it('is ineligible when the matching artifact belongs to a different account', () => {
+    const unit = { id: 'scenario-11--Library-Report--consumption', dependencies: [liveDep()] }
+    const events = [artifactReadyEvent({
+      producer_identity: {
+        fixtureOid: FIXTURE,
+        accountUsername: 'ai-admin-5',
+        requirement: 'retained_live_instance',
+      },
+      instance_state: { viewFilterChips: ['Electronics'], instanceId: 'inst-w5' },
+    })]
+    expect(isUnitEligible(unit, new Map(), events)).toBe(false)
+  })
+
+  it('is eligible when the same account still holds the matching live instance', () => {
+    const unit = {
+      id: 'scenario-11--Library-Report--consumption',
+      dependencies: [requiresArtifactDep({
+        requirement: 'retained_live_instance',
+        accountUsername: 'ai-admin-5',
+      })],
+    }
+    const events = [artifactReadyEvent({
+      producer_identity: {
+        fixtureOid: FIXTURE,
+        accountUsername: 'ai-admin-5',
+        requirement: 'retained_live_instance',
+      },
+      instance_state: { viewFilterChips: ['Electronics'], instanceId: 'inst-w5' },
+    })]
+    expect(isUnitEligible(unit, new Map(), events)).toBe(true)
+  })
+})
+
+describe('isConsumeCompatible — scheduler surface', () => {
+  it('rejects wrong-account consumption of retained_live_instance', () => {
+    const result = isConsumeCompatible({
+      producer: { accountUsername: 'ai-admin-5', requirement: 'retained_live_instance' },
+      consumer: { accountUsername: 'ai-admin-2', requirement: 'retained_live_instance' },
+    })
+    expect(result.compatible).toBe(false)
+    expect(result.reason).toBe('wrong_account')
+  })
+
+  it('rejects a same-account stale Electronics filter against fresh_instance', () => {
+    const result = isConsumeCompatible({
+      producer: { accountUsername: 'ai-admin-2', requirement: 'fresh_instance' },
+      consumer: { accountUsername: 'ai-admin-2', requirement: 'fresh_instance', oracle: 'clean_filter' },
+      observed: { viewFilterChips: ['Electronics'] },
+    })
+    expect(result.compatible).toBe(false)
+    expect(result.recovery).toBeNull()
+  })
+
+  it('recovers leftover chips with remove-all-filters only for an unfiltered saved-object oracle', () => {
+    const result = isConsumeCompatible({
+      producer: { accountUsername: 'ai-admin-2', requirement: 'fresh_instance' },
+      consumer: {
+        accountUsername: 'ai-admin-2',
+        requirement: 'fresh_instance',
+        oracle: 'unfiltered_saved_object',
+      },
+      observed: { viewFilterChips: ['Electronics'] },
+    })
+    expect(result.compatible).toBe(true)
+    expect(result.recovery).toBe(RECOVERY_REMOVE_ALL_FILTERS)
   })
 })
 

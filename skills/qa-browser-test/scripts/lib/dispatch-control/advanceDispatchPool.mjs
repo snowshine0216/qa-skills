@@ -1,4 +1,5 @@
 import { resolveStall } from './stallResolution.mjs'
+import { selectAffinityLaunches } from '../coverage-contract/laneAffinity.mjs'
 
 const isStart = (event) => event?.kind === 'scenario_start'
 const isEnd = (event) => event?.kind === 'scenario_end'
@@ -61,7 +62,9 @@ function classifyStarted(request, event, observation, termination) {
   return { bucket: 'active', value: request }
 }
 
-export function advanceDispatchPool({ requests, events, observations, laneLimit, terminations = {} }) {
+export function advanceDispatchPool({
+  requests, events, observations, laneLimit, terminations = {}, occupancy, laneAccounts,
+}) {
   const sourceRequests = Array.isArray(requests) ? requests : []
   const sourceEvents = Array.isArray(events) ? events : []
   const { ended, starts } = lifecycle(sourceEvents)
@@ -87,10 +90,13 @@ export function advanceDispatchPool({ requests, events, observations, laneLimit,
   ))
   const available = Math.max(0, Math.floor(laneLimit) - active.length)
   const launchCandidates = [...state.retries, ...pending]
+  const launches = state.termination_required.length > 0
+    ? []
+    : selectAffinityLaunches(launchCandidates, available, { occupancy, laneAccounts })
   return {
     ...state,
     active,
     retries: state.retries.map((request) => ({ unit_id: request.unit_id, generation: request.generation })),
-    launches: state.termination_required.length > 0 ? [] : launchCandidates.slice(0, available),
+    launches,
   }
 }

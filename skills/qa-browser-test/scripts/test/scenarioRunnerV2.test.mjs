@@ -315,9 +315,10 @@ describe('buildScenarioPrompt — byte-stability when opts.scratchDir/briefingTe
   // contract in both the preamble and findingsCaptureBlock, which printed the same
   // paragraph twice — measured off this fixture, which is why the assertion lives here
   // rather than on either block alone.
-  it('teaches one finding heredoc, two asserted captures, and the obligation once', () => {
+  it('teaches one JSON.stringify finding write, two asserted captures, and the obligation once', () => {
     const prompt = buildScenarioPrompt(SCENARIO, ENV_INFO, '', true, '', OPTS)
-    expect(prompt.split("<<'JSON'").length - 1).toBe(1)
+    expect(prompt).toContain('JSON.stringify')
+    expect(prompt.split("<<'JSON'").length - 1).toBe(0)
     expect(prompt.split(`grep -q '"stored":true'`).length - 1).toBe(2)
     expect(prompt.split('**Do not retry the capture**').length - 1).toBe(1)
     expect(prompt).not.toMatch(/capture-finding[^\n]*\|/)

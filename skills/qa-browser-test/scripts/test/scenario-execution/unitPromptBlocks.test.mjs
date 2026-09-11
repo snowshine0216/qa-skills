@@ -3,6 +3,8 @@ import {
   findingsCaptureBlock,
   staleCorrectionBlock,
   execBriefingBlock,
+  provenAbsenceCitationBlock,
+  executionInstructionsBlock,
 } from '../../lib/scenario-execution/unitPromptBlocks.mjs'
 import { scenarioOutputBlock } from '../../lib/scenario-execution/scenarioOutputContract.mjs'
 import { CAPTURE_FAILURE_MARKER } from '../../lib/browser-session/captureFindingCommand.mjs'
@@ -85,21 +87,22 @@ describe('librarySubscriptionNavigationBlock — Library 26.08 bounded navigatio
   })
 })
 
-// Task 2 (checklist 3, A8) — findings/stale-correction blocks route their `cat >`
-// target through the caller-supplied per-attempt scratch dir instead of the shared
+// Task 2 (checklist 3, A8) — findings/stale-correction blocks route their finding
+// file through the caller-supplied per-attempt scratch dir instead of the shared
 // `/tmp`, which collides across concurrently-dispatched units.
 describe('findingsCaptureBlock — scratch-dir routing (Task 2, A8)', () => {
   const base = { scenarioId: 'scenario-01', generation: 1, strategyTestRunDir: '/runs/st' }
 
   it('without scratchDir: keeps the legacy /tmp/finding.json path byte-stable', () => {
     const block = findingsCaptureBlock(base)
-    expect(block).toContain("cat > /tmp/finding.json <<'JSON'")
+    expect(block).toContain('JSON.stringify')
     expect(block).toContain('--from-file /tmp/finding.json --json')
+    expect(block).not.toMatch(/cat > .*<<['"]JSON['"]/)
   })
 
   it('with scratchDir: writes to <scratchDir>/finding.json and never mentions /tmp', () => {
     const block = findingsCaptureBlock({ ...base, scratchDir: '/x/scratch' })
-    expect(block).toContain("cat > /x/scratch/finding.json <<'JSON'")
+    expect(block).toContain('JSON.stringify')
     expect(block).toContain('--from-file /x/scratch/finding.json --json')
     expect(block).not.toContain('/tmp/finding.json')
     expect(block).not.toContain('/tmp')
@@ -320,5 +323,42 @@ describe('scenarioOutputBlock — one citation shape', () => {
     })
     expect(text).not.toContain('undefined')
     expect(text).not.toContain('null/')
+  })
+})
+
+describe('provenAbsenceCitationBlock — names the proved control', () => {
+  const citation = (key) => ({
+    schema_version: 1,
+    dropped_checks: [{ check_id: 'absent' }],
+    citation: {
+      key,
+      error_code: 'UI_CONTROL_ABSENT',
+      proving_unit: 'scenario-11',
+      evidence: { result_path: 'scenarios/scenario-11/result.json', screenshot: null },
+    },
+  })
+
+  it('names Keep Only when that is the proof', () => {
+    const block = provenAbsenceCitationBlock(citation('library.keep-only-exclude'))
+    expect(block).toMatch(/Keep Only/i)
+    expect(block).toContain('scenario-11')
+    expect(block).toContain('scenarios/scenario-11/result.json')
+    expect(block).toMatch(/do not\s+re-prove|stop repeating|do not repeat/i)
+    expect(block).toContain('UI_CONTROL_ABSENT')
+  })
+
+  it('still names Pause for the consumption Pause proof', () => {
+    const block = provenAbsenceCitationBlock(citation('library.pause-consumption-controls'))
+    expect(block).toMatch(/Pause control absent/i)
+    expect(block).toContain('scenario-11')
+  })
+})
+
+describe('executionInstructionsBlock — proven-missing operations', () => {
+  it('tells the executor to stop repeating a context-proved missing operation and keep the failed check', () => {
+    const block = executionInstructionsBlock()
+    expect(block).toMatch(/proven.*absent|already proved/i)
+    expect(block).toMatch(/do not repeat|stop repeating/i)
+    expect(block).toContain('UI_CONTROL_ABSENT')
   })
 })

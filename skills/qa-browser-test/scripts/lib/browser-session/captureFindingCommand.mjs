@@ -39,6 +39,34 @@
 export const CAPTURE_FAILURE_MARKER = 'FINDING NOT STORED'
 
 /**
+ * Pure: write the finding file from a JS object via JSON.stringify.
+ * Nested quotes and selectors stay data, not string-concatenation syntax.
+ */
+export function serializeFindingRecipe({ findingPath, unitId, generation } = {}) {
+  if (typeof findingPath !== 'string' || findingPath.length === 0) {
+    throw new Error('serializeFindingRecipe: findingPath must be a non-empty string')
+  }
+  const unit = unitId || '<unit_id>'
+  const gen = generation ?? '<generation>'
+  return `node --input-type=module <<'NODE'
+import { writeFileSync } from 'node:fs'
+const finding = {
+  "unit_id": ${JSON.stringify(unit)},
+  "finding_id": ${JSON.stringify(`${unit}:local:${gen}:1`)},
+  "captured_at": new Date().toISOString(),
+  "type": "selector | workflow | api | trap",
+  "surface": "library | webstation | bi-web",
+  "proposed_destination": "domain-skills/<surface>/<topic>.md",
+  "evidence": "what you saw / how you verified",
+  "finding": "one-line summary",
+  "snippet": "exact selector or code that worked",
+  "why": "why this matters for future runs"
+}
+writeFileSync(${JSON.stringify(findingPath)}, JSON.stringify(finding))
+NODE`
+}
+
+/**
  * Pure: the bash recipe that captures a finding and proves it landed.
  *
  * A per-scratch monotonic sequence gives every call an append-only artifact pair. The

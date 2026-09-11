@@ -60,4 +60,27 @@ describe('knownAbsenceStore — run-scoped first proof', () => {
     expect(await readdir(runDir)).toEqual(['known_absences.json'])
     expect(await readFile(join(runDir, 'known_absences.json'), 'utf8')).toMatch(/\n$/)
   })
+
+  it('first-wins per key plus context fingerprint so Keep Only proofs on different objects both record', async () => {
+    const keepOnly = (objectId) => proof({
+      key: 'library.keep-only-exclude',
+      proving_unit: `scenario-${objectId}`,
+      evidence: { result_path: `scenarios/scenario-${objectId}/result.json`, screenshot: null },
+      context: {
+        surface: 'Library-Report',
+        mode: 'consumption',
+        object_id_or_name: objectId,
+        permissions_or_account: 'ai-admin-2',
+        build_identity: '11.6.1000.00549',
+      },
+    })
+
+    await recordKnownAbsence(runDir, keepOnly('RPT_A'))
+    const registry = await recordKnownAbsence(runDir, keepOnly('RPT_B'))
+    const again = await recordKnownAbsence(runDir, keepOnly('RPT_A'))
+
+    expect(registry.absences.map((entry) => entry.context.object_id_or_name)).toEqual(['RPT_A', 'RPT_B'])
+    expect(again.absences).toHaveLength(2)
+    expect(again.absences[0].proving_unit).toBe('scenario-RPT_A')
+  })
 })

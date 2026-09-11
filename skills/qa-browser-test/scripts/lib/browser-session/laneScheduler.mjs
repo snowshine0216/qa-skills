@@ -4,14 +4,18 @@
 // at the I/O edge (pipeline/executionStage.mjs) — this module only builds the thunks.
 // No I/O here.
 import { MAX_LANES } from './sessionName.mjs'
+import { applyAccountAffinity } from '../coverage-contract/laneAffinity.mjs'
 
 // Pure: assign each scenario id to a lane (1-based) round-robin across N lanes.
-export function assignLanes(scenarioIds, laneCount) {
+// Optional affinityContext pins a retained-live consumer to its producer's
+// account/lane instead of a different round-robin user.
+export function assignLanes(scenarioIds, laneCount, affinityContext) {
   if (!Array.isArray(scenarioIds)) {
     throw new Error(`assignLanes: scenarioIds must be an array, got ${scenarioIds === null ? 'null' : typeof scenarioIds}`)
   }
   const lanes = Math.max(1, Math.min(MAX_LANES, Number.isFinite(laneCount) ? Math.floor(laneCount) : 1))
-  return scenarioIds.map((id, i) => ({ id, lane: (i % lanes) + 1 }))
+  const assigned = scenarioIds.map((id, i) => ({ id, lane: (i % lanes) + 1 }))
+  return affinityContext ? applyAccountAffinity(assigned, affinityContext) : assigned
 }
 
 // Pure: build one async thunk per assignment. Each thunk invokes the injected `dispatch`

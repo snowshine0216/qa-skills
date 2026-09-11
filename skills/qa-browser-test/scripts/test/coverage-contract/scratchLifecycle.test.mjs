@@ -103,4 +103,18 @@ describe('planScratchCleanup — cleanup only after the chain is terminal, evide
     expect(planScratchCleanup({ producerStatus: 'fail', dependentStatuses: [] }).cleanup).toBe(true)
     expect(planScratchCleanup({ producerStatus: 'blocked', dependentStatuses: [] }).cleanup).toBe(true)
   })
+
+  it('refuses cleanup after a producer pass while a consumer is still running', () => {
+    const plan = planScratchCleanup({ producerStatus: 'pass', dependentStatuses: ['running'] })
+    expect(plan.cleanup).toBe(false)
+    expect(plan.reason).toBe('chain_in_progress')
+  })
+
+  it('never cleans up after the producer alone when consumers exist', () => {
+    expect(planScratchCleanup({ producerStatus: 'pass', dependentStatuses: ['in_progress'] }).cleanup).toBe(false)
+  })
+
+  it('cleans up once the producer and every consumer are terminal', () => {
+    expect(planScratchCleanup({ producerStatus: 'pass', dependentStatuses: ['pass', 'blocked'] }).cleanup).toBe(true)
+  })
 })

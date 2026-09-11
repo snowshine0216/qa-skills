@@ -10,6 +10,8 @@ import {
 // re-exported through verificationEvidence, which the facade-import gate rejects.
 import { formatCoverageEvidenceSection } from './coverageEvidence.mjs'
 import { candidateTriageInputLine, candidateTriageReportSection } from './candidateTriageReportPrompt.mjs'
+import { formatKnowledgePromotionLine } from './knowledgePromotionLine.mjs'
+import { formatCostReportPromptLines } from './costReportPromptLines.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 export { resolvePlannedScenarios } from './plannedScenarios.mjs'
 
@@ -75,17 +77,6 @@ function formatKnowledgeSaveSection(reason) {
   ].join('\n')
 }
 
-function formatKnowledgePromotionLine(summary) {
-  if (!summary || !(summary.skipped_count > 0)) return ''
-  const reasonCounts = Object.entries(summary.skipped_by_reason ?? {})
-    .map(([reason, findingIds]) => [reason, Array.isArray(findingIds) ? findingIds.length : 0])
-    .filter(([, count]) => count > 0)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([reason, count]) => `${reason}: ${count}`)
-  const suffix = reasonCounts.length > 0 ? ` (${reasonCounts.join('; ')})` : ''
-  return `- Knowledge save skipped ${summary.skipped_count} findings${suffix}.\n`
-}
-
 function formatCaptureFailureLines(count) {
   const normalized = Number.isInteger(count) && count >= 0 ? count : 0
   return [
@@ -137,15 +128,12 @@ export function buildFinalReportPrompt({
 
   const phaseEventsPath = join(runDir, 'events.jsonl')
   const runUsagePath = join(runDir, 'run_usage.json')
+  const qbtCostJson = join(runDir, 'cost_report.json')
+  const qbtCostMd = join(runDir, 'cost_report.md')
   const strategyTestCostReport = join(strategyTestRunDir, 'cost_report.json')
-
-  const costReportEntry = costReportAvailable
-    ? `- \`${strategyTestCostReport}\` — strategy-test consolidated cost / finding report\n- \`${strategyTestRunDir}/cost_report.md\` — human-readable cost summary`
-    : `- (cost_report.json unavailable — knowledge_save was skipped; use events.jsonl + run_usage.json only)`
-
-  const costReportRef = costReportAvailable
-    ? `- (see strategy-test cost report above for consolidated totals)`
-    : `- (strategy-test cost report not available — use events.jsonl + run_usage.json as the authoritative total)`
+  const { costReportEntry, costReportRef } = formatCostReportPromptLines({
+    qbtCostJson, qbtCostMd, strategyTestCostReport, strategyTestRunDir, costReportAvailable,
+  })
 
   // Immutable, content-addressed snapshots (materialized by the caller immediately
   // before this prompt is built) — never the mutable root artifact name. Absent when
@@ -170,14 +158,14 @@ ${costReportEntry}
 
 ## Cost-tracking inputs
 
-Use these to populate the Cost Summary section:
+Copy the Cost Summary from the already-written snapshot. Do not recompute totals and do not dispatch another LLM to update a cost footer.
 
-- \`${phaseEventsPath}\` — phase-level cost events (one JSON line per phase completion)
-- \`${runUsagePath}\` — aggregated run-level usage (token counts, cost totals)
+- \`${qbtCostJson}\` — admitted QBT cost snapshot
+- \`${qbtCostMd}\` — already-written cost snapshot markdown to copy
+- \`${runUsagePath}\` — canonical run usage ledger
+- \`${phaseEventsPath}\` — phase lifecycle events (do not recompute cost from these)
 - Per-stage candidate usage files (immutable snapshots, when available): ${progressUsageRef}, ${reviewUsageRef}
 ${costReportRef}
-
-To compute cost totals, call \`collectUsageReportsWithFallback\` on the per-stage files, then call \`aggregateEvents\` on \`${phaseEventsPath}\` to reconcile phase-level costs. Prefer \`run_usage.json\` as the authoritative total when available.
 
 ## Required output (write to ${outputFile} via the Write tool)
 
@@ -227,7 +215,7 @@ ${VERIFICATION_SECTION_SPEC}
 
 > Token counts are estimated from prompt + response character length (≈4 chars/token, Anthropic's published rule-of-thumb). USD cost is a back-of-envelope estimate using public per-model rates; treat all numbers as ±30%. Cache columns (cache_read, cache_creation) read 0 because they are not estimable from text — leave them blank or 0 in the table.
 
-(total tokens used, total cost in USD broken down by phase. Render the per-phase table with columns: Stage | Attempt | Duration | Input tok | Output tok | Cache read | Cache creation | Total | **USD est.** | Source. Sources from run_usage.json + events.jsonl + strategy-test cost_report.json.)
+(Copy totals and the per-phase table from the already-written snapshot. Preserve columns: Stage | Attempt | Duration | Input tok | Output tok | Cache read | Cache creation | Total | **USD est.** | Source.)
 
 ## Admission-filtered per-scenario raw input (use as ground truth)
 

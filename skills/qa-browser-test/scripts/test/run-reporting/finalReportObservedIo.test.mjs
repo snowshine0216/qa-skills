@@ -1,14 +1,9 @@
 // The run-level reporting artifacts, recorded when the resume finds them.
 //
-// `final_report.md` is the one file this stage declares, and it was the only one
-// recorded. The three beside it — the cost report in both formats, and the derived
-// run usage — are written by the SUMMARIZER SUBAGENT after node has exited, so no
-// declaration could ever have covered them: at the moment the stage declares its
-// outputs they do not exist, and a declared-and-absent output is a violation.
-//
-// The resumed process is the first point they are facts. That is where they are
-// observed, with `declared: false`, so the ledger knows them without the gate
-// promising them.
+// `final_report.md` is summarizer-written. `cost_report.json`/`.md` and
+// `run_usage.json` are Node snapshots published before dispatch and again on
+// resume. They are observed with `declared: false` so the ledger knows them
+// without the gate promising the summarizer-written report.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -47,7 +42,7 @@ beforeEach(() => {
 afterEach(() => rmSync(runDir, { recursive: true, force: true }))
 
 describe('runFinalReport — the report artifacts as observed output', () => {
-  it('records the cost report and run usage the subagent produced', async () => {
+  it('records the cost report and run usage Node published', async () => {
     await runFinalReport(resumeState(), { runDir, stage: 'final_report' })
 
     const observed = ioRows().filter((row) => row.declared === false).map((row) => row.path)
@@ -67,15 +62,12 @@ describe('runFinalReport — the report artifacts as observed output', () => {
     expect(costRow.stage).toBe('final_report')
   })
 
-  // A run whose summarizer wrote no cost report still gets a row saying so — "we
-  // looked and it was not there" is a fact about the run, and it is exactly the
-  // fact a silent omission hides.
-  it('records an absent cost report as present:false', async () => {
+  it('publishes a Node cost snapshot before observing it on resume', async () => {
     rmSync(join(runDir, 'cost_report.json'))
     await runFinalReport(resumeState(), { runDir, stage: 'final_report' })
 
     const costRow = ioRows().find((row) => row.path === join(runDir, 'cost_report.json'))
-    expect(costRow.present).toBe(false)
-    expect(costRow.bytes).toBeNull()
+    expect(existsSync(join(runDir, 'cost_report.json'))).toBe(true)
+    expect(costRow.present).toBe(true)
   })
 })

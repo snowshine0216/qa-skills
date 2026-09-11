@@ -15,16 +15,17 @@ export function buildSuggestionPrompt({ runDir, costReportPath }) {
 
 ## Inputs (read before writing suggestions)
 
-- \`${costReportPath}\` — per-stage durations + token counts (JSON)
+- \`${costReportPath}\` — QBT admitted cost snapshot (primary)
+- \`${runDir}/run_usage.json\` — canonical run usage ledger
 - \`${runDir}/final_report.md\` — admission-filtered human-readable run report; do not re-read mutable per-unit result files
 
 ## Required output
 
 A numbered list of improvement suggestions (at most 10). Each entry is a level-2 heading
-with Finding, Evidence, and Suggestion sub-fields.
+with Finding, Evidence, and Suggestion sub-fields. Distinguish Observation, Inference, and Unknown.
 
 - Prefer findings with a concrete metric.
-- Flag any stage whose tokens_source is not_reported (category: prompt-quality).
+- Do not treat N/A or skipped-object-creation rows as not_reported prompt-quality failures.
 `
 }
 
@@ -40,9 +41,11 @@ export function buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir,
   const outputPath = join(runDir, 'improvement_suggestions.md')
   const manifest = buildSuggestionManifest({
     runId,
-    costReportRelPath: costReportAvailable ? join(strategyTestRunDir, 'cost_report.json') : '(unavailable)',
+    costReportRelPath: costReportAvailable ? join(runDir, 'cost_report.json') : '(unavailable)',
+    runUsageRelPath: join(runDir, 'run_usage.json'),
     finalReportRelPath: finalReportPath,
     outputRelPath: outputPath,
+    nestedCostReportRelPath: join(strategyTestRunDir, 'cost_report.json'),
   })
   return {
     manifest,
@@ -52,8 +55,10 @@ export function buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir,
 }
 
 export async function runSuggestionGeneration({ runId, runDir, strategyTestRunDir }) {
-  const costReportPath = join(strategyTestRunDir, 'cost_report.json')
-  const { manifest, manifestPath } = buildSuggestionSpawnRequest({ runId, runDir, strategyTestRunDir, costReportAvailable: existsSync(costReportPath) })
+  const costReportPath = join(runDir, 'cost_report.json')
+  const { manifest, manifestPath } = buildSuggestionSpawnRequest({
+    runId, runDir, strategyTestRunDir, costReportAvailable: existsSync(costReportPath),
+  })
   await mkdir(runDir, { recursive: true })
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8')
   return { manifestPath }

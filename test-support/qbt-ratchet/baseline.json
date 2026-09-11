@@ -86,7 +86,7 @@
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/review/reviewPromptBuilder.mjs",
-      "lines": 386
+      "lines": 421
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/review/reviewRubrics.mjs",
@@ -123,10 +123,6 @@
     {
       "path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs",
       "lines": 337
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs",
-      "lines": 333
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
@@ -255,7 +251,7 @@
     {
       "path": "skills/qa-browser-test/scripts/lib/review/reviewPromptBuilder.mjs",
       "name": "buildHeaderReviewRequest",
-      "lines": 63
+      "lines": 64
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/review/reviewPromptBuilder.mjs",
@@ -286,11 +282,6 @@
       "path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs",
       "name": "runReproReport",
       "lines": 66
-    },
-    {
-      "path": "skills/qa-browser-test/scripts/lib/run-reporting/runUsageAggregator.mjs",
-      "name": "aggregateRunUsage",
-      "lines": 72
     },
     {
       "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",

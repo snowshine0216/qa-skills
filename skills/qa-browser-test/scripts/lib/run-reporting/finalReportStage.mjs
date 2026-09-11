@@ -16,6 +16,7 @@ import { finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { aggregateRunUsage } from './runUsageAggregator.mjs'
+import { writeRunCostSnapshot } from './costSnapshotIo.mjs'
 import { formatFindingsSummary } from '../unit-commit/findingsSummary.mjs'
 import { writeFindingsSummaryArtifact } from './findingsSummaryArtifact.mjs'
 import { closeOnceIfNeeded } from '../browser-session/sharedSession.mjs'
@@ -34,6 +35,7 @@ async function maybeWriteDerivedRunUsage(runDir) {
   if (process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE === '1') return
   const { canonical } = await aggregateRunUsage({ runDir })
   await writeJson(join(runDir, 'run_usage.json'), canonical)
+  await writeRunCostSnapshot(runDir)
 }
 
 // THE C3 DETECTION CHAIN'S ONE PRODUCTION CALL SITE.
@@ -64,13 +66,8 @@ async function triageC3Candidates(runDir) {
 
 // The run-level reporting artifacts, observed on the resume that finds them.
 //
-// `final_report.md` is the one output this stage DECLARES, and it was the only one
-// the trace knew. These three are written by the summarizer subagent after node has
-// exited — so no declaration could ever have covered them: at the moment the stage
-// declares its outputs they do not exist, and a declared-and-absent output is a
-// violation. The resumed process is the first point at which they are facts, which
-// is why they are recorded here and as observations (`declared: false`) rather than
-// as promises.
+// `final_report.md` is summarizer-written. `cost_report.json`/`.md` and
+// `run_usage.json` are Node snapshots from this stage, observed on resume.
 async function recordReportArtifacts(runDir) {
   await recordObservedOutputs(runDir, {
     stage: 'final_report',
