@@ -7,6 +7,11 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — tec-l-1183620 inventory concision (v0.17.3.28)
+
+- [ ] **Deep-scan seven BCIN-8337 reports with null GUIDs.** Live Library names are still the old prose (`Rank-shortcut grid`, …), so `--deep` must search those names, then write the 32-char id onto the renamed inventory rows: `RPT_ColMetricPositions`, `RPT_RowMetrics`, `RPT_RowMetricPositions`, `RPT_ColMetricMultiRowAttr`, `RPT_RankShortcutGrid`, `RPT_BCIN8337_MultiFormAttrGrid`, `RPT_BCIN8337_EmptyRowAxis`.
+- [ ] **Dashboard/others user-folder concision.** 63 dashboards and leftover prompts/themes in `02_Users/bxu` and `02_Users/xuyin` were left in place.
+
 Parked programs (do not copy items here):
 
 - QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)

@@ -1,3 +1,13 @@
+## [0.17.3.28] - 2026-09-11
+
+### Changed
+
+- **tec-l-1183620 object inventory is smaller and queryable by capability.** 61 noisy/duplicate reports are gone. BCIN-8337 fixtures use `RPT_*` names and 32-char GUIDs where the shard had them. The 26 BCIN-9446 run objects are recorded under `Shared Reports/BCIN-9446` with operator GUIDs. User-folder scan roots are dropped so a later scan does not restore the junk.
+
+### Removed
+
+- Personal-folder and duplicate report rows (`blankReport`, `mdxReport`, cube datasets, prose-named BCIN-8337 grids, and the rest of the approved prune list).
+
 ## [0.17.3.27] - 2026-09-11
 
 ### Docs
