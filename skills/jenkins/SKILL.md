@@ -20,6 +20,8 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 Interact with one or more Jenkins CI/CD instances through REST API.
 
+**job-owned** vs **pipeline-owned** — adding or editing a Jenkinsfile, job parameters, Email, Owner, Team, ConfigFile, ExtraArgs, Declarative `parameters {}`, or `properties {}`: [references/jenkinsfile-vs-job-config.md](references/jenkinsfile-vs-job-config.md).
+
 ## Multi-CI Configuration
 
 Each instance is identified by a short label. Set env vars with the label as prefix:
