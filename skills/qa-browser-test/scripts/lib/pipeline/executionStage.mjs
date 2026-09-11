@@ -103,6 +103,12 @@ export function taskAfterAbsenceSelection(batch, stagedTask) {
 // on run.capture's presence, so a resumed run reuses the decision its earlier prompts were
 // built against rather than re-deciding mid-run, and `capturedRun` replaces `stagedRun` on
 // BOTH exits so the saveState on either path persists the probe rather than clobbering it.
+async function haltIfTerminationRequired(runDir, lifecycle, now) {
+  if ((lifecycle.termination_required ?? []).length === 0) return false
+  await persistTerminationWait(runDir, { now })
+  return true
+}
+
 async function runExecutionClaimed(state, opts) {
   const { task, run } = state
   const { runDir } = opts
@@ -110,10 +116,7 @@ async function runExecutionClaimed(state, opts) {
   const advance = opts.advanceDispatchFences ?? advanceAllDispatchLifecycles
   const lifecycle = await dispatchAggregateForClaim(runDir, opts.dispatchAdvanceClaim,
     opts.aggregateDispatchOutcome, () => advance({ runDir, sessionOwnerDir: opts.sessionOwnerDir }))
-  if ((lifecycle.termination_required ?? []).length > 0) {
-    await persistTerminationWait(runDir, { now: opts.now })
-    return state
-  }
+  if (await haltIfTerminationRequired(runDir, lifecycle, opts.now)) return state
   const frozenV3Manifest = await readFrozenV3Manifest(runDir)
   if (frozenV3Manifest) {
     assertV3RolloutMode()

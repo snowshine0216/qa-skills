@@ -139,6 +139,16 @@ export async function buildExecutionRequests({ run }, opts) {
   // PARTIAL replay assigns different lanes than prep did, which would both dispatch the unit on
   // the wrong lane and make its rebuilt prompt hash-mismatch prep's frozen `prompt_sha256`.
   const projected = await projectedSelection(runDir, selected, coverageManifest, eventsOpt, laneAccounts)
+  const entries = await entriesForProjected({
+    projected, parallel, laneSessionFor, laneSessions, generationFor, buildEntry,
+  })
+  await persistExecutionScenarioSidecars(entries)
+  return { entries }
+}
+
+async function entriesForProjected({
+  projected, parallel, laneSessionFor, laneSessions, generationFor, buildEntry,
+}) {
   const assignments = (parallel && !laneSessionFor)
     ? assignLanes(
       projected.selected.map((s) => s.id),
@@ -146,11 +156,9 @@ export async function buildExecutionRequests({ run }, opts) {
       affinityContextFromSelected(projected.selected, projected.laneAccounts),
     )
     : []
-  const entries = projected.selected.map((scenario, i) => {
+  return projected.selected.map((scenario, i) => {
     const laneSession = laneSessionFor ? laneSessionFor(scenario.id, i)
       : parallel ? laneSessions[assignments[i].lane - 1] : undefined
     return buildEntry(scenario, generationFor(scenario.id), laneSession)
   })
-  await persistExecutionScenarioSidecars(entries)
-  return { entries }
 }
