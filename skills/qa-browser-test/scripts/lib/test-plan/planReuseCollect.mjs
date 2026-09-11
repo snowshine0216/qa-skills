@@ -20,13 +20,14 @@ function isV2Plan(planText) {
   return (parsed?.scenarios || []).some((scenario) => (scenario.iterates || []).length > 0)
 }
 
-function selectedIdsFrom(scope, task) {
-  if (Array.isArray(scope?.selected_ids)) return [...scope.selected_ids]
+function scopeExpressionFrom(scope, task) {
+  if (typeof scope?.expression === 'string' && scope.expression.trim()) return scope.expression.trim()
   const filter = task?.flags?.scenario_filter
-  if (typeof filter === 'string' && filter && !/^priority\s*:/i.test(filter)) {
-    return filter.split(',').map((id) => id.trim()).filter(Boolean)
+  if (typeof filter === 'string' && filter.trim()) return filter.trim()
+  if (Array.isArray(scope?.selected_ids) && scope.selected_ids.length > 0) {
+    return [...scope.selected_ids].map(String).sort().join(',')
   }
-  return []
+  return 'all'
 }
 
 async function hashIfPresent(path) {
@@ -99,7 +100,7 @@ export async function collectPlanReuseContext(runDir) {
   ])
   const payload = fingerprintPayload({
     planSha256: hashPlanBytes(planBytes),
-    selectedIds: selectedIdsFrom(scope, task),
+    scopeExpression: scopeExpressionFrom(scope, task),
     objectsSeedDigest: await hashIfPresent(join(runDir, 'objects_to_create.seed.json')),
     operatorAmendmentDigest: await operatorAmendmentDigest(runDir),
     envBuildIdentity,

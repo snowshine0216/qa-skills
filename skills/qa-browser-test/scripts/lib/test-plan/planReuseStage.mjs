@@ -26,6 +26,7 @@ async function completeReusedTestPlan(state, opts) {
 
 export async function tryReuseTestPlan(state, opts) {
   if (!opts?.reusePlanFrom) return null
+  if (state.task.stages?.test_plan?.status === 'completed') return state
   const result = await runPlanReuseAttempt({
     destRunDir: opts.runDir,
     sourceRunDir: opts.reusePlanFrom,

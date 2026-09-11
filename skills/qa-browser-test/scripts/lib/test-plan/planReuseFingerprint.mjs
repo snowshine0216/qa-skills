@@ -11,11 +11,12 @@ const PAYLOAD_KEYS = Object.freeze([
   'objects_seed_digest',
   'operator_amendment_digest',
   'plan_sha256',
-  'selected_ids',
+  'scope_expression',
 ])
 
-function sortedIds(selectedIds) {
-  return [...(Array.isArray(selectedIds) ? selectedIds : [])].map(String).sort()
+export function normalizeScopeExpression(value) {
+  const text = typeof value === 'string' ? value.trim() : ''
+  return text === '' ? 'all' : text
 }
 
 function presentText(value) {
@@ -28,7 +29,7 @@ export function hashPlanBytes(planBytes) {
 
 export function fingerprintPayload({
   planSha256,
-  selectedIds,
+  scopeExpression,
   objectsSeedDigest,
   operatorAmendmentDigest,
   envBuildIdentity,
@@ -42,7 +43,7 @@ export function fingerprintPayload({
     objects_seed_digest: objectsSeedDigest ?? '',
     operator_amendment_digest: operatorAmendmentDigest ?? '',
     plan_sha256: planSha256 ?? '',
-    selected_ids: sortedIds(selectedIds),
+    scope_expression: normalizeScopeExpression(scopeExpression),
   }
 }
 
@@ -54,7 +55,8 @@ export function fingerprintSha256(payload) {
 
 export function sourceIsInvalidated({ run, task, extraMarkerNames } = {}) {
   if (run?.invalidated === true || task?.invalidated === true) return true
-  if (presentText(task?.status_note) || presentText(run?.invalidated_reason)) return true
+  if (presentText(run?.invalidated_reason)) return true
+  if (/invalid/i.test(String(task?.status_note ?? ''))) return true
   return (Array.isArray(extraMarkerNames) ? extraMarkerNames : [])
     .some((name) => typeof name === 'string' && name.startsWith('invalidated-review-'))
 }

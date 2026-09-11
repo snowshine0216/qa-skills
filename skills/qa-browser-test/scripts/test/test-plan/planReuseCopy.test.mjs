@@ -135,8 +135,8 @@ describe('plan reuse copy', () => {
     expect(existsSync(join(destDir, 'coverage_execution_manifest.json'))).toBe(false)
   })
 
-  it('A4: selected_ids mismatch refuses even when plan bytes match', async () => {
-    writeJson(join(destDir, 'execution_scope.json'), { selected_ids: ['scenario-99'] })
+  it('A4: scope_expression mismatch refuses even when plan bytes match', async () => {
+    writeJson(join(destDir, 'execution_scope.json'), { expression: 'priority:P0' })
     const result = await runPlanReuseAttempt({ destRunDir: destDir, sourceRunDir: sourceDir, flagPresent: true })
     expect(result.decision).toEqual({ reuse: false, skipped_reason: 'fingerprint_mismatch' })
     expect(result.copied).toEqual([])
@@ -150,6 +150,14 @@ describe('plan reuse copy', () => {
     expect(result.decision).toEqual({ reuse: false, skipped_reason: 'fingerprint_mismatch' })
     expect(JSON.parse(readFileSync(join(destDir, 'coverage_execution_manifest.json'), 'utf8')).content_hash)
       .toBe('other-hash')
+  })
+
+  it('a Stage-3 dest without execution_scope.json matches a source that also has no selector (all)', async () => {
+    rmSync(join(destDir, 'execution_scope.json'), { force: true })
+    rmSync(join(sourceDir, 'execution_scope.json'), { force: true })
+    const result = await runPlanReuseAttempt({ destRunDir: destDir, sourceRunDir: sourceDir, flagPresent: true })
+    expect(result.decision).toEqual({ reuse: true })
+    expect(result.copied).toContain('coverage_execution_manifest.json')
   })
 
   it('still writes the sidecar with copied: [] when reuse is false', async () => {

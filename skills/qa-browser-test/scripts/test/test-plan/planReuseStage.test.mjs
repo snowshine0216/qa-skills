@@ -117,6 +117,16 @@ describe('runTestPlan — reuse-plan-from', () => {
     expect(existsSync(join(runDir, 'scenarios'))).toBe(false)
   })
 
+  it('does not recopy when test_plan is already completed', async () => {
+    const state = await seedState()
+    const first = await runTestPlan(state, { runDir, reusePlanFrom: sourceDir })
+    expect(first.task.stages.test_plan.status).toBe('completed')
+    writeFileSync(join(runDir, 'test_progress', 'header.md'), '# dest-owned header\n')
+    const second = await runTestPlan(first, { runDir, reusePlanFrom: sourceDir })
+    expect(second.task.stages.test_plan.status).toBe('completed')
+    expect(readFileSync(join(runDir, 'test_progress', 'header.md'), 'utf8')).toBe('# dest-owned header\n')
+  })
+
   it('falls through to generate when fingerprints do not match', async () => {
     writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), `${PLAN}\nchanged\n`)
     const state = await seedState()

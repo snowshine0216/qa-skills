@@ -11,7 +11,7 @@ import {
 
 const BASE = {
   planSha256: 'aa'.repeat(32),
-  selectedIds: ['scenario-02', 'scenario-01'],
+  scopeExpression: 'all',
   objectsSeedDigest: 'bb'.repeat(32),
   operatorAmendmentDigest: 'cc'.repeat(32),
   envBuildIdentity: { env: 'ORD', build: '1.0' },
@@ -20,13 +20,10 @@ const BASE = {
 }
 
 describe('fingerprintPayload', () => {
-  it('sorts selectedIds and emits stable key order without mutating the input', () => {
-    const selectedIds = ['b', 'a']
+  it('normalizes empty scope to all and emits stable key order without mutating the input', () => {
     const envBuildIdentity = { env: 'ORD' }
-    const payload = fingerprintPayload({ ...BASE, selectedIds, envBuildIdentity })
-    expect(payload.selected_ids).toEqual(['a', 'b'])
-    expect(selectedIds).toEqual(['b', 'a'])
-    expect(payload.selected_ids).not.toBe(selectedIds)
+    const payload = fingerprintPayload({ ...BASE, scopeExpression: '  ', envBuildIdentity })
+    expect(payload.scope_expression).toBe('all')
     expect(Object.keys(payload)).toEqual([
       'coverage_contract_version',
       'env_build_identity',
@@ -34,7 +31,7 @@ describe('fingerprintPayload', () => {
       'objects_seed_digest',
       'operator_amendment_digest',
       'plan_sha256',
-      'selected_ids',
+      'scope_expression',
     ])
     expect(envBuildIdentity).toEqual({ env: 'ORD' })
   })
@@ -43,7 +40,7 @@ describe('fingerprintPayload', () => {
 describe('fingerprintSha256', () => {
   it('matches for identical payloads and differs when plan bytes change', () => {
     const left = fingerprintPayload(BASE)
-    const right = fingerprintPayload({ ...BASE, selectedIds: ['scenario-01', 'scenario-02'] })
+    const right = fingerprintPayload({ ...BASE, scopeExpression: 'all' })
     expect(fingerprintSha256(left)).toBe(fingerprintSha256(right))
     expect(fingerprintSha256(left)).toBe(
       createHash('sha256').update(canonicalLeanJson(left)).digest('hex'),
@@ -52,9 +49,9 @@ describe('fingerprintSha256', () => {
     expect(fingerprintSha256(drifted)).not.toBe(fingerprintSha256(left))
   })
 
-  it('differs when selected_ids change even if plan_sha256 is identical', () => {
+  it('differs when scope_expression changes even if plan_sha256 is identical', () => {
     const samePlan = fingerprintPayload(BASE)
-    const scoped = fingerprintPayload({ ...BASE, selectedIds: ['scenario-01'] })
+    const scoped = fingerprintPayload({ ...BASE, scopeExpression: 'priority:P0' })
     expect(samePlan.plan_sha256).toBe(scoped.plan_sha256)
     expect(fingerprintSha256(samePlan)).not.toBe(fingerprintSha256(scoped))
   })
@@ -83,8 +80,9 @@ describe('sourceIsInvalidated', () => {
       run: {}, task: {}, extraMarkerNames: ['invalidated-review-20260910T004319Z-395414fb'],
     })).toBe(true)
     expect(sourceIsInvalidated({ run: {}, task: {}, extraMarkerNames: [] })).toBe(false)
-    expect(sourceIsInvalidated({ run: { invalidated: false }, task: { status_note: '' }, extraMarkerNames: ['notes.md'] }))
-      .toBe(false)
+    expect(sourceIsInvalidated({
+      run: { invalidated: false }, task: { status_note: 'Stage 8 complete' }, extraMarkerNames: ['notes.md'],
+    })).toBe(false)
   })
 })
 
@@ -116,8 +114,8 @@ describe('decidePlanReuse', () => {
     })).toEqual({ reuse: false, skipped_reason: 'fingerprint_mismatch' })
   })
 
-  it('skips with fingerprint_mismatch when selected_ids differ under the same plan bytes', () => {
-    const dest = fingerprintSha256(fingerprintPayload({ ...BASE, selectedIds: ['scenario-99'] }))
+  it('skips with fingerprint_mismatch when scope_expression differs under the same plan bytes', () => {
+    const dest = fingerprintSha256(fingerprintPayload({ ...BASE, scopeExpression: 'priority:P0' }))
     expect(decidePlanReuse({
       flagPresent: true, sourceInvalidated: false, sourceFingerprint: match, destFingerprint: dest,
     })).toEqual({ reuse: false, skipped_reason: 'fingerprint_mismatch' })
