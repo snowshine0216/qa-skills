@@ -7,6 +7,53 @@ import { assignLanes } from '../browser-session/laneScheduler.mjs'
 import { unitSessionName } from '../browser-session/sessionName.mjs'
 import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
+import { resolveInstanceRequirement } from '../coverage-contract/instanceRequirement.mjs'
+
+function consumeCompatRequirement(unit) {
+  return unit?.consumer?.requirement
+    ?? unit?.producer?.requirement
+    ?? unit?.consume_compatibility?.requirement
+    ?? null
+}
+
+function producerAccountFromUnit(unit) {
+  return unit?.producer_account_username
+    ?? unit?.producerAccount
+    ?? unit?.producer?.accountUsername
+    ?? unit?.consume_compatibility?.producer?.accountUsername
+    ?? null
+}
+
+function producerLaneFromUnit(unit) {
+  const lane = unit?.producer_lane ?? unit?.producerLane
+  return Number.isInteger(lane) && lane >= 1 ? lane : null
+}
+
+function laneAccountsUsernamesOnly(laneAccounts) {
+  if (!Array.isArray(laneAccounts)) return undefined
+  return laneAccounts
+    .map((row) => ({ lane: row.lane, username: row.username ?? row.user }))
+    .filter((row) => typeof row.username === 'string' && row.username.trim() !== '')
+}
+
+function affinitySpec(unit) {
+  if (resolveInstanceRequirement(unit) !== 'retained_live_instance'
+      && consumeCompatRequirement(unit) !== 'retained_live_instance') return null
+  return {
+    requirement: 'retained_live_instance',
+    producerAccount: producerAccountFromUnit(unit),
+    producerLane: producerLaneFromUnit(unit),
+  }
+}
+
+function affinityContextFromSelected(selected, laneAccounts) {
+  const affinity = Object.fromEntries((selected || []).flatMap((unit) => {
+    const spec = affinitySpec(unit)
+    return spec ? [[unit.id, spec]] : []
+  }))
+  const accounts = laneAccountsUsernamesOnly(laneAccounts)
+  return { affinity, ...(accounts ? { laneAccounts: accounts } : {}) }
+}
 
 export async function persistExecutionScenarioSidecars(entries) {
   await Promise.all(entries.map((entry) => mkdir(entry.scratchDir, { recursive: true })))
@@ -50,7 +97,7 @@ export async function buildExecutionRequests({ run }, opts) {
   const {
     runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
     laneSessions = [], laneSessionFor, coverageManifest,
-    sessionOwnerDir = SESSION_OWNER_DIR,
+    sessionOwnerDir = SESSION_OWNER_DIR, laneAccounts,
   } = opts
   const strategyTestRunDir = run.strategy_test_run_dir
   if (!strategyTestRunDir) {
@@ -81,7 +128,13 @@ export async function buildExecutionRequests({ run }, opts) {
   // than a re-derivation now that the lane is baked into the prompt text: re-round-robining a
   // PARTIAL replay assigns different lanes than prep did, which would both dispatch the unit on
   // the wrong lane and make its rebuilt prompt hash-mismatch prep's frozen `prompt_sha256`.
-  const assignments = (parallel && !laneSessionFor) ? assignLanes(selected.map((s) => s.id), laneSessions.length) : []
+  const assignments = (parallel && !laneSessionFor)
+    ? assignLanes(
+      selected.map((s) => s.id),
+      laneSessions.length,
+      affinityContextFromSelected(selected, laneAccounts),
+    )
+    : []
   const entries = selected.map((scenario, i) => {
     const laneSession = laneSessionFor ? laneSessionFor(scenario.id, i)
       : parallel ? laneSessions[assignments[i].lane - 1] : undefined

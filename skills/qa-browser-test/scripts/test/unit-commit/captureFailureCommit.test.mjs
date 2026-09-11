@@ -28,6 +28,32 @@ afterEach(async () => {
 })
 
 describe('collectCaptureFailure', () => {
+  it('retains a nested-selector rejected payload without changing the unit verdict', async () => {
+    const scratchDir = await scratchFixture()
+    const rejectedPath = join(scratchDir, 'finding.json.rejected')
+    const outputPath = join(scratchDir, 'finding.json.out')
+    const malformedPayload = '{"snippet":"div[id="mstr-vi"] .More"}'
+    const cliFailure = {
+      ok: false,
+      error_code: 'MALFORMED_JSON',
+      message: 'payload is not valid JSON at position 22 (line 1 column 23)',
+    }
+    await writeFile(rejectedPath, malformedPayload, 'utf8')
+    await writeFile(outputPath, `${JSON.stringify(cliFailure)}\n`, 'utf8')
+    const result = { scenario_id: 'scenario-16', status: 'fail', errors: [{ code: 'UI_CONTROL_ABSENT' }] }
+
+    const collected = await collectCaptureFailure({ scratchDir, result })
+
+    expect(collected.status).toBe('fail')
+    expect(collected.errors).toEqual(result.errors)
+    expect(collected.capture_failures).toEqual([{
+      error_code: 'MALFORMED_JSON',
+      message: cliFailure.message,
+      payload: { path: rejectedPath, content: malformedPayload },
+      evidence: { path: outputPath, content: cliFailure },
+    }])
+  })
+
   it('projects a MALFORMED_JSON transcript and its rejected payload onto the result', async () => {
     const scratchDir = await scratchFixture()
     const rejectedPath = join(scratchDir, 'finding.json.rejected')

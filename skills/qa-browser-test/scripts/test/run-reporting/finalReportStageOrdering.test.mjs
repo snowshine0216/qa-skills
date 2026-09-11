@@ -62,6 +62,7 @@ describe('runFinalReport — guard ordering', () => {
     // Hoisting maybeWriteDerivedRunUsage above the short-circuit would rewrite this file
     // on every post-completion CLI invocation.
     expect(existsSync(join(runDir, 'run_usage.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'cost_report.json'))).toBe(false)
     expect(existsSync(join(runDir, MANIFEST))).toBe(false)
   }))
 
@@ -72,6 +73,7 @@ describe('runFinalReport — guard ordering', () => {
     expect(error).toBeNull()
     // Sinking it below the resume branch would leave a resumed run with no derived usage.
     expect(existsSync(join(runDir, 'run_usage.json'))).toBe(true)
+    expect(existsSync(join(runDir, 'cost_report.json'))).toBe(true)
   }))
 
   it('regenerates a missing findings summary before a resumed report can complete', () => withRunDir(async (runDir) => {

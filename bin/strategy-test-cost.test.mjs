@@ -415,7 +415,7 @@ describe('strategy-test-cost CLI', () => {
     expect(report.stages.every((s) => s.stage === 'Execute Scenario 1')).toBe(true)
   }, 125000)
 
-  it('keeps duration at 0 when a stage is ended before any start event exists', () => {
+  it('leaves duration unknown/null when a stage is ended before any start event exists', () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'strategy-test-cost-'))
     tempRoots.push(tempRoot)
 
@@ -430,7 +430,8 @@ describe('strategy-test-cost CLI', () => {
       stage: 'Ends First',
       attempt: 1,
       started_at: null,
-      duration_ms: 0,
+      duration_ms: null,
+      timing_source: 'unavailable',
     })
   }, 65000)
 })

@@ -5,6 +5,9 @@
 // function of its arguments.
 import { computeScratchFingerprint } from './scratchLifecycle.mjs'
 import { classifyRetry, shouldRetryCheck } from './retryClassifier.mjs'
+import { isConsumeCompatible } from './consumeCompatibility.mjs'
+
+export { isConsumeCompatible }
 
 // Task 7 (coverage-contract v3): the v3 CAMPAIGN scheduler — master-first per
 // campaign, P0/P1-before-P2/P3, mandatory-canary unlock on master pass, typed
@@ -28,6 +31,25 @@ function statusFor(journalStatuses, unitId) {
   return journalStatuses instanceof Map ? journalStatuses.get(unitId) : journalStatuses?.[unitId]
 }
 
+function consumeIdentityCompatible(dep, event) {
+  const requirement = dep.requirement ?? event.producer_identity?.requirement
+  if (!requirement) return true
+  return isConsumeCompatible({
+    producer: event.producer_identity ?? {
+      fixtureOid: dep.fixtureOid ?? dep.fixtureName ?? null,
+      accountUsername: event.account_username ?? null,
+      requirement,
+    },
+    consumer: {
+      requirement,
+      accountUsername: dep.accountUsername ?? null,
+      oracle: dep.oracle ?? null,
+      fixtureOid: dep.fixtureOid ?? dep.fixtureName ?? null,
+    },
+    observed: event.instance_state ?? dep.observedState ?? null,
+  }).compatible
+}
+
 function isDependencySatisfied(dep, journalStatuses, events) {
   if (dep.type === 'requires_pass') {
     return statusFor(journalStatuses, dep.from) === 'pass'
@@ -38,8 +60,9 @@ function isDependencySatisfied(dep, journalStatuses, events) {
     envBuildIdentity: dep.envBuildIdentity ?? null,
     contractVersion: dep.contractVersion ?? null,
   })
-  return (events || []).some((e) =>
+  const matched = (events || []).find((e) =>
     e.kind === 'artifact_ready' && e.unit_id === dep.from && e.scratch_fingerprint === expected)
+  return Boolean(matched) && consumeIdentityCompatible(dep, matched)
 }
 
 // Pure: a unit is eligible once EVERY typed dependency targeting it is satisfied. A unit

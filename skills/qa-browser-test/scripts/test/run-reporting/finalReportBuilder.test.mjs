@@ -177,6 +177,38 @@ describe('buildFinalReportPrompt', () => {
     ])
   })
 
+  it('labels cumulative promotions separately from latest-sync so they cannot be read as one total', () => {
+    const prompt = buildFinalReportPrompt({
+      runId: 'BCIN-2681',
+      runDir: '/abs/run',
+      summary: { total: 1, pass: 1, fail: 0, blocked: 0 },
+      scenarioResults: sampleResults,
+      outputFile: '/abs/run/final_report.md',
+      strategyTestRunDir: '/runs/strategy/abc',
+      promotionSummary: {
+        promoted_count: 1,
+        latest_sync_promoted_count: 1,
+        cumulative_promoted_count: 82,
+        skipped_count: 0,
+        skipped_by_reason: {},
+        already_promoted: ['f-1'],
+        force_promoted: [],
+      },
+    })
+    const promotionLines = prompt.split('\n').filter((line) => line.startsWith('- Knowledge'))
+    expect(promotionLines).toEqual(expect.arrayContaining([
+      '- Knowledge promotions (cumulative, distinct finding_ids): 82',
+      '- Knowledge promotions this latest sync (not the run total): 1',
+    ]))
+    expect(prompt).not.toContain('Knowledge save skipped')
+    const cumulativeLine = promotionLines.find((line) => line.includes('cumulative'))
+    const latestLine = promotionLines.find((line) => line.includes('latest sync'))
+    expect(cumulativeLine).not.toBe(latestLine)
+    expect(cumulativeLine).toContain('82')
+    expect(latestLine).toContain('1')
+    expect(latestLine).not.toContain('82')
+  })
+
   it.each([undefined, null, { skipped_count: 0, skipped_by_reason: {} }])(
     'omits the knowledge-save skip line when the summary is %j',
     (promotionSummary) => {
@@ -282,10 +314,13 @@ describe('buildFinalReportPrompt — cost-tracking inputs', () => {
     expect(prompt).toContain('review snapshot unavailable')
   })
 
-  it('instructs the agent to call collectUsageReportsWithFallback + aggregateEvents', () => {
+  it('points Cost Summary at the pre-written QBT snapshot and does not recompute', () => {
     const prompt = buildFinalReportPrompt(baseArgs)
-    expect(prompt).toMatch(/collectUsageReportsWithFallback/)
-    expect(prompt).toMatch(/aggregateEvents/)
+    expect(prompt).toContain('/tmp/runs/R1/cost_report.json')
+    expect(prompt).toContain('/tmp/runs/R1/cost_report.md')
+    expect(prompt).not.toMatch(/collectUsageReportsWithFallback/)
+    expect(prompt).not.toMatch(/aggregateEvents/)
+    expect(prompt).toMatch(/copy|already-written|snapshot/i)
   })
 
   it('requires a Cost Summary section in the report template', () => {
@@ -310,9 +345,11 @@ describe('buildFinalReportPrompt — cost-tracking inputs', () => {
     expect(prompt).not.toContain('see strategy-test cost report above')
   })
 
-  it('references the cost report when costReportAvailable is true', () => {
+  it('labels the nested strategy-test cost report as knowledge-session, not billed browser time', () => {
     const prompt = buildFinalReportPrompt(baseArgs)
-    expect(prompt).toContain('see strategy-test cost report above for consolidated totals')
+    expect(prompt).toContain('/tmp/strategy-test/runs/R1/cost_report.json')
+    expect(prompt).toMatch(/knowledge-session|nested/i)
+    expect(prompt).toMatch(/not billed browser time/i)
   })
 
   it('includes the estimated-tokens preamble noting ~4 chars/token and ±30% accuracy', () => {

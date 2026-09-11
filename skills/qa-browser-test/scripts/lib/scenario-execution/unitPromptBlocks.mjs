@@ -2,7 +2,11 @@
 // teach two forms of the same command. The CONTRACT paragraph (what the marker obliges)
 // is deliberately NOT repeated here: buildPreamble renders it, and buildPreamble is
 // prepended to every unit prompt in every stage, while these two blocks are Stage 6 only.
-import { captureFindingCommand, CAPTURE_FAILURE_MARKER } from '../browser-session/captureFindingCommand.mjs'
+import {
+  captureFindingCommand,
+  serializeFindingRecipe,
+  CAPTURE_FAILURE_MARKER,
+} from '../browser-session/captureFindingCommand.mjs'
 
 // Pure: splice the loaded exec_briefing.md template's `{{SCRATCH_DIR}}` placeholder with
 // the literal per-attempt scratch dir path (Task 2, checklist 3, A8). The caller —
@@ -16,6 +20,15 @@ export function execBriefingBlock(briefingText, scratchDir) {
 export function provenAbsenceCitationBlock(projection) {
   const citation = projection?.citation
   if (!citation?.proving_unit || !citation?.evidence?.result_path) return ''
+  if (citation.key === 'library.keep-only-exclude') {
+    return `
+## Proven absence
+
+${citation.proving_unit} already proved the Keep Only/Exclude control absent in this
+surface/mode/object context (${citation.evidence.result_path}). Keep Only/Exclude work was
+removed from this unit; do not re-prove it. Keep the required failed check as
+UI_CONTROL_ABSENT. Execute every remaining step/check normally.\n`
+  }
   return `
 ## Proven absence
 
@@ -76,15 +89,16 @@ For each step:
    c. If recovered: record PASS and capture a finding (see below) describing the recovery.
    d. If not recovered: record FAIL or BLOCKED.
 5. If a step is marked blocking=true and fails: stop the scenario and record all remaining steps as BLOCKED.
-6. If a step is blocking=false and fails: record FAIL for that step and continue.`
+6. If a step is blocking=false and fails: record FAIL for that step and continue.
+7. After a control is already proved absent in this same surface/mode/object/permissions/build context, do not repeat that missing operation. Keep the required failed check as UI_CONTROL_ABSENT and continue remaining steps.`
 }
 
-// Pure: the destination path for the `cat > ... <<'JSON'` heredoc + `--from-file` argument
-// used by findingsCaptureBlock. `scratchDir` (optional, Task 2/
-// checklist 3 A8) is the unit's private attempt-scoped scratch dir (attemptScratchDir,
-// unit-commit/unitContainer.mjs); concurrent units all writing `/tmp/finding.json` at once
-// is a real race — whichever write loses is silently dropped or corrupted. Omitting
-// `scratchDir` keeps every legacy call site byte-identical to the pre-Task-2 `/tmp` path.
+// Pure: the destination path for the serialize recipe + `--from-file` argument used by
+// findingsCaptureBlock. `scratchDir` (optional, Task 2/checklist 3 A8) is the unit's
+// private attempt-scoped scratch dir (attemptScratchDir, unit-commit/unitContainer.mjs);
+// concurrent units all writing `/tmp/finding.json` at once is a real race — whichever
+// write loses is silently dropped or corrupted. Omitting `scratchDir` keeps every legacy
+// call site on the pre-Task-2 `/tmp` path.
 function findingFilePath(scratchDir) {
   return scratchDir ? `${scratchDir}/finding.json` : '/tmp/finding.json'
 }
@@ -96,23 +110,10 @@ export function findingsCaptureBlock({ scenarioId, generation, strategyTestRunDi
   const findingPath = findingFilePath(scratchDir)
   return `## Findings (per discovery)
 
-When you discover something durable — an obfuscated selector, a workflow trap, a useful private API, a stable ID — capture it inline via Bash:
+When you discover something durable — an obfuscated selector, a workflow trap, a useful private API, a stable ID — capture it inline via Bash. Construct the finding as a JS object and serialize it with \`JSON.stringify\` so nested quotes and selectors cannot break the payload:
 
 \`\`\`bash
-cat > ${findingPath} <<'JSON'
-{
-  "unit_id": "${scenarioId}",
-  "finding_id": "${scenarioId}:local:${generation}:1",
-  "captured_at": "<ISO 8601 timestamp>",
-  "type": "selector | workflow | api | trap",
-  "surface": "library | webstation | bi-web",
-  "proposed_destination": "domain-skills/<surface>/<topic>.md",
-  "evidence": "what you saw / how you verified",
-  "finding": "one-line summary",
-  "snippet": "exact selector or code that worked",
-  "why": "why this matters for future runs"
-}
-JSON
+${serializeFindingRecipe({ findingPath, unitId: scenarioId, generation })}
 ${captureFindingCommand({ runDir: strategyTestRunDir, findingPath })}
 \`\`\`
 

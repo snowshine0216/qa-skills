@@ -31,6 +31,33 @@ describe('assignLanes', () => {
   it('throws a contextual error when scenarioIds is a non-array value', () => {
     expect(() => assignLanes('s1', 2)).toThrow(/assignLanes: scenarioIds must be an array, got string/)
   })
+
+  it('assigns a retained-live consumer the producer account rather than a different round-robin user', () => {
+    const laneAccounts = [
+      { lane: 1, username: 'ai-admin-1' },
+      { lane: 2, username: 'ai-admin-2' },
+      { lane: 3, username: 'ai-admin-3' },
+      { lane: 4, username: 'ai-admin-4' },
+      { lane: 5, username: 'ai-admin-5' },
+    ]
+    const out = assignLanes(['s11-consumption', 's12-authoring', 's13-authoring'], 5, {
+      affinity: {
+        's11-consumption': {
+          requirement: 'retained_live_instance',
+          producerLane: 5,
+          producerAccount: 'ai-admin-5',
+        },
+      },
+      laneAccounts,
+    })
+    const consumption = out.find((row) => row.id === 's11-consumption')
+    expect(consumption.lane).toBe(5)
+    const occupants = out.filter((row) => row.lane === 5).map((row) => row.id)
+    expect(occupants).toEqual(['s11-consumption'])
+    const accountOf = (id) => laneAccounts.find((row) => row.lane === out.find((a) => a.id === id).lane).username
+    expect(accountOf('s11-consumption')).toBe('ai-admin-5')
+    expect(accountOf('s12-authoring')).not.toBe('ai-admin-5')
+  })
 })
 
 describe('buildDispatchTasks', () => {

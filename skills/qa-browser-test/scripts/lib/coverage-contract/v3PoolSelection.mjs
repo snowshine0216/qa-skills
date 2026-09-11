@@ -19,7 +19,7 @@ export const resolveV3LaneLimit = (env) => env?.QA_BROWSER_PARALLEL === 'false'
   ? 1
   : resolveLaneCount(env)
 
-export function selectV3PoolLaunches({ selected, events, laneLimit }) {
+export function selectV3PoolLaunches({ selected, events, laneLimit, occupancy, laneAccounts }) {
   const sourceEvents = Array.isArray(events) ? events : []
   const activeStarts = activeScenarioStarts(sourceEvents)
   const selectedIds = new Set((selected || []).map((unit) => unit.id))
@@ -29,6 +29,7 @@ export function selectV3PoolLaunches({ selected, events, laneLimit }) {
   const pendingRequests = (selected || []).map((unit) => ({ unit_id: unit.id, generation: 1, unit }))
   const decision = advanceDispatchPool({
     requests: [...activeRequests, ...pendingRequests], events: sourceEvents, observations: {}, laneLimit,
+    occupancy, laneAccounts,
   })
   return decision.launches.map((request) => request.unit).filter(Boolean)
 }
@@ -38,6 +39,14 @@ const dispatchFor = (dispatches, event) => (dispatches || []).find((record) => (
 ))
 
 const scenarioFor = (scenarios, id) => (scenarios || []).find((scenario) => scenario.id === id) ?? { id }
+
+function occupancyFromActive(active, dispatches) {
+  return (active || []).flatMap((event) => {
+    const username = dispatchFor(dispatches, event)?.account_username
+    if (typeof username !== 'string' || username.trim() === '') return []
+    return [{ unit_id: identity(event), account_username: username }]
+  })
+}
 
 function accountReservations(assignments, active, menu) {
   return assignments.map((record, index) => {
@@ -62,10 +71,15 @@ function inventoryUnitsByLane({ menu, active, assignments, scenarios, free, laun
   return menu.map((session) => unitsBySession.get(session) ?? null)
 }
 
-export function planV3PoolLaunches({ runDir, selected, scenarios, events, dispatches, laneLimit }) {
+export function planV3PoolLaunches({
+  runDir, selected, scenarios, events, dispatches, laneLimit, laneAccounts,
+}) {
   const sourceEvents = Array.isArray(events) ? events : []
-  const launches = selectV3PoolLaunches({ selected, events: sourceEvents, laneLimit })
   const active = activeScenarioStarts(sourceEvents)
+  const occupancy = occupancyFromActive(active, dispatches)
+  const launches = selectV3PoolLaunches({
+    selected, events: sourceEvents, laneLimit, occupancy, laneAccounts,
+  })
   if (active.length === 0 || laneLimit <= 1) {
     return { launches, laneSessions: null, laneNumbers: null, inventoryUnits: launches, reservations: [] }
   }

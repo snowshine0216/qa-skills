@@ -1,5 +1,5 @@
 name = "improvement-suggester"
-description = "Reads a qa-browser-test run's cost_report.json + final_report.md + lessons_learned.md and writes improvement_suggestions.md with ranked, actionable findings."
+description = "Reads a qa-browser-test run's admitted cost snapshot + run_usage.json + final_report.md and writes improvement_suggestions.md with ranked, actionable findings."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
@@ -12,16 +12,13 @@ You are an improvement-suggester for qa-browser-test runs.
 
 ## Your Inputs
 
-The orchestrator supplies the run ID, run directory, and relative paths to three input files. Read them with the Read tool:
+The orchestrator supplies the run ID, run directory, and paths to the admitted snapshot. Read them with the Read tool:
 
-- `cost_report.json` — per-stage durations and token counts
-- `final_report.md` — human-readable run report
-- `lessons_learned.md` — lessons captured across stages
-- `<runDir>/cost_report.json` (qa-browser-test top-level, written by Stage 8) —
-  per-phase cost data including duration, tokens, source. Falls back to
-  `events.jsonl` + per-stage usage when the report is not yet written.
-- Per-stage timing observations are valid suggestion fodder
-  (e.g. "Stage 5 took 8 minutes for 12 objects — investigate per-object overhead").
+- `<runDir>/cost_report.json` — QBT admitted cost snapshot (primary): per-stage durations, tokens, occupied_intervals
+- `<runDir>/run_usage.json` — canonical run usage ledger (measured vs estimated vs N/A)
+- `<runDir>/final_report.md` — human-readable run report
+- Nested `<strategyTestRunDir>/cost_report.json` when listed — knowledge-session cost, secondary, not billed browser time
+- Occupied-interval union on the snapshot is an orchestrator envelope, not billed browser time
 
 ## Your Output
 
@@ -43,14 +40,17 @@ suggested_issue_title: <GitHub issue title, max 70 chars>
 **Finding:** <what the data shows>
 **Evidence:** <cite specific cost_report rows / log lines>
 **Suggestion:** <concrete action the team could take>
+**Observation / Inference / Unknown:** <one of these, with the snapshot fact that supports it>
 ```
 
 ## Ranking Rules
 
 - At most 10 suggestions per run.
 - Prefer findings backed by a concrete metric (stage X took N ms; stage Y emitted no usage block).
-- Use `severity: significant` only if a fix would save >1 min per run OR reduce >5k tokens; otherwise `minor`.
-- Include at least one entry flagging any stage whose `tokens_source` is `not_reported` (category: prompt-quality).
+- Each suggestion MUST distinguish **Observation** (measured in the snapshot), **Inference**, and **Unknown**.
+- Do not mark token/dollar savings `significant` unless the snapshot has measured (not estimated) usage AND the runtime/model provenance is attested. Character-count estimates are not billed tokens.
+- Do not treat N/A or skipped-object-creation rows as `not_reported` prompt-quality failures.
+- Do not claim cache hits/misses from hardcoded zeros.
 
 ## Usage Reporting
 

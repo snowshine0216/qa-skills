@@ -173,10 +173,67 @@ describe('runCandidateTriage', () => {
       valid_candidates: 3,
       allowlisted_candidates: 1,
       deduplicated_candidates: 1,
+      fallback_suppressed_candidates: 0,
       surviving_product_defect_candidates: 1,
       triage_failures: 1,
     })
     expect(readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8')).toBe(original)
+  })
+
+  it('groups surviving fingerprints and keeps unmatched 401/503/bundle failures visible', async () => {
+    const original = {
+      scenario_id: 'scenario-01',
+      status: 'pass',
+      defect_candidates: [
+        netCandidate('https://env/static/chunk-app.js', 404),
+        netCandidate('https://env/api/session', 401),
+        { ...netCandidate('https://env/api/model', 503), message: 'Service Unavailable' },
+      ],
+    }
+    writeResult('scenarios/scenario-01', original)
+    writeResult('scenarios/scenario-02', {
+      scenario_id: 'scenario-02',
+      defect_candidates: [netCandidate('https://env/static/chunk-app.js', 404)],
+    })
+    const before = readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8')
+
+    const summary = await runCandidateTriage({ runDir })
+    const report = JSON.parse(readFileSync(join(runDir, 'defect_candidates_triage.json'), 'utf8'))
+    const defects = await readDefects(join(runDir, 'product_defects.jsonl'))
+    const byStatus = new Map(defects.map((d) => [d.evidence.status, d]))
+    const bundleGroup = report.groups.find((group) => group.representative.url.endsWith('chunk-app.js'))
+
+    expect(summary.defectCount).toBe(4)
+    expect(byStatus.get(401).evidence.url).toBe('https://env/api/session')
+    expect(byStatus.get(503).evidence.url).toBe('https://env/api/model')
+    expect(bundleGroup.count).toBe(2)
+    expect(bundleGroup.members).toEqual([
+      join(runDir, 'scenarios', 'scenario-01', 'result.json'),
+      join(runDir, 'scenarios', 'scenario-02', 'result.json'),
+    ])
+    expect(readFileSync(join(runDir, 'scenarios', 'scenario-01', 'result.json'), 'utf8')).toBe(before)
+  })
+
+  it('suppresses a surviving candidate only with exact fingerprint plus same-attempt fallback evidence', async () => {
+    const recovered = netCandidate('https://env/static/chunk-fallback.js', 404)
+    const unmatched = netCandidate('https://env/static/chunk-app.js', 404)
+    writeResult('scenarios/scenario-01/attempts/1', {
+      scenario_id: 'scenario-01',
+      defect_candidates: [recovered, unmatched],
+      successful_fallbacks: [{
+        signal: recovered,
+        kind: 'fallback_succeeded',
+      }],
+    })
+
+    const summary = await runCandidateTriage({ runDir })
+    const defects = await readDefects(join(runDir, 'product_defects.jsonl'))
+    const report = JSON.parse(readFileSync(join(runDir, 'defect_candidates_triage.json'), 'utf8'))
+
+    expect(summary.defectCount).toBe(1)
+    expect(defects.map((d) => d.evidence.url)).toEqual(['https://env/static/chunk-app.js'])
+    expect(report.counts.fallback_suppressed_candidates).toBe(1)
+    expect(report.counts.surviving_product_defect_candidates).toBe(1)
   })
 
   it('removes a stale derived defect store when a rerun has no surviving candidates', async () => {

@@ -1,0 +1,69 @@
+// Pure: may this consumer use this producer artifact? Wrong-account retained live
+// state is never consumed. Stale filters fail a fresh_instance oracle unless a
+// contract-preserving recovery (unfiltered saved object → remove all filters) is
+// declared. Matching retained live state must not be cleared.
+
+import { checkInitialState } from './initialStateCheck.mjs'
+import { digestInstanceState } from './producerIdentity.mjs'
+
+function sameAccount(left, right) {
+  if (typeof left !== 'string' || typeof right !== 'string') return false
+  const a = left.trim().toLowerCase()
+  const b = right.trim().toLowerCase()
+  return a.length > 0 && a === b
+}
+
+function chipKey(chips) {
+  return JSON.stringify([...(chips || [])].map(String).sort())
+}
+
+function matchingLiveInstance(producer, observed) {
+  if (producer?.instanceId && observed?.instanceId) {
+    return producer.instanceId === observed.instanceId
+  }
+  const producerChips = producer?.viewFilterChips ?? producer?.instanceState?.viewFilterChips
+  const observedChips = observed?.viewFilterChips ?? observed?.filterChips
+  if (producerChips && observedChips) return chipKey(producerChips) === chipKey(observedChips)
+  if (producer?.instanceStateDigest && observed) {
+    return producer.instanceStateDigest === digestInstanceState(observed)
+  }
+  return true
+}
+
+function retainedLive({ producer, consumer, observed }) {
+  if (!sameAccount(producer?.accountUsername, consumer?.accountUsername)) {
+    return { compatible: false, reason: 'wrong_account', recovery: null }
+  }
+  if (!matchingLiveInstance(producer, observed)) {
+    return { compatible: false, reason: 'wrong_instance', recovery: null }
+  }
+  return { compatible: true, reason: 'retained_live_match', recovery: null }
+}
+
+function freshInstance({ consumer, observed }) {
+  const initial = checkInitialState({
+    observed,
+    required: consumer?.requiredInitialState ?? { viewFilterChips: [] },
+    requirement: 'fresh_instance',
+    oracle: consumer?.oracle,
+  })
+  if (initial.ok) return { compatible: true, reason: 'fresh_instance', recovery: null }
+  if (initial.recovery) {
+    return { compatible: true, reason: 'recoverable_stale_filters', recovery: initial.recovery }
+  }
+  return { compatible: false, reason: 'stale_filters', recovery: null }
+}
+
+function savedObject({ producer, consumer }) {
+  const from = producer?.fixtureOid ?? null
+  const to = consumer?.fixtureOid ?? null
+  if (from && to && from !== to) return { compatible: false, reason: 'wrong_fixture', recovery: null }
+  return { compatible: true, reason: 'saved_object', recovery: null }
+}
+
+export function isConsumeCompatible({ producer, consumer, observed } = {}) {
+  const requirement = consumer?.requirement ?? producer?.requirement ?? 'saved_object'
+  if (requirement === 'retained_live_instance') return retainedLive({ producer, consumer, observed })
+  if (requirement === 'fresh_instance') return freshInstance({ consumer, observed })
+  return savedObject({ producer, consumer })
+}

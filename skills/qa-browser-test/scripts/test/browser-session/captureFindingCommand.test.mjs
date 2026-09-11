@@ -3,6 +3,7 @@ import {
   CAPTURE_FAILURE_MARKER,
   captureFindingCommand,
   captureFindingContract,
+  serializeFindingRecipe,
 } from '../../lib/browser-session/captureFindingCommand.mjs'
 
 const RUN_DIR = '/tmp/output/qbt/runs/r1/strategy-test/BCIN-1'
@@ -64,6 +65,29 @@ describe('captureFindingCommand.captureFindingCommand', () => {
   it('is deterministic', () => {
     const args = { runDir: RUN_DIR, findingPath: FINDING }
     expect(captureFindingCommand(args)).toBe(captureFindingCommand(args))
+  })
+})
+
+describe('captureFindingCommand.serializeFindingRecipe', () => {
+  it('serializes a JS finding object with JSON.stringify rather than concatenating quoted strings', () => {
+    const out = serializeFindingRecipe({
+      findingPath: FINDING,
+      unitId: 'scenario-16',
+      generation: 1,
+    })
+
+    expect(out).toContain('JSON.stringify')
+    expect(out).toContain(`writeFileSync(${JSON.stringify(FINDING)}`)
+    expect(out).toContain('"unit_id": "scenario-16"')
+    expect(out).toContain('"finding_id": "scenario-16:local:1:1"')
+    expect(out).not.toMatch(/cat > .*<<['"]JSON['"]/)
+    expect(out).not.toMatch(/strategy-test-run begin/)
+    expect(out.match(/capture-finding/g)).toBeNull()
+  })
+
+  it('requires a finding path', () => {
+    expect(() => serializeFindingRecipe({})).toThrow(/findingPath/)
+    expect(() => serializeFindingRecipe({ findingPath: '' })).toThrow(/findingPath/)
   })
 })
 

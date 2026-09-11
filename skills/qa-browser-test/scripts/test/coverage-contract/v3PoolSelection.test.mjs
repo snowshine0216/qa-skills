@@ -114,4 +114,32 @@ describe('selectV3PoolLaunches', () => {
       { lane: 5, unit_id: 'active', username: 'active-user' },
     ])
   })
+
+  it('does not launch a retained-live pending unit onto a different free account when the producer is occupied', () => {
+    const runDir = '/tmp/v3-pool'
+    const consumption = {
+      id: 's11-consumption',
+      instance_requirement: 'retained_live_instance',
+      producer_account_username: 'active-user',
+    }
+    const authoring = { id: 's12-authoring' }
+    const active = { id: 'active' }
+    const result = planV3PoolLaunches({
+      runDir,
+      selected: [consumption, authoring],
+      scenarios: [active, consumption, authoring],
+      events: [{ kind: 'scenario_start', id: active.id, scenario_id: active.id, attempt: 1 }],
+      dispatches: [{
+        unit_id: active.id, generation: 1, session: deriveLaneSessionName(runDir, 2),
+        account_username: 'active-user',
+      }],
+      laneLimit: 2,
+      laneAccounts: [
+        { lane: 1, username: 'other-user' },
+        { lane: 2, username: 'active-user' },
+      ],
+    })
+
+    expect(result.launches.map((unit) => unit.id)).toEqual(['s12-authoring'])
+  })
 })

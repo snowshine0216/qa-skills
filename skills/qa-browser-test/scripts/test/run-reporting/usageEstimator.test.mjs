@@ -97,7 +97,7 @@ describe('estimateUnitUsage', () => {
     writeFileSync(join(dir, 'result.json'), JSON.stringify(payload))
   }
 
-  it('returns estimated tokens, duration_ms, and tool_uses from prompt+result on disk', async () => {
+  it('returns estimated tokens and duration_ms from prompt+result on disk', async () => {
     seedScenarioManifest('scenario-01', 'x'.repeat(4000))
     seedResult('scenario-01', 'scenario', {
       scenario_id: 'scenario-01', status: 'pass',
@@ -110,14 +110,17 @@ describe('estimateUnitUsage', () => {
     expect(usage.input_tokens).toBe(1000)
     expect(usage.output_tokens).toBeGreaterThan(0)
     expect(usage.duration_ms).toBe(30_000)
-    expect(usage.tool_uses).toBe(6)
+    expect(usage.tool_uses).toBe(0)
+    expect(usage.tool_uses_source).toBe('unavailable')
     expect(usage.cache_read_tokens).toBe(0)
     expect(usage.cache_creation_tokens).toBe(0)
+    expect(usage.cache_tokens_source).toBe('unavailable')
     expect(usage.tokens_source).toBe('estimated_chars_div_4')
     expect(usage.rate_source).toBe('model_table')
     expect(usage.usd_estimate).toBeGreaterThan(0)
     expect(usage.agent).toBe('qa-scenario-executor')
     expect(usage.model).toBe('claude-opus-4-7[1m]')
+    expect(usage.model_source).toBe('caller_default')
   })
 
   it('uses committed orchestrator-envelope timing when a completed result omitted timestamps', async () => {
@@ -219,14 +222,68 @@ describe('estimateUnitUsage', () => {
     expect(usage.skip_reason).toBe('manifest_parse_error')
   })
 
-  it('falls back tool_uses to errors[].length when steps_total is missing', async () => {
+  it('does not treat steps_total as measured tool_uses', async () => {
+    seedScenarioManifest('scenario-01-tools', 'hi')
+    seedResult('scenario-01-tools', 'scenario', {
+      scenario_id: 'scenario-01-tools', status: 'pass',
+      steps_total: 6, steps_pass: 6,
+    })
+    const usage = await estimateUnitUsage({
+      runDir, kind: 'scenario', unitId: 'scenario-01-tools', model: 'claude-opus-4-7',
+    })
+    expect(usage.tool_uses).not.toBe(6)
+    expect(usage.tool_uses).toBe(0)
+    expect(usage.tool_uses_source).toBe('unavailable')
+    expect(usage.cache_tokens_source).toBe('unavailable')
+  })
+
+  it('does not invent tool_uses from errors[].length', async () => {
     seedScenarioManifest('scenario-02', 'hi')
     seedResult('scenario-02', 'scenario', {
       scenario_id: 'scenario-02', status: 'fail',
       errors: [{ step: 1 }, { step: 2 }, { step: 3 }],
     })
     const usage = await estimateUnitUsage({ runDir, kind: 'scenario', unitId: 'scenario-02', model: 'claude-opus-4-7' })
-    expect(usage.tool_uses).toBe(3)
+    expect(usage.tool_uses).toBe(0)
+    expect(usage.tool_uses_source).toBe('unavailable')
+  })
+
+  it('prefers a sibling dispatch receipt model over the caller-supplied model', async () => {
+    seedScenarioManifest('scenario-01', 'hi')
+    seedResult('scenario-01', 'scenario', { scenario_id: 'scenario-01', status: 'pass' })
+    writeFileSync(join(runDir, 'scenarios/scenario-01/result.json.dispatch-receipt.json'), JSON.stringify({
+      model: 'grok-4.6',
+      model_source: 'parent_attested_runtime',
+    }))
+    const usage = await estimateUnitUsage({
+      runDir, kind: 'scenario', unitId: 'scenario-01', model: 'claude-opus-4-7',
+    })
+    expect(usage.model).toBe('grok-4.6')
+    expect(usage.model_source).toBe('parent_attested_runtime')
+  })
+
+  it('reads a dispatch receipt under attempts/n beside the result', async () => {
+    const resultPath = join(runDir, 'scenarios/scenario-attempt/attempts/2/result.json')
+    writeFileSync(join(runDir, 'spawn_manifest_exec_scenario-attempt.json'), JSON.stringify({
+      requests: [{
+        openclaw: {
+          agentName: 'qa-scenario-executor',
+          args: { label: 'execute-scenario-attempt', task: 'hi', output_file: resultPath },
+          env: { QA_BROWSER_UNIT_ID: 'scenario-attempt' },
+        },
+      }],
+    }))
+    mkdirSync(join(runDir, 'scenarios/scenario-attempt/attempts/2'), { recursive: true })
+    writeFileSync(resultPath, JSON.stringify({ scenario_id: 'scenario-attempt', status: 'pass' }))
+    writeFileSync(`${resultPath}.dispatch-receipt.json`, JSON.stringify({
+      model: 'grok-4.6',
+      model_source: 'parent_attested_runtime',
+    }))
+    const usage = await estimateUnitUsage({
+      runDir, kind: 'scenario', unitId: 'scenario-attempt', model: 'claude-opus-4-7',
+    })
+    expect(usage.model).toBe('grok-4.6')
+    expect(usage.model_source).toBe('parent_attested_runtime')
   })
 
   it('resolves a scenario prompt from the parallel batch manifest', async () => {

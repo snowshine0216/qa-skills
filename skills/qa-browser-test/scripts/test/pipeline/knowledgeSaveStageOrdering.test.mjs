@@ -50,8 +50,11 @@ function finalizedStRunDir() {
 
 const PROMOTION_SUMMARY = {
   promoted_count: 3,
+  latest_sync_promoted_count: 3,
+  cumulative_promoted_count: 0,
   skipped_count: 2,
   skipped_by_reason: { not_non_obvious: ['f-4', 'f-5'] },
+  already_promoted: [],
   force_promoted: [
     { finding_id: 'f-1', class: 'iserver-overlay', destination: 'skills/strategy-test/a.md' },
     { finding_id: 'f-2', class: 'dead-spa-paint', destination: 'skills/strategy-test/b.md' },
@@ -116,10 +119,63 @@ describe('runKnowledgeSave — guard order (characterization)', () => {
       available: false,
       unavailable_reason: 'sync_report.json is missing',
       promoted_count: null,
+      latest_sync_promoted_count: null,
+      cumulative_promoted_count: null,
       skipped_count: null,
       skipped_by_reason: {},
+      already_promoted: [],
       force_promoted: [],
     })
+  })
+
+  it('K3e: cumulative promotions come from findings.jsonl and stay distinct from latest-sync', async () => {
+    const strategyTestRunDir = finalizedStRunDir()
+    writeFileSync(join(strategyTestRunDir, 'sync_report.json'), JSON.stringify({
+      promoted_count: 1,
+      latest_sync_promoted_count: 1,
+      skipped_count: 0,
+      skipped_by_reason: {},
+      force_promoted: [],
+    }))
+    const findings = Array.from({ length: 82 }, (_, i) => JSON.stringify({
+      finding_id: `f-${i + 1}`,
+      promoted_at: '2026-09-10T00:00:00Z',
+      captured_at: '2026-09-10T00:00:00Z',
+    }))
+    writeFileSync(join(strategyTestRunDir, 'findings.jsonl'), `${findings.join('\n')}\n`)
+    const state = await makeState({ strategyTestRunDir })
+
+    const result = await runKnowledgeSave(state, { runDir })
+    const summary = savedStage(result).promotion_summary
+
+    expect(summary.latest_sync_promoted_count).toBe(1)
+    expect(summary.promoted_count).toBe(1)
+    expect(summary.cumulative_promoted_count).toBe(82)
+    expect(summary.latest_sync_promoted_count).not.toBe(summary.cumulative_promoted_count)
+  })
+
+  it('K3f: already-promoted findings are not relabeled as skipped novelty failures', async () => {
+    const strategyTestRunDir = finalizedStRunDir()
+    writeFileSync(join(strategyTestRunDir, 'sync_report.json'), JSON.stringify({
+      promoted_count: 1,
+      skipped_count: 2,
+      skipped_by_reason: { not_non_obvious: ['f-1', 'f-2'] },
+      force_promoted: [],
+    }))
+    writeFileSync(join(strategyTestRunDir, 'findings.jsonl'), `${[
+      JSON.stringify({ finding_id: 'f-1', promoted_at: '2026-09-10T00:00:00Z' }),
+      JSON.stringify({ finding_id: 'f-2' }),
+    ].join('\n')}\n`)
+    const state = await makeState({ strategyTestRunDir })
+
+    const result = await runKnowledgeSave(state, { runDir })
+    const summary = savedStage(result).promotion_summary
+
+    expect(summary.skipped_by_reason).toEqual({ not_non_obvious: ['f-2'] })
+    expect(summary.skipped_count).toBe(1)
+    expect(summary.already_promoted).toEqual(['f-1'])
+    expect(summary.cumulative_promoted_count).toBe(1)
+    expect(summary.latest_sync_promoted_count).toBe(1)
   })
 
   it('K3d: a completed finalize with an invalid sync report schema records unavailable evidence', async () => {
@@ -138,8 +194,11 @@ describe('runKnowledgeSave — guard order (characterization)', () => {
       available: false,
       unavailable_reason: 'sync_report.json is unreadable',
       promoted_count: null,
+      latest_sync_promoted_count: null,
+      cumulative_promoted_count: null,
       skipped_count: null,
       skipped_by_reason: {},
+      already_promoted: [],
       force_promoted: [],
     })
   })

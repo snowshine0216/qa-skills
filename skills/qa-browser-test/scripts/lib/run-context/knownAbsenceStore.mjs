@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { nowIso, readJsonOrFailure, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { CONTEXT_FIELDS, contextFingerprint } from '../scenario-execution/provenAbsenceContext.mjs'
 
 export const KNOWN_ABSENCE_SCHEMA_VERSION = 1
 
@@ -13,11 +14,20 @@ function isRegistry(value) {
     && Array.isArray(value.absences)
 }
 
+function normalizeContext(context) {
+  if (!context || typeof context !== 'object') return undefined
+  return Object.fromEntries(CONTEXT_FIELDS.map((field) => [field, context[field] ?? null]))
+}
+
+function proofIdentity(proof) {
+  return JSON.stringify([proof?.key ?? null, contextFingerprint(proof?.context)])
+}
+
 function normalizeProof(proof) {
   if (!proof?.key || !proof?.error_code || !proof?.proving_unit || !proof?.evidence?.result_path) {
     throw new Error('recordKnownAbsence: proof requires key, error_code, proving_unit, and evidence.result_path')
   }
-  return {
+  const normalized = {
     key: proof.key,
     error_code: proof.error_code,
     proving_unit: proof.proving_unit,
@@ -27,6 +37,8 @@ function normalizeProof(proof) {
     },
     recorded_at: proof.recorded_at ?? nowIso(),
   }
+  const context = normalizeContext(proof.context)
+  return context ? { ...normalized, context } : normalized
 }
 
 export async function readKnownAbsences(runDir) {
@@ -36,7 +48,7 @@ export async function readKnownAbsences(runDir) {
 
 export async function recordKnownAbsence(runDir, proof) {
   const registry = await readKnownAbsences(runDir)
-  if (registry.absences.some((entry) => entry?.key === proof?.key)) return registry
+  if (registry.absences.some((entry) => proofIdentity(entry) === proofIdentity(proof))) return registry
 
   const next = {
     schema_version: KNOWN_ABSENCE_SCHEMA_VERSION,

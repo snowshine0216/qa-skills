@@ -1363,6 +1363,12 @@ playwright-cli hover '[data-qa-caret="1"]'
 ```
 
 Evidence: On 3F1269F1174613C42C4853BE491D0F98 consumption after Add Attributes, .icon-v-down.edit-nav-arrow centre was 1613,24 and elementFromPoint hitOk true. First real-pointer mousemove+mousedown+mouseup (0.2s between down/up) left aria-expanded false and 0 .mstrd-DropdownMenu. Recovery: tag caret, playwright-cli hover, mousemove 1613 24, mousedown then mouseup with no pause — opened .mstrd-DropdownMenu--dockRight whose only item is .mstrd-EditItemContainer 'Edit with current selections'.
+## Canonical recipe
+
+Keep Only/Exclude absence is context-bound (this Library report consumption object/menu). Do not declare the whole Library report surface unsupported. Next section is the cell/header menu evidence; later copies add Shift+F10/navbar/seamless-editor probes.
+
+Postcondition: `UI_CONTROL_ABSENT` for the missing Keep Only/Exclude check in that context. Do **not** substitute Filter Data / VIEW FILTER. If ordinary Edit (`navbar-authoring-enter`, new paused excludeData instance) fired, do not call that Keep Only absence; record the misclick, do not File > Save over the source, and recover on the caret path ([report-authoring.md](./report-authoring.md) `.mstrd-EditItemContainer` evidence).
+
 ## Library report consumption cell and header menus do not expose Keep Only or Exclude (dashboard-only gesture).
 
 ```text
@@ -1546,6 +1552,12 @@ playwright-cli click '[data-qa-gs-link="1"]'; playwright-cli tab-select <new>; /
 ```
 
 Evidence: Committed Global Search of RPT_NormalObjectPrompt oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD as ai-admin-1 (My Library shortcut already added on this lane) opened .../K53--K46 with no /edit. .mstrPromptEditor was absent. .report-wrapper.consumption-mode, 7 Rows, VIEW FILTERS Category Electronics, Cost ASC Computers $394,836 first, Last Updated 09/10/2026 7:46:02 PM — identical to this user's prior persist-list instance, stamp did not jump to this-open clock.
+## Canonical recipe
+
+Filter Data is **VIEW FILTER**, not Keep Only. Next section is the opener (`[data-feature-id=navbar-report-filter]`; bare `[aria-label=Filter]` is a 2-element miss). Earlier flyout recipes above show `.icon-pnl_add-new` committing VIEW FILTERS chips.
+
+Postcondition: VIEW FILTERS chip / manipulations POST. Never treat Filter Data as Keep Only/Exclude.
+
 ## Library report consumption Filter Data opener is [data-feature-id=navbar-report-filter]; bare [aria-label=Filter] also matches the summary-bar chip icon.
 
 ```text
@@ -1671,6 +1683,14 @@ playwright-cli click '.ag-header-cell[col-id=callCenter1]' right; playwright-cli
 ```
 
 Evidence: Save As copy RPT_DisplayForms 615F290E9549F4F73EEF0990736E4069 consumption on qa-an earlier run-w2: Call Center header RMC .mnu--xtab-attr-forms opened .report-attr-forms-dialog; uncheck default then JS-click ID wrapper (playwright-cli check [data-qa-form-id=1] strict-mode 2 elements) + Done added col-id callCenter1_1 IDs 8/14/5/17/11/12/4/10 beside DESC Milwaukee/Fargo. Leave caret (mousemove 800 400) then re-enter (1613 24) opened one-item .mstrd-EditItemContainer Edit with current selections and unmounted .icon-v-down.edit-nav-arrow. Clicking only that container (not navbar-authoring-enter) PUT /api/dossiers/615F290E.../instances/9DAAA39DF04532A0A9A1CAB51E7430AA/renderMode 204 twice. Editor vizKey KFDA44F8A46D3E8CDC0DA87ADEADC8265 still has callCenter1 + callCenter1_1 and the same ID/DESC cells; Last Updated unchanged 09/11/2026 8:41:58 AM; resume absent; pause present. Did not File > Save onto source 2DA151E14F2F906EBBDC2F8F4546D032.
+## Canonical recipe
+
+Seamless Edit: hover then leave/re-enter `.icon-v-down.edit-nav-arrow`, click only `.mstrd-EditItemContainer`. Never click `navbar-authoring-enter` for the seamless path.
+
+Bounded misclick recovery: if ordinary Edit fired (new paused excludeData instance), do not call that Keep Only absence; record the misclick; do not File > Save over the source; recover with this caret path. Evidence: [report-authoring.md](./report-authoring.md) ordinary Edit / parent-wrapper misclick (`.mstrd-EditItemContainer`).
+
+Postcondition: PUT renderMode 204 on the live instance; resume absent; pause present.
+
 ## The consumption Edit caret menu opens on mouseenter; if the pointer is already over .icon-v-down.edit-nav-arrow, leave then re-enter before clicking only the visible .mstrd-EditItemContainer. Edit with current selections does not carry the consumption undo stack into authoring Undo/Redo.
 
 ```text
