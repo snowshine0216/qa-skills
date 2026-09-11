@@ -1,18 +1,16 @@
 import { join } from 'node:path'
-import { readJson, writeJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { nowIso, readJson, writeJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
 import {
-  loadV3Runtime,
-  ingestV3Results,
-  collectV3FeedbackAttempts,
-  syncV3TaskScenarios,
-  v3Completion,
-  appliedGateWaivers,
+  loadV3Runtime, ingestV3Results, collectV3FeedbackAttempts,
+  syncV3TaskScenarios, v3Completion, appliedGateWaivers,
 } from './v3ExecutionRuntime.mjs'
 import { selectV3Runnable, exhaustedUnitMessage } from './v3RunnableSelection.mjs'
 import { assertV3RunMayComplete, formatAppliedWaiver } from './v3CompletionGates.mjs'
 import { classifyIdleDispatch, deadlockMessage, awaitingInflightMessage } from './v3IdleDispatch.mjs'
+import { lastProgressOrSpawnAt } from './schedulerWaitReason.mjs'
+import { persistClassifiedWait, persistIdleWait, persistTerminationWait } from './schedulerWaitPersist.mjs'
 import { deriveUnitStatuses } from './statusAggregate.mjs'
 import { readGateWaiver } from './gateWaiver.mjs'
 import { assertStrategyTestRunUsable } from '../../../../../lib/strategy-test/runBinding.mjs'
@@ -62,12 +60,15 @@ async function recordV3Dispatches(runDir, entries, manifest, manifestPath, paral
 }
 async function emitV3ExecutionManifest(state, opts, task, run, selected, envInfo, events, frozenManifest) {
   const requestedLanes = resolveV3LaneLimit(process.env)
+  const now = opts.now ?? nowIso()
   const dispatches = await readStageDispatches(opts.runDir, 'execution_v3')
   const pool = planV3PoolLaunches({
     runDir: opts.runDir, selected, scenarios: task.scenarios, events, dispatches, laneLimit: requestedLanes,
     manifest: frozenManifest,
     laneAccounts: laneAccountsFromAuth(await readJson(join(opts.runDir, 'lane_auth.json'), null)),
+    last_progress_or_spawn_at: lastProgressOrSpawnAt(events), now,
   })
+  await persistClassifiedWait(opts.runDir, pool.wait, now)
   if (pool.launches.length === 0) return { ...state, task, run }
   const lanePreparation = await prepareV3InventoryLaneDispatch({
     runDir: opts.runDir,
@@ -148,7 +149,10 @@ async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   const advance = opts.advanceDispatchFences ?? advanceAllDispatchLifecycles
   const lifecycle = await dispatchAggregateForClaim(opts.runDir, opts.dispatchAdvanceClaim,
     opts.aggregateDispatchOutcome, () => advance({ runDir: opts.runDir, sessionOwnerDir: opts.sessionOwnerDir }))
-  if ((lifecycle.termination_required ?? []).length > 0) return state
+  if ((lifecycle.termination_required ?? []).length > 0) {
+    await persistTerminationWait(opts.runDir, { now: opts.now })
+    return state
+  }
   let runtime = await loadV3Runtime(opts.runDir, frozenManifest)
   const prepared = await prepareScopedRuntime({ state, opts, frozenManifest, runtime })
   runtime = prepared.runtime
@@ -177,9 +181,9 @@ async function runV3ExecutionClaimed(state, opts, frozenManifest) {
   }
   if (exhausted.length > 0) throw new Error(exhaustedUnitMessage(exhausted))
   const idle = classifyIdleDispatch(
-    runtime.view,
-    deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events)),
+    runtime.view, deriveUnitStatuses(runtime.view, eventsForView(runtime.view, runtime.document.events)),
   )
+  await persistIdleWait(opts.runDir, idle, { events, now: opts.now })
   if (idle.kind === 'awaiting-inflight') {
     console.log(awaitingInflightMessage(idle.units))
     return { ...state, task: stagedTask, run: stagedRun }

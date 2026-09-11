@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { buildStartEvent, buildEndEvent } from '../../../../../lib/cost-tracker/index.mjs'
 import { withCommitLock } from './commitLock.mjs'
 import { buildArtifactReadyEvent } from '../coverage-contract/producerIdentity.mjs'
+import { buildSchedulerWaitEvent } from '../coverage-contract/schedulerWaitReason.mjs'
 
 const EVENTS_FILE = 'events.jsonl'
 // Idempotency key. Optional `id` lets event kinds carrying their own identifier
@@ -68,7 +69,6 @@ export async function appendEvent(runDir, event, { locked = false } = {}) {
 export async function appendStartEvent(runDir, { stage, attempt = 1, timestamp }) {
   await appendEvent(runDir, buildStartEvent({ stage, attempt, timestamp }))
 }
-
 export async function appendEndEvent(runDir, { stage, attempt = 1, timestamp }) {
   await appendEvent(runDir, buildEndEvent({ stage, attempt, timestamp }))
 }
@@ -90,7 +90,6 @@ export async function appendProgressEvent(runDir, { stage, attempt = 1, resume_c
     kind: 'progress', stage, attempt, id: String(resume_count), resume_count, timestamp,
   })
 }
-
 export async function appendObjectStartEvent(runDir, {
   stage, attempt = 1, object_name, timestamp, session, outputPath, unitKind = 'object',
 }) {
@@ -101,7 +100,6 @@ export async function appendObjectStartEvent(runDir, {
     ...(outputPath !== undefined ? { output_path: outputPath } : {}),
   })
 }
-
 export async function appendObjectEndEvent(runDir, {
   stage, attempt = 1, object_name, status, timestamp, canonicalResultSha256,
   unitKind = 'object',
@@ -143,6 +141,9 @@ export async function appendSpawnEvent(runDir, { stage, attempt = 1, subagent, u
 // unit_id) is a no-op even if the caller recomputes an identical fingerprint.
 export async function appendArtifactReadyEvent(runDir, fields) {
   await appendEvent(runDir, buildArtifactReadyEvent(fields))
+}
+export async function appendSchedulerWaitEvent(runDir, fields, opts = {}) {
+  await appendEvent(runDir, buildSchedulerWaitEvent(fields), opts)
 }
 
 // coverage-contract v2 (Task 7, ADR 0024 decision 6): a failure-triggered expansion

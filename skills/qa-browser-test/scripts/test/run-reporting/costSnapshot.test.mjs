@@ -3,7 +3,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeRunCostSnapshot } from '../../lib/run-reporting/costSnapshotIo.mjs'
-import { usageReportFromSidecar, occupiedIntervalFromUnit } from '../../lib/run-reporting/costSnapshot.mjs'
+import {
+  buildRunCostSnapshot,
+  occupiedIntervalFromUnit,
+  renderRunCostSnapshotMarkdown,
+  usageReportFromSidecar,
+} from '../../lib/run-reporting/costSnapshot.mjs'
 
 function writeJson(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
@@ -220,3 +225,50 @@ describe('writeRunCostSnapshot', () => {
     expect(readFileSync(join(runDir, 'cost_report.md'), 'utf8')).toBe(mdBefore)
   })
 })
+
+describe('occupied gap reason', () => {
+  const intervals = [
+    {
+      started_at: '2026-09-10T12:00:00.000Z',
+      ended_at: '2026-09-10T13:50:22.266Z',
+      duration_ms: 6622266,
+    },
+    {
+      started_at: '2026-09-11T00:33:59.899Z',
+      ended_at: '2026-09-11T00:50:00.000Z',
+      duration_ms: 960101,
+    },
+  ]
+
+  it('cites parent_idle_after_spawn on the 9446 gap and stays an orchestrator envelope', () => {
+    const report = buildRunCostSnapshot({
+      runId: 'BCIN-9446',
+      events: [{
+        kind: 'scheduler_wait',
+        reason: 'parent_idle_after_spawn',
+        eligible_unit_ids: [
+          'scenario-17--Library-Report--consumption',
+          'scenario-18--Library-Report--consumption',
+          'scenario-19--Library-Report--consumption',
+        ],
+        launched_unit_ids: [
+          'scenario-17--Library-Report--consumption',
+          'scenario-18--Library-Report--consumption',
+          'scenario-19--Library-Report--consumption',
+        ],
+        at: '2026-09-11T00:33:59.899Z',
+      }],
+      intervals,
+    })
+    const markdown = renderRunCostSnapshotMarkdown(report)
+    expect(report.occupied_intervals.largest_gap_reason).toBe('parent_idle_after_spawn')
+    expect(report.occupied_intervals.interpretation).toBe('orchestrator_envelope')
+    expect(markdown).toContain('## Occupied intervals (orchestrator envelope)')
+    expect(markdown).toContain(
+      'Largest unexplained gap: 10h 43m 37s (2026-09-10T13:50:22.266Z to 2026-09-11T00:33:59.899Z) — parent_idle_after_spawn',
+    )
+    expect(markdown).not.toMatch(/blocked on authoring/i)
+    expect(markdown).not.toMatch(/browser-active/i)
+  })
+})
+

@@ -34,6 +34,7 @@ import {
 } from './executionStageLifecycle.mjs'
 import { advanceAllDispatchLifecycles } from '../dispatch-control/aggregateDispatchLifecycle.mjs'
 import { dispatchAggregateForClaim, underDispatchAdvanceLock } from '../dispatch-control/dispatchAdvanceLock.mjs'
+import { persistTerminationWait } from '../coverage-contract/schedulerWaitPersist.mjs'
 
 /**
  * I/O: detect a frozen coverage-contract v3 manifest.
@@ -109,7 +110,10 @@ async function runExecutionClaimed(state, opts) {
   const advance = opts.advanceDispatchFences ?? advanceAllDispatchLifecycles
   const lifecycle = await dispatchAggregateForClaim(runDir, opts.dispatchAdvanceClaim,
     opts.aggregateDispatchOutcome, () => advance({ runDir, sessionOwnerDir: opts.sessionOwnerDir }))
-  if ((lifecycle.termination_required ?? []).length > 0) return state
+  if ((lifecycle.termination_required ?? []).length > 0) {
+    await persistTerminationWait(runDir, { now: opts.now })
+    return state
+  }
   const frozenV3Manifest = await readFrozenV3Manifest(runDir)
   if (frozenV3Manifest) {
     assertV3RolloutMode()

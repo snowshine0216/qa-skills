@@ -157,6 +157,9 @@ describe('runV3Execution — guard order (characterization)', () => {
     // The stage is left OPEN (never finished), which is what makes the orchestrator
     // re-enter — the same recovery as before, minus the false failure.
     expect(result.task.stages?.execution?.status).not.toBe('complete')
+    const events = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    expect(events).toMatch(/"kind":"scheduler_wait"/)
+    expect(events).toMatch(/"reason":"awaiting_inflight"/)
   })
 
   // V7: the deadlock diagnosis survives, and now NAMES the stuck units. V6 and V7 are the

@@ -135,6 +135,35 @@ describe('advanceDispatchPool', () => {
       ],
     })
     expect(result.launches.map((entry) => entry.unit_id)).toEqual(['s12-authoring'])
+    expect(result.wait.eligible_unit_ids).toContain('s11-consumption')
+    expect(result.wait.launched_unit_ids).toEqual(['s12-authoring'])
+  })
+
+  it('records affinity_wait when a retained-live consumer is skipped and nothing launches', () => {
+    const result = advanceDispatchPool({
+      requests: [{
+        unit_id: 's11-consumption',
+        generation: 1,
+        unit: {
+          id: 's11-consumption',
+          steps_total: 1,
+          instance_requirement: 'retained_live_instance',
+          producer_account_username: 'ai-admin-5',
+        },
+      }],
+      events: [],
+      observations: {},
+      laneLimit: 2,
+      occupancy: [],
+      laneAccounts: [
+        { lane: 1, username: 'ai-admin-1' },
+        { lane: 2, username: 'ai-admin-2' },
+      ],
+    })
+    expect(result.launches.map((entry) => entry.unit_id)).toEqual([])
+    expect(result.wait.reason).toBe('affinity_wait')
+    expect(result.wait.eligible_unit_ids).toEqual(['s11-consumption'])
+    expect(result.wait.launched_unit_ids).toEqual([])
   })
 
   it('launches a retained-live consumer when the producer account is free', () => {

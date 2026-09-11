@@ -513,3 +513,53 @@ describe('appendReviewRewriteRequestedEvent — shared shape for the test_plan r
     expect('requested_by' in events[0]).toBe(false)
   })
 })
+
+import { appendSchedulerWaitEvent } from '../../lib/unit-commit/eventsLogger.mjs'
+
+describe('appendSchedulerWaitEvent — durable pool/spawn wait reason', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-wait-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  const waitFields = {
+    reason: 'parent_idle_after_spawn',
+    eligible_unit_ids: ['scenario-17--Library-Report--consumption'],
+    launched_unit_ids: ['scenario-17--Library-Report--consumption'],
+    at: '2026-09-11T00:33:59.899Z',
+  }
+
+  it('records kind:scheduler_wait with reason, eligible/launched ids, and at', async () => {
+    await appendSchedulerWaitEvent(runDir, waitFields)
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'scheduler_wait',
+      stage: 'execution',
+      attempt: 1,
+      id: 'parent_idle_after_spawn::2026-09-11T00:33:59.899Z',
+      reason: 'parent_idle_after_spawn',
+      eligible_unit_ids: ['scenario-17--Library-Report--consumption'],
+      launched_unit_ids: ['scenario-17--Library-Report--consumption'],
+      at: '2026-09-11T00:33:59.899Z',
+    })
+  })
+
+  it('dedupes the same reason::at on resume so one tick does not double-append', async () => {
+    await appendSchedulerWaitEvent(runDir, waitFields)
+    await appendSchedulerWaitEvent(runDir, { ...waitFields, eligible_unit_ids: ['other'] })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].eligible_unit_ids).toEqual(['scenario-17--Library-Report--consumption'])
+  })
+
+  it('appends a later tick with a different at independently', async () => {
+    await appendSchedulerWaitEvent(runDir, waitFields)
+    await appendSchedulerWaitEvent(runDir, { ...waitFields, at: '2026-09-11T00:50:00.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map((event) => event.at)).toEqual([
+      '2026-09-11T00:33:59.899Z',
+      '2026-09-11T00:50:00.000Z',
+    ])
+  })
+})
