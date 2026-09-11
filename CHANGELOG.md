@@ -1,3 +1,9 @@
+## [0.17.3.27] - 2026-09-11
+
+### Docs
+
+- **Jenkinsfile vs job config.** Agents classify **job-owned** vs **pipeline-owned** names before editing Declarative `parameters {}`. Email, Owner, Team, ConfigFile, and ExtraArgs stay on the job. Moving a name requires Script Console `getAllItems` by `scriptPath` and tracker surgery on every consumer; `jenkins.mjs jobs` is not a consumer list.
+
 ## [0.17.3.26] - 2026-09-08
 
 ### Fixed
