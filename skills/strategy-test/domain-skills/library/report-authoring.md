@@ -166,6 +166,153 @@ playwright-cli click '[data-feature-id=navbar-authoring-enter]'
 ```
 
 Evidence: Consumption Edit is a split control in .edit-nav-item-inner: primary face DIV[data-feature-id=navbar-authoring-enter].mstr-nav-icon.icon-info_edit 25x25 aria-label=Edit, then .edit-nav-divider, then caret DIV.icon-v-down.edit-nav-arrow 24x25 also aria-label=Edit. Clicking the face (not the caret) navigated this tab to .../K53--K46/edit.
+## Ordinary Edit on unprompted RPT_FlatGrid is a new paused instance (newDocumentInstance=true plus excludeData=true); saved template chips load while Resume stays unclicked and prompts stay unmarked.
+
+```text
+playwright-cli click '[data-feature-id=navbar-authoring-enter]'
+# NOT .icon-v-down.edit-nav-arrow and NOT Edit with current selections
+# Oracle: POST .../instances?newDocumentInstance=true => 201; GET .../instances/{id}?excludeData=true => 200; span.single-icon-library-resume present; zero PUT renderMode; vizKey cells 0; EDITOR chips Year/Call Center/Region + five metrics.
+```
+
+Evidence: On unprompted Save As copy RPT_FlatGrid 8737134C9949032C8EEDDB9BB4D7DAC3 consumption (234 .ag-cell, 33 Rows 5 Columns, headers Year Call Center Region Cost Revenue Profit DMCost111 DMCost2), clicked [data-feature-id=navbar-authoring-enter] without expanding .icon-v-down.edit-nav-arrow. URL gained /K53--K46/edit. DELETE consumption instance 5202C23A45477CB1D913BFA859A254E9 204, POST /api/model/reports/8737134C9949032C8EEDDB9BB4D7DAC3/instances?newDocumentInstance=true&isNewReport=false&useDocumentInstance=true 201, GET .../instances/7676FE71A54043451DD6AD96778BFD30?excludeData=true&checkPrompted=true 200 twice. Zero PUT renderMode. Editor title RPT_FlatGrid (Editing); span.single-icon-library-resume present; Data Retrieval Paused; vizKey cells 0; .mstrPromptEditor absent. Template chips Year, Call Center, Region, Metric Names, Cost, Revenue, Profit, DMCost111, DMCost2 (Rows (3)/Columns (1)/Metrics (5)). No Server Error / empty page / 404 page. Did not click Resume. Did not File > Save. Did not choose Edit with current selections.
+## Appending /edit to a live prompted-report consumption URL opens a new paused Report Editor on the saved base (newDocumentInstance=true, excludeData=true); Resume re-prompts with Selected:(none) and does not carry consumption view-filter/sort/totals.
+
+```text
+playwright-cli tab-new '<consumptionUrl>/edit'; wait span.single-icon-library-resume AND /Data Retrieval Paused/; tag .btn-wrapper then playwright-cli click '[data-qa-resume=1]'; oracle .mstrPromptEditor Selected:(none) not consumption live answers; Apply executes Cost grand total without VIEW FILTERS Electronics. NEVER click [data-feature-id=navbar-authoring-enter] or .icon-v-down.edit-nav-arrow for this path.
+```
+
+Evidence: On Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD, consumption /K53--K46 held persist-list VIEW FILTERS Category Electronics, Cost Sort Ascending Computers $394,836 first, Show Totals Total $4,909,404 (7 Rows). tab-new of that same URL with /edit appended (did not click navbar-authoring-enter or Edit with current selections) opened a paused Report Editor: span.single-icon-library-resume, Data Retrieval Paused, POST .../instances?newDocumentInstance=true => 201, GET .../instances/03EEF99C244A26328C6A22A0B3BC61F6?excludeData=true => 200, zero renderMode 204, zero instances/save. Resume then raised .mstrPromptEditor Selected:(none) Available: Category Subcategory Region Northeast. Apply of that saved default executed vizKey grid Cost-only $7,253,683 Rows (0), no Electronics view filter, no Cost-asc Computers, no Total $4,909,404. Sibling consumption tab still had the 7-row persist-list. Did not File > Save onto source 3F1269F1174613C42C4853BE491D0F98.
+## Ordinary Edit via navbar-authoring-enter on a prompted Library report is a new paused excludeData instance; consumption VF/sort/totals are not carried.
+
+```text
+playwright-cli click '[data-feature-id=navbar-authoring-enter]'
+# NOT .icon-v-down.edit-nav-arrow
+# oracle: DELETE consumption instance 204; POST .../instances?newDocumentInstance=true 201; GET ...?excludeData=true&checkPrompted=true 200; span.single-icon-library-resume; FILTER View Filter empty
+```
+
+Evidence: On Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD after persist-list (VIEW FILTERS Category Electronics, Cost asc Computers $394,836 first, Total $4,909,404, 7 Rows) clicking [data-feature-id=navbar-authoring-enter] (not .icon-v-down.edit-nav-arrow) DELETE /api/documents/<oid>/instances/6D808B1F9743DA654348B294FD88F5AB 204, POST /api/model/reports/<oid>/instances?newDocumentInstance=true&isNewReport=false&useDocumentInstance=true 201, GET .../instances/F686E4C497404195250F668728B7FE89?excludeData=true&checkPrompted=true 200. Zero PUT renderMode. Editor URL .../K53--K46/edit, span.single-icon-library-resume present, Data Retrieval Paused, vizKey cells 0. Axis Rows (1) object prompt (category subcategory) not Category+Subcategory. FILTER View Filter pane empty (no Electronics chip). GET type=55 404 then type=3 200. Did not File > Save.
+## After a live prompted instance exists, Edit with current selections is isSeamlessEditing: PUT renderMode 204 on the same instance, answers stay loaded (no .mstrPromptEditor), and data retrieval stays on (pause present, resume absent).
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'
+# tag .mstrd-EditItemContainer 'Edit with current selections' (caret may unmount)
+playwright-cli click '[data-qa-current-sel="1"]'
+# oracle: URL gains /edit in place; PUT .../instances/{id}/renderMode 204; .mstrPromptEditor absent; span.single-icon-library-resume absent; [data-feature-id=report-authoring-toolbar-pause] present; Last Updated unchanged
+```
+
+Evidence: On Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD consumption /K53--K46 (no /edit) already had a live executed instance (promptVis false, 7 Rows VIEW FILTERS Category Electronics, Cost asc Computers $394,836 first, Total $4,909,404, Last Updated 09/10/2026 7:46:02 PM). Hover .icon-v-down.edit-nav-arrow opened one-item .mstrd-EditItemContainer 'Edit with current selections' and unmounted the caret. Clicking it navigated this tab to .../K53--K46/edit. PUT /api/dossiers/0C8EF0EE.../instances/2880971F8A450D20A85858AA4CD72C7B/renderMode => 204 twice. Zero excludeData=true. Same instance id on GET checkPrompted=true 200. .mstrPromptEditor absent; span.single-icon-library-resume absent; [data-feature-id=report-authoring-toolbar-pause] present; Data Retrieval Paused text false; vizKey cells 22 with the same 7-row Cost-asc grid; Last Updated unchanged. Did not click navbar-authoring-enter. Did not File > Save onto source 3F1269F1174613C42C4853BE491D0F98.
+## From a live prompted-report consumption URL, appending /edit still opens a new paused Report Editor on the saved base (newDocumentInstance=true, excludeData=true) even when this lane's leftover My Library instance holds persist-list deltas; Resume re-prompts Selected:(none) and does not carry view-filter/sort/totals.
+
+```text
+playwright-cli tab-new '<consumptionUrl>/edit'; wait span.single-icon-library-resume AND /Data Retrieval Paused/; tag .btn-wrapper then playwright-cli click '[data-qa-resume=1]'; oracle .mstrPromptEditor Selected:(none) not consumption live answers; Apply executes Cost grand total without VIEW FILTERS Electronics. NEVER click [data-feature-id=navbar-authoring-enter] or .icon-v-down.edit-nav-arrow for this path.
+```
+
+Evidence: Lane qa-an earlier run-w1 as ai-admin-1 reopened Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD in consumption /K53--K46 (no /edit) via committed search. Leftover My Library instance skipped .mstrPromptEditor and kept persist-list VIEW FILTERS Category Electronics, Cost ASC Computers $394,836 first, Total $4,909,404 (7 Rows), Last Updated 09/10/2026 7:46:02 PM. Copied that URL and tab-new appended /edit (did not click navbar-authoring-enter or Edit with current selections). New paused Report Editor: span.single-icon-library-resume, Data Retrieval Paused, POST .../instances?newDocumentInstance=true => 201 instance 29A4601E7E4AAA6A58B087BEA51D6892, GET excludeData=true => 200, zero renderMode 204, zero instances/save. Resume raised .mstrPromptEditor Selected:(none) Available Category Subcategory Region Northeast. Apply of that saved default executed vizKey grid Cost-only $7,253,683 Rows (0) with no Electronics view filter, no Cost-asc Computers, no Total $4,909,404. Sibling consumption tab still held the 7-row persist-list. Did not File > Save onto source 3F1269F1174613C42C4853BE491D0F98.
+## After the Edit caret hover, click only visible .mstrd-EditItemContainer; a parent whose innerText includes the dropdown label fires ordinary Edit (new paused excludeData instance) instead of seamless renderMode.
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'; playwright-cli click '.mstrd-EditItemContainer'; // NOT navbar-authoring-enter and NOT mstrd-EditNavItemContainer wrapper
+```
+
+Evidence: Hover .icon-v-down.edit-nav-arrow opened a one-item menu. First click tagged a node whose innerText was Edit with current selections but fired ordinary Edit: POST newDocumentInstance=true 201, GET excludeData=true, DELETE live instance, paused empty Grid View, Resume Data Retrieval visible. Retry tagging only visible .mstrd-EditItemContainer then click PUT renderMode 204 twice on live instance C9DC8FBDCD4A478EB13879B303765835, prompt absent, pause button present, resume absent, 24-row grid retained.
+## On a subtotaled Library report, Edit with current selections (caret hover, not navbar-authoring-enter) keeps Show totals visible on the editor grid via PUT renderMode 204.
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'
+# tag .mstrd-EditItemContainer 'Edit with current selections' (caret may unmount)
+playwright-cli click '[data-qa-current-sel="1"]'
+# oracle: vizKey-scoped .ag-cell text Total|总数; col-id subcategory1 = group total, category60 = grand total; PUT .../instances/{id}/renderMode 204; Last Updated unchanged
+```
+
+Evidence: RPT_Subtotaled Save As copy 12D8AE64174181B0FD11D58EE9BE5ED1 consumption /K53--K46 (no /edit) already had Show totals on: 5 Total cells (4 subcategory1 group totals + 1 category60 grand total), visible rows include idx6 Total | 510239.275 and idx13 Total | 4970512.7316, footer 29 Rows, 1 Columns (Last Updated: 09/10/2026 9:03:32 PM). Hover .icon-v-down.edit-nav-arrow opened one-item .mstrd-EditItemContainer 'Edit with current selections' and unmounted the caret. Clicking it navigated this tab to .../K53--K46/edit. PUT /api/dossiers/12D8AE.../instances/8A847C3D3A457ABB7E2993A9D8D61D52/renderMode => 204 twice. Zero excludeData. Editor vizKey grid still 5 Total cells and the same Total | 510239.275 / 4970512.7316 / 949950.2305 rows; Last Updated unchanged; pause present; resume absent. Did not click navbar-authoring-enter. Did not File > Save onto source 6AEC78726846331E768A9FAEC827AA3B.
+## Edit with current selections after a consumption Add Attributes After keeps the added row attribute on the editor grid (Rows (2) Category Subcategory) via isSeamlessEditing PUT renderMode 204; ordinary Edit face must not be clicked.
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'
+# tag only .mstrd-EditItemContainer whose innerText is exactly 'Edit with current selections'
+playwright-cli click '[data-qa-current-sel="1"]'
+# oracle: URL gains /edit in place; newDocumentInstance=false; PUT renderMode 204; .object-card-item-unit includes Subcategory; .template-editor-content includes 'Rows (2) Category Subcategory'
+```
+
+Evidence: After adding Subcategory After Category on consumption 0C8EF0EE9F4988A505BC08B2A2E1D2DD, hover .icon-v-down.edit-nav-arrow opened one-item .mstrd-EditItemContainer 'Edit with current selections' and unmounted the caret. Clicking only that container (not navbar-authoring-enter) navigated this tab to .../K53--K46/edit. POST .../instances?newDocumentInstance=false&useDocumentInstance=true => 201 then PUT .../instances/BBCA05E077460381ACC7E19A9A1F099A/renderMode => 204 twice. Zero excludeData. Editor template-editor-content 'PageBy (0) Rows (2) Category Subcategory Columns (1) Metric Names Metrics (1) Cost'; chips Category, Subcategory, Metric Names, Cost; vizKey headers category0/subcategory1/cost2; 7-row Electronics grid Computers $394,836 through Cameras $1,021,946 plus Total. .mstrPromptEditor absent; resume absent; pause button present.
+## A leftover Cameras view-filter on RPT_NormalObjectPrompt collapses Cost to one distinct value; Filter Data Setting Remove All Filters then Apply restores the 24-row sort oracle.
+
+```text
+playwright-cli click '[data-feature-id=navbar-report-filter]'; playwright-cli click '[aria-label=Setting]'; playwright-cli click "getByRole('menuitem', { name: 'Remove All Filters' })"; playwright-cli click 'button:has-text("Apply")'; // footer 25 Rows, 1 Columns; VIEW FILTERS gone
+```
+
+Evidence: Lane qa-an earlier run-w4 as ai-admin-4 opened Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD consumption /K53--K46 with leftover VIEW FILTERS Category Electronics AND Subcategory 22:Cameras. Grid was 2 Rows (Cameras $1,021,946 + Total) so Cost had one distinct data value. Filter Data Setting aria=Setting (.icon-pnl_more-options) -> Remove All Filters -> Apply restored 25 Rows, 1 Columns Category/Subcategory/Cost with 24 data rows plus Total $7,253,683 and REPORT FILTERS Region (DESC)=Northeast only. Did not File > Save onto source 3F1269F1174613C42C4853BE491D0F98.
+## Edit with current selections keeps a consumption Cost Sort Descending: editor row order matches consumption (Cameras $1,021,946 then Video Equipment $1,009,135) via PUT renderMode 204.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=cost2]' right; playwright-cli click 'a.mnu--xtab-sort-desc'; playwright-cli hover '.icon-v-down.edit-nav-arrow'; playwright-cli click '.mstrd-EditItemContainer'; // oracle: vizKey rows[0].cost==='$1,021,946' rows[1].cost==='$1,009,135' and PUT .../renderMode 204
+```
+
+Evidence: On Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD consumption, Cost header right-click opened .mstrmojo-xtab-menu with icon-only a.mnu--xtab-sort-asc (class on, leftover ASC Literature $58,065 first) and a.mnu--xtab-sort-desc. Clicking a.mnu--xtab-sort-desc reordered 25 rows so first two distinct values were Cameras $1,021,946 then Video Equipment $1,009,135 (Literature $58,065 last data; Total $7,253,683). Hover .icon-v-down.edit-nav-arrow then click visible .mstrd-EditItemContainer 'Edit with current selections' (not navbar-authoring-enter) PUT /api/dossiers/0C8EF0EE.../instances/D6D1A8210446DACD47B7B294C3D7BBD0/renderMode => 204 twice. Editor vizKey grid 25 rows byte-identical to consumption; first two still $1,021,946 / $1,009,135; .mstrPromptEditor absent; resume absent; pause present; Last Updated unchanged 09/10/2026 8:48:18 PM; zero excludeData / instances/save. Did not File > Save onto source 3F1269F1174613C42C4853BE491D0F98.
+## On a with-page-by Library report, Edit with current selections (caret hover, not navbar-authoring-enter) keeps the consumption page-by selection visible as the active page in the editor via PUT renderMode 204.
+
+```text
+playwright-cli hover '.icon-v-down.edit-nav-arrow'
+# tag visible .mstrd-EditItemContainer whose innerText is exactly 'Edit with current selections' (caret may unmount)
+playwright-cli click '[data-qa-edit-current="1"]'
+# oracle: .mstrmojo-ReportPageBySelector-Box texts still include 'Year 2021'; PUT .../instances/{id}/renderMode 204; pause present; resume absent; Last Updated unchanged
+```
+
+Evidence: RPT_WithPageBy Save As copy 3E372AC6B14B4DAB163480B0540ED877 consumption /K53--K46 (no /edit) opened with page-by Category Total / Subcategory Total / Year Total (564 Rows, Total Profit $5,293,624). Drove Year pulldown .mstrmojo-ReportPageBySelector-Box and selected portaled .item text 2021 (not span.sp-highlight). Widgets rebuilt to Year 2021; cells Total $1,740,085 / $11,517,606; footer 204 Rows, 2 Columns (Last Updated: 09/10/2026 9:22:51 PM). Hover .icon-v-down.edit-nav-arrow opened one-item .mstrd-EditItemContainer 'Edit with current selections' and unmounted the caret. Clicking only that container navigated this tab to .../K53--K46/edit. PUT /api/dossiers/3E372AC6.../instances/EA468F5E27454ADC104432961D602E81/renderMode => 204. GET same instance checkPrompted=true 200. Zero excludeData. Editor still shows three .mstrmojo-ReportPageBySelector-Box with Year 2021 (not Total); same 204-row grid and Last Updated; pause present; resume absent; Data Retrieval Paused text false. Did not click navbar-authoring-enter. Did not File > Save onto source 260E450A1549C425E656D99543105AB6.
+## The consumption Edit caret menu opens on mouseenter; playwright-cli hover is a no-op if the pointer is already over .icon-v-down.edit-nav-arrow. Move off the caret then back onto it, then click only the visible .mstrd-EditItemContainer.
+
+```text
+playwright-cli mousemove 800 400
+playwright-cli mousemove 1613 24
+# caret unmounts; .mstrd-EditItemContainer 'Edit with current selections' is visible
+playwright-cli click '.mstrd-EditItemContainer'
+# NOT [data-feature-id=navbar-authoring-enter] and NOT .mstrd-EditNavItemContainer
+```
+
+Evidence: On Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD consumption, playwright-cli hover .icon-v-down.edit-nav-arrow and click of the caret DIV left caretExp=false and 0 .mstrd-EditItemContainer because the pointer was already over the caret. mousemove 800 400 then mousemove 1613 24 opened one-item .mstrd-DropdownMenu/.mstrd-EditItemContainer 'Edit with current selections' and unmounted the caret. Clicking only .mstrd-EditItemContainer navigated this tab to .../K53--K46/edit. POST .../instances?newDocumentInstance=false 201 then PUT .../instances/2AF44B92EB46A80E84E0719171775D31/renderMode => 204 twice. Zero excludeData. Did not click navbar-authoring-enter.
+## Updating a consumption view filter then Edit with current selections keeps FILTER > View Filter on the updated predicate; the pre-update chip is not restored.
+
+```text
+playwright-cli click '[data-feature-id=navbar-report-filter]'; click '.icon-pnl_add-new'; Based On Category tick Electronics Done Apply; then Qualification Menu Edit, untick Electronics tick Books, Done Apply. playwright-cli mousemove 800 400; mousemove 1613 24; playwright-cli click '.mstrd-EditItemContainer'; document.querySelector('.ant-tabs-tab-btn .tab-icon.filter-icon').click(); click View Filter tab; oracle .view-filter-tab .filter-expression-predicate text 'Category Books' and /Electronics/.test(vfText)===false.
+```
+
+Evidence: Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD consumption: persist-list VIEW FILTERS Category (in list Electronics) 7 Rows Total $4,909,404. Qualification Menu Edit reticked Books (unticked Electronics) then .filter-apply-button Apply. Bar became VIEW FILTERS | Category (in list Books) Total $506,490. Hover leave/re-enter .icon-v-down.edit-nav-arrow then click only .mstrd-EditItemContainer Edit with current selections (not navbar-authoring-enter). PUT .../instances/B15FB3DCE748E793BADE66AB98077CA6/renderMode 204 twice; zero excludeData; zero instances/save. FILTER > View Filter .view-filter-tab innerText Filter Data Category Books; Electronics absent; resume absent; pause present; Last Updated unchanged 09/11/2026 8:39:49 AM.
+## Consumption header Remove of a row attribute then Edit with current selections keeps that object absent from editor drop-zone chips and the vizKey-scoped grid.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=subcategory1]' right; playwright-cli click 'a.mnu--xtab-remove'; # confirm headers Category+Cost only, no subcategory col-id. playwright-cli mousemove 800 400; playwright-cli mousemove 1613 24; playwright-cli click '.mstrd-EditItemContainer'; # oracle: grab template-editor-content-rows/metrics chips and vizKey-scoped .ag-header-cell; Subcategory must be absent; PUT .../instances/<id>/renderMode 204.
+```
+
+Evidence: Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD consumption: Subcategory header right-click opened .mstrmojo-xtab-menu with a.mnu--xtab-remove not disabled. Click Remove left Category+Cost only (footer 7 Rows -> 2 Rows; headers category0/cost1; cells Books $506,490 and Total $506,490; Subcategory absent). Leave/re-enter .icon-v-down.edit-nav-arrow at 1613,24 opened one-item .mstrd-EditItemContainer Edit with current selections (caret unmounted). Clicked only that container, not navbar-authoring-enter. This tab gained /K53--K46/edit. POST instances?newDocumentInstance=false 201 instance 840625DE7F4B7CC7FFDBBAA9DDC52323; PUT renderMode 204 twice; excludeData 0; instances/save 0. Editor drop-zone chips Rows (1) Category, Columns (1) Metric Names, Metrics (1) Cost; allChips hasSubcategoryChip false; vizKey grid headers Category/Cost cells Books $506,490 Total $506,490; resume false; pause true; prompt absent.
+## Consumption header Move is a hover submenu: stepped mousemove onto a.mnu--move-unit, then click a.mnu--move-rows (To Rows) or a.mnu--move-page-by. There is no To Columns when Cost is already on columns.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=cost2]' right
+# stepped mousemove onto a.mnu--move-unit centre, 10px past, dwell 3-4s
+playwright-cli click 'a.mnu--move-rows'  # To Rows
+```
+
+Evidence: Consumption Cost header right-click opened .mstrmojo-xtab-menu with a.mnu--move-unit text Move (pop) at 378,406 166x26. A single jump to the item centre does not open the submenu. Stepped mousemove 398/428/461/471 y=419 (~1s apart, last 10px past centre) plus 4s dwell expanded a second .mstrmojo-ui-Menu 168x74 text 'To Rows To Page-by' with a.mnu--move-rows To Rows at 545,417 and a.mnu--move-page-by To Page-by. playwright-cli click 'a.mnu--move-rows' then moved Cost onto rows.
+## Consumption Move Cost to Rows survives Edit with current selections: editor axis stays Rows (3) Metric Names with Columns (0) via isSeamlessEditing PUT renderMode 204 on the live instance.
+
+```text
+playwright-cli click '.ag-header-cell[col-id=cost2]' right
+# stepped mousemove onto a.mnu--move-unit until submenu 'To Rows To Page-by'
+playwright-cli click 'a.mnu--move-rows'
+# leave caret then:
+playwright-cli hover '.icon-v-down.edit-nav-arrow'
+playwright-cli click '.mstrd-EditItemContainer'
+# expect POST newDocumentInstance=false 201 and PUT renderMode 204 twice; editor .template-editor-content-rows 'Rows (3) Metric Names Category Subcategory' and Columns (0)
+```
+
+Evidence: On Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD consumption /K53--K46 (no /edit), Cost header col-id=cost2 was on columns. Stepped hover of a.mnu--move-unit then click a.mnu--move-rows moved Cost onto the row axis: cost2 header gone; spanned .ag-cell col-id=0 text Cost parent ag-spanned-cell-wrapper h=175. Leave/re-enter hover .icon-v-down.edit-nav-arrow opened one-item .mstrd-EditItemContainer Edit with current selections (caret unmounted). Clicking only that container (not navbar-authoring-enter, not mstrd-EditNavItemContainer) navigated this tab to .../K53--K46/edit. POST .../instances?newDocumentInstance=false&isNewReport=false&useDocumentInstance=true => 201 instance F78A744E7346D0D8D5AA06AFFB7E43C4; PUT .../renderMode => 204 twice; zero excludeData; zero instances/save. Editor Rows (3) Metric Names Category Subcategory; Columns (0); Metrics (1) Cost; vizKey spanned Cost cell col-id=0 h=175; pause present; resume absent; prompt absent.
+## Leftover Cost-on-rows does not block consumption header Remove of Subcategory; Edit with current selections still keeps Subcategory absent with Rows (2) Metric Names Category and Columns (0).
+
+```text
+playwright-cli click '.ag-header-cell[col-id=subcategory2]' right; playwright-cli click 'a.mnu--xtab-remove'; # confirm Subcategory gone, Category+Cost remain even when Cost is on rows (no cost2 header). playwright-cli mousemove 800 400; playwright-cli mousemove 1613 24; playwright-cli click '.mstrd-EditItemContainer'; # oracle: chips Rows Metric Names Category, Columns (0), Metrics Cost; hasSubcategoryChip false; PUT .../renderMode 204.
+```
+
+Evidence: Lane qa-an earlier run-w2 leftover My Library instance of Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD already had Cost on rows (no cost2 header; spanned .ag-cell col-id=0 text Cost) plus Category/Subcategory after scenario-21. Subcategory header col-id=subcategory2 right-click opened .mstrmojo-xtab-menu with a.mnu--xtab-remove not disabled. Click Remove left Category+Cost only (footer 7 Rows -> 2 Rows; headers category1 plus empty col 0/2; cells Electronics $4,909,404 and Total $4,909,404; Subcategory absent). Leave/re-enter .icon-v-down.edit-nav-arrow at 1613,24 opened one-item .mstrd-EditItemContainer Edit with current selections (caret unmounted). Clicked only that container, not navbar-authoring-enter. This tab gained /K53--K46/edit. PUT .../instances/AB9D2680E348DF7CEF80E3A956ACB755/renderMode => 204 twice; excludeData 0; instances/save 0; no POST newDocumentInstance. Editor chips Rows Metric Names+Category, Columns none, Metrics Cost; hasSubcategoryChip false; vizKey grid Category/Cost Electronics $4,909,404 Total $4,909,404; resume false; pause true; prompt absent.
 ## Topics
 
 - [filter-summary.md](./report-authoring/filter-summary.md) — the pinned filter-summary panel in the consumption view: pin button a11y, keyboard/mouse resize, viewport re-clamp, localStorage persistence, frontend-only behavior, and the export-render gap.

@@ -100,6 +100,13 @@ python3 -c 'import json; from pathlib import Path; d=json.loads(Path("objects_to
 ```
 
 Evidence: objects_to_create/metadata.json environment_prerequisites editor-ineligible has created:false and feasibility.status=unverified. context/environment.json users.default is only mstr1. .env LIBRARY keys are QA_LIBRARY_DEFAULT_URL/USER/PASS plus QA_LANE_1..5_USER/PASS; no editor-ineligible slot. Lane session qa-an earlier run-w3 leftover is signed in as ai-admin-3 on /MicroStrategyLibrary/app (#loginForm absent). Parent addendum forbids substituting ai-admin-3 or consuming the one login attempt.
+## Re-login after a seamless Report Editor session timeout restores the unsaved /edit instance via ?continue (Data Retrieval Paused) instead of Library home.
+
+```text
+/* after #loginForm submit from a 401'd .../K53--K46/edit */ location.href includes '/edit?continue'; document.querySelector('[data-feature-id=navbar-search-input]') === null; document.querySelector('[data-feature-id=report-authoring-toolbar-resume]') !== null; /* not Library home */
+```
+
+Evidence: After the seamless-editor 401 redirected to bare /auth/ui/loginPage (empty search, empty hash), one #loginForm submit as ai-admin-3 rewrote the same tab to https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0C8EF0EE9F4988A505BC08B2A2E1D2DD/K53--K46/edit?continue title RPT_NormalObjectPrompt. Polled 4 times over ~20s: #loginForm absent, navbar-search-input absent, navbar-account absent, a.mstrd-LibraryNavItem-link navbar-go-to-home present, [data-feature-id=report-authoring-toolbar-resume] aria-label Resume Data Retrieval, body text Data Retrieval Paused, report-authoring-toolbar-save present, vizKey grid rows []. Did not File > Save. Did not click navbar-authoring-enter. Screenshot 008-after-relogin-restored-editor.png.
 ## Slot-based credentials
 
 Read from env (see SKILL.md § Credential contract). The pattern is the same across all three surfaces — substitute the appropriate prefix:

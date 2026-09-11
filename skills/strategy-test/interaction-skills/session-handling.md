@@ -92,3 +92,24 @@ playwright-cli click '[data-feature-id=library-item-info-save-description]'
 ```
 
 Evidence: Browse Folders CubeReport item-info had an unsaved description textarea. After clearing HttpOnly JSESSIONID (iSession cookie remained) and clicking [data-feature-id=library-item-info-save-description], page.on('requestfinished') recorded PUT /MicroStrategyLibrary/api/objects/0368EE7E4A40D6122366C5B0B6A5025A?type=3 status 401 with body {"description":"an earlier run CubeReport session-draft"}, then POST /api/auth/logout 401. The page navigated to /MicroStrategyLibrary/auth/ui/loginPage with #loginForm. document.querySelector('div.mstr-session-expired-dialog') was null; body text had no 'session expired'. After re-login as ai-admin-2, folder grid description cell for CubeReport was empty and item-info descText was null.
+## A ?continue restore onto a Library report /edit URL can request DossierReact bundles under /app/<proj>/<oid>/javascript/bundles/..., which 404/HTML and refuse to execute.
+
+```text
+/* console after login lands on .../<oid>/K53--K46/edit?continue */ /app\/<proj>\/<oid>\/javascript\/bundles\/mstr-vi-react-/.test(consoleError) // MIME text/html not executable
+```
+
+Evidence: After /edit?continue restore of RPT_NormalObjectPrompt copy 0C8EF0EE9F4988A505BC08B2A2E1D2DD, playwright-cli console recorded ERROR Refused to execute script from https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0C8EF0EE9F4988A505BC08B2A2E1D2DD/javascript/bundles/mstr-vi-react-117.33f15a85a0667e1186a1.js because MIME type text/html is not executable (same for mstr-vi-react-118). The object id is in the script path, so the request is treated as an HTML document. Editor still mounted with Resume Data Retrieval and Data Retrieval Paused. GET /api/objects/0C8EF0EE9F4988A505BC08B2A2E1D2DD?type=55 => 404 is the usual fresh-edit miss.
+## Expiring a Library report seamless-editor session requires cookie-delete of JSESSIONID and iSession plus Resume; Pause after cookie-delete does not fire a request, and the SPA hard-navigates to a bare /auth/ui/loginPage without div.mstr-session-expired-dialog.
+
+```text
+playwright-cli cookie-delete JSESSIONID; playwright-cli cookie-delete iSession; playwright-cli click '[data-feature-id=report-authoring-toolbar-resume]'; /* POST .../manipulations => 401; location /auth/ui/loginPage; #loginForm present; div.mstr-session-expired-dialog === null. Pause click after cookie-delete does not 401. */
+```
+
+Evidence: Lane qa-an earlier run-w3 as ai-admin-3. Unsaved seamless editor on RPT_NormalObjectPrompt copy 0C8EF0EE9F4988A505BC08B2A2E1D2DD at .../K53--K46/edit. playwright-cli cookie-delete JSESSIONID then iSession. Click [data-feature-id=report-authoring-toolbar-pause] issued no new network row. Click [data-feature-id=report-authoring-toolbar-resume] issued POST /api/documents/0C8EF0EE9F4988A505BC08B2A2E1D2DD/instances/E7978210494D438482F0A68006D17F51/manipulations => 401 then POST /api/auth/logout => 401. Tab navigated to /MicroStrategyLibrary/auth/ui/loginPage title Log in - Library with #loginForm. document.querySelector('div.mstr-session-expired-dialog') was null. Login URL search and hash were empty. Screenshots 006-unsaved-editor.png 007-login-after-session-expire.png.
+## Expiring a Library report seamless-editor session requires cookie-delete of JSESSIONID and iSession plus Resume; Pause after cookie-delete does not 401, and the SPA hard-navigates to a bare /auth/ui/loginPage without div.mstr-session-expired-dialog.
+
+```text
+playwright-cli cookie-delete JSESSIONID; playwright-cli cookie-delete iSession; playwright-cli click '[data-feature-id=report-authoring-toolbar-resume]'; /* POST .../manipulations => 401; location /auth/ui/loginPage; #loginForm present; div.mstr-session-expired-dialog === null. Pause click after cookie-delete does not 401. */
+```
+
+Evidence: Lane qa-an earlier run-w2 as ai-admin-2. Unsaved seamless editor on RPT_NormalObjectPrompt copy 0C8EF0EE9F4988A505BC08B2A2E1D2DD at .../K53--K46/edit. playwright-cli cookie-delete JSESSIONID then iSession. Click [data-feature-id=report-authoring-toolbar-pause] toggled chrome to Resume Data Retrieval without navigating off /edit. Click [data-feature-id=report-authoring-toolbar-resume] issued POST /api/documents/0C8EF0EE9F4988A505BC08B2A2E1D2DD/instances/BF583EFC4749D2AE313AA2B9D61922FB/manipulations => 401 then POST /api/auth/logout => 401. Tab navigated to /MicroStrategyLibrary/auth/ui/loginPage title Log in - Library with #loginForm. document.querySelector('div.mstr-session-expired-dialog') was null. Login URL search and hash were empty. Screenshots 005-unsaved-editor.png 006-login-after-session-expire.png.

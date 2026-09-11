@@ -2999,6 +2999,142 @@
         "last_seen_at": "2026-09-08T09:23:49.367Z",
         "deep": true
       }
+    },
+    {
+      "position": 296,
+      "object": {
+        "name": "RPT_LevelPrompt",
+        "object_type": "report",
+        "object_id": "MicroStrategy Tutorial > Shared Reports > BCIN-8324 > RPT_LevelPrompt",
+        "folder_path": "/Shared Reports/BCIN-9446/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "level-prompt",
+          "report-grid"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T04:45:08.968Z",
+        "last_seen_at": "2026-09-10T04:45:08.968Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 297,
+      "object": {
+        "name": "RPT_NormalObjectPrompt",
+        "object_type": "report",
+        "object_id": "3F1269F1174613C42C4853BE491D0F98",
+        "folder_path": "/Shared Reports/BCIN-9446/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "object-id",
+          "folder-path",
+          "object-prompt",
+          "report-grid",
+          "report-filter"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T04:45:09.203Z",
+        "last_seen_at": "2026-09-10T04:45:09.203Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 298,
+      "object": {
+        "name": "RPT_NestedPrompt",
+        "object_type": "report",
+        "object_id": "Shared Reports/BCIN-8324/RPT_NestedPrompt",
+        "folder_path": "/Shared Reports/BCIN-9446/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "object-id",
+          "folder-breadcrumb",
+          "nested-prompt-outer",
+          "nested-prompt-inner",
+          "report-filter",
+          "report-grid"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T04:48:14.454Z",
+        "last_seen_at": "2026-09-10T04:48:14.454Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 299,
+      "object": {
+        "name": "RPT_MetricQualPrompt",
+        "object_type": "report",
+        "object_id": "MicroStrategy Tutorial > Shared Reports > BCIN-8324 > RPT_MetricQualPrompt",
+        "folder_path": "/Shared Reports/BCIN-9446/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "metric-qualification-prompt",
+          "report-filter",
+          "report-grid",
+          "library-report-shortcut"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T04:48:14.680Z",
+        "last_seen_at": "2026-09-10T04:48:14.680Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 300,
+      "object": {
+        "name": "RPT_OutlineCompact",
+        "object_type": "report",
+        "object_id": "977C11C542DA039CFFC2129C8FD6F0ED",
+        "folder_path": "/Shared Reports/BCIN-9446/",
+        "owner": null,
+        "project": null,
+        "capabilities": [
+          "object-identity",
+          "object-id",
+          "folder-path",
+          "report-grid",
+          "outline-compact"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T05:00:27.265Z",
+        "last_seen_at": "2026-09-10T05:00:27.265Z",
+        "deep": true
+      }
     }
   ]
 }

@@ -257,6 +257,52 @@ playwright-cli click 'div.mstrPromptEditorButtonCancel'
 ```
 
 Evidence: After hover .icon-v-down.edit-nav-arrow then click .mstrd-EditItemContainer 'Edit with current selections' on RPT_NestedPrompt CD1249EC934C1469D6C661847DA4821A (consumption answers Region=Southeast then Call Center=Atlanta, instance 1318BFC9FD4BA35E9B336D9487388FD5), URL gained /K53--K46/edit, PUT renderMode 204 twice, .mstrPromptEditor absent, resume absent, pause present, footer Last Updated unchanged 09/10/2026 4:00:39 PM with Atlanta $1,052,108 + Total. FILTER Report Filter: PMT_NestedInner_CallCenter(Attribute elements) Call Center in Atlanta. Re-Prompt Index 1 Region Selected: Southeast; Apply advanced to inner Selected: Atlanta Available: Miami (1-2 of 2). Cancel via div.mstrPromptEditorButtonCancel restored promptVis false with data retrieval still on. Did not File > Save. Did not click navbar-authoring-enter.
+## After Edit with current selections, object prompt answers remain as REPORT OBJECTS / Rows chips matching the consumption Selected set; FILTER has no Prompt answers sub-tab and the prompt dialog stays absent.
+
+```text
+const selected='Category Subcategory';
+const rows=(document.querySelector('.template-editor-content-rows')||{}).innerText;
+// Rows (3) Metric Names Category Subcategory
+const tabs=[...document.querySelectorAll('.tab-view-tab')].map(e=>e.innerText.trim());
+// ['Report Filter','View Filter'] — no Prompt answers
+!![...document.querySelectorAll('.mstrPromptEditor')].find(e=>e.offsetParent) // false
+// do NOT click [data-feature-id=report-authoring-toolbar-prompt] (aria Re-Prompt)
+```
+
+Evidence: After Edit with current selections on Save As copy RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD, FILTER sub-tabs were only Report Filter and View Filter. No tab or header text Prompt answers. Consumption Selected cart was Category Subcategory (Region Northeast). Editor REPORT OBJECTS listed Category, Subcategory, Cost; Rows (3) chips Metric Names Category Subcategory. .mstrPromptEditor absent; pecH 0; pause present; resume absent. Re-Prompt is [data-feature-id=report-authoring-toolbar-prompt] aria-label Re-Prompt — do not click it for this remain-visible oracle because that re-opens the prompt dialog.
+## After execute+continue-edit of a template-prompted report, REPORT OBJECTS and EDITOR zones are replaced by Template 2 first-grid even while Re-Prompt still shows the Template Objects prompt.
+
+```text
+playwright-cli click '[data-qa-resume="1"]'
+# answer Template Objects Selected: template2; Apply div.mstrPromptEditorButtonRun
+# oracle: .report-objects innerText and .template-editor-content-rows
+# paused: 'template object prompt' + Rows (0)
+# after execute while /edit: 'Category 6 Subcategory Revenue' + Rows (2) Category 6 Subcategory
+# Re-Prompt [data-feature-id=report-authoring-toolbar-prompt] still opens .mstrPromptEditor Selected: template2
+```
+
+Evidence: Save As copy RPT_TemplatePrompt 21FCCB813F4CB7B39544BFA73751219D on qa-an earlier run-w5 /edit. Paused editor REPORT OBJECTS showed only 'template object prompt' with EDITOR PageBy(0) Rows(0) Columns(0) Metrics(0). Resume raised Template Objects prompt; Selected template2 then Apply. Still on /K53--K46/edit, pause present. REPORT OBJECTS became Category 6 / Subcategory / Revenue; EDITOR Rows(2) Category 6 Subcategory, Columns(1) Metric Names, Metrics(1) Revenue; footer 24 Rows, 1 Columns; body hasTemplateObjectPrompt false; FILTER tabs Report Filter and View Filter only (no Prompt answers). Re-Prompt still opened Template Objects Selected: template2. Did not File > Save onto source EB7FB10640EEC36251DEC0A47DADC790.
+## Element prompt answers remain after seamless Edit as FILTER Report Filter 'Country in USA', not a Prompt answers tab.
+
+```text
+const p=[...document.querySelectorAll('.filter-expression-predicate')].find(e=>e.getAttribute('aria-label')==='Prompt Qualification');
+// p.className includes predicate-type-predicate_element_list
+// p.innerText includes 'Country in USA'
+// FILTER tabs: Report Filter / View Filter only; .mstrPromptEditor absent
+```
+
+Evidence: After Edit with current selections on Save As copy 61AAD41909469AD01590CBAC71ACD863, FILTER sub-tabs were Report Filter and View Filter only (no Prompt answers tab). Report Filter predicate aria Prompt Qualification class predicate-type-predicate_element_list text 'PMT_AttributeElementPrompt(Attribute elements) Country in USA'. .mstrPromptEditor absent, pecH 0, pause present, resume absent. Re-Prompt toolbar not clicked.
+## An unprompted static report does not invent a prompt cycle on Edit with current selections: the editor reuses the live instance (newDocumentInstance=false + renderMode 204) with data retrieval on even when a Year report filter leaves 0 rows.
+
+```text
+playwright-cli mousemove 800 400
+playwright-cli mousemove 1613 24
+# caret unmounts; one .mstrd-EditItemContainer 'Edit with current selections'
+playwright-cli click '.mstrd-EditItemContainer'
+# oracle: URL gains /edit in place; POST .../instances?newDocumentInstance=false 201; PUT .../renderMode 204; .mstrPromptEditor absent; [data-feature-id=report-authoring-toolbar-pause] present; span.single-icon-library-resume absent; Last Updated unchanged
+```
+
+Evidence: Save As copy RPT_Static oid A1EB82778E4A99FAD05BFA9484ED4C8C opened in consumption /K53--K46 (not /edit, not source 1EF42E34BA4F3E80C4079FADDB99A4A8, not RPT_OptionalPrompt). No .mstrPromptEditor. Add to Library unmounted. REPORT FILTERS Year (in list 2016, 2014) with empty-data message and footer 0 Rows, 0 Columns (Last Updated: 09/11/2026 10:10:25 AM). Leave/re-enter .icon-v-down.edit-nav-arrow (mousemove 800 400 then 1613 24) opened one-item .mstrd-EditItemContainer Edit with current selections and unmounted the caret. Clicking only that LI navigated this tab to .../K53--K46/edit. POST .../instances?newDocumentInstance=false&isNewReport=false&useDocumentInstance=true => 201 instance DA5FDA5BB440C8298554548199B0042F; PUT .../renderMode => 204 twice; zero excludeData. promptVis false; Pause Data Retrieval present; resume absent; Last Updated unchanged. FILTER Report Filters Year 2016 2014; Prompt answers absent. Toolbar Re-Prompt exists but no dialog. Did not click navbar-authoring-enter. Did not File > Save.
 ## Consumption can prompt before any grid exists; answer it before asserting view data, then use fresh `/edit` + Resume for saved defaults
 
 ```text

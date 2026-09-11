@@ -373,3 +373,10 @@ playwright-cli click '[data-feature-id=report-authoring-menubar-file]'; sleep 1;
 ```
 
 Evidence: On RPT_MultiQual_001 /edit, playwright-cli click of [data-feature-id=report-authoring-menubar-file] opened File. Immediate JS click of the visible [data-feature-id=report-authoring-menubar-file-save-as] span[role=button] opened .mstrmojo-SaveAsEditor with nameInput RPT_MultiQual_001. A later playwright-cli click of the same span timed out as not visible once the menu closed; a second File click toggled the menu shut so real-pointer at 117,114 hit REPORT OBJECTS.
+## File > Close > Don't Save after seamless Edit with current selections drops editor-only sort changes and returns consumption to the pre-edit instance without persisting Delta XML.
+
+```text
+playwright-cli click '[data-feature-id=report-authoring-menubar-file]'; then JS click visible [data-feature-id=report-authoring-menubar-file-close] span[role=button]; tag .mstrmojo-ConfirmSave-Editor .mstrmojo-Button text Don't Save (class nosave) and click. NEVER the hot Save button. Oracle: no POST .../instances/save or saveAs; consumption Cost order matches pre-edit baseline.
+```
+
+Evidence: On RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD, Edit with current selections then Cost Sort Ascending (Computers $394,836 first) then File > Close > Don't Save (.mstrmojo-ConfirmSave-Editor). Consumption returned to Cost desc Cameras $1,021,946 first matching the pre-edit baseline; Last Updated stayed 09/10/2026 7:46:02 PM. In-page persist log had only POST /api/dossierPersonalView 200 from Add to Library; zero /instances/save or saveAs.

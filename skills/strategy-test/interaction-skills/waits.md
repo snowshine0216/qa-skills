@@ -230,3 +230,24 @@ playwright-cli --raw eval '() => document.querySelector(".mstrd-RecipientComboBo
 ```
 
 Evidence: BCIN-8194 Stage-5 object creation (SUB_PlainEmail), playwright-cli on Node.js v25.8.1
+## Library report xtab context menus do not close on Escape or a JS footer click; a real pointer click on empty grid dismisses them.
+
+```text
+playwright-cli mousemove 800 600; playwright-cli mousedown; playwright-cli mouseup
+# not: playwright-cli press Escape  (leaves the menu)
+# not: document.querySelector('.report-footer').click()
+```
+
+Evidence: After Subcategory header right-click plus Shift+F10, two .mstrmojo-xtab-menu nodes stayed open. playwright-cli press Escape left 1 menu. JS click of .report-footer left 1 menu. Real pointer mousemove 800 600 then mousedown/mouseup dismissed to openMenus=0. Caret .icon-v-down.edit-nav-arrow remained visible.
+## A 503 on seamless-edit renderMode blanks the /edit surface. Do not reload. If a later tab shows #loginForm, one lane-user --raw login can restore the live consumption instance (move still applied) so Edit with current selections can be retried; renderMode 204 is the success handshake.
+
+```text
+# first attempt: PUT .../renderMode => 503; editor File/Format/View + Server Error
+# do NOT reload /edit
+# if #loginForm: source .env; fill #loginForm username then password --submit --raw (one attempt)
+# success: href includes /MicroStrategyLibrary/app, loginForm false, incorrect false, account or search present
+# retry: hover leave/reenter .icon-v-down.edit-nav-arrow; click only .mstrd-EditItemContainer
+# expect POST instances?newDocumentInstance=false 201 and PUT renderMode 204 twice
+```
+
+Evidence: First Edit with current selections on 0C8EF0EE9F4988A505BC08B2A2E1D2DD POSTed instances?newDocumentInstance=false 201 then PUT .../instances/9F40F663D84F7966CEB83593AECA662B/renderMode 503. Editor chrome File/Format/View only plus Server Error Sorry, an error has occurred. Dismiss OK left a blank /edit. Retry tab-new of the consumption URL rendered body 'no healthy upstream'. After ~2 min tab 1 redirected to /auth/ui/loginPage. One login as ai-admin-5 (source .env + fill #loginForm username then password --submit --raw) landed this tab on the same consumption /K53--K46 with Cost still on rows. Second Edit with current selections POSTed newDocumentInstance=false 201 instance 9F647BA30C4293FE7ECEE8BFD8D6F8E2 and PUT renderMode 204 twice; editor Rows (3) Metric Names Category Subcategory hydrated.

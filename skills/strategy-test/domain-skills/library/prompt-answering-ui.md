@@ -196,6 +196,37 @@ playwright-cli click 'div.mstrPromptEditorButtonRun'
 ```
 
 Evidence: Consumption of RPT_ValuePromptDate C017D7E5E344F04AD4DD85A4D660C557 opened .mstrPromptEditor titled Day Value 'Enter a date value for Day.' The Value field is class-less #id_mstr21_txt inside .mstrCalendarAndTimePicker (x=574 y=206 w=140 h=28). playwright-cli fill of 1/1/2022 then div.mstrPromptEditorButtonRun executed 2 Rows, 1 Columns Country/Revenue USA $12,458,970 Web $2,399,894 with REPORT FILTERS | Day ID [greater than or equal to 01/01/2022] and Last Updated 09/10/2026 4:01:11 PM.
+## RPT_NormalObjectPrompt Save As copy presents a combined object-list plus Region text prompt in one .mstrPromptEditor; Region is prefilled Northeast and Apply is div.mstrPromptEditorButtonRun after moving Category and Subcategory to Selected.
+
+```text
+playwright-cli click '.mstrPromptEditor span.mstrBGIcon_tbAdd[title="Add"]'  # Category then Subcategory; Region input already Northeast; playwright-cli click 'div.mstrPromptEditorButtonRun'
+```
+
+Evidence: Save As copy RPT_NormalObjectPrompt oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD consumption /K53--K46 (no /edit) opened one .mstrPromptEditor with Index 1 Objects + 2 Enter the name of the Region. Available: Category Subcategory, Selected: (none); Region input #id_mstr57_txt value Northeast. Add both objects via .mstrPromptEditor span.mstrBGIcon_tbAdd[title=Add] then div.mstrPromptEditorButtonRun executed 24 Rows Category/Subcategory/Cost with REPORT FILTERS Region (DESC)=Northeast.
+## Library template-object prompt is single-select: Add does not replace the Selected cart, so extra items must be Removed before Apply.
+
+```text
+playwright-cli click '[data-qa-t2="1"]'
+playwright-cli click '.mstrPromptEditor span.mstrBGIcon_tbAdd[title="Add"]'
+# if Selected has both: click template1 then
+playwright-cli click '.mstrPromptEditor span.mstrBGIcon_tbRemove[title="Remove"]'
+# assert Selected: template2 then
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+```
+
+Evidence: RPT_TemplatePrompt Template Objects prompt on qa-an earlier run-w5: Available template2 (x=579, class mstrListBlockItemSelected) Selected template1 (x=956). Click Available template2 then span.mstrBGIcon_tbAdd[title=Add] produced Selected: template1 template2 and 'You have made more selections than are allowed for this prompt.' Click Selected template1 then span.mstrBGIcon_tbRemove[title=Remove] left Selected: template2 Available: template1. Apply is div.mstrPromptEditorButtonRun. Always choose Template 2; other choices error.
+## RPT_NormalElementPrompt is a six-prompt clone; required Number binds Revenue Equals N and empties the grid at 1000. Country is the element cart.
+
+```text
+playwright-cli click 'tr.mstrPromptTOCListItem:has-text("Country")'
+playwright-cli click '#ListBlockItem-0-94'  # USA
+playwright-cli click the Country-cart span.mstrBGIcon_tbAdd[title=Add] (y around the USA row)
+playwright-cli fill '#id_mstr210_txt' '1000'
+playwright-cli click 'div.mstrPromptEditorButtonRun'
+# bar includes Country (in list USA) AND Revenue [equals 1000]; 0 rows is expected at 1000
+```
+
+Evidence: Save As copy RPT_NormalElementPrompt 61AAD41909469AD01590CBAC71ACD863 (cloned from RPT_PromptFilter_001) consumption prompt Index is 1 Year, 2 Time, 3 Objects, 4 Country, 5 Revenue, required *6 Number. Country is the element-list cart (Available USA/Spain/England/France/Germany/Canada/Web). Required Number is input id_mstr210_txt and commits as REPORT FILTERS Revenue [equals 1000]. After Apply, grid is 0 Rows, 0 Columns with 'No data returned for this view' because Revenue equals 1000 excludes all data. Persist-list view-filter Based On opened Empty. Click Index tr.mstrPromptTOCListItem for Country to scroll that cart into view before Add.
 ## Overview — prompt types at runtime
 
 | User-facing type | What the user does | Underlying prompt type |
