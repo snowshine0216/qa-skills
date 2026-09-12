@@ -23,7 +23,7 @@ const inspectArchive = async ({ path, untracked, run }) => {
   if (JSON.stringify(names) !== JSON.stringify(expected)) return { valid: false, kind: 'archive', entries: [] }
   const entries = await Promise.all(untracked.entries.map(async row => {
     if (row.type === 'file') {
-      const bytes = output(await run('tar', ['-xOf', path, row.path]))
+      const bytes = output(await run('tar', ['-xOf', path, row.path], { encoding: 'buffer' }))
       return { path: row.path, type: 'file', sha256: digest(bytes), symlinkTarget: null }
     }
     const detail = text(await run('tar', ['-tvf', path, row.path])); const target = detail.split(' -> ').at(-1)

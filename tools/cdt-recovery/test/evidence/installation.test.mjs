@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto'
+import { execFile } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { describe, expect, test, vi } from 'vitest'
 
 const load = () => import('../../scripts/lib/evidence/installation.mjs')
+const exec = promisify(execFile)
 const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 const artifact = (path, bytes, kind) => ({ path, sha256: sha(bytes), ...(kind ? { kind } : {}) })
 const declaration = () => ({ rootIdentity: '/Users/xuyin/.agents', stageBranch: 'codex/cdt-stage-workflow-s0',
@@ -66,6 +72,23 @@ describe('personal installation receipt', () => {
       .resolves.toEqual({ type: 'symlink', bytes: Buffer.from('installed'),
         symlinkTarget: '/Users/xuyin/.agents/skills/source/SKILL.md' })
     expect(run.mock.calls.every(([file, args]) => file === 'git' && !args.includes('checkout'))).toBe(true)
+  })
+
+  test('default archive reader preserves non-UTF-8 tar member bytes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'cdt-installation-reader-'))
+    try {
+      const payloadRoot = join(root, 'payload'); const archiveRoot = join(root, 'rollback')
+      const relativePath = 'binary/cache.pyc'; const bytes = Buffer.from([0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28])
+      await mkdir(join(payloadRoot, 'binary'), { recursive: true }); await mkdir(archiveRoot)
+      await writeFile(join(payloadRoot, relativePath), bytes)
+      await exec('tar', ['-cf', join(archiveRoot, 'untracked.tar'), '-C', payloadRoot, relativePath])
+      const { createInstallationReaders } = await import('../../scripts/lib/evidence/installationRuntime.mjs')
+      const readers = createInstallationReaders({ evidenceRoot: root })
+      const entry = { path: relativePath, type: 'file', sha256: sha(bytes), symlinkTarget: null }
+      await expect(readers.inspectBackupArtifact({ artifact: { path: 'rollback/untracked.tar', kind: 'archive' },
+        untracked: { entries: [entry] }, rollback: {}, declaration: {} }))
+        .resolves.toEqual({ valid: true, kind: 'archive', entries: [entry] })
+    } finally { await rm(root, { recursive: true, force: true }) }
   })
 
   test.each([
