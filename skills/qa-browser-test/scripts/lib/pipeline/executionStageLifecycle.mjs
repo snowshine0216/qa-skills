@@ -17,6 +17,8 @@ import {
 } from '../scenario-execution/executionDispatchManifest.mjs'
 import { initLegacyProgressFileIfMissing } from '../progress-tracking/legacyProgressInit.mjs'
 import { spawnSignal } from './spawnSignal.mjs'
+import { persistNoSelectionWait } from '../coverage-contract/schedulerWaitPersist.mjs'
+import { lastProgressOrSpawnAt } from '../coverage-contract/schedulerWaitReason.mjs'
 
 /**
  * I/O: record this resume, once at least one unit has reached a terminal state.
@@ -79,6 +81,8 @@ export async function maybeSpawnFindingsPrompt({ runDir, state, task, run, env }
 export async function completeExecutionWithNoSelection({
   state, runDir, task, stagedRun, blocked, coverageManifest,
 }) {
+  const events = await readEvents(runDir)
+  await persistNoSelectionWait(runDir, blocked, { last_progress_or_spawn_at: lastProgressOrSpawnAt(events) })
   const taskWithBlockedReasons = await persistBlockedReasons({ task, runDir, blocked, coverageManifest })
 
   const { task: completedTask, run: completedRun } =

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { derivePhase2PromptOpts } from './phase2Wiring.mjs'
 import { buildScenarioPrompt } from './scenarioRunner.mjs'
 import { assignLanes } from '../browser-session/laneScheduler.mjs'
@@ -8,6 +8,9 @@ import { unitSessionName } from '../browser-session/sessionName.mjs'
 import { attemptScratchDir } from '../unit-commit/unitContainer.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
 import { resolveInstanceRequirement } from '../coverage-contract/instanceRequirement.mjs'
+import { projectProducerAccounts } from '../coverage-contract/producerAccountProjection.mjs'
+import { laneAccountsFromAuth } from '../coverage-contract/producerAccount.mjs'
+import { readEvents } from '../unit-commit/eventsLogger.mjs'
 
 function consumeCompatRequirement(unit) {
   return unit?.consumer?.requirement
@@ -55,6 +58,13 @@ function affinityContextFromSelected(selected, laneAccounts) {
   return { affinity, ...(accounts ? { laneAccounts: accounts } : {}) }
 }
 
+async function projectedSelection(runDir, selected, coverageManifest, eventsOpt, laneAccounts) {
+  const events = eventsOpt ?? await readEvents(runDir)
+  const accounts = laneAccounts
+    ?? laneAccountsFromAuth(await readJson(join(runDir, 'lane_auth.json'), null))
+  return { selected: projectProducerAccounts(selected, coverageManifest, events), laneAccounts: accounts }
+}
+
 export async function persistExecutionScenarioSidecars(entries) {
   await Promise.all(entries.map((entry) => mkdir(entry.scratchDir, { recursive: true })))
   await Promise.all(entries.map((entry) => writeJsonAtomic(
@@ -96,7 +106,7 @@ export async function persistExecutionScenarioSidecars(entries) {
 export async function buildExecutionRequests({ run }, opts) {
   const {
     runDir, envInfo, invariantsDoc, briefingText, selected, generationFor, parallel,
-    laneSessions = [], laneSessionFor, coverageManifest,
+    laneSessions = [], laneSessionFor, coverageManifest, events: eventsOpt,
     sessionOwnerDir = SESSION_OWNER_DIR, laneAccounts,
   } = opts
   const strategyTestRunDir = run.strategy_test_run_dir
@@ -128,18 +138,27 @@ export async function buildExecutionRequests({ run }, opts) {
   // than a re-derivation now that the lane is baked into the prompt text: re-round-robining a
   // PARTIAL replay assigns different lanes than prep did, which would both dispatch the unit on
   // the wrong lane and make its rebuilt prompt hash-mismatch prep's frozen `prompt_sha256`.
+  const projected = await projectedSelection(runDir, selected, coverageManifest, eventsOpt, laneAccounts)
+  const entries = await entriesForProjected({
+    projected, parallel, laneSessionFor, laneSessions, generationFor, buildEntry,
+  })
+  await persistExecutionScenarioSidecars(entries)
+  return { entries }
+}
+
+async function entriesForProjected({
+  projected, parallel, laneSessionFor, laneSessions, generationFor, buildEntry,
+}) {
   const assignments = (parallel && !laneSessionFor)
     ? assignLanes(
-      selected.map((s) => s.id),
+      projected.selected.map((s) => s.id),
       laneSessions.length,
-      affinityContextFromSelected(selected, laneAccounts),
+      affinityContextFromSelected(projected.selected, projected.laneAccounts),
     )
     : []
-  const entries = selected.map((scenario, i) => {
+  return projected.selected.map((scenario, i) => {
     const laneSession = laneSessionFor ? laneSessionFor(scenario.id, i)
       : parallel ? laneSessions[assignments[i].lane - 1] : undefined
     return buildEntry(scenario, generationFor(scenario.id), laneSession)
   })
-  await persistExecutionScenarioSidecars(entries)
-  return { entries }
 }

@@ -33,3 +33,36 @@ export function buildProducerIdentity(input = {}) {
     requirement: input.requirement ?? 'saved_object',
   }
 }
+
+function identityRecord(value) {
+  return {
+    fixtureOid: value.fixtureOid ?? null,
+    accountUsername: value.accountUsername ?? null,
+    instanceStateDigest: value.instanceStateDigest ?? null,
+    requirement: value.requirement ?? 'saved_object',
+  }
+}
+
+export function normalizeProducerIdentity(value) {
+  if (value == null) return undefined
+  return Object.hasOwn(value, 'instanceStateDigest')
+    ? identityRecord(value)
+    : buildProducerIdentity(value)
+}
+
+export function buildArtifactReadyEvent({
+  stage, attempt = 1, unit_id, scratch_fingerprint, timestamp, producer_identity, instance_state,
+}) {
+  const identity = normalizeProducerIdentity(producer_identity)
+  return {
+    kind: 'artifact_ready',
+    stage,
+    attempt,
+    id: unit_id,
+    unit_id,
+    scratch_fingerprint,
+    timestamp,
+    ...(identity !== undefined ? { producer_identity: identity } : {}),
+    ...(instance_state !== undefined ? { instance_state } : {}),
+  }
+}

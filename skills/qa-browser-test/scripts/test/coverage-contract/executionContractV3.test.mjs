@@ -193,6 +193,17 @@ describe('buildV3ExecutionView — masters', () => {
       .toEqual(['user-capability:subscription-full-privilege'])
   })
 
+  it('stamps instance_requirement from required_initial_state and keeps that array as-is', () => {
+    const live = campaign(1, { required_initial_state: ['view_filter'] })
+    const fresh = campaign(2, { required_initial_state: ['clean_prompt'] })
+    const liveUnit = buildV3ExecutionView(contractFixture([live])).units[0]
+    const freshUnit = buildV3ExecutionView(contractFixture([fresh])).units[0]
+    expect(liveUnit.required_initial_state).toEqual(['view_filter'])
+    expect(liveUnit.instance_requirement).toBe('retained_live_instance')
+    expect(freshUnit.required_initial_state).toEqual(['clean_prompt'])
+    expect(freshUnit.instance_requirement).toBe('fresh_instance')
+  })
+
   it('preserves a schema-v2 non-UI route target without inventing a surface', () => {
     const c = campaign(7, {
       master: null,

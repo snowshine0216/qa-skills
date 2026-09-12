@@ -9,7 +9,7 @@
 // re-entering 89 seconds later. The stage `fail` was pure noise, and indistinguishable in
 // trace.jsonl from a genuine dependency deadlock.
 import { describe, it, expect } from 'vitest'
-import { classifyIdleDispatch, deadlockMessage } from '../../lib/coverage-contract/v3IdleDispatch.mjs'
+import { classifyIdleDispatch, deadlockMessage, waitReasonFromIdleKind } from '../../lib/coverage-contract/v3IdleDispatch.mjs'
 
 const unit = (id, extra = {}) => ({ unit_id: id, campaign_id: id.split(':')[0], ...extra })
 const UNITS = [unit('a:master'), unit('b:master'), unit('c:master')]
@@ -21,6 +21,14 @@ describe('classifyIdleDispatch', () => {
     const result = classifyIdleDispatch(view, statuses({ 'a:master': 'running', 'b:master': 'running' }))
     expect(result.kind).toBe('awaiting-inflight')
     expect(result.units).toEqual(['a:master', 'b:master'])
+    expect(waitReasonFromIdleKind(result.kind)).toBe('awaiting_inflight')
+  })
+
+  it('keeps running units awaiting_inflight on the persisted wait reason', () => {
+    const result = classifyIdleDispatch(view, statuses({ 'a:master': 'running' }))
+    expect(result.kind).toBe('awaiting-inflight')
+    expect(waitReasonFromIdleKind(result.kind)).toBe('awaiting_inflight')
+    expect(waitReasonFromIdleKind('deadlock')).toBe('deadlock')
   })
 
   it('reports deadlock when work is outstanding and nothing is in flight', () => {

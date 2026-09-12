@@ -299,6 +299,7 @@ describe('appendAgentCompleteEvent', () => {
 
 // ── Task 7 — artifact_ready / checks_activated (coverage-contract v2 scheduler) ─────
 import { appendArtifactReadyEvent, appendChecksActivatedEvent } from '../../lib/unit-commit/eventsLogger.mjs'
+import { buildProducerIdentity } from '../../lib/coverage-contract/producerIdentity.mjs'
 
 describe('appendArtifactReadyEvent — typed-dependency artifact readiness with a scratch fingerprint', () => {
   let runDir
@@ -334,6 +335,56 @@ describe('appendArtifactReadyEvent — typed-dependency artifact readiness with 
     const events = await readEvents(runDir)
     expect(events).toHaveLength(2)
     expect(events.map((e) => e.unit_id)).toEqual(['u1', 'u2'])
+  })
+
+  it('records producer_identity from raw fields via buildProducerIdentity', async () => {
+    await appendArtifactReadyEvent(runDir, {
+      stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't0',
+      producer_identity: {
+        fixtureOid: 'QA-Report',
+        accountUsername: 'ai-admin-5',
+        requirement: 'retained_live_instance',
+        instanceState: { viewFilterChips: ['Electronics'], instanceId: 'inst-w5' },
+        password: 'must-never-appear',
+      },
+    })
+    const events = await readEvents(runDir)
+    expect(events[0].producer_identity).toEqual(buildProducerIdentity({
+      fixtureOid: 'QA-Report',
+      accountUsername: 'ai-admin-5',
+      requirement: 'retained_live_instance',
+      instanceState: { viewFilterChips: ['Electronics'], instanceId: 'inst-w5' },
+    }))
+    expect(JSON.stringify(events[0])).not.toMatch(/password|must-never-appear/)
+  })
+
+  it('records a producer_identity object already in identity shape without re-digesting', async () => {
+    const identity = buildProducerIdentity({
+      fixtureOid: 'QA-Report',
+      accountUsername: 'ai-admin-5',
+      requirement: 'saved_object',
+    })
+    await appendArtifactReadyEvent(runDir, {
+      stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't0',
+      producer_identity: identity,
+    })
+    expect((await readEvents(runDir))[0].producer_identity).toEqual(identity)
+  })
+
+  it('records optional instance_state when supplied and still keys idempotency on unit_id', async () => {
+    await appendArtifactReadyEvent(runDir, {
+      stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't0',
+      producer_identity: { accountUsername: 'ai-admin-5', requirement: 'saved_object' },
+      instance_state: { viewFilterChips: ['Electronics'] },
+    })
+    await appendArtifactReadyEvent(runDir, {
+      stage: 'execution', attempt: 1, unit_id: 'u1', scratch_fingerprint: 'fp1', timestamp: 't1',
+      producer_identity: { accountUsername: 'other', requirement: 'retained_live_instance' },
+    })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].instance_state).toEqual({ viewFilterChips: ['Electronics'] })
+    expect(events[0].producer_identity.accountUsername).toBe('ai-admin-5')
   })
 })
 
@@ -460,5 +511,55 @@ describe('appendReviewRewriteRequestedEvent — shared shape for the test_plan r
     })
     const events = await readEvents(runDir)
     expect('requested_by' in events[0]).toBe(false)
+  })
+})
+
+import { appendSchedulerWaitEvent } from '../../lib/unit-commit/eventsLogger.mjs'
+
+describe('appendSchedulerWaitEvent — durable pool/spawn wait reason', () => {
+  let runDir
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qabt-events-wait-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  const waitFields = {
+    reason: 'parent_idle_after_spawn',
+    eligible_unit_ids: ['scenario-17--Library-Report--consumption'],
+    launched_unit_ids: ['scenario-17--Library-Report--consumption'],
+    at: '2026-09-11T00:33:59.899Z',
+  }
+
+  it('records kind:scheduler_wait with reason, eligible/launched ids, and at', async () => {
+    await appendSchedulerWaitEvent(runDir, waitFields)
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0]).toEqual({
+      kind: 'scheduler_wait',
+      stage: 'execution',
+      attempt: 1,
+      id: 'parent_idle_after_spawn::2026-09-11T00:33:59.899Z',
+      reason: 'parent_idle_after_spawn',
+      eligible_unit_ids: ['scenario-17--Library-Report--consumption'],
+      launched_unit_ids: ['scenario-17--Library-Report--consumption'],
+      at: '2026-09-11T00:33:59.899Z',
+    })
+  })
+
+  it('dedupes the same reason::at on resume so one tick does not double-append', async () => {
+    await appendSchedulerWaitEvent(runDir, waitFields)
+    await appendSchedulerWaitEvent(runDir, { ...waitFields, eligible_unit_ids: ['other'] })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(1)
+    expect(events[0].eligible_unit_ids).toEqual(['scenario-17--Library-Report--consumption'])
+  })
+
+  it('appends a later tick with a different at independently', async () => {
+    await appendSchedulerWaitEvent(runDir, waitFields)
+    await appendSchedulerWaitEvent(runDir, { ...waitFields, at: '2026-09-11T00:50:00.000Z' })
+    const events = await readEvents(runDir)
+    expect(events).toHaveLength(2)
+    expect(events.map((event) => event.at)).toEqual([
+      '2026-09-11T00:33:59.899Z',
+      '2026-09-11T00:50:00.000Z',
+    ])
   })
 })

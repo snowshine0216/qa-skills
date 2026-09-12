@@ -129,6 +129,11 @@ describe('parseArgs — value coercion', () => {
     expect(opts.profileCliDefault).toBe('chrome')
   })
 
+  it('parses --reuse-plan-from as a raw named prior run dir', () => {
+    expect(parseArgs(['test_plan', '/run', '--reuse-plan-from', '/prior/run']).reusePlanFrom)
+      .toBe('/prior/run')
+  })
+
   it('parses --legacy-plan as a valueless flag', () => {
     const opts = parseArgs(['init', '/run', '--legacy-plan', '--qa-plan', '/tmp/qa_plan_final.md'])
     expect(opts.legacyPlan).toBe(true)

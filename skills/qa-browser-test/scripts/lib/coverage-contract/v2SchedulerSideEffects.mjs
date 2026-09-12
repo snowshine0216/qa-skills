@@ -21,6 +21,9 @@ import { isUnitEligible, activateAfterFailure, isCheckTerminal } from './schedul
 import { computeScratchFingerprint, producedArtifact } from './scratchLifecycle.mjs'
 import { buildDependencyView } from './unitScheduling.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
+import { readStageDispatches } from '../dispatch-control/stageDispatchLedger.mjs'
+import { liveProducerIdentityInput, resolveProducerAccountUsername } from './producerAccount.mjs'
+import { buildProducerIdentity } from './producerIdentity.mjs'
 
 // I/O: typed-dependency eligibility for one unit, reading the frozen manifest + events
 // log straight off disk. This is the SAME composition runExecution's live `isUnblocked`
@@ -63,7 +66,22 @@ async function emitExpansionForTerminalFailures(runDir, manifest, unitId, journa
 //      producedArtifact), even when a later value check failed (ADR 0024 decision 7);
 //   2. emits `checks_activated` for any check whose retries are exhausted (ADR decision 6).
 // Setup-blocking is a SEPARATE, broader pass (computeSetupBlockedUnits) — see there for why.
-export async function applyV2SchedulerSideEffects({ runDir, manifest, containerDir, unitId, resolvedStatus }) {
+async function resolveLiveProducerAccount(runDir, unitId) {
+  const dispatches = [
+    ...await readStageDispatches(runDir, 'execution_v3'),
+    ...await readStageDispatches(runDir, 'execution'),
+  ]
+  return resolveProducerAccountUsername({
+    unitId,
+    dispatches,
+    laneAuth: await readJson(join(runDir, 'lane_auth.json'), null),
+    events: await readEvents(runDir),
+  })
+}
+
+export async function applyV2SchedulerSideEffects({
+  runDir, manifest, containerDir, unitId, resolvedStatus, result,
+}) {
   const journal = await readJson(unitCheckJournalPath(containerDir), [])
 
   const isProducer = (manifest.dependencies || []).some((d) => d.from === unitId)
@@ -74,8 +92,12 @@ export async function applyV2SchedulerSideEffects({ runDir, manifest, containerD
       envBuildIdentity: manifest.env_build_identity ?? null,
       contractVersion: manifest.coverage_contract_version ?? null,
     })
+    const accountUsername = await resolveLiveProducerAccount(runDir, unitId)
     await appendArtifactReadyEvent(runDir, {
       stage: 'execution', attempt: 1, unit_id: unitId, scratch_fingerprint: scratchFingerprint, timestamp: nowIso(),
+      producer_identity: buildProducerIdentity(liveProducerIdentityInput({
+        manifest, unitId, accountUsername, result,
+      })),
     })
   }
 

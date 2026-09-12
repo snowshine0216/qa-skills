@@ -1,0 +1,15 @@
+{
+  "kind": "artifact_ready",
+  "stage": "execution",
+  "attempt": 1,
+  "id": "scenario-01--Library-Report--authoring",
+  "unit_id": "scenario-01--Library-Report--authoring",
+  "scratch_fingerprint": "7a0e086fdab13cfcd66d29d6b9e27df2035b145b6d6ddfc6fbed3b3fe16cb824",
+  "timestamp": "2026-09-11T10:40:38.447Z",
+  "producer_identity": {
+    "fixtureOid": "QA-Library-Report",
+    "accountUsername": "ai-admin-5",
+    "instanceStateDigest": null,
+    "requirement": "saved_object"
+  }
+}

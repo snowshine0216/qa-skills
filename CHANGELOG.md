@@ -1,3 +1,18 @@
+## [0.17.3.30] - 2026-09-11
+
+### Added
+
+- **`--reuse-plan-from <runDir>` copies frozen Stage 3/4 plan artifacts** when a complete fingerprint matches (`plan_sha256`, requested `scope_expression`, objects-seed digest, operator-amendment digest, env/build, contract versions). Invalidated runs are ineligible. Default remains generate.
+- **Live `artifact_ready` now stamps producer identity** (account username, instance requirement, optional instance digest) and projects it onto selected consumption units so consume-compat and retained-live lane affinity run on real dispatches.
+- **Scheduler wait-reason sidecar** records why a tick launched nothing (`parent_idle_after_spawn`, unmet artifact, affinity wait, inflight). Does not change lane fill or drop `requires_artifact`.
+- **Cost snapshot includes `test-data/*.usage.json` as `standalone::<name>`** so admitted tables match the usage aggregator.
+
+### Fixed
+
+- **Plan-reuse dest fingerprint uses requested `scope_expression`**, not dest Stage-6 `execution_scope.selected_ids` (empty at Stage 3, so reuse always mismatched).
+- **Resume does not recopy a completed `test_plan`** (that livelocked Stage 4 reviews and `objects_slice_sha256`).
+- **QBT ratchet and qa-artifact-map pipeline-table** stay closed after the Stage-3 reuse sentence and `instance_requirement` stamp.
+
 ## [0.17.3.29] - 2026-09-11
 
 ### Fixed

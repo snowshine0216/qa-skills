@@ -6,6 +6,7 @@
 // so partial qa-browser-test fixtures do not break runStage subprocesses.
 import { createHash } from 'node:crypto'
 import { freezeManifest } from './manifestFreeze.mjs'
+import { resolveInstanceRequirement } from './instanceRequirement.mjs'
 
 export const ROLLOUT_MODES = Object.freeze(['off', 'shadow', 'enforce'])
 
@@ -147,14 +148,15 @@ export function buildV3ExecutionView(contract) {
     && Array.isArray(contract?.execution_units)
     ? contract.execution_units
     : null
+  const units = frozenUnits
+    ? frozenUnits.map(normalizeFrozenUnit)
+    : campaigns.flatMap((campaign) => [masterUnitOf(campaign), ...canaryUnitsOf(campaign)])
   return {
     coverage_contract_version: 3,
     feature_id: contract?.feature_id ?? null,
     plan_sha256: contract?.plan_sha256 ?? null,
     campaigns,
-    units: frozenUnits
-      ? frozenUnits.map(normalizeFrozenUnit)
-      : campaigns.flatMap((campaign) => [masterUnitOf(campaign), ...canaryUnitsOf(campaign)]),
+    units: units.map((unit) => ({ ...unit, instance_requirement: resolveInstanceRequirement(unit) })),
   }
 }
 

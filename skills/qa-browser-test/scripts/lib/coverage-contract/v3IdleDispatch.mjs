@@ -58,3 +58,5 @@ export function deadlockMessage(units) {
 export function awaitingInflightMessage(units) {
   return `[execution] waiting on ${units.length} in-flight unit(s): ${units.join(', ')}`
 }
+
+export { waitReasonFromIdleKind } from './schedulerWaitReason.mjs'

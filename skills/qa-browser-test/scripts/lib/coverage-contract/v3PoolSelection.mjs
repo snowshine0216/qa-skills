@@ -1,6 +1,7 @@
 import { advanceDispatchPool } from '../dispatch-control/advanceDispatchPool.mjs'
 import { laneSessionNames } from '../browser-session/sessionName.mjs'
 import { resolveLaneCount } from '../environment/envParser.mjs'
+import { projectProducerAccounts } from './producerAccountProjection.mjs'
 
 const identity = (event) => event.id ?? event.scenario_id
 
@@ -19,7 +20,10 @@ export const resolveV3LaneLimit = (env) => env?.QA_BROWSER_PARALLEL === 'false'
   ? 1
   : resolveLaneCount(env)
 
-export function selectV3PoolLaunches({ selected, events, laneLimit, occupancy, laneAccounts }) {
+function poolDecision({
+  selected, events, laneLimit, occupancy, laneAccounts,
+  last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
+}) {
   const sourceEvents = Array.isArray(events) ? events : []
   const activeStarts = activeScenarioStarts(sourceEvents)
   const selectedIds = new Set((selected || []).map((unit) => unit.id))
@@ -27,11 +31,14 @@ export function selectV3PoolLaunches({ selected, events, laneLimit, occupancy, l
     .filter((event) => !selectedIds.has(identity(event)))
     .map((event) => ({ unit_id: identity(event), generation: event.attempt, unit: { id: identity(event) } }))
   const pendingRequests = (selected || []).map((unit) => ({ unit_id: unit.id, generation: 1, unit }))
-  const decision = advanceDispatchPool({
+  return advanceDispatchPool({
     requests: [...activeRequests, ...pendingRequests], events: sourceEvents, observations: {}, laneLimit,
-    occupancy, laneAccounts,
+    occupancy, laneAccounts, last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
   })
-  return decision.launches.map((request) => request.unit).filter(Boolean)
+}
+
+export function selectV3PoolLaunches(input) {
+  return poolDecision(input).launches.map((request) => request.unit).filter(Boolean)
 }
 
 const dispatchFor = (dispatches, event) => (dispatches || []).find((record) => (
@@ -72,20 +79,27 @@ function inventoryUnitsByLane({ menu, active, assignments, scenarios, free, laun
 }
 
 export function planV3PoolLaunches({
-  runDir, selected, scenarios, events, dispatches, laneLimit, laneAccounts,
+  runDir, selected, scenarios, events, dispatches, laneLimit, laneAccounts, manifest,
+  last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
 }) {
   const sourceEvents = Array.isArray(events) ? events : []
   const active = activeScenarioStarts(sourceEvents)
   const occupancy = occupancyFromActive(active, dispatches)
-  const launches = selectV3PoolLaunches({
-    selected, events: sourceEvents, laneLimit, occupancy, laneAccounts,
+  const projected = projectProducerAccounts(selected, manifest, sourceEvents)
+  const decision = poolDecision({
+    selected: projected, events: sourceEvents, laneLimit, occupancy, laneAccounts,
+    last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
   })
+  const launches = decision.launches.map((request) => request.unit).filter(Boolean)
   if (active.length === 0 || laneLimit <= 1) {
-    return { launches, laneSessions: null, laneNumbers: null, inventoryUnits: launches, reservations: [] }
+    return {
+      launches, laneSessions: null, laneNumbers: null, inventoryUnits: launches, reservations: [],
+      wait: decision.wait,
+    }
   }
   const assignments = active.map((event) => dispatchFor(dispatches, event))
   if (assignments.some((record) => !record?.session)) {
-    return { launches: [], laneSessions: [], laneNumbers: [], inventoryUnits: [] }
+    return { launches: [], laneSessions: [], laneNumbers: [], inventoryUnits: [], wait: decision.wait }
   }
   const menu = laneSessionNames(runDir, laneLimit)
   const reservations = accountReservations(assignments, active, menu)
@@ -96,5 +110,8 @@ export function planV3PoolLaunches({
   const inventoryUnits = inventoryUnitsByLane({
     menu, active, assignments, scenarios, free, launches: assignedLaunches,
   })
-  return { launches: assignedLaunches, laneSessions: free, laneNumbers, inventoryUnits, reservations }
+  return {
+    launches: assignedLaunches, laneSessions: free, laneNumbers, inventoryUnits, reservations,
+    wait: decision.wait,
+  }
 }

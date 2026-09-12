@@ -41,7 +41,7 @@ Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-pl
 | 1 | Init | Validate inputs, create output dir, run `strategy-test-run begin` | `task.json`, `run.json`, `context/` |
 | 2 | Dependency Classification | `qa-dep-classifier` writes (or audits + enriches) `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` + optional `objects_audit_report.md` |
 | 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields | `profiles_snapshot.json` |
-| 3 | Test Plan Creation | v2 plans: orchestrator generates + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 2`) first; `qa-test-planner` fills the canonical `test_progress/` store shard-by-shard in resumable waves (v1: monolithic `test_progress.md`) — see `templates/test_progress.md`, **Coverage Contract v2**, and **Canonical Run Artifacts & Migration** below | `coverage_execution_manifest.json` (v2 only), `test_progress/` (v2) / `test_progress.md` (v1) |
+| 3 | Test Plan Creation | v2 plans: orchestrator generates + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 2`) first; `qa-test-planner` fills the canonical `test_progress/` store shard-by-shard in resumable waves (v1: monolithic `test_progress.md`) — see `templates/test_progress.md`, **Coverage Contract v2**, and **Canonical Run Artifacts & Migration** below. Opt-in `--reuse-plan-from <runDir>` copies frozen Stage 3/4 artifacts only when a complete fingerprint matches; invalidated runs are ineligible. | `coverage_execution_manifest.json` (v2 only), `test_progress/` (v2) / `test_progress.md` (v1) |
 | 4 | Review | `qa-test-reviewer` validates the plan against rubrics. v2: a non-waivable deterministic structural gate (manifest ⇄ projection) runs first, then per-target reviews (header + every shard, content-hash-bound, per-shard rewrite rounds); only qualitative findings reach the review-exhaustion three-choice flow — see **Coverage Contract v2** | `reviews/test-plan/` (v2) / `review_result.md` (v1) |
 | 4.5 | User Plan Approval | Pauses for human review against an immutable snapshot digest; supports `--skip-confirm` | `user_approval_result.json` |
 | 5 | Object Creation | Independent objects/files overlap up to `QA_BROWSER_LANES`; matrix, dependencies, and same-object retries stay serial. See **Stage 5 Protocol**. | `objects_to_create.json` updated, `objects/<name>/{result,meta,usage}.json + screenshots/` per object |
@@ -143,7 +143,7 @@ directories**, never monoliths (v1 runs stay monolithic forever):
 - `objects_to_create/` — `manifest.json` + `metadata.json` + `shards/*.json`, for **both**
   the legacy flat schema and `sub-object-v1`, promoted atomically as a complete snapshot.
 - `reviews/test-plan/` — one lean validated JSON per review target (`header.json`,
-  `<shard>.json`) plus the derived human summary `review_result.md`.
+  `<shard>.json`) plus the derived human summary `review_result.md`. `--reuse-plan-from` may copy this tree only when the fingerprint matches; invalidated runs are ineligible.
 - `derived/test_progress.<sha256>.md` / `derived/objects_to_create.<sha256>.json` —
   **immutable content-addressed snapshots**; every cross-stage consumer (approval, review,
   reports) reads a snapshot digest, never the mutable root artifact.

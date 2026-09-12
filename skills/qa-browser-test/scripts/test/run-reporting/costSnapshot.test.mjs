@@ -3,7 +3,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeRunCostSnapshot } from '../../lib/run-reporting/costSnapshotIo.mjs'
-import { usageReportFromSidecar, occupiedIntervalFromUnit } from '../../lib/run-reporting/costSnapshot.mjs'
+import {
+  buildRunCostSnapshot,
+  occupiedIntervalFromUnit,
+  renderRunCostSnapshotMarkdown,
+  usageReportFromSidecar,
+} from '../../lib/run-reporting/costSnapshot.mjs'
 
 function writeJson(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
@@ -40,6 +45,26 @@ describe('usageReportFromSidecar', () => {
     })
     expect(report.stage).toBe('object::Dash')
     expect(report.duration_ms).toBeUndefined()
+  })
+
+  it('names standalone sidecars standalone::<unitId> and copies sidecar duration', () => {
+    const report = usageReportFromSidecar({
+      kind: 'standalone',
+      unitId: 'data.csv',
+      usage: {
+        duration_ms: 200,
+        input_tokens: 3,
+        output_tokens: 1,
+        tokens_source: 'estimated_chars_div_4',
+      },
+    })
+    expect(report).toMatchObject({
+      stage: 'standalone::data.csv',
+      duration_ms: 200,
+      source: 'estimated_chars_div_4',
+      tokens: { input: 3, output: 1 },
+    })
+    expect(report.stage).not.toBe('execution::data.csv')
   })
 })
 
@@ -146,4 +171,104 @@ describe('writeRunCostSnapshot', () => {
     expect(readFileSync(join(runDir, 'cost_report.json'), 'utf8')).toBe(jsonBefore)
     expect(readFileSync(join(runDir, 'cost_report.md'), 'utf8')).toBe(mdBefore)
   })
+
+  it('projects standalone::data.csv duration from test-data sidecar, not execution::', async () => {
+    mkdirSync(join(runDir, 'test-data'), { recursive: true })
+    writeJson(join(runDir, 'run.json'), { run_id: 'BCIN-9446-standalone' })
+    writeFileSync(join(runDir, 'events.jsonl'), '')
+    writeJson(join(runDir, 'test-data/data.csv.usage.json'), {
+      duration_ms: 200,
+      input_tokens: 3,
+      output_tokens: 1,
+      tokens_source: 'estimated_chars_div_4',
+    })
+    writeJson(join(runDir, 'run_usage.json'), {
+      requested: true,
+      captured_keys: ['standalone:data.csv'],
+      missing_keys: [],
+      coverage_status: 'complete',
+      breakdown_status: 'estimated_total_and_io',
+      source: 'subagent_aggregate',
+      totals: {
+        input_tokens: 3,
+        output_tokens: 1,
+        cache_read_tokens: 0,
+        cache_creation_tokens: 0,
+        total_tokens: 4,
+        tokens_source: 'estimated',
+      },
+    })
+
+    await writeRunCostSnapshot(runDir)
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    const markdown = readFileSync(join(runDir, 'cost_report.md'), 'utf8')
+    const unitRow = report.stages.find((stage) => stage.stage === 'standalone::data.csv')
+
+    expect(unitRow).toMatchObject({
+      stage: 'standalone::data.csv',
+      duration_ms: 200,
+      tokens_source: 'estimated_chars_div_4',
+    })
+    expect(unitRow.duration_ms).not.toBe(0)
+    expect(report.stages.some((stage) => stage.stage === 'execution::data.csv')).toBe(false)
+    expect(markdown).toContain('standalone::data.csv')
+    expect(markdown).not.toContain('execution::data.csv')
+    expect(markdown).not.toMatch(/\bexact\b/)
+    expect(markdown).not.toMatch(/browser-active/i)
+    expect(JSON.stringify(report)).not.toMatch(/\bexact\b/)
+    expect(JSON.stringify(report)).not.toMatch(/browser-active/i)
+
+    const jsonBefore = readFileSync(join(runDir, 'cost_report.json'), 'utf8')
+    const mdBefore = readFileSync(join(runDir, 'cost_report.md'), 'utf8')
+    await writeRunCostSnapshot(runDir)
+    expect(readFileSync(join(runDir, 'cost_report.json'), 'utf8')).toBe(jsonBefore)
+    expect(readFileSync(join(runDir, 'cost_report.md'), 'utf8')).toBe(mdBefore)
+  })
 })
+
+describe('occupied gap reason', () => {
+  const intervals = [
+    {
+      started_at: '2026-09-10T12:00:00.000Z',
+      ended_at: '2026-09-10T13:50:22.266Z',
+      duration_ms: 6622266,
+    },
+    {
+      started_at: '2026-09-11T00:33:59.899Z',
+      ended_at: '2026-09-11T00:50:00.000Z',
+      duration_ms: 960101,
+    },
+  ]
+
+  it('cites parent_idle_after_spawn on the 9446 gap and stays an orchestrator envelope', () => {
+    const report = buildRunCostSnapshot({
+      runId: 'BCIN-9446',
+      events: [{
+        kind: 'scheduler_wait',
+        reason: 'parent_idle_after_spawn',
+        eligible_unit_ids: [
+          'scenario-17--Library-Report--consumption',
+          'scenario-18--Library-Report--consumption',
+          'scenario-19--Library-Report--consumption',
+        ],
+        launched_unit_ids: [
+          'scenario-17--Library-Report--consumption',
+          'scenario-18--Library-Report--consumption',
+          'scenario-19--Library-Report--consumption',
+        ],
+        at: '2026-09-11T00:33:59.899Z',
+      }],
+      intervals,
+    })
+    const markdown = renderRunCostSnapshotMarkdown(report)
+    expect(report.occupied_intervals.largest_gap_reason).toBe('parent_idle_after_spawn')
+    expect(report.occupied_intervals.interpretation).toBe('orchestrator_envelope')
+    expect(markdown).toContain('## Occupied intervals (orchestrator envelope)')
+    expect(markdown).toContain(
+      'Largest unexplained gap: 10h 43m 37s (2026-09-10T13:50:22.266Z to 2026-09-11T00:33:59.899Z) — parent_idle_after_spawn',
+    )
+    expect(markdown).not.toMatch(/blocked on authoring/i)
+    expect(markdown).not.toMatch(/browser-active/i)
+  })
+})
+

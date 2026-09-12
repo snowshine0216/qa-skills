@@ -29,7 +29,39 @@ export function resolveInstanceRequirement(unit) {
   const declared = unit?.instance_requirement
   if (VALID.has(declared)) return declared
   const checks = unit?.checks || []
-  if (checks.some(signalsFreshOracle)) return INSTANCE_REQUIREMENTS.FRESH
-  if (checks.some(signalsLiveState)) return INSTANCE_REQUIREMENTS.RETAINED
+  const initial = unit?.required_initial_state || []
+  if (checks.some(signalsFreshOracle) || initial.some((value) => FRESH_ORACLES.has(value))) {
+    return INSTANCE_REQUIREMENTS.FRESH
+  }
+  if (checks.some(signalsLiveState) || initial.some((value) => LIVE_STATES.has(value))) {
+    return INSTANCE_REQUIREMENTS.RETAINED
+  }
   return INSTANCE_REQUIREMENTS.SAVED
+}
+
+const PERSIST_LIVE_RE = /edit with current selections|remain-visible|remain visible/i
+
+export function persistLiveHeuristic({ title, checks } = {}) {
+  if (PERSIST_LIVE_RE.test(String(title ?? ''))) return true
+  return (checks || []).some((check) => PERSIST_LIVE_RE.test(String(check.action ?? '')))
+}
+
+export function stampUnitInstanceRequirement(unit, context = {}) {
+  const checks = context.checks ?? unit?.checks ?? []
+  if (VALID.has(unit?.instance_requirement)) {
+    return { ...unit, instance_requirement: unit.instance_requirement }
+  }
+  if (unit?.mode === 'consumption' && persistLiveHeuristic({ title: context.title, checks })) {
+    return { ...unit, instance_requirement: INSTANCE_REQUIREMENTS.RETAINED }
+  }
+  return { ...unit, instance_requirement: resolveInstanceRequirement({ ...unit, checks }) }
+}
+
+export function stampExecutionUnits(units, { scenarios = [], checks = [] } = {}) {
+  const scenarioById = new Map((scenarios || []).map((scenario) => [scenario.id, scenario]))
+  return (units || []).map((unit) => {
+    const scenario = scenarioById.get(unit.source_scenario_id)
+    const unitChecks = (checks || []).filter((check) => check.unit_id === unit.id)
+    return stampUnitInstanceRequirement(unit, { title: scenario?.title, checks: unitChecks })
+  })
 }

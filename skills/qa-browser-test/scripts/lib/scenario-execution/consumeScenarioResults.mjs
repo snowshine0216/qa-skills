@@ -118,7 +118,7 @@ async function consumeOneUnitResult({
   if (coverageManifest) {
     await applyV2SchedulerSideEffects({
       runDir, manifest: coverageManifest, containerDir,
-      unitId: scenario.id, resolvedStatus,
+      unitId: scenario.id, resolvedStatus, result,
     })
   }
   return nextTask

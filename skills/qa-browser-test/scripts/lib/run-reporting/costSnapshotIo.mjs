@@ -25,6 +25,23 @@ async function listUnitIds(root) {
   }
 }
 
+async function collectStandaloneRecords(runDir) {
+  const root = join(runDir, 'test-data')
+  const records = []
+  for (const name of await listUnitIds(root)) {
+    if (!name.endsWith('.usage.json')) continue
+    const usage = await readJson(join(root, name), null)
+    if (!usage) continue
+    records.push({
+      kind: 'standalone',
+      unitId: name.replace(/\.usage\.json$/, ''),
+      usage,
+      meta: {},
+    })
+  }
+  return records
+}
+
 async function collectUnitRecords(runDir) {
   const records = []
   for (const [kind, container] of CONTAINERS) {
@@ -36,6 +53,7 @@ async function collectUnitRecords(runDir) {
       records.push({ kind, unitId, usage, meta: meta && typeof meta === 'object' ? meta : {} })
     }
   }
+  records.push(...await collectStandaloneRecords(runDir))
   return records
 }
 

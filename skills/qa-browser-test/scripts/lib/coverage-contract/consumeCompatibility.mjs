@@ -31,8 +31,11 @@ function matchingLiveInstance(producer, observed) {
 }
 
 function retainedLive({ producer, consumer, observed }) {
-  if (!sameAccount(producer?.accountUsername, consumer?.accountUsername)) {
-    return { compatible: false, reason: 'wrong_account', recovery: null }
+  const consumerAccount = consumer?.accountUsername
+  if (typeof consumerAccount === 'string' && consumerAccount.trim() !== '') {
+    if (!sameAccount(producer?.accountUsername, consumerAccount)) {
+      return { compatible: false, reason: 'wrong_account', recovery: null }
+    }
   }
   if (!matchingLiveInstance(producer, observed)) {
     return { compatible: false, reason: 'wrong_instance', recovery: null }

@@ -23,6 +23,16 @@ describe('isConsumeCompatible — retained_live_instance', () => {
     expect(result.recovery).toBeNull()
   })
 
+  it('does not treat a missing consumer account as wrong_account', () => {
+    const result = isConsumeCompatible({
+      producer: producer(),
+      consumer: { requirement: 'retained_live_instance' },
+      observed: { viewFilterChips: ['Electronics'], instanceId: 'inst-w5' },
+    })
+    expect(result.compatible).toBe(true)
+    expect(result.reason).not.toBe('wrong_account')
+  })
+
   it('accepts the same account with a matching live instance and must not clear filters', () => {
     const result = isConsumeCompatible({
       producer: producer(),

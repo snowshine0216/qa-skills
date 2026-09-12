@@ -3,6 +3,7 @@ import { collectedUsageReport } from '../../../../../lib/cost-tracker/usageParse
 import { aggregateEvents } from '../../../../../lib/cost-tracker/index.mjs'
 import { summarizeOccupiedIntervals } from '../../../../../lib/cost-tracker/intervalUnion.mjs'
 import { formatDuration, renderReportMarkdown } from '../../../../../lib/cost-tracker/reportBuilder.mjs'
+import { waitRecordsFromEvents } from '../coverage-contract/schedulerWaitReason.mjs'
 
 function firstTimestamp(...values) {
   for (const value of values) {
@@ -17,7 +18,7 @@ function finiteDuration(value) {
 
 export function usageReportFromSidecar({ kind, unitId, usage }) {
   if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return null
-  const prefix = kind === 'object' ? 'object' : 'execution'
+  const prefix = kind === 'object' ? 'object' : kind === 'standalone' ? 'standalone' : 'execution'
   const duration_ms = finiteDuration(usage.duration_ms)
   const timing_source = typeof usage.timing_source === 'string' && usage.timing_source
     ? usage.timing_source
@@ -74,7 +75,7 @@ export function buildRunCostSnapshot({
   return {
     ...report,
     occupied_intervals: {
-      ...summarizeOccupiedIntervals(intervals),
+      ...summarizeOccupiedIntervals(intervals, waitRecordsFromEvents(events)),
       measurement: 'occupied_interval_union',
       interpretation: 'orchestrator_envelope',
     },
@@ -87,6 +88,7 @@ function renderOccupiedSection(occupied) {
   const gapRange = occupied.largest_gap_started_at && occupied.largest_gap_ended_at
     ? ` (${occupied.largest_gap_started_at} to ${occupied.largest_gap_ended_at})`
     : ''
+  const gapReason = occupied.largest_gap_reason ? ` — ${occupied.largest_gap_reason}` : ''
   return [
     '',
     '## Occupied intervals (orchestrator envelope)',
@@ -94,7 +96,7 @@ function renderOccupiedSection(occupied) {
     'Occupied-interval union of recorded unit envelopes — not billed browser time.',
     `- Recorded span sum: ${formatDuration(occupied.recorded_span_sum_ms)}`,
     `- Occupied-interval union: ${formatDuration(occupied.occupied_interval_union_ms)}`,
-    `- Largest unexplained gap: ${formatDuration(occupied.largest_gap_ms)}${gapRange}`,
+    `- Largest unexplained gap: ${formatDuration(occupied.largest_gap_ms)}${gapRange}${gapReason}`,
     '',
   ].join('\n')
 }

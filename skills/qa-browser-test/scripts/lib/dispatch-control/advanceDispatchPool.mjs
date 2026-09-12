@@ -1,5 +1,6 @@
 import { resolveStall } from './stallResolution.mjs'
-import { selectAffinityLaunches } from '../coverage-contract/laneAffinity.mjs'
+import { canLaunchWithAffinity, selectAffinityLaunches } from '../coverage-contract/laneAffinity.mjs'
+import { classifySchedulerWait } from '../coverage-contract/schedulerWaitReason.mjs'
 
 const isStart = (event) => event?.kind === 'scenario_start'
 const isEnd = (event) => event?.kind === 'scenario_end'
@@ -62,8 +63,36 @@ function classifyStarted(request, event, observation, termination) {
   return { bucket: 'active', value: request }
 }
 
+function waitFromPool({
+  launchCandidates, launches, active, available, occupancy, laneAccounts,
+  terminationRequired, last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
+}) {
+  const affinityContext = { occupancy, laneAccounts }
+  const launched_unit_ids = launches.map((request) => request.unit_id)
+  const eligible_unit_ids = launchCandidates.map((request) => request.unit_id)
+  const affinity_skipped_ids = launchCandidates
+    .filter((candidate) => !canLaunchWithAffinity(candidate, affinityContext))
+    .map((candidate) => candidate.unit_id)
+  const inflight_unit_ids = active.map((request) => request.unit_id)
+  return classifySchedulerWait({
+    launched_unit_ids,
+    eligible_unit_ids,
+    inflight_unit_ids,
+    affinity_skipped_ids,
+    termination_required: terminationRequired,
+    available_lanes: available,
+    last_progress_or_spawn_at: last_progress_or_spawn_at ?? null,
+    now: now ?? null,
+    outstanding: outstanding ?? (
+      eligible_unit_ids.length > 0 || inflight_unit_ids.length > 0 || launched_unit_ids.length > 0
+    ),
+    unmet_artifact_ids,
+  })
+}
+
 export function advanceDispatchPool({
   requests, events, observations, laneLimit, terminations = {}, occupancy, laneAccounts,
+  last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
 }) {
   const sourceRequests = Array.isArray(requests) ? requests : []
   const sourceEvents = Array.isArray(events) ? events : []
@@ -93,10 +122,16 @@ export function advanceDispatchPool({
   const launches = state.termination_required.length > 0
     ? []
     : selectAffinityLaunches(launchCandidates, available, { occupancy, laneAccounts })
+  const wait = waitFromPool({
+    launchCandidates, launches, active, available, occupancy, laneAccounts,
+    terminationRequired: state.termination_required.length > 0,
+    last_progress_or_spawn_at, now, outstanding, unmet_artifact_ids,
+  })
   return {
     ...state,
     active,
     retries: state.retries.map((request) => ({ unit_id: request.unit_id, generation: request.generation })),
     launches,
+    wait,
   }
 }

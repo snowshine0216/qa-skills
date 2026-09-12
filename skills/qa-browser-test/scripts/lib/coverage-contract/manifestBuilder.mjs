@@ -12,6 +12,7 @@ import { buildSecondaryGroups } from './fixtureGroups.mjs'
 import { buildTypedDependencies } from './typedDependencies.mjs'
 import { buildAcceptanceChecks } from './acceptanceChecks.mjs'
 import { buildV3Manifest } from './executionContractV3.mjs'
+import { stampExecutionUnits } from './instanceRequirement.mjs'
 
 // Unambiguous joiner: dimension VALUES can legitimately contain spaces (e.g. a
 // metric value "Big Decimal"), so a naive `${a} ${b} ${c}` join can collide two
@@ -230,9 +231,11 @@ export function buildManifest(args) {
     args?.parsedPlan?.scenarios || [], body.execution_units, acceptanceBindings, contractVersion,
   )
   const checks = [...iterationChecks, ...acceptanceChecks]
+  const scenarios = args?.parsedPlan?.scenarios || []
 
   return {
     ...body,
+    execution_units: stampExecutionUnits(body.execution_units, { scenarios, checks }),
     checks,
     expected_counts: buildSchema2ExpectedCounts(body.expected_counts, checks, acceptanceChecks),
     warnings: [...body.warnings, ...acceptanceWarnings],

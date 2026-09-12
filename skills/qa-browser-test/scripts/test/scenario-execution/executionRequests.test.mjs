@@ -54,7 +54,7 @@ describe('buildExecutionRequests — mixed proven-absence projection', () => {
     const dispatched = JSON.parse(await readFile(join(entry.scratchDir, 'dispatched_scenario.json'), 'utf8'))
 
     expect(stored).toEqual(mixed.proven_absence_projection)
-    expect(dispatched).toEqual(mixed)
+    expect(dispatched).toEqual({ ...mixed, instance_requirement: 'saved_object' })
     expect(entry.prompt).toContain('`export`')
     expect(entry.prompt).not.toContain('`pause`')
     expect(entry.prompt.match(/scenarios\/scenario-02\/result\.json/g)).toHaveLength(1)
@@ -87,5 +87,70 @@ describe('buildExecutionRequests — retained-live lane affinity', () => {
     const consumptionEntry = entries.find((entry) => entry.scenario.id === 's11-consumption')
     expect(consumptionEntry.laneSession).toBe('qa-aff-w2')
     expect(entries.find((entry) => entry.scenario.id === 's12-authoring').laneSession).not.toBe('qa-aff-w2')
+  })
+
+  it('projects producer_account_username from artifact_ready when the unit is not pre-set', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qbt-affinity-project-'))
+    const consumption = {
+      id: 's11-consumption',
+      title: 'Consumption keeps the live filter',
+    }
+    const authoring = { id: 's12-authoring', title: 'Authoring has no affinity' }
+    const { entries } = await buildExecutionRequests({ run: { strategy_test_run_dir: '/strategy-run' } }, {
+      runDir: join(root, 'run'), selected: [consumption, authoring], generationFor: () => 1,
+      parallel: true, laneSessions: ['qa-aff-w1', 'qa-aff-w2'],
+      laneAccounts: [
+        { lane: 1, username: 'ai-admin-1' },
+        { lane: 2, username: 'ai-admin-2' },
+      ],
+      coverageManifest: {
+        execution_units: [
+          { id: 's11-authoring', mode: 'authoring' },
+          { id: 's11-consumption', mode: 'consumption', instance_requirement: 'retained_live_instance' },
+          { id: 's12-authoring', mode: 'authoring' },
+        ],
+        dependencies: [{ from: 's11-authoring', to: 's11-consumption', type: 'requires_artifact' }],
+        checks: [],
+      },
+      events: [{
+        kind: 'artifact_ready',
+        unit_id: 's11-authoring',
+        producer_identity: { accountUsername: 'ai-admin-2', requirement: 'retained_live_instance' },
+      }],
+      envInfo: { url: 'https://example.test' }, invariantsDoc: [],
+    })
+
+    const consumptionEntry = entries.find((entry) => entry.scenario.id === 's11-consumption')
+    expect(consumptionEntry.laneSession).toBe('qa-aff-w2')
+    expect(consumptionEntry.scenario.producer_account_username).toBe('ai-admin-2')
+    expect(consumptionEntry.scenario.instance_requirement).toBe('retained_live_instance')
+    expect(entries.find((entry) => entry.scenario.id === 's12-authoring').laneSession).not.toBe('qa-aff-w2')
+  })
+
+  it('does not pin a saved_object consumer even when a producer identity is present', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'qbt-affinity-saved-'))
+    const consumption = { id: 's01-consumption', title: 'Open the saved report' }
+    const { entries } = await buildExecutionRequests({ run: { strategy_test_run_dir: '/strategy-run' } }, {
+      runDir: join(root, 'run'), selected: [consumption], generationFor: () => 1,
+      parallel: true, laneSessions: ['qa-aff-w1', 'qa-aff-w2'],
+      laneAccounts: [
+        { lane: 1, username: 'ai-admin-1' },
+        { lane: 2, username: 'ai-admin-2' },
+      ],
+      coverageManifest: {
+        execution_units: [{ id: 's01-consumption', mode: 'consumption' }],
+        dependencies: [{ from: 's01-authoring', to: 's01-consumption', type: 'requires_artifact' }],
+        checks: [],
+      },
+      events: [{
+        kind: 'artifact_ready',
+        unit_id: 's01-authoring',
+        producer_identity: { accountUsername: 'ai-admin-2', requirement: 'saved_object' },
+      }],
+      envInfo: { url: 'https://example.test' }, invariantsDoc: [],
+    })
+
+    expect(entries[0].laneSession).toBe('qa-aff-w1')
+    expect(entries[0].scenario.producer_account_username).toBeUndefined()
   })
 })

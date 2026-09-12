@@ -15,6 +15,7 @@ const exactlyTrue = (value) => value === 'true'
 const VALUE_FLAGS = {
   '--qa-plan': { key: 'qaPlan', coerce: raw },
   '--objects-to-create': { key: 'objectsToCreate', coerce: raw },
+  '--reuse-plan-from': { key: 'reusePlanFrom', coerce: raw },
   // `Number(x) || 10`: '0' and 'abc' alike fall back to 10, so '0' cannot mean "no timeout".
   '--scenario-timeout': { key: 'scenarioTimeout', coerce: numberOr(10) },
   '--scenario-filter': { key: 'scenarioFilter', coerce: raw },
