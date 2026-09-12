@@ -1,0 +1,247 @@
+{
+  "schemaVersion": "implementation-plan-review/v1",
+  "reviewerId": "cross-stage-s0-final-rerun-20260912-sol-high-a2cf",
+  "reviewType": "cross-stage",
+  "planSha256": "d49a929e14e15baf7006fb56faa9c0d9989d74a10e4562253ad9988234c85d37",
+  "workItemIds": [
+    "S0.1",
+    "S0.2",
+    "S0.3",
+    "S0.4",
+    "S0.5",
+    "S0.5a",
+    "S0.5b",
+    "S0.5c",
+    "S0.6",
+    "S0.7"
+  ],
+  "decision": "approved",
+  "materialUnresolved": false,
+  "summary": "The canonical ten-item Stage 0 plan, QA producer/validator contracts, personal workflow sources, and real runner discovery were reconciled after the XS-FINAL closure-binding repair. QA recovery tests pass 330/330, personal workflow tests pass 103/103, and filesystem readiness is structurally clean. Repository/reference digest domains, exact non-recursive A rows, canonical A/E approval identity, independently observed personal installation/rollback inputs, Playwright multi-project projection, external checkpoint, one-merge repair semantics, handoff-committed state, rendered handoff identities, and terminal stop are compatible across repositories. The repaired personal stage-done consumer binds one evidenceSha256 through user acceptance, the flattened gate, external checkpoint, handoff, and transition receipt; preserves all six session/transition fields; and accepts both host-provided and operator-attested null-root semantics. No material cross-stage gap remains.",
+  "reviewer": {
+    "independent": true,
+    "authoredReviewedChanges": false,
+    "loadedRole": "implementer",
+    "loadedModel": "gpt-5.6-sol",
+    "loadedReasoningEffort": "high"
+  },
+  "runtimeObservability": {
+    "configurationPath": ".codex/agents/implementer.toml",
+    "configurationSha256": "b121ea7cad0b2ae527c1c32798dcd6508d629ca590610be3c538aad8e09c8199",
+    "configuredRole": "implementer",
+    "configuredModel": "gpt-5.6-sol",
+    "configuredReasoningEffort": "high",
+    "configuredFallback": "forbidden",
+    "reviewerLoadedRole": "implementer",
+    "reviewerLoadedModel": "gpt-5.6-sol",
+    "reviewerLoadedReasoningEffort": "high",
+    "runtimeResolution": "unobservable",
+    "fallbackUsed": false,
+    "status": "configuration and loaded role verified; runtime resolution unobservable; no fallback used"
+  },
+  "reviewScope": {
+    "qaRevision": "codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba working tree",
+    "personalRevision": "codex/cdt-stage-workflow-s0@0d85f1aa7dcaa791ea360098b8292ffb94f08859 working tree",
+    "implementationPlanArtifactSha256": "88619d4613a90b1fbf1dca67f16309c6652f432d5fe45b005c38fdbc474486bf",
+    "canonicalPlanDigestDomain": "SHA-256 of canonical stable-key implementation-plan/v1 JSON",
+    "artifactDigestDomain": "SHA-256 of exact file bytes",
+    "reviewedAt": "2026-09-12"
+  },
+  "readinessCheck": {
+    "command": "node skills/implementation-plan/scripts/check-readiness.mjs /Users/xuyin/.codex/worktrees/a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/implementation-plan.json --root /Users/xuyin/.codex/worktrees",
+    "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
+    "exitCode": 0,
+    "result": {
+      "ready": true,
+      "semanticReviewRequired": true,
+      "issues": [],
+      "reviewItems": []
+    }
+  },
+  "readinessReviewItems": [],
+  "verification": {
+    "qaRecoverySuite": {
+      "command": "npx vitest run tools/cdt-recovery/test",
+      "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+      "exitCode": 0,
+      "testFilesPassed": 24,
+      "testsPassed": 330,
+      "testsFailed": 0
+    },
+    "personalWorkflowSuite": {
+      "command": "node --test skills/implementation-plan/tests/*.test.mjs skills/stage-done/tests/*.test.mjs",
+      "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
+      "exitCode": 0,
+      "testsPassed": 103,
+      "testsFailed": 0
+    }
+  },
+  "findings": [
+    {
+      "issueId": "XS-FINAL-S0-DIGEST-AUTHORITY-01",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S0.1", "S0.2"],
+      "decision": "Repository, requirement, reference-member, source-byte, derivative-byte, plan-canonical, and exact-artifact digest domains are distinct and reach named consumers without overloading one hash identity.",
+      "evidence": [
+        "inventory.mjs hashes the normalized Git identity graph while retaining HEAD/index/worktree modes and blobs for ownership consumers.",
+        "reference.mjs independently verifies frozen source bytes, sanitized derivative bytes, acceptance inputs, member order, and licence files.",
+        "dispatch.mjs canonicalValueDigest signs semantic JSON; packet.mjs and installation.mjs separately hash exact artifact bytes before parsing."
+      ],
+      "materiality": true,
+      "authority": "R06, R11, R15; implementation-plan readiness-review identity and digest domains; Stage 0 S0.1/S0.2",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final working tree, reviewed 2026-09-12",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/git/inventory.mjs",
+            "tools/cdt-recovery/scripts/lib/contract/reference.mjs",
+            "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/packet.mjs"
+          ],
+          "tests": [
+            "records a staged foreign file with exact porcelain and blob identity",
+            "verifies the tracked sanitized reference against its frozen sources",
+            "validates the tracked execution contract and every approved plan digest",
+            "rejects a changed accepted requirement digest"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "XS-FINAL-S0-EVIDENCE-PROJECTION-02",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S0.3", "S0.6"],
+      "decision": "The QA-side evidence contract uses exactly A0.1-A0.5 and E0.1-E0.3, keeps A0.2 as a literal non-recursive hook-contract test, signs the ordered A/E packet plus current identities, and projects every expected Playwright journey/project result from the real nested report shape.",
+      "evidence": [
+        "execution-contract.json defines five exact A rows and three E rows; A0.2 names only the typed hook-contract test and is not the closure command itself.",
+        "closureEvidence.mjs includes exact automated and visual rows plus packet, candidate, code, source, source-bundle, reference, inventory, and ownership identities in the approval digest.",
+        "playwrightReport.mjs flattens every nested spec.tests row to title@projectName and rejects missing, duplicate, unexpected, or incomplete results before capture acceptance."
+      ],
+      "materiality": true,
+      "authority": "R06, R11, R15; execution-contract A0.1-A0.5/E0.1-E0.3; Stage 0 S0.3/S0.6",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final working tree, reviewed 2026-09-12",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/playwrightReport.mjs",
+            "tools/cdt-recovery/scripts/capture.mjs"
+          ],
+          "tests": [
+            "automated evidence is non-recursive and uses exact discovered test identities",
+            "post-acceptance A/E or candidate identity mutation invalidates approval while dispatch stays fixed",
+            "requires the exact union of mandatory automated and visual evidence IDs",
+            "projects every configured journey and project from the real Playwright JSON shape",
+            "registers both viewports and lists every exact Stage 0 journey"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "XS-FINAL-S0-PERSONAL-INSTALL-03",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S0.7"],
+      "decision": "Personal source, installed-file, symlink, manifest, backup, and rollback-proof claims are checked through injected read-only observations rather than accepted from a self-consistent receipt.",
+      "evidence": [
+        "installationRuntime.mjs reads candidate HEAD/tree and candidate bytes with read-only Git commands, installed entries with lstat/readlink/readFile, bundles with git bundle verify/list-heads, and archives with tar listing/extraction.",
+        "installation.mjs compares those observations to the declared repository, candidate commit/tree, exact installed bytes and paths, manifest rows, inspected bundle/archive contents, and parsed restoration proof.",
+        "The full QA suite includes negative cases for self-consistent candidate Git, candidate bytes, installed bytes, symlink target, manifest, proof, backup inspection, and unavailable reads."
+      ],
+      "materiality": true,
+      "authority": "R15; Stage 0 two-repository installation and rollback contract; S0.7",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final working tree, reviewed 2026-09-12",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+            "tools/cdt-recovery/test/evidence/installation.test.mjs"
+          ],
+          "tests": [
+            "binds Git source, installed bytes, manifest, symlinks, and independently inspected rollback proof",
+            "default adapter performs read-only Git, byte, lstat, and readlink observations",
+            "rejects self-consistent or unobservable candidate Git identity"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "XS-FINAL-S0-PLANNING-WORKFLOW-04",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S0.5a", "S0.5c"],
+      "decision": "The personal implementation-plan package and evaluation corpus consistently require concrete RED/GREEN work items, consumers, evidence, rollback, independent reviews, immutable provenance hashes, failure cases, and positive references while leaving semantic approval external.",
+      "evidence": [
+        "The filesystem-aware readiness checker returned ready=true, semanticReviewRequired=true, issues=[], and reviewItems=[] for the canonical ten-item plan.",
+        "Personal tests prove exact critical, held-out, and positive-reference coverage and recompute artifact, prompt, input, and provenance hashes.",
+        "The combined personal workflow suite discovers and passes all 100 implementation-plan and stage-done tests."
+      ],
+      "materiality": true,
+      "authority": "workflow-hardening.md S0.5a/S0.5c; implementation-plan/v1 readiness and evaluation contracts",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "Personal codex/cdt-stage-workflow-s0@0d85f1aa7dcaa791ea360098b8292ffb94f08859 final working tree, reviewed 2026-09-12",
+          "files": [
+            "skills/implementation-plan/SKILL.md",
+            "skills/implementation-plan/references/work-item-contract.md",
+            "skills/implementation-plan/references/readiness-review.md",
+            "skills/implementation-plan/scripts/check-readiness.mjs",
+            "skills/implementation-plan/scripts/validate-evals.mjs"
+          ],
+          "tests": [
+            "accepts a concrete item while requiring semantic review",
+            "S0.5c corpus has exact critical, held-out, and positive-reference coverage",
+            "pure validator recomputes every artifact, prompt, input, and provenance hash"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "XS-FINAL-S0-CLOSURE-BINDING-05",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S0.3", "S0.4", "S0.5", "S0.5b", "S0.7"],
+      "decision": "The QA gate, personal stage-done consumer, transition reducer, and handoff renderer now share one complete approval/session/transition contract from accepted A/E evidence through committed handoff.",
+      "evidence": [
+        "QA createGateResult emits evidenceSha256 from the validated accepted closure-evidence digest and emits the seven flattened installation/session/transition fields; renderHandoff requires those seven fields to match the stage before rendering handoff-committed as human closed.",
+        "Personal validate-trace.mjs evidenceBindingIssues requires the stage evidenceSha256 on user acceptance, closure gate, checkpoint write/hash/readback, handoff failure, and handoff write/stage/commit/push/reachability events; mutation or omission at any boundary blocks closure.",
+        "Personal validate-trace.mjs DISPATCH_FIELDS contains all six rootSessionId, sessionIdentityAssurance, freshSessionUserRef, sessionObservabilityLimit, handoffPath, and transitionReceiptPath fields and compares their exact projection on every closure boundary.",
+        "sessionBindingValid implements the same two QA forms: host-provided requires a nonempty root ID with null attestation fields; operator-attested requires null root ID with a user reference and observability limit. Both forms pass dedicated tests.",
+        "External checkpoint, exactly one merge, transition-repair without a second merge, post-merge exact-path handoff commit/push/reachability, machine handoff-committed, human closed, and terminal stop remain enforced by passing tests."
+      ],
+      "materiality": true,
+      "authority": "R15; workflow-hardening.md complete session tuple and A/E approval digest; stage-delivery-implementation.md S0.3-S0.7; personal stage-done verify/handoff contracts",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "Personal codex/cdt-stage-workflow-s0@0d85f1aa7dcaa791ea360098b8292ffb94f08859 XS-FINAL repaired working tree, reviewed 2026-09-12",
+          "files": [
+            "skills/stage-done/references/verify.md",
+            "skills/stage-done/references/handoff-refresh.md",
+            "skills/stage-done/tests/validate-trace.mjs",
+            "skills/stage-done/tests/validate-trace-hardening.test.mjs",
+            "skills/stage-done/tests/scenarios/one-stage.json",
+            "skills/stage-done/tests/scenarios/handoff-failure.json"
+          ],
+          "tests": [
+            "accepted closure binds one evidence digest through acceptance gate checkpoint and handoff",
+            "all six session and transition fields propagate beyond the closure gate",
+            "operator-attested closure accepts its exact null ref and observability tuple",
+            "closure gate consumes the seven flattened validated boundary fields",
+            "pre-merge checkpoint is external evidence and only post-merge handoff reaches integration",
+            "owned staging, exact handoff commit, repair retry, and terminal stop are enforced"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    }
+  ]
+}

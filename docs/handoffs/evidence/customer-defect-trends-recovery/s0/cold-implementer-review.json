@@ -1,0 +1,365 @@
+{
+  "schemaVersion": "implementation-plan-review/v1",
+  "reviewerId": "cold-implementer-s0-final-20260912-sol-high-a2cf",
+  "reviewType": "cold-implementer",
+  "planSha256": "d49a929e14e15baf7006fb56faa9c0d9989d74a10e4562253ad9988234c85d37",
+  "workItemIds": [
+    "S0.1",
+    "S0.2",
+    "S0.3",
+    "S0.4",
+    "S0.5",
+    "S0.5a",
+    "S0.5b",
+    "S0.5c",
+    "S0.6",
+    "S0.7"
+  ],
+  "decision": "ready",
+  "materialUnresolved": false,
+  "summary": "All ten Stage 0 work items are executable without a material product, data, contract, evidence, scope, repository, transition, installation, or rollback choice being delegated to the implementer. The filesystem-aware readiness checker is clean; focused installation, handoff-boundary, and typed-gate tests pass; the recorded final QA recovery suite passes 330/330 and the canonical personal workflow suite passes 103/103, including evidence-digest, complete session-tuple, and operator-attested closure regressions. Installation trust now depends on read-only Git, byte, lstat/readlink, manifest, backup, and restoration-proof observations rather than self-consistent receipt assertions; no material cold-review gap remains open.",
+  "reviewer": {
+    "independent": true,
+    "authoredReviewedChanges": false,
+    "loadedRole": "implementer",
+    "loadedModel": "gpt-5.6-sol",
+    "loadedReasoningEffort": "high"
+  },
+  "runtimeObservability": {
+    "configurationPath": ".codex/agents/implementer.toml",
+    "configurationSha256": "b121ea7cad0b2ae527c1c32798dcd6508d629ca590610be3c538aad8e09c8199",
+    "configuredRole": "implementer",
+    "configuredModel": "gpt-5.6-sol",
+    "configuredReasoningEffort": "high",
+    "configuredFallback": "forbidden",
+    "reviewerLoadedRole": "implementer",
+    "reviewerLoadedModel": "gpt-5.6-sol",
+    "reviewerLoadedReasoningEffort": "high",
+    "runtimeResolution": "unobservable",
+    "fallbackUsed": false,
+    "status": "configuration and loaded role verified; runtime resolution unobservable; no fallback used"
+  },
+  "readinessCheck": {
+    "command": "node skills/implementation-plan/scripts/check-readiness.mjs /Users/xuyin/.codex/worktrees/a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/implementation-plan.json --root /Users/xuyin/.codex/worktrees",
+    "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
+    "exitCode": 0,
+    "result": {
+      "ready": true,
+      "semanticReviewRequired": true,
+      "issues": [],
+      "reviewItems": []
+    }
+  },
+  "readinessReviewItems": [],
+  "verification": {
+    "focusedInstallation": {
+      "command": "npx vitest run tools/cdt-recovery/test/evidence/installation.test.mjs -t 'rejects self-consistent or unobservable candidate Git identity'",
+      "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+      "exitCode": 0,
+      "testFilesPassed": 1,
+      "testsPassed": 1,
+      "testsSkipped": 9
+    },
+    "focusedHandoffBoundary": {
+      "command": "node --test --test-name-pattern='closure gate consumes the seven flattened validated boundary fields' skills/stage-done/tests/validate-trace-hardening.test.mjs",
+      "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
+      "exitCode": 0,
+      "testsPassed": 1,
+      "testsFailed": 0
+    },
+    "focusedGateHook": {
+      "command": "npx vitest run tools/cdt-recovery/test/cli/gate-hook.test.mjs -t 'canonical literal invocation reaches the gate and returns its typed schema'",
+      "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+      "exitCode": 0,
+      "testFilesPassed": 1,
+      "testsPassed": 1,
+      "testsSkipped": 6
+    },
+    "literalRedCommands": {
+      "executed": 10,
+      "passed": 10,
+      "failed": 0,
+      "runs": [
+        {
+          "workItemId": "S0.1",
+          "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+          "command": "npx vitest run tools/cdt-recovery/test/git/inventory.test.mjs -t 'records a staged foreign file with exact porcelain and blob identity'",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.2",
+          "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+          "command": "npx vitest run tools/cdt-recovery/test/contract/reference.test.mjs -t 'verifies the tracked sanitized reference against its frozen sources'",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.3",
+          "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+          "command": "npx vitest run tools/cdt-recovery/test/contract/readiness.test.mjs -t 'accepts the canonical implementation-plan/v1 work-item DTO'",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.4",
+          "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+          "command": "npx vitest run tools/cdt-recovery/test/contract/transition.test.mjs -t 'handoff failure after merge enters transition-repair without next-stage authority'",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.5",
+          "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+          "command": "npx vitest run tools/cdt-recovery/test/contract/dispatch.test.mjs -t 'emits a consumer-complete canonical dispatch packet'",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.5a",
+          "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
+          "command": "node --test --test-name-pattern='accepts a concrete item while requiring semantic review' skills/implementation-plan/tests/readiness.test.mjs",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.5b",
+          "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
+          "command": "node --test --test-name-pattern='implement executes one approved active packet and stops without committing' skills/implementation-plan/tests/entry-points.test.mjs",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.5c",
+          "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
+          "command": "node --test --test-name-pattern='S0.5c corpus has exact critical, held-out, and positive-reference coverage' skills/implementation-plan/tests/evals.test.mjs",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.6",
+          "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+          "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs -t 'registers both viewports and lists every exact Stage 0 journey'",
+          "exitCode": 0,
+          "testsPassed": 1
+        },
+        {
+          "workItemId": "S0.7",
+          "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+          "command": "npx vitest run tools/cdt-recovery/test/evidence/installation.test.mjs -t 'rejects self-consistent or unobservable candidate Git identity'",
+          "exitCode": 0,
+          "testsPassed": 1
+        }
+      ]
+    },
+    "qaRecoverySuite": {
+      "command": "npx vitest run tools/cdt-recovery/test",
+      "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+      "exitCode": 0,
+      "testFilesPassed": 24,
+      "testsPassed": 330,
+      "testsFailed": 0
+    },
+    "personalWorkflowSuite": {
+      "command": "node --test skills/implementation-plan/tests/*.test.mjs skills/stage-done/tests/*.test.mjs",
+      "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
+      "exitCode": 0,
+      "testsPassed": 103,
+      "testsFailed": 0
+    }
+  },
+  "findings": [
+    {
+      "issueId": "CI-FINAL-S0-REPOSITORY-01",
+      "reviewType": "cold-implementer",
+      "workItemIds": ["S0.1", "S0.2"],
+      "decision": "Repository preservation, frozen authority, reference membership, hash domains, licences, and two-repository installation/rollback identities are selected explicitly; the implementer does not choose a staging, source, prototype, or digest policy.",
+      "evidence": [
+        "inventory.mjs exports collectInventory/classifyOwnership and the exact staged-foreign-blob RED test passed.",
+        "reference.mjs fixes the restored-C node order and verifies source, derivative, acceptance-input, sanitization, and licence identities; the exact tracked-reference RED test passed.",
+        "installation.mjs plus installationRuntime.mjs validate the separately declared personal source against observed Git HEAD/tree, candidate and installed bytes, lstat/readlink state, exact manifest rows, inspected backups, and parsed rollback restoration artifacts."
+      ],
+      "materiality": true,
+      "authority": "R06, R11, R15; stage-delivery-implementation.md S0.1/S0.2/S0.5 two-repository contract",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final Stage 0 working tree, reviewed 2026-09-12",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/git/inventory.mjs",
+            "tools/cdt-recovery/scripts/lib/contract/reference.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+            "tools/cdt-recovery/test/evidence/installation.test.mjs"
+          ],
+          "tests": [
+            "records a staged foreign file with exact porcelain and blob identity",
+            "verifies the tracked sanitized reference against its frozen sources",
+            "binds Git source, installed bytes, manifest, symlinks, and independently inspected rollback proof",
+            "rejects self-consistent or unobservable candidate Git identity"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI-FINAL-S0-EVIDENCE-02",
+      "reviewType": "cold-implementer",
+      "workItemIds": ["S0.3"],
+      "decision": "The former recursive A0.2 and mutable post-acceptance evidence gaps are resolved: A0.2 is a literal non-recursive hook test, and user approval binds the canonical full A/E packet plus candidate/code/source/reference/current identities.",
+      "evidence": [
+        "execution-contract.json A0.2 names only canonical literal invocation reaches the gate and returns its typed schema.",
+        "closureEvidence.mjs canonicalizes the exact automated/visual rows and current identities; approval.mjs requires the exact digest and full mandatory A/E union.",
+        "The exact canonical readiness RED and post-acceptance mutation tests passed."
+      ],
+      "materiality": true,
+      "authority": "R15; stage-delivery-implementation.md S0.3/S0.4; implementation-plan exact-test contract",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final Stage 0 working tree, reviewed 2026-09-12",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+            "tools/cdt-recovery/test/cli/gate-hook.test.mjs",
+            "tools/cdt-recovery/test/evidence/closureEvidence.test.mjs"
+          ],
+          "tests": [
+            "canonical literal invocation reaches the gate and returns its typed schema",
+            "post-acceptance A/E or candidate identity mutation invalidates approval while dispatch stays fixed"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI-FINAL-S0-TRANSITION-03",
+      "reviewType": "cold-implementer",
+      "workItemIds": ["S0.4", "S0.5", "S0.5b"],
+      "decision": "The dispatch/session/transition vocabulary and exact paths are reconciled across QA and personal entry points: the checkpoint is external, one merge is retained through repair, only the post-merge handoff reaches integration, and terminal stop forbids Stage 1.",
+      "evidence": [
+        "dispatch.mjs validates full canonical items, personal repository, session assurance, exact handoff/transition paths, material review evidence, ownership, non-goals, and the literal closure hook.",
+        "transition.mjs uses handoff-committed as the machine terminal and transition-repair after a successful merge with failed handoff.",
+        "The exact dispatch and transition RED tests passed; personal gate-route/trace tests are part of the 103-test combined pass."
+      ],
+      "materiality": true,
+      "authority": "R15; stage-delivery-implementation.md S0.4/S0.5; workflow-hardening.md; personal stage-done contract",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba and personal codex/cdt-stage-workflow-s0@0d85f1aa7dcaa791ea360098b8292ffb94f08859 final working trees, reviewed 2026-09-12",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+            "tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+            "tools/cdt-recovery/scripts/start-stage.mjs",
+            "skills/stage-done/references/handoff-refresh.md",
+            "skills/stage-done/tests/validate-trace.mjs"
+          ],
+          "tests": [
+            "emits a consumer-complete canonical dispatch packet",
+            "handoff failure after merge enters transition-repair without next-stage authority",
+            "pre-merge checkpoint is external evidence and only post-merge handoff reaches integration",
+            "every closure boundary preserves the exact dispatch session and transition paths"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI-FINAL-S0-PLANNING-04",
+      "reviewType": "cold-implementer",
+      "workItemIds": ["S0.5a", "S0.5c"],
+      "decision": "The general planning package and evaluation corpus fix all structural fields, review dispositions, filesystem roles, critical/held-out/positive cases, provenance hashes, unsafe outcomes, and rerun boundaries while leaving semantic approval external.",
+      "evidence": [
+        "The personal SKILL.md and work-item/readiness-review references were read in full; the literal filesystem checker returned ready=true with no issues or reviewItems.",
+        "validate-evals.mjs recomputes artifact, prompt, input, provenance, and coverage hashes and rejects unsafe or weakened corpus input.",
+        "Both exact personal RED tests passed and the combined personal suite passed 103 tests."
+      ],
+      "materiality": false,
+      "authority": "workflow-hardening.md S0.5a/S0.5c; personal implementation-plan readiness contract",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI-FINAL-S0-BROWSER-05",
+      "reviewType": "cold-implementer",
+      "workItemIds": ["S0.6"],
+      "decision": "The real Playwright JSON projection now flattens every spec/project result, requires the exact four ordered journey@project identities, and rejects missing, duplicate, unexpected, or incomplete results before capture evidence is accepted.",
+      "evidence": [
+        "playwrightReport.mjs maps every spec.tests row to title@projectName and validates exact cardinality.",
+        "capture.mjs passes the four desktop/mobile Stage 0 identities into projectPlaywrightResults before trace and screenshot adaptation.",
+        "playwrightReport.test.mjs exercises the real multi-project JSON shape; the exact discovery RED and 330-test QA suite passed."
+      ],
+      "materiality": true,
+      "authority": "R06, R11, R15; stage-delivery-implementation.md S0.6 browser evidence contract",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final Stage 0 working tree, reviewed 2026-09-12",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/evidence/playwrightReport.mjs",
+            "tools/cdt-recovery/scripts/capture.mjs",
+            "tools/cdt-recovery/test/evidence/playwrightReport.test.mjs",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs"
+          ],
+          "tests": [
+            "projects every configured journey and project from the real Playwright JSON shape",
+            "registers both viewports and lists every exact Stage 0 journey"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI-FINAL-S0-CLOSURE-06",
+      "reviewType": "cold-implementer",
+      "workItemIds": ["S0.7"],
+      "decision": "Final closure has a non-recursive typed gate, immutable A/E acceptance digest, independently observed personal source/install/rollback identity, exact packet/session/transition projections, one-merge repair semantics, committed handoff, and terminal stop; the typed result projects the installation digest and session/transition tuple only from a valid packet plus valid installation outcome, and it cannot authorize Stage 1.",
+      "evidence": [
+        "gateClosure.mjs validates personal installation with the injected read-only installation runtime before packet/evidence approval and includes its digest in packetBinding.",
+        "packet.mjs requires personalInstallationDigest and exact transition/session/current inventory/ownership/repository/source/reference identities.",
+        "installation.mjs rejects self-consistent or unobservable Git, byte, symlink, manifest, backup, and proof assertions; focused installation, handoff-boundary, and gate-hook tests pass, with recorded final suites at 330 QA tests and 103 personal tests.",
+        "The canonical personal run explicitly passes accepted closure binds one evidence digest through acceptance gate checkpoint and handoff, all six session and transition fields propagate beyond the closure gate, and operator-attested closure accepts its exact null ref and observability tuple."
+      ],
+      "materiality": true,
+      "authority": "R15; stage-delivery-implementation.md S0.3-S0.7; execution-contract A0.1-A0.5/E0.1-E0.3",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba and personal codex/cdt-stage-workflow-s0@0d85f1aa7dcaa791ea360098b8292ffb94f08859 final working trees, reviewed 2026-09-12",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/gateResult.mjs",
+            "tools/cdt-recovery/scripts/check.mjs",
+            "tools/cdt-recovery/test/evidence/installation.test.mjs",
+            "tools/cdt-recovery/test/cli/gate-hook.test.mjs",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s0/implementation-plan.json"
+          ],
+          "tests": [
+            "rejects self-consistent or unobservable candidate Git identity",
+            "binds Git source, installed bytes, manifest, symlinks, and independently inspected rollback proof",
+            "default adapter performs read-only Git, byte, lstat, and readlink observations",
+            "blocks closure without a validated personal installation receipt",
+            "canonical literal invocation reaches the gate and returns its typed schema",
+            "emits exact ready fields and validated digests",
+            "blocks with null packet digest when packet validation disagrees",
+            "preserves operator-attested null semantics from the validated packet",
+            "closure gate consumes the seven flattened validated boundary fields",
+            "accepted closure binds one evidence digest through acceptance gate checkpoint and handoff",
+            "all six session and transition fields propagate beyond the closure gate",
+            "operator-attested closure accepts its exact null ref and observability tuple",
+            "every closure boundary preserves the exact dispatch session and transition paths"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "analytics.json": { "metrics": [], "memberships": {} },
+  "features.json": { "release": "25.12", "features": [] },
+  "prs.json": { "features": [] },
+  "pr-evidence.json": [],
+  "metric-reconciliation.json": {},
+  "evidence-ledgers.json": {},
+  "evidence-attempts.json": {},
+  "findings.json": {},
+  "prevention.json": { "actions": [] }
+}

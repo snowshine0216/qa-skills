@@ -1,0 +1,257 @@
+{
+  "schema": "cdt-stage-contract/v1",
+  "workstreamId": "customer-defect-trends-recovery",
+  "revision": 1,
+  "approvedPlan": {
+    "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md",
+    "sha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
+    "approvalRef": "user-message:2026-09-12-stage-0-workflow-authorization",
+    "approvalScope": "stage-0-workflow-only",
+    "digestSet": [
+      { "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md", "sha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db", "disposition": "existing" },
+      { "path": "docs/plans/customer-defect-trends-recovery/data-and-ui-implementation.md", "sha256": "81e0d7c8f5d43e567cb4fae18f19a5c8d1c3b1afe627869d52a90b8bc968b4cc", "disposition": "existing" },
+      { "path": "docs/plans/customer-defect-trends-recovery/fresh-session-start.md", "sha256": "ad57452f50b4bb59badf7d282de05f828dcf6072fef8a6758023b53ab24d3241", "disposition": "existing" },
+      { "path": "docs/plans/customer-defect-trends-recovery/plan-quality-review.md", "sha256": "55208cffa5ca0130278e0cac56332e1bc0ce1d393aa25f121afcb9cff8f2f822", "disposition": "existing" },
+      { "path": "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md", "sha256": "0d0559b0dc909f9ab65ac306080ee455d9911784fddd6d097897f61127b30ffb", "disposition": "existing" },
+      { "path": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md", "sha256": "1f90f1e282fefe588554ade246d7162de45715ad9a0578365d49e1d4b43ab24b", "disposition": "existing" },
+      { "path": "docs/plans/customer-defect-trends-recovery/stage-delivery-implementation.md", "sha256": "06eddf6b754065fed2cc3805c264e6f54fd9cdc70b0bd7cf259376071aee4d69", "disposition": "existing" },
+      { "path": "docs/plans/customer-defect-trends-recovery/workflow-hardening.md", "sha256": "62478061d40f1cd92baaac8322497af1ef91c746eb702add2822dc7a5e7622ff", "disposition": "existing" },
+      { "path": "docs/plans/customer-defect-trends-recovery/worktree-disposition.md", "sha256": "8651d98341b68472a1367b7daa3fbb6f4d4f197a3092e3b6d168423df68fc4fd", "disposition": "existing" }
+    ]
+  },
+  "requirementBaseline": {
+    "sourcePath": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md",
+    "sourceSha256": "1f90f1e282fefe588554ade246d7162de45715ad9a0578365d49e1d4b43ab24b",
+    "entries": [
+      { "id": "R01", "acceptanceText": "December 2025→25.12, all months and year boundaries; rebuild from raw labels idempotently; before/after total reconciliation. Report-build, Jira Defect Release, source release, actual delivery/deployment and proven introduction stay separate.", "acceptanceTextDigest": "b891388399c3f177900008c771b82f453438681accaf94aafea57a57a10be1e4" },
+      { "id": "R02", "acceptanceText": "Retrieve versioned content and original executions with bounded query receipts. Search hit, Feature name, test ticket or present-day plan is insufficient. Explicit regressions: comment 101, capped Confluence continuation, implicated release outside newest 12 folders, historical version unavailable. Missing source is unknown, not “not tested.”", "acceptanceTextDigest": "6571cdebab33c77b3b222dc7adcd6d59665a96e55d7cc34e6f8cbf582b71b382" },
+      { "id": "R03", "acceptanceText": "Preserve taxonomy and orthogonal testing-gap state. Separate proposed, accepted and causal-proof status; contradiction invalidates dependent claims without erasing review history.", "acceptanceTextDigest": "a2da0245988282084260311380f57eb95f94317c434596de6382428cd48b5208" },
+      { "id": "R04", "acceptanceText": "Preserve clerk review, required-review queue, pending ages, sampling/audit provenance and field-specific qualification gates. Planning approval does not enable auto-acceptance. Tests must cover absent/expired authorization and unresolved audit outcomes.", "acceptanceTextDigest": "d762ad0a2d538d1004710a78f54ba59214534c0e003334162777d272c067ff8d" },
+      { "id": "R05", "acceptanceText": "Reconcile full population and removals, refresh timing and classifications, preserve human decisions/conflicts, resume safely; failed required sources never publish a falsely complete snapshot. Optional gaps remain explicit. No live full refresh is triggered merely to pass this planning review.", "acceptanceTextDigest": "b6dd23d41a9f0728450346c2617e7db6d664868fe3b0fe84e594838f27234387" },
+      { "id": "R06", "acceptanceText": "Reuse existing domain modules, primary output roots, immutable source versions, schema migrations and sanitized projections. No customer PII/credentials in new tracked captures. Exact source→bundle→API→UI traceability.", "acceptanceTextDigest": "d2e3fcf76d5b29c4a58db16d75f7d89cd5f27ef238a47ebfbe6cbc2ed6f7538d" },
+      { "id": "R07", "acceptanceText": "Customer-origin view begins with selected report-build customer population. Show source release distribution, source kind and unknowns; click bucket to exact tickets. Never attribute all 25.12 complaints to 25.12 Feature PRs.", "acceptanceTextDigest": "fe03a45f965c72c496e3054603e71aaaa315f32e7287c3b29f588a3cad321898" },
+      { "id": "R08", "acceptanceText": "Preserve Statistics, existing filters, trends/rankings, calendar, RCA and member drilldown. Give every count its denominator/window. Introduce navigation without deleting useful existing analysis.", "acceptanceTextDigest": "a55ca4d20e769612470bc5a897f58bd8bd739d59f7bcb0a981485f43c20a2831" },
+      { "id": "R09", "acceptanceText": "Browse 25.12/25.11/25.08 acquired Feature inventories with independent bundles, loading/error/empty states, back/forward and stale-response handling. Also browse other lineage-only labels, labelled “source evidence only; release inventory not collected.”", "acceptanceTextDigest": "77f41c3220b71260dd65d760ba645f4f721c694a25c61cca714bf441ac4f471f" },
+      { "id": "R10", "acceptanceText": "Queue→ticket→source Feature/Defect/other→relevant PR/file/revision→artifact inclusion/configuration→historical plan/check/attempt→causal dossier→action. Every edge carries provenance/status. Customer ticket and source release controls are independent.", "acceptanceTextDigest": "1ed8b6018c5842ffba3e788737b041e4c5c35499eac79c091a7a41a34c23fcfa" },
+      { "id": "R11", "acceptanceText": "Preserve C's queue, selected case, ordered six-node dossier and supporting evidence/action area. Do not restore the rejected top investigation summary/filter redesign. Expand the data and link destinations within those slots. Production queue is data-driven, not limited to three hardcoded prototype examples.", "acceptanceTextDigest": "efa5728f827b62eb19fc6091688db5dc45f592d7e67a67d9e945346acc6d09aa" },
+      { "id": "R12", "acceptanceText": "Account for all 24 existing IDs with formula/source/adapter/UI/attempt receipts. Show measured/proxy/unknown/deferred distinctions and member drilldown; successful fixture arithmetic alone does not fulfil real acquisition.", "acceptanceTextDigest": "8fb4ecdd7490022d1869cc60e206769a3e433d3f2f3dc13f5f35323f2db56095" },
+      { "id": "R13", "acceptanceText": "Released-change census independent of complaints; matched scope for T/C, requirements and execution coverage; code churn types; surface strata; maturity/exposure; effect sizes and uncertainty for eligible comparisons. No arbitrary risk score or causal interpretation from association.", "acceptanceTextDigest": "de0677419952632667814be08d5443e44b216b4c0f061e1bba9584484a83946a" },
+      { "id": "R14", "acceptanceText": "Render supported source observations even without a fitted contrast or CDA proof. Each finding has counts, member links, scope, supporting/contradictory evidence, limitations and next decision. Empty states name actual acquisition gaps. No fabricated finding to fill a card.", "acceptanceTextDigest": "d709fea07d05944b9a76277a4c701082bee1bb657a8ed81080bce62c4595ce16" },
+      { "id": "R15", "acceptanceText": "One stage per root session; executed A checks, captured E checks, explicit user review, stage→integration merge, committed handoff, hard stop. Main merge only after final review.", "acceptanceTextDigest": "4f799258c4bb94780c9b9a55fdee4625eb2c0dcd9d54eb06476bd6678ceb34a4" }
+    ]
+  },
+  "requirements": [
+    { "id": "R01", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "b891388399c3f177900008c771b82f453438681accaf94aafea57a57a10be1e4", "stages": ["1", "7"], "disposition": "accepted" },
+    { "id": "R02", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "6571cdebab33c77b3b222dc7adcd6d59665a96e55d7cc34e6f8cbf582b71b382", "stages": ["4", "7"], "disposition": "accepted" },
+    { "id": "R03", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "a2da0245988282084260311380f57eb95f94317c434596de6382428cd48b5208", "stages": ["4", "6", "7"], "disposition": "accepted" },
+    { "id": "R04", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "d762ad0a2d538d1004710a78f54ba59214534c0e003334162777d272c067ff8d", "stages": ["6", "7"], "disposition": "accepted" },
+    { "id": "R05", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "b6dd23d41a9f0728450346c2617e7db6d664868fe3b0fe84e594838f27234387", "stages": ["1", "7"], "disposition": "accepted" },
+    { "id": "R06", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "d2e3fcf76d5b29c4a58db16d75f7d89cd5f27ef238a47ebfbe6cbc2ed6f7538d", "stages": ["0", "1", "2", "3", "4", "5", "6", "7"], "disposition": "accepted" },
+    { "id": "R07", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "fe03a45f965c72c496e3054603e71aaaa315f32e7287c3b29f588a3cad321898", "stages": ["2", "7"], "disposition": "accepted" },
+    { "id": "R08", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "a55ca4d20e769612470bc5a897f58bd8bd739d59f7bcb0a981485f43c20a2831", "stages": ["2", "5", "7"], "disposition": "accepted" },
+    { "id": "R09", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "77f41c3220b71260dd65d760ba645f4f721c694a25c61cca714bf441ac4f471f", "stages": ["1", "2", "7"], "disposition": "accepted" },
+    { "id": "R10", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "1ed8b6018c5842ffba3e788737b041e4c5c35499eac79c091a7a41a34c23fcfa", "stages": ["3", "4", "6", "7"], "disposition": "accepted" },
+    { "id": "R11", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "efa5728f827b62eb19fc6091688db5dc45f592d7e67a67d9e945346acc6d09aa", "stages": ["0", "3", "4", "6", "7"], "disposition": "accepted" },
+    { "id": "R12", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "8fb4ecdd7490022d1869cc60e206769a3e433d3f2f3dc13f5f35323f2db56095", "stages": ["1", "5", "7"], "disposition": "accepted" },
+    { "id": "R13", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "de0677419952632667814be08d5443e44b216b4c0f061e1bba9584484a83946a", "stages": ["3", "4", "5", "6", "7"], "disposition": "accepted" },
+    { "id": "R14", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "d709fea07d05944b9a76277a4c701082bee1bb657a8ed81080bce62c4595ce16", "stages": ["2", "6", "7"], "disposition": "accepted" },
+    { "id": "R15", "sourceRef": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md#r01r15-baseline", "acceptanceTextDigest": "4f799258c4bb94780c9b9a55fdee4625eb2c0dcd9d54eb06476bd6678ceb34a4", "stages": ["0", "1", "2", "3", "4", "5", "6", "7"], "disposition": "accepted" }
+  ],
+  "reference": {
+    "manifestPath": "docs/design/customer-defect-trends/recovery-reference/manifest.json",
+    "sha256": "c947d78ef8674167106c303f8838a68219e4c79dc4482ea55f55533e228734c4"
+  },
+  "repo": {
+    "rootIdentity": "github.com/xuyin_mstr/qa-skills",
+    "integration": "codex/cdt-recovery",
+    "finalBase": "main"
+  },
+  "personalRepository": {
+    "rootIdentity": "/Users/xuyin/.agents",
+    "stageBranch": "codex/cdt-stage-workflow-s0",
+    "integration": "codex/cdt-stage-workflow",
+    "baseCommit": "0d85f1aa7dcaa791ea360098b8292ffb94f08859",
+    "installedRoot": "/Users/xuyin/.agents",
+    "ownedPaths": ["skills/implementation-plan/", "skills/implement/SKILL.md", "skills/wayfinder/SKILL.md", "skills/wayfinder/references/implementation-readiness.md", "skills/ship/SKILL.md", "skills/ship/workflow/00-detect-platform.md", "skills/ship/workflow/01-preflight.md", "skills/ship/workflow/03-merge-base.md", "skills/ship/workflow/04-test-bootstrap.md", "skills/ship/workflow/05-run-tests.md", "skills/ship/workflow/06-coverage-audit.md", "skills/ship/workflow/07-plan-completion.md", "skills/ship/workflow/08-pre-landing-review.md", "skills/ship/workflow/09-adversarial-review.md", "skills/ship/workflow/10-version-bump.md", "skills/ship/workflow/11-changelog.md", "skills/ship/workflow/12-todos.md", "skills/ship/workflow/13-commit.md", "skills/ship/workflow/15-create-pr.md", "skills/stage-done/", "skills/handoff/SKILL.md", "templates/plan-template.md", "templates/handoff-template.md"]
+  },
+  "decisionGates": [
+    {
+      "id": "D-NAV-01",
+      "topic": "A/B navigation proposal and Statistics retention",
+      "status": "pending-user-decision",
+      "requiredBeforeStage": "2",
+      "userDecisionRef": null,
+      "stage0ApprovalApplies": false
+    }
+  ],
+  "pathCatalog": [
+    { "path": "skills/customer-defect-trends/", "disposition": "existing", "purpose": "current production owner" },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/", "disposition": "proposed", "purpose": "Stage 0 hermetic browser acceptance journeys and evidence capture" },
+    { "path": "tools/cdt-recovery/", "disposition": "proposed", "purpose": "stage workflow gate" },
+    { "path": "vitest.config.js", "disposition": "proposed", "purpose": "Stage 0 recovery browser-spec discovery boundary" },
+    { "path": "docs/design/customer-defect-trends/recovery-reference/", "disposition": "proposed", "purpose": "tracked sanitized acceptance derivative" },
+    { "path": "docs/plans/customer-defect-trends-recovery/", "disposition": "existing", "purpose": "reviewed recovery workflow and executable contract" },
+    { "path": "docs/agents/implementation-plans.md", "disposition": "proposed", "purpose": "repository implementation-plan entry point" },
+    { "path": "AGENTS.md", "disposition": "proposed", "purpose": "Stage 0 repository implementation-plan workflow pointer" },
+    { "path": ".codex/agents/implementer.toml", "disposition": "existing", "purpose": "reviewed implementer dispatch configuration" },
+    { "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md", "disposition": "proposed", "purpose": "Stage 0 refreshed fresh-session handoff" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/", "disposition": "proposed", "purpose": "stage evidence receipts and refreshed handoff inputs" },
+    { "path": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/", "disposition": "historical", "purpose": "preserved source prototype" },
+    { "path": ".scratch/customer-defect-enhancements/quantitative-contract.md", "disposition": "historical", "purpose": "accepted decision authority" }
+  ],
+  "stageOrder": ["0", "1", "2", "3", "4", "5", "6", "7"],
+  "stages": {
+    "0": {
+      "milestone": "Every retained file has a reviewed disposition, and a tested stage gate binds one approved milestone to its evidence, integration target and fresh-session handoff.",
+      "branch": "codex/cdt-recovery-s0",
+      "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s0/transition-receipt.json",
+      "dependencies": [],
+      "workItems": ["S0.1", "S0.2", "S0.3", "S0.4", "S0.5", "S0.5a", "S0.5b", "S0.5c", "S0.6", "S0.7"],
+      "ownedChanges": [
+        { "path": "tools/cdt-recovery/", "disposition": "proposed" },
+        { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/", "disposition": "proposed" },
+        { "path": "vitest.config.js", "disposition": "proposed" },
+        { "path": "docs/design/customer-defect-trends/recovery-reference/", "disposition": "proposed" },
+        { "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json", "disposition": "proposed" },
+        { "path": "docs/agents/implementation-plans.md", "disposition": "proposed" },
+        { "path": "AGENTS.md", "disposition": "proposed" },
+        { "path": ".codex/agents/implementer.toml", "disposition": "existing" },
+        { "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md", "disposition": "proposed" },
+        { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/", "disposition": "proposed" }
+      ],
+      "automated": [
+        { "id": "A0.1", "argv": ["npx", "vitest", "run", "tools/cdt-recovery/test"], "cwd": ".", "expectedTests": ["records a staged foreign file with exact porcelain and blob identity", "verifies the tracked sanitized reference against its frozen sources", "accepts IDs, counts, exit and evidence parsed from hashed report bytes", "accepts the exact reviewed stage to integration topology", "post-acceptance A/E or candidate identity mutation invalidates approval while dispatch stays fixed"], "assertions": { "exitCode": 0, "minimumTests": 1 } },
+        { "id": "A0.2", "argv": ["npx", "vitest", "run", "tools/cdt-recovery/test/cli/gate-hook.test.mjs", "-t", "canonical literal invocation reaches the gate and returns its typed schema"], "cwd": ".", "expectedTests": ["canonical literal invocation reaches the gate and returns its typed schema"], "assertions": { "exitCode": 0, "minimumTests": 1 } },
+        { "id": "A0.3", "argv": ["npx", "vitest", "run", "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs"], "cwd": ".", "expectedTests": ["lists serve in usage and binds via serveOnce"], "assertions": { "exitCode": 0, "minimumTests": 1 } },
+        { "id": "A0.4", "argv": ["node", "--test", "skills/implementation-plan/tests/*.test.mjs", "skills/stage-done/tests/*.test.mjs"], "cwd": "/Users/xuyin/.agents", "expectedTests": ["accepts a concrete item while requiring semantic review", "implement executes one approved active packet and stops without committing", "pure validator recomputes every artifact, prompt, input, and provenance hash", "requires ordered acceptance gate checkpoint merge handoff and stop"], "assertions": { "exitCode": 0, "minimumTests": 1 } },
+        { "id": "A0.5", "argv": ["npx", "vitest", "run", "tools/cdt-recovery/test/contract/modelPolicy.test.mjs"], "cwd": ".", "expectedTests": ["verifies matching requested, configured, loaded, and resolved Sol/high", "reports runtime resolution unobservable only after configuration and loaded identity verify", "does not use unobservable runtime metadata to hide a loaded mismatch"], "assertions": { "exitCode": 0, "minimumTests": 1 } }
+      ],
+      "visual": [
+        { "id": "E0.1", "urlState": "docs/plans/customer-defect-trends-recovery/worktree-disposition.md", "viewport": { "width": 1440, "height": 900 }, "actions": ["open disposition", "review dry-run closure"], "expectedVisibleClaims": ["QPO/CQT excluded", "one stage", "explicit integration", "handoff then stop"], "artifactKinds": ["markdown", "html"] },
+        { "id": "E0.2", "urlState": "docs/design/customer-defect-trends/recovery-reference/index.html?case=BCIN-6936", "viewport": { "width": 1440, "height": 900 }, "actions": ["open desktop", "select each queue case", "open mobile"], "expectedVisibleClaims": ["ticket queue", "six ordered nodes", "supporting evidence", "proposed action", "no top summary"], "artifactKinds": ["html", "png-desktop", "png-mobile"] },
+        { "id": "E0.3", "urlState": "output/customer-defect-trends/recovery/s0/planning-workflow-review.html", "viewport": { "width": 1440, "height": 900 }, "actions": ["inspect evaluations", "inspect dispatch receipts"], "expectedVisibleClaims": ["outline rejected", "positive reference retained", "Sol/high observability disclosed"], "artifactKinds": ["html", "json"] }
+      ],
+      "mandatorySourceAttempts": [],
+      "decisionRefs": [],
+      "rollback": "Revert only Stage 0 candidate commits; restore preserved files only from digest-verified backups. Retain source prototype, evidence and worktree."
+    },
+    "1": {
+      "milestone": "All three acquired release inventories are independently readable from persisted bundles, and refresh/calendar behavior preserves the correct population and reviewed history.",
+      "branch": "codex/cdt-recovery-s1",
+      "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/transition-receipt.json",
+      "dependencies": ["0"],
+      "workItems": ["S1.1", "S1.2", "S1.3", "S1.4", "S1.5"],
+      "ownedChanges": [{ "path": "skills/customer-defect-trends/scripts/lib/", "disposition": "proposed" }, { "path": "skills/customer-defect-trends/scripts/test/", "disposition": "proposed" }],
+      "automated": [
+        { "id": "A1.1", "argv": ["npx", "vitest", "run", "skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs", "skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs"], "cwd": ".", "expectedTests": ["persisted release reads", "calendar and refresh invariants"], "assertions": { "exitCode": 0, "minimumTests": 1 } },
+        { "id": "A1.2", "argv": ["npx", "vitest", "run", "skills/customer-defect-trends/scripts/test"], "cwd": ".", "expectedTests": ["CDT domain regression"], "assertions": { "exitCode": 0, "minimumTests": 1 } }
+      ],
+      "visual": [{ "id": "E1.1", "urlState": "http://127.0.0.1:4320/", "viewport": { "width": 1440, "height": 900 }, "actions": ["switch 25.12", "switch 25.11", "switch 25.08"], "expectedVisibleClaims": ["three independent inventories", "source revision", "population reconciliation"], "artifactKinds": ["html", "png", "api-json"] }],
+      "mandatorySourceAttempts": ["25.12 release inventory", "25.11 release inventory", "25.08 release inventory"],
+      "decisionRefs": [],
+      "rollback": "Select the prior validated bundle pointer; retain immutable versions and reviewed history."
+    },
+    "2": {
+      "milestone": "A user can retain existing Statistics, trace a report-build cohort into earlier/same/later/unknown source buckets, and browse each release inventory without mixing populations.",
+      "branch": "codex/cdt-recovery-s2",
+      "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/transition-receipt.json",
+      "dependencies": ["1"],
+      "workItems": ["S2.1", "S2.2", "S2.3", "S2.4", "S2.5"],
+      "ownedChanges": [{ "path": "skills/customer-defect-trends/static/", "disposition": "proposed" }, { "path": "skills/customer-defect-trends/scripts/lib/projection/", "disposition": "proposed" }],
+      "automated": [
+        { "id": "A2.1", "argv": ["npx", "playwright", "test", "--config", "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs", "origins.spec.mjs"], "cwd": ".", "expectedTests": ["Statistics retention", "origins and navigation"], "assertions": { "exitCode": 0, "minimumTests": 1 } },
+        { "id": "A2.2", "argv": ["npx", "playwright", "test", "skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs", "skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs", "--project=chromium", "--reporter=list,json"], "cwd": ".", "expectedTests": ["customer-defect-trends.spec.mjs", "release-switch-race.spec.mjs"], "assertions": { "exitCode": 0, "minimumTests": 2 } }
+      ],
+      "visual": [{ "id": "E2.1", "urlState": "http://127.0.0.1:4320/", "viewport": { "width": 1440, "height": 900 }, "actions": ["open Statistics", "open origins", "select earlier and unknown", "use mobile history"], "expectedVisibleClaims": ["Statistics retained", "report build distinct from source release", "exact bucket members"], "artifactKinds": ["html", "png-desktop", "png-mobile", "trace"] }],
+      "mandatorySourceAttempts": ["customer origin lineage projection"],
+      "decisionRefs": ["D-NAV-01"],
+      "rollback": "Revert presentation/read code while retaining additive evidence and accepted lineage."
+    },
+    "3": {
+      "milestone": "Each pilot ticket opens the restored six-step investigation layout with evidence-backed introducing-source, code and affected-artifact relationships or a specific unresolved reason.",
+      "branch": "codex/cdt-recovery-s3",
+      "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/transition-receipt.json",
+      "dependencies": ["2"],
+      "workItems": ["S3.1", "S3.2", "S3.3", "S3.4", "S3.5"],
+      "ownedChanges": [{ "path": "skills/customer-defect-trends/static/investigation/", "disposition": "proposed" }, { "path": "skills/customer-defect-trends/scripts/lib/investigation/", "disposition": "proposed" }],
+      "automated": [{ "id": "A3.1", "argv": ["npx", "vitest", "run", "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs", "skills/customer-defect-trends/scripts/test/http/cases.test.mjs", "skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs"], "cwd": ".", "expectedTests": ["ticket to source to code to artifact"], "assertions": { "exitCode": 0, "minimumTests": 1 } }],
+      "visual": [{ "id": "E3.1", "urlState": "http://127.0.0.1:4320/investigation", "viewport": { "width": 1440, "height": 900 }, "actions": ["open BCIN-6936", "open BCDA-9507", "open unknown case", "compare mobile"], "expectedVisibleClaims": ["restored six-node order", "specific unresolved reasons", "no top summary"], "artifactKinds": ["html", "png-desktop", "png-mobile", "six-case-receipts"] }],
+      "mandatorySourceAttempts": ["six pilot complaint sources", "relevant PR and revision", "artifact identity"],
+      "decisionRefs": [],
+      "rollback": "Revert Stage 3 readers and UI; retain case captures and immutable source receipts."
+    },
+    "4": {
+      "milestone": "The six pilot dossiers distinguish historical applicable tests and actual executions from later, unrelated or unavailable evidence, with auditable coverage cells.",
+      "branch": "codex/cdt-recovery-s4",
+      "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/transition-receipt.json",
+      "dependencies": ["3"],
+      "workItems": ["S4.1", "S4.2", "S4.3", "S4.4", "S4.5", "S4.6"],
+      "ownedChanges": [{ "path": "skills/customer-defect-trends/scripts/lib/evidence/", "disposition": "proposed" }, { "path": "skills/customer-defect-trends/scripts/lib/classification/", "disposition": "proposed" }],
+      "automated": [{ "id": "A4.1", "argv": ["npx", "vitest", "run", "skills/customer-defect-trends/scripts/test/evidence", "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs", "skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs"], "cwd": ".", "expectedTests": ["historical retrieval", "execution applicability", "coverage cells"], "assertions": { "exitCode": 0, "minimumTests": 1 } }],
+      "visual": [{ "id": "E4.1", "urlState": "http://127.0.0.1:4320/investigation", "viewport": { "width": 1440, "height": 900 }, "actions": ["trace code", "open historical assertion", "open actual attempt", "inspect later evidence"], "expectedVisibleClaims": ["historical and later evidence separated", "artifact applicability", "unavailable reason"], "artifactKinds": ["html", "png", "six-acquisition-receipts"] }],
+      "mandatorySourceAttempts": ["Jira comment 101", "Confluence continuation", "older-than-12 release folder", "historical content version", "original execution identity"],
+      "decisionRefs": [],
+      "rollback": "Retain original source bytes and case versions; select prior validated references without erasing contradictions."
+    },
+    "5": {
+      "milestone": "All 24 metric IDs have tested production presentation and real source-attempt dispositions, and eligible release/surface comparisons reconcile to their exact populations.",
+      "branch": "codex/cdt-recovery-s5",
+      "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s5/transition-receipt.json",
+      "dependencies": ["4"],
+      "workItems": ["S5.1", "S5.2", "S5.3", "S5.4", "S5.5"],
+      "ownedChanges": [{ "path": "skills/customer-defect-trends/scripts/lib/analytics/", "disposition": "proposed" }, { "path": "skills/customer-defect-trends/static/", "disposition": "proposed" }],
+      "automated": [{ "id": "A5.1", "argv": ["npx", "vitest", "run", "skills/customer-defect-trends/scripts/test/analytics", "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs"], "cwd": ".", "expectedTests": ["24 metric inventory", "source to UI calculations"], "assertions": { "exitCode": 0, "minimumTests": 24 } }],
+      "visual": [{ "id": "E5.1", "urlState": "http://127.0.0.1:4320/statistics", "viewport": { "width": 1440, "height": 900 }, "actions": ["switch releases", "open metric drawer", "open numerator", "open denominator", "inspect mobile"], "expectedVisibleClaims": ["24 dispositions", "measured proxy withheld deferred", "exact members and scope"], "artifactKinds": ["html", "png-desktop", "png-mobile", "fulfillment-receipt"] }],
+      "mandatorySourceAttempts": ["diff and predecessor inventory", "requirement inventory", "execution attempts", "coverage instrumentation or typed unavailability", "exposure or typed unavailability"],
+      "decisionRefs": [],
+      "rollback": "Revert stage code while retaining versioned definitions, captures and prior bundle pointers."
+    },
+    "6": {
+      "milestone": "Supported findings lead into case investigations and reviewed action proposals, with proof, action application and later effectiveness kept distinct.",
+      "branch": "codex/cdt-recovery-s6",
+      "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/transition-receipt.json",
+      "dependencies": ["5"],
+      "workItems": ["S6.1", "S6.2", "S6.3", "S6.4", "S6.5"],
+      "ownedChanges": [{ "path": "skills/customer-defect-trends/scripts/lib/investigation/", "disposition": "proposed" }, { "path": "skills/customer-defect-trends/scripts/lib/prevention/", "disposition": "proposed" }],
+      "automated": [{ "id": "A6.1", "argv": ["npx", "vitest", "run", "skills/customer-defect-trends/scripts/test/investigation", "skills/customer-defect-trends/scripts/test/prevention", "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs"], "cwd": ".", "expectedTests": ["finding to dossier to action", "review gates"], "assertions": { "exitCode": 0, "minimumTests": 1 } }],
+      "visual": [{ "id": "E6.1", "urlState": "http://127.0.0.1:4320/findings", "viewport": { "width": 1440, "height": 900 }, "actions": ["open supported finding", "follow evidence", "open proposal", "inspect lifecycle state"], "expectedVisibleClaims": ["counts and limitations", "proposed approved applied proven distinct", "C structure unchanged"], "artifactKinds": ["html", "png", "proof-search-receipts"] }],
+      "mandatorySourceAttempts": ["hypothesis eligibility", "case proof search", "action evidence"],
+      "decisionRefs": [],
+      "rollback": "Revert Stage 6 presentation and adapters; preserve review, proposal and trial event history."
+    },
+    "7": {
+      "milestone": "The actual served dashboard satisfies every accepted requirement or explicitly reviewed limitation, with a reproducible end-to-end evidence packet and an integration-to-main review ready.",
+      "branch": "codex/cdt-recovery-s7",
+      "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/transition-receipt.json",
+      "dependencies": ["6"],
+      "workItems": ["S7.1", "S7.2", "S7.3", "S7.4"],
+      "ownedChanges": [{ "path": "skills/customer-defect-trends/", "disposition": "proposed" }, { "path": "tools/cdt-recovery/test/isolation/", "disposition": "proposed" }, { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/", "disposition": "proposed" }],
+      "automated": [
+        { "id": "A7.1", "argv": ["npx", "playwright", "test", "--config", "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs", "skills/customer-defect-trends/scripts/test/browser/recovery/end-to-end.spec.mjs"], "cwd": ".", "expectedTests": ["J-END-01", "J-END-02", "J-END-03", "J-END-04", "J-END-05", "J-END-06", "J-END-07", "J-END-08"], "assertions": { "exitCode": 0, "minimumTests": 8 } },
+        { "id": "A7.2", "argv": ["npm", "test"], "cwd": ".", "expectedTests": ["repository regression"], "assertions": { "exitCode": 0, "minimumTests": 1 } },
+        { "id": "A7.3", "argv": ["node", "tools/cdt-recovery/scripts/capture.mjs", "--stage", "7", "--url", "http://127.0.0.1:4320/"], "cwd": ".", "expectedTests": ["served identity and journey capture"], "assertions": { "exitCode": 0, "minimumTests": 1 } }
+      ],
+      "visual": [{ "id": "E7.1", "urlState": "http://127.0.0.1:4320/", "viewport": { "width": 1440, "height": 900 }, "actions": ["open final review", "run full desktop journey", "run full mobile journey", "compare frozen C"], "expectedVisibleClaims": ["R01-R15 disposition", "restored C preserved", "explicit evidence limits", "integration to main review only"], "artifactKinds": ["html", "png-desktop", "png-mobile", "trace", "requirement-ledger"] }],
+      "mandatorySourceAttempts": ["actual 4320 served identity", "all unresolved required source attempts"],
+      "decisionRefs": [],
+      "rollback": "Revert only reproduced integration fixes; preserve immutable evidence, review history and stage merge records."
+    }
+  },
+  "amendments": [],
+  "modelPolicy": {
+    "role": "implementer",
+    "model": "gpt-5.6-sol",
+    "reasoningEffort": "high",
+    "fallback": "forbidden-without-user-change",
+    "userDecisionRef": "user-message:2026-09-12-sol-high",
+    "configurationDigest": "b121ea7cad0b2ae527c1c32798dcd6508d629ca590610be3c538aad8e09c8199"
+  }
+}

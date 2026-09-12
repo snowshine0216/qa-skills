@@ -1,0 +1,143 @@
+{
+  "schema": "cdt-reference-manifest/v1",
+  "revision": 1,
+  "derivativeRoot": "docs/design/customer-defect-trends/recovery-reference",
+  "restoredC": {
+    "nodeLabels": [
+      "Customer issue",
+      "Introducing change",
+      "Affected artifact",
+      "Applicable tests",
+      "Investigation",
+      "Learning action"
+    ],
+    "layout": [
+      "ticket-queue",
+      "selected-ticket",
+      "ordered-six-node-dossier",
+      "supporting-evidence",
+      "proposed-action"
+    ],
+    "excluded": [
+      "rejected-top-investigation-summary",
+      "live-942-record-population",
+      "raw-cqt-corpus"
+    ]
+  },
+  "acceptanceInputs": [
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md",
+      "purpose": "R01-R15 acceptance baseline",
+      "sha256": "1f90f1e282fefe588554ade246d7162de45715ad9a0578365d49e1d4b43ab24b"
+    },
+    {
+      "path": ".scratch/customer-defect-enhancements/quantitative-contract.md",
+      "purpose": "accepted quantitative contract",
+      "sha256": "c568a8c6e18b3aec1b4f56104fc12de89cec809815693617dcb8ab256e1b738c"
+    },
+    {
+      "path": ".scratch/customer-defect-enhancements/issues/03-correctness-and-refresh.md",
+      "purpose": "accepted refresh conflict answer",
+      "sha256": "a3e4a0245226539328462f0a799b4ba82fb6486b56e25d2081789204f105c06a"
+    },
+    {
+      "path": ".scratch/customer-defect-enhancements/issues/04-cohorts-and-metrics.md",
+      "purpose": "accepted cohort and metrics answer",
+      "sha256": "38ee2a36a0770eb1c55ee43c400fb89012cf228af1605b18eeade1f32f662b88"
+    },
+    {
+      "path": ".scratch/customer-defect-enhancements/issues/05-evidence-and-causation.md",
+      "purpose": "accepted evidence and causation answer",
+      "sha256": "680ddc63fadd31861e4ba4fd27cc64a57d79d519ed49c5f43552122338d7699e"
+    },
+    {
+      "path": ".scratch/customer-defect-enhancements/issues/06-review-and-acceptance.md",
+      "purpose": "accepted audit answer",
+      "sha256": "a2e8f87714124a1f6e1ea3e699e72fb8393019e27674263721d13138022643bc"
+    },
+    {
+      "path": ".scratch/customer-defect-enhancements/issues/07-prevention-and-manager-decisions.md",
+      "purpose": "accepted prevention answer",
+      "sha256": "51bd66ae5eabe683e0cf05160cb19d4ff283ae11a63ff29198bffb3b5d542b56"
+    },
+    {
+      "path": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/styles.css",
+      "purpose": "selected source base theme",
+      "sha256": "465c3ab59e47bd9d10792d18864709e32e8c8d41c919504f4beb571145fd07e8"
+    }
+  ],
+  "files": [
+    {
+      "relativePath": "README.md",
+      "sourcePath": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/README.md",
+      "purpose": "operator-notes",
+      "sourceSha256": "bfd750999891e0f8e3c4eb3d8e1b1b71de47e1c7575e5dcf3ae5facf91b8dc3f",
+      "derivativeSha256": "0308a5e538ef8156ebc15a76fe9fa834e66670e06a491a2275610c819ab18cdc",
+      "sanitization": { "policy": "portable-restored-c-only", "version": "1" },
+      "licenceRef": null
+    },
+    {
+      "relativePath": "index.html",
+      "sourcePath": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/index.html",
+      "purpose": "portable-entrypoint",
+      "sourceSha256": "bded19bcb559e93fc308143133563d563c9aff16f55321e86148ef8e8afcf197",
+      "derivativeSha256": "fc2e1430cd2f8a65b073a3dbe4b64672581f94eaedcfd42a2376bed682e1aba2",
+      "sanitization": { "policy": "portable-restored-c-only", "version": "1" },
+      "licenceRef": null
+    },
+    {
+      "relativePath": "app.mjs",
+      "sourcePath": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/src/variant-c.mjs",
+      "purpose": "restored-c-layout",
+      "sourceSha256": "5d749bf1edfedb3e41c232e3ae9091fa6f980a64dbe0f079e9657466fa78e58a",
+      "derivativeSha256": "1161b6bec357c8c4e2cee7de22f861fa113b7445d4bc246d5a5957e79365c41d",
+      "sanitization": { "policy": "portable-restored-c-only", "version": "1" },
+      "licenceRef": null
+    },
+    {
+      "relativePath": "styles.css",
+      "sourcePath": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/variants.css",
+      "purpose": "restored-c-presentation",
+      "sourceSha256": "9b43fb25ad248e16a4dd93864f8fd267235666ab3b32250e7f6395f70cb8ea9b",
+      "derivativeSha256": "fa1676ec4d8adaeb495982a4445c8a65ba2e00460a875b0cbd339662532c0703",
+      "sanitization": { "policy": "c-selectors-plus-pinned-base-theme", "version": "1" },
+      "licenceRef": null
+    },
+    {
+      "relativePath": "assets/source-sans-3-latin-400.woff2",
+      "sourcePath": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/assets/source-sans-3-latin-400.woff2",
+      "purpose": "font",
+      "sourceSha256": "0f73f35e08cde0a2f10c109c6e01d71459d97e4099ecd9a50f1b6c0209e4de2b",
+      "derivativeSha256": "0f73f35e08cde0a2f10c109c6e01d71459d97e4099ecd9a50f1b6c0209e4de2b",
+      "sanitization": { "policy": "byte-preserving-font", "version": "1" },
+      "licenceRef": "licences/OFL-1.1.txt"
+    },
+    {
+      "relativePath": "assets/source-sans-3-latin-600.woff2",
+      "sourcePath": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/assets/source-sans-3-latin-600.woff2",
+      "purpose": "font",
+      "sourceSha256": "14527d193b0e30bc32ef931549a246cdfd286573bb12869b7e052b8101a39d38",
+      "derivativeSha256": "14527d193b0e30bc32ef931549a246cdfd286573bb12869b7e052b8101a39d38",
+      "sanitization": { "policy": "byte-preserving-font", "version": "1" },
+      "licenceRef": "licences/OFL-1.1.txt"
+    },
+    {
+      "relativePath": "assets/source-serif-4-latin-700.woff2",
+      "sourcePath": ".scratch/customer-defect-enhancements/followup-2026-09-11/prototypes/dashboard-followup/assets/source-serif-4-latin-700.woff2",
+      "purpose": "font",
+      "sourceSha256": "7691c51bc286a9014db0048277d2c3f2ad0a90b533dc8adfb16cb22a95390d39",
+      "derivativeSha256": "7691c51bc286a9014db0048277d2c3f2ad0a90b533dc8adfb16cb22a95390d39",
+      "sanitization": { "policy": "byte-preserving-font", "version": "1" },
+      "licenceRef": "licences/OFL-1.1.txt"
+    },
+    {
+      "relativePath": "licences/OFL-1.1.txt",
+      "sourcePath": null,
+      "purpose": "font-licence",
+      "sourceSha256": null,
+      "derivativeSha256": "490332d5c3ff08d601eea46ce573a6c94b9dc9182a47c7df59dcaea6fa17243d",
+      "sanitization": { "policy": "canonical-licence-text", "version": "1" },
+      "licenceRef": null
+    }
+  ]
+}
