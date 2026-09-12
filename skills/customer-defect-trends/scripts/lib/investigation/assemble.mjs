@@ -5,6 +5,7 @@ import { fitDriverModel } from '../analytics/models.mjs'
 import { summarizeBatch } from './batch.mjs'
 import { freezeRegistry, gateHypothesis } from './hypotheses.mjs'
 import { classifyDriverClaim } from './proof.mjs'
+import { buildSourceObservation } from './observations.mjs'
 
 const asOutcomeFlag = (value) => value === true || value === 'escape'
 
@@ -92,6 +93,7 @@ export function assembleInvestigation(input, { findings, eligibility } = {}) {
     claims: claimsOf(input, findings ?? {}),
     models: fitDriverModel(input.modelInput),
     dossiers: input.investigation?.dossiers ?? null,
+    sourceObservation: buildSourceObservation(input.investigation?.sourceObservation),
   }
 }
 

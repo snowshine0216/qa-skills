@@ -22,6 +22,7 @@ const GAP_REASONS = Object.freeze({
 const SHARE_MARKERS = Object.freeze(['share', 'coverage', 'yield', 'completeness'])
 
 const gapUnit = (metricId) => {
+  if (metricId === 'relative-delivered-churn') return 'ratio'
   if (String(metricId).endsWith('-churn')) return 'loc'
   return SHARE_MARKERS.some((marker) => String(metricId).includes(marker)) ? 'share' : null
 }

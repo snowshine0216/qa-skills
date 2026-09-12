@@ -86,7 +86,7 @@ const seriesDots = (series, rows, axes) => series.flatMap((item) => item.values.
 
 const seriesHits = (series, rows, axes) => series.flatMap((item) => (
   item.values.flatMap((value, i) => (hasTrendValue(value) ? [`
-  <circle class="trend-hit" cx="${plotX(i, rows.length)}" cy="${plotY(value, maxFor(item, axes))}" r="6"
+  <circle class="trend-hit" cx="${plotX(i, rows.length)}" cy="${plotY(value, maxFor(item, axes))}" r="2.5"
     data-trend-point="${i}" ${seriesAttrs(item, rows[i])} tabindex="0" role="button"
     aria-label="${escapeHtml(`${rows[i].name} ${item.label} ${item.formatValue?.(value) ?? value}`)}" />
 `] : [])))).join('')

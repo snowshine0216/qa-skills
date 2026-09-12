@@ -8,11 +8,37 @@ export function parseJsonText(text) {
 }
 
 const json = async (response) => {
-  const parsed = parseJsonText(await response.text())
+  const text = await response.text()
+  const parsed = parseJsonText(text)
+  if (!response.ok) {
+    const detail = parsed.body?.message ?? parsed.body?.error ?? text.trim()
+    const suffix = detail ? `: ${detail}` : ''
+    const error = new Error(`Request failed (${response.status} ${response.statusText})${suffix}`)
+    Object.assign(error, { status: response.status, body: parsed.body, response })
+    throw error
+  }
+  if (!parsed.ok || parsed.body == null) {
+    const error = new Error(`Malformed JSON response (${response.status} ${response.statusText})`)
+    Object.assign(error, { status: response.status, body: null, response })
+    throw error
+  }
   return { response, body: parsed.body, parseOk: parsed.ok }
 }
 
-export const getJson = (path) => fetch(path).then(json)
+const fetchWithTimeout = async (path, timeoutMs = 15_000) => {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(path, { signal: controller.signal })
+  } catch (cause) {
+    if (!controller.signal.aborted) throw cause
+    throw new Error(`Request timed out after ${timeoutMs}ms: ${path}`, { cause })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export const getJson = (path) => fetchWithTimeout(path).then(json)
 
 export function bucketQuery(click) {
   const params = new URLSearchParams()
@@ -37,17 +63,28 @@ export function bucketQuery(click) {
   return `?${params.toString()}`
 }
 
-export const loadManager = () => getJson('/api/manager')
+export const loadManager = (release) => getJson(
+  `/api/manager${release ? `?release=${encodeURIComponent(release)}` : ''}`,
+)
 export const loadBucket = (click) => getJson(`/api/manager/bucket${bucketQuery(click)}`)
 export const loadIssue = (key) => getJson(`/api/issue/${encodeURIComponent(key)}`)
 export const loadMetrics = () => getJson('/api/metrics')
-export const loadMetric = (metricId) => getJson(`/api/metrics/${encodeURIComponent(metricId)}`)
+const releaseQuery = (release, bundleVersion) => {
+  if (!release) return ''
+  const params = new URLSearchParams({ release })
+  if (bundleVersion) params.set('bundleVersion', bundleVersion)
+  return `?${params}`
+}
+
+export const loadMetric = (metricId, release, bundleVersion) => getJson(
+  `/api/metrics/${encodeURIComponent(metricId)}${releaseQuery(release, bundleVersion)}`,
+)
 export const loadInvestigation = () => getJson('/api/investigation')
-export const loadInvestigationFamily = (familyId) =>
-  getJson(`/api/investigation/${encodeURIComponent(familyId)}`)
+export const loadInvestigationFamily = (familyId, release, bundleVersion) =>
+  getJson(`/api/investigation/${encodeURIComponent(familyId)}${releaseQuery(release, bundleVersion)}`)
 export const loadPrevention = () => getJson('/api/prevention')
-export const loadPreventionAction = (actionId) =>
-  getJson(`/api/prevention/${encodeURIComponent(actionId)}`)
+export const loadPreventionAction = (actionId, release, bundleVersion) =>
+  getJson(`/api/prevention/${encodeURIComponent(actionId)}${releaseQuery(release, bundleVersion)}`)
 
 export const listenProjectionRefresh = (load) => {
   document.addEventListener('visibilitychange', () => {

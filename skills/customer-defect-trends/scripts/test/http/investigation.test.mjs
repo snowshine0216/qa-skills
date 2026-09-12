@@ -12,6 +12,7 @@ import {
 import { GOLDEN_CUTOFF_AT, freezeFindings, goldenFamilies } from '../analytics/fixtures/families.mjs'
 import { createTrendsHttpOptions } from '../../lib/http/serve.mjs'
 import { createTrendsServer } from '../../lib/http/server.mjs'
+import { createInvestigationHandlers, dispatchInvestigationRead } from '../../lib/http/investigation.mjs'
 import { buildDriverDossier } from '../../lib/investigation/dossier.mjs'
 import { runRefresh } from '../../lib/refresh/coordinator.mjs'
 import { readCurrent } from '../../lib/refresh/pointer.mjs'
@@ -63,6 +64,25 @@ afterEach(async () => {
 })
 
 describe('GET /api/investigation same-snapshot pin', () => {
+  it('uses the selected release bundle for colliding finding keys', async () => {
+    const seen = []
+    const handlers = createInvestigationHandlers({
+      current: { snapshotId: SNAPSHOT },
+      readInvestigation: async (release, bundleVersion) => {
+        seen.push({ release, bundleVersion })
+        return { dossiers: [{ familyId: 'shared', evidence: { owner: bundleVersion } }] }
+      },
+    })
+    const response = await dispatchInvestigationRead(handlers, {
+      method: 'GET', url: '/api/investigation/shared?release=25.12&bundleVersion=bundle-25.12',
+    })
+    expect(response).toMatchObject({ familyId: 'shared', evidence: { owner: 'bundle-25.12' } })
+    await expect(dispatchInvestigationRead(handlers, {
+      method: 'GET', url: '/api/investigation/shared?release=25.12',
+    })).resolves.toEqual({ error: 'stale_release_selection' })
+    expect(seen).toEqual([{ release: '25.12', bundleVersion: 'bundle-25.12' }])
+  })
+
   it('pins the same snapshotId as /api/metrics, returns dossier detail, 404s investigation_missing, and leaks no customer fields', async () => {
     const analytics = computeAnalytics({
       findings: freezeFindings(goldenFamilies()),

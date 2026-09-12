@@ -11,11 +11,22 @@ import { renderRca } from './render-rca.mjs'
 import { renderRelease } from './render-release.mjs'
 import { renderShell } from './render-shell.mjs'
 import { renderStrip } from './render-strip.mjs'
+import { escapeHtml } from './escape.mjs'
 import { initialState } from './state.mjs'
 
 const app = document.getElementById('app')
 let projection = null
 let state = initialState()
+let releaseStatus = null
+let managerLoadGeneration = 0
+
+const releaseStatusHtml = (status) => {
+  if (!status) return ''
+  if (status.kind === 'loading') {
+    return `<p class="caption" data-release-load-status aria-live="polite">Loading Feature release ${escapeHtml(status.release)}…</p>`
+  }
+  return `<p class="caption" data-release-load-error role="alert">${escapeHtml(status.message)}</p>`
+}
 
 const paint = () => {
   if (!projection) return
@@ -44,11 +55,20 @@ const paint = () => {
     prevention: renderPrevention(projection.analytics?.prevention),
     drawer: renderDrawer(state.drawer),
   })
+  app.querySelector('.masthead')?.insertAdjacentHTML('beforeend', releaseStatusHtml(releaseStatus))
 }
 
-const load = async () => {
-  const { body } = await loadManager()
+const load = async (release = state.featureRelease) => {
+  const generation = ++managerLoadGeneration
+  const { body } = await loadManager(release)
+  if (generation !== managerLoadGeneration) return { stale: true }
   projection = body
+  paint()
+  return { stale: false }
+}
+
+const setReleaseStatus = (next) => {
+  releaseStatus = next
   paint()
 }
 
@@ -58,6 +78,9 @@ attachManagerEvents({
   setState: (next) => { state = next },
   getProjection: () => projection,
   paint,
+  loadRelease: load,
+  getReleaseStatus: () => releaseStatus,
+  setReleaseStatus,
 })
 listenProjectionRefresh(load)
 await load()

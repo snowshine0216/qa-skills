@@ -1792,3 +1792,28 @@ User-supplied requirements captured during Wayfinder planning; draft only, not p
   Report Filter) and the inline origin (Save as a Filter without shortcut),
   then confirm Save as a Filter, Save All as a Filter, and add-shortcut still
   work on the template-created report.
+
+## 2026-09-11 — 25.12 introduction tagging (operator)
+
+- Introduction tagging for a Jira-release cohort should **prefer `regression=yes` customer defects**. 25.12 report-build has **7** such C: BCDA-8065, BCDA-8595, BCDA-9507, BCED-4705, BCED-4942, BCIN-7558, BCIN-7723.
+- Operator-accepted 25.12 in-cohort stamps: BCDA-8065 ← Feature **BCDA-6766**; BCIN-7723 ← Feature **BCIN-3716**.
+- Operator rejections of draft in-cohort matches: BCFR-4871 is **not** related to BCFR-82; BCIN-6936 and BCIN-6968 were introduced by Feature **BCIN-9122** in **25.11**; BCIN-7558 was introduced by defect **DE328107**, fixed in **25.06**. Those are not-in-cohort for 25.12 N.
+- Current introduction/v1 stamps cannot store a Feature outside this release’s sidecar, or a `DE*` id: `introducedByFeature` is null on `not-in-cohort`, and `accept-introduction --feature` must be a key in `cohorts/YY.MM/features.json`. Cross-release lineage is gist-only until a schema enhancement.
+
+## 2026-09-11 — 25.12 regression C sources (operator + investigation)
+
+- BCDA-8595 ← customer defect **BCDA-448**, fixed in **25.10** (operator).
+- BCDA-9507 ← Rally **DE332316** / **web-dossier#20507** (merged 2025-08-08): added `#mstrd-Root:has(.mstrd-ViDocRenderer + .mstrd-LoadingIcon-content--visible)` in `_SearchBoxSelector.scss`. Same :has() root cause as test/S&P tickets **QAC-500**, **BCDA-8344**, **BCDA-8580**, **BCDA-8020**.
+- BCED-4705 ← Feature **BI-780** (Replace Monotype fonts with Google fonts), Jira fixVersion **25.08**.
+- BCED-4942 ← Workstation New Dashboard Editor **iframe embed in 26.02** (RCA); no Feature key found (Jira parent **BI-25** is a 26.06 tech-debt bucket). Fix PR is mojojs#9003.
+
+## 2026-09-11 — Customer Defect Trends follow-up dashboard direction
+
+User-supplied direction, draft capture only:
+
+- Customers do not necessarily upgrade every release. A customer defect reported against a release such as25.12 may originate in earlier changes; the dashboard must make reported-build and introducing-change relationships clear using campaign lineage.
+- Expand Feature details navigation beyond25.12, fulfill missing metric prerequisites, and make customer issue→code→test→investigation→learning relationships readable.
+- Discuss design choices interactively and show a prototype before finalizing the follow-up enhancement plan.
+- Working discussion assets: `.scratch/customer-defect-enhancements/followup-2026-09-11/`. Existing staged introduction-lineage work and production data remain unchanged by the prototype.
+- Investigation page preference: the user asked for a summary followed by ticket drilldown, but rejected the assistant's implementation and requested reverting to the previous prototype so they can build a simple example first (11 September 2026). Await that example; the rejected summary/filter design is not an approved requirement.
+- Latest direction: continue refining the overall enhancement plan while keeping the restored investigation layout unchanged. This authorizes planning refinement, not production implementation or another prototype redesign.

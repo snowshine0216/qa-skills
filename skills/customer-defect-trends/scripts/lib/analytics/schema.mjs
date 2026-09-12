@@ -1,5 +1,5 @@
 export const ANALYTICS_SCHEMA_VERSION = 'customer-defect-trends-analytics/v1'
-export const METRIC_DEFINITION_VERSION = 'customer-defect-trends-metric/v1'
+export const METRIC_DEFINITION_VERSION = 'customer-defect-trends-metric/v2'
 export const CALCULATION_VERSION = 'customer-defect-trends-calculation/v1'
 export const FAMILY_SCHEMA_VERSION = 'customer-defect-trends-defect-family/v1'
 export const MATRIX_SCHEMA_VERSION = 'customer-defect-trends-validation-matrix/v1'

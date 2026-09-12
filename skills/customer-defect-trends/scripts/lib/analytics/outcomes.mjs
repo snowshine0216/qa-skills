@@ -2,6 +2,7 @@ import { partitionFamilies } from './families.mjs'
 import { cohortAgeDays, splitCensusForWindow } from './cohorts.mjs'
 import {
   exposureMetric,
+  membership,
   metricContext,
   nDependentMetric,
   provenShareMetric,
@@ -9,6 +10,7 @@ import {
   timeToFirstMetric,
   uniqueSorted,
 } from './outcomeRecords.mjs'
+import { withholdMetric } from './metric.mjs'
 
 const isRework = (change) =>
   change.category === 'repair'
@@ -16,6 +18,10 @@ const isRework = (change) =>
   || change.reopen === true
   || change.incompleteFix === true
   || change.emergencyBackport === true
+
+const isOutcomeEligible = (change) => (
+  !isRework(change) && (change.outcome === 'escape' || change.role !== 'unknown')
+)
 
 const isProven = (family, introducingIds) => {
   const proof = family.cdaProof
@@ -63,32 +69,86 @@ function outcomeScope(input) {
   const census = input.census ?? {}
   const changes = Array.isArray(census.changes) ? census.changes : []
   const split = splitCensusForWindow({ census, windowDays, asOf })
-  const nSet = new Set(split.matureChangeIds)
+  const changesById = new Map(changes.map((change) => [change.changeId, change]))
+  const excludedOutcomeIds = split.matureChangeIds.filter((changeId) =>
+    !isOutcomeEligible(changesById.get(changeId)))
+  const nSet = new Set(split.matureChangeIds.filter((changeId) => !excludedOutcomeIds.includes(changeId)))
+  const unresolvedOutcomeIds = uniqueSorted([
+    ...split.unresolvedChangeIds,
+    ...excludedOutcomeIds,
+  ])
   const customerFamilies = scopedCustomerFamilies(input.families, asOf)
   const cNIds = customerFamilies
     .filter((family) => (family.linkedChangeIds ?? []).some((id) => nSet.has(id)))
     .map((family) => family.familyId)
-  return { input, asOf, window, census, changes, split, nSet, customerFamilies, cNIds }
+  return {
+    input, asOf, window, census, changes, split, nSet, customerFamilies, cNIds, unresolvedOutcomeIds,
+  }
 }
 
-function sharedFields(input, { window, census, split }) {
+function sharedFields(input, { window, census, unresolvedOutcomeIds }) {
   return {
     uncertified: census.status === 'uncertified',
     context: metricContext(input, window),
     missingness: {
-      ids: split.unresolvedChangeIds,
-      count: split.unresolvedChangeIds.length,
-      reason: split.unresolvedChangeIds.length > 0 ? 'unresolved' : null,
+      ids: unresolvedOutcomeIds,
+      count: unresolvedOutcomeIds.length,
+      reason: unresolvedOutcomeIds.length > 0 ? 'unresolved' : null,
     },
   }
 }
 
+function observedEscapeMetric({ shared, nIds, escapeIds, unresolvedIds }) {
+  if (unresolvedIds.length > 0) {
+    return withholdMetric({
+      ...shared,
+      metricId: 'changes-with-observed-escapes',
+      unit: 'share',
+      numerator: membership(escapeIds),
+      denominator: membership(nIds),
+      reason: 'unresolved-outcomes',
+    })
+  }
+  return nDependentMetric({
+    ...shared,
+    nIds,
+    numeratorIds: escapeIds,
+    value: nIds.length === 0 ? null : escapeIds.length / nIds.length,
+    metricId: 'changes-with-observed-escapes',
+    unit: 'share',
+  })
+}
+
+function burdenMetric({ shared, nIds, customerIds, unresolvedIds }) {
+  if (unresolvedIds.length > 0) {
+    return withholdMetric({
+      ...shared,
+      metricId: 'customer-defect-burden-per-100-changes',
+      unit: 'per-100-changes',
+      numerator: membership(customerIds),
+      denominator: membership(nIds),
+      reason: 'unresolved-outcomes',
+    })
+  }
+  return nDependentMetric({
+    ...shared,
+    nIds,
+    numeratorIds: customerIds,
+    value: nIds.length === 0 ? null : 100 * customerIds.length / nIds.length,
+    metricId: 'customer-defect-burden-per-100-changes',
+    unit: 'per-100-changes',
+  })
+}
+
 export function buildOutcomeMetrics(input = {}) {
   const scope = outcomeScope(input)
-  const { changes, split, nSet, customerFamilies, cNIds } = scope
-  const nIds = split.matureChangeIds
+  const { changes, nSet, customerFamilies, cNIds, unresolvedOutcomeIds } = scope
+  const nIds = uniqueSorted([...nSet])
   const shared = sharedFields(input, scope)
   const escapeIds = escapeChangeIds(changes, customerFamilies, nSet)
+  const unknownRoleIds = changes
+    .filter((row) => row.role == null || row.role === 'unknown')
+    .map((row) => row.changeId)
   const introducingIds = new Set(
     changes.filter((row) => row.role === 'introducing').map((row) => row.changeId),
   )
@@ -96,22 +156,13 @@ export function buildOutcomeMetrics(input = {}) {
     ? input.exposure.occurrences
     : cNIds.length
   return [
-    nDependentMetric({
-      ...shared,
+    observedEscapeMetric({
+      shared,
       nIds,
-      numeratorIds: escapeIds,
-      value: nIds.length === 0 ? null : escapeIds.length / nIds.length,
-      metricId: 'changes-with-observed-escapes',
-      unit: 'share',
+      escapeIds,
+      unresolvedIds: unresolvedOutcomeIds,
     }),
-    nDependentMetric({
-      ...shared,
-      nIds,
-      numeratorIds: cNIds,
-      value: nIds.length === 0 ? null : 100 * cNIds.length / nIds.length,
-      metricId: 'customer-defect-burden-per-100-changes',
-      unit: 'per-100-changes',
-    }),
+    burdenMetric({ shared, nIds, customerIds: cNIds, unresolvedIds: unresolvedOutcomeIds }),
     exposureMetric({ ...shared, exposure: input.exposure, cNIds, occurrenceCount }),
     timeToFirstMetric({
       ...shared,
@@ -127,6 +178,7 @@ export function buildOutcomeMetrics(input = {}) {
     reworkMetric({
       ...shared,
       changeIds: changes.filter(isRework).map((row) => row.changeId),
+      unknownRoleIds,
     }),
   ]
 }

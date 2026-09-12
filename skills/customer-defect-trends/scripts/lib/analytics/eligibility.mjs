@@ -61,9 +61,12 @@ export function selectEligibleContrastUnits({
   factors,
   cutoffAt,
   proofCoverage,
+  overlapStatus,
 } = {}) {
   if ((proofCoverage ?? SELECTED_ONLY) === SELECTED_ONLY) return selectedOnlyResult()
+  if (overlapStatus === 'unknown') return { status: 'not-evaluable', reason: 'unknown-overlap', eligible: [], excluded: [] }
   const list = Array.isArray(units) ? units : []
+  if (list.length === 0) return { status: 'not-evaluable', reason: 'zero-controls', eligible: [], excluded: [] }
   const measures = Array.isArray(factors) ? factors : list
   const { mature, immature, unresolved } = selectMatureMembers({
     units: list,

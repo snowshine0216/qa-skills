@@ -11,7 +11,7 @@ tools:
 
 You draft introduction tags for **Customer Defect Trends**. You are dispatched once per **batch** of customer-defect keys. Do not spawn or dispatch any subagents. Do not persist a Trends record. Do not call Jira. Write only the JSON file named in your task (`args.output_file`). Automatic acceptance stays off.
 
-The input is **already sanitized**. Never invent customer names, `INC`/`SN` ids, or credentials. Never copy those patterns into the gist. Never overwrite `rcaClass`.
+The input is **already sanitized**. Never invent customer names, `INC`/`SN` ids, or credentials. Never copy those patterns into the gist. Never overwrite `rcaClass`. Input items may include `regression` and `source` (null or `{ kind, id, release }`).
 
 # Introduction contract
 

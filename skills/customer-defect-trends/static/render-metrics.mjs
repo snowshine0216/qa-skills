@@ -1,5 +1,14 @@
 import { escapeHtml } from './escape.mjs'
 
+const METRIC_LABELS = Object.freeze({
+  'changes-with-observed-escapes': 'Accepted escape-linked Features',
+  'delivered-code-churn': 'Captured Feature-linked PR churn',
+})
+
+const metricLabel = (metric) => metric.metricId === 'delivered-code-churn'
+  ? (metric.measurementKind === 'eligible-delivered-delta' ? 'Eligible delivered code churn' : METRIC_LABELS[metric.metricId])
+  : (METRIC_LABELS[metric.metricId] ?? metric.metricId)
+
 const displayValue = (metric) => {
   if (metric.status === 'withheld' || metric.status === 'unknown') return metric.status
   if (metric.value == null) return metric.status ?? 'unknown'
@@ -11,9 +20,11 @@ const displayCount = (value) => (value == null ? '—' : String(value))
 const metricRow = (metric) => {
   const value = displayValue(metric)
   return `<tr>
-    <td><button type="button" data-metric-id="${escapeHtml(metric.metricId)}">${escapeHtml(metric.metricId)}</button></td>
+    <td><button type="button" data-metric-id="${escapeHtml(metric.metricId)}">${escapeHtml(metricLabel(metric))}</button></td>
     <td>${escapeHtml(metric.status ?? 'unknown')}</td>
     <td data-metric-value="${escapeHtml(value)}">${escapeHtml(value)}</td>
+    <td>${escapeHtml(metric.unit ?? '—')}</td>
+    <td>${escapeHtml(metric.eligibility ?? '—')}</td>
     <td>${escapeHtml(metric.reason ?? '—')}</td>
     <td class="n">${escapeHtml(displayCount(metric.numeratorCount))}</td>
     <td class="n">${escapeHtml(displayCount(metric.denominatorCount))}</td>
@@ -60,6 +71,8 @@ export function renderMetrics(metrics, options) {
             <th>Metric</th>
             <th>Status</th>
             <th>Value</th>
+            <th>Unit</th>
+            <th>Eligibility</th>
             <th>Reason</th>
             <th>Numerator</th>
             <th>Denominator</th>

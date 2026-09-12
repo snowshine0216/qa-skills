@@ -19,6 +19,7 @@ export default defineConfig({
       '**/*.browser.test.mjs',
       'skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs',
       'skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs',
+      'skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs',
       // WDIO spec/PO fixtures for TEST_SPAWN_OUTPUT_MODE=materialize; not vitest tests.
       'skills/qa-wdio-author/scripts/test/author/fixtures/materialize/**',
       // SNAPSHOT checkout stubs for analyze (WDIO *.spec.js, not vitest).

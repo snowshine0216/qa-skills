@@ -75,14 +75,18 @@ describe('harvestReleaseDiffs', () => {
     expect(harvested.features[1].prs[0]).not.toHaveProperty('loc')
   })
 
-  it('throws diff-harvest-failed when every attempted diff throws', async () => {
+  it('retains typed failure receipts when every attempted diff throws', async () => {
     const github = {
       fetchPullRequestDiff: async () => {
         throw new Error('gh down')
       },
     }
-    await expect(harvestReleaseDiffs({ github, sidecar: INPUT }))
-      .rejects.toMatchObject({ message: 'diff-harvest-failed' })
+    await expect(harvestReleaseDiffs({ github, sidecar: INPUT })).resolves.toMatchObject({
+      evidenceReceipts: expect.arrayContaining([expect.objectContaining({
+        capture: expect.objectContaining({ status: 'failed', reason: 'diff-fetch-failed' }),
+        completeness: expect.objectContaining({ status: 'failed' }),
+      })]),
+    })
   })
 
   it('does not treat an empty harvest as a total outage', async () => {
@@ -113,6 +117,52 @@ describe('harvestReleaseDiffs', () => {
     await harvestReleaseDiffs({ github, sidecar: INPUT })
     expect(state.max).toBe(1)
   })
+
+  it('fetches a shared PR once while retaining it for every Feature', async () => {
+    const shared = pr('mstr-kiai', 'web-dossier', 42)
+    const calls = []
+    const harvested = await harvestReleaseDiffs({
+      github: { fetchPullRequestDiff: async (value) => { calls.push(value); return { additions: 2, deletions: 1 } } },
+      sidecar: sidecarOf([{ key: 'FEAT-1', prs: [shared] }, { key: 'FEAT-2', prs: [shared] }]),
+    })
+    expect(calls).toHaveLength(1)
+    expect(harvested.features.map((feature) => feature.prs[0].loc)).toEqual([3, 3])
+  })
+
+  it('retains immutable PR receipts with explicit unknown revision, role, artifact, and predecessor gates', async () => {
+    const harvested = await harvestReleaseDiffs({
+      github: { fetchPullRequestDiff: async () => ({ additions: 2, deletions: 1, files: [{ path: 'src/a.js', additions: 2, deletions: 1 }] }) },
+      sidecar: sidecarOf([{ key: 'FEAT-1', prs: [pr('mstr-kiai', 'web-dossier', 20507)] }]),
+    })
+    expect(harvested.evidenceReceipts).toEqual([expect.objectContaining({
+      pr: expect.objectContaining({ number: 20507 }),
+      capture: expect.objectContaining({ status: 'captured', additions: 2, deletions: 1 }),
+      revisions: expect.objectContaining({ status: 'unknown', reason: 'revision-not-captured' }),
+      role: expect.objectContaining({ role: 'unknown', reason: 'role-not-captured' }),
+      artifact: expect.objectContaining({ status: 'unknown', reason: 'artifact-not-captured' }),
+      predecessor: expect.objectContaining({ status: 'unknown', reason: 'predecessor-not-captured' }),
+    })])
+    expect(Object.isFrozen(harvested.evidenceReceipts[0])).toBe(true)
+  })
+
+  it('retains captured revision/file completeness and injected retrieval time', async () => {
+    const harvested = await harvestReleaseDiffs({
+      retrievedAt: '2026-09-11T00:00:00.000Z',
+      github: { fetchPullRequestDiff: async () => ({
+        additions: 2, deletions: 1,
+        files: [{ path: 'src/new.js', previousPath: 'src/old.js', status: 'renamed', sha: 'file-sha', additions: 2, deletions: 1, changes: 3 }],
+        revisions: { base: 'base', head: 'head', merge: 'merge', mergedAt: '2026-09-01T00:00:00.000Z', state: 'MERGED' },
+        completeness: { status: 'complete', reason: null, pagination: 'fixture' },
+      }) },
+      sidecar: sidecarOf([{ key: 'FEAT-1', prs: [pr('mstr-kiai', 'web-dossier', 20507)] }]),
+    })
+    expect(harvested.evidenceReceipts[0]).toMatchObject({
+      retrievedAt: '2026-09-11T00:00:00.000Z',
+      revisions: { status: 'captured', base: 'base', head: 'head', merge: 'merge' },
+      completeness: { status: 'complete', pagination: 'fixture' },
+      capture: { files: [expect.objectContaining({ path: 'src/new.js', previousPath: 'src/old.js', status: 'renamed', sha: 'file-sha', changes: 3 })] },
+    })
+  })
 })
 
 describe('github adapters fetchPullRequestDiff', () => {
@@ -132,16 +182,22 @@ describe('github adapters fetchPullRequestDiff', () => {
     expect(await github.searchPullRequests({ query: 'FEAT-1', owner: 'mstr-kiai' })).toEqual([])
   })
 
-  it('createLiveGithubAdapter views PR files through the serialized throttler', async () => {
+  it('createLiveGithubAdapter retains revision and paginated file evidence through the serialized throttler', async () => {
     const calls = []
     const github = createLiveGithubAdapter({
       minIntervalMs: 0,
       execFile: async (command, args, options) => {
         calls.push({ command, args, options })
+        if (args[0] === 'api') return { stdout: JSON.stringify([[{
+          filename: 'src/renamed.js', previous_filename: 'src/old.js', status: 'renamed', sha: 'file-sha',
+          additions: 8, deletions: 1, changes: 9,
+        }]]) }
         return {
           stdout: JSON.stringify({
             additions: 10,
             deletions: 2,
+            baseRefOid: 'base-sha', headRefOid: 'head-sha', mergeCommit: { oid: 'merge-sha' },
+            mergedAt: '2026-09-01T00:00:00.000Z', state: 'MERGED', url: 'https://github.test/pr/42',
             files: [
               { path: 'src/a.js', additions: 8, deletions: 1 },
               { path: 'src/b.js', additions: 2, deletions: 1 },
@@ -155,17 +211,17 @@ describe('github adapters fetchPullRequestDiff', () => {
       repo: 'web-dossier',
       number: 42,
     })
-    expect(diff.files).toEqual([
-      { path: 'src/a.js', kind: 'source', additions: 8, deletions: 1 },
-      { path: 'src/b.js', kind: 'source', additions: 2, deletions: 1 },
-    ])
-    expect(calls).toHaveLength(1)
+    expect(diff.files).toEqual([{ path: 'src/renamed.js', previousPath: 'src/old.js', status: 'renamed', sha: 'file-sha', kind: 'source', additions: 8, deletions: 1, changes: 9 }])
+    expect(diff.revisions).toEqual({ base: 'base-sha', head: 'head-sha', merge: 'merge-sha', mergedAt: '2026-09-01T00:00:00.000Z', state: 'MERGED' })
+    expect(diff.completeness).toEqual({ status: 'complete', reason: null, pagination: 'gh-api-paginate' })
+    expect(calls).toHaveLength(2)
     expect(calls[0].command).toBe('gh')
     expect(calls[0].args).toEqual([
       'pr', 'view', '42',
       '--repo', 'mstr-kiai/web-dossier',
-      '--json', 'files,additions,deletions',
+      '--json', 'baseRefOid,headRefOid,mergeCommit,mergedAt,state,url,files,additions,deletions',
     ])
+    expect(calls[1].args).toEqual(['api', '--paginate', '--slurp', 'repos/mstr-kiai/web-dossier/pulls/42/files?per_page=100'])
     expect(calls[0].options.timeout).toBe(30_000)
     expect(Number.isInteger(calls[0].options.timeout)).toBe(true)
   })
@@ -187,7 +243,60 @@ describe('github adapters fetchPullRequestDiff', () => {
     ])
   })
 
-  it('does not swallow live diff errors the way searchPullRequests returns []', async () => {
+  it('keeps PR revisions when paginated file capture fails and marks completeness failed', async () => {
+    let call = 0
+    const github = createLiveGithubAdapter({
+      minIntervalMs: 0,
+      execFile: async () => {
+        call += 1
+        if (call === 2) throw Object.assign(new Error('api down'), { code: 'ECONNRESET' })
+        return { stdout: JSON.stringify({ additions: 2, deletions: 1, baseRefOid: 'base', headRefOid: 'head', files: [{ path: 'a.js', additions: 2, deletions: 1 }] }) }
+      },
+    })
+    await expect(github.fetchPullRequestDiff({ owner: 'o', repo: 'r', number: 1 })).resolves.toMatchObject({
+      revisions: { base: 'base', head: 'head' },
+      completeness: { status: 'failed', reason: 'file-pagination-failed' },
+    })
+  })
+
+  it('fails closed when gh pr view does not return an object', async () => {
+    for (const stdout of ['null', '[]', '"scalar"']) {
+      const github = createLiveGithubAdapter({
+        minIntervalMs: 0,
+        execFile: async () => ({ stdout }),
+      })
+      await expect(github.fetchPullRequestDiff({ owner: 'o', repo: 'r', number: 1 }))
+        .rejects.toThrow('GitHub PR view returned a non-object result')
+    }
+  })
+
+  it('marks file capture incomplete when slurped pagination has malformed outer or page shapes', async () => {
+    for (const stdout of [JSON.stringify({ files: [] }), JSON.stringify([[{ filename: 'a.js' }], { filename: 'b.js' }])]) {
+      const github = createLiveGithubAdapter({
+        minIntervalMs: 0,
+        execFile: async (_command, args) => args[0] === 'api'
+          ? { stdout }
+          : { stdout: JSON.stringify({ additions: 2, deletions: 1, files: [{ path: 'view.js', additions: 2, deletions: 1 }] }) },
+      })
+      await expect(github.fetchPullRequestDiff({ owner: 'o', repo: 'r', number: 1 })).resolves.toMatchObject({
+        completeness: { status: 'failed', reason: 'file-pagination-malformed' },
+      })
+    }
+  })
+
+  it('flattens two paginated file pages deterministically', async () => {
+    const github = createLiveGithubAdapter({
+      minIntervalMs: 0,
+      execFile: async (_command, args) => args[0] === 'api'
+        ? { stdout: JSON.stringify([[{ filename: 'a.js', additions: 1, deletions: 0 }], [{ filename: 'b.js', additions: 2, deletions: 1 }]]) }
+        : { stdout: JSON.stringify({ additions: 3, deletions: 1 }) },
+    })
+    await expect(github.fetchPullRequestDiff({ owner: 'o', repo: 'r', number: 1 })).resolves.toMatchObject({
+      files: [expect.objectContaining({ path: 'a.js' }), expect.objectContaining({ path: 'b.js' })],
+    })
+  })
+
+  it('propagates live search and diff errors to the acquisition boundary', async () => {
     const github = createLiveGithubAdapter({
       minIntervalMs: 0,
       execFile: async () => {
@@ -199,7 +308,8 @@ describe('github adapters fetchPullRequestDiff', () => {
       repo: 'web-dossier',
       number: 42,
     })).rejects.toMatchObject({ code: 'ENOENT' })
-    expect(await github.searchPullRequests({ query: 'FEAT-1', owner: 'mstr-kiai' })).toEqual([])
+    await expect(github.searchPullRequests({ query: 'FEAT-1', owner: 'mstr-kiai' }))
+      .rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it('does not mention gh pr diff and keeps minIntervalMs 2100', () => {

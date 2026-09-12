@@ -1,22 +1,22 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { adfToText } from '../../../../../lib/jira/adf.mjs'
-import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
-import { churnFeaturesFromSidecar } from '../analytics/churnMajority.mjs'
-import { readTrendsCustomerDefects } from '../analytics/cqtCohortRead.mjs'
-import { buildReleaseCohort } from '../analytics/releaseCohort.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
+import { analyticsDir } from '../analytics/paths.mjs'
 import { isReleaseToken } from '../analytics/releaseJql.mjs'
-import { listDrafts } from '../overlay/draftSchema.mjs'
+import { managerProjectionPath } from '../projection/write.mjs'
 import { listRecords } from '../record/persist.mjs'
-import { persistRefreshAnalytics } from '../refresh/analyticsWrite.mjs'
+import { withRefreshLock } from '../refresh/lock.mjs'
 import { resolvePublishedRoot } from '../refresh/resolve.mjs'
-import { writeManagerProjection } from '../projection/write.mjs'
 import { parseBuildNumber } from '../series/buildNumber.mjs'
 import { parseAffectedCustomerNames } from '../sanitize/pii.mjs'
 import { assertGistClean } from '../sanitize/gist.mjs'
-import { listIntroductionDrafts, readIntroductionDraft } from './draftSchema.mjs'
-import { INTRODUCTION_SCHEMA_VERSION, validateIntroduction } from './schema.mjs'
-import { listIntroductionStamps, writeIntroductionStamp } from './stamps.mjs'
+import { readIntroductionDraft } from './draftSchema.mjs'
+import { lineageHistoryPath, lineagePath } from './lineage.mjs'
+import { persistAcceptedIntroduction } from './persist.mjs'
+import { withRollback } from './rollback.mjs'
+import { INTRODUCTION_SCHEMA_VERSION, introductionStampPath, validateIntroduction } from './schema.mjs'
+import { resolveIntroductionSource } from './source.mjs'
 
 const DEFAULT_SKILL_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const AFFECTED_CUSTOMERS_FIELD = 'customfield_10355'
@@ -53,11 +53,27 @@ function requireFeatureInSidecar(sidecar, feature) {
   if (!keys.includes(feature)) throw new Error(`feature not in cohort sidecar: ${feature}`)
 }
 
-async function resolveGist(outputRoot, key, gist) {
+function resolveGist(gist, draft) {
   if (typeof gist === 'string' && gist.length > 0) return gist
-  const draft = await readIntroductionDraft(outputRoot, key)
   if (typeof draft?.gist === 'string' && draft.gist.length > 0) return draft.gist
   throw new Error('gist is required')
+}
+
+function acceptedStamp({
+  issueKey, token, feature, gist, draft, sourceKind, sourceId, sourceRelease,
+}) {
+  const { decision, introducedByFeature } = decisionForFeature(feature)
+  return validateIntroduction({
+    schemaVersion: INTRODUCTION_SCHEMA_VERSION,
+    key: issueKey,
+    release: token,
+    introducedByFeature,
+    decision,
+    gist,
+    source: resolveIntroductionSource({
+      feature, release: token, sourceKind, sourceId, sourceRelease, draftSource: draft?.source,
+    }),
+  })
 }
 
 const fieldText = (issue) => {
@@ -76,34 +92,6 @@ async function fetchAffectedCustomers({ key, readAffectedCustomers, jiraAdapter,
   return ''
 }
 
-function mapSidecarFeatures(sidecar) {
-  return (sidecar.features ?? []).map((row) => ({
-    key: row.key,
-    featureKey: row.key,
-    summary: row.summary ?? '',
-  }))
-}
-
-function testDefectsFromSidecar(sidecar) {
-  return (sidecar.features ?? []).flatMap((row) =>
-    (row.defectKeys ?? []).map((key) => ({ key, parentKey: row.key })),
-  )
-}
-
-function applyCensusOutcomes(sidecar, changes) {
-  const outcomes = Object.fromEntries((changes ?? []).map((row) => [row.changeId, row.outcome]))
-  return {
-    ...sidecar,
-    features: (sidecar.features ?? []).map((row) => ({
-      key: row.key,
-      summary: row.summary,
-      release: row.release,
-      defectKeys: [...(row.defectKeys ?? [])],
-      outcome: outcomes[row.key] ?? 'unresolved',
-    })),
-  }
-}
-
 async function loadSidecars(publishedRoot, release) {
   const sidecar = await readJson(join(publishedRoot, 'cohorts', release, 'features.json'), null)
   if (sidecar == null) throw new Error(`cohort sidecar not found: ${release}`)
@@ -111,74 +99,56 @@ async function loadSidecars(publishedRoot, release) {
   return { sidecar, prs }
 }
 
-async function persistAcceptedIntroduction({
-  outputRoot, publishedRoot, current, skillDir, release, stamp, sidecar, prs,
-}) {
-  await writeIntroductionStamp(publishedRoot, stamp)
-  const stamps = await listIntroductionStamps(publishedRoot, release)
-  const input = buildReleaseCohort({
-    features: mapSidecarFeatures(sidecar),
-    testDefects: testDefectsFromSidecar(sidecar),
-    customerDefects: await readTrendsCustomerDefects(join(publishedRoot, 'records'), release),
-    release,
-    snapshotId: current?.snapshotId,
-    introductions: stamps,
-  })
-  await persistRefreshAnalytics(publishedRoot, current?.snapshotId ?? null, {
-    ...input,
-    churnFeatures: churnFeaturesFromSidecar(prs),
-  })
-  const features = applyCensusOutcomes(sidecar, input.census.changes)
-  await writeJsonAtomic(join(publishedRoot, 'cohorts', release, 'features.json'), features)
-  await writeManagerProjection(publishedRoot, {
-    skillDir,
-    drafts: await listDrafts(outputRoot),
-    introductionDrafts: await listIntroductionDrafts(outputRoot),
-    pointer: current,
-  })
-  return { stamp, features }
-}
+const acceptancePaths = ({ outputRoot, publishedRoot, release, key, sourceRelease }) => [
+  introductionStampPath(publishedRoot, release, key),
+  lineagePath(outputRoot, key),
+  lineageHistoryPath(outputRoot, key),
+  ...[release, sourceRelease].filter(Boolean).filter((value, index, values) => values.indexOf(value) === index)
+    .map((value) => join(publishedRoot, 'cohorts', value, 'features.json')),
+  analyticsDir(publishedRoot),
+  join(publishedRoot, 'delivery'),
+  managerProjectionPath(publishedRoot),
+  ...[release, sourceRelease].filter(Boolean).filter((value, index, values) => values.indexOf(value) === index)
+    .map((value) => join(publishedRoot, 'cohorts', value, 'bundles')),
+]
 
 export async function acceptIntroduction({
-  outputRoot,
-  release,
-  key,
-  feature,
-  gist,
-  now,
-  skillDir = DEFAULT_SKILL_DIR,
-  jiraAdapter,
-  readAffectedCustomers,
-  jiraConfig,
+  outputRoot, release, key, feature, gist, sourceKind, sourceId, sourceRelease, now,
+  skillDir = DEFAULT_SKILL_DIR, jiraAdapter, readAffectedCustomers, jiraConfig, verify,
 } = {}) {
-  void now
-  const { publishedRoot, current } = await resolvePublishedRoot(outputRoot)
-  const token = requireRelease(release)
-  const issueKey = requireIssueKey(key, 'key')
-  const { sidecar, prs } = await loadSidecars(publishedRoot, token)
-  requireFeatureInSidecar(sidecar, feature)
-  requireCustomerRecord(await listRecords(publishedRoot), issueKey, token)
-  const resolvedGist = await resolveGist(outputRoot, issueKey, gist)
-  const plaintext = await fetchAffectedCustomers({
-    key: issueKey, readAffectedCustomers, jiraAdapter, jiraConfig,
-  })
-  assertGistClean(resolvedGist, parseAffectedCustomerNames(plaintext))
-  const { decision, introducedByFeature } = decisionForFeature(feature)
-  return persistAcceptedIntroduction({
-    outputRoot,
-    publishedRoot,
-    current,
-    skillDir,
-    release: token,
-    stamp: validateIntroduction({
-      schemaVersion: INTRODUCTION_SCHEMA_VERSION,
-      key: issueKey,
-      release: token,
-      introducedByFeature,
-      decision,
-      gist: resolvedGist,
-    }),
-    sidecar,
-    prs,
+  return withRefreshLock(outputRoot, async () => {
+    const { publishedRoot, current } = await resolvePublishedRoot(outputRoot)
+    const token = requireRelease(release)
+    const issueKey = requireIssueKey(key, 'key')
+    const { sidecar, prs } = await loadSidecars(publishedRoot, token)
+    requireFeatureInSidecar(sidecar, feature)
+    const customer = requireCustomerRecord(await listRecords(publishedRoot), issueKey, token)
+    const draft = await readIntroductionDraft(outputRoot, issueKey)
+    const resolvedGist = resolveGist(gist, draft)
+    const plaintext = await fetchAffectedCustomers({
+      key: issueKey, readAffectedCustomers, jiraAdapter, jiraConfig,
+    })
+    assertGistClean(resolvedGist, parseAffectedCustomerNames(plaintext))
+    const stamp = acceptedStamp({
+      issueKey, token, feature, gist: resolvedGist, draft, sourceKind, sourceId, sourceRelease,
+    })
+    return withRollback(
+      acceptancePaths({
+        outputRoot, publishedRoot, release: token, key: issueKey, sourceRelease: stamp.source?.release,
+      }),
+      () => persistAcceptedIntroduction({
+        outputRoot, publishedRoot, current, skillDir, release: token, sidecar, prs, stamp, verify,
+        lineageMetadata: {
+          reportBuild: customer.reportBuild,
+          decision: 'accepted',
+          evidenceRefs: [],
+          reviewer: null,
+          provenance: null,
+          availableAt: null,
+          retrievedAt: null,
+          acceptedAt: now ?? null,
+        },
+      }),
+    )
   })
 }

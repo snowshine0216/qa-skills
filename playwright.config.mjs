@@ -40,6 +40,7 @@ export default defineConfig({
       testMatch: [
         'skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs',
         'skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs',
+        'skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs',
       ],
       outputDir: 'output/playwright/customer-defect-triage',
       fullyParallel: false,

@@ -51,9 +51,18 @@ describe('buildCqtCohort', () => {
     expect(result.overlap.tCount).toBe(3)
     expect(result.overlap.cCount).toBe(2)
     expect(result.overlap.oCount).toBe(0)
-    expect(rows['test-customer-defect-ratio'].status).toBe('computed')
-    expect(rows['test-customer-defect-ratio'].value).toBe(3 / 2)
-    expect(rows['test-customer-defect-ratio'].value).not.toBe(4)
+    for (const id of [
+      'test-customer-defect-ratio',
+      'observed-escape-share',
+      'known-before-release-escape-share',
+    ]) {
+      expect(rows[id]).toMatchObject({
+        status: 'withheld',
+        value: null,
+        reason: 'missing-confirmed-family-link-and-timing-evidence',
+      })
+    }
+    expect(rows['test-customer-defect-ratio'].missingness.ids).toEqual(['C-1', 'C-2', 'T-1', 'T-2', 'T-3'])
     const knownBefore = rows['known-before-release-escape-share']
     expect(knownBefore.status === 'withheld' || knownBefore.value === 0).toBe(true)
     const escapes = rows['changes-with-observed-escapes']

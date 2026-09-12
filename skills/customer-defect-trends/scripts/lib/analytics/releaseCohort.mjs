@@ -102,11 +102,13 @@ function censusMembership(changes) {
   }
 }
 
-function defaultDigests({ features, testDefects, customerDefects }) {
+function defaultDigests({ features, testDefects, customerDefects, attributionCustomerDefects }) {
   return {
     features: digestOf(uniqueSorted((features ?? []).map(featureKeyOf))),
     testDefects: digestOf(uniqueSorted((testDefects ?? []).map((row) => field(row, 'key')))),
     customerDefects: digestOf(uniqueSorted((customerDefects ?? []).map((row) => field(row, 'key')))),
+    attributionCustomerDefects: digestOf(uniqueSorted((attributionCustomerDefects ?? customerDefects ?? [])
+      .map((row) => field(row, 'key')))),
   }
 }
 
@@ -138,6 +140,18 @@ function buildFindings(testDefects, customerDefects, linkedChangeIdsByKey = {}) 
   return [...tests, ...customers]
 }
 
+function ratioEligibility(testDefects, customerDefects) {
+  const missingIds = uniqueSorted([
+    ...(Array.isArray(testDefects) ? testDefects : []).map((row) => field(row, 'key')),
+    ...(Array.isArray(customerDefects) ? customerDefects : []).map((row) => field(row, 'key')),
+  ])
+  return {
+    status: 'unsupported',
+    reason: 'missing-confirmed-family-link-and-timing-evidence',
+    missingIds,
+  }
+}
+
 export function buildReleaseCohort(input = {}) {
   const release = requireReleaseToken(input.release)
   const asOf = input.asOf ?? RELEASE_DEFAULT_AS_OF
@@ -147,13 +161,16 @@ export function buildReleaseCohort(input = {}) {
   const sourceDigests = { ...(input.sourceDigests ?? defaultDigests(input)) }
   const window = { days: windowDays, asOf, mature: true }
   const featureKeys = uniqueSorted((Array.isArray(input.features) ? input.features : []).map(featureKeyOf))
+  const attributionCustomers = input.attributionCustomerDefects ?? input.customerDefects
   const labels = introductionLabels({
-    customerDefects: input.customerDefects,
+    customerDefects: attributionCustomers,
     introductions: input.introductions ?? [],
     featureKeys,
+    lineage: input.lineage ?? [],
   })
   return {
     findings: buildFindings(input.testDefects, input.customerDefects, labels.linkedChangeIdsByKey),
+    ratioEligibility: ratioEligibility(input.testDefects, input.customerDefects),
     census: buildCensus({
       features: input.features,
       deliveredAt,

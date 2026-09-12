@@ -10,6 +10,7 @@ import {
 import { GOLDEN_CUTOFF_AT, freezeFindings, goldenFamilies } from '../analytics/fixtures/families.mjs'
 import { createTrendsHttpOptions } from '../../lib/http/serve.mjs'
 import { createTrendsServer } from '../../lib/http/server.mjs'
+import { createPreventionHandlers, dispatchPreventionRead } from '../../lib/http/prevention.mjs'
 import { approveAction } from '../../lib/prevention/approval.mjs'
 import { assemblePrevention } from '../../lib/prevention/assemble.mjs'
 import { runRefresh } from '../../lib/refresh/coordinator.mjs'
@@ -58,6 +59,25 @@ afterEach(async () => {
 })
 
 describe('GET /api/prevention same-snapshot pin', () => {
+  it('uses the selected release bundle for colliding action keys', async () => {
+    const seen = []
+    const handlers = createPreventionHandlers({
+      current: { snapshotId: SNAPSHOT },
+      readPrevention: async (release, bundleVersion) => {
+        seen.push({ release, bundleVersion })
+        return { actions: [{ actionId: 'shared', verification: { owner: bundleVersion } }] }
+      },
+    })
+    const response = await dispatchPreventionRead(handlers, {
+      method: 'GET', url: '/api/prevention/shared?release=25.12&bundleVersion=bundle-25.12',
+    })
+    expect(response).toMatchObject({ actionId: 'shared', recommendation: { actionId: 'shared' } })
+    expect(seen).toEqual([{ release: '25.12', bundleVersion: 'bundle-25.12' }])
+    await expect(dispatchPreventionRead(handlers, {
+      method: 'GET', url: '/api/prevention/shared?release=25.12',
+    })).resolves.toEqual({ error: 'stale_release_selection' })
+  })
+
   it('pins the same snapshotId as /api/metrics, includes recommendations and false clearance, returns dossier detail, 404s prevention_missing, and leaks no customer fields', async () => {
     const action = approvedAction()
     const analytics = computeAnalytics({

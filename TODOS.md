@@ -7,6 +7,46 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — Customer Defect Trends evidence experience (v0.18.0.0)
+
+- [x] **Publish an explicit failed acquisition state.** A top-level Jira Feature,
+  test-defect, or story query failure aborts ingest before a failed bundle receipt
+  is published, so operators can still see the prior current bundle until the
+  failed run is diagnosed.
+- [ ] **Serialize release-bundle publication at the writer boundary.** The ingest
+  caller is locked, but `publishReleaseBundle` itself still has a check/write race
+  if a second caller is introduced.
+- [ ] **Harden malformed release-bundle storage inputs.** Reject the version segment
+  `.` and translate corrupt or unreadable on-disk bundle JSON into explicit failed
+  availability instead of an HTTP request failure.
+- [x] **Roll back introduction acceptance when projection refresh throws.** The
+  accepted stamp, lineage history, and affected bundle state are restored when a
+  downstream publication step returns an error in-process.
+- [ ] **Add durable recovery for process interruption during introduction
+  acceptance.** Persist a transaction journal or publish through one recoverable
+  pointer so SIGKILL/power loss cannot leave a stamp, lineage revision, and release
+  bundle at different revisions; verify with a subprocess interruption test.
+- [x] **Fail closed when release inventory metadata is absent.** Metrics must not
+  default a null or missing bundle read to `full-inventory`.
+- [ ] **Triage excluded local evidence before any later landing.** The unshipped CQT
+  Jira corpus and collector, QPO clarification evidence, frozen dashboard prototype,
+  and ad-hoc customer-defect scratch/harvest files remain local. Decide whether to
+  sanitize and publish them through their owning evidence gates or discard them;
+  do not add them wholesale to a product release.
+- [ ] **Recapture live 25.11/25.08 bundles with the v2 receipt contract.** Re-run
+  the bounded source acquisition so every known-zero and populated Jira/GitHub
+  query has a durable receipt, then complete the Stage 4–6 pilot packets without
+  inferring historical applicability from later test runs.
+- [ ] **Clarify the remaining proxy labels.** Name time-to-first-observed-escape as
+  an observation proxy and distinguish released-change volume from Feature/PR
+  capture counts in the metric definition and UI copy.
+- [ ] **Split the Customer Defect Trends browser specification.** The current
+  `customer-defect-trends.spec.mjs` is over 1,200 lines; separate release,
+  statistics, clerk, and responsive flows while retaining the same coverage.
+- [ ] **Keep background refresh state generation-safe.** A visibility-triggered
+  refresh must not supersede a pending release load and leave stale loading or
+  error status in the manager UI.
+
 ## Followups — QBT 9446 landing leftovers (v0.17.3.30)
 
 - [ ] **Persist classified scheduler wait on the v2 launch path.** `persistClassifiedWait` is v3-only; v2 `persistNoSelectionWait` / `persistIdleWait` pass `eligible_unit_ids: []` so they cannot stamp `parent_idle_after_spawn`.

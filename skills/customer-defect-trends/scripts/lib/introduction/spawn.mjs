@@ -3,9 +3,11 @@ import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { runFromManifest } from '../../../../../lib/spawn-from-manifest.mjs'
 import { isReleaseToken } from '../analytics/releaseJql.mjs'
+import { listDrafts } from '../overlay/draftSchema.mjs'
 import { listRecords } from '../record/persist.mjs'
 import { resolvePublishedRoot } from '../refresh/resolve.mjs'
 import { validateIntroduction, writeIntroductionDraft } from './draftSchema.mjs'
+import { listLineage } from './lineage.mjs'
 import {
   cohortCustomerRecords,
   loadCohortSidecars,
@@ -50,18 +52,29 @@ function buildBatchRequest({ batch, index, release, features, prs }) {
   })
 }
 
-async function loadDraftItems({ publishedRoot, release, key }) {
+async function loadDraftItems({ outputRoot, publishedRoot, release, key, regressionOnly }) {
   const { features, prs } = await loadCohortSidecars(publishedRoot, release)
   const records = await listRecords(publishedRoot)
   const cohort = restrictToKey(cohortCustomerRecords(records, release), key, release)
-  const items = toDraftItems(await withoutStamps(publishedRoot, release, cohort))
+  const selected = regressionOnly === true
+    ? cohort.filter((record) => record.regression === true)
+    : cohort
+  const drafts = await listDrafts(outputRoot)
+  const lineageRows = await listLineage(outputRoot)
+  const items = toDraftItems(
+    await withoutStamps(publishedRoot, release, selected),
+    drafts,
+    lineageRows,
+  )
   return { items, features: toFeatureRows(features), prs: toPrRows(prs) }
 }
 
-export async function tagIntroductions({ outputRoot, release, key } = {}) {
+export async function tagIntroductions({ outputRoot, release, key, regressionOnly } = {}) {
   if (!isReleaseToken(release)) throw new Error(`invalid release token: ${release}`)
   const { publishedRoot } = await resolvePublishedRoot(outputRoot)
-  const { items, features, prs } = await loadDraftItems({ publishedRoot, release, key })
+  const { items, features, prs } = await loadDraftItems({
+    outputRoot, publishedRoot, release, key, regressionOnly,
+  })
   const requests = chunkKeys(items, DRAFT_BATCH_SIZE).map((batch, index) => (
     buildBatchRequest({ batch, index, release, features, prs })
   ))

@@ -109,6 +109,40 @@ describe('trends HTTP server', () => {
     assertDefense(response)
   })
 
+  it('sanitizes legacy computed outcome metrics in the default manager projection reader', async () => {
+    const legacyProjection = {
+      ...projection,
+      analytics: {
+        metrics: [{
+          metricId: 'time-to-first-observed-customer-escape', status: 'computed', value: 4,
+          numeratorCount: 1, denominatorCount: 1,
+        }],
+      },
+    }
+    const { base } = await listen({ readProjection: async () => legacyProjection })
+    const { body } = await json(base, '/api/manager')
+    expect(body.analytics.metrics).toContainEqual(expect.objectContaining({
+      metricId: 'time-to-first-observed-customer-escape', status: 'withheld', value: null,
+      reason: 'legacy-certification-metadata-missing', eligibility: 'not-evaluable',
+    }))
+    expect(legacyProjection.analytics.metrics[0]).toMatchObject({ status: 'computed', value: 4 })
+  })
+
+  it('passes the selected release and one pin into the manager projection reader', async () => {
+    const calls = []
+    const { base } = await listen({
+      readCurrent: async () => ({ snapshotId: 'snap-25.11' }),
+      readProjection: async (release, current) => {
+        calls.push({ release, current })
+        return { ...projection, featureRelease: release, analytics: { metrics: [{ value: 11 }] } }
+      },
+    })
+    const { body } = await json(base, '/api/manager?release=25.11')
+    expect(calls).toEqual([{ release: '25.11', current: { snapshotId: 'snap-25.11' } }])
+    expect(body).toMatchObject({ snapshotId: 'snap-25.11', featureRelease: '25.11' })
+    expect(body.analytics.metrics).toEqual([{ value: 11 }])
+  })
+
   it('serves GET /overlay as clerk HTML, not JSON 404', async () => {
     const { base } = await listen()
     const response = await fetch(`${base}/overlay`)

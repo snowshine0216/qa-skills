@@ -1,7 +1,8 @@
 import { selectApplicableVersion } from './applicability.mjs'
 import { collectSources } from './collect.mjs'
-import { joinPlanToAttempts, summarizeExecuted } from './execution.mjs'
+import { joinPlanToAttempts, normalizeExecutionHistory, summarizeExecuted } from './execution.mjs'
 import { isoNow, nonempty } from './identity.mjs'
+import { buildAttemptLedger, buildRequirementLedger } from './ledger.mjs'
 import { sanitizeLookup } from './sanitize.mjs'
 import { DEFAULT_LIMITS, SCHEMA_VERSION } from './schema.mjs'
 import { buildSearchRecord, collectExactKeys, expandSearchKeys } from './search.mjs'
@@ -100,7 +101,7 @@ function toPublicSource({ identity, completeness, text, scenarios }) {
 }
 
 function finishLookup({
-  complaintKey, cutoffAt, limits, collected, applicability, planned, executed,
+  complaintKey, cutoffAt, limits, collected, applicability, planned, executed, executionLedger = null,
 }) {
   const status = deriveEvidenceStatus({ applicability, planned, executed, collected })
   const exhausted = collected.exhausted
@@ -117,6 +118,9 @@ function finishLookup({
     sources: collected.sources.map(toPublicSource),
     planned,
     executed,
+    executionLedger,
+    requirementLedger: buildRequirementLedger({ applicability, scenarios: planned.scenarios }),
+    attemptLedger: buildAttemptLedger({ execution: executionLedger ?? executed }),
     applicability,
     evidenceStatus: status,
     unknown: status === 'unknown'
@@ -134,13 +138,19 @@ async function assembleLookup({ complaint, cutoffAt, limits, collected, deps, co
     : resolveApplicability(collected, cutoffAt)
   const scenarios = collected.exhausted ? [] : collectScenarios(collected)
   const planned = { status: plannedStatus(applicability, scenarios, collected), scenarios }
-  const attempts = collected.exhausted || !deps.listExecutions
-    ? []
+  const history = collected.exhausted || !deps.listExecutions
+    ? null
     : await Promise.resolve(deps.listExecutions({
       featureKey: complaint.featureKey,
       planId: collected.plannerSelection?.plan?.identity?.id ?? null,
       complaint,
     }))
+  const executionLedger = normalizeExecutionHistory({
+    history: Array.isArray(history) ? { attempts: history } : history ?? {},
+    planIdentity: collected.plannerSelection?.plan?.identity ?? null,
+    cutoffAt,
+    deliveredArtifact: complaint.deliveredArtifact ?? null,
+  })
   return finishLookup({
     complaintKey,
     cutoffAt,
@@ -148,7 +158,8 @@ async function assembleLookup({ complaint, cutoffAt, limits, collected, deps, co
     collected,
     applicability,
     planned,
-    executed: summarizeExecuted(joinPlanToAttempts({ scenarios, attempts })),
+    executed: summarizeExecuted(joinPlanToAttempts({ scenarios, attempts: executionLedger.attempts })),
+    executionLedger,
   })
 }
 

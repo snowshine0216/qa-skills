@@ -8,6 +8,8 @@ import { buildOutcomeMetrics } from './outcomes.mjs'
 import { buildRatioMetrics, summarizeOverlap } from './ratios.mjs'
 import { reconcileSurfaceMemberships } from './surfaces.mjs'
 import { measureLateChangeShare } from '../delivery/diff.mjs'
+import { buildDeliveryChurnMetrics } from './deliveryChurn.mjs'
+import { buildExecutionMetrics } from './executionMetrics.mjs'
 import { assembleDriverAnalytics } from '../investigation/assemble.mjs'
 import { assemblePrevention } from '../prevention/assemble.mjs'
 import { completeMetricSet, extractMemberships, placeholderCensus, stampMetric } from './assemble.mjs'
@@ -48,7 +50,10 @@ function deliveredChurnMetrics(input, snapshotId, sourceDigests) {
     metricId: 'delivered-code-churn',
     snapshotId,
     sourceDigests,
+    cohortId: input.cohortId ?? null,
+    bundleRevision: input.bundleRevision ?? null,
     unit: 'loc',
+    measurementKind: 'captured-pr-sum',
     numerator: { ids: capturedIds, count: capturedIds.length },
     denominator: { ids: allIds, count: allIds.length },
     missingness: {
@@ -95,6 +100,7 @@ export function computeAnalytics(input = {}) {
     splitCensusForWindow({ census, windowDays: timing.windowDays, asOf: timing.asOf }).volumeMetric,
     ...buildRatioMetrics({
       ...parts, snapshotId, sourceDigests, window: timing.window, cohortId: census.cohortId,
+      eligibility: input.ratioEligibility,
     }),
     ...buildOutcomeMetrics({
       census,
@@ -110,6 +116,13 @@ export function computeAnalytics(input = {}) {
     ...extras.coverageMetrics,
     ...(extras.matrix ? [extras.matrix.revalidationMetric] : []),
     ...(extras.lateMetric ? [extras.lateMetric] : []),
+    ...buildExecutionMetrics({
+      ...input.execution,
+      snapshotId,
+      sourceDigests,
+      cohortId: input.cohortId ?? null,
+    }),
+    ...buildDeliveryChurnMetrics({ ...input, snapshotId, sourceDigests, cohortId: input.cohortId ?? null, bundleRevision: input.bundleRevision ?? null }),
     ...deliveredChurnMetrics(input, snapshotId, sourceDigests),
   ], { snapshotId, sourceDigests }).map(stamp))
   const driver = assembleDriverAnalytics(input, timing)

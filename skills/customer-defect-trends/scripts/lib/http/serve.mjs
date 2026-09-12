@@ -8,6 +8,8 @@ import { readIssuePreview as readIssuePreviewFromDisk } from '../customer/previe
 import { listDrafts as listDraftsFromDisk, readDraft as readDraftFromDisk } from '../overlay/draftSchema.mjs'
 import { fetchIssueDraftInput } from '../overlay/spawn.mjs'
 import { managerProjectionPath } from '../projection/write.mjs'
+import { projectReleaseBundle } from '../projection/releaseBundle.mjs'
+import { readReleaseBundle } from '../refresh/releaseBundle.mjs'
 import { listRecords as listRecordsFromDisk, readRecord as readRecordFromDisk } from '../record/persist.mjs'
 import { readCurrent as readCurrentFromDisk } from '../refresh/pointer.mjs'
 import { resolvePublishedRoot } from '../refresh/resolve.mjs'
@@ -46,7 +48,13 @@ const diskReaders = (outputRoot, skillDir, runtime) => ({
   ...createPublishedInvestigationReaders({ outputRoot }),
   ...createPublishedPreventionReaders({ outputRoot }),
   readCurrent: async () => (outputRoot ? readCurrentFromDisk(outputRoot) : null),
-  readProjection: async () => readJson(managerProjectionPath(await publishedRootOf(outputRoot)), null),
+  readProjection: async (release, current) => {
+    const active = current ?? (outputRoot ? await readCurrentFromDisk(outputRoot) : null)
+    const root = active?.snapshotId ? snapshotDir(outputRoot, active.snapshotId) : await publishedRootOf(outputRoot)
+    const projection = await readJson(managerProjectionPath(root), null)
+    if (!release || projection == null) return projection
+    return projectReleaseBundle(projection, release, await readReleaseBundle(root, release))
+  },
   listRecords: async () => listRecordsFromDisk(await publishedRootOf(outputRoot)),
   readRecord: async (key) => readRecordFromDisk(await publishedRootOf(outputRoot), key),
   readCustomerIndex: async () => readCustomerIndexFromDisk(await publishedRootOf(outputRoot)),

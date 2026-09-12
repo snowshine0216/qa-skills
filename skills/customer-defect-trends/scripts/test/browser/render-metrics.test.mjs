@@ -50,6 +50,23 @@ describe('renderMetrics', () => {
     expect(unknown).not.toMatch(/data-metric-value[^>]*>0</)
   })
 
+  it('shows a metric unit and eligibility beside a withheld value', () => {
+    const html = renderMetrics([{
+      metricId: 'time-to-first-observed-customer-escape',
+      status: 'withheld',
+      value: null,
+      reason: 'unresolved-outcomes',
+      unit: 'days',
+      eligibility: 'not-evaluable',
+      numeratorCount: 2,
+      denominatorCount: 31,
+    }])
+    expect(html).toMatch(/<th>Unit<\/th>/)
+    expect(html).toMatch(/<th>Eligibility<\/th>/)
+    expect(html).toMatch(/>days<\/td>/)
+    expect(html).toMatch(/>not-evaluable<\/td>/)
+  })
+
   it('places metrics in main after rca', () => {
     const html = renderShell({
       strip: '',

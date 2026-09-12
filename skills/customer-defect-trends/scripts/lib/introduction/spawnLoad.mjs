@@ -34,13 +34,27 @@ export async function withoutStamps(publishedRoot, release, records) {
   return records.filter((_, index) => !stamped[index])
 }
 
-export function toDraftItems(records) {
-  return records.map((record) => ({
-    key: record.key,
-    rcaClass: record.rcaClass,
-    rcaGist: record.rcaGist,
-    reportBuild: record.reportBuild,
-  }))
+const filledOr = (primary, fallback) => (
+  typeof primary === 'string' ? primary : typeof fallback === 'string' ? fallback : primary
+)
+
+const sourceOf = (key, lineageRows) => {
+  const row = (Array.isArray(lineageRows) ? lineageRows : []).find((item) => item.key === key)
+  return row?.source == null ? null : { ...row.source }
+}
+
+const toDraftItem = (record, draft, lineageRows) => ({
+  key: record.key,
+  rcaClass: filledOr(record.rcaClass, draft?.rcaClass),
+  rcaGist: filledOr(record.rcaGist, draft?.rcaGist),
+  reportBuild: record.reportBuild,
+  regression: record.regression === true,
+  source: sourceOf(record.key, lineageRows),
+})
+
+export function toDraftItems(records, overlayDrafts = [], lineageRows = []) {
+  const byKey = new Map((overlayDrafts ?? []).map((draft) => [draft.key, draft]))
+  return records.map((record) => toDraftItem(record, byKey.get(record.key), lineageRows))
 }
 
 export function toFeatureRows(sidecar) {

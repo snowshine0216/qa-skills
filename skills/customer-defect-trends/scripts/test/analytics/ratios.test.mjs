@@ -76,6 +76,35 @@ describe('summarizeOverlap and buildRatioMetrics QNT-02', () => {
 })
 
 describe('ratio missingness QNT-03', () => {
+  it('withholds matched-family rates when raw source counts lack confirmed family links and timing', () => {
+    const rows = byMetricId(buildRatioMetrics({
+      ...ratioContext,
+      T: ['TEST-1'],
+      C: ['CUSTOMER-1'],
+      O: [],
+      eligibility: {
+        status: 'unsupported',
+        missingIds: ['TEST-1', 'CUSTOMER-1'],
+        reason: 'missing-confirmed-family-link-and-timing-evidence',
+      },
+    }))
+    for (const id of [
+      'test-customer-defect-ratio',
+      'observed-escape-share',
+      'known-before-release-escape-share',
+    ]) {
+      expect(rows[id]).toMatchObject({
+        status: 'withheld',
+        value: null,
+        reason: 'missing-confirmed-family-link-and-timing-evidence',
+      })
+      expect(rows[id].missingness).toMatchObject({
+        ids: ['CUSTOMER-1', 'TEST-1'],
+        count: 2,
+      })
+    }
+  })
+
   it('QNT-03 C=0 T=4 withholds T/C and known-before-release, computes escape share 0, not Infinity', () => {
     const findings = freezeFindings(Array.from({ length: 4 }, (_, index) => finding({
       id: `T-ONLY-${index + 1}`,

@@ -1,3 +1,21 @@
+## [0.18.0.0] - 2026-09-12
+
+### Added
+
+- **Release-scoped Customer Defect Trends bundles** keep feature inventory, analytics, PR evidence, source receipts, reconciliation, attribution revision, and availability in one digest-validated publication unit.
+- **Cross-release introduction lineage history** preserves legacy bytes while appending immutable, superseding decisions with typed customer sources and rollback coverage.
+- **Evidence and learning producers** connect historical attempts, observations, findings, preventive controls, verification, adoption, and outcomes without converting missing evidence into zero.
+
+### Changed
+
+- **Release switching is coherent and race-safe.** Manager and metrics projections stay pinned to one release bundle, stale responses cannot overwrite newer selections, and failed loads retain the prior view with visible status.
+- **Outcome metrics use v2 evidence semantics.** Unresolved outcomes, unknown change roles, absent inventory metadata, and legacy v1 snapshots are withheld at read time without rewriting source evidence.
+
+### Fixed
+
+- **Acquisition and publication fail closed.** Malformed Jira/GitHub responses, incomplete pagination, missing query receipts, partial candidates, and refresh failures cannot replace the last complete release bundle.
+- **Introduction acceptance is rollback-safe.** Same-release and cross-release acceptance republish affected bundles under one refresh lock and restore lineage/projection state when publication fails.
+
 ## [0.17.3.30] - 2026-09-11
 
 ### Added

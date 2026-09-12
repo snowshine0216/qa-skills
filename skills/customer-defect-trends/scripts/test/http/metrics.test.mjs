@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { readFileSync, rmSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { computeAnalytics } from '../../lib/analytics/compute.mjs'
 import { analyticsMetricsPath } from '../../lib/analytics/paths.mjs'
 import { summarizeMetrics, summarizeOverlapForExport } from '../../lib/analytics/summarize.mjs'
 import { writeAnalyticsSnapshot } from '../../lib/analytics/write.mjs'
 import { exportTestPlanning } from '../../lib/export/testPlanning.mjs'
 import { createTrendsHttpOptions } from '../../lib/http/serve.mjs'
+import { managerProjectionPath } from '../../lib/projection/write.mjs'
+import { createMetricsHandlers, dispatchMetricsRead } from '../../lib/http/metrics.mjs'
 import { createTrendsServer } from '../../lib/http/server.mjs'
 import { runRefresh } from '../../lib/refresh/coordinator.mjs'
 import { readCurrent } from '../../lib/refresh/pointer.mjs'
@@ -57,6 +59,109 @@ afterEach(async () => {
 })
 
 describe('GET /api/metrics same-snapshot pin', () => {
+  it('returns release-pinned metric definition, units, exact members, and acquisition reason', async () => {
+    const metric = {
+      metricId: 'change-spread', definitionVersion: 'customer-defect-trends-metric/v1',
+      unit: 'typed-counts', acquisitionReason: 'fixture-release-receipt',
+      numerator: { ids: ['pr-20507'], count: 1 }, denominator: { ids: ['pr-20507'], count: 1 },
+    }
+    const handlers = createMetricsHandlers({
+      current: { snapshotId: SNAPSHOT },
+      readMetric: async (_metricId, release) => release === '25.12' ? { metric, membership: null } : null,
+    })
+    await expect(handlers.detail('change-spread', '25.12', 'bundle-25.12')).resolves.toMatchObject({
+      snapshotId: SNAPSHOT, definitionVersion: 'customer-defect-trends-metric/v1', unit: 'typed-counts',
+      acquisitionReason: 'fixture-release-receipt',
+      membership: { numeratorIds: ['pr-20507'], denominatorIds: ['pr-20507'] },
+    })
+  })
+
+  it('uses the requested release bundle and exposes not-collected without fallback', async () => {
+    const seen = []
+    const handlers = createMetricsHandlers({
+      current: { snapshotId: SNAPSHOT },
+      readMetrics: async (release) => {
+        seen.push(release ?? null)
+        return release === '25.11'
+          ? { metrics: [{ metricId: 'released-change-volume', value: 11 }], availability: 'full-inventory' }
+          : { availability: 'not-collected' }
+      },
+    })
+    const selected = await dispatchMetricsRead(handlers, {
+      method: 'GET', url: '/api/metrics?release=25.11',
+    })
+    const absent = await dispatchMetricsRead(handlers, {
+      method: 'GET', url: '/api/metrics?release=25.08',
+    })
+    expect(seen).toEqual(['25.11', '25.08'])
+    expect(selected).toMatchObject({ featureRelease: '25.11', availability: 'full-inventory' })
+    expect(selected.metrics).toHaveLength(1)
+    expect(absent).toMatchObject({ featureRelease: '25.08', availability: 'not-collected', metrics: [] })
+  })
+
+  it('does not promote missing release availability metadata to full-inventory', async () => {
+    const handlers = createMetricsHandlers({
+      current: { snapshotId: SNAPSHOT },
+      readMetrics: async () => ({ metrics: [{ metricId: 'released-change-volume', value: 11 }] }),
+    })
+    await expect(dispatchMetricsRead(handlers, {
+      method: 'GET', url: '/api/metrics?release=25.11',
+    })).resolves.toMatchObject({ featureRelease: '25.11', availability: 'failed' })
+  })
+
+  it('withholds unsupported legacy outcome metrics without changing the source object', async () => {
+    const legacy = {
+      metrics: [{
+        metricId: 'customer-defect-burden-per-100-changes', status: 'computed', value: 50,
+        definitionVersion: 'customer-defect-trends-metric/v1',
+        numerator: { count: 1 }, denominator: { count: 2 },
+      }],
+    }
+    const handlers = createMetricsHandlers({ current: { snapshotId: SNAPSHOT }, readMetrics: async () => legacy })
+    const response = await dispatchMetricsRead(handlers, { method: 'GET', url: '/api/metrics' })
+    expect(response.metrics).toContainEqual(expect.objectContaining({
+      metricId: 'customer-defect-burden-per-100-changes', status: 'withheld', value: null,
+      reason: 'legacy-certification-metadata-missing', eligibility: 'not-evaluable',
+    }))
+    expect(legacy.metrics[0]).toMatchObject({ status: 'computed', value: 50 })
+  })
+
+  it('uses one CURRENT read for both bundle read and response pin', async () => {
+    let reads = 0
+    let seen = null
+    const handlers = createMetricsHandlers({
+      readCurrent: async () => ({ snapshotId: `snap-${++reads}` }),
+      readMetrics: async (_release, current) => {
+        seen = current.snapshotId
+        return { metrics: [] }
+      },
+    })
+
+    const response = await dispatchMetricsRead(handlers, { method: 'GET', url: '/api/metrics' })
+    expect(reads).toBe(1)
+    expect(seen).toBe('snap-1')
+    expect(response.snapshotId).toBe('snap-1')
+  })
+
+  it('requires the manager-selected bundle version for release drilldowns', async () => {
+    const seen = []
+    const handlers = createMetricsHandlers({
+      current: { snapshotId: SNAPSHOT },
+      readMetric: async (_metricId, release, bundleVersion) => {
+        seen.push({ release, bundleVersion })
+        return bundleVersion === 'bundle-a' ? { metric: { metricId: 'change-spread' } } : null
+      },
+    })
+
+    await expect(dispatchMetricsRead(handlers, {
+      method: 'GET', url: '/api/metrics/change-spread?release=25.11&bundleVersion=bundle-a',
+    })).resolves.toMatchObject({ metricId: 'change-spread' })
+    await expect(dispatchMetricsRead(handlers, {
+      method: 'GET', url: '/api/metrics/change-spread?release=25.11',
+    })).resolves.toEqual({ error: 'stale_release_selection' })
+    expect(seen).toEqual([{ release: '25.11', bundleVersion: 'bundle-a' }])
+  })
+
   it('pins snapshotId, matches drilldown counts, 404s metric_missing, and leaks no customer index fields', async () => {
     const analytics = goldenAnalytics()
     const ratio = analytics.metrics.find((metric) => metric.metricId === 'test-customer-defect-ratio')
@@ -147,5 +252,96 @@ describe('GET /api/metrics same-snapshot pin', () => {
     expect(detail.body.snapshotId).toBe(current.snapshotId)
     expect(detail.body.numerator.count).toBe(detail.body.membership.numeratorIds.length)
     expect(detail.text).not.toMatch(LEAKAGE)
+  })
+
+  it('sanitizes legacy snapshot bytes at the default manager and metrics endpoints without rewriting them', async () => {
+    const outputRoot = tempRoot(dirs)
+    const published = await runRefresh(baseRefresh(outputRoot, {
+      analyticsInput: {
+        findings: freezeFindings(goldenFamilies()), census: freezeCensus(outcomeCensus()),
+        cutoffAt: GOLDEN_CUTOFF_AT, asOf: AS_OF, windowDays: WINDOW_DAYS,
+      },
+    }))
+    const root = snapshotDir(outputRoot, published.snapshotId)
+    const metricsPath = analyticsMetricsPath(root)
+    const projectionPath = managerProjectionPath(root)
+    const legacyMetrics = [{
+      metricId: 'customer-defect-burden-per-100-changes', status: 'computed', value: 50,
+      definitionVersion: 'customer-defect-trends-metric/v1',
+      numerator: { count: 1 }, denominator: { count: 2 },
+    }]
+    const legacyProjection = {
+      strip: { population: 0 },
+      analytics: { metrics: [{
+        metricId: 'direct-rework', status: 'computed', value: 0,
+        definitionVersion: 'customer-defect-trends-metric/v1',
+        numeratorCount: 0, denominatorCount: null,
+      }] },
+    }
+    writeFileSync(metricsPath, `${JSON.stringify(legacyMetrics)}\n`)
+    writeFileSync(projectionPath, `${JSON.stringify(legacyProjection)}\n`)
+    const storedMetrics = readFileSync(metricsPath, 'utf8')
+    const storedProjection = readFileSync(projectionPath, 'utf8')
+    const { base } = await listen(createTrendsHttpOptions({ outputRoot }))
+    const metrics = await json(base, '/api/metrics')
+    const manager = await json(base, '/api/manager')
+    expect(metrics.body.metrics).toContainEqual(expect.objectContaining({
+      metricId: 'customer-defect-burden-per-100-changes', status: 'withheld', value: null,
+      reason: 'legacy-certification-metadata-missing',
+    }))
+    expect(manager.body.analytics.metrics).toContainEqual(expect.objectContaining({
+      metricId: 'direct-rework', status: 'withheld', value: null,
+      reason: 'legacy-certification-metadata-missing',
+    }))
+    expect(readFileSync(metricsPath, 'utf8')).toBe(storedMetrics)
+    expect(readFileSync(projectionPath, 'utf8')).toBe(storedProjection)
+  })
+
+  it('withholds every affected v1 live-shaped metric while leaving v2 certification intact', async () => {
+    const outputRoot = tempRoot(dirs)
+    const published = await runRefresh(baseRefresh(outputRoot, {
+      analyticsInput: { findings: freezeFindings(goldenFamilies()), census: freezeCensus(outcomeCensus()) },
+    }))
+    const root = snapshotDir(outputRoot, published.snapshotId)
+    const ids = [
+      'changes-with-observed-escapes', 'observed-escape-share',
+      'known-before-release-escape-share', 'customer-defect-burden-per-100-changes',
+      'direct-rework', 'time-to-first-observed-customer-escape',
+    ]
+    const v1Metric = (metricId) => ({
+      metricId, definitionVersion: 'customer-defect-trends-metric/v1', status: 'computed', value: 50,
+      eligibility: 'eligible', missingness: { ids: [], count: 0, reason: null },
+      numerator: { count: 1 }, denominator: { count: 2 },
+    })
+    const v2Metric = {
+      ...v1Metric('customer-defect-burden-per-100-changes'),
+      definitionVersion: 'customer-defect-trends-metric/v2', value: 100,
+    }
+    const legacyMetrics = [...ids.map(v1Metric), v2Metric]
+    const legacyProjection = {
+      strip: { population: 0 },
+      analytics: { metrics: [...ids.map(v1Metric), v2Metric] },
+    }
+    writeFileSync(analyticsMetricsPath(root), `${JSON.stringify(legacyMetrics)}\n`)
+    writeFileSync(managerProjectionPath(root), `${JSON.stringify(legacyProjection)}\n`)
+    const { base } = await listen(createTrendsHttpOptions({ outputRoot }))
+    const metrics = await json(base, '/api/metrics')
+    const manager = await json(base, '/api/manager')
+    for (const body of [metrics.body, manager.body]) {
+      const rows = body.analytics?.metrics ?? body.metrics
+      const legacyRows = rows.filter((row) => (
+        ids.includes(row.metricId) && row.definitionVersion === 'customer-defect-trends-metric/v1'
+      ))
+      expect(legacyRows).toHaveLength(ids.length)
+      expect(legacyRows.every((row) => (
+        row.status === 'withheld'
+        && row.value == null
+        && row.reason === 'legacy-certification-metadata-missing'
+      ))).toBe(true)
+      expect(rows).toContainEqual(expect.objectContaining({
+        metricId: 'customer-defect-burden-per-100-changes', definitionVersion: 'customer-defect-trends-metric/v2',
+        status: 'computed', value: 100,
+      }))
+    }
   })
 })

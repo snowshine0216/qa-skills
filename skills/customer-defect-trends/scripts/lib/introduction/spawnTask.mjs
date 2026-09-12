@@ -92,9 +92,10 @@ export function buildIntroductionDraftTask({
   lines.push(
     '',
     '## Output JSON',
-    `schemaVersion ${INTRODUCTION_SCHEMA_VERSION}; key; release; introducedByFeature; decision; gist.`,
+    `schemaVersion ${INTRODUCTION_SCHEMA_VERSION}; key; release; introducedByFeature; decision; gist; source.`,
     'Write a JSON array of those objects, one per key, to the output file. Do not write records/.',
     'decision is in-cohort, not-in-cohort, or unresolved. introducedByFeature is a Feature key only when in-cohort, otherwise null.',
+    'source is null or { kind, id, release }. If source is already set, do not invent a different this-release Feature; use not-in-cohort unless source.id is in ## Features.',
     'Do not stamp cohorts/<release>/introductions/. Automatic acceptance stays off.',
   )
   return lines.join('\n')

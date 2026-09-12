@@ -74,7 +74,7 @@ skills/customer-defect-trends/
     │   ├── http/{constants,security,listen,static,reads,overlayReads,overlayReview,writes,router,server,serve,issueDetail,pin,metrics,investigation,prevention}.mjs
     │   ├── sanitize/{credentials,pii,gist,draftSource}.mjs
     │   ├── overlay/{accept,registries,queue,draftSchema,spawn,spawnTask,rcaLabels,feedback}.mjs
-    │   ├── introduction/{schema,draftSchema,spawn,spawnLoad,spawnTask,accept,stamps,display}.mjs
+    │   ├── introduction/{schema,draftSchema,spawn,spawnLoad,spawnTask,accept,stamps,display,source,lineage}.mjs
     │   ├── customer/{parse,index,preview,membership,rank}.mjs
     │   ├── export/testPlanning.mjs
     │   ├── evidence/{schema,identity,completeness,applicability,portal,planner,confluence,xmind,execution,capture,search,sanitize,collect,lookup,summary}.mjs
@@ -128,6 +128,9 @@ This skill does not import `skills/customer-defect-triage/**`, `tools/knowledge-
 ├── migration/events.jsonl      # append-only shadow/cutover/rollback events; must not rewrite review jsonl
 ├── drafts/<KEY>.json           # model drafts; fill manager overlay charts until stamp
 ├── drafts/introductions/<KEY>.json  # C→Feature drafts; fill Feature details Escape until stamp
+├── lineage/<KEY>.json               # v1 cross-release source, retained byte-for-byte for compatibility
+├── lineage/<KEY>/current.json       # pointer to the accepted/proposed/unknown current edge revision
+├── lineage/<KEY>/revisions/<sha256>.json # immutable source-edge history; corrections supersede, never rewrite
 ├── runs/pending.json           # unpublished staging pointer (outside CURRENT)
 ├── snapshots/<snapshotId>/
 │   ├── population.json
@@ -147,8 +150,11 @@ This skill does not import `skills/customer-defect-triage/**`, `tools/knowledge-
 │   ├── analytics/matrix.json
 │   ├── analytics/memberships/<metricId>.json
 │   ├── analytics/contrasts.json
-│   ├── cohorts/<YY.MM>/features.json
-│   ├── cohorts/<YY.MM>/prs.json
+│   ├── cohorts/<YY.MM>/bundles/current.json # atomic selected complete bundle pointer
+│   ├── cohorts/<YY.MM>/bundles/<content-digest>/manifest.json
+│   ├── cohorts/<YY.MM>/bundles/<content-digest>/analytics.json
+│   ├── cohorts/<YY.MM>/bundles/<content-digest>/features.json
+│   ├── cohorts/<YY.MM>/bundles/<content-digest>/prs.json
 │   ├── cohorts/<YY.MM>/introductions/<KEY>.json
 │   ├── investigation/hypotheses.json
 │   ├── investigation/findings.json
@@ -167,6 +173,19 @@ This skill does not import `skills/customer-defect-triage/**`, `tools/knowledge-
     ├── customer-index.json     # { key, customers: [displayName, …], hasServiceNowCase }; never the Trends record
     └── issue-preview.json      # { key, summary, status, customers }; never the Trends record; no hasServiceNowCase
 ```
+
+Each release bundle is independently validated before its `current.json` pointer
+is replaced. Bundle availability is explicit: `full-inventory`, `lineage-only`,
+`not-collected`, `stale`, `partial`, or `failed`; readers must never substitute
+another release's metrics or memberships for an unavailable selected release.
+
+Lineage edges retain their target customer issue, source kind/id/release, original
+report-build label, decision state, evidence references, reviewer/provenance and
+availability/retrieval timestamps. Fields unavailable at acceptance are explicit
+`null`, not inferred. The v1 `<KEY>.json` source remains readable; consumers use
+the versioned pointer when present. A correction appends a deterministic revision
+with `supersedes`, and any downstream acceptance failure restores both the pointer
+and complete history to their prior bytes.
 
 
 `refresh` rebuilds `live/customer-index.json` from Affected Customers (`customfield_10355`) and ServiceNow Case (`customfield_10454`), and `live/issue-preview.json` from Jira `summary`, `status.name`, and the same brace-parsed customer display names. Those fields never land on `records/<KEY>.json`. `refresh` copies Jira Build Number (`customfield_10044`) onto the Trends record as raw `reportBuild` (schema `customer-defect-trends-record/v2`). Calendar tokens are derived at project time; they are not stored. Tracked calendar-shaped Defect Release is `YY.MM` on or after `25.10` through `26.10`, with no `.01` patch, excluding `26.12`. `project` folds the index into `projections/manager.json` so the standing Customer ranking can render, and merges matching `drafts/<KEY>.json` into Delivery surface / Capability / RCA until stamp. Stamp rebuilds `manager.json`. Overlay accept is human. `manager.json` may contain display names (output/, gitignored). Export and the Trends record do not. A missing index does not call Jira from `serve`. Do not put customer names, ServiceNow ids, summary, `hasServiceNowCase`, or derived Fix lead time on the Trends record.

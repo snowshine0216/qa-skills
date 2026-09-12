@@ -34,6 +34,10 @@ export function usage() {
     '  --overlay JSON       partial overlay bundle for accept-overlay',
     '  --feature KEY        Feature key or none (accept-introduction)',
     '  --gist TEXT          introduction gist (accept-introduction)',
+    '  --source-kind KIND   feature|defect|other (accept-introduction with --feature none)',
+    '  --source-id ID       introducer id (accept-introduction with --feature none)',
+    '  --source-release YY.MM  introducer release (accept-introduction with --feature none)',
+    '  --regression-only    tag-introductions: only regression===true C',
   ].join('\n')
 }
 
@@ -56,6 +60,10 @@ export function parseArgs(argv) {
     release: null,
     feature: null,
     gist: null,
+    sourceKind: null,
+    sourceId: null,
+    sourceRelease: null,
+    regressionOnly: false,
   }
   const rest = []
   for (let i = 0; i < argv.length; i += 1) {
@@ -76,6 +84,10 @@ export function parseArgs(argv) {
     else if (token === '--release') args.release = argv[++i]
     else if (token === '--feature') args.feature = argv[++i]
     else if (token === '--gist') args.gist = argv[++i]
+    else if (token === '--source-kind') args.sourceKind = argv[++i]
+    else if (token === '--source-id') args.sourceId = argv[++i]
+    else if (token === '--source-release') args.sourceRelease = argv[++i]
+    else if (token === '--regression-only') args.regressionOnly = true
     else rest.push(token)
   }
   args.verb = rest[0] ?? null

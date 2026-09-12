@@ -25,6 +25,12 @@ const censusArgs = (fields) => ({
 })
 
 describe('selectEligibleContrastUnits', () => {
+  it('blocks comparative interpretation for unknown overlap or zero controls', () => {
+    expect(selectEligibleContrastUnits({ proofCoverage: 'complete', overlapStatus: 'unknown' }))
+      .toMatchObject({ status: 'not-evaluable', reason: 'unknown-overlap' })
+    expect(selectEligibleContrastUnits({ proofCoverage: 'complete', units: [], factors: [] }))
+      .toMatchObject({ status: 'not-evaluable', reason: 'zero-controls' })
+  })
   it('QNT-07 immature cohort or incomplete surveillance cannot be an eligible mature negative outcome', () => {
     const deliveredAt = shiftIso(AS_OF, -10)
     const units = freezeUnits([

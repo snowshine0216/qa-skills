@@ -350,6 +350,7 @@ describe('lookupHistoricalEvidence', () => {
           planId: '20250601T000000Z-old',
           featureKey: 'BCIN-1',
           result: 'passed',
+          finishedAt: '2025-07-01T00:00:00.000Z',
         }],
       },
     })
@@ -357,6 +358,32 @@ describe('lookupHistoricalEvidence', () => {
     expect(result.executed.status).toBe('partial')
     expect(result.executed.attempts).toHaveLength(1)
     expect(result.executed.attempts[0].id).toBe('attempt-1')
+  })
+
+  it('S4 only joins historical v3 attempts with the selected plan and delivered product identity', async () => {
+    const plannerRoot = mkdtempSync(join(tmpdir(), 'trends-lookup-v3-'))
+    writePlannerRun(plannerRoot, 'BCIN-1', '20250601T000000Z-old', {
+      plan: '# QA Plan\n## Scenario: login\n',
+      startedAt: '2025-06-01T00:00:00.000Z',
+      finalizedAt: '2025-06-02T00:00:00.000Z',
+    })
+    const result = await lookupHistoricalEvidence({
+      complaint: { key: 'BCIN-1', featureKey: 'BCIN-1', deliveredArtifact: { digest: 'release-a' } },
+      cutoffAt: CUTOFF,
+      deps: {
+        config: CONFIG, plannerRoot, listPlannerRuns: listRuns, readFile, now: NOW,
+        listExecutions: async () => ({ v3: { execution_units: [{ unit_id: '20250601T000000Z-old:1', attempts: [
+          { id: 'late', planId: '20250601T000000Z-old', outcome: 'passed', completedAt: '2026-08-01T00:00:00.000Z', artifact: { digest: 'release-a' } },
+          { id: 'wrong-build', planId: '20250601T000000Z-old', outcome: 'passed', completedAt: '2025-07-01T00:00:00.000Z', artifact: { digest: 'release-b' } },
+        ] }] } }),
+      },
+    })
+    expect(result.executed.status).toBe('unknown')
+    expect(result.executed.attempts).toEqual([])
+    expect(result.executionLedger.rejected).toEqual([
+      { id: 'late', reason: 'postdates-cutoff' },
+      { id: 'wrong-build', reason: 'product-identity-mismatch' },
+    ])
   })
 
   it('INT-04 credentials, names, and INC are stripped from persisted lookup text', async () => {
