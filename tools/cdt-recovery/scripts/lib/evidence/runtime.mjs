@@ -4,7 +4,11 @@ import { collectInventory } from '../git/inventory.mjs'
 import { readState } from '../git/readState.mjs'
 
 const exec = promisify(execFile)
-const git = (args, options = {}) => exec('git', args, options)
+export const GIT_INVENTORY_MAX_BUFFER_BYTES = 64 * 1024 * 1024
+export const createGitRunner = ({ execute = exec } = {}) => (args, options = {}) =>
+  execute('git', [...args], { ...options, maxBuffer: GIT_INVENTORY_MAX_BUFFER_BYTES })
+
+const git = createGitRunner()
 const parseIdentity = text => ({
   role: /name\s*=\s*"([^"]+)"/.exec(text)?.[1],
   model: /model\s*=\s*"([^"]+)"/.exec(text)?.[1],
