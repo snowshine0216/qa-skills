@@ -8,6 +8,7 @@ const DISPATCH_FIELDS = ['schema', 'workstreamId', 'contractRevision', 'stageId'
 const TRANSITION_FIELDS = new Set(['rootSessionId', 'sessionIdentityAssurance', 'freshSessionUserRef', 'sessionObservabilityLimit', 'handoffPath', 'transitionReceiptPath'])
 const digest = bytes => createHash('sha256').update(bytes).digest('hex'); const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
+const byPathBytes = (left, right) => Buffer.compare(Buffer.from(left.path), Buffer.from(right.path)); const canonicalRows = rows => [...rows].sort(byPathBytes)
 const nonEmpty = value => Array.isArray(value) && value.length > 0
 const uniqueText = value => Array.isArray(value) && value.every(item => typeof item === 'string' && item.length > 0) && new Set(value).size === value.length
 const safePath = value => typeof value === 'string' && value.length > 0 && !posix.isAbsolute(value)
@@ -163,17 +164,15 @@ const classifyDeletions = (ownership, allowed) => {
   const files = ownership.files.map(row => exactDeletion(row, changes.get(row.path)) ? { ...row, disposition: 'owned' } : row)
   const { digest: _old, ...base } = ownership; const next = { ...base, files }; return { ...next, digest: digest(JSON.stringify(next)) }
 }
-const indexTransition = record => ({ oldBlob: record?.head?.blob ?? null, oldMode: record?.head?.mode ?? null,
-  newBlob: record?.index?.blob ?? null, newMode: record?.index?.mode ?? null })
-const stagedOwnershipIssues = (currentInventory, allowedChanges) => {
-  const allowed = new Map(allowedChanges.map(row => [row.path, row.index]))
+const stagedOwnershipIssues = (baselineInventory, currentInventory) => {
+  const baseline = new Map(baselineInventory.tracked.map(row => [row.path, row]))
   const tracked = new Map(currentInventory.tracked.map(row => [row.path, row]))
   const mismatches = (currentInventory.index ?? []).filter(row => {
-    const record = tracked.get(row.path)
-    return !record || record.indexStages || !same(indexTransition(record), allowed.get(row.path))
+    const before = baseline.get(row.path); const current = tracked.get(row.path)
+    return !before || !current || before.indexStages || current.indexStages || !same(before.index, current.index)
   })
   return mismatches.length === 0 ? []
-    : [issue('OWNERSHIP_MISMATCH', null, 'every current index entry exactly matches an approved Stage-owned transition', mismatches)]
+    : [issue('OWNERSHIP_MISMATCH', null, 'every current index entry preserves its exact baseline index identity', mismatches)]
 }
 export const validateOwnershipEvidence = ({ contract, stage, receipts, currentInventory,
   classifier = classifyOwnership }) => {
@@ -190,11 +189,12 @@ export const validateOwnershipEvidence = ({ contract, stage, receipts, currentIn
   ]
   if (shapeIssues.length > 0) return { valid: false, issues: shapeIssues, ownership: null }
   const ownership = classifyDeletions(classifier({ baseline, current: currentInventory, allowedChanges: allowed }), allowed)
-  const changed = ownership.files.filter(retained); const expectedRows = changed.map(row => ({ path: row.path, disposition: row.disposition }))
-  const dispositionIssues = same(reviewed.slice().sort((a, b) => a.path.localeCompare(b.path)), expectedRows)
-    ? [] : [issue('REVIEWED_DISPOSITION_MISMATCH', null, expectedRows, reviewed)]
+  const changed = ownership.files.filter(retained); const expectedRows = canonicalRows(changed.map(row => ({ path: row.path, disposition: row.disposition })))
+  const actualRows = canonicalRows(reviewed)
+  const dispositionIssues = same(actualRows, expectedRows)
+    ? [] : [issue('REVIEWED_DISPOSITION_MISMATCH', null, expectedRows, actualRows)]
   const ownershipIssues = changed.some(row => !['owned', 'foreign'].includes(row.disposition))
     ? [issue('OWNERSHIP_MISMATCH', null, 'only exact owned or explicitly foreign retained changes', changed)] : []
-  const issues = [...dispositionIssues, ...ownershipIssues, ...stagedOwnershipIssues(currentInventory, allowed)]
+  const issues = [...dispositionIssues, ...ownershipIssues, ...stagedOwnershipIssues(baseline, currentInventory)]
   return { valid: issues.length === 0, issues, ownership }
 }

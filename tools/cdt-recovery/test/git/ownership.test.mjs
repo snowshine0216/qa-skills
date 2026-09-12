@@ -85,7 +85,23 @@ describe('classifyOwnership', () => {
     expect(result).toMatchObject({ valid: true, issues: [], ownership: { files: ownedPaths.map(path => expect.objectContaining({ path, disposition: 'owned' })) } })
   })
 
-  test('rejects a foreign staged entry already present in the baseline index', async () => {
+  test('accepts identical reviewed dispositions after deterministic bytewise path canonicalization', async () => {
+    const { validateOwnershipEvidence } = await import('../../scripts/lib/evidence/receipts.mjs')
+    const contract = JSON.parse(readFileSync(new URL('../../../../docs/plans/customer-defect-trends-recovery/execution-contract.json', import.meta.url)))
+    const stage = { id: '0', ...contract.stages['0'] }; const paths = ['A.txt', 'a.txt']
+    const baseline = inventory(paths.map(path => ({ path, blob: 'a'.repeat(40) })))
+    const current = inventory(paths.map(path => ({ path, blob: 'b'.repeat(40) })))
+    const classifier = () => ({ schema: 'cdt-git-ownership/v1', files: paths.map(path => ({ path, disposition: 'foreign' })) })
+
+    const result = validateOwnershipEvidence({ contract, stage, receipts: {
+      baselineInventory: baseline, allowedChanges: [],
+      reviewedDispositions: [...paths].reverse().map(path => ({ path, disposition: 'foreign' })),
+    }, currentInventory: current, classifier })
+
+    expect(result).toMatchObject({ valid: true, issues: [] })
+  })
+
+  test('accepts a staged entry whose exact index identity is preserved from the baseline', async () => {
     const repository = await createRepository()
     cleanups.push(repository.cleanup)
     const [{ collectInventory }, { validateOwnershipEvidence }] = await Promise.all([
@@ -102,12 +118,19 @@ describe('classifyOwnership', () => {
       baselineInventory: baseline, allowedChanges: [], reviewedDispositions: [],
     }, currentInventory: current })
 
-    expect(result).toMatchObject({ valid: false, issues: [expect.objectContaining({
-      code: 'OWNERSHIP_MISMATCH', actual: expect.arrayContaining([expect.objectContaining({ path: 'foreign.txt' })]),
-    })] })
+    expect(result).toMatchObject({ valid: true, issues: [] })
+
+    await writeRepoFile(repository.root, 'foreign.txt', 'modified index bytes\n')
+    await repository.git('add', '--', 'foreign.txt')
+    const modified = await collectInventory({ git: runGit, root: repository.root })
+    const rejected = validateOwnershipEvidence({ contract, stage, receipts: {
+      baselineInventory: baseline, allowedChanges: [],
+      reviewedDispositions: [{ path: 'foreign.txt', disposition: 'foreign' }],
+    }, currentInventory: modified })
+    expect(rejected.issues).toEqual(expect.arrayContaining([expect.objectContaining({ code: 'OWNERSHIP_MISMATCH' })]))
   })
 
-  test('accepts only the exact approved identity for a current staged entry', async () => {
+  test('rejects newly staged entries even when an allowed transition matches', async () => {
     const repository = await createRepository()
     cleanups.push(repository.cleanup)
     const [{ collectInventory }, { validateOwnershipEvidence }] = await Promise.all([
@@ -115,9 +138,9 @@ describe('classifyOwnership', () => {
     ])
     const contract = JSON.parse(readFileSync(new URL('../../../../docs/plans/customer-defect-trends-recovery/execution-contract.json', import.meta.url)))
     const stage = { id: '0', ...contract.stages['0'] }; const path = 'tools/cdt-recovery/approved.mjs'
+    const baseline = await collectInventory({ git: runGit, root: repository.root })
     await writeRepoFile(repository.root, path, 'export const approved = true\n')
     await repository.git('add', '--', path)
-    const baseline = await collectInventory({ git: runGit, root: repository.root })
     const current = await collectInventory({ git: runGit, root: repository.root })
     const approved = findPath(current.tracked, path).index
     const allowedChange = { path,
@@ -127,7 +150,9 @@ describe('classifyOwnership', () => {
       baselineInventory: baseline, allowedChanges: [change], reviewedDispositions: [],
     }, currentInventory: current })
 
-    expect(validate(allowedChange)).toMatchObject({ valid: true, issues: [] })
+    expect(validate(allowedChange)).toMatchObject({ valid: false, issues: expect.arrayContaining([
+      expect.objectContaining({ code: 'OWNERSHIP_MISMATCH' }),
+    ]) })
     for (const index of [
       { ...allowedChange.index, newBlob: 'c'.repeat(40) },
       { ...allowedChange.index, newMode: '100755' },
