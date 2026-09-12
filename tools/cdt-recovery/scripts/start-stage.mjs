@@ -102,7 +102,7 @@ const verifyApprovedInputs = async (options, stage) => {
     issues: [...planIssues, ...milestoneIssues, ...referenceIssues, ...referenceMembers.issues],
     binding: {
       approvedPlan: { path: options.contract.approvedPlan?.path, approvalRef: options.contract.approvedPlan?.approvalRef,
-        digestSet: outcomes.map(({ row, actual }) => ({ path: row.path, sha256: actual.sha256 })) },
+        digestSet: outcomes.map(({ row, actual }) => ({ path: row.path, sha256: actual.sha256, disposition: row.disposition })) },
       reference: { path: referencePath, sha256: reference.sha256, digestSet: referenceMembers.rows },
     },
   }

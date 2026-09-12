@@ -75,10 +75,19 @@ describe('startStage', () => {
       rootSessionId: 'root-A', sessionIdentityAssurance: 'host-provided',
       handoffPath: 'docs/handoffs/recovery.md', transitionReceiptPath: 'docs/handoffs/evidence/recovery/s0/transition.json',
       personalRepository: contract().personalRepository,
-      approvedPlan: { approvalRef: 'user-message:stage-0', digestSet: [{ path: 'docs/approved-plan.md', sha256: digest(planBytes) }] },
+      approvedPlan: { approvalRef: 'user-message:stage-0', digestSet: [{ path: 'docs/approved-plan.md', sha256: digest(planBytes), disposition: 'existing' }] },
       reference: { path: 'docs/reference.json', sha256: digest(referenceBytes) },
     })
     expect(result.packet.workItems).not.toContain('S1.1')
+  })
+  test('preserves approved plan dispositions for downstream dispatch and packet bindings', async () => {
+    const value = contract()
+    value.approvedPlan.digestSet[0].disposition = 'historical'
+
+    const result = await (await loadStart()).startStage(options({ contract: value }))
+
+    expect(result.allowed).toBe(true)
+    expect(result.packet.approvedPlan.digestSet).toEqual(value.approvedPlan.digestSet)
   })
   test.each([
     ['invalid contract', { validateContract: () => ({ valid: false, issues: [{ code: 'INVALID_SCHEMA' }] }) }, 'INVALID_SCHEMA'],
