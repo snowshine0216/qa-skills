@@ -41,7 +41,51 @@ const linkedFamilies = () => freezeFamilies(joinDefectFamilies([
 ]))
 
 describe('buildOutcomeMetrics', () => {
-  it('INT-05 unknown exposure withholds exposure-normalized-incident-rate and retains descriptive changes-with-observed-escapes', () => {
+  it('withholds a whole-release escape share when accepted escapes coexist with unresolved outcomes', () => {
+    const census = freezeCensus(outcomeCensus())
+    const metrics = buildOutcomeMetrics({ ...outcomeContext, census, families: linkedFamilies() })
+    const escapeShare = byMetricId(metrics)['changes-with-observed-escapes']
+    expect(escapeShare.status).toBe('withheld')
+    expect(escapeShare.reason).toBe('unresolved-outcomes')
+    expect(escapeShare.value).toBeNull()
+    expect(escapeShare.numerator.ids).toEqual([OUTCOME_CHANGE_IDS.escape])
+    expect(escapeShare.missingness.ids).toEqual([
+      OUTCOME_CHANGE_IDS.repair,
+      OUTCOME_CHANGE_IDS.unresolved,
+    ])
+    expect(escapeShare.value).not.toBe(1 / 3)
+  })
+
+  it('records time to first observed customer escape in days', () => {
+    const metrics = buildOutcomeMetrics({
+      ...outcomeContext,
+      census: freezeCensus(outcomeCensus()),
+      families: linkedFamilies(),
+    })
+    expect(byMetricId(metrics)['time-to-first-observed-customer-escape'].unit).toBe('days')
+  })
+
+  it('does not certify a zero escape rate from repair or unknown-role changes', () => {
+    const census = freezeCensus({
+      ...outcomeCensus(),
+      changes: outcomeCensus().changes
+        .filter((row) => row.changeId !== OUTCOME_CHANGE_IDS.unresolved)
+        .map((row) => ({
+          ...row,
+          outcome: 'no-known-escape',
+          attribution: 'none',
+          role: row.changeId === OUTCOME_CHANGE_IDS.repair ? 'repair' : 'unknown',
+        })),
+    })
+    const metrics = buildOutcomeMetrics({ ...outcomeContext, census, families: [] })
+    const escapeShare = byMetricId(metrics)['changes-with-observed-escapes']
+    expect(escapeShare.status).toBe('withheld')
+    expect(escapeShare.reason).toBe('unresolved-outcomes')
+    expect(escapeShare.value).toBeNull()
+    expect(escapeShare.missingness.ids).toContain(OUTCOME_CHANGE_IDS.repair)
+  })
+
+  it('INT-05 unknown exposure and unresolved outcomes withhold unsupported rates', () => {
     const census = freezeCensus(outcomeCensus())
     const families = linkedFamilies()
     const metrics = buildOutcomeMetrics({
@@ -57,9 +101,10 @@ describe('buildOutcomeMetrics', () => {
     expect(exposureRate.value).toBeNull()
     expect(exposureRate.value).not.toBe(0)
     expect(exposureRate.value).not.toBe(Infinity)
-    expect(escapeShare.status).toBe('computed')
-    expect(escapeShare.value).toBe(1 / 3)
-    expect(escapeShare.denominator.count).toBe(3)
+    expect(escapeShare.status).toBe('withheld')
+    expect(escapeShare.reason).toBe('unresolved-outcomes')
+    expect(escapeShare.value).toBeNull()
+    expect(escapeShare.denominator.count).toBe(2)
     expect(JSON.stringify(metrics)).not.toMatch(CAUSAL_WORDS)
     expect(census.changes).toHaveLength(5)
     expect(families[0].linkedChangeIds).toEqual([OUTCOME_CHANGE_IDS.escape])
@@ -102,12 +147,11 @@ describe('buildOutcomeMetrics', () => {
     expect(escapeShare.denominator.ids).toEqual([
       OUTCOME_CHANGE_IDS.escape,
       OUTCOME_CHANGE_IDS.matureOk,
-      OUTCOME_CHANGE_IDS.repair,
     ])
-    expect(escapeShare.denominator.count).toBe(3)
+    expect(escapeShare.denominator.count).toBe(2)
     expect(escapeShare.numerator.ids).toEqual([OUTCOME_CHANGE_IDS.escape])
-    expect(escapeShare.value).toBe(1 / 3)
-    expect(escapeShare.value).not.toBe(1 / 4)
+    expect(escapeShare.value).toBeNull()
+    expect(escapeShare.reason).toBe('unresolved-outcomes')
     expect(census.changes.find((row) => row.changeId === OUTCOME_CHANGE_IDS.immature).outcome)
       .toBe('no-known-escape')
   })
@@ -121,14 +165,44 @@ describe('buildOutcomeMetrics', () => {
       families,
     })
     const burden = byMetricId(metrics)['customer-defect-burden-per-100-changes']
-    expect(burden.status).toBe('computed')
+    expect(burden.status).toBe('withheld')
     expect(burden.unit).toBe('per-100-changes')
     expect(burden.numerator.ids).toEqual(['C-ESC'])
     expect(burden.numerator.ids).not.toContain('C-IMMATURE')
     expect(burden.numerator.count).toBe(1)
-    expect(burden.denominator.count).toBe(3)
-    expect(burden.value).toBe(100 * 1 / 3)
+    expect(burden.denominator.count).toBe(2)
+    expect(burden.value).toBeNull()
+    expect(burden.reason).toBe('unresolved-outcomes')
     expect(families.map((row) => row.familyId).sort()).toEqual(['C-ESC', 'C-IMMATURE'])
+  })
+
+  it('withholds direct rework when any delivered change has an unknown role', () => {
+    const census = freezeCensus({
+      ...outcomeCensus(),
+      changes: outcomeCensus().changes.map((row) => (
+        row.changeId === OUTCOME_CHANGE_IDS.matureOk ? { ...row, role: 'unknown' } : row
+      )),
+    })
+    const rework = byMetricId(buildOutcomeMetrics({ ...outcomeContext, census, families: [] }))['direct-rework']
+    expect(rework.status).toBe('withheld')
+    expect(rework.eligibility).toBe('not-evaluable')
+    expect(rework.reason).toBe('unknown-change-roles')
+    expect(rework.value).toBeNull()
+    expect(rework.missingness.ids).toContain(OUTCOME_CHANGE_IDS.matureOk)
+  })
+
+  it('computes zero direct rework only from a fully classified eligible change census', () => {
+    const census = freezeCensus({
+      ...outcomeCensus(),
+      changes: outcomeCensus().changes.filter((row) => (
+        row.changeId !== OUTCOME_CHANGE_IDS.repair && row.changeId !== OUTCOME_CHANGE_IDS.unresolved
+      )),
+    })
+    const rework = byMetricId(buildOutcomeMetrics({ ...outcomeContext, census, families: [] }))['direct-rework']
+    expect(rework.status).toBe('computed')
+    expect(rework.eligibility).toBe('eligible')
+    expect(rework.reason).toBeNull()
+    expect(rework.value).toBe(0)
   })
 
   it('freezes inputs and does not mutate census or families', () => {

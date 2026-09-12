@@ -43,7 +43,7 @@ function parseClick(params) {
 async function dispatchRead(handlers, request) {
   if (request.method !== 'GET') return null
   const url = parseUrl(request)
-  if (url.pathname === '/api/manager') return handlers.manager()
+  if (url.pathname === '/api/manager') return handlers.manager(url.searchParams.get('release') ?? undefined)
   if (url.pathname === '/api/manager/bucket') {
     const click = parseClick(url.searchParams)
     if (click.error) return click

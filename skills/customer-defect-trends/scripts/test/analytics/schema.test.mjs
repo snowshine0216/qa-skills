@@ -12,7 +12,7 @@ import {
 describe('analytics schema versions', () => {
   it('pins analytics schema versions', () => {
     expect(ANALYTICS_SCHEMA_VERSION).toBe('customer-defect-trends-analytics/v1')
-    expect(METRIC_DEFINITION_VERSION).toBe('customer-defect-trends-metric/v1')
+    expect(METRIC_DEFINITION_VERSION).toBe('customer-defect-trends-metric/v2')
     expect(CALCULATION_VERSION).toBe('customer-defect-trends-calculation/v1')
     expect(FAMILY_SCHEMA_VERSION).toBe('customer-defect-trends-defect-family/v1')
     expect(MATRIX_SCHEMA_VERSION).toBe('customer-defect-trends-validation-matrix/v1')

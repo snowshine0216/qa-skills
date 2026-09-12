@@ -38,6 +38,19 @@ afterEach(async () => {
 })
 
 describe('snapshot-aware HTTP reads', () => {
+  it('serves published reads without invoking injected remote acquisition adapters', async () => {
+    const outputRoot = tempRoot(dirs)
+    await runRefresh(baseRefresh(outputRoot))
+    let calls = 0
+    const remote = new Proxy({}, { get() { calls += 1; throw new Error('remote acquisition forbidden') } })
+    const server = createTrendsServer(createTrendsHttpOptions({ outputRoot, runtime: { jiraAdapter: remote } }))
+    opened.push(server)
+    await new Promise((resolveListen, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolveListen) })
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/manager`)
+    expect(response.status).toBe(200)
+    expect(calls).toBe(0)
+  })
+
   it('GET /api/manager pins CURRENT and leadTime measured counts after refresh', async () => {
     const outputRoot = tempRoot(dirs)
     const published = await runRefresh(baseRefresh(outputRoot))

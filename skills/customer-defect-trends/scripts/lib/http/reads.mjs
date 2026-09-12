@@ -3,6 +3,7 @@ import { indexByKey } from '../customer/index.mjs'
 import { bucketWithCustomers } from '../customer/membership.mjs'
 import { applyDrafts } from '../projection/withDrafts.mjs'
 import { issueDetail } from './issueDetail.mjs'
+import { sanitizeManagerProjection } from '../analytics/compatibility.mjs'
 import { currentFrom, withPin } from './pin.mjs'
 
 const readIndex = async (readCustomerIndex) => {
@@ -49,12 +50,13 @@ export function createReadHandlers(options = {}) {
     drafts: await draftsOf(),
     readAssessment,
   })
-  const pin = async (payload) => withPin(payload, await currentFrom(options))
+  const pin = (payload, current) => withPin(payload, current)
   return Object.freeze({
-    manager: async () => {
-      const projection = await readProjection()
+    manager: async (release) => {
+      const current = await currentFrom(options)
+      const projection = await readProjection(release, current)
       if (projection == null) return { error: 'projection_missing' }
-      return pin(projection)
+      return pin(sanitizeManagerProjection(projection), current)
     },
     bucket: async (click) => pin(await bucketWithCustomers({
       records: await withDrafts(await listRecords()),
@@ -62,12 +64,12 @@ export function createReadHandlers(options = {}) {
       index: await readIndex(readCustomerIndex),
       preview: await readPreview(readIssuePreview),
       jiraBrowseBase,
-    })),
+    }), await currentFrom(options)),
     issue: async (key) => {
       const record = await readRecord(key)
       const [merged] = await withDrafts(record == null ? [] : [record])
       const entry = indexByKey(await readIndex(readCustomerIndex)).get(key)
-      return pin(issueDetail(merged ?? record, entry, { jiraBrowseBase }))
+      return pin(issueDetail(merged ?? record, entry, { jiraBrowseBase }), await currentFrom(options))
     },
   })
 }

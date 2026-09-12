@@ -27,6 +27,7 @@ const validDraft = (overrides = {}) => ({
   introducedByFeature: 'BCIN-157',
   decision: 'in-cohort',
   gist: 'RCA gist plus why this Feature’s change matches.',
+  source: null,
   ...overrides,
 })
 
@@ -52,6 +53,14 @@ describe('readIntroductionDraft', () => {
     expect(await readIntroductionDraft(outputRoot, 'BCFR-1234')).toBeNull()
     await writeIntroductionDraft(outputRoot, validDraft())
     expect(await readIntroductionDraft(outputRoot, 'BCFR-1234')).toEqual(validDraft())
+  })
+
+  it('normalizes omitted source to null', async () => {
+    const outputRoot = tempRoot()
+    const { source: _ignored, ...draft } = validDraft()
+    await writeIntroductionDraft(outputRoot, draft)
+    expect(await readIntroductionDraft(outputRoot, 'BCFR-1234')).toEqual({ ...draft, source: null })
+    expect(draft).not.toHaveProperty('source')
   })
 })
 

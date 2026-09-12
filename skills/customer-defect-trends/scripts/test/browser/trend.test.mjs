@@ -6,7 +6,7 @@ import {
   nearestTrendPoint, renderTrend, renderTrendTooltip, trendTooltipViewModel,
 } from '../../../static/charts/trend.mjs'
 import {
-  TREND_H, TREND_W, plotY, toTrendRows, trendModel,
+  TREND_H, TREND_W, niceMax, plotY, toTrendRows, trendModel,
 } from '../../../static/charts/trend-model.mjs'
 
 const TREND_CSS = readFileSync(
@@ -197,20 +197,20 @@ describe('trendModel', () => {
     expect(model.series.find((item) => item.key === 'generated-regression').tone).toBe('reg')
   })
 
-  it('sets the shared count-scale maximum to 75 tickets', () => {
+  it('sets the shared count-scale maximum from the visible ticket values', () => {
     const model = trendModel(toTrendRows(buckets), 'volume', ALL_CONTROLS)
     expect(model.axes).toEqual([
-      { key: 'count', side: 'left', label: 'Tickets', max: 75 },
+      { key: 'count', side: 'left', label: 'Tickets', max: niceMax(43) },
     ])
     expect(model.axes).toHaveLength(1)
     expect(model.series.every((item) => item.axis === 'count')).toBe(true)
     expect(model.series.find((item) => item.key === 'generated-all').label).toBe('Report-build (All)')
     expect(model.series.find((item) => item.key === 'fixed-all').label).toBe('Release assignment (All)')
-    expect(model.axes[0].max).toBe(75)
+    expect(model.axes[0].max).toBe(50)
     expect(model.axes[0].max).not.toBe(150)
   })
 
-  it('uses the 75-ticket axis when only one volume metric is visible', () => {
+  it('uses a visible-value axis when only one volume metric is visible', () => {
     const model = trendModel(toTrendRows(buckets), 'volume', {
       types: ['all'],
       volumeMetrics: ['generated'],
@@ -220,7 +220,7 @@ describe('trendModel', () => {
       'features-released',
     ])
     expect(model.axes).toEqual([
-      { key: 'generated', side: 'left', label: 'Report-build', max: 75 },
+      { key: 'generated', side: 'left', label: 'Report-build', max: niceMax(12) },
     ])
     expect(model.series.find((item) => item.key === 'features-released').axis).toBe('generated')
   })
@@ -259,7 +259,7 @@ describe('trendModel', () => {
     expect(model.series.filter((item) => item.key !== 'code-churn').every((item) => item.axis === 'count'))
       .toBe(true)
     expect(model.axes.filter((axis) => axis.key === 'count')).toHaveLength(1)
-    expect(model.axes[0].max).toBe(75)
+    expect(model.axes[0].max).toBe(50)
   })
 
   it('adds a right-hand churn axis when any row has non-null churn', () => {
@@ -279,7 +279,7 @@ describe('trendModel', () => {
     expect(model.series.filter((item) => item.key !== 'code-churn').every((item) => item.axis === 'count'))
       .toBe(true)
     expect(model.axes.map((axis) => axis.key)).toEqual(['count', 'churn'])
-    expect(model.axes[0]).toMatchObject({ key: 'count', side: 'left', max: 75 })
+    expect(model.axes[0]).toMatchObject({ key: 'count', side: 'left', max: 50 })
     expect(model.axes[1]).toMatchObject({
       key: 'churn',
       side: 'right',
@@ -327,7 +327,7 @@ describe('renderTrend', () => {
     const tooltip = { i: 0, series: 'fixed-all' }
     expect(trendTooltipViewModel(rows, 'volume', tooltip, ALL_CONTROLS)).toMatchObject({
       x: 58,
-      y: plotY(43, 75),
+      y: plotY(43, niceMax(43)),
       lines: ['26.07', 'Release assignment (All) 43'],
     })
     expect(renderTrendTooltip(rows, 'volume', tooltip, ALL_CONTROLS)).toMatch(/<g data-trend-tooltip/)
@@ -384,13 +384,13 @@ describe('renderTrend', () => {
   it('renders both volume series on one shared count axis', () => {
     const rows = toTrendRows(buckets)
     const html = renderTrend(rows, 'volume', ALL_CONTROLS, null)
-    expect(html).toMatch(/data-trend-axis="count"[^>]*data-axis-max="75"/)
+    expect(html).toMatch(new RegExp(`data-trend-axis="count"[^>]*data-axis-max="${niceMax(43)}"`))
     expect(html).not.toMatch(/data-trend-axis="generated"/)
     expect(html).not.toMatch(/data-trend-axis="fixed"/)
     expect(html).not.toMatch(/data-trend-axis="churn"/)
     expect(html).not.toMatch(/data-axis-max="150"/)
-    expect(html).toContain(`cy="${plotY(12, 75)}"`)
-    expect(html).toContain(`cy="${plotY(43, 75)}"`)
+    expect(html).toContain(`cy="${plotY(12, niceMax(43))}"`)
+    expect(html).toContain(`cy="${plotY(43, niceMax(43))}"`)
   })
 
   it('renders a right-hand churn axis and omits null churn points', () => {
@@ -400,7 +400,7 @@ describe('renderTrend', () => {
       churnLoc: index === 0 ? 1234 : null,
     }))
     const html = renderTrend(rows, 'volume', ALL_CONTROLS, null)
-    expect(html).toMatch(/data-trend-axis="count"[^>]*data-axis-max="75"/)
+    expect(html).toMatch(new RegExp(`data-trend-axis="count"[^>]*data-axis-max="${niceMax(43)}"`))
     expect(html).toMatch(/data-trend-axis="churn"/)
     expect(html).toMatch(/>churn \(LOC\)</)
     expect(html).toMatch(/Features released/)

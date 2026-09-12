@@ -34,6 +34,7 @@ export async function dispatchTagIntroductions(args, io) {
     outputRoot,
     release: args.release,
     key: args.key,
+    regressionOnly: args.regressionOnly === true,
   })
   io.stdout(`SPAWN_MANIFEST: ${result.manifestPath}\n`)
   return 0
@@ -51,6 +52,9 @@ export async function dispatchAcceptIntroduction(args, io) {
     key: args.key,
     feature: args.feature,
     gist: args.gist,
+    sourceKind: args.sourceKind,
+    sourceId: args.sourceId,
+    sourceRelease: args.sourceRelease,
     skillDir: SKILL_DIR,
     jiraAdapter: adapter,
     jiraConfig,

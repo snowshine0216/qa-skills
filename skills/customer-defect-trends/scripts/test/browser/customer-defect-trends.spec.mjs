@@ -437,6 +437,228 @@ test('issue detail shows stripped text, hasServiceNowCase, and a Jira link', asy
   await scanAxe(page, 'issue-detail')
 })
 
+test('Stage 1 exposes accepted, proposed, and unresolved outcomes with qualified metrics', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route('**/api/manager', async (route) => {
+    const response = await route.fetch()
+    const projection = await response.json()
+    await route.fulfill({
+      response,
+      json: {
+        ...projection,
+        features: {
+          release: '25.12',
+          releases: ['25.12'],
+          rows: [
+            { key: 'FEAT-ACCEPTED', summary: 'Accepted link', release: '25.12', outcome: 'escape' },
+            { key: 'FEAT-PROPOSED', summary: 'Draft link', release: '25.12', outcome: 'proposed-escape' },
+            { key: 'FEAT-UNKNOWN', summary: 'No resolved link', release: '25.12', outcome: 'unresolved' },
+          ],
+        },
+        analytics: {
+          ...projection.analytics,
+          metrics: [
+            {
+              metricId: 'changes-with-observed-escapes', status: 'computed', value: 2,
+              unit: 'features', eligibility: 'accepted-and-outcome-eligible',
+              reason: '29 unresolved features remain outside the eligible outcome population',
+              numeratorCount: 2, denominatorCount: 2,
+            },
+            {
+              metricId: 'delivered-code-churn', status: 'computed', value: 154850,
+              unit: 'LOC', eligibility: 'captured-feature-linked-prs',
+              reason: 'captured evidence is not a delivered-diff measure', numeratorCount: 30, denominatorCount: 31,
+            },
+            {
+              metricId: 'time-to-first-observed-customer-escape', status: 'withheld', value: null,
+              unit: 'days', eligibility: 'not-evaluable', reason: 'unresolved outcomes',
+              numeratorCount: 2, denominatorCount: 31,
+            },
+          ],
+        },
+      },
+    })
+  })
+  await openView(page, harness.url)
+  const features = page.locator('[data-feature-details]')
+  await expect(features).toBeVisible()
+  await expect(features.getByRole('columnheader', { name: 'Accepted outcome' })).toBeVisible()
+  await expect(features.locator('[data-feature-outcome="accepted"]')).toHaveText('Escape')
+  await expect(features.locator('[data-feature-outcome="proposed"]')).toHaveText('Proposed escape')
+  await expect(features.locator('[data-feature-outcome="unknown"]')).toHaveText('Unresolved')
+  await expect(page.locator('[data-metrics]')).toContainText('accepted-and-outcome-eligible')
+  await expect(page.locator('[data-metrics]')).toContainText('Captured Feature-linked PR churn')
+  await expect(page.locator('[data-metrics]')).toContainText('captured-feature-linked-prs')
+  await expect(page.locator('[data-metrics]')).toContainText('days')
+  await expect(page.locator('[data-metrics]')).toContainText('not-evaluable')
+  await expect(page.locator('[data-metrics]')).not.toContainText('100%')
+  await capture(page, 'stage1-outcomes-and-metrics.png')
+})
+
+test('release selection reloads one coherent bundle without falling back', async ({ page }) => {
+  test.setTimeout(90_000)
+  const base = await (await fetch(`${harness.url}/api/manager`)).json()
+  const metric = base.analytics.metrics[0]
+  const selected = (release, value, availability = 'full-inventory') => ({
+    ...base,
+    featureRelease: release,
+    availability,
+    bundleVersion: availability === 'full-inventory' ? `bundle-${release}` : null,
+    analytics: availability === 'full-inventory'
+      ? { ...base.analytics, metrics: [{ ...metric, value }] }
+      : { metrics: [], overlap: null, findings: [], investigation: null, prevention: null },
+    features: availability === 'full-inventory'
+      ? {
+        ...(base.features ?? {}),
+        release,
+        releases: ['25.12', '25.11', '25.08'],
+        rows: [{ key: `FEAT-${release}`, summary: 'fixture Feature', release, defectKeys: [], prs: [], outcome: 'unresolved' }],
+      }
+      : { release, releases: ['25.12', '25.11', '25.08'], rows: [], availability },
+  })
+  const requests = []
+  await page.route('**/api/manager*', async (route) => {
+    const release = new URL(route.request().url()).searchParams.get('release') ?? '25.12'
+    requests.push(`manager:${release}`)
+    const body = release === '25.11' ? selected(release, 11) : release === '25.08'
+      ? selected(release, null, 'not-collected') : selected(release, 12)
+    await route.fulfill({ json: body })
+  })
+  await page.route('**/api/metrics/**', async (route) => {
+    const release = new URL(route.request().url()).searchParams.get('release')
+    requests.push(`metric:${release}`)
+    await route.fulfill({ json: { metricId: metric.metricId, membership: { numeratorIds: [`C-${release}`], denominatorIds: [] } } })
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  await page.locator('[data-feature-release="25.11"]').click()
+  await expect(page.locator('[data-feature-details]')).toContainText('FEAT-25.11')
+  await expect(page.locator('[data-metrics]')).toContainText('11')
+  await page.locator(`button[data-metric-id="${metric.metricId}"]`).click()
+  await expect(page.locator('[data-drawer][data-open="true"]')).toBeVisible()
+  await page.locator('[data-drawer-close]').click()
+  await page.locator('[data-feature-release="25.08"]').click()
+  await expect(page.locator('[data-feature-details]')).toContainText('not collected')
+  await expect(page.locator('[data-metrics] tbody tr')).toHaveCount(0)
+  await capture(page, 'release-switch-uncollected.png')
+  await page.locator('[data-feature-release="25.11"]').click()
+  await expect(page.locator('[data-feature-details]')).toContainText('FEAT-25.11')
+  expect(requests).toEqual(expect.arrayContaining([
+    'manager:25.11', 'manager:25.08', 'metric:25.11',
+  ]))
+  await capture(page, 'release-switch-restored.png')
+  await page.locator('[data-feature-release="25.08"]').click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator('[data-feature-details]')).toContainText('not collected')
+  await expect(page.locator('[data-feature-release="25.11"]')).toBeVisible()
+  await capture(page, 'release-switch-uncollected-mobile.png')
+  await page.locator('[data-feature-release="25.11"]').click()
+  await expect(page.locator('[data-feature-details]')).toContainText('FEAT-25.11')
+  await capture(page, 'release-switch-restored-mobile.png')
+})
+
+test('customer-source lineage keeps source kinds and release states visible in the browser', async ({ page }) => {
+  const base = await (await fetch(`${harness.url}/api/manager`)).json()
+  await page.route('**/api/manager*', async (route) => {
+    await route.fulfill({ json: {
+      ...base,
+      features: {
+        release: '25.12',
+        releases: ['25.12'],
+        rows: [{ key: 'FEAT-12', summary: 'Feature', release: '25.12', defectKeys: [], outcome: 'unresolved' }],
+        customerSources: [
+          { key: 'C-FEATURE', reportBuild: '25.12', state: 'earlier-release', source: { kind: 'feature', id: 'FEAT-11', release: '25.11' } },
+          { key: 'C-DEFECT', reportBuild: '25.12', state: 'earlier-release', source: { kind: 'defect', id: 'DE123', release: '25.08' } },
+          { key: 'C-OTHER', reportBuild: '25.12', state: 'source-release-unknown', source: { kind: 'other', id: 'rollout', release: null } },
+          { key: 'C-UNKNOWN', reportBuild: '25.12', state: 'unknown', source: null },
+          { key: 'C-LATER', reportBuild: '25.12', state: 'later-label', source: { kind: 'feature', id: 'FEAT-13', release: '25.13' } },
+        ],
+      },
+    } })
+  })
+  await openView(page, harness.url)
+  const lineage = page.locator('[data-customer-source-lineage]')
+  await expect(lineage).toContainText('Feature FEAT-11 · 25.11')
+  await expect(lineage).toContainText('Defect DE123 · 25.08')
+  await expect(lineage).toContainText('Other rollout')
+  await expect(lineage).toContainText('Unknown source')
+  await expect(lineage).toContainText('Later label')
+  await expect(lineage).not.toContainText('Feature DE123')
+})
+
+test('failed release reload restores the prior release without a page error', async ({ page }) => {
+  const base = await (await fetch(`${harness.url}/api/manager`)).json()
+  const errors = []
+  const requests = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/api/manager*', async (route) => {
+    const release = new URL(route.request().url()).searchParams.get('release') ?? '25.12'
+    requests.push(release)
+    if (release === '25.08') {
+      await route.fulfill({ status: 503, contentType: 'text/plain', body: 'release bundle unavailable' })
+      return
+    }
+    await route.fulfill({ json: {
+      ...base,
+      featureRelease: release,
+      features: {
+        ...base.features,
+        release,
+        releases: ['25.12', '25.11', '25.08'],
+        rows: [{ key: `FEAT-${release}`, summary: 'fixture Feature', release, outcome: 'unresolved' }],
+      },
+    } })
+  })
+  await openView(page, harness.url)
+  await page.locator('[data-feature-release="25.11"]').click()
+  await expect(page.locator('[data-feature-details]')).toContainText('FEAT-25.11')
+  await page.locator('[data-feature-release="25.08"]').click()
+  await expect(page.locator('[data-feature-details]')).toContainText('FEAT-25.11')
+  await expect(page.locator('[data-feature-release="25.11"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-feature-release="25.08"]')).toHaveAttribute('aria-pressed', 'false')
+  await capture(page, 'release-switch-error-restored.png')
+  await page.locator('[data-feature-release="25.08"]').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-feature-details]')).toContainText('FEAT-25.11')
+  await page.locator('[data-feature-release="25.11"]').click()
+  expect(requests.filter((release) => release === '25.11')).toHaveLength(1)
+  await page.waitForTimeout(50)
+  expect(errors).toEqual([])
+})
+
+test('Stage 7 release switch pins scoped metric members and retains keyboard/mobile unknown state', async ({ page }) => {
+  const base = await (await fetch(`${harness.url}/api/manager`)).json()
+  const metric = base.analytics.metrics[0]
+  await page.route('**/api/manager*', async (route) => {
+    const release = new URL(route.request().url()).searchParams.get('release') ?? '25.12'
+    const unavailable = release === '25.08'
+    await route.fulfill({ json: {
+      ...base, featureRelease: release, availability: unavailable ? 'not-collected' : 'full-inventory',
+      analytics: unavailable ? { metrics: [] } : { ...base.analytics, metrics: [{ ...metric, value: release === '25.11' ? 11 : 12 }] },
+      features: unavailable
+        ? { release, releases: ['25.12', '25.11', '25.08'], rows: [], availability: 'not-collected' }
+        : { release, releases: ['25.12', '25.11', '25.08'], rows: [{ key: `NON-FEATURE-${release}`, release, summary: 'Older lineage', outcome: 'unresolved' }] },
+      evidence: unavailable ? { ledgers: null, attempts: null, findings: null, prevention: null } : { ledgers: { release }, attempts: { release }, findings: { release }, prevention: { release } },
+    } })
+  })
+  await page.route('**/api/metrics/**', async (route) => {
+    const release = new URL(route.request().url()).searchParams.get('release')
+    await route.fulfill({ json: { metricId: metric.metricId, membership: { numeratorIds: [`member-${release}`], denominatorIds: [`control-${release}`] } } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openView(page, harness.url)
+  await page.locator('[data-feature-release="25.11"]').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-feature-details]')).toContainText('NON-FEATURE-25.11')
+  await page.locator(`button[data-metric-id="${metric.metricId}"]`).click()
+  await expect(page.locator('[data-drawer]')).toContainText('member-25.11')
+  await page.locator('[data-drawer-close]').click()
+  await page.locator('[data-feature-release="25.08"]').click()
+  await expect(page.locator('[data-feature-details]')).toContainText('not collected')
+  await expect(page.locator('body')).not.toHaveCSS('overflow-x', 'scroll')
+})
+
 test('calendar tabs switch the chronological trend title', async ({ page }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -664,19 +886,18 @@ test('keyboard trend drilldown focuses Close and restores the exact point', asyn
   await expect(page.locator(selector)).toBeFocused()
 })
 
-test('every trend series opens its matching nonzero bucket', async ({ page }) => {
-  test.setTimeout(90_000)
+const trendCases = [
+  { tab: 'volume', series: 'generated-all', label: 'Report-build (All)', release: '25.10' },
+  { tab: 'volume', series: 'fixed-all', label: 'Release assignment (All)', release: '26.07' },
+  { tab: 'lead', series: 'median-all', label: 'Median (All)', release: '26.07' },
+  { tab: 'lead', series: 'p75-all', label: 'p75 (All)', release: '26.07' },
+  { tab: 'lead', series: 'median-escalated', label: 'Median (Escalated)', release: '26.07', escalated: 'Yes' },
+]
+
+const opensTrendBucket = async (page, item) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openView(page, harness.url)
-  const cases = [
-    { tab: 'volume', series: 'generated-all', label: 'Report-build (All)', release: '25.10' },
-    { tab: 'volume', series: 'fixed-all', label: 'Release assignment (All)', release: '26.07' },
-    { tab: 'lead', series: 'median-all', label: 'Median (All)', release: '26.07' },
-    { tab: 'lead', series: 'p75-all', label: 'p75 (All)', release: '26.07' },
-    { tab: 'lead', series: 'median-escalated', label: 'Median (Escalated)', release: '26.07', escalated: 'Yes' },
-  ]
   await expect(page.locator('[data-chart-tab="regression"]')).toHaveCount(0)
-  for (const item of cases) {
     await page.locator(`[data-chart-tab="${item.tab}"]`).click()
     await isolateReleaseType(page, item.series.split('-').at(-1))
     const point = page.locator(
@@ -703,8 +924,14 @@ test('every trend series opens its matching nonzero bucket', async ({ page }) =>
       expect(values.every((valueText) => valueText.trim() === item.escalated)).toBe(true)
     }
     await page.locator('[data-drawer-close]').click()
-  }
-})
+}
+
+for (const item of trendCases) {
+  test(`trend ${item.series} opens its matching nonzero bucket`, async ({ page }) => {
+    test.setTimeout(30_000)
+    await opensTrendBucket(page, item)
+  })
+}
 
 test('calendar tabs use tracked releases from 25.10 through 26.10 with no patch', async ({ page }) => {
   test.setTimeout(90_000)

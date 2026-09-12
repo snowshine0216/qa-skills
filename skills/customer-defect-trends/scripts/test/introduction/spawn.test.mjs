@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { writeIntroductionDraft } from '../../lib/introduction/draftSchema.mjs'
 import { INTRODUCTION_SCHEMA_VERSION, introductionStampPath } from '../../lib/introduction/schema.mjs'
+import { writeLineage } from '../../lib/introduction/lineage.mjs'
 import { resumeTagIntroductions, tagIntroductions } from '../../lib/introduction/spawn.mjs'
+import { writeDraft } from '../../lib/overlay/draftSchema.mjs'
 import { writeRecord } from '../../lib/record/persist.mjs'
 import { writeCurrent } from '../../lib/refresh/pointer.mjs'
 import { resolvePublishedRoot } from '../../lib/refresh/resolve.mjs'
@@ -122,6 +124,26 @@ describe('tagIntroductions', () => {
     expect(manifest.requests[1].dispatch.args.keys).toEqual(['BCFR-K026'])
   })
 
+  it('inlines overlay-draft RCA when the record overlay is still null', async () => {
+    const outputRoot = tempRoot()
+    await seed({
+      outputRoot,
+      records: [decemberRecord('BCFR-T001', { rcaClass: null, rcaGist: null })],
+    })
+    await writeDraft(outputRoot, {
+      schemaVersion: 'customer-defect-trends-draft/v1',
+      key: 'BCFR-T001',
+      deliverySurface: ['Library-Prompt'],
+      capability: ['export'],
+      rcaClass: 'missed-test',
+      rcaGist: 'Coverage missed the export filter.',
+    })
+    const { manifestPath } = await tagIntroductions({ outputRoot, release: RELEASE })
+    const task = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].dispatch.args.task
+    expect(task).toContain('Coverage missed the export filter.')
+    expect(task).not.toMatch(PII)
+  })
+
   it('inlines Feature summaries and PR urls when the prs sidecar is present', async () => {
     const outputRoot = tempRoot()
     await seed({
@@ -147,6 +169,30 @@ describe('tagIntroductions', () => {
     expect(task).toContain('Export filter for Library-Report')
     expect(task).toContain('https://github.com/mstr-kiai/web-dossier/pull/42')
     expect(task).toContain('## Pull requests')
+  })
+
+  it('keeps only regression keys when regressionOnly is set and inlines lineage source', async () => {
+    const outputRoot = tempRoot()
+    const records = Array.from({ length: 26 }, (_, index) => (
+      decemberRecord(`BCFR-K${String(index + 1).padStart(3, '0')}`, {
+        regression: index < 2,
+      })
+    ))
+    await seed({ outputRoot, records })
+    await writeLineage(outputRoot, {
+      key: 'BCFR-K001',
+      source: { kind: 'feature', id: 'BCIN-9122', release: '25.11' },
+    })
+    const { manifestPath, keys } = await tagIntroductions({
+      outputRoot,
+      release: RELEASE,
+      regressionOnly: true,
+    })
+    expect(keys).toEqual(['BCFR-K001', 'BCFR-K002'])
+    const task = JSON.parse(readFileSync(manifestPath, 'utf8')).requests[0].dispatch.args.task
+    expect(task).toContain('"regression": true')
+    expect(task).toContain('"id": "BCIN-9122"')
+    expect(task).not.toContain('BCFR-K003')
   })
 })
 

@@ -15,6 +15,9 @@ export function summarizeMetrics(metrics) {
     denominatorCount: countOf(metric.denominator),
     window: metric.window ? { ...metric.window } : null,
     eligibility: metric.eligibility ?? null,
+    unit: metric.unit ?? null,
+    definitionVersion: metric.definitionVersion ?? null,
+    measurementKind: metric.measurementKind ?? null,
   }))
 }
 

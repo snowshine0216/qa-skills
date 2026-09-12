@@ -12,6 +12,23 @@ const countOf = (value) => {
 
 const membership = (ids) => ({ ids: [...ids], count: ids.length })
 
+const unsupportedEvidence = (eligibility) => eligibility?.status === 'unsupported'
+
+const evidenceMissingness = (eligibility) => {
+  const ids = asIds(eligibility?.missingIds)
+  return {
+    ids,
+    count: ids.length,
+    reason: eligibility?.reason ?? null,
+  }
+}
+
+const metricState = (eligibility, available, unavailableReason) => (
+  unsupportedEvidence(eligibility)
+    ? { status: 'withheld', value: null, reason: eligibility.reason }
+    : { status: available == null ? 'withheld' : 'computed', value: available, reason: available == null ? unavailableReason : null }
+)
+
 export function summarizeOverlap({ T, C, O } = {}) {
   const tCount = countOf(T)
   const cCount = countOf(C)
@@ -63,9 +80,10 @@ const ratioMetric = (context, summary, tIds, cIds) => familyMetric({
   unit: 'ratio',
   numeratorIds: tIds,
   denominatorIds: cIds,
-  status: summary.ratio == null ? 'withheld' : 'computed',
-  value: summary.ratio,
-  reason: summary.ratio == null ? 'zero-customer-denominator' : null,
+  ...metricState(context.ratioEligibility, summary.ratio, 'zero-customer-denominator'),
+  ...(unsupportedEvidence(context.ratioEligibility)
+    ? { missingness: evidenceMissingness(context.ratioEligibility) }
+    : {}),
 })
 
 const escapeMetric = (context, summary, cIds, unionIds) => familyMetric({
@@ -74,9 +92,10 @@ const escapeMetric = (context, summary, cIds, unionIds) => familyMetric({
   unit: 'share',
   numeratorIds: cIds,
   denominatorIds: unionIds,
-  status: summary.escapeShare == null ? 'withheld' : 'computed',
-  value: summary.escapeShare,
-  reason: summary.escapeShare == null ? 'empty-union' : null,
+  ...metricState(context.ratioEligibility, summary.escapeShare, 'empty-union'),
+  ...(unsupportedEvidence(context.ratioEligibility)
+    ? { missingness: evidenceMissingness(context.ratioEligibility) }
+    : {}),
 })
 
 const knownBeforeMetric = (context, summary, oIds, cIds) => familyMetric({
@@ -85,9 +104,10 @@ const knownBeforeMetric = (context, summary, oIds, cIds) => familyMetric({
   unit: 'share',
   numeratorIds: oIds,
   denominatorIds: cIds,
-  status: summary.knownBeforeReleaseShare == null ? 'withheld' : 'computed',
-  value: summary.knownBeforeReleaseShare,
-  reason: summary.knownBeforeReleaseShare == null ? 'zero-customer-denominator' : null,
+  ...metricState(context.ratioEligibility, summary.knownBeforeReleaseShare, 'zero-customer-denominator'),
+  ...(unsupportedEvidence(context.ratioEligibility)
+    ? { missingness: evidenceMissingness(context.ratioEligibility) }
+    : {}),
 })
 
 const deferredCustomerFirst = (context, unionIds) => familyMetric({
@@ -106,7 +126,7 @@ const deferredCustomerFirst = (context, unionIds) => familyMetric({
   },
 })
 
-export function buildRatioMetrics({ T, C, O, snapshotId, cohortId, sourceDigests, window } = {}) {
+export function buildRatioMetrics({ T, C, O, snapshotId, cohortId, sourceDigests, window, eligibility } = {}) {
   const tIds = asIds(T)
   const cIds = asIds(C)
   const oIds = asIds(O)
@@ -117,6 +137,7 @@ export function buildRatioMetrics({ T, C, O, snapshotId, cohortId, sourceDigests
     cohortId,
     sourceDigests: { ...(sourceDigests ?? {}) },
     window,
+    ratioEligibility: eligibility,
   }
   return [
     ratioMetric(context, summary, tIds, cIds),

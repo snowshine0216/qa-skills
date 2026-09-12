@@ -28,6 +28,27 @@ const features = {
 }
 
 describe('renderFeatureDetails', () => {
+  it('renders real typed customer sources without presenting defect, other, or unknown as Features', () => {
+    const html = renderFeatureDetails({
+      ...features,
+      customerSources: [
+        { key: 'C-FEATURE', reportBuild: '25.12', state: 'same-release', source: { kind: 'feature', id: 'FEAT-1', release: '25.12' } },
+        { key: 'C-DEFECT', reportBuild: '25.12', state: 'earlier-release', source: { kind: 'defect', id: 'DE123', release: '25.08' } },
+        { key: 'C-OTHER', reportBuild: '25.12', state: 'source-release-unknown', source: { kind: 'other', id: 'config-rollout', release: null } },
+        { key: 'C-UNKNOWN', reportBuild: '25.12', state: 'unknown', source: null },
+        { key: 'C-LATER', reportBuild: '25.12', state: 'later-label', source: { kind: 'feature', id: 'FEAT-LATER', release: '25.13' } },
+      ],
+    }, initialState())
+    expect(html).toMatch(/data-customer-source-lineage/)
+    expect(html).toMatch(/C-FEATURE[\s\S]*Feature FEAT-1/)
+    expect(html).toMatch(/C-DEFECT[\s\S]*Defect DE123/)
+    expect(html).toMatch(/C-OTHER[\s\S]*Other config-rollout/)
+    expect(html).toMatch(/C-UNKNOWN[\s\S]*Unknown source/)
+    expect(html).toMatch(/C-LATER[\s\S]*Later label/)
+    expect(html).not.toMatch(/Feature DE123/)
+    expect(html).not.toMatch(/Feature config-rollout/)
+  })
+
   it('renders two Feature rows with unresolved escape, dash churn, glossary, and a release chip', () => {
     const html = renderFeatureDetails(features, initialState())
     expect(html).toMatch(/data-feature-details/)
@@ -38,9 +59,9 @@ describe('renderFeatureDetails', () => {
     expect(html).toMatch(/<th>Key<\/th>/)
     expect(html).toMatch(/<th>Summary<\/th>/)
     expect(html).toMatch(/<th>Release<\/th>/)
-    expect(html).toMatch(/<th>Escape<\/th>/)
+    expect(html).toMatch(/<th>Accepted outcome<\/th>/)
     expect(html).toMatch(/<th>Defects<\/th>/)
-    expect(html).toMatch(/<th>PRs<\/th>/)
+    expect(html).toMatch(/<th>Captured PRs<\/th>/)
     expect(html).toMatch(/<th>Code churn<\/th>/)
     expect(html).toMatch(/unresolved/)
     expect(html).toMatch(/>2</)
@@ -84,6 +105,17 @@ describe('renderFeatureDetails', () => {
     expect(html).toMatch(/data-feature-churn>—/)
     expect(html).not.toMatch(/data-feature-churn>0/)
     expect(html).not.toMatch(/data-feature-churn>2/)
+  })
+
+  it('distinguishes a proposed escape from an accepted outcome and labels captured PR evidence', () => {
+    const html = renderFeatureDetails({
+      ...features,
+      rows: [{ ...features.rows[0], outcome: 'proposed-escape', prs: [{ url: 'https://example.test/pr/1' }] }],
+    }, initialState())
+    expect(html).toMatch(/<th>Accepted outcome<\/th>/)
+    expect(html).toMatch(/<th>Captured PRs<\/th>/)
+    expect(html).toMatch(/data-feature-outcome="proposed">Proposed escape<\/td>/)
+    expect(html).not.toMatch(/data-feature-outcome="accepted">Escape<\/td>/)
   })
 
   it('omits the section when the projection has no Feature sidecar', () => {

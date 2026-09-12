@@ -56,11 +56,31 @@ function customerFromRecord(record, calendar) {
   return firstDetectedAt ? { key: record.key, firstDetectedAt } : { key: record.key }
 }
 
+function customerWithReportBuild(record) {
+  if (!isSafeKey(record?.key)) return null
+  const reportBuild = parseBuildNumber(record.reportBuild).calendar
+  if (reportBuild == null) return null
+  const customer = customerFromRecord(record, reportBuild)
+  return customer == null ? null : { ...customer, reportBuild }
+}
+
 export async function readTrendsCustomerDefects(recordsDir, calendar = '25.12') {
   const names = await listJsonNames(recordsDir)
   const records = await Promise.all(names.map((name) => readJson(join(recordsDir, name), null)))
   return records
     .map((record) => customerFromRecord(record, calendar))
+    .filter(Boolean)
+    .toSorted(byKey('key'))
+}
+
+export async function readTrendsCustomersByKeys(recordsDir, keys) {
+  const wanted = new Set((Array.isArray(keys) ? keys : []).filter(isSafeKey))
+  if (wanted.size === 0) return []
+  const names = await listJsonNames(recordsDir)
+  const records = await Promise.all(names.map((name) => readJson(join(recordsDir, name), null)))
+  return records
+    .filter((record) => wanted.has(record?.key))
+    .map(customerWithReportBuild)
     .filter(Boolean)
     .toSorted(byKey('key'))
 }

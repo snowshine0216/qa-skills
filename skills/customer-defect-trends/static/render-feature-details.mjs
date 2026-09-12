@@ -39,15 +39,59 @@ const prCount = (row) => (Array.isArray(row.prs) ? row.prs.length : 0)
 
 const churnCell = (row) => (Number.isFinite(row.churnLoc) ? String(row.churnLoc) : '—')
 
-const featureRow = (row) => `<tr>
+const outcomeCell = (outcome) => {
+  if (outcome === 'proposed-escape') return { state: 'proposed', label: 'Proposed escape' }
+  if (outcome === 'escape') return { state: 'accepted', label: 'Escape' }
+  if (outcome === 'no-known-escape') return { state: 'accepted', label: 'No known escape' }
+  return { state: 'unknown', label: 'Unresolved' }
+}
+
+const sourceLabel = (source) => {
+  if (source == null) return 'Unknown source'
+  const label = source.kind === 'feature' ? 'Feature'
+    : source.kind === 'defect' ? 'Defect'
+      : 'Other'
+  const release = source.release == null ? '' : ` · ${source.release}`
+  return `${label} ${source.id}${release}`
+}
+
+const lineageStateLabel = (state) => ({
+  'earlier-release': 'Earlier release',
+  'same-release': 'Same release',
+  'later-label': 'Later label',
+  'source-release-unknown': 'Source release unknown',
+  unknown: 'Unknown source',
+}[state] ?? 'Unknown source')
+
+const lineageRow = (row) => `<tr>
+  <td>${escapeHtml(row.key ?? '')}</td>
+  <td>${escapeHtml(row.reportBuild ?? '')}</td>
+  <td>${escapeHtml(sourceLabel(row.source))}</td>
+  <td data-lineage-state="${escapeHtml(row.state ?? 'unknown')}">${escapeHtml(lineageStateLabel(row.state))}</td>
+</tr>`
+
+const lineageDetails = (rows) => {
+  if (!Array.isArray(rows) || rows.length === 0) return ''
+  return `<section data-customer-source-lineage>
+    <h3>Customer-source lineage</h3>
+    <p class="caption">Source type and release label describe the recorded link; they do not establish deployment, causality, or test timing.</p>
+    <table class="mix"><thead><tr><th>Customer issue</th><th>Report build</th><th>Recorded source</th><th>Source state</th></tr></thead>
+    <tbody>${rows.map(lineageRow).join('')}</tbody></table>
+  </section>`
+}
+
+const featureRow = (row) => {
+  const outcome = outcomeCell(row.outcome)
+  return `<tr>
     <td>${escapeHtml(row.key)}</td>
     <td>${escapeHtml(row.summary ?? '')}</td>
     <td>${escapeHtml(row.release ?? '')}</td>
-    <td>${escapeHtml(row.outcome ?? 'unresolved')}</td>
+    <td data-feature-outcome="${outcome.state}">${escapeHtml(outcome.label)}</td>
     <td class="n">${defectCount(row)}</td>
     <td class="n" data-feature-prs>${prCount(row)}</td>
     <td class="n" data-feature-churn>${escapeHtml(churnCell(row))}</td>
   </tr>`
+}
 
 export function renderFeatureDetails(features, state = {}) {
   if (features == null || !Array.isArray(features.rows)) return ''
@@ -57,6 +101,8 @@ export function renderFeatureDetails(features, state = {}) {
     <section class="block" data-feature-details>
       <h2>Feature details</h2>
       <p class="caption">${escapeHtml(featureCaption(release, rows, (features.rows ?? []).length))}</p>
+      ${features.availability && features.availability !== 'full-inventory'
+        ? `<p data-feature-availability>${escapeHtml(features.availability.replaceAll('-', ' '))}</p>` : ''}
       ${releaseChips(features.releases ?? [], release)}
       <table class="mix">
         <thead>
@@ -64,14 +110,15 @@ export function renderFeatureDetails(features, state = {}) {
             <th>Key</th>
             <th>Summary</th>
             <th>Release</th>
-            <th>Escape</th>
+            <th>Accepted outcome</th>
             <th>Defects</th>
-            <th>PRs</th>
+            <th>Captured PRs</th>
             <th>Code churn</th>
           </tr>
         </thead>
         <tbody>${rows.map(featureRow).join('')}</tbody>
       </table>
+      ${lineageDetails(features.customerSources)}
     </section>
   `
 }

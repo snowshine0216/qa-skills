@@ -1,6 +1,9 @@
 import { join } from 'node:path'
 import { isReleaseToken } from '../analytics/releaseJql.mjs'
 import { FORBIDDEN_RECORD_KEYS } from '../record/schema.mjs'
+import { SOURCE_KINDS, validateSource } from './source.mjs'
+
+export { SOURCE_KINDS, validateSource }
 
 export const INTRODUCTION_SCHEMA_VERSION = 'customer-defect-trends-introduction/v1'
 
@@ -17,6 +20,7 @@ const INTRODUCTION_KEYS = Object.freeze([
   'introducedByFeature',
   'decision',
   'gist',
+  'source',
 ])
 
 const KEY_PATTERN = /^[A-Z][A-Z0-9]+-[A-Z0-9]+$/
@@ -56,21 +60,31 @@ function assertIntroducedByFeature(value) {
   }
 }
 
+function normalizeIntroduction(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throwInvalid('introduction must be an object')
+  }
+  if (Object.hasOwn(value, 'source')) return value
+  return { ...value, source: null }
+}
+
 export function validateIntroduction(value) {
-  assertIntroductionKeys(value)
-  if (value.schemaVersion !== INTRODUCTION_SCHEMA_VERSION) {
+  const normalized = normalizeIntroduction(value)
+  assertIntroductionKeys(normalized)
+  if (normalized.schemaVersion !== INTRODUCTION_SCHEMA_VERSION) {
     throwInvalid(`schemaVersion must be ${INTRODUCTION_SCHEMA_VERSION}`)
   }
-  assertIssueKey(value.key, 'key')
-  if (!isReleaseToken(value.release)) throwInvalid('release must be a YY.MM token')
-  if (!INTRODUCTION_DECISIONS.includes(value.decision)) {
+  assertIssueKey(normalized.key, 'key')
+  if (!isReleaseToken(normalized.release)) throwInvalid('release must be a YY.MM token')
+  if (!INTRODUCTION_DECISIONS.includes(normalized.decision)) {
     throwInvalid('decision must be in-cohort, not-in-cohort, or unresolved')
   }
-  assertIntroducedByFeature(value)
-  if (typeof value.gist !== 'string' || value.gist.length === 0) {
+  assertIntroducedByFeature(normalized)
+  if (typeof normalized.gist !== 'string' || normalized.gist.length === 0) {
     throwInvalid('gist must be a non-empty string')
   }
-  return value
+  validateSource(normalized.source)
+  return normalized
 }
 
 function assertSafeSegment(value, label) {

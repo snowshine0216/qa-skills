@@ -95,6 +95,18 @@ function buildFindings(testDefects, customerDefects) {
   return [...tests, ...customers]
 }
 
+function ratioEligibility(testDefects, customerDefects) {
+  const ids = uniqueSorted([
+    ...(Array.isArray(testDefects) ? testDefects : []).map((row) => field(row, 'key')),
+    ...(Array.isArray(customerDefects) ? customerDefects : []).map((row) => field(row, 'key')),
+  ])
+  return {
+    status: 'unsupported',
+    reason: 'missing-confirmed-family-link-and-timing-evidence',
+    missingIds: ids,
+  }
+}
+
 export function buildCqtCohort(input = {}) {
   const asOf = input.asOf ?? CQT_DEFAULT_AS_OF
   const windowDays = input.windowDays ?? CQT_DEFAULT_WINDOW_DAYS
@@ -103,6 +115,7 @@ export function buildCqtCohort(input = {}) {
   const sourceDigests = { ...(input.sourceDigests ?? defaultDigests(input)) }
   return {
     findings: buildFindings(input.testDefects, input.customerDefects),
+    ratioEligibility: ratioEligibility(input.testDefects, input.customerDefects),
     census: buildCensus({
       features: input.features,
       deliveredAt,

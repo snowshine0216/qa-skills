@@ -28,12 +28,25 @@ function defectOf(stamp, featureKeys) {
   return { couldBelongTo: [...featureKeys] }
 }
 
-export function introductionLabels({ customerDefects, introductions, featureKeys } = {}) {
+function lineageDefects(lineage, featureKeys, customerKeys) {
+  const inCohort = new Set(featureKeys)
+  const customers = new Set(customerKeys)
+  return (Array.isArray(lineage) ? lineage : [])
+    .filter((row) => customers.has(row?.key))
+    .filter((row) => (row.decision ?? 'accepted') === 'accepted')
+    .filter((row) => row?.source?.kind === 'feature' && inCohort.has(row.source.id))
+    .map((row) => ({ linkedChangeId: row.source.id, attribution: 'resolved' }))
+}
+
+export function introductionLabels({ customerDefects, introductions, featureKeys, lineage } = {}) {
   const stamps = stampsByKey(introductions)
   const keys = (Array.isArray(customerDefects) ? customerDefects : []).map(keyOf).filter(Boolean)
   const cohortKeys = Array.isArray(featureKeys) ? featureKeys : []
   return {
-    defects: keys.map((key) => defectOf(stamps.get(key), cohortKeys)),
+    defects: [
+      ...keys.map((key) => defectOf(stamps.get(key), cohortKeys)),
+      ...lineageDefects(lineage, cohortKeys, keys),
+    ],
     outcomeSources: { complete: keys.every((key) => ACCEPTED.has(stamps.get(key)?.decision)) },
     linkedChangeIdsByKey: Object.fromEntries(
       keys.map((key) => [key, linkedChangeIdsOf(stamps.get(key))]),

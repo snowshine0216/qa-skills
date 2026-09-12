@@ -3,6 +3,7 @@ import { freezeEvaluation } from './evaluate.mjs'
 import { assemblePreventionMetrics } from './metrics.mjs'
 import { recommendDecision } from './recommend.mjs'
 import { listQueue } from './trial.mjs'
+import { tracePreventiveControl } from './trace.mjs'
 
 const KIND_BY_TYPE = Object.freeze({
   detection: 'detection-replay',
@@ -101,6 +102,14 @@ export function assemblePrevention(input = {}) {
       verification: actionVerification(action, spec),
       adoption,
       outcomes: spec.outcomes ?? null,
+    })),
+    traces: actions.map((action) => tracePreventiveControl({
+      findingId: action.findingId,
+      action,
+      verification: actionVerification(action, spec),
+      laterAttempt: spec.laterAttempts?.[action.actionId],
+      adoption,
+      effectiveness: spec.outcomes?.effectiveness,
     })),
   }
 }

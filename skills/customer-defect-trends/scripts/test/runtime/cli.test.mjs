@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { main, parseArgs, usage } from '../../cli.mjs'
 import { buildCqtCohort } from '../../lib/analytics/cqtCohort.mjs'
 import { analyticsMetricsPath } from '../../lib/analytics/paths.mjs'
+import { readReleaseBundle } from '../../lib/refresh/releaseBundle.mjs'
 import { writeCustomerIndex } from '../../lib/customer/index.mjs'
 import { shadowReportPath } from '../../lib/migration/paths.mjs'
 import { MANAGER_SCHEMA_VERSION } from '../../lib/projection/project.mjs'
@@ -57,6 +58,10 @@ describe('cli', () => {
       release: null,
       feature: null,
       gist: null,
+      sourceKind: null,
+      sourceId: null,
+      sourceRelease: null,
+      regressionOnly: false,
     })
   })
 
@@ -115,8 +120,10 @@ describe('cli', () => {
     expect(volume.status).toBe('computed')
     expect(volume.value).toBe(2)
     const ratio = metrics.find((metric) => metric.metricId === 'test-customer-defect-ratio')
-    expect(ratio.value).toBe(3 / 2)
-    expect(ratio.value).not.toBe(4)
+    expect(ratio).toMatchObject({
+      status: 'withheld', value: null,
+      reason: 'missing-confirmed-family-link-and-timing-evidence',
+    })
     expect(logs.join('')).toMatch(/published snapshot/)
   })
 
@@ -190,16 +197,19 @@ describe('cli', () => {
     expect(volume.status).toBe('computed')
     expect(volume.value).toBe(2)
     const ratio = metrics.find((metric) => metric.metricId === 'test-customer-defect-ratio')
-    expect(ratio.value).toBe(3 / 2)
-    expect(ratio.value).not.toBe(4)
+    expect(ratio).toMatchObject({
+      status: 'withheld', value: null,
+      reason: 'missing-confirmed-family-link-and-timing-evidence',
+    })
     const projection = JSON.parse(readFileSync(join(snapshotRoot, 'projections', 'manager.json'), 'utf8'))
     const projectedVolume = projection.analytics.metrics.find((row) => row.metricId === 'released-change-volume')
     expect(projectedVolume.status).toBe('computed')
     expect(projectedVolume.value).toBe(2)
     const projectedRatio = projection.analytics.metrics.find((row) => row.metricId === 'test-customer-defect-ratio')
-    expect(projectedRatio.status).toBe('computed')
-    expect(projectedRatio.value).toBe(3 / 2)
-    expect(projectedRatio.value).not.toBe(4)
+    expect(projectedRatio).toMatchObject({
+      status: 'withheld', value: null,
+      reason: 'missing-confirmed-family-link-and-timing-evidence',
+    })
     expect(projection.health.refreshStatus).toBe('published')
     expect(projection.health.fullRefreshComplete).toBe(true)
     expect(projection.health.snapshotId).toBe(current.snapshotId)
@@ -253,6 +263,10 @@ describe('cli', () => {
       release: '25.12',
       feature: null,
       gist: null,
+      sourceKind: null,
+      sourceId: null,
+      sourceRelease: null,
+      regressionOnly: false,
     })
     const skillMd = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../SKILL.md'), 'utf8')
     expect(skillMd).toMatch(/ingest-cohort/)
@@ -260,7 +274,7 @@ describe('cli', () => {
     expect(skillMd).toMatch(/Automatic acceptance is not enabled/)
   })
 
-  it('ingest-cohort --release 25.12 writes Feature census onto the published snapshot', async () => {
+  it('ingest-cohort --release 25.12 publishes a coherent release bundle without replacing snapshot analytics', async () => {
     const outputRoot = tempRoot()
     expect(await main(
       ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE],
@@ -292,21 +306,27 @@ describe('cli', () => {
     expect(code).toBe(0)
     expect(currentOf(outputRoot).snapshotId).toBe(current.snapshotId)
     const snapshotRoot = snapshotDir(outputRoot, current.snapshotId)
-    const metrics = JSON.parse(readFileSync(analyticsMetricsPath(snapshotRoot), 'utf8'))
+    const retained = JSON.parse(readFileSync(analyticsMetricsPath(snapshotRoot), 'utf8'))
+    expect(retained.find((metric) => metric.metricId === 'released-change-volume').reason)
+      .toBe('analytics-input-absent')
+    const bundle = await readReleaseBundle(snapshotRoot, '25.12')
+    expect(bundle.availability).toBe('partial')
+    expect(bundle.cohort.reportBuildScope).toBeNull()
+    const metrics = bundle.artifacts['analytics.json'].metrics
     const volume = metrics.find((metric) => metric.metricId === 'released-change-volume')
     expect(volume.status).toBe('computed')
     expect(volume.value).toBe(2)
     const ratio = metrics.find((metric) => metric.metricId === 'test-customer-defect-ratio')
-    expect(ratio.value).toBe(3 / 2)
-    expect(ratio.value).not.toBe(4)
-    const sidecar = JSON.parse(readFileSync(join(snapshotRoot, 'cohorts', '25.12', 'features.json'), 'utf8'))
+    expect(ratio).toMatchObject({
+      status: 'withheld', value: null,
+      reason: 'missing-confirmed-family-link-and-timing-evidence',
+    })
+    const sidecar = bundle.artifacts['features.json']
     expect(sidecar.release).toBe('25.12')
     expect(sidecar.cohortId).toBe('jira-release-25.12')
     expect(sidecar.features.map((row) => row.key)).toEqual(['FEAT-1', 'FEAT-2'])
     expect(sidecar.features.every((row) => row.outcome === 'unresolved')).toBe(true)
-    const prsPath = join(snapshotRoot, 'cohorts', '25.12', 'prs.json')
-    expect(existsSync(prsPath)).toBe(true)
-    const prs = JSON.parse(readFileSync(prsPath, 'utf8'))
+    const prs = bundle.artifacts['prs.json']
     expect(prs.features.map((row) => row.key)).toEqual(['FEAT-1', 'FEAT-2'])
     expect(prs.features.some((row) => Array.isArray(row.prs) && row.prs.length === 0)).toBe(true)
     const feat1Prs = prs.features.find((row) => row.key === 'FEAT-1').prs
@@ -319,22 +339,27 @@ describe('cli', () => {
       }),
     ]))
     expect(feat1Prs.map((row) => row.number)).not.toContain(9)
+    expect(bundle.artifacts['pr-evidence.json']).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        pr: expect.objectContaining({ number: 42 }),
+        revisions: expect.objectContaining({ status: 'unknown' }),
+        role: expect.objectContaining({ role: 'unknown' }),
+        artifact: expect.objectContaining({ status: 'unknown' }),
+        predecessor: expect.objectContaining({ status: 'unknown' }),
+      }),
+    ]))
+    expect(bundle.artifacts['metric-reconciliation.json']).toMatchObject({
+      release: '25.12',
+      capturedPrChurn: expect.objectContaining({ receiptCount: 0, churn: 0 }),
+      metrics: expect.arrayContaining([expect.objectContaining({ metricId: 'delivered-code-churn' })]),
+    })
+    expect(bundle.artifacts['findings.json']).toEqual({ availability: 'not-collected', digests: [] })
+    expect(JSON.stringify(bundle.artifacts['findings.json'])).not.toContain('DHIN-1638')
+    expect(bundle.artifacts['prevention.json']).toEqual({ availability: 'not-collected', digests: [] })
     const projection = JSON.parse(readFileSync(join(snapshotRoot, 'projections', 'manager.json'), 'utf8'))
     expect(projection.health.refreshStatus).toBe('published')
     expect(projection.health.snapshotId).toBe(current.snapshotId)
-    expect(projection.features.rows.map((row) => row.key)).toEqual(['FEAT-1', 'FEAT-2'])
-    expect(projection.features.rows.find((row) => row.key === 'FEAT-1').prs).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          url: 'https://github.com/mstr-kiai/web-dossier/pull/42',
-          owner: 'mstr-kiai',
-          repo: 'web-dossier',
-          number: 42,
-        }),
-      ]),
-    )
-    expect(projection.features.rows.some((row) => row.prs.length === 0)).toBe(true)
-    expect(JSON.stringify(projection.features.rows)).not.toMatch(/"loc"|churnLoc":[1-9]/)
+    expect(projection.features).toBeNull()
     const churn = metrics.find((metric) => metric.metricId === 'delivered-code-churn')
     expect(churn.status).toBe('withheld')
     expect(churn.reason).toBe('minority-prs-captured')
@@ -387,6 +412,10 @@ describe('cli', () => {
       release: null,
       feature: null,
       gist: null,
+      sourceKind: null,
+      sourceId: null,
+      sourceRelease: null,
+      regressionOnly: false,
     })
     const logs = []
     const code = await main(
@@ -429,6 +458,10 @@ describe('cli', () => {
       release: null,
       feature: null,
       gist: null,
+      sourceKind: null,
+      sourceId: null,
+      sourceRelease: null,
+      regressionOnly: false,
     })
     expect(parseArgs(['draft-overlays', '--resume'])).toMatchObject({
       verb: 'draft-overlays',
@@ -443,6 +476,17 @@ describe('cli', () => {
       verb: 'tag-introductions',
       release: '25.12',
       resume: true,
+      regressionOnly: false,
+    })
+    expect(parseArgs([
+      'tag-introductions',
+      '--release',
+      '25.12',
+      '--regression-only',
+    ])).toMatchObject({
+      verb: 'tag-introductions',
+      release: '25.12',
+      regressionOnly: true,
     })
     expect(parseArgs([
       'accept-introduction',
@@ -457,6 +501,9 @@ describe('cli', () => {
       release: '25.12',
       key: 'BCFR-C001',
       feature: 'FEAT-1',
+      sourceKind: null,
+      sourceId: null,
+      sourceRelease: null,
     })
     expect(parseArgs([
       'accept-introduction',
@@ -466,15 +513,30 @@ describe('cli', () => {
       'none',
       '--gist',
       'Coverage missed the export filter.',
+      '--source-kind',
+      'feature',
+      '--source-id',
+      'BCIN-9122',
+      '--source-release',
+      '25.11',
     ])).toMatchObject({
       verb: 'accept-introduction',
       key: 'BCFR-C001',
       feature: 'none',
       gist: 'Coverage missed the export filter.',
+      sourceKind: 'feature',
+      sourceId: 'BCIN-9122',
+      sourceRelease: '25.11',
     })
+    expect(usage()).toMatch(/--source-kind/)
+    expect(usage()).toMatch(/--source-id/)
+    expect(usage()).toMatch(/--source-release/)
+    expect(usage()).toMatch(/--regression-only/)
     const skillMd = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../SKILL.md'), 'utf8')
     expect(skillMd).toMatch(/tag-introductions/)
     expect(skillMd).toMatch(/accept-introduction/)
+    expect(skillMd).toMatch(/--source-id/)
+    expect(skillMd).toMatch(/--regression-only/)
     expect(skillMd).toMatch(/Automatic acceptance is not enabled/)
   })
 
@@ -568,6 +630,10 @@ describe('cli', () => {
       release: null,
       feature: null,
       gist: null,
+      sourceKind: null,
+      sourceId: null,
+      sourceRelease: null,
+      regressionOnly: false,
     })
     expect(parseArgs(['cutover', '--output-dir', '/tmp/out', '--from', 'snap-a', '--to', 'snap-b'])).toMatchObject({
       verb: 'cutover',

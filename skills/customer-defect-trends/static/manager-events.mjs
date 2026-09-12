@@ -1,6 +1,8 @@
 import { loadBucket, loadInvestigationFamily, loadIssue, loadMetric, loadPreventionAction } from './api.js'
 import { nearestTrendPoint, renderTrendTooltip } from './charts/trend.mjs'
 import { applyReleaseControl } from './release-controls.mjs'
+import { loadFeatureRelease } from './release-load.mjs'
+import { selectedReleaseBundle } from './release-selection.mjs'
 import { trendRowsFor } from './render-release.mjs'
 import {
   clickFromMark, clickFromTrend, closeDrawer, openBucket, openFinding, openIssue, openMembers,
@@ -80,13 +82,21 @@ const showBucket = async (ctx, click, returnFocus) => {
 const onMetricOrFinding = async (ctx, event) => {
   const metric = event.target.closest('button[data-metric-id]')
   if (metric) {
-    const { body } = await loadMetric(metric.getAttribute('data-metric-id'))
+    const selection = selectedReleaseBundle(ctx)
+    const { body } = await loadMetric(
+      metric.getAttribute('data-metric-id'),
+      selection.release,
+      selection.bundleVersion,
+    )
     commit(ctx, openMembers(ctx.getState(), body))
     return true
   }
   const family = event.target.closest('button[data-family-id]')
   if (!family) return false
-  const { body } = await loadInvestigationFamily(family.getAttribute('data-family-id'))
+  const selection = selectedReleaseBundle(ctx)
+  const { body } = await loadInvestigationFamily(
+    family.getAttribute('data-family-id'), selection.release, selection.bundleVersion,
+  )
   commit(ctx, openFinding(ctx.getState(), body))
   return true
 }
@@ -94,7 +104,10 @@ const onMetricOrFinding = async (ctx, event) => {
 const onPrevention = async (ctx, event) => {
   const card = event.target.closest('[data-action-id]')
   if (!card) return false
-  const { body } = await loadPreventionAction(card.getAttribute('data-action-id'))
+  const selection = selectedReleaseBundle(ctx)
+  const { body } = await loadPreventionAction(
+    card.getAttribute('data-action-id'), selection.release, selection.bundleVersion,
+  )
   commit(ctx, openPrevention(ctx.getState(), body))
   return true
 }
@@ -104,10 +117,13 @@ const onClick = async (ctx, event) => {
   if (split) return commit(ctx, withSplit(ctx.getState(), split.getAttribute('data-split-choice')))
   const featureRelease = event.target.closest('[data-feature-release]')
   if (featureRelease) {
-    return commit(ctx, withFeatureRelease(
+    const next = withFeatureRelease(
       ctx.getState(),
       featureRelease.getAttribute('data-feature-release'),
-    ))
+    )
+    if (next === ctx.getState()) return true
+    await loadFeatureRelease(ctx, next, ctx.getState())
+    return true
   }
   const controls = applyReleaseControl(ctx.getState(), event.target)
   if (controls) return commit(ctx, controls)
@@ -161,7 +177,14 @@ const bindTooltips = (ctx) => {
 }
 
 export function attachManagerEvents(ctx) {
-  ctx.app.addEventListener('click', (event) => { onClick(ctx, event) })
+  ctx.app.addEventListener('click', (event) => {
+    void onClick(ctx, event).catch((error) => {
+      ctx.setReleaseStatus?.({
+        kind: 'error',
+        message: `Dashboard request failed. ${error.message}`,
+      })
+    })
+  })
   bindTooltips(ctx)
   window.addEventListener('keydown', (event) => {
     const point = event.target.closest?.('.trend-hit[data-trend-point]')

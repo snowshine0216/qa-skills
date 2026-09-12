@@ -5,6 +5,7 @@ import { featureLoc, measureMajorityChurn } from '../analytics/churnMajority.mjs
 import { releaseCohortId } from '../analytics/releaseCohort.mjs'
 import { isReleaseToken } from '../analytics/releaseJql.mjs'
 import { displayFeatureOutcome } from '../introduction/display.mjs'
+import { readReleaseBundle } from '../refresh/releaseBundle.mjs'
 
 const GLOSSARY =
   'unresolved means no Feature↔customer link yet; it is not no-known-escape.'
@@ -111,11 +112,29 @@ async function readCohortSidecar(dir, name) {
   }
 }
 
+async function readBundleSidecar(snapshotRoot, release) {
+  const bundle = await readReleaseBundle(snapshotRoot, release)
+  if (bundle.version == null || bundle.availability !== 'full-inventory') return null
+  const features = bundle.artifacts['features.json']
+  if (features == null || !isReleaseToken(features.release)) return null
+  const byKey = prRowByKey(bundle.artifacts['prs.json'])
+  return {
+    ...features,
+    features: (Array.isArray(features.features) ? features.features : []).map((row) =>
+      mergePrsRow(row, byKey[row.key]),
+    ),
+  }
+}
+
 export async function readFeatureSidecars(outputRoot) {
   if (typeof outputRoot !== 'string' || outputRoot === '') return []
   const dir = join(outputRoot, 'cohorts')
   const sidecars = await Promise.all(
-    (await listCohortDirs(outputRoot)).map((entry) => readCohortSidecar(dir, entry.name)),
+    (await listCohortDirs(outputRoot)).map(async (entry) => {
+      const bundle = await readReleaseBundle(outputRoot, entry.name)
+      if (bundle.version != null) return readBundleSidecar(outputRoot, entry.name)
+      return readCohortSidecar(dir, entry.name)
+    }),
   )
   return sidecars.filter((sidecar) => sidecar != null && isReleaseToken(sidecar.release))
 }

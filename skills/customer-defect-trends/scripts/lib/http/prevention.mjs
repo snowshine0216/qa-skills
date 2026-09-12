@@ -3,6 +3,7 @@ import { recommendDecision } from '../prevention/recommend.mjs'
 import { listQueue } from '../prevention/trial.mjs'
 import { readPreventionSnapshot } from '../prevention/write.mjs'
 import { readCurrent } from '../refresh/pointer.mjs'
+import { readReleaseBundle } from '../refresh/releaseBundle.mjs'
 import { snapshotDir } from '../refresh/store.mjs'
 import { currentFrom, withPin } from './pin.mjs'
 
@@ -45,29 +46,44 @@ const listPayload = (bundle) => {
 }
 
 export function createPublishedPreventionReaders({ outputRoot } = {}) {
-  const load = async () => {
-    const current = outputRoot ? await readCurrent(outputRoot) : null
+  const load = async (release, bundleVersion, pinnedCurrent) => {
+    const current = pinnedCurrent ?? (outputRoot ? await readCurrent(outputRoot) : null)
     if (!outputRoot || !current?.snapshotId) return emptyPrevention()
+    if (release) {
+      if (!bundleVersion) return { ...emptyPrevention(), availability: 'failed' }
+      const bundle = await readReleaseBundle(
+        snapshotDir(outputRoot, current.snapshotId), release, bundleVersion,
+      )
+      if (bundle.availability !== 'full-inventory') return { ...emptyPrevention(), availability: bundle.availability }
+      return bundle.artifacts['analytics.json']?.prevention ?? emptyPrevention()
+    }
     return readPreventionSnapshot(snapshotDir(outputRoot, current.snapshotId))
   }
   return { readPrevention: load }
 }
 
 export function createPreventionHandlers(options = {}) {
-  const pin = async (payload) => withPin(payload, await currentFrom(options))
   const readPrevention = options.readPrevention ?? (async () => null)
   return Object.freeze({
-    list: async () => pin(listPayload(await readPrevention() ?? {})),
-    detail: async (actionId) => {
-      const bundle = await readPrevention() ?? {}
+    list: async (release, bundleVersion) => {
+      const current = await currentFrom(options)
+      return withPin(listPayload(await readPrevention(release, bundleVersion, current) ?? {}), current)
+    },
+    detail: async (actionId, release, bundleVersion) => {
+      if (release && !bundleVersion) return { error: 'stale_release_selection' }
+      const current = await currentFrom(options)
+      const bundle = await readPrevention(release, bundleVersion, current) ?? {}
+      if (release && bundle.availability && bundle.availability !== 'full-inventory') {
+        return { error: 'stale_release_selection' }
+      }
       const action = actionsOf(bundle).find((row) => row.actionId === actionId)
       const dossier = dossiersOf(bundle).find((row) => row.actionId === actionId)
       if (action == null && dossier == null) return { error: 'prevention_missing' }
-      return pin({
+      return withPin({
         ...(dossier ?? {}),
         actionId,
         recommendation: recommendationOf(bundle, action ?? { actionId, ...dossier }),
-      })
+      }, current)
     },
   })
 }
@@ -75,8 +91,10 @@ export function createPreventionHandlers(options = {}) {
 export async function dispatchPreventionRead(handlers, request) {
   if (request.method !== 'GET') return null
   const url = parseUrl(request)
-  if (url.pathname === LIST) return handlers.list()
+  const release = url.searchParams.get('release') ?? undefined
+  const bundleVersion = url.searchParams.get('bundleVersion') ?? undefined
+  if (url.pathname === LIST) return handlers.list(release, bundleVersion)
   const detail = url.pathname.match(DETAIL)
-  if (detail) return handlers.detail(decodeURIComponent(detail[1]))
+  if (detail) return handlers.detail(decodeURIComponent(detail[1]), release, bundleVersion)
   return null
 }

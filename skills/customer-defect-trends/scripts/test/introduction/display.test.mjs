@@ -21,11 +21,11 @@ describe('displayFeatureOutcome', () => {
     })).toBe('no-known-escape')
   })
 
-  it('fills escape from an in-cohort draft when the sidecar is unresolved', () => {
+  it('marks an in-cohort draft as proposed instead of accepted escape when the sidecar is unresolved', () => {
     expect(displayFeatureOutcome('FEAT-1', {
       stampedOutcome: 'unresolved',
       drafts: [inCohort('FEAT-1')],
-    })).toBe('escape')
+    })).toBe('proposed-escape')
   })
 
   it('does not treat not-in-cohort drafts as no-known-escape', () => {

@@ -72,6 +72,20 @@ describe('fetchReleaseStories', () => {
     expect(calls[0].fields).toEqual(['issuetype', 'parent'])
     expect(calls[0].maxResults).toBe(100)
   })
+
+  it('fails closed when Jira story search does not return an issues array', async () => {
+    await expect(fetchReleaseStories({
+      adapter: { searchJqlPages: async () => ({ pageCount: 1 }) },
+      featureKeys: ['FEAT-1'],
+      jiraConfig: { fixture: true },
+    })).rejects.toThrow('release story search did not return an issues array')
+  })
+
+  it('labels a story acquisition failure with a failed receipt', async () => {
+    await expect(fetchReleaseStories({
+      adapter: { searchJqlPages: async () => { throw new Error('offline') } }, featureKeys: ['FEAT-1'], jiraConfig: {},
+    })).rejects.toMatchObject({ acquisitionReceipt: expect.objectContaining({ query: 'story', status: 'failed' }) })
+  })
 })
 
 describe('harvestReleasePrs', () => {
@@ -158,6 +172,28 @@ describe('harvestReleasePrs', () => {
     expect(sidecar.features.find((row) => row.key === 'FEAT-2').prs).toEqual([
       pr('mstr-kiai', 'web-dossier', 3),
     ])
+    expect(sidecar.acquisition).toMatchObject({
+      status: 'partial',
+      failures: [expect.objectContaining({ source: 'github-search', key: 'FEAT-1' })],
+    })
+    expect(sidecar.acquisition.receipts).toContainEqual(expect.objectContaining({
+      source: 'github-pr-search', query: 'FEAT-1@mstr-kiai', status: 'failed', itemCount: 0,
+    }))
+  })
+
+  it('writes a complete GitHub receipt for a known-zero search', async () => {
+    const sidecar = await harvestReleasePrs({
+      adapter: { getAllIssueComments: async () => [] },
+      github: { searchPullRequests: async () => [] },
+      features: [FEATURES[0]],
+      stories: [],
+      release: '25.12',
+      config: { githubOwners: ['mstr-kiai'] },
+    })
+    expect(sidecar.acquisition.receipts).toContainEqual(expect.objectContaining({
+      source: 'github-pr-search', query: 'FEAT-1@mstr-kiai', pageCount: 1, itemCount: 0, status: 'complete',
+      pagination: 'gh-search-limit-1000',
+    }))
   })
 
   it('lets a comment fetch failure for one key contribute [] without aborting', async () => {
@@ -179,6 +215,26 @@ describe('harvestReleasePrs', () => {
     expect(sidecar.features.find((row) => row.key === 'FEAT-2').prs).toEqual([
       pr('mstr-kiai', 'web-dossier', 5),
     ])
+    expect(sidecar.acquisition).toMatchObject({
+      status: 'partial',
+      failures: [expect.objectContaining({ source: 'jira-comments', key: 'FEAT-1' })],
+    })
+  })
+
+  it.each([null, {}, 'not-an-array'])('fails acquisition when Jira comments returns %j', async (payload) => {
+    const sidecar = await harvestReleasePrs({
+      adapter: { getAllIssueComments: async () => payload },
+      github: { searchPullRequests: async () => [] },
+      features: [FEATURES[0]],
+      stories: [],
+      release: '25.12',
+      config: { githubOwners: ['mstr-kiai'] },
+    })
+    expect(sidecar.acquisition).toMatchObject({
+      status: 'partial',
+      failures: [expect.objectContaining({ source: 'jira-comments', key: 'FEAT-1' })],
+    })
+    expect(sidecar.features[0].prs).toEqual([])
   })
 
   it('searches GitHub with fan-out 1 while comments stay concurrent', async () => {
@@ -242,7 +298,7 @@ describe('github adapters', () => {
     expect(calls[0].args).toEqual([
       'search', 'prs', 'FEAT-1',
       '--owner', 'mstr-kiai',
-      '--limit', '50',
+      '--limit', '1000',
       '--json', 'url,title,number,repository',
     ])
     expect(calls[0].options.timeout).toBe(30_000)
@@ -253,7 +309,25 @@ describe('github adapters', () => {
         throw Object.assign(new Error('not found'), { code: 'ENOENT' })
       },
     })
-    expect(await failing.searchPullRequests({ query: 'FEAT-1', owner: 'mstr-kiai' })).toEqual([])
+    await expect(failing.searchPullRequests({ query: 'FEAT-1', owner: 'mstr-kiai' })).rejects.toThrow('not found')
+  })
+
+  it('fails closed when GitHub search returns non-array JSON', async () => {
+    const github = createLiveGithubAdapter({
+      minIntervalMs: 0,
+      execFile: async () => ({ stdout: JSON.stringify({ items: [] }) }),
+    })
+    await expect(github.searchPullRequests({ query: 'FEAT-1', owner: 'mstr-kiai' }))
+      .rejects.toThrow('GitHub PR search returned a non-array result')
+  })
+
+  it('fails closed at the GitHub search API result ceiling', async () => {
+    const github = createLiveGithubAdapter({
+      minIntervalMs: 0,
+      execFile: async () => ({ stdout: JSON.stringify(Array.from({ length: 1000 }, (_, number) => ({ number }))) }),
+    })
+    await expect(github.searchPullRequests({ query: 'FEAT-1', owner: 'mstr-kiai' }))
+      .rejects.toThrow('GitHub PR search reached the 1000-result ceiling')
   })
 
   it('spaces concurrent live searches by minIntervalMs before the second execFile', async () => {

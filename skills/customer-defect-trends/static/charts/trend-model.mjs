@@ -6,7 +6,6 @@ export const TREND_H = 168
 export const TREND_PAD = Object.freeze({ l: 58, r: 58, t: 16, b: 48 })
 export const DEFAULT_TYPES = Object.freeze(['all', 'escalated', 'regression'])
 export const DEFAULT_METRICS = Object.freeze(['generated', 'fixed'])
-export const VOLUME_AXIS_MAX = 75
 export const LEAD_AXIS_MAX = 150
 
 export const niceMax = (max) => {
@@ -99,11 +98,18 @@ const leadField = (stat, type) => {
   return `${prefix}All`
 }
 
-const volumeAxis = (key, side) => ({
+const visibleMax = (series, axis) => Math.max(
+  0,
+  ...series.filter((item) => item.axis === axis)
+    .flatMap((item) => item.values)
+    .filter((value) => value != null),
+)
+
+const volumeAxis = (key, side, series) => ({
   key,
   side,
   label: METRIC_META[key].label,
-  max: VOLUME_AXIS_MAX,
+  max: niceMax(visibleMax(series, key)),
 })
 
 const volumeSeries = (rows, types, volumeMetrics, axisKey) => types.flatMap((type) =>
@@ -122,11 +128,11 @@ const volumeSeries = (rows, types, volumeMetrics, axisKey) => types.flatMap((typ
   }),
 )
 
-const countAxis = () => ({
+const countAxis = (series) => ({
   key: 'count',
   side: 'left',
   label: 'Tickets',
-  max: VOLUME_AXIS_MAX,
+  max: niceMax(visibleMax(series, 'count')),
 })
 
 const churnAxis = (rows) => ({
@@ -144,7 +150,7 @@ const volumeModel = (rows, { types, volumeMetrics }) => {
     ...deliverySeries(rows, axisKey),
   ]
   const axes = [
-    ...(shared ? [countAxis()] : [volumeAxis(volumeMetrics[0], 'left')]),
+    ...(shared ? [countAxis(series)] : [volumeAxis(volumeMetrics[0], 'left', series)]),
     ...(hasChurn(rows) ? [churnAxis(rows)] : []),
   ]
   return {

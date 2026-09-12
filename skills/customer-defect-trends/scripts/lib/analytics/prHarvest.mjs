@@ -1,4 +1,4 @@
-import { runWithSlidingWindow } from '../../../../../lib/sliding-semaphore.mjs'
+import { harvestComments, searchGithub } from './prAcquisition.mjs'
 import {
   discoverFeaturePrs,
   extractPrsFromComments,
@@ -6,8 +6,6 @@ import {
   uniquePrs,
 } from './prDiscovery.mjs'
 
-const COMMENT_CONCURRENCY = 4
-const GITHUB_CONCURRENCY = 1
 const DEFAULT_OWNERS = Object.freeze(['mstr-kiai'])
 
 const featureKeyOf = (feature) => feature?.key ?? feature?.featureKey ?? ''
@@ -25,57 +23,50 @@ function mapChildIssue(issue) {
   }
 }
 
-export async function fetchReleaseStories({ adapter, featureKeys, jiraConfig } = {}) {
-  const keys = (Array.isArray(featureKeys) ? featureKeys : []).filter(Boolean)
-  if (keys.length === 0) return []
-  const result = await adapter.searchJqlPages(jiraConfig, {
-    jql: `parent in (${keys.join(', ')}) AND type IN (Story, Task)`,
-    fields: ['issuetype', 'parent'],
-    maxResults: 100,
-  })
-  return (result?.issues ?? []).map(mapChildIssue)
+function storyIssuesFromSearch(result) {
+  if (!Array.isArray(result?.issues)) {
+    throw new Error('release story search did not return an issues array')
+  }
+  return result.issues
 }
 
-const emptyKeyed = (keys) => Object.fromEntries(keys.map((key) => [key, []]))
+export async function fetchReleaseStories({ adapter, featureKeys, jiraConfig } = {}) {
+  const result = await fetchReleaseStoriesWithReceipt({ adapter, featureKeys, jiraConfig })
+  return result.rows
+}
 
-async function commentsForKey(adapter, jiraConfig, key) {
+export async function fetchReleaseStoriesWithReceipt({ adapter, featureKeys, jiraConfig } = {}) {
+  const keys = (Array.isArray(featureKeys) ? featureKeys : []).filter(Boolean)
+  if (keys.length === 0) {
+    return { rows: [], receipt: { source: 'jira-release-search', query: 'story', pageCount: 0, itemCount: 0, status: 'complete' } }
+  }
   try {
-    const comments = await adapter.getAllIssueComments(jiraConfig, key)
-    return [key, Array.isArray(comments) ? comments : []]
-  } catch {
-    return [key, []]
+    const result = await adapter.searchJqlPages(jiraConfig, {
+      jql: `parent in (${keys.join(', ')}) AND type IN (Story, Task)`,
+      fields: ['issuetype', 'parent'],
+      maxResults: 100,
+    })
+    const issues = storyIssuesFromSearch(result)
+    if (!Number.isInteger(result.pageCount) || result.pageCount < 1) {
+      throw new Error('release story search did not return a valid pageCount')
+    }
+    return {
+      rows: issues.map(mapChildIssue),
+      receipt: { source: 'jira-release-search', query: 'story', pageCount: result.pageCount, itemCount: issues.length, status: 'complete' },
+    }
+  } catch (error) {
+    throw Object.assign(new Error(`release story acquisition failed: ${error.message}`), {
+      acquisitionReceipt: { source: 'jira-release-search', query: 'story', pageCount: 0, itemCount: 0, status: 'failed' },
+      cause: error,
+    })
   }
 }
 
-async function commentsByKey({ adapter, keys, jiraConfig }) {
-  if (typeof adapter?.getAllIssueComments !== 'function') return emptyKeyed(keys)
-  const rows = await runWithSlidingWindow(
-    keys.map((key) => async () => commentsForKey(adapter, jiraConfig, key)),
-    COMMENT_CONCURRENCY,
-  )
-  return Object.fromEntries(rows)
-}
-
-async function hitsForKey(github, key, owners) {
-  const pages = await Promise.all(owners.map(async (owner) => {
-    try {
-      const page = await github.searchPullRequests({ query: key, owner })
-      return Array.isArray(page) ? page : []
-    } catch {
-      return []
-    }
-  }))
-  return pages.flat()
-}
-
-async function searchHitsByKey({ github, keys, owners }) {
-  if (typeof github?.searchPullRequests !== 'function') return emptyKeyed(keys)
-  const rows = await runWithSlidingWindow(
-    keys.map((key) => async () => [key, await hitsForKey(github, key, owners)]),
-    GITHUB_CONCURRENCY,
-  )
-  return Object.fromEntries(rows)
-}
+const acquisitionOf = (attempts, failures, receipts = []) => ({
+  status: failures.length === 0 ? 'complete' : attempts === failures.length ? 'failed' : 'partial',
+  failures,
+  receipts,
+})
 
 const storyKeysByFeature = (features, stories) => Object.fromEntries(
   features.map((feature) => {
@@ -113,17 +104,24 @@ export async function harvestReleasePrs({
   const allKeys = [...new Set(featureRows.flatMap((feature) => (
     issueKeysForFeature(featureKeyOf(feature), storiesByFeature[featureKeyOf(feature)] ?? [])
   )).filter(Boolean))]
-  const comments = await commentsByKey({ adapter, keys: allKeys, jiraConfig })
-  const hits = await searchHitsByKey({ github, keys: allKeys, owners })
+  const commentResult = await harvestComments({ adapter, keys: allKeys, jiraConfig })
+  const hitResult = await searchGithub({ github, keys: allKeys, owners })
   const prsByFeature = Object.fromEntries(featureRows.map((feature) => {
     const key = featureKeyOf(feature)
     return [key, prsForFeature({
       featureKey: key,
       storyKeys: storiesByFeature[key] ?? [],
-      comments,
-      hits,
+      comments: commentResult.comments,
+      hits: hitResult.hits,
       owners,
     })]
   }))
-  return releasePrsSidecar({ release, features: featureRows, storiesByFeature, prsByFeature })
+  return {
+    ...releasePrsSidecar({ release, features: featureRows, storiesByFeature, prsByFeature }),
+    acquisition: acquisitionOf(
+      commentResult.attempts + hitResult.attempts,
+      [...commentResult.failures, ...hitResult.failures],
+      hitResult.receipts,
+    ),
+  }
 }

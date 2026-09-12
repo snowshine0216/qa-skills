@@ -47,7 +47,7 @@ const goldenInput = (extra = {}) => ({
 
 const UNUSED_WHEN_ABSENT = Object.freeze([
   Object.freeze(['delivered-code-churn', 'missing-churn-input', 'loc']),
-  Object.freeze(['relative-delivered-churn', 'missing-predecessor-loc', 'loc']),
+  Object.freeze(['relative-delivered-churn', 'missing-predecessor-loc', 'ratio']),
   Object.freeze(['development-activity-churn', 'undefined-until-diffs', 'loc']),
   Object.freeze(['change-spread', 'undefined-until-diffs', null]),
   Object.freeze(['late-change-share', 'undefined-until-diffs', 'share']),
@@ -149,7 +149,7 @@ describe('computeAnalytics same-snapshot pin', () => {
     ].sort())
     const escape = rows['changes-with-observed-escapes']
     expect(escape.denominator.ids).not.toContain(OUTCOME_CHANGE_IDS.immature)
-    expect(escape.denominator.count).toBe(3)
+    expect(escape.denominator.count).toBe(2)
     expect(escape.denominator.count).toBeLessThan(volume.numerator.count)
   })
 
@@ -461,5 +461,83 @@ describe('computeAnalytics delivered-code-churn', () => {
       Array.from({ length: 16 }, (_, i) => `M-${i + 1}`).sort(),
     )
   })
-})
 
+  it('adapts delivered, activity, spread, and repeated-change evidence with exact members', () => {
+    const result = computeAnalytics(goldenInput({
+      deliveryChurn: {
+        roleEvidence: { linkedChanges: [{ id: 'pr-20507', kind: 'feature' }], cdaProof: { status: 'unproven' } },
+        artifactEvidence: {
+          manifest: { coverage_contract_version: 2, env_build_identity: { digest: 'build-25.12' } },
+          deliveredArtifact: { digest: 'build-25.12' },
+        },
+        predecessorStatus: 'available',
+        predecessor: {
+          memberIds: ['build-24.11'],
+          files: [{ path: 'src/a.js', kind: 'source', loc: 100 }],
+        },
+        delivered: {
+          memberIds: ['build-25.12'],
+          files: [{ path: 'src/a.js', kind: 'source', added: 12, deleted: 3 }],
+        },
+        development: {
+          memberIds: ['pr-20507', 'pr-20508'],
+          changes: [
+            { canonicalId: 'pr-20507', files: [{ path: 'src/a.js', kind: 'source', added: 12, deleted: 3 }] },
+            { canonicalId: 'pr-20508', files: [{ path: 'src/b.js', kind: 'source', added: 4, deleted: 1 }] },
+          ],
+        },
+        spread: {
+          memberIds: ['pr-20507', 'pr-20508'],
+          files: ['src/a.js', 'src/b.js'],
+          components: ['Library'],
+          contracts: ['report-api'],
+        },
+        repeated: {
+          memberIds: ['pr-20507', 'pr-20508'],
+          files: [
+            { path: 'src/a.js', kind: 'source' },
+            { path: 'src/b.js', kind: 'source' },
+          ],
+          canonicalChangeIdsByFile: { 'src/a.js': ['pr-20507', 'pr-20508'] },
+        },
+        acquisitionReason: 'fixture-release-receipt',
+      },
+    }))
+    const rows = byMetricId(result.metrics)
+    expect(rows['delivered-code-churn']).toMatchObject({
+      status: 'computed', value: 15, unit: 'loc',
+      numerator: { ids: ['build-25.12'], count: 1 },
+      denominator: { ids: ['build-24.11'], count: 1 },
+      acquisitionReason: 'fixture-release-receipt',
+    })
+    expect(rows['relative-delivered-churn']).toMatchObject({
+      status: 'computed', value: 0.15, unit: 'ratio',
+      numerator: { ids: ['build-25.12'], count: 1 },
+      denominator: { ids: ['build-24.11'], count: 1 },
+    })
+    expect(rows['development-activity-churn']).toMatchObject({
+      status: 'computed', value: 20, unit: 'loc',
+      numerator: { ids: ['pr-20507', 'pr-20508'], count: 2 },
+      denominator: { ids: ['pr-20507', 'pr-20508'], count: 2 },
+    })
+    expect(rows['change-spread']).toMatchObject({
+      status: 'computed', value: { fileCount: 2, componentCount: 1, contractCount: 1 }, unit: 'typed-counts',
+      dimensions: { fileIds: ['src/a.js', 'src/b.js'], componentIds: ['Library'], contractIds: ['report-api'] },
+    })
+    expect(rows['repeated-modification-share']).toMatchObject({
+      status: 'computed', value: 0.5, unit: 'share',
+      numerator: { ids: ['src/a.js'], count: 1 },
+      denominator: { ids: ['src/a.js', 'src/b.js'], count: 2 },
+    })
+  })
+
+  it('withholds delivered delta when role, artifact, or predecessor evidence is ineligible', () => {
+    const base = { predecessor: { files: [{ path: 'a', loc: 10 }], memberIds: ['old'] }, delivered: { files: [{ path: 'a', added: 2 }], memberIds: ['new'] } }
+    const unknownRole = byMetricId(computeAnalytics(goldenInput({ deliveryChurn: { ...base, roleEvidence: {} } })).metrics)
+    const missingArtifact = byMetricId(computeAnalytics(goldenInput({ deliveryChurn: { ...base, roleEvidence: { linkedChanges: [{ kind: 'feature' }] }, artifactEvidence: {}, predecessorStatus: 'available' } })).metrics)
+    const missingPredecessor = byMetricId(computeAnalytics(goldenInput({ deliveryChurn: { ...base, roleEvidence: { linkedChanges: [{ kind: 'feature' }] }, predecessorStatus: 'unknown' } })).metrics)
+    expect(unknownRole['delivered-code-churn'].reason).toBe('role-unknown')
+    expect(missingArtifact['delivered-code-churn'].reason).toBe('artifact-missing')
+    expect(missingPredecessor['delivered-code-churn'].reason).toBe('predecessor-unknown')
+  })
+})
