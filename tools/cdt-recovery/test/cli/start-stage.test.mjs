@@ -55,6 +55,10 @@ const predecessor = overrides => ({ stageId: '0', status: 'handoff-committed', c
   handoff: { path: 'docs/handoffs/stage-0.md', commitSha: 'handoff-commit', treeSha: 'handoff-tree', mergeSha: 'merge-0', contentSha256: digest(handoffBytes) }, ...overrides })
 const repositoryRoot = new URL('../../../../', import.meta.url)
 const realContract = () => JSON.parse(readFileSync(new URL('docs/plans/customer-defect-trends-recovery/execution-contract.json', repositoryRoot)))
+const revisionThreeAllowedChanges = () => JSON.parse(readFileSync(
+  '/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-12-stage0-evidence/s0/revision-3/allowed-changes.json',
+  'utf8',
+))
 const stageTwoOptions = mutate => { const value = realContract(); mutate(value)
   return options({ contract: value, stageId: '2', rootSessionId: 'root-B', predecessor: predecessor({ stageId: '1' }),
     readRepositoryState: async () => ({ headBranch: value.stages['2'].branch, headSha: head, pr: null }),
@@ -183,6 +187,23 @@ describe('startStage', () => {
     }))
     expect(result.allowed).toBe(true)
     expect(calls).toEqual(['read-state'])
+  })
+  test('real Stage 0 dispatch admits the three revision-3 authorized plan edits', async () => {
+    const authorizedPlanEdits = [
+      'docs/plans/2026-09-12-customer-defect-trends-recovery.md',
+      'docs/plans/customer-defect-trends-recovery/stage-delivery-implementation.md',
+      'docs/plans/customer-defect-trends-recovery/workflow-hardening.md',
+    ]
+    const authorizedPaths = new Set(revisionThreeAllowedChanges().map(row => row.path))
+    expect(authorizedPlanEdits.every(path => authorizedPaths.has(path))).toBe(true)
+    const value = realContract()
+    const result = await (await loadStart()).startStage(options({
+      contract: value,
+      ownedPaths: authorizedPlanEdits,
+      readRepositoryBytes: async path => readFileSync(new URL(path, repositoryRoot)),
+    }))
+    expect(result.issues).toEqual([])
+    expect(result.packet).toMatchObject({ ownedPaths: authorizedPlanEdits })
   })
   test.each([
     ['pending', () => {}],
