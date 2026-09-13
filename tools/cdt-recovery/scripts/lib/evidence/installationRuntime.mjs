@@ -16,6 +16,10 @@ const artifactPath = (root, path) => {
 }
 const normalizeNames = stdout => stdout.toString('utf8').split(/\r?\n/).map(row => row.replace(/^\.\//, ''))
   .filter(row => row && !row.endsWith('/')).sort()
+const parseTreeEntries = result => output(result).toString('utf8').split('\0').filter(Boolean).map(value => {
+  const [identity, path] = value.split('\t'); const [mode, , blob] = identity.split(' ')
+  return { mode, blob, path }
+})
 
 const inspectArchive = async ({ path, untracked, run }) => {
   const listed = output(await run('tar', ['-tf', path])); const names = normalizeNames(listed)
@@ -43,10 +47,18 @@ export const createInstallationReaders = ({ evidenceRoot, run = command,
   },
   readCandidateBytes: async ({ declaration, source, path }) => output(await run('git',
     ['-C', declaration.rootIdentity, 'show', `${source.candidateCommit}:${path}`], { encoding: 'buffer' })),
+  readCandidateOwnedEntries: async ({ declaration, source }) => {
+    const args = identity => ['-C', declaration.rootIdentity, 'ls-tree', '-rz', identity, '--', ...declaration.ownedPaths]
+    const [recorded, current] = await Promise.all([
+      run('git', args(source.candidateCommit), { encoding: 'buffer' }), run('git', args('HEAD'), { encoding: 'buffer' }),
+    ])
+    return { recorded: parseTreeEntries(recorded), current: parseTreeEntries(current) }
+  },
   readInstalledEntry: async ({ path }) => {
     const stats = await stat(path); const symlink = stats.isSymbolicLink()
     const rawTarget = symlink ? await link(path) : null
-    return { type: symlink ? 'symlink' : 'file', bytes: await readBytes(path),
+    return { type: symlink ? 'symlink' : 'file', mode: symlink ? '120000' : stats.mode & 0o111 ? '100755' : '100644',
+      bytes: await readBytes(path),
       symlinkTarget: rawTarget === null ? null : isAbsolute(rawTarget) ? rawTarget : resolve(dirname(path), rawTarget) }
   },
   inspectBackupArtifact: async ({ artifact, rollback, untracked, declaration }) => {

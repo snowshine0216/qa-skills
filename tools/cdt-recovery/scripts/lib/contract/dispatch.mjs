@@ -16,6 +16,12 @@ const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 const safePath = value => text(value) && !posix.isAbsolute(value) && !value.includes('\\')
   && !value.split('/').includes('..') && posix.normalize(value) === value
 const hookPath = value => text(value) && !value.includes('\\') && !value.split('/').includes('..')
+const confinedReceiptPath = (receiptPath, evidenceRoot) => {
+  if (safePath(receiptPath)) return safePath(evidenceRoot)
+  if (!posix.isAbsolute(receiptPath) || !posix.isAbsolute(evidenceRoot) || !hookPath(evidenceRoot)) return false
+  const path = posix.relative(posix.resolve(evidenceRoot), posix.resolve(receiptPath))
+  return path !== '' && path !== '..' && !path.startsWith('../') && !posix.isAbsolute(path)
+}
 const stable = value => Array.isArray(value) ? value.map(stable) : isObject(value)
   ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value
 export const canonicalValueDigest = value => createHash('sha256').update(JSON.stringify(stable(value)) ?? 'undefined').digest('hex')
@@ -101,7 +107,8 @@ const hookIssues = ({ hook, stageId, planSha256, contractSha256, repositoryRoot 
     '--receipt', hook?.receiptPath, '--evidence-root', hook?.evidenceRoot]
   const expected = hook?.expected
   return [
-    ...add(isObject(hook) && hook.cwd === repositoryRoot && [hook.contractPath, hook.receiptPath].every(safePath) && hookPath(hook.evidenceRoot)
+    ...add(isObject(hook) && hook.cwd === repositoryRoot && safePath(hook.contractPath)
+      && confinedReceiptPath(hook.receiptPath, hook.evidenceRoot)
       && same(hook.argv, expectedArgv), 'INVALID_CLOSURE_GATE_HOOK', { cwd: repositoryRoot, argv: expectedArgv }, hook),
     ...add(isObject(expected) && expected.schema === 'cdt-stage-gate-result/v1' && expected.status === 'ready'
       && expected.stageId === stageId && expected.gate === 'stage-evidence' && expected.planSha256 === planSha256

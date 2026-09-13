@@ -16,6 +16,22 @@ export const mandatoryEvidenceIds = stage => [
 const indexedRows = (rows, expectedIds) => expectedIds.map(id =>
   list(rows).find(row => row?.evidenceId === id) ?? null)
 
+const v2Evidence = (stage, identities, lineage) => {
+  const expectedIds = mandatoryEvidenceIds(stage)
+  const rows = list(lineage?.effectiveEvidence)
+  const actualIds = rows.map(row => row?.evidenceId)
+  const valid = lineage?.schema === 'cdt-evidence-lineage-result/v2' && lineage.valid === true
+    && lineage.issues?.length === 0 && expectedIds.every(text) && actualIds.every(text)
+    && new Set(actualIds).size === actualIds.length && sameSet(actualIds, expectedIds)
+  const issues = valid ? [] : [issue('INVALID_EVIDENCE_LINEAGE', expectedIds, {
+    schema: lineage?.schema, valid: lineage?.valid, evidenceIds: actualIds, issues: lineage?.issues,
+  })]
+  const packet = { schema: 'cdt-closure-evidence/v2', stageId: String(stage?.id ?? ''),
+    evidenceIds: expectedIds, executionPacketDigest: identities?.dispatchPacketDigest ?? null,
+    effectiveEvidence: indexedRows(rows, expectedIds) }
+  return { valid, digest: canonicalValueDigest(packet), packet, issues }
+}
+
 const identityPacket = (receipts, identities) => ({
   dispatchPacketDigest: identities?.dispatchPacketDigest ?? null,
   candidateCommit: identities?.candidateCommit ?? receipts?.candidateCommit ?? null,
@@ -29,7 +45,8 @@ const identityPacket = (receipts, identities) => ({
   ownershipDigest: identities?.ownershipDigest ?? null,
 })
 
-export const createClosureEvidenceDigest = ({ stage, receipts, identities }) => {
+export const createClosureEvidenceDigest = ({ stage, receipts, identities, lineage }) => {
+  if (lineage !== undefined) return v2Evidence(stage, identities, lineage)
   const expectedIds = mandatoryEvidenceIds(stage)
   const actualIds = [
     ...list(receipts?.testRuns).map(row => row?.evidenceId),

@@ -15,7 +15,8 @@ const safePath = value => typeof value === 'string' && value.length > 0 && !posi
   && !value.includes('\\') && !value.split('/').includes('..') && posix.normalize(value) === value
 const issue = (code, receipt, expected, actual) => ({ code, requirementId: receipt?.requirementIds?.[0] ?? null,
   evidenceId: receipt?.evidenceId ?? null, expected, actual })
-const bindingIssues = (expected, receipt) => same(receipt?.bindings, expected)
+const bindingIssues = (expected, receipt, lineage) => lineage?.schema === 'cdt-evidence-lineage-result/v2' && lineage.valid
+  ? [] : same(receipt?.bindings, expected)
   ? [] : [issue('STALE_EVIDENCE_BINDING', receipt, expected, receipt?.bindings)]
 const readBytes = (reader, path) => { try { return reader(path) } catch { return null } }
 const dispatchIssue = (code, expected, actual) => ({ code, requirementId: 'R15', evidenceId: 'dispatch-bindings', expected, actual })
@@ -30,14 +31,16 @@ const itemProjectionValid = value => {
 }
 export const validateDispatchBindings = ({ contract, stage, receipts, repository, model }) => {
   const value = receipts?.dispatchBindings; const repositoryBinding = repository?.binding ?? {}
-  const typedTransition = typeof stage?.handoffPath === 'string' && typeof stage?.transitionReceiptPath === 'string'; const fields = DISPATCH_FIELDS.filter(field => (field !== 'personalRepository' || contract?.personalRepository) && (!TRANSITION_FIELDS.has(field) || typedTransition))
+  const v2 = receipts?.evidenceLineage?.schema === 'cdt-evidence-lineage/v2'
+  const typedTransition = typeof stage?.handoffPath === 'string' && typeof stage?.transitionReceiptPath === 'string'; const fields = [...DISPATCH_FIELDS,
+    ...(v2 ? ['evidenceLineage'] : [])].filter(field => (field !== 'personalRepository' || contract?.personalRepository) && (!TRANSITION_FIELDS.has(field) || typedTransition))
   if (!exactKeys(value, fields)) return { valid: false, issues: [dispatchIssue('INVALID_DISPATCH_BINDINGS', fields, value)] }
   const expectedRequirements = (contract?.requirements ?? []).filter(row => row.stages?.includes(String(stage?.id))).map(row => row.id)
   const pathsValid = [value.ownedPaths, value.protectedForeignPaths].every(rows => uniqueText(rows) && rows.every(safePath))
   const coreValid = value.schema === 'cdt-stage-dispatch/v1' && value.stageId === String(stage?.id) && value.workstreamId === contract?.workstreamId
     && value.contractRevision === contract?.revision && value.milestone === stage?.milestone && value.branch === stage?.branch
     && value.integration === contract?.repo?.integration && same(value.personalRepository, contract?.personalRepository)
-    && same(value.requirementIds, expectedRequirements)
+    && same(value.requirementIds, expectedRequirements) && (!v2 || same(value.evidenceLineage, receipts.evidenceLineage))
     && same(value.ownedChanges, stage?.ownedChanges) && same(value.automated, stage?.automated) && same(value.visual, stage?.visual)
   const sourcesValid = value.approvedPlan?.path === contract?.approvedPlan?.path && same(value.approvedPlan?.digestSet, repositoryBinding.planDigestSet)
     && value.reference?.path === contract?.reference?.manifestPath && value.reference?.sha256 === repositoryBinding.referenceDigest
@@ -82,12 +85,12 @@ const reportShapeIssues = (receipt, report) => {
     || !subset('passedTestIds', 'executedTestIds') || !subset('skippedTestIds', 'discoveredTestIds')
     ? [issue('INVALID_TEST_REPORT', receipt, 'unique IDs and valid execution subsets', report)] : []
 }
-const testIssues = (requirement, receipt, bindings, readArtifact) => {
+const testIssues = (requirement, receipt, bindings, readArtifact, lineage) => {
   if (!isObject(receipt)) return [issue('INVALID_EVIDENCE_ROW', { evidenceId: requirement.id }, 'automated receipt object', receipt)]
   const parsed = parseReport(receipt, readArtifact)
-  if (!parsed.report) return [...parsed.issues, ...bindingIssues(bindings, receipt)]
+  if (!parsed.report) return [...parsed.issues, ...bindingIssues(bindings, receipt, lineage)]
   const shape = reportShapeIssues(receipt, parsed.report)
-  if (shape.length > 0) return [...shape, ...bindingIssues(bindings, receipt)]
+  if (shape.length > 0) return [...shape, ...bindingIssues(bindings, receipt, lineage)]
   const report = parsed.report; const expected = requirement.expectedTests ?? []
   const counts = [['discovered', report.discoveredTestIds], ['executed', report.executedTestIds], ['passed', report.passedTestIds], ['skipped', report.skippedTestIds]]
   return [
@@ -97,12 +100,12 @@ const testIssues = (requirement, receipt, bindings, readArtifact) => {
     ...(expected.some(id => !report.passedTestIds.includes(id)) ? [issue('MANDATORY_TEST_NOT_PASSED', receipt, expected, report.passedTestIds)] : []),
     ...(report.exitCode !== 0 ? [issue('TEST_RUN_FAILED', receipt, 0, report.exitCode)] : []),
     ...(counts.some(([name, ids]) => report.counts[name] !== ids.length) ? [issue('TEST_COUNT_MISMATCH', receipt, Object.fromEntries(counts.map(([name, ids]) => [name, ids.length])), report.counts)] : []),
-    ...bindingIssues(bindings, receipt),
+    ...bindingIssues(bindings, receipt, lineage),
   ]
 }
 const needsSixNodes = requirement => (requirement.expectedVisibleClaims ?? []).some(claim => /six ordered nodes/i.test(claim))
 const hasSixNodeProof = receipt => (receipt?.observations ?? []).some(row => row?.claimId === 'six-node-order' && same(row.nodeLabels, NODE_LABELS))
-const visualIssues = (requirement, receipt, bindings, readArtifact) => {
+const visualIssues = (requirement, receipt, bindings, readArtifact, lineage) => {
   if (!isObject(receipt)) return [issue('INVALID_EVIDENCE_ROW', { evidenceId: requirement.id }, 'visual receipt object', receipt)]
   const artifacts = Array.isArray(receipt.artifacts) ? receipt.artifacts : []
   const kinds = new Set(artifacts.map(row => row?.kind)); const missingKinds = (requirement.artifactKinds ?? []).filter(kind => !kinds.has(kind))
@@ -112,7 +115,7 @@ const visualIssues = (requirement, receipt, bindings, readArtifact) => {
     ...(!nonEmpty(artifacts) ? [issue('ARTIFACT_BYTES_MISSING', receipt, 'named artifacts', receipt.artifacts)] : []),
     ...(missingKinds.length > 0 ? [issue('MISSING_ARTIFACT_KIND', receipt, requirement.artifactKinds, [...kinds])] : []),
     ...(needsSixNodes(requirement) && !hasSixNodeProof(receipt) ? [issue('MISSING_SIX_NODE_PROOF', receipt, NODE_LABELS, receipt.observations)] : []),
-    ...bindingIssues(bindings, receipt),
+    ...bindingIssues(bindings, receipt, lineage),
     ...artifacts.flatMap(row => artifactResult(receipt, row, readArtifact).issues),
   ]
 }
@@ -124,7 +127,7 @@ const idIssues = (stage, receipts) => {
     ...(same([...actual].sort(), [...expected].sort()) ? [] : [issue('EVIDENCE_ID_MISMATCH', null, expected, actual)]),
   ]
 }
-export const validateReceipts = ({ stage, receipts, readArtifact }) => {
+export const validateReceipts = ({ stage, receipts, readArtifact, lineage }) => {
   if (!isObject(receipts) || receipts.schema !== 'cdt-stage-receipt/v1' || String(receipts.stageId) !== String(stage?.id)
     || !Array.isArray(receipts.testRuns) || !Array.isArray(receipts.visualArtifacts)) {
     return { valid: false, issues: [issue('INVALID_RECEIPT_PACKET', null, { schema: 'cdt-stage-receipt/v1', stageId: stage?.id }, receipts)] }
@@ -132,8 +135,8 @@ export const validateReceipts = ({ stage, receipts, readArtifact }) => {
   const tests = new Map(receipts.testRuns.filter(isObject).map(row => [row.evidenceId, row]))
   const visuals = new Map(receipts.visualArtifacts.filter(isObject).map(row => [row.evidenceId, row]))
   const issues = [...idIssues(stage, receipts),
-    ...(stage.automated ?? []).flatMap(row => testIssues(row, tests.get(row.id) ?? receipts.testRuns.find(item => !isObject(item)), receipts.bindings, readArtifact)),
-    ...(stage.visual ?? []).flatMap(row => visualIssues(row, visuals.get(row.id) ?? receipts.visualArtifacts.find(item => !isObject(item)), receipts.bindings, readArtifact))]
+    ...(stage.automated ?? []).flatMap(row => testIssues(row, tests.get(row.id) ?? receipts.testRuns.find(item => !isObject(item)), receipts.bindings, readArtifact, lineage)),
+    ...(stage.visual ?? []).flatMap(row => visualIssues(row, visuals.get(row.id) ?? receipts.visualArtifacts.find(item => !isObject(item)), receipts.bindings, readArtifact, lineage))]
   return { valid: issues.length === 0, issues }
 }
 const within = (path, root) => path === root || (root.endsWith('/') && path.startsWith(root))

@@ -15,6 +15,15 @@ const declaration = () => ({ rootIdentity: '/Users/xuyin/.agents', stageBranch: 
   integration: 'codex/cdt-stage-workflow', baseCommit: 'a'.repeat(40), installedRoot: '/Users/xuyin/.agents',
   ownedPaths: ['skills/implementation-plan/'] })
 const json = value => Buffer.from(JSON.stringify(value))
+const ownedEntry = (overrides = {}) => ({ mode: '100644', blob: '1'.repeat(40),
+  path: 'skills/implementation-plan/SKILL.md', ...overrides })
+const enableV2 = value => {
+  value.receipt.schema = 'cdt-personal-installation-receipt/v2'
+  value.readers.readCandidateOwnedEntries = async () => ({ recorded: [ownedEntry()], current: [ownedEntry()] })
+  const readInstalled = value.readers.readInstalledEntry
+  value.readers.readInstalledEntry = async input => ({ ...await readInstalled(input), mode: '100644' })
+  return value
+}
 
 const fixture = () => {
   const sourceBytes = Buffer.from('reviewed skill bytes'); const installedFile = {
@@ -47,6 +56,64 @@ const fixture = () => {
 const codes = result => result.issues.map(row => row.code)
 
 describe('personal installation receipt', () => {
+  test('v2 reuses installation proof across unrelated personal commits with a stable receipt digest', async () => {
+    const { validatePersonalInstallationReceipt } = await load(); const value = enableV2(fixture())
+    const observed = { head: 'd'.repeat(40), tree: 'e'.repeat(40) }
+    value.readers.readCandidateState = async () => observed
+    value.readers.readCandidateBytes = vi.fn(async () => Buffer.from('reviewed skill bytes'))
+    const first = await validatePersonalInstallationReceipt(value)
+    value.readers.readCandidateState = async () => ({ head: 'f'.repeat(40), tree: '1'.repeat(40) })
+    const later = await validatePersonalInstallationReceipt(value)
+    expect(first).toMatchObject({ valid: true, issues: [] })
+    expect(later).toMatchObject({ valid: true, digest: first.digest, issues: [] })
+    expect(value.readers.readCandidateBytes.mock.calls.map(([{ source }]) => source.candidateCommit))
+      .toEqual([observed.head, 'f'.repeat(40)])
+  })
+
+  test('v2 rejects a changed current owned source even when installed bytes remain historical', async () => {
+    const { validatePersonalInstallationReceipt } = await load(); const value = enableV2(fixture())
+    value.readers.readCandidateState = async () => ({ head: 'd'.repeat(40), tree: 'e'.repeat(40) })
+    value.readers.readCandidateBytes = async () => Buffer.from('changed current source')
+    expect(codes(await validatePersonalInstallationReceipt(value))).toContain('PERSONAL_CANDIDATE_BYTES_MISMATCH')
+  })
+
+  test('v2 compares mixed-case owned paths with one canonical byte order', async () => {
+    const { validatePersonalInstallationReceipt } = await load(); const value = enableV2(fixture())
+    const relativePath = 'skills/implementation-plan/references/verify.md'
+    const second = { ...value.receipt.installed.files[0], relativePath,
+      installedPath: `/Users/xuyin/.agents/${relativePath}` }
+    value.receipt.installed.files.push(second)
+    const manifestBytes = json({ schema: 'cdt-personal-installation-manifest/v1', files: value.receipt.installed.files })
+    value.receipt.installed.manifestArtifact = artifact('install/manifest.json', manifestBytes)
+    const originalRead = value.readArtifact
+    value.readArtifact = path => path === 'install/manifest.json' ? manifestBytes : originalRead(path)
+    const entries = [ownedEntry({ path: relativePath, blob: '2'.repeat(40) }), ownedEntry()]
+    value.readers.readCandidateOwnedEntries = async () => ({ recorded: entries, current: [...entries].reverse() })
+    expect(await validatePersonalInstallationReceipt(value)).toMatchObject({ valid: true, issues: [] })
+  })
+
+  test.each([
+    ['added owned path', value => { value.readers.readCandidateOwnedEntries = async () => ({ recorded: [ownedEntry()],
+      current: [ownedEntry(), ownedEntry({ path: 'skills/implementation-plan/new.mjs', blob: '2'.repeat(40) })] }) }, 'PERSONAL_OWNED_TREE_MISMATCH'],
+    ['deleted owned path', value => { value.readers.readCandidateOwnedEntries = async () => ({ recorded: [ownedEntry()], current: [] }) }, 'PERSONAL_OWNED_TREE_MISMATCH'],
+    ['source mode', value => { value.readers.readCandidateOwnedEntries = async () => ({ recorded: [ownedEntry()],
+      current: [ownedEntry({ mode: '100755' })] }) }, 'PERSONAL_OWNED_TREE_MISMATCH'],
+    ['installed mode', value => { value.readers.readInstalledEntry = async () => ({ type: 'file', mode: '100755',
+      bytes: Buffer.from('reviewed skill bytes'), symlinkTarget: null }) }, 'INSTALLED_MODE_MISMATCH'],
+    ['missing installed mode', value => { value.readers.readInstalledEntry = async () => ({ type: 'file',
+      bytes: Buffer.from('reviewed skill bytes'), symlinkTarget: null }) }, 'INSTALLED_MODE_MISMATCH'],
+    ['missing owned-tree reader', value => { delete value.readers.readCandidateOwnedEntries }, 'INSTALLATION_READ_UNAVAILABLE'],
+  ])('v2 rejects %s drift', async (_label, mutate, code) => {
+    const { validatePersonalInstallationReceipt } = await load(); const value = enableV2(fixture()); mutate(value)
+    expect(codes(await validatePersonalInstallationReceipt(value))).toContain(code)
+  })
+
+  test('v1 continues to reject an unrelated candidate identity change', async () => {
+    const { validatePersonalInstallationReceipt } = await load(); const value = fixture()
+    value.readers.readCandidateState = async () => ({ head: 'd'.repeat(40), tree: 'e'.repeat(40) })
+    expect(codes(await validatePersonalInstallationReceipt(value))).toContain('PERSONAL_CANDIDATE_GIT_MISMATCH')
+  })
+
   test('binds Git source, installed bytes, manifest, symlinks, and independently inspected rollback proof', async () => {
     const { validatePersonalInstallationReceipt } = await load()
     expect(await validatePersonalInstallationReceipt(fixture())).toMatchObject({ valid: true,
@@ -59,6 +126,7 @@ describe('personal installation receipt', () => {
       const operation = args.join(' ')
       if (operation.endsWith('rev-parse HEAD^{commit}')) return { stdout: `${'b'.repeat(40)}\n` }
       if (operation.endsWith('rev-parse HEAD^{tree}')) return { stdout: `${'c'.repeat(40)}\n` }
+      if (operation.includes('ls-tree -rz')) return { stdout: `100644 blob ${'1'.repeat(40)}\tskills/implementation-plan/SKILL.md\0` }
       if (operation.includes(' show ')) return { stdout: Buffer.from('candidate') }
       throw new Error(operation)
     })
@@ -69,8 +137,10 @@ describe('personal installation receipt', () => {
     await expect(readers.readCandidateState({ declaration: declared })).resolves.toEqual({ head: 'b'.repeat(40), tree: 'c'.repeat(40) })
     await expect(readers.readCandidateBytes({ declaration: declared, source, path: 'skills/implementation-plan/SKILL.md' }))
       .resolves.toEqual(Buffer.from('candidate'))
+    await expect(readers.readCandidateOwnedEntries({ declaration: declared, source }))
+      .resolves.toEqual({ recorded: [ownedEntry()], current: [ownedEntry()] })
     await expect(readers.readInstalledEntry({ path: '/Users/xuyin/.agents/skills/implementation-plan/SKILL.md' }))
-      .resolves.toEqual({ type: 'symlink', bytes: Buffer.from('installed'),
+      .resolves.toEqual({ type: 'symlink', mode: '120000', bytes: Buffer.from('installed'),
         symlinkTarget: '/Users/xuyin/.agents/skills/source/SKILL.md' })
     expect(run.mock.calls.every(([file, args]) => file === 'git' && !args.includes('checkout'))).toBe(true)
   })

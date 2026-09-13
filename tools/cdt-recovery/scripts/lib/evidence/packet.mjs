@@ -12,7 +12,7 @@ const consumerFields = ['workstreamId', 'contractRevision', 'branch', 'integrati
   'automated', 'visual', 'approvedPlan', 'reference', 'model', 'modelStatus', 'bounded', 'nextStageAllowed', 'predecessor',
   'workItemIds', 'workItems', 'redTests', 'greenChanges', 'requiredEvidence', 'rollbacks', 'dependencies', 'ownedPaths',
   'protectedForeignPaths', 'nonGoals', 'implementationPlan', 'implementationPlanSha256', 'readinessResult', 'planReviews',
-  'planApproval', 'contractSha256', 'closureGateHook']
+  'planApproval', 'contractSha256', 'closureGateHook', 'evidenceLineage']
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)

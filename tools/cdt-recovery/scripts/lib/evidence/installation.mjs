@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { isAbsolute, posix, resolve } from 'node:path'
 
 const HASH = /^[a-f0-9]{64}$/; const COMMIT = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
+const MODES = new Set(['100644', '100755', '120000'])
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const text = value => typeof value === 'string' && value.trim() === value && value.length > 0
 const list = value => Array.isArray(value) ? value : []
@@ -58,7 +59,7 @@ const fileShapeIssues = (row, installed, declaration) => {
     && declaration.ownedPaths.some(owner => within(row.relativePath, owner))
   return add(valid, 'INVALID_INSTALLED_FILE', 'owned exact installed file identity', row)
 }
-const readFileIssues = async (row, declaration, source, readers) => {
+const readFileIssues = async (row, declaration, source, readers, expectedMode, v2) => {
   const [candidate, installed] = await Promise.all([
     safeRead(readers?.readCandidateBytes, { declaration, source, path: row.relativePath }),
     safeRead(readers?.readInstalledEntry, { declaration, source, path: row.installedPath }),
@@ -69,7 +70,24 @@ const readFileIssues = async (row, declaration, source, readers) => {
   return [...add(candidateDigest === row.sourceSha256, 'PERSONAL_CANDIDATE_BYTES_MISMATCH', row.sourceSha256, candidateDigest),
     ...add(installedDigest === row.installedSha256, 'INSTALLED_BYTES_MISMATCH', row.installedSha256, installedDigest),
     ...add(installed.type === expectedType && installed.symlinkTarget === row.symlinkTarget,
-      'INSTALLED_SYMLINK_MISMATCH', { type: expectedType, target: row.symlinkTarget }, installed)]
+      'INSTALLED_SYMLINK_MISMATCH', { type: expectedType, target: row.symlinkTarget }, installed),
+    ...(v2 ? add(installed.mode === expectedMode, 'INSTALLED_MODE_MISMATCH', expectedMode, installed.mode) : [])]
+}
+const comparePath = (left, right) => Buffer.compare(Buffer.from(left), Buffer.from(right))
+const canonicalEntries = rows => [...rows].map(row => ({ mode: row?.mode, blob: row?.blob, path: row?.path }))
+  .sort((left, right) => comparePath(left.path, right.path))
+const ownedTreeIssues = (tree, files, declaration) => {
+  if (!isObject(tree) || !Array.isArray(tree.recorded) || !Array.isArray(tree.current)) {
+    return [issue('INSTALLATION_READ_UNAVAILABLE', 'recorded and current owned-tree entries', tree)]
+  }
+  const recorded = canonicalEntries(tree.recorded); const current = canonicalEntries(tree.current)
+  const validRows = [...recorded, ...current].every(row => safePath(row.path) && MODES.has(row.mode)
+    && COMMIT.test(row.blob ?? '') && declaration.ownedPaths.some(root => within(row.path, root)))
+  const filePaths = [...files.map(row => row.relativePath)].sort(comparePath); const currentPaths = current.map(row => row.path)
+  return [
+    ...add(validRows && same(recorded, current), 'PERSONAL_OWNED_TREE_MISMATCH', recorded, current),
+    ...add(same(filePaths, currentPaths), 'PERSONAL_INSTALLATION_FILE_SET_MISMATCH', currentPaths, filePaths),
+  ]
 }
 const manifestIssues = (installed, readArtifact) => {
   const parsed = parseJson(installed?.manifestArtifact, readArtifact, 'INVALID_INSTALLATION_MANIFEST')
@@ -109,15 +127,26 @@ const rollbackIssues = async (rollback, declaration, readArtifact, readers) => {
 
 export const validatePersonalInstallationReceipt = async ({ declaration, receipt, readArtifact, readers }) => {
   const declared = validatePersonalRepositoryDeclaration(declaration)
-  if (!isObject(receipt) || receipt.schema !== 'cdt-personal-installation-receipt/v1') return { valid: false, digest: null,
-    issues: [...declared.issues, issue('INVALID_PERSONAL_INSTALLATION_RECEIPT', 'cdt-personal-installation-receipt/v1', receipt)] }
+  const schemas = ['cdt-personal-installation-receipt/v1', 'cdt-personal-installation-receipt/v2']
+  if (!isObject(receipt) || !schemas.includes(receipt.schema)) return { valid: false, digest: null,
+    issues: [...declared.issues, issue('INVALID_PERSONAL_INSTALLATION_RECEIPT', schemas, receipt)] }
   const files = list(receipt.installed?.files); const state = await safeRead(readers?.readCandidateState, { declaration, source: receipt.source })
+  const v2 = receipt.schema === 'cdt-personal-installation-receipt/v2'
   const stateIssues = state === null ? [issue('INSTALLATION_READ_UNAVAILABLE', 'candidate Git HEAD and tree', null)]
-    : add(state.head === receipt.source?.candidateCommit && state.tree === receipt.source?.candidateTree,
+    : v2 ? add(COMMIT.test(state.head ?? '') && COMMIT.test(state.tree ?? ''),
+      'INVALID_PERSONAL_CANDIDATE', 'observed current candidate commit and tree', state)
+      : add(state.head === receipt.source?.candidateCommit && state.tree === receipt.source?.candidateTree,
       'PERSONAL_CANDIDATE_GIT_MISMATCH', { head: receipt.source?.candidateCommit, tree: receipt.source?.candidateTree }, state)
+  const observedSource = v2 && stateIssues.length === 0
+    ? { ...receipt.source, candidateCommit: state.head, candidateTree: state.tree } : receipt.source
+  const ownedTree = v2 ? await safeRead(readers?.readCandidateOwnedEntries, { declaration, source: receipt.source }) : null
+  const treeIssues = v2 ? ownedTreeIssues(ownedTree, files, declaration) : []
+  const currentEntries = new Map(canonicalEntries(ownedTree?.current ?? []).map(row => [row.path, row]))
   const fileIssues = await Promise.all(files.map(async row => [...fileShapeIssues(row, receipt.installed, declaration),
-    ...await readFileIssues(row, declaration, receipt.source, readers)]))
+    ...await readFileIssues(row, declaration, observedSource, readers,
+      currentEntries.get(row.relativePath)?.mode, v2)]))
   const issues = [...declared.issues, ...sourceShapeIssues(receipt.source, declaration), ...stateIssues,
+    ...treeIssues,
     ...add(files.length > 0, 'INVALID_INSTALLED_FILE', 'non-empty installed file manifest', files),
     ...manifestIssues(receipt.installed, readArtifact), ...fileIssues.flat(),
     ...await rollbackIssues(receipt.rollback, declaration, readArtifact, readers)]

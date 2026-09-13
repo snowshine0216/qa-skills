@@ -92,6 +92,18 @@ describe('canonical dispatch contract', () => {
     expect(createDispatchPacket(value).valid).toBe(true)
   })
 
+  test('allows an external receipt only when it is confined to the absolute evidence root', async () => {
+    const { createDispatchPacket } = await loadDispatch(); const value = await fixture()
+    const root = '/tmp/cdt-evidence/s0'; const receipt = `${root}/stage-receipt.json`
+    value.closureGateHook = { ...value.closureGateHook, receiptPath: receipt, evidenceRoot: root,
+      argv: ['node', 'tools/cdt-recovery/scripts/check.mjs', '--stage', '0', '--contract', 'contract.json',
+        '--receipt', receipt, '--evidence-root', root] }
+    expect(createDispatchPacket(value).valid).toBe(true)
+    value.closureGateHook.receiptPath = '/tmp/outside.json'
+    value.closureGateHook.argv[7] = '/tmp/outside.json'
+    expect(codes(createDispatchPacket(value))).toContain('INVALID_CLOSURE_GATE_HOOK')
+  })
+
   test('rejects omitted or tampered session and transition-path identities after packet resigning', async () => {
     const { createDispatchPacket, canonicalValueDigest, packetCore, dispatchPacketIssues } = await loadDispatch()
     const original = createDispatchPacket(await fixture()).packet

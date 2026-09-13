@@ -125,4 +125,14 @@ describe('reduceStageEvent', () => {
     const result = reduceStageEvent(reviewed, { type: 'identity-changed', domains: ['code', 'source', 'reference'] })
     expect(result).toMatchObject({ status: 'active', approval: null, receipts: [], invalidated: ['code', 'source', 'reference'] })
   })
+
+  test('v2 identity change invalidates only affected evidence and retains unrelated claim acceptance', async () => {
+    const { reduceStageEvent } = await loadTransition()
+    const reviewed = state({ status: 'accepted', approval: { evidenceIds: ['E0.1'] },
+      receipts: [{ evidenceId: 'A0.1' }, { evidenceId: 'E0.1' }] })
+    const result = reduceStageEvent(reviewed, { type: 'identity-changed', schema: 'cdt-evidence-lineage-transition/v2',
+      domains: ['code'], affectedEvidenceIds: ['A0.1'] })
+    expect(result).toMatchObject({ status: 'active', approval: { evidenceIds: ['E0.1'] },
+      receipts: [{ evidenceId: 'E0.1' }], invalidatedEvidenceIds: ['A0.1'], nextStageAllowed: false })
+  })
 })

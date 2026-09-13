@@ -1,8 +1,8 @@
 {
   "schemaVersion": "implementation-plan-review/v1",
-  "reviewerId": "cross-stage-s0-final-rerun-20260912-sol-high-a2cf",
+  "reviewerId": "delta-adversarial-independent-20260913",
   "reviewType": "cross-stage",
-  "planSha256": "d49a929e14e15baf7006fb56faa9c0d9989d74a10e4562253ad9988234c85d37",
+  "planSha256": "9090a73dd58c42c366b89adb29222c50fa3cd87c0a30581473631b64454859ad",
   "workItemIds": [
     "S0.1",
     "S0.2",
@@ -13,39 +13,95 @@
     "S0.5b",
     "S0.5c",
     "S0.6",
-    "S0.7"
+    "S0.7",
+    "S0.D1",
+    "S0.P1",
+    "S0.D2"
   ],
   "decision": "approved",
   "materialUnresolved": false,
-  "summary": "The canonical ten-item Stage 0 plan, QA producer/validator contracts, personal workflow sources, and real runner discovery were reconciled after the XS-FINAL closure-binding repair. QA recovery tests pass 330/330, personal workflow tests pass 103/103, and filesystem readiness is structurally clean. Repository/reference digest domains, exact non-recursive A rows, canonical A/E approval identity, independently observed personal installation/rollback inputs, Playwright multi-project projection, external checkpoint, one-merge repair semantics, handoff-committed state, rendered handoff identities, and terminal stop are compatible across repositories. The repaired personal stage-done consumer binds one evidenceSha256 through user acceptance, the flattened gate, external checkpoint, handoff, and transition receipt; preserves all six session/transition fields; and accepts both host-provided and operator-attested null-root semantics. No material cross-stage gap remains.",
+  "summary": "The Stage 0 evidence reuse amendment is compatible across the QA evidence engine, runtime and closure consumers and the personal stage-done trace consumer after the concrete adversarial findings below were fixed. Unchanged input manifests retain immutable proof and per-claim acceptance; affected claims rerun through ordered deltas; terminal metadata is checked separately with exact stage and merge identities. This review approves the bounded implementation contracts, not an unexecuted production closure, installation, merge or Stage 1 start.",
   "reviewer": {
     "independent": true,
     "authoredReviewedChanges": false,
-    "loadedRole": "implementer",
-    "loadedModel": "gpt-5.6-sol",
-    "loadedReasoningEffort": "high"
-  },
-  "runtimeObservability": {
-    "configurationPath": ".codex/agents/implementer.toml",
-    "configurationSha256": "b121ea7cad0b2ae527c1c32798dcd6508d629ca590610be3c538aad8e09c8199",
-    "configuredRole": "implementer",
-    "configuredModel": "gpt-5.6-sol",
-    "configuredReasoningEffort": "high",
-    "configuredFallback": "forbidden",
-    "reviewerLoadedRole": "implementer",
-    "reviewerLoadedModel": "gpt-5.6-sol",
-    "reviewerLoadedReasoningEffort": "high",
-    "runtimeResolution": "unobservable",
-    "fallbackUsed": false,
-    "status": "configuration and loaded role verified; runtime resolution unobservable; no fallback used"
+    "identity": "/root/delta_adversarial",
+    "runtimeModelResolution": "not attested by this review"
   },
   "reviewScope": {
-    "qaRevision": "codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba working tree",
-    "personalRevision": "codex/cdt-stage-workflow-s0@0d85f1aa7dcaa791ea360098b8292ffb94f08859 working tree",
-    "implementationPlanArtifactSha256": "88619d4613a90b1fbf1dca67f16309c6652f432d5fe45b005c38fdbc474486bf",
+    "implementationPlanArtifactSha256": "cdaff146fba0e71472275a064ee5ba54c1b47182cc3280cbd8cdf0fc15c58915",
     "canonicalPlanDigestDomain": "SHA-256 of canonical stable-key implementation-plan/v1 JSON",
     "artifactDigestDomain": "SHA-256 of exact file bytes",
-    "reviewedAt": "2026-09-12"
+    "reviewedAt": "2026-09-13T05:16:29.999Z",
+    "reviewedSourceArtifacts": [
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+        "sha256": "c8c2a1cfd23a8f790f41c26618f9faffaa4b89161a73c146e1c937bfc3bd349d"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/inputManifest.mjs",
+        "sha256": "c546dc574809aacb1025667d74ed68efe077b952e0fbe7cf07ccb9b777c4eaa3"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/terminalMetadata.mjs",
+        "sha256": "201e60d085f32751f1154199d1797b8d782ce21d25d687ea542ca44007fdfae2"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+        "sha256": "51d7077d0bdeb24c83c30557f2c24f4b606e77de0813d0ad86d08a0aede4af37"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+        "sha256": "f2c3f40793bf7c6bf426927e21af9c0041c083f0133c4f1263d7397115f8c1f6"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+        "sha256": "3e7fe65e9b11de4e7743c645c2b056e3a990d6e881999355eb192c423ff00b82"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+        "sha256": "55b12bb889b0e5822cf26d9556a145abec62c6c175769ce82e9b425fa8763f9e"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents/skills/stage-done/tests/trace-evidence.mjs",
+        "sha256": "82daf4219e001344a8dbb1775023bc240ba01ce6ae7203817edf345d4aa4fe0d"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace.mjs",
+        "sha256": "b631d5b48287b08412d2ea4349ecceedf359cb49c78a9e07f069e553cbc4235a"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents/skills/stage-done/tests/evidence-lineage.mjs",
+        "sha256": "38935afe4e0ccc1074b1a01e05b653103d7a78613b355ba6d7adbf8b3473cca6"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents/skills/stage-done/tests/terminal-metadata.mjs",
+        "sha256": "6701027db2313d83062834a45879e02414d564afbc7a87e8cc750b1e22aae836"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+        "sha256": "2c1f2fcf1b0effa3bf79e1b12724fadea1da211a65d223793f143b0fbb687a90"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/test/evidence/runtime.test.mjs",
+        "sha256": "0fd284a16aa2f25e0bc2aed7639519f1af2958ecde42a46fcd2836fe65f057d8"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+        "sha256": "a61960e62964646381779836643fc1fab76e55b9c5b04ef199085309c03449ff"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+        "sha256": "f75395c29fd9f23b2389af6e0304d88b2d83044c025f0f8dfefdd3ea0814dfd3"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+        "sha256": "3f7bb43220d7c500cc6e5816b12f9231cca33222e1578921ec28754e79a824f0"
+      },
+      {
+        "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/test/evidence/installation.test.mjs",
+        "sha256": "80194e64f2af24bdff989dd7900dd977c1697e9477e67c499123a96f07f3c888"
+      }
+    ]
   },
   "readinessCheck": {
     "command": "node skills/implementation-plan/scripts/check-readiness.mjs /Users/xuyin/.codex/worktrees/a2cf/qa-skills/docs/handoffs/evidence/customer-defect-trends-recovery/s0/implementation-plan.json --root /Users/xuyin/.codex/worktrees",
@@ -60,188 +116,354 @@
   },
   "readinessReviewItems": [],
   "verification": {
-    "qaRecoverySuite": {
-      "command": "npx vitest run tools/cdt-recovery/test",
-      "cwd": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+    "qaEvidenceAndContract": {
+      "command": "npx vitest run tools/cdt-recovery/test/evidence/ tools/cdt-recovery/test/contract/",
       "exitCode": 0,
-      "testFilesPassed": 24,
-      "testsPassed": 330,
+      "testFilesPassed": 19,
+      "testsPassed": 260,
       "testsFailed": 0
     },
-    "personalWorkflowSuite": {
-      "command": "node --test skills/implementation-plan/tests/*.test.mjs skills/stage-done/tests/*.test.mjs",
+    "personalFocused": {
+      "command": "node --test skills/stage-done/tests/validate-trace.test.mjs skills/stage-done/tests/validate-trace-hardening.test.mjs",
       "cwd": "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents",
       "exitCode": 0,
-      "testsPassed": 103,
+      "testsPassed": 26,
       "testsFailed": 0
+    },
+    "independentMutationChecks": {
+      "rejectedReviewReport": "rejected",
+      "crossClaimAcceptance": "rejected",
+      "missingCurrentManifest": "rejected",
+      "historicalFinalEndpoint": "rejected",
+      "terminalPacketHeadAndMergeSubstitutions": "rejected"
     }
   },
   "findings": [
     {
-      "issueId": "XS-FINAL-S0-DIGEST-AUTHORITY-01",
-      "reviewType": "cross-stage",
-      "workItemIds": ["S0.1", "S0.2"],
-      "decision": "Repository, requirement, reference-member, source-byte, derivative-byte, plan-canonical, and exact-artifact digest domains are distinct and reach named consumers without overloading one hash identity.",
-      "evidence": [
-        "inventory.mjs hashes the normalized Git identity graph while retaining HEAD/index/worktree modes and blobs for ownership consumers.",
-        "reference.mjs independently verifies frozen source bytes, sanitized derivative bytes, acceptance inputs, member order, and licence files.",
-        "dispatch.mjs canonicalValueDigest signs semantic JSON; packet.mjs and installation.mjs separately hash exact artifact bytes before parsing."
+      "issueId": "XS-REUSE-REVIEW-CONTENT",
+      "workItemIds": [
+        "S0.D1",
+        "S0.P1"
       ],
-      "materiality": true,
-      "authority": "R06, R11, R15; implementation-plan readiness-review identity and digest domains; Stage 0 S0.1/S0.2",
+      "decision": "The immutable reviewer report binds reviewer identity, independence, decision and the exact nonrecursive delta review core.",
+      "evidence": [
+        "Original independently executed substitution of rejected report bytes returned valid=true. After correction it rejects with DELTA_REVIEW_BINDING_MISMATCH."
+      ],
       "disposition": "resolved",
+      "reviewType": "cross-stage",
+      "materiality": true,
+      "authority": "Approved evidence reuse amendment; canonical Stage 0 S0.D1/S0.D2/S0.P1 contracts; R06/R11/R15",
+      "readinessReviewItems": [],
       "resolutionEvidence": [
         {
-          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final working tree, reviewed 2026-09-12",
+          "revision": "2026-09-13 reviewed working-tree source hashes recorded in reviewScope and amendments",
           "files": [
-            "tools/cdt-recovery/scripts/lib/git/inventory.mjs",
-            "tools/cdt-recovery/scripts/lib/contract/reference.mjs",
-            "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
-            "tools/cdt-recovery/scripts/lib/evidence/packet.mjs"
+            "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+            "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs"
           ],
           "tests": [
-            "records a staged foreign file with exact porcelain and blob identity",
-            "verifies the tracked sanitized reference against its frozen sources",
-            "validates the tracked execution contract and every approved plan digest",
-            "rejects a changed accepted requirement digest"
+            "rejects a hash-valid report whose actual decision and reviewer do not match the delta"
           ]
         }
-      ],
-      "readinessReviewItems": []
+      ]
     },
     {
-      "issueId": "XS-FINAL-S0-EVIDENCE-PROJECTION-02",
-      "reviewType": "cross-stage",
-      "workItemIds": ["S0.3", "S0.6"],
-      "decision": "The QA-side evidence contract uses exactly A0.1-A0.5 and E0.1-E0.3, keeps A0.2 as a literal non-recursive hook-contract test, signs the ordered A/E packet plus current identities, and projects every expected Playwright journey/project result from the real nested report shape.",
-      "evidence": [
-        "execution-contract.json defines five exact A rows and three E rows; A0.2 names only the typed hook-contract test and is not the closure command itself.",
-        "closureEvidence.mjs includes exact automated and visual rows plus packet, candidate, code, source, source-bundle, reference, inventory, and ownership identities in the approval digest.",
-        "playwrightReport.mjs flattens every nested spec.tests row to title@projectName and rejects missing, duplicate, unexpected, or incomplete results before capture acceptance."
+      "issueId": "XS-REUSE-INTERMEDIATE-INPUTS",
+      "workItemIds": [
+        "S0.D1",
+        "S0.D2",
+        "S0.P1"
       ],
-      "materiality": true,
-      "authority": "R06, R11, R15; execution-contract A0.1-A0.5/E0.1-E0.3; Stage 0 S0.3/S0.6",
+      "decision": "Each ordered delta validates its own manifest snapshot; environment-only changes rerun affected evidence without invented file edits.",
+      "evidence": [
+        "Original agent→middle→end source changes failed against the final-only manifest. New positive tests validate both intermediate reruns and runtime-only manifest change."
+      ],
       "disposition": "resolved",
+      "reviewType": "cross-stage",
+      "materiality": true,
+      "authority": "Approved evidence reuse amendment; canonical Stage 0 S0.D1/S0.D2/S0.P1 contracts; R06/R11/R15",
+      "readinessReviewItems": [],
       "resolutionEvidence": [
         {
-          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final working tree, reviewed 2026-09-12",
+          "revision": "2026-09-13 reviewed working-tree source hashes recorded in reviewScope and amendments",
           "files": [
-            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
-            "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
-            "tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
-            "tools/cdt-recovery/scripts/lib/evidence/playwrightReport.mjs",
-            "tools/cdt-recovery/scripts/capture.mjs"
+            "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+            "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs"
           ],
           "tests": [
-            "automated evidence is non-recursive and uses exact discovered test identities",
-            "post-acceptance A/E or candidate identity mutation invalidates approval while dispatch stays fixed",
-            "requires the exact union of mandatory automated and visual evidence IDs",
-            "projects every configured journey and project from the real Playwright JSON shape",
-            "registers both viewports and lists every exact Stage 0 journey"
+            "reruns an environment-only manifest change without inventing a file change",
+            "validates each rerun against its own intermediate manifest in a multi-delta chain"
           ]
         }
-      ],
-      "readinessReviewItems": []
+      ]
     },
     {
-      "issueId": "XS-FINAL-S0-PERSONAL-INSTALL-03",
-      "reviewType": "cross-stage",
-      "workItemIds": ["S0.7"],
-      "decision": "Personal source, installed-file, symlink, manifest, backup, and rollback-proof claims are checked through injected read-only observations rather than accepted from a self-consistent receipt.",
-      "evidence": [
-        "installationRuntime.mjs reads candidate HEAD/tree and candidate bytes with read-only Git commands, installed entries with lstat/readlink/readFile, bundles with git bundle verify/list-heads, and archives with tar listing/extraction.",
-        "installation.mjs compares those observations to the declared repository, candidate commit/tree, exact installed bytes and paths, manifest rows, inspected bundle/archive contents, and parsed restoration proof.",
-        "The full QA suite includes negative cases for self-consistent candidate Git, candidate bytes, installed bytes, symlink target, manifest, proof, backup inspection, and unavailable reads."
+      "issueId": "XS-REUSE-ACCEPTANCE-CLAIMS",
+      "workItemIds": [
+        "S0.D1",
+        "S0.D2",
+        "S0.P1"
       ],
-      "materiality": true,
-      "authority": "R15; Stage 0 two-repository installation and rollback contract; S0.7",
+      "decision": "Reuse retains exact acceptance references for the selected evidence claim; it cannot transfer another claim acceptance or restore invalidated baseline acceptance.",
+      "evidence": [
+        "Independent automated-row substitution of visual acceptance now rejects with REUSED_ACCEPTANCE_CHANGED. Missing current manifest rejects with INVALID_CURRENT_MANIFESTS."
+      ],
       "disposition": "resolved",
+      "reviewType": "cross-stage",
+      "materiality": true,
+      "authority": "Approved evidence reuse amendment; canonical Stage 0 S0.D1/S0.D2/S0.P1 contracts; R06/R11/R15",
+      "readinessReviewItems": [],
       "resolutionEvidence": [
         {
-          "revision": "QA codex/cdt-recovery-s0@909f85dce7d8ec2aad328dd4612d6008683cfbba final working tree, reviewed 2026-09-12",
+          "revision": "2026-09-13 reviewed working-tree source hashes recorded in reviewScope and amendments",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+            "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs"
+          ],
+          "tests": [
+            "binds reused acceptance to the same evidence claim"
+          ]
+        }
+      ]
+    },
+    {
+      "issueId": "XS-REUSE-CURRENT-ENDPOINT",
+      "workItemIds": [
+        "S0.D2"
+      ],
+      "decision": "Runtime derives input bytes and exact inventory changes and requires the final endpoint to match the observed current repository inventory and HEAD.",
+      "evidence": [
+        "Independent runtime fixture with present unknown/unreviewed.txt and a historical-ending delta rejects with LINEAGE_CURRENT_ENDPOINT_MISMATCH. The gate projects hash-verified original receipt wrappers without rebinding their candidate provenance; topology failures remain visible."
+      ],
+      "disposition": "resolved",
+      "reviewType": "cross-stage",
+      "materiality": true,
+      "authority": "Approved evidence reuse amendment; canonical Stage 0 S0.D1/S0.D2/S0.P1 contracts; R06/R11/R15",
+      "readinessReviewItems": [],
+      "resolutionEvidence": [
+        {
+          "revision": "2026-09-13 reviewed working-tree source hashes recorded in reviewScope and amendments",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs"
+          ],
+          "tests": [
+            "composes real v2 lineage while retaining independent hard-gate failures",
+            "Independent historical-final-endpoint runtime fixture rejected with LINEAGE_CURRENT_ENDPOINT_MISMATCH"
+          ]
+        }
+      ]
+    },
+    {
+      "issueId": "XS-REUSE-PERSONAL-CONSUMER",
+      "workItemIds": [
+        "S0.P1",
+        "S0.D2"
+      ],
+      "decision": "The personal trace consumer allows historical bindings only for an exact lineage-selected receipt or visual acceptance artifact and validates terminal metadata outside the frozen packet.",
+      "evidence": [
+        "The actual validateTrace positive uses an old plan/packet binding with verified lineage; frozen packet, candidate HEAD and merge substitution negatives all reject. The independently reproduced unrelated terminal packet previously returned handoff-committed; the corrected consumer binds all three identities to the current stage and merge trace."
+      ],
+      "disposition": "resolved",
+      "reviewType": "cross-stage",
+      "materiality": true,
+      "authority": "Approved evidence reuse amendment; canonical Stage 0 S0.D1/S0.D2/S0.P1 contracts; R06/R11/R15",
+      "readinessReviewItems": [],
+      "resolutionEvidence": [
+        {
+          "revision": "2026-09-13 reviewed working-tree source hashes recorded in reviewScope and amendments",
+          "files": [
+            "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents/skills/stage-done/tests/trace-evidence.mjs",
+            "/Users/xuyin/.codex/worktrees/cdt-stage-workflow-s0-agents/skills/stage-done/tests/validate-trace-lineage.test.mjs"
+          ],
+          "tests": [
+            "v2 trace accepts an old packet binding only for the exact lineage-verified receipt and terminal delta"
+          ]
+        }
+      ]
+    },
+    {
+      "issueId": "XS-REUSE-PROVENANCE-ONLY-COMMIT",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S0.D1",
+        "S0.D2"
+      ],
+      "materiality": true,
+      "authority": "Evidence reuse amendment: commits are provenance; dependency bytes and modes determine validity.",
+      "decision": "Committing captured bytes preserves evidence validity when path/blob/mode identities remain unchanged.",
+      "evidence": [
+        "Actual Git tracked and untracked transition regression passed; empty reviewed lineage transition passes."
+      ],
+      "disposition": "resolved",
+      "readinessReviewItems": [],
+      "resolutionEvidence": [
+        {
+          "revision": "2026-09-13 reviewed working-tree source hashes recorded in reviewScope and amendments",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+            "tools/cdt-recovery/test/evidence/runtime.test.mjs",
+            "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs"
+          ],
+          "tests": [
+            "treats committing already captured worktree bytes as an empty content transition",
+            "accepts an exact provenance-only delta after unchanged captured bytes are committed"
+          ]
+        }
+      ]
+    },
+    {
+      "issueId": "XS-REUSE-INSTALLATION-PROVENANCE",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S0.D2",
+        "S0.P1"
+      ],
+      "materiality": true,
+      "authority": "Evidence reuse amendment: complete installed/source byte, mode, path and symlink inputs; original commit is provenance.",
+      "decision": "Personal v2 installation proof survives unrelated commits while complete owned source/install identity remains unchanged.",
+      "evidence": [
+        "Independent20-test installation suite passed, including unrelated-commit positive, changed current bytes, added/missing owned files, source mode, installed mode and strict v1 candidate rejection."
+      ],
+      "disposition": "resolved",
+      "readinessReviewItems": [],
+      "resolutionEvidence": [
+        {
+          "revision": "2026-09-13 reviewed working-tree source hashes recorded in reviewScope and amendments",
           "files": [
             "tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
             "tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
             "tools/cdt-recovery/test/evidence/installation.test.mjs"
           ],
           "tests": [
-            "binds Git source, installed bytes, manifest, symlinks, and independently inspected rollback proof",
-            "default adapter performs read-only Git, byte, lstat, and readlink observations",
-            "rejects self-consistent or unobservable candidate Git identity"
+            "v2 reuses installation proof across unrelated personal commits with a stable receipt digest",
+            "v2 rejects a changed current owned source even when installed bytes remain historical",
+            "v1 continues to reject an unrelated candidate identity change",
+            "v2 compares mixed-case owned paths with one canonical byte order"
           ]
         }
-      ],
-      "readinessReviewItems": []
+      ]
     },
     {
-      "issueId": "XS-FINAL-S0-PLANNING-WORKFLOW-04",
+      "issueId": "XS-REUSE-RETAINED-STAGE0-CONTRACTS",
       "reviewType": "cross-stage",
-      "workItemIds": ["S0.5a", "S0.5c"],
-      "decision": "The personal implementation-plan package and evaluation corpus consistently require concrete RED/GREEN work items, consumers, evidence, rollback, independent reviews, immutable provenance hashes, failure cases, and positive references while leaving semantic approval external.",
+      "workItemIds": [
+        "S0.1",
+        "S0.2",
+        "S0.3",
+        "S0.4",
+        "S0.5",
+        "S0.5a",
+        "S0.5b",
+        "S0.5c",
+        "S0.6",
+        "S0.7"
+      ],
+      "decision": "The amendment retains the existing Stage 0 ownership, source/reference, plan, evidence, topology, model, installation, handoff and one-stage-stop contracts; affected evidence/transition consumers are addressed explicitly by the resolved amendment findings.",
       "evidence": [
-        "The filesystem-aware readiness checker returned ready=true, semanticReviewRequired=true, issues=[], and reviewItems=[] for the canonical ten-item plan.",
-        "Personal tests prove exact critical, held-out, and positive-reference coverage and recompute artifact, prompt, input, and provenance hashes.",
-        "The combined personal workflow suite discovers and passes all 100 implementation-plan and stage-done tests."
+        "Independent evidence and contract suites passed260 tests; personal stage-done suites passed26 tests; canonical filesystem readiness returned ready with no structural issues.",
+        "Original ten-item work remains represented in the canonical thirteen-item packet; this row accounts for retained consumer contracts rather than claiming a new historical execution."
       ],
-      "materiality": true,
-      "authority": "workflow-hardening.md S0.5a/S0.5c; implementation-plan/v1 readiness and evaluation contracts",
-      "disposition": "resolved",
-      "resolutionEvidence": [
-        {
-          "revision": "Personal codex/cdt-stage-workflow-s0@0d85f1aa7dcaa791ea360098b8292ffb94f08859 final working tree, reviewed 2026-09-12",
-          "files": [
-            "skills/implementation-plan/SKILL.md",
-            "skills/implementation-plan/references/work-item-contract.md",
-            "skills/implementation-plan/references/readiness-review.md",
-            "skills/implementation-plan/scripts/check-readiness.mjs",
-            "skills/implementation-plan/scripts/validate-evals.mjs"
-          ],
-          "tests": [
-            "accepts a concrete item while requiring semantic review",
-            "S0.5c corpus has exact critical, held-out, and positive-reference coverage",
-            "pure validator recomputes every artifact, prompt, input, and provenance hash"
-          ]
-        }
-      ],
+      "materiality": false,
+      "authority": "Canonical Stage 0 work items S0.1 through S0.7 and evidence reuse amendment R06/R11/R15.",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
       "readinessReviewItems": []
+    }
+  ],
+  "amendments": [
+    {
+      "reviewedAt": "2026-09-13T05:18:59.283Z",
+      "previousPlanSha256": "8869153504d39b17ffdbf86ee665a9dd0961cadc05f2073e9fae5fa00268b427",
+      "planSha256": "9090a73dd58c42c366b89adb29222c50fa3cd87c0a30581473631b64454859ad",
+      "decision": "approved",
+      "scope": "Metadata-only ownership reconciliation adds the already-reviewed and already-tested personal validate-trace-lineage.test.mjs helper to S0.P1.greenChange.files and pathIndex. Removing exactly those two rows reproduces the prior reviewed canonical digest. No source or test behavior changes; prior verification remains applicable."
     },
     {
-      "issueId": "XS-FINAL-S0-CLOSURE-BINDING-05",
-      "reviewType": "cross-stage",
-      "workItemIds": ["S0.3", "S0.4", "S0.5", "S0.5b", "S0.7"],
-      "decision": "The QA gate, personal stage-done consumer, transition reducer, and handoff renderer now share one complete approval/session/transition contract from accepted A/E evidence through committed handoff.",
-      "evidence": [
-        "QA createGateResult emits evidenceSha256 from the validated accepted closure-evidence digest and emits the seven flattened installation/session/transition fields; renderHandoff requires those seven fields to match the stage before rendering handoff-committed as human closed.",
-        "Personal validate-trace.mjs evidenceBindingIssues requires the stage evidenceSha256 on user acceptance, closure gate, checkpoint write/hash/readback, handoff failure, and handoff write/stage/commit/push/reachability events; mutation or omission at any boundary blocks closure.",
-        "Personal validate-trace.mjs DISPATCH_FIELDS contains all six rootSessionId, sessionIdentityAssurance, freshSessionUserRef, sessionObservabilityLimit, handoffPath, and transitionReceiptPath fields and compares their exact projection on every closure boundary.",
-        "sessionBindingValid implements the same two QA forms: host-provided requires a nonempty root ID with null attestation fields; operator-attested requires null root ID with a user reference and observability limit. Both forms pass dedicated tests.",
-        "External checkpoint, exactly one merge, transition-repair without a second merge, post-merge exact-path handoff commit/push/reachability, machine handoff-committed, human closed, and terminal stop remain enforced by passing tests."
-      ],
-      "materiality": true,
-      "authority": "R15; workflow-hardening.md complete session tuple and A/E approval digest; stage-delivery-implementation.md S0.3-S0.7; personal stage-done verify/handoff contracts",
-      "disposition": "resolved",
-      "resolutionEvidence": [
+      "reviewedAt": "2026-09-13T05:27:23.708Z",
+      "decision": "approved",
+      "scope": "Narrow provenance-only commit repair: runtime compares blob and file mode rather than untracked/tracked inventory representation metadata. Exact current HEAD, inventory, path and mode verification remain intact. Actual Git fixture commits both modified tracked bytes and an untracked captured file and derives an empty content transition; lineage accepts that independently reviewed empty transition without invalidating manifests or receipts.",
+      "sourceArtifacts": [
         {
-          "revision": "Personal codex/cdt-stage-workflow-s0@0d85f1aa7dcaa791ea360098b8292ffb94f08859 XS-FINAL repaired working tree, reviewed 2026-09-12",
-          "files": [
-            "skills/stage-done/references/verify.md",
-            "skills/stage-done/references/handoff-refresh.md",
-            "skills/stage-done/tests/validate-trace.mjs",
-            "skills/stage-done/tests/validate-trace-hardening.test.mjs",
-            "skills/stage-done/tests/scenarios/one-stage.json",
-            "skills/stage-done/tests/scenarios/handoff-failure.json"
-          ],
-          "tests": [
-            "accepted closure binds one evidence digest through acceptance gate checkpoint and handoff",
-            "all six session and transition fields propagate beyond the closure gate",
-            "operator-attested closure accepts its exact null ref and observability tuple",
-            "closure gate consumes the seven flattened validated boundary fields",
-            "pre-merge checkpoint is external evidence and only post-merge handoff reaches integration",
-            "owned staging, exact handoff commit, repair retry, and terminal stop are enforced"
-          ]
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+          "sha256": "2c1f2fcf1b0effa3bf79e1b12724fadea1da211a65d223793f143b0fbb687a90"
+        },
+        {
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/test/evidence/runtime.test.mjs",
+          "sha256": "0fd284a16aa2f25e0bc2aed7639519f1af2958ecde42a46fcd2836fe65f057d8"
+        },
+        {
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+          "sha256": "a61960e62964646381779836643fc1fab76e55b9c5b04ef199085309c03449ff"
         }
       ],
-      "readinessReviewItems": []
+      "verification": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/runtime.test.mjs tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+        "exitCode": 0,
+        "testFilesPassed": 2,
+        "testsPassed": 17,
+        "testsFailed": 0
+      },
+      "metadataNote": "The evidence-reuse-review.md status summary was reconciled with the already-reviewed canonical plan. This does not change code or test behavior."
+    },
+    {
+      "reviewedAt": "2026-09-13T05:35:30.590Z",
+      "decision": "approved",
+      "scope": "Opt-in personal installation v2 preserves original receipt provenance and digest across unrelated commits. It independently compares complete recorded/current owned Git tree path/mode/blob entries, requires exact installed receipt file-set coverage, reads current candidate bytes, and validates installed mode plus existing bytes/symlink/rollback proofs. Changed owned bytes, mode, or file set rejects; v1 retains exact candidate HEAD/tree validation.",
+      "sourceArtifacts": [
+        {
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+          "sha256": "a523bd0071dc4b69fe41da48d6e8e80aa3f151314b92809b1feac220b76928c9"
+        },
+        {
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+          "sha256": "3f7bb43220d7c500cc6e5816b12f9231cca33222e1578921ec28754e79a824f0"
+        },
+        {
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/test/evidence/installation.test.mjs",
+          "sha256": "f53429dcf894d513c2b8c282c5786fbd5658f9828db89c660bbe93e611e30427"
+        }
+      ],
+      "verification": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/installation.test.mjs",
+        "exitCode": 0,
+        "testFilesPassed": 1,
+        "testsPassed": 20,
+        "testsFailed": 0
+      },
+      "closureBoundary": "Actual installation receipt must also pass the final production validator; this source review does not substitute for that observation."
+    },
+    {
+      "reviewedAt": "2026-09-13T05:38:27.392Z",
+      "decision": "approved",
+      "scope": "Review artifact schema normalization adds explicit revision/files/tests resolution evidence for each already-resolved material finding and retained-contract coverage for the original ten work items. No implementation or verification result is changed."
+    },
+    {
+      "reviewedAt": "2026-09-13T05:38:57.577Z",
+      "decision": "approved",
+      "scope": "Final installation path ordering correction uses the same bytewise comparator for observed tree entries and receipt file paths; mixed-case SKILL.md and references/verify.md now compare correctly. No dependency paths or plan changes.",
+      "sourceArtifacts": [
+        {
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+          "sha256": "f75395c29fd9f23b2389af6e0304d88b2d83044c025f0f8dfefdd3ea0814dfd3"
+        },
+        {
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/scripts/lib/evidence/installationRuntime.mjs",
+          "sha256": "3f7bb43220d7c500cc6e5816b12f9231cca33222e1578921ec28754e79a824f0"
+        },
+        {
+          "path": "/Users/xuyin/.codex/worktrees/a2cf/qa-skills/tools/cdt-recovery/test/evidence/installation.test.mjs",
+          "sha256": "80194e64f2af24bdff989dd7900dd977c1697e9477e67c499123a96f07f3c888"
+        }
+      ],
+      "verification": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/installation.test.mjs",
+        "exitCode": 0,
+        "testFilesPassed": 1,
+        "testsPassed": 21,
+        "testsFailed": 0
+      }
     }
   ]
 }

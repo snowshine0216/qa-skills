@@ -69,11 +69,28 @@ const retryClose = (state, event) => {
   return { ...state, action: 'write-handoff', mergeRequired: false, nextStageAllowed: false }
 }
 
+const receiptId = receipt => typeof receipt === 'string' ? receipt : receipt?.evidenceId
+const v2IdentityChange = (state, event) => {
+  const affected = event.affectedEvidenceIds
+  if (!Array.isArray(affected) || affected.some(id => !isText(id)) || new Set(affected).size !== affected.length) {
+    return blocked(state, 'MALFORMED_STAGE_EVENT')
+  }
+  const affectedSet = new Set(affected)
+  const receipts = (state.receipts ?? []).filter(receipt => !affectedSet.has(receiptId(receipt)))
+  const acceptedIds = state.approval?.evidenceIds
+  const approvalAffected = !Array.isArray(acceptedIds) || acceptedIds.some(id => affectedSet.has(id))
+  return { ...state, status: 'active', approval: approvalAffected ? null : state.approval,
+    receipts, invalidated: [...event.domains], invalidatedEvidenceIds: [...affected], nextStageAllowed: false }
+}
+
 export const reduceStageEvent = (state, event) => {
   if (!validEvent(event)) return blocked(state, 'MALFORMED_STAGE_EVENT')
   const known = reduceKnownEvent(state, event)
   if (known) return known
   if (event.type === 'retry-close') return retryClose(state, event)
+  if (event.type === 'identity-changed' && event.schema === 'cdt-evidence-lineage-transition/v2') {
+    return v2IdentityChange(state, event)
+  }
   if (event.type === 'identity-changed') return {
     ...state, status: 'active', approval: null, receipts: [],
     invalidated: [...event.domains], nextStageAllowed: false,
