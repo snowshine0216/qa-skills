@@ -2,6 +2,7 @@
   "schemaVersion": "implementation-plan/v1",
   "stageBinding": {
     "stageId": "0",
+    "contractRevision": 2,
     "milestone": "Every retained file has a reviewed disposition, and a tested stage gate binds one approved milestone to its evidence, integration target and fresh-session handoff.",
     "requirements": [
       "R06",
@@ -30,6 +31,7 @@
       "docs/plans/customer-defect-trends-recovery/execution-contract.json",
       "docs/agents/implementation-plans.md",
       "AGENTS.md",
+      ".claude/agents/implementer.agent.md",
       ".codex/agents/implementer.toml",
       "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
       "docs/handoffs/evidence/customer-defect-trends-recovery/"
@@ -372,6 +374,16 @@
     },
     {
       "path": "a2cf/qa-skills/tools/cdt-recovery/test/cli/gate-hook.test.mjs",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/.claude/agents/implementer.agent.md",
+      "status": "existing",
+      "repository": "qa"
+    },
+    {
+      "path": "a2cf/qa-skills/.codex/agents/implementer.toml",
       "status": "existing",
       "repository": "qa"
     },
@@ -1109,6 +1121,16 @@
           },
           {
             "path": "a2cf/qa-skills/tools/cdt-recovery/test/contract/entryPoints.test.mjs",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/.claude/agents/implementer.agent.md",
+            "status": "existing",
+            "repository": "qa"
+          },
+          {
+            "path": "a2cf/qa-skills/.codex/agents/implementer.toml",
             "status": "existing",
             "repository": "qa"
           }

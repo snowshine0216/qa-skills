@@ -1,7 +1,7 @@
 {
   "schema": "cdt-stage-contract/v1",
   "workstreamId": "customer-defect-trends-recovery",
-  "revision": 1,
+  "revision": 2,
   "approvedPlan": {
     "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md",
     "sha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
@@ -94,6 +94,7 @@
     { "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md", "disposition": "existing", "purpose": "reviewed Stage 0 recovery plan" },
     { "path": "docs/agents/implementation-plans.md", "disposition": "proposed", "purpose": "repository implementation-plan entry point" },
     { "path": "AGENTS.md", "disposition": "proposed", "purpose": "Stage 0 repository implementation-plan workflow pointer" },
+    { "path": ".claude/agents/implementer.agent.md", "disposition": "existing", "purpose": "canonical implementer role source" },
     { "path": ".codex/agents/implementer.toml", "disposition": "existing", "purpose": "reviewed implementer dispatch configuration" },
     { "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md", "disposition": "proposed", "purpose": "Stage 0 refreshed fresh-session handoff" },
     { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/", "disposition": "proposed", "purpose": "stage evidence receipts and refreshed handoff inputs" },
@@ -120,6 +121,7 @@
         { "path": "docs/plans/customer-defect-trends-recovery/workflow-hardening.md", "disposition": "existing" },
         { "path": "docs/agents/implementation-plans.md", "disposition": "proposed" },
         { "path": "AGENTS.md", "disposition": "proposed" },
+        { "path": ".claude/agents/implementer.agent.md", "disposition": "existing" },
         { "path": ".codex/agents/implementer.toml", "disposition": "existing" },
         { "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md", "disposition": "proposed" },
         { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/", "disposition": "proposed" }

@@ -10,11 +10,12 @@ import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const execFileAsync = promisify(execFile)
 const cli = 'tools/cdt-recovery/scripts/check.mjs'
+const contractUrl = new URL('../../../../docs/plans/customer-defect-trends-recovery/execution-contract.json', import.meta.url)
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 
 describe('stage evidence gate hook', () => {
   test('automated evidence is non-recursive and uses exact discovered test identities', () => {
-    const contract = JSON.parse(readFileSync('docs/plans/customer-defect-trends-recovery/execution-contract.json', 'utf8'))
+    const contract = JSON.parse(readFileSync(contractUrl, 'utf8'))
     const rows = Object.fromEntries(contract.stages['0'].automated.map(row => [row.id, row]))
     expect(Object.keys(rows)).toEqual(['A0.1', 'A0.2', 'A0.3', 'A0.4', 'A0.5'])
     expect(rows['A0.2'].argv.join(' ')).not.toContain('tools/cdt-recovery/scripts/check.mjs --stage 0')
