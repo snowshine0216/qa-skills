@@ -5,11 +5,13 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { runCaptureCli } from '../../scripts/capture.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = resolve(here, '../../../..')
 const script = resolve(repositoryRoot, 'tools/cdt-recovery/scripts/capture.mjs')
+const TWO_NODE_TEST_TIMEOUT_MS = NODE_TIMEOUT_MS * 2 + 5_000
 const freePort = () => new Promise((resolvePort, reject) => {
   const server = createServer(); server.once('error', reject)
   server.listen(0, '127.0.0.1', () => {
@@ -20,7 +22,9 @@ const freePort = () => new Promise((resolvePort, reject) => {
 
 describe('capture CLI', () => {
   test('rejects an empty invocation with typed nonempty JSON', () => {
-    const run = spawnSync(process.execPath, [script], { cwd: repositoryRoot, encoding: 'utf8' })
+    const run = spawnSync(process.execPath, [script], {
+      cwd: repositoryRoot, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+    })
     expect(run.status).not.toBe(0)
     expect(JSON.parse(run.stdout)).toMatchObject({
       valid: false,
@@ -77,7 +81,7 @@ describe('capture CLI', () => {
     try {
       const port = await freePort(); const url = `http://127.0.0.1:${port}/`
       const good = spawnSync(process.execPath, [script, '--stage', '0', '--url', url], {
-        cwd: repositoryRoot, encoding: 'utf8', env: { ...process.env, QA_SKILLS_MAIN_ROOT: mainRoot },
+        cwd: repositoryRoot, encoding: 'utf8', env: { ...process.env, QA_SKILLS_MAIN_ROOT: mainRoot }, timeout: NODE_TIMEOUT_MS,
       })
       expect(good.status, good.stderr || good.stdout).toBe(0)
       const receipt = JSON.parse(await readFile(receiptPath, 'utf8'))
@@ -87,11 +91,11 @@ describe('capture CLI', () => {
 
       await rm(receiptPath)
       const bad = spawnSync(process.execPath, [script, '--stage', '0', '--url', 'http://arbitrary.invalid/'], {
-        cwd: repositoryRoot, encoding: 'utf8', env: { ...process.env, QA_SKILLS_MAIN_ROOT: mainRoot },
+        cwd: repositoryRoot, encoding: 'utf8', env: { ...process.env, QA_SKILLS_MAIN_ROOT: mainRoot }, timeout: NODE_TIMEOUT_MS,
       })
       expect(bad.status).toBe(3)
       expect(JSON.parse(bad.stdout)).toMatchObject({ valid: false, issues: [{ code: 'CAPTURE_RUNTIME_FAILED' }] })
       await expect(access(receiptPath)).rejects.toThrow()
     } finally { await rm(mainRoot, { recursive: true, force: true }) }
-  }, 20_000)
+  }, TWO_NODE_TEST_TIMEOUT_MS)
 })

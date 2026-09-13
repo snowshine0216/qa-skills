@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, test, vi } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const execFileAsync = promisify(execFile)
 const cli = 'tools/cdt-recovery/scripts/check.mjs'
@@ -35,7 +36,9 @@ describe('stage evidence gate hook', () => {
     const root = await mkdtemp(join(tmpdir(), 'cdt-gate-hook-red-'))
     try {
       await expect(execFileAsync(process.execPath, [cli, '--stage', '0', '--contract', join(root, 'missing-contract.json'),
-        '--receipt', join(root, 'missing-receipt.json'), '--evidence-root', root], { cwd: process.cwd() }))
+        '--receipt', join(root, 'missing-receipt.json'), '--evidence-root', root], {
+        cwd: process.cwd(), timeout: NODE_TIMEOUT_MS,
+      }))
         .rejects.toMatchObject({ code: 2, stdout: expect.stringContaining('"schema":"cdt-stage-gate-result/v1"') })
     } finally { await rm(root, { recursive: true, force: true }) }
   })

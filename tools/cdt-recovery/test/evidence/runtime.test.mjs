@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import {
   GIT_INVENTORY_MAX_BUFFER_BYTES,
   collectCurrentInventory,
@@ -11,7 +12,7 @@ import {
 
 const roots = []
 const git = (root, args, options = {}) => execFileSync('git', ['-C', root, ...args], {
-  encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options,
+  encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options, timeout: SMALL_BINARY_TIMEOUT_MS,
 })
 
 const createLargeIndex = count => {

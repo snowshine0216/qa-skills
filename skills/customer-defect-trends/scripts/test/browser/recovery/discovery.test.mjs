@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { describe, expect, test } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 import { EXPECTED_STAGE0_JOURNEY_IDS, validateDiscovery } from './discovery.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -38,7 +39,9 @@ describe('validateDiscovery', () => {
       readFile(configPath, 'utf8'),
       readFile(vitestPath, 'utf8'),
       Promise.all(specNames.map(async path => ({ path, text: await readFile(resolve(here, path), 'utf8') }))),
-      execFileAsync('npx', ['playwright', 'test', '--config', configPath, '--list'], { cwd: repositoryRoot }),
+      execFileAsync('npx', ['playwright', 'test', '--config', configPath, '--list'], {
+        cwd: repositoryRoot, timeout: NODE_TIMEOUT_MS,
+      }),
     ])
     const result = validateDiscovery({
       playwrightConfigText, vitestConfigText,

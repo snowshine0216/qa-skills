@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, test, vi } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const load = () => import('../../scripts/lib/evidence/installation.mjs')
 const exec = promisify(execFile)
@@ -81,7 +82,9 @@ describe('personal installation receipt', () => {
       const relativePath = 'binary/cache.pyc'; const bytes = Buffer.from([0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28])
       await mkdir(join(payloadRoot, 'binary'), { recursive: true }); await mkdir(archiveRoot)
       await writeFile(join(payloadRoot, relativePath), bytes)
-      await exec('tar', ['-cf', join(archiveRoot, 'untracked.tar'), '-C', payloadRoot, relativePath])
+      await exec('tar', ['-cf', join(archiveRoot, 'untracked.tar'), '-C', payloadRoot, relativePath], {
+        timeout: SMALL_BINARY_TIMEOUT_MS,
+      })
       const { createInstallationReaders } = await import('../../scripts/lib/evidence/installationRuntime.mjs')
       const readers = createInstallationReaders({ evidenceRoot: root })
       const entry = { path: relativePath, type: 'file', sha256: sha(bytes), symlinkTarget: null }

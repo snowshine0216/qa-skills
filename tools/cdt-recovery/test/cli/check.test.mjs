@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, test, vi } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 const execFileAsync = promisify(execFile); const loadCheck = () => import('../../scripts/check.mjs')
 const valid = { valid: true, issues: [] }; const ready = { ready: true, issues: [] }
 const issue = code => ({ code, requirementId: 'R15', evidenceId: 'A0.1', expected: 'expected', actual: 'actual' })
@@ -144,8 +145,8 @@ describe('runCheck', () => {
   test('does not execute captured commands or mutate Git status', async () => {
     const root = await mkdtemp(join(tmpdir(), 'cdt-check-readonly-'))
     try {
-      await execFileAsync('git', ['init', '--initial-branch=main', root])
-      const before = (await execFileAsync('git', ['-C', root, 'status', '--porcelain'])).stdout
+      await execFileAsync('git', ['init', '--initial-branch=main', root], { timeout: SMALL_BINARY_TIMEOUT_MS })
+      const before = (await execFileAsync('git', ['-C', root, 'status', '--porcelain'], { timeout: SMALL_BINARY_TIMEOUT_MS })).stdout
       const options = fixture()
       const originalRead = options.readJson
       options.readJson = async path => {
@@ -157,7 +158,7 @@ describe('runCheck', () => {
       }
       const { runCheck } = await loadCheck()
       await runCheck(options)
-      const after = (await execFileAsync('git', ['-C', root, 'status', '--porcelain'])).stdout
+      const after = (await execFileAsync('git', ['-C', root, 'status', '--porcelain'], { timeout: SMALL_BINARY_TIMEOUT_MS })).stdout
       expect(after).toBe(before)
     } finally {
       await rm(root, { recursive: true, force: true })
