@@ -1,0 +1,420 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/inputManifest.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s0/evidence-reuse-S0.D1.json",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/test/contract/transition.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "status": "existing"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s0/implementation-plan.json",
+      "status": "existing"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s0/evidence-reuse-S0.D2.json",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/git/readState.mjs",
+      "status": "existing"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S0.D1",
+      "stage": "0",
+      "requirementIds": [
+        "R06",
+        "R11",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "createClosureEvidenceDigest",
+          "validateReceipts"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "status": "existing"
+          },
+          "observation": "identityPacket binds all evidence to candidate commit/tree and bindingIssues requires identical global bindings.",
+          "provenance": "Read current working-tree source on 2026-09-13; immutable prior candidate c683c3952121785b6453ba36a5dc8069dbe2afad is historical capture provenance."
+        }
+      ],
+      "expectedBehavior": "Immutable baseline plus complete reviewed deltas preserves unchanged evidence and acceptance; affected input manifests require replacement receipts.",
+      "redTest": {
+        "path": {
+          "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+          "status": "proposed"
+        },
+        "name": "docs-only delta reuses unchanged evidence and rejects incomplete lineage",
+        "input": "Fixture baseline has automated, visual and installation manifests; docs-only delta, agent change, UI fixture change, personal installer change, unknown path, reordered/tampered/missing delta, uncommitted mode change and forged rerun variants.",
+        "assertion": "docs-only reuses original hashes; agent change affects mapped tests plus pre-push; UI affects screenshots and acceptance; installer affects installation; uncovered, tampered or incomplete chain returns invalid.",
+        "expected": "Current validator rejects unrelated candidate changes and has no lineage parser.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+        "greenExpected": "docs-only reuses original hashes; agent change affects mapped tests plus pre-push; UI affects screenshots and acceptance; installer affects installation; uncovered, tampered or incomplete chain returns invalid."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/inputManifest.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "createClosureEvidenceDigest",
+          "validateReceipts",
+          "validateEvidenceLineage",
+          "resolveEvidenceInputs"
+        ],
+        "callers": [
+          "evaluateClosure",
+          "reduceStageEvent"
+        ],
+        "consumers": [
+          "closure gate result",
+          "approval acceptance validation",
+          "stage transition receipt"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-evidence-lineage/v2",
+        "fields": [
+          {
+            "name": "baseline",
+            "semanticIdentity": "cdt.evidence.baseline",
+            "definition": "Immutable baseline artifact hash, source candidate provenance and per-evidence input manifests; accepted human evidence references remain unchanged.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          },
+          {
+            "name": "deltas",
+            "semanticIdentity": "cdt.evidence.deltas",
+            "definition": "Ordered previous-hash-linked from/to commit/tree and index/worktree snapshot edges, exact path old/new hashes and modes, reviewer disposition, impacted IDs, rerun artifact hashes, reused original receipt hashes and acceptance references.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          },
+          {
+            "name": "manifests",
+            "semanticIdentity": "cdt.evidence.manifests",
+            "definition": "Per-evidence canonical dependency identities including source and transitive dependencies, runner/config/toolchain/runtime/fixtures/schema/claims and ownership/install inputs.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          }
+        ],
+        "identity": "Evidence validity uses canonical SHA-256 of path/content/mode inputs including transitive dependencies, command/config/runtime/toolchain/fixtures/schema/claim. Commit/tree identify provenance and exact ordered continuity only. Git diff including index/worktree/untracked snapshots must exactly equal classified path rows. Hash every immutable artifact and previous delta. Baseline claims retain their original receipt and acceptance bytes.",
+        "states": [
+          "valid",
+          "affected",
+          "unclassified",
+          "invalid"
+        ],
+        "unknowns": "Any missing dependency, changed unclassified path, unavailable bytes, mode/symlink ambiguity, unsupported schema or contradictory reviewer disposition blocks reuse; request scoped recapture. Gate-validator changes require independent trust review and their own regression suite.",
+        "compatibility": "Keep v1 validation unchanged. v2 imports an immutable v1 baseline only through audited input-manifest reconstruction with evidence provenance; otherwise recapture only evidence whose dependency identity cannot be established. Never mutate or relabel v1 receipts. Do not mix versions without explicit import."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs"
+        ],
+        "expectedTests": [
+          "docs-only delta reuses unchanged evidence and rejects incomplete lineage"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s0/evidence-reuse-S0.D1.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert this bounded code slice on the stage branch; retain immutable baseline, delta audit history and tests. Disable v2 closure and report blocked; never silently revalidate v2 evidence using v1 semantics.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S0.D2",
+      "stage": "0",
+      "requirementIds": [
+        "R06",
+        "R11",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "evaluateClosure",
+          "reduceStageEvent",
+          "validateApproval"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing"
+          },
+          "observation": "evaluateClosure calls global receipt/digest validators; identity-changed empties receipts and approval.",
+          "provenance": "Read current working-tree source on 2026-09-13; immutable prior candidate c683c3952121785b6453ba36a5dc8069dbe2afad is historical capture provenance."
+        }
+      ],
+      "expectedBehavior": "Compose v2 lineage at closure, invalidate only impacted evidence, retain original unchanged claim acceptance, validate terminal metadata separately, and retain all existing branch/model/session/foreign ownership rejection gates.",
+      "redTest": {
+        "path": {
+          "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+          "status": "proposed"
+        },
+        "name": "closure metadata preserves accepted input claims without weakening hard gates",
+        "input": "Baseline plus two reviewed deltas ending in metadata-only handoff/transition commit; mutation variants alter branch, model, foreign staged bytes, gate validator itself, acceptance claim or metadata artifact hash.",
+        "assertion": "Valid composed closure is ready with retained visual acceptance; metadata commits are hash/reachability checked without recursive source invalidation; wrong branch/model/ownership, stale forged skipped zero-discovery evidence and changed unaccepted claims remain blocked.",
+        "expected": "identity-changed clears unaffected receipt and approval; v2 metadata chain is unsupported.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+        "greenExpected": "Valid composed closure is ready with retained visual acceptance; metadata commits are hash/reachability checked without recursive source invalidation; wrong branch/model/ownership, stale forged skipped zero-discovery evidence and changed unaccepted claims remain blocked."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/approval.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/contract/transition.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/contract/transition.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "status": "existing"
+          },
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s0/implementation-plan.json",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/installation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/git/readState.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "evaluateClosure",
+          "reduceStageEvent",
+          "validateApproval",
+          "validateEvidenceLineage",
+          "resolveEvidenceInputs",
+          "validatePacketArtifact",
+          "adaptBrowserCapture",
+          "validateInstallationEvidence",
+          "readRepositoryState"
+        ],
+        "callers": [
+          "evaluateClosure",
+          "reduceStageEvent"
+        ],
+        "consumers": [
+          "closure gate result",
+          "approval acceptance validation",
+          "stage transition receipt"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-evidence-lineage/v2",
+        "fields": [
+          {
+            "name": "effectiveEvidence",
+            "semanticIdentity": "cdt.evidence.effectiveEvidence",
+            "definition": "Verified latest evidence per ID with original baseline/rerun bytes, input manifests and unchanged original acceptance links; no rewritten bindings.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          },
+          {
+            "name": "terminalMetadata",
+            "semanticIdentity": "cdt.evidence.terminalMetadata",
+            "definition": "Allowlisted handoff/transition receipt path hashes and commit reachability checked after merge. A commit does not contain its own final hash: a separate subsequent verifier records reachability, and source evidence excludes only these declared metadata bytes.",
+            "consumers": [
+              "Postmerge terminal metadata validator checks hash and reachability after merge; premerge evaluateClosure consumes only frozen execution packet."
+            ]
+          },
+          {
+            "name": "trustReview",
+            "semanticIdentity": "cdt.evidence.trustReview",
+            "definition": "Independent review of any changed validator, dependency map or evidence policy; changed validator tests and applicable authoritative pre-push run are mandatory, never self-exempt.",
+            "consumers": [
+              "validateEvidenceLineage validates before evaluateClosure accepts evidence"
+            ]
+          }
+        ],
+        "identity": "Evidence validity uses canonical SHA-256 of path/content/mode inputs including transitive dependencies, command/config/runtime/toolchain/fixtures/schema/claim. Commit/tree identify provenance and exact ordered continuity only. Git diff including index/worktree/untracked snapshots must exactly equal classified path rows. Hash every immutable artifact and previous delta. Baseline claims retain their original receipt and acceptance bytes.",
+        "states": [
+          "valid",
+          "affected",
+          "unclassified",
+          "invalid"
+        ],
+        "unknowns": "Any missing dependency, changed unclassified path, unavailable bytes, mode/symlink ambiguity, unsupported schema or contradictory reviewer disposition blocks reuse; request scoped recapture. Gate-validator changes require independent trust review and their own regression suite.",
+        "compatibility": "Keep v1 validation unchanged. v2 imports an immutable v1 baseline only through audited input-manifest reconstruction with evidence provenance; otherwise recapture only evidence whose dependency identity cannot be established. Never mutate or relabel v1 receipts. Do not mix versions without explicit import."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs"
+        ],
+        "expectedTests": [
+          "closure metadata preserves accepted input claims without weakening hard gates"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s0/evidence-reuse-S0.D2.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert this bounded code slice on the stage branch; retain immutable baseline, delta audit history and tests. Disable v2 closure and report blocked; never silently revalidate v2 evidence using v1 semantics.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S0.D1"
+        },
+        {
+          "type": "research-prerequisite",
+          "id": "RP-PERSONAL-V2",
+          "capability": "Approved personal-repository v2 stage-done packet with exact verify/trace owners, old-new receipt bindings migration, focused tests and fresh installation plan.",
+          "evidenceRequired": "Personal packet, clean readiness output, independent cold/cross review dispositions, exact source ownership, literal installation verification command and approved authority; absence blocks full amendment implementation."
+        }
+      ],
+      "openDecisions": []
+    }
+  ]
+}

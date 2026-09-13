@@ -13,6 +13,7 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 3. **Structured skill layout** — group domain code and tests in mirrored subtrees; flat module collections are forbidden except for dispatch entrypoints. Read `docs/agents/skill-layout.md` before adding or moving skill code, fixtures, campaigns, or persisted artifacts.
 4. **Never commit secrets** — `.env`, credentials, webhook URLs
 5. **Spawn implementers for code work** — parent stays orchestrator. For each bounded code slice (a plan step, a stage, a known-cause fix), spawn an `implementer` subagent and let it write the code. Do this whenever the work is specified enough to hand off. On Grok, the child uses this session's model and thinking effort; do not pick a cheaper model. Skill `SPAWN_MANIFEST:` dispatch on Grok follows `docs/reference/grok-subagent-dispatch.md` (same inherit rule).
+6. **Implementation planning** — For nontrivial implementation planning, read `docs/agents/implementation-plans.md` before assigning code.
 
 ## Artifact Locations
 
