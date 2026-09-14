@@ -3,114 +3,113 @@
 - Handoff path: `docs/handoffs/2026-09-12-customer-defect-trends-recovery.md`
 - Machine transition state: `handoff-committed`
 - Human handoff Status: `closed`
-- Updated: `2026-09-14T03:34:00Z`
+- Updated: `2026-09-14T11:25:00Z`
 
 ## Goal
 
-Stage 1 is closed into `codex/cdt-recovery`. Start **Stage 2 only** in a fresh root session. Preserve Statistics, the restored investigation layout, unrelated QPO/CQT work, and both agreed integration branches. Do not merge `main`. Do not start Stage 2 in the Stage 1 closure session.
+Stage 2 is closed into `codex/cdt-recovery`. Start **Stage 3 only** in a fresh root session. Preserve Statistics, Customer origins, independent Feature inventories, unrelated QPO/CQT work, and both agreed integration branches. Do not merge `main`. Do not start Stage 3 in the Stage 2 closure session.
 
-Authoritative recovery plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md`. Execution contract: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **9**. Focused Stage 1 plan: `docs/plans/customer-defect-trends-recovery/stage1-plan.md`.
+Authoritative recovery plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md`. Execution contract: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **10**. Focused Stage 2 plan: `docs/plans/customer-defect-trends-recovery/stage2-plan.md`.
 
 ## Stage status
 
-- Plan/revision: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **9**; file SHA-256 `d15d2d0cee411979e6d333d57719aa6668b045b38daabbd3cee7602c77416e5b`
+- Plan/revision: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **10**; file SHA-256 `7aab106fa5c1a73636fe81f288bf83ba838ec4c443bd6c294bf2303e2f75aa29`
 - Main plan SHA-256: `cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db`
-- Canonical Stage 1 index: `docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json`; canonical digest `0645aefdbfcacd4a1610559608991e2045987c1be5603edf3ca37f42df7e47c8`
-- Approved Stage 1 execution packet: `03624d7f8b9ae12489f71143dc36e83bba8eea400c4b11628889a4ec9c7d5f14`; packet file SHA-256 `2b113c948b1d0fa211da06dee8e98c44e4e8bb8d83a7828cb56271922f5efa80`
-- Just closed: **Stage 1 — Restore coherent live release data and original correctness**
-- Work-item IDs: `S1.1`, `S1.2`, `S1.3`, `S1.4`, `S1.5`, `S1.G1`, `S1.Q1`, `S1.Q2`
-- Requirement IDs: `R01`, `R05`, `R06`, `R09`, `R12`, `R15`
+- Focused Stage 2 plan SHA-256: `2ca163820463bc704ceca3f9e1406c5f9cf52bdb80404ec53d8645038429cbb8`
+- Canonical Stage 2 index: `docs/handoffs/evidence/customer-defect-trends-recovery/s2/implementation-plan.json`; file SHA-256 `03deaaedd98b7baae1dc068af7bfe58f9604085868d9e2f3e80bfcd910127632`; canonical digest `fdf244f2d29662830d176f3a5812a6eb1539715798b3da8dbd999e6585e289ab`
+- Approved Stage 2 execution packet: `621734121543d3aa154c82186059325ab97dffa86a74809f0335e8084114eaea`; packet file SHA-256 `3470d3fb8f835315c629887b931e454aa5d7ca1bf9e12875eb61e741508409b6`
+- Just closed: **Stage 2 — Deliver Statistics, customer origins and multi-release navigation**
+- Work-item IDs: `S2.1`, `S2.2`, `S2.3`, `S2.4`, `S2.5`
+- Requirement IDs: `R06`, `R07`, `R08`, `R09`, `R14`, `R15`
 - Root session ID: `null`
 - Session identity assurance: `operator-attested`
-- Fresh-session user ref: `user-message:2026-09-14-resume-stage1-done`
-- Session observability limit: Host does not expose root session ID or child runtime resolution. Fresh Stage 1 root is operator-attested by its entry request; configured and loaded implementer role is GPT-5.6 Sol/high, runtime resolution remains unavailable; no fallback was used.
-- Transition receipt path: `docs/handoffs/evidence/customer-defect-trends-recovery/s1/transition-receipt.json`
+- Fresh-session user ref: `user-message:2026-09-14-finish-stage2-checkpoints`
+- Session observability limit: Host does not expose root session ID or child runtime-resolution telemetry. Stage 2 continuation is operator-attested by user-message:2026-09-14-finish-stage2-checkpoints; configured and loaded implementer role is GPT-5.6 Sol/high; runtime resolution remains unavailable; no fallback was used.
+- Transition receipt path: `docs/handoffs/evidence/customer-defect-trends-recovery/s2/transition-receipt.json`
 - Integration branch: `codex/cdt-recovery`
-- Kept worktree: `/Users/xuyin/.codex/worktrees/a2cf/qa-skills`
-- Next stage: **Stage 2**, fresh root session required
-- Next milestone (verbatim): "A user can retain existing Statistics, trace a report-build cohort into earlier/same/later/unknown source buckets, and browse each release inventory without mixing populations."
-- Protected foreign work: `.scratch/customer-defect-enhancements/`, `.scratch/customer-defect-trends-ui-fix-plan.md`, `docs/handoffs/evidence/qpo-clarification/`, `docs/handoffs/evidence/customer-defect-trends/followup-close/`, `knowledge/sources/cqt-feature-qa/jira/`, and the original staged planning files listed in `stage1-pr-candidate-policy.json` `excludeRule.exactPaths`.
-- Predecessor Stage 0 remains closed: QA merge `929750ea09670e1c246b9f02e43f81950fc743b9` (PR #866); personal merge `a1fa688509b9f1e20f06af3cb8c1497045298f6e` (PR #3).
+- Kept worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s2/qa-skills`
+- Next stage: **Stage 3**, fresh root session required
+- Next milestone (verbatim): "Each pilot ticket opens the restored six-step investigation layout with evidence-backed introducing-source, code and affected-artifact relationships or a specific unresolved reason."
+- Protected foreign work: `.scratch/customer-defect-enhancements/`, `.scratch/customer-defect-trends-ui-fix-plan.md`, `docs/handoffs/evidence/qpo-clarification/`, `docs/handoffs/evidence/customer-defect-trends/followup-close/`, `knowledge/sources/cqt-feature-qa/jira/`, and the nine frozen planning-input copies left untracked in the Stage 2 worktree.
+- Predecessor Stage 1 remains closed: QA merge `f8da5cdbb6ae41bd65738c0c86e38ee9948810e4` (PR #869).
 
 ## Branch + PR
 
-- Branch: `codex/cdt-recovery-s1`
-- PR/ref: [PR #869](https://github.com/xuyin_mstr/qa-skills/pull/869) (reapply after accidental merge of #867 and revert #868)
-- Earlier MERGED-then-reverted PR: [PR #867](https://github.com/xuyin_mstr/qa-skills/pull/867); revert [PR #868](https://github.com/xuyin_mstr/qa-skills/pull/868)
+- Branch: `codex/cdt-recovery-s2`
+- PR/ref: [PR #870](https://github.com/xuyin_mstr/qa-skills/pull/870)
 - Integration target: `codex/cdt-recovery` only. Default branch `main` was not merged.
 
 ## Evidence receipts
 
-Primary evidence root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-13-stage1/s1/`.
+Primary evidence root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/closure-2026-09-14-checkpoints`.
 
 | Evidence | Artifact path | SHA-256 | Producing command/review | Result | Acceptance ref |
 |---|---|---|---|---|---|
-| A1.1 | `closure-2026-09-14T00-44Z/A1.1.json` | `8ad361cfc5e95b13624d4f345038689f6069716560c1ab7364ce20636ae1632c` | focused vitest; 12-entry contract argv | 53/53; 13 contract expected titles | `user-message:2026-09-14-accept-stage1-reapply-after-867-revert` |
-| A1.2 | `closure-2026-09-14T00-44Z/A1.2.json` | `7613ef711829e3fb45f36580bbf0870af7433addabf6f43b38fb8ebb5902e63c` | `skills/customer-defect-trends/scripts/test` | 1359/1359 | same |
-| A1.3 | `closure-2026-09-14T00-44Z/A1.3.json` | `596fc831c8b915908b0c22b1df19d4be7cec789a3c0f26b6ea28022a0baadf6b` | Playwright desktop+mobile | 12/12 | same |
-| E1.1 HTML | `closure-2026-09-14T00-44Z/release-reconciliation.html` | `85a97ee30cb71fd61bde2a878ffdf13eb2083f70644e1844d9fc9f3604d14ce9` | `capture-e.mjs` live `http://127.0.0.1:4320/` | 25.12/25.11/25.08 = 31/19/8; population 942; 25.12 readable uncertified | same |
-| E1.2 API | `closure-2026-09-14T00-44Z/live/reconciliation.json` | `8d630da8c9909d475caa91b42e4789cf6510477b69576528a95d07387754ffa5` | same live snapshot | default/25.08 certified 8; 25.12 `legacy-query-receipt-missing` | same |
-| Closure gate | `closure-2026-09-14T00-44Z/gate-result.json` | `583a7aeb3c99a31e04a1166188acad7600b9e4d514481acbcec614b091df2c18` | exact Stage 1 hook | `cdt-stage-gate-result/v1` `ready`; empty issues | same |
-| Accepted evidence | packet `03624d7f…` | `aaa493d464f61ddffb3bf3f333c8eb22f61f8d19504839279ca683b7754dc5ca` | `createClosureEvidenceDigest` v2 | matches gate `evidenceSha256` | same |
+| A2.1 | `automated/A2.1/2026-09-14T10-19-09-505Z/report.json` | `ea9eed59f4e8bfefbdced04b57f9ad1bac2789afcd23100826ceb74f85e2e95f` | contract argv Playwright origins + origin-observations | 14/14; 0 skips | `user-message:2026-09-14-accept-stage2-checkpoints` |
+| A2.2 | `automated/A2.2/2026-09-14T10-19-09-558Z/report.json` | `6407a972868c040275839da58d22144c2c59f9a35262dd055539612726a25b6d` | Chromium regression + release-switch-race | 57/57; 0 skips | same |
+| A2.3 | `automated/A2.3/2026-09-14T10-19-09-585Z/report.json` | `008db15bbbf8b9e78ab885cd783c36d81cde97b36652db7585dd8032241c4076` | focused vitest plus `tools/cdt-recovery/test` | 485/485; 0 skips | same |
+| A2.4 | `automated/A2.4/2026-09-14T10-19-09-532Z/report.json` | `d6755edf9be437a3ed8e196335fe467e99bc5a91089ec9b31b235cecf9a33afe` | `npx vitest run skills/customer-defect-trends/scripts/test` | 1420/1420; 0 skips | same |
+| E2.1 | `E2.1-final/browser-capture.json` | `710ea3a6b236aaf06cd7591a1930621e6e859eb0489ef5c4ce947aa74df6b6d2` | live capture at `http://127.0.0.1:4320/` | 4/4 journeys; 53 hashed artifacts; live mode | same |
+| E2.1 inspection | `visual-inspection.json` | `aae359d6dfe6a6744df079078a0891c59e17fe3a3290d9517cf78fa09207cd99` | agent inspection of 8 PNGs | Close, local scrolling, settled case view | same |
+| Closure gate | `gate-result.json` | `14d83e66f2b297f124d173c01a8639c9292c946ed744587d582957ef99dad047` | exact Stage 2 `closureGateHook.argv` | `cdt-stage-gate-result/v1` `ready`; empty issues | same |
+| Accepted evidence | packet `62173412…` | `925568a2075f805ce828531e9b5d7970d9829421cc05178abdd94f4a9b51adc9` | `createClosureEvidenceDigest` v1 | matches gate `evidenceSha256` | same |
+| npm test | `npm-test-result.json` | `d4f558aa75bd965126557bbb86e2dd4294f1cc6dfec7c231dcb7f0f42f18889e` | four-gate `npm test` in recovered isolated checkout | 27,369 passed; 21 pre-existing skips | same |
 
-Delta 4 (empty worktree changes; tree `520c8ef0…` unchanged) reused A1.1–A1.3 and E1.1/E1.2. Independent review identity `/cursor/s1_closure_delta_review_2026-09-14-head43d889bc`; reviewedDeltaDigest `0d4827ded42d29b8daf704b521de080554d9cf5bf716b904890e4ed4dd031370`.
+Observed live E2.1 facts are dated, not product constants: Statistics population 942; report-build 25.12 cohort 67 = 9 known + 58 unknown, 10 reviewed; Feature 25.11 = 19 and 25.12 = 31; Investigation states dossier not collected.
 
 ## Merge receipt
 
 | Source branch | Target branch | PR/ref | Merge SHA | Verified by |
 |---|---|---|---|---|
-| `codex/cdt-recovery-s1` | `codex/cdt-recovery` | [PR #869](https://github.com/xuyin_mstr/qa-skills/pull/869) | `f8da5cdbb6ae41bd65738c0c86e38ee9948810e4` | `gh pr view 869`; `git fetch origin codex/cdt-recovery`; `git merge-base --is-ancestor` against `origin/codex/cdt-recovery`; integration tree `520c8ef0ef10aa5dcb0c7a93a86a69d6f0f95a1c`; not an ancestor of `origin/main` |
+| `codex/cdt-recovery-s2` | `codex/cdt-recovery` | [PR #870](https://github.com/xuyin_mstr/qa-skills/pull/870) | `f1bc23487c5956fce18049765ce1e9dd3fea1946` | `gh pr view 870`; `git fetch origin codex/cdt-recovery`; `git merge-base --is-ancestor` against `origin/codex/cdt-recovery`; candidate tree `7997aba7d13b931529d6735f810a870070952f49`; candidate commit `e29bf2d567122c607e35b9de0ee193bdbd9311fd`; not an ancestor of `origin/main` |
 
-Pre-merge checkpoint: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-13-stage1/s1/checkpoint-101c6147e0fc7a206b463228c7ec4c4580d94e18cdae5a9dc94d5981be1cb141.json` (file SHA-256 equals the filename hash). Not in the stage PR.
+Pre-merge checkpoint: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/closure-2026-09-14-checkpoints/checkpoint-9260d0b22803a742533a0bac038c272dd649066715b3c27dd936812fc66f3efe.json` (file SHA-256 equals the filename hash). Not in the stage PR.
 
-Accepted candidate: commit `43d889bcffa9dd0b10134eeb3493dbc628e160b3`, tree `520c8ef0ef10aa5dcb0c7a93a86a69d6f0f95a1c`.
+Accepted candidate: commit `e29bf2d567122c607e35b9de0ee193bdbd9311fd`, tree `7997aba7d13b931529d6735f810a870070952f49`.
 
 ## Environment & ports
 
 - Mutable captures remain below the primary checkout `output/` tree. Do not recrawl. Do not write `CURRENT.json`.
-- Last live serve historically `http://127.0.0.1:4320/`. Data via `resolveMainRepoRoot` → `/Users/xuyin/Documents/Repository/qa-skills`.
-- Kept Stage 1 worktree: `/Users/xuyin/.codex/worktrees/a2cf/qa-skills` on `codex/cdt-recovery-s1`.
-- Original staged planning markdowns remain uncommitted in that worktree index.
+- Last live serve: `http://127.0.0.1:4320/` from the Stage 2 worktree against publication `2026-09-08T08-05-54-444Z`, review revision 0.
+- Kept Stage 2 worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s2/qa-skills` on `codex/cdt-recovery-s2`.
+- Nine frozen planning-input copies and `.scratch/customer-defect-enhancements/` prototypes remain uncommitted in that worktree.
 
 ## Done (with evidence)
 
-- [x] S1.1–S1.5, S1.G1, S1.Q1, S1.Q2 landed and reviewed.
-- [x] A1.1/A1.2/A1.3 and E1.1/E1.2 reused after empty-path delta 4.
-- [x] Packet `03624d7f…` gated `ready` with matching seven boundary fields.
-- [x] PR #869 merged once into `codex/cdt-recovery`; worktree kept; `main` untouched.
+- [x] S2.1–S2.5 landed and reviewed.
+- [x] A2.1–A2.4 and E2.1 accepted at digest `925568a2…`.
+- [x] Packet `62173412…` gated `ready` with matching seven boundary fields.
+- [x] PR #870 merged once into `codex/cdt-recovery`; worktree kept; `main` untouched.
 
 ## Remaining (ordered)
 
-1. [ ] Fresh root session: read this handoff, the Stage 1 transition receipt, and the external terminal attestation.
-2. [ ] Create `codex/cdt-recovery-s2` from current `codex/cdt-recovery` and execute only the approved Stage 2 packet.
+1. [ ] Fresh root session: read this handoff, the Stage 2 transition receipt, and the external terminal attestation.
+2. [ ] Create `codex/cdt-recovery-s3` from current `codex/cdt-recovery` and execute only the approved Stage 3 packet.
 
 ## Deviations
 
-- Focused `stage1-plan.md` A1.1 argv is not the authority; contract revision 9 (12 entries) is.
-- E evidence used `capture-e.mjs`, not Stage-0 `capture.mjs`.
-- Intentional S1.Q1 `gateClosure.mjs` ↔ `closureOutcomes.mjs` dynamic-import cycle.
-- Repository-wide `npm test` is not claimed green.
-- PR #867 was accidentally merged and reverted by #868; Stage 1 landed via revert-of-revert commit `43d889bc…` and PR #869.
-- Packet 3 (`6d3832ac…`, PR 867, HEAD `45618dce…`) is stale after that revert. Packet 4 binds PR 869 and HEAD `43d889bc…`.
+- The former E2.1 failure was an old Stage 1 listener; serving the Stage 2 candidate against the existing primary publication resolved it.
+- Full-repository `npm test` required fetching a missing historical commit and disabling automatic Git maintenance for that isolated process; no assertions were weakened.
+- Extra `origin-scopes.png` is an intermediate loading-state capture, not a settled final view.
 
 ## Awaiting human confirmation
 
-- none for Stage 1. Stage 2 requires a fresh root session.
+- none for Stage 2. Stage 3 requires a fresh root session.
 
 ## Transition repair
 
-- If terminal publication verification is absent or fails, treat the state as `transition-repair`, verify merge SHA `f8da5cdbb6ae41bd65738c0c86e38ee9948810e4` on `origin/codex/cdt-recovery`, and repair only the exact handoff/receipt publication. Never merge Stage 1 a second time. Never merge `main`.
+- If terminal publication verification is absent or fails, treat the state as `transition-repair`, verify merge SHA `f1bc23487c5956fce18049765ce1e9dd3fea1946` on `origin/codex/cdt-recovery`, and repair only the exact handoff/receipt publication. Never merge Stage 2 a second time. Never merge `main`.
 
 ## Gotchas & landmines
 
-- Never start Stage 2 in the Stage 1 closure session.
-- Do not mutate `evidence-reuse-final/` or locked `closure-2026-09-14T00-44Z/current-inventory.json`.
-- Do not recapture A/E unless Stage 2 manifests change.
-- Preserve protected foreign QPO/CQT work and the ten staged planning markdowns.
-- `codex/cdt-recovery-s1` contains merge #867, revert #868, and reapply `43d889bc…`. Product tree equals `45618dce…`.
+- Never start Stage 3 in the Stage 2 closure session.
+- Do not recapture A/E unless Stage 3 manifests change.
+- Preserve protected foreign QPO/CQT work and the nine untracked planning-input copies.
+- Do not call HEAD provenance a Stage 2 commit; product tree is `7997aba7…` from `e29bf2d56…`.
+- Pushing a later Stage 2 fix must use `HEAD:refs/heads/codex/cdt-recovery-s2`; never push the feature branch onto `codex/cdt-recovery` directly.
 
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/a2cf/qa-skills && git fetch origin codex/cdt-recovery && git merge-base --is-ancestor f8da5cdbb6ae41bd65738c0c86e38ee9948810e4 origin/codex/cdt-recovery && git show origin/codex/cdt-recovery:docs/handoffs/evidence/customer-defect-trends-recovery/s1/transition-receipt.json | python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["status"], r["merge"]["sha"])'
+cd /Users/xuyin/.codex/worktrees/cdt-recovery-s2/qa-skills && git fetch origin codex/cdt-recovery && git merge-base --is-ancestor f1bc23487c5956fce18049765ce1e9dd3fea1946 origin/codex/cdt-recovery && git show origin/codex/cdt-recovery:docs/handoffs/evidence/customer-defect-trends-recovery/s2/transition-receipt.json | python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["status"], r["merge"]["sha"])'
 ```
