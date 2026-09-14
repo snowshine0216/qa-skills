@@ -7,9 +7,6 @@ import { readCustomerIndex as readCustomerIndexFromDisk } from '../customer/inde
 import { readIssuePreview as readIssuePreviewFromDisk } from '../customer/preview.mjs'
 import { listDrafts as listDraftsFromDisk, readDraft as readDraftFromDisk } from '../overlay/draftSchema.mjs'
 import { fetchIssueDraftInput } from '../overlay/spawn.mjs'
-import { managerProjectionPath } from '../projection/write.mjs'
-import { projectReleaseBundle } from '../projection/releaseBundle.mjs'
-import { readReleaseBundle } from '../refresh/releaseBundle.mjs'
 import { listRecords as listRecordsFromDisk, readRecord as readRecordFromDisk } from '../record/persist.mjs'
 import { readCurrent as readCurrentFromDisk } from '../refresh/pointer.mjs'
 import { resolvePublishedRoot } from '../refresh/resolve.mjs'
@@ -19,7 +16,7 @@ import { createLiveAdapter } from '../source/search.mjs'
 import { DEFAULT_BIND } from './constants.mjs'
 import { closeServer, formatListenAnnouncement, listenServer } from './listen.mjs'
 import { createPublishedInvestigationReaders } from './investigation.mjs'
-import { createPublishedAnalyticsReaders } from './metrics.mjs'
+import { createPublishedReadOptions } from './publishedReaders.mjs'
 import { createPublishedPreventionReaders } from './prevention.mjs'
 import { createTrendsServer } from './server.mjs'
 
@@ -44,17 +41,9 @@ const publishedRootOf = async (outputRoot) => {
 }
 
 const diskReaders = (outputRoot, skillDir, runtime) => ({
-  ...createPublishedAnalyticsReaders({ outputRoot }),
+  ...createPublishedReadOptions({ outputRoot }),
   ...createPublishedInvestigationReaders({ outputRoot }),
   ...createPublishedPreventionReaders({ outputRoot }),
-  readCurrent: async () => (outputRoot ? readCurrentFromDisk(outputRoot) : null),
-  readProjection: async (release, current) => {
-    const active = current ?? (outputRoot ? await readCurrentFromDisk(outputRoot) : null)
-    const root = active?.snapshotId ? snapshotDir(outputRoot, active.snapshotId) : await publishedRootOf(outputRoot)
-    const projection = await readJson(managerProjectionPath(root), null)
-    if (!release || projection == null) return projection
-    return projectReleaseBundle(projection, release, await readReleaseBundle(root, release))
-  },
   listRecords: async () => listRecordsFromDisk(await publishedRootOf(outputRoot)),
   readRecord: async (key) => readRecordFromDisk(await publishedRootOf(outputRoot), key),
   readCustomerIndex: async () => readCustomerIndexFromDisk(await publishedRootOf(outputRoot)),

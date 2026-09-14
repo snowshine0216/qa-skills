@@ -1,0 +1,9 @@
+{
+  "ready": true,
+  "semanticReviewRequired": true,
+  "issues": [],
+  "reviewItems": [],
+  "planSha256": "0eefd6a689b3b564c1f893dfd1454f11b76801ba37dbc05ac0f9a3cd698f4312",
+  "workItemIds": ["S1.G1"],
+  "command": "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-work-items.json --root /Users/xuyin/.codex/worktrees/a2cf/qa-skills"
+}

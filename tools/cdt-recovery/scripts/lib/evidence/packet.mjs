@@ -6,13 +6,13 @@ import { verifyReference } from '../contract/reference.mjs'
 const HASH = /^[a-f0-9]{64}$/
 const fields = ['stageId', 'milestone', 'planDigestSet', 'referenceDigest', 'allowedChanges',
   'baselineInventoryDigest', 'currentInventoryDigest', 'ownershipDigest', 'personalInstallationDigest',
-  'reviewedDispositions', 'modelPolicy', 'topology']
+  'reviewedDispositions', 'modelPolicy', 'topology', 'metadataOnlyChanges']
 const consumerFields = ['workstreamId', 'contractRevision', 'branch', 'integration', 'rootSessionId', 'sessionIdentityAssurance',
   'freshSessionUserRef', 'sessionObservabilityLimit', 'handoffPath', 'transitionReceiptPath', 'personalRepository', 'requirementIds', 'ownedChanges',
   'automated', 'visual', 'approvedPlan', 'reference', 'model', 'modelStatus', 'bounded', 'nextStageAllowed', 'predecessor',
   'workItemIds', 'workItems', 'redTests', 'greenChanges', 'requiredEvidence', 'rollbacks', 'dependencies', 'ownedPaths',
   'protectedForeignPaths', 'nonGoals', 'implementationPlan', 'implementationPlanSha256', 'readinessResult', 'planReviews',
-  'planApproval', 'contractSha256', 'closureGateHook', 'evidenceLineage']
+  'planApproval', 'contractSha256', 'closureGateHook', 'evidenceLineage', 'metadataOnlyChanges']
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)

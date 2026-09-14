@@ -1,0 +1,294 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-plan.md", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-work-items.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-readiness.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-cold-review.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-cross-stage-review.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-test-title-census.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-pr-candidate-policy.json", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-work-items.json", "status": "existing" },
+    { "path": "docs/handoffs/2026-09-13-customer-defect-trends-stage1-preparation.md", "status": "existing" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-test-receipt.json", "status": "proposed" },
+    { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json", "status": "existing" },
+    { "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json", "status": "existing" },
+    { "path": "docs/plans/customer-defect-trends-recovery/stage1-plan.md", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/cli.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseReadiness.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/lib/refresh/assess.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/lineageChain.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/test/analytics/releaseReadiness.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/analytics/fixtures/releaseBundle.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/classification/decisionContext.test.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/test/classification/decisionContextCompatibility.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/classification/fixtures/decisionContext.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/classification/readerState.test.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/test/classification/readerStateProjection.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/test/http/releaseSelectionFailures.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/http/fixtures/releaseSelection.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/migration/legacyRelease.test.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/test/migration/fixtures/legacyRelease.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/runtime/migrateRelease.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/runtime/fixtures/migrateRelease.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/refresh/assessment.test.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentConflict.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentFinalization.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentPersistence.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/refresh/fixtures/assessment.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/test/refresh/releaseBundleFailures.test.mjs", "status": "proposed" },
+    { "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs", "status": "existing" },
+    { "path": "skills/customer-defect-trends/scripts/test/refresh/fixtures/releaseBundle.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/contract/schema.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/contract/stage1Binding.test.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/contract/schemaAmendments.test.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/contract/fixtures/contract.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/evidence/evidenceLineageDelta.test.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/evidence/fixtures/lineage.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/evidence/inventoryRegistryGate.test.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/evidence/fixtures/evidenceReuseGate.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/evidence/fixtures/temporaryRepository.mjs", "status": "proposed" },
+    { "path": "tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs", "status": "proposed" },
+    { "path": "test-support/functional-size-gate.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/scripts/capture.mjs", "status": "existing" },
+    { "path": "tools/cdt-recovery/test/cli/capture.test.mjs", "status": "existing" }
+  ],
+  "workItems": [
+    {
+      "id": "S1.Q1",
+      "stage": "1",
+      "requirementIds": ["R15"],
+      "currentOwner": {
+        "paths": [
+          { "path": "skills/customer-defect-trends/scripts/cli.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseReadiness.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/lib/refresh/assess.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs", "status": "existing" }
+        ],
+        "functions": ["parseArgs", "releaseReadiness", "legacyReadiness", "failedReadiness", "defaultAssessRecords", "resolveDecisions", "promoteAssessments", "validateEvidenceLineage", "evaluateClosure"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "test-support/functional-size-gate.mjs", "status": "existing" },
+          "observation": "Measured parseArgs 54 lines at cli.mjs:47-100, validateEvidenceLineage 70 lines at evidenceLineage.mjs:131-200, evaluateClosure 69 lines at gateClosure.mjs:125-193. Nine test modules exceed 200 lines (337/232/311/267/525/225/221/237/274). Three it/test callbacks exceed 50 lines: REF-01 60, REF-10 57, inventory-registry 84. describe wrappers are larger but are not the 50-line production gate.",
+          "provenance": "Measured at HEAD 66c04fb676abe68b83ad795639195b7bdf4b2ece with current worktree bytes on 2026-09-14 using test-support/functional-size-gate.mjs and a Vitest it/test span walk."
+        },
+        {
+          "source": { "path": "skills/customer-defect-trends/scripts/lib/refresh/assess.mjs", "status": "existing" },
+          "observation": "defaultAssessRecords pushes into assessments at 46-58; resolveDecisions assigns decisions[record.key] at 83-97; promoteAssessments uses promoted.push at 99-111. Five test modules still own module-level cleanup arrays: releaseSelectionContract opened/dirs, legacyRelease roots/servers, evidenceReuseGate temporaryRoots, assessment dirs, refresh/releaseBundle dirs.",
+          "provenance": "Inspected current worktree functions at assess.mjs:46-111 and the five listed test files during the 2026-09-14 completion pass."
+        },
+        {
+          "source": { "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseReadiness.mjs", "status": "existing" },
+          "observation": "Stage 1 readiness uses distinct invalid, captured-legacy, absent-legacy, and unavailable-state reason mappings; publishedReaders duplicates two literal builders.",
+          "provenance": "Inspected current releaseReadiness.mjs lines 14-32 and publishedReaders.mjs lines 46-58 during cold review S1Q-COLD-002."
+        },
+        {
+          "source": { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-test-title-census.json", "status": "existing" },
+          "observation": "Vitest discovers 133 unique titles across the nine oversized touched test modules plus the mixed migration/runtime test, and binds each original title to one exact destination.",
+          "provenance": "Generated with the artifact's literal `npx vitest list ... --json` command from current worktree bytes; source file SHA-256 values are embedded."
+        }
+      ],
+      "expectedBehavior": "Every enumerated touched module is at most 200 physical lines. Named production functions and it/test callbacks are at most 50 physical lines; describe wrappers are not that gate. The five listed module-level cleanup arrays are gone. Runtime orchestration tests live under test/runtime. One pure unavailableReleaseReadiness builder produces the unchanged DTO. Every original census title is discovered exactly once. Public exports, payloads, and gate semantics stay compatible.",
+      "redTest": {
+        "path": { "path": "tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs", "status": "proposed" },
+        "name": "Stage 1 changed modules satisfy repository size immutability and mirrored-layout rules",
+        "input": "Explicit current Stage 1 touched-module inventory, source text, mirrored source/test pairs, and readiness-builder exports.",
+        "assertion": "Enumerated modules are at most 200 lines, named production functions and it/test callbacks are at most 50 lines, listed cleanup arrays and duplicate unavailable builders are gone, runtime tests live under test/runtime, and the 133-title census is unchanged.",
+        "expected": "RED names the nine oversized modules, parseArgs/validateEvidenceLineage/evaluateClosure, REF-01/REF-10/inventory-registry it/test spans, the five cleanup arrays, duplicated unavailable builders, and the migration/runtime mirror mismatch.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs",
+        "greenExpected": "The named standards test passes with an empty violation set and unchanged test-title census."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "skills/customer-defect-trends/scripts/cli.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseReadiness.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/lib/refresh/assess.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/lineageChain.mjs", "status": "proposed" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/test/analytics/releaseReadiness.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/analytics/fixtures/releaseBundle.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/classification/decisionContext.test.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/test/classification/decisionContextCompatibility.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/classification/fixtures/decisionContext.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/classification/readerState.test.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/test/classification/readerStateProjection.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/test/http/releaseSelectionFailures.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/http/fixtures/releaseSelection.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/migration/legacyRelease.test.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/test/migration/fixtures/legacyRelease.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/runtime/migrateRelease.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/runtime/fixtures/migrateRelease.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/refresh/assessment.test.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentConflict.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentFinalization.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentPersistence.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/refresh/fixtures/assessment.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs", "status": "existing" },
+          { "path": "skills/customer-defect-trends/scripts/test/refresh/releaseBundleFailures.test.mjs", "status": "proposed" },
+          { "path": "skills/customer-defect-trends/scripts/test/refresh/fixtures/releaseBundle.mjs", "status": "proposed" },
+          { "path": "tools/cdt-recovery/test/contract/schema.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/contract/schemaAmendments.test.mjs", "status": "proposed" },
+          { "path": "tools/cdt-recovery/test/contract/fixtures/contract.mjs", "status": "proposed" },
+          { "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/evidence/evidenceLineageDelta.test.mjs", "status": "proposed" },
+          { "path": "tools/cdt-recovery/test/evidence/fixtures/lineage.mjs", "status": "proposed" },
+          { "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/evidence/inventoryRegistryGate.test.mjs", "status": "proposed" },
+          { "path": "tools/cdt-recovery/test/evidence/fixtures/evidenceReuseGate.mjs", "status": "proposed" },
+          { "path": "tools/cdt-recovery/test/evidence/fixtures/temporaryRepository.mjs", "status": "proposed" },
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-test-title-census.json", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs", "status": "proposed" }
+        ],
+        "functions": ["parseArgumentToken", "applyArgument", "parseArgs", "unavailableReleaseReadiness", "defaultAssessRecords", "resolveDecisions", "promoteAssessments", "releaseBundleFixture", "decisionContextFixture", "withReleaseSelectionHarness", "legacyReleaseFixture", "withMigrateReleaseHarness", "withAssessmentHarness", "withReleaseBundlePublication", "makeRecoveryContract", "expectContractIssue", "evidenceLineageFixture", "registryEvaluation", "withTemporaryRepository", "lineageShapeIssues", "validateDeltaChain", "validateEvidenceLineage", "collectClosureContext", "closureValidationOutcomes", "evaluateClosure"],
+        "callers": ["customer-defect-trends CLI", "published release readers", "refresh assessment integration", "runCheck", "Vitest Stage 1 suites"],
+        "consumers": ["migrate-release and serve commands", "manager/metric readiness DTOs", "persisted assessment publication", "Stage 1 closure gate", "pre-push and independent review"]
+      },
+      "contract": {
+        "schema": "cdt-stage1-quality/v1",
+        "fields": [
+          { "name": "candidatePaths", "semanticIdentity": "cdt.s1.quality.candidate-paths", "definition": "Exact changed Stage 1 source/test paths subject to the quality gate.", "consumers": ["stage1CandidateStandards test", "independent review"] },
+          { "name": "sizeLimits", "semanticIdentity": "cdt.s1.quality.size-limits", "definition": "Maximum 200 physical lines per enumerated touched module. Named production functions and it/test callbacks are at most 50 physical lines via test-support/qpo-ratchet/measure.mjs. describe wrappers are excluded from the 50-line gate.", "consumers": ["functional size gate", "stage1CandidateStandards test"] },
+          { "name": "mirroredTests", "semanticIdentity": "cdt.s1.quality.mirrored-tests", "definition": "Runtime source assertions reside under test/runtime while migration-domain assertions remain under test/migration.", "consumers": ["Vitest discovery", "stage1CandidateStandards test"] },
+          { "name": "testTitleCensus", "semanticIdentity": "cdt.s1.quality.test-title-census", "definition": "Every pre-refactor Stage 1 test title remains discoverable exactly once after file splitting.", "consumers": ["focused Stage 1 run", "full CDT run"] },
+          { "name": "unavailableReleaseReadiness", "semanticIdentity": "cdt.selection.unavailable-readiness", "definition": "Pure unavailableReleaseReadiness({inventoryReason, metricsReason='inventory-or-analytics-certification-incomplete', certified=false}) returns the existing inventory/metrics DTO. Invalid/failed passes invalid-release-bundle twice; captured legacy passes legacy-query-receipt-missing plus the default; absent legacy passes inventory-not-collected plus the default; other unavailable states pass the state plus the default.", "consumers": ["releaseReadiness", "publishedReaders"] },
+          { "name": "cleanupWrappers", "semanticIdentity": "cdt.s1.quality.cleanup-wrappers", "definition": "withReleaseSelectionHarness, withMigrateReleaseHarness, withTemporaryRepository, withAssessmentHarness, and withReleaseBundlePublication each create one root/server set per call and clean it in finally. The listed module-level opened/dirs/roots/servers/temporaryRoots arrays are removed from those five files only.", "consumers": ["stage1CandidateStandards test", "focused Stage 1 run"] }
+        ],
+        "identity": "Refactor only current Stage 1 worktree bytes; public exports, test titles, DTO values, bundle/source identities, and gate result semantics remain unchanged.",
+        "states": ["red-current-violations", "green-behavior-preserved", "blocked-regression"],
+        "unknowns": "Any missing/duplicate title from the 133-title census, unrecorded new remediation title, changed public payload, new failure/skip, or unenumerated touched file blocks completion.",
+        "compatibility": "No migration or stored-data change; split test paths are internal and all production call sites retain their current signatures."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs skills/customer-defect-trends/scripts/test/http/releaseSelectionFailures.test.mjs skills/customer-defect-trends/scripts/test/migration/legacyRelease.test.mjs skills/customer-defect-trends/scripts/test/runtime/migrateRelease.test.mjs skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/refresh/releaseBundleFailures.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseReadiness.test.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test",
+          "npx vitest run tools/cdt-recovery/test"
+        ],
+        "expectedTests": ["Stage 1 changed modules satisfy repository size immutability and mirrored-layout rules"],
+        "evidence": [{ "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-test-receipt.json", "status": "proposed" }]
+      },
+      "rollback": "Revert only helper extraction, immutable rewrites, split test modules, and the quality test; preserve product behavior, source/bundle/evidence versions, accepted history, and foreign work.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.Q2",
+      "stage": "1",
+      "requirementIds": ["R12", "R15"],
+      "currentOwner": {
+        "paths": [
+          { "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json", "status": "existing" },
+          { "path": "docs/plans/customer-defect-trends-recovery/stage1-plan.md", "status": "existing" },
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json", "status": "existing" },
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-work-items.json", "status": "existing" },
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-pr-candidate-policy.json", "status": "existing" },
+          { "path": "docs/handoffs/2026-09-13-customer-defect-trends-stage1-preparation.md", "status": "existing" },
+          { "path": "tools/cdt-recovery/scripts/capture.mjs", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/cli/capture.test.mjs", "status": "existing" }
+        ],
+        "functions": ["Stage 1 contract entry", "stageBinding", "S1.3", "S1.5", "runPlaywright", "candidatePathSet"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json", "status": "existing" },
+          "observation": "The canonical stage binding omits R12; the focused plan says exactly S1.1-S1.5 and repeats that list; capture.mjs is changed and accepted as an evidence input but is absent from canonical S1.5 provenance; the old 48-file preview predates S1.G1 governed files.",
+          "provenance": "Independent spec review at HEAD 66c04fb676abe68b83ad795639195b7bdf4b2ece on 2026-09-14; contract revision 8 and handoff refresh reviewed read-only."
+        },
+        {
+          "source": { "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json", "status": "existing" },
+          "observation": "Revision 8 maps R12 to Stages 1, 5, and 7 and defines Stage 1 work items through S1.G1. stages.1.automated A1.1 argv still lists only the pre-split files, so moved titles would fail expectedTests discovery after S1.Q1.",
+          "provenance": "Inspected current contract requirements.R12, stages.1.workItems, and A1.1 argv during the 2026-09-14 completion pass."
+        },
+        {
+          "source": { "path": "docs/plans/customer-defect-trends-recovery/stage1-plan.md", "status": "existing" },
+          "observation": "The focused plan line 7 still says with exactly S1.1–S1.5 and line 93 still says Work items: S1.1, S1.2, S1.3, S1.4, S1.5. Its A1.1 command still omits releaseSelectionFailures.test.mjs, migrateRelease.test.mjs, and analytics/releaseReadiness.test.mjs.",
+          "provenance": "Inspected stage1-plan.md lines 7, 93, and 99 during the 2026-09-14 completion pass."
+        },
+        {
+          "source": { "path": "tools/cdt-recovery/scripts/capture.mjs", "status": "existing" },
+          "observation": "The changed capture producer narrows the invoked browser spec and is exercised by tools/cdt-recovery/test/cli/capture.test.mjs, but canonical S1.5 provenance omits both paths.",
+          "provenance": "Current Git diff against fixed point plus cross-stage review XS-02."
+        },
+        {
+          "source": { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-work-items.json", "status": "existing" },
+          "observation": "The S1.G1 index names the exact gate code/tests and six governed gate-format artifacts; fourteen named code/test paths currently differ from the fixed point.",
+          "provenance": "Read-only current status classification and independent spec/standards reviews."
+        },
+        {
+          "source": { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-pr-candidate-policy.json", "status": "existing" },
+          "observation": "The reviewed candidate policy defines an ordered exact-path union, current-diff filter, exclusion-wins rule, required S1.G1/capture paths, protected prefixes, and exact staged-plan exclusions.",
+          "provenance": "Resolution draft for cold finding S1Q-COLD-003; requires independent re-review before implementation."
+        }
+      ],
+      "expectedBehavior": "Contract revision 9, canonical index, focused plan, and exact PR candidate agree on R12's Stage 1 readiness slice, work items S1.1-S1.5/S1.G1/S1.Q1/S1.Q2, capture provenance, the revision-9 A1.1 argv that inserts the three split siblings, the exact ownedChanges rows for new tools/cdt-recovery files, retargeted S1.2/S1.3/S1.4/S1.5/S1.G1 runners, fourteen changed S1.G1 code/test paths, six governed S1.G1 artifacts, and exclusion of every foreign path.",
+      "redTest": {
+        "path": { "path": "tools/cdt-recovery/test/contract/stage1Binding.test.mjs", "status": "proposed" },
+        "name": "Stage 1 canonical plan matches contract requirements work items and owned candidate paths",
+        "input": "Current contract revision, canonical implementation plan, focused Stage 1 plan, S1.G1 governed artifact index, Git worktree inventory, and protected foreign prefixes.",
+        "assertion": "All requirement/work-item identities and exact legitimate changed paths reconcile; foreign paths and the net-clean terminal handoff are excluded.",
+        "expected": "RED reports missing R12, missing S1.G1/S1.Q1/S1.Q2 identities, absent capture provenance, revision-8 A1.1 argv missing the three split files, missing ownedChanges rows for new tools files, stale S1.2/S1.3/S1.4/S1.5/S1.G1 runners, and stale-preview omissions.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/contract/stage1Binding.test.mjs",
+        "greenExpected": "The named binding test passes with revision-9 A1.1 argv, R12 on S1.3 and stageBinding, capture provenance, exact reviewed candidate path set, and no foreign path."
+      },
+      "greenChange": {
+        "files": [
+          { "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json", "status": "existing" },
+          { "path": "docs/plans/customer-defect-trends-recovery/stage1-plan.md", "status": "existing" },
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json", "status": "existing" },
+          { "path": "tools/cdt-recovery/test/contract/stage1Binding.test.mjs", "status": "proposed" },
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-pr-candidate-policy.json", "status": "existing" },
+          { "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-test-receipt.json", "status": "proposed" }
+        ],
+        "functions": ["Stage 1 contract entry", "stageBinding", "S1.3 requirementIds", "S1.5 currentOwner/greenChange", "S1.Q1", "S1.Q2", "candidatePathSet"],
+        "callers": ["startStage", "createDispatchPacket", "Stage 1 closure evidence generator", "ship temporary index builder"],
+        "consumers": ["revision-9 dispatch packet", "independent lineage review", "Stage 1 aggregate acceptance", "Stage 1 PR"]
+      },
+      "contract": {
+        "schema": "cdt-stage1-canonical-binding/v1",
+        "fields": [
+          { "name": "requirementIds", "semanticIdentity": "cdt.s1.binding.requirements", "definition": "Exact R01/R05/R06/R09/R12/R15 set, with R12 owned by S1.3 readiness/withholding.", "consumers": ["startStage", "closure gate"] },
+          { "name": "workItemIds", "semanticIdentity": "cdt.s1.binding.work-items", "definition": "Exact S1.1-S1.5, S1.G1, S1.Q1, and S1.Q2 ordered Stage 1 set.", "consumers": ["dispatch packet", "receipt validation"] },
+          { "name": "candidatePaths", "semanticIdentity": "cdt.s1.binding.candidate-paths", "definition": "Exact legitimate changed Stage 1 paths derived only by stage1-pr-candidate-policy/v1 ordered union, current-diff filter, and exclusion-wins rule; includes governed S1.G1 artifacts and capture provenance.", "consumers": ["ownership validation", "ship temporary index"] },
+          { "name": "foreignPaths", "semanticIdentity": "cdt.s1.binding.foreign-paths", "definition": "Protected QPO/CQT/knowledge/scratch and original staged files that cannot enter the Stage 1 commit.", "consumers": ["ownership validation", "independent review"] },
+          { "name": "a11Argv", "semanticIdentity": "cdt.s1.binding.a11-argv", "definition": "Revision-9 contract A1.1 argv is the revision-8 argv with releaseSelectionFailures.test.mjs, migrateRelease.test.mjs, and analytics/releaseReadiness.test.mjs inserted immediately after their parent files and before capture.test.mjs. expectedTests stay unchanged. Focused stage1-plan A1.1 uses the same insertions without capture.test.mjs.", "consumers": ["validateContract", "stage1Binding test", "startStage"] },
+          { "name": "ownedChangesExact", "semanticIdentity": "cdt.s1.binding.owned-changes", "definition": "Revision-9 stages.1.ownedChanges appends the eleven exact tools/cdt-recovery production and test/fixture paths named in the plan. Stage 1 has no tools/cdt-recovery/ directory root. New CDT tests remain under skills/customer-defect-trends/scripts/test/.", "consumers": ["validateContract", "createDispatchPacket", "stage1Binding test"] },
+          { "name": "canonicalRunners", "semanticIdentity": "cdt.s1.binding.canonical-runners", "definition": "S1.2 redTest.path, runnerCommand, and verification.commands[0] move to test/runtime/migrateRelease.test.mjs. S1.3 verification.commands[1] adds analytics/releaseReadiness.test.mjs and refresh/releaseBundleFailures.test.mjs. S1.4 redTest.path, runnerCommand, and verification.commands[0] move to assessmentFinalization.test.mjs. S1.5 verification.commands[2] becomes the focused A1.1 command. S1.G1 redTest.path, runnerCommand, and verification.commands[0] move to inventoryRegistryGate.test.mjs with the same -t; commands[1] inserts schemaAmendments.test.mjs, evidenceLineageDelta.test.mjs, and inventoryRegistryGate.test.mjs after their parents.", "consumers": ["createDispatchPacket", "stage1Binding test"] }
+        ],
+        "identity": "Revision 9 increments revision 8 without rewriting accepted evidence; canonical stable JSON digest, contract byte digest, dispatch packet digest, inventory digest, and closure evidence digest remain distinct domains.",
+        "states": ["reviewed-remediation", "fresh-evidence-pending", "accepted", "blocked"],
+        "unknowns": "Any unreviewed changed path, missing governed artifact, foreign inclusion, stale digest, or ambiguous R12 ownership blocks dispatch/closure.",
+        "compatibility": "S1.G1 revision-8 behavior and historical artifacts remain readable; revision-9 only adds quality/binding work and forces fresh A/E manifests and acceptance."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/contract/stage1Binding.test.mjs",
+          "npx vitest run tools/cdt-recovery/test",
+          "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-work-items.json --root /Users/xuyin/.codex/worktrees/a2cf/qa-skills"
+        ],
+        "expectedTests": ["Stage 1 canonical plan matches contract requirements work items and owned candidate paths"],
+        "evidence": [{ "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-test-receipt.json", "status": "proposed" }]
+      },
+      "rollback": "Revert revision-9/S1.Q1/S1.Q2 metadata and binding test only; retain revision-8 S1.G1 behavior, accepted evidence bytes, old blocked/stale packets, and all foreign work. Rebuild rather than mutate any accepted later packet.",
+      "dependencies": [{ "type": "work-item", "itemId": "S1.Q1" }],
+      "openDecisions": []
+    }
+  ]
+}
