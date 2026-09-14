@@ -6,7 +6,7 @@ const issue = (code, evidenceId, expected, actual) => ({ code, requirementId: 'R
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 const withoutDigest = value => Object.fromEntries(Object.entries(value ?? {}).filter(([key]) => key !== 'digest'))
 const unique = values => new Set(values).size === values.length; const artifactBytes = (source, hash) => source instanceof Map ? source.get(hash) : source?.[hash]
-const metadataDeclarationIssues = (deltas, declared) => { const paths = list(deltas).flatMap(delta => list(delta?.dispositions).filter(row => row?.classification === 'metadata-only').map(row => row.path)).sort(); const actual = list(declared); return same([...actual].sort(), paths) && unique(actual) && actual.every(safePath) ? [] : [issue('INVALID_METADATA_ONLY_DECLARATION', null, paths, declared)] }
+const metadataDeclarationIssues = (deltas, declared) => { const paths = [...new Set(list(deltas).flatMap(delta => list(delta?.dispositions).filter(row => row?.classification === 'metadata-only').map(row => row.path)))].sort(); const actual = list(declared); return same([...actual].sort(), paths) && unique(actual) && actual.every(safePath) ? [] : [issue('INVALID_METADATA_ONLY_DECLARATION', null, paths, declared)] }
 const rawBytes = value => object(value) && 'bytes' in value ? value.bytes : value
 const reviewCore = delta => ({ ...withoutDigest(delta), reviewer: Object.fromEntries(Object.entries(delta?.reviewer ?? {}).filter(([key]) => key !== 'report')) })
 const parseArtifact = (artifact, source, evidenceId) => {

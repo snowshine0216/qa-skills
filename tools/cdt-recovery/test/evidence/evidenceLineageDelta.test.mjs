@@ -12,6 +12,24 @@ describe('evidence lineage', () => {
       .toMatchObject({ valid: true, affectedIds: [], issues: [] })
   })
 
+  test('accepts a later delta that repeats an already declared metadata-only path', () => {
+    const value = evidenceLineageFixture(); const first = value.deltas[0]; const path = 'docs/handoffs/stage-1.md'
+    first.changes[0].path = path
+    first.dispositions = [{ path, evidenceIds: [], classification: 'metadata-only', reason: 'handoff metadata only' }]
+    value.authoritativeTransitions[0].changes = first.changes; attachReview(value, first)
+    const laterChange = { ...first.changes[0], oldSha256: first.changes[0].newSha256, newSha256: sha('later metadata') }
+    const laterBody = { sequence: 2, previousDigest: first.digest, from: first.to,
+      to: { commit: oid('e'), tree: oid('f'), inventoryDigest: sha('inventory-c') }, changes: [laterChange],
+      dispositions: [{ path, evidenceIds: [], classification: 'metadata-only', reason: 'same metadata path later' }],
+      currentManifests: first.currentManifests, reruns: [], reused: first.reused,
+      reviewer: { identity: 'reviewer-3', independent: true, decision: 'accepted' } }
+    const later = withDigest(laterBody); value.deltas.push(later)
+    value.authoritativeTransitions.push({ from: later.from, to: later.to, changes: later.changes })
+    attachReview(value, later)
+    expect(validateEvidenceLineage({ ...value, metadataOnlyChanges: [path] }))
+      .toMatchObject({ valid: true, affectedIds: [], issues: [] })
+  })
+
   test('rejects undeclared wrong-stage unknown-classification covered-path and manifest-affecting metadata-only dispositions', () => {
     const verify = ({ path = 'docs/uncovered.md', declaration = [path], classification = 'metadata-only', evidenceIds = [] }) => {
       const value = evidenceLineageFixture(); const delta = value.deltas[0]; delta.changes[0].path = path
