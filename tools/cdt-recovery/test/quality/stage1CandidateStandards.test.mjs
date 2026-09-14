@@ -6,6 +6,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { measureModule } from '../../../../test-support/qpo-ratchet/measure.mjs'
 import { parseModuleSource } from '../../../../test-support/qpo-ratchet/parse.mjs'
 
@@ -118,7 +119,7 @@ async function listTitles(files) {
   const existing = files.filter((path) => existsSync(join(repoRoot, path)))
   if (existing.length === 0) return []
   const { stdout } = await execFileAsync('npx', ['vitest', 'list', ...existing, '--json'], {
-    cwd: repoRoot, maxBuffer: 20_000_000,
+    cwd: repoRoot, maxBuffer: 20_000_000, timeout: NODE_TIMEOUT_MS,
   })
   return JSON.parse(stdout)
 }

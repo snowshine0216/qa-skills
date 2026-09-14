@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { assessReadiness } from '../../scripts/lib/contract/readiness.mjs'
 import { repoRoot } from './fixtures/contract.mjs'
 
@@ -113,7 +114,7 @@ function miss(label, ok) {
   return ok ? [] : [label]
 }
 function gitLines(args) {
-  return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n').filter(Boolean)
+  return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).trim().split('\n').filter(Boolean)
 }
 
 function selectSource(source, files) {
