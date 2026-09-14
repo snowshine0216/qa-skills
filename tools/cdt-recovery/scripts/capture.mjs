@@ -1,20 +1,24 @@
 const issue = (code, expected, actual) => ({ code, requirementId: 'R15', evidenceId: 'browser-capture', expected, actual })
-const hasManagerInterception = routes => (routes ?? []).some(route => new URL(route.url, 'http://local').pathname === '/api/manager')
+const blockedApi = url => { const path = new URL(url, 'http://local').pathname; return path === '/api/manager' || path.startsWith('/api/origins') }
+const hasManagerInterception = routes => (routes ?? []).some(route => blockedApi(route.url))
 const hasProductionMutation = actions => (actions ?? []).some(action =>
   (action.type === 'write' && /(?:^|\/)CURRENT\.json$/.test(action.path ?? ''))
   || (action.type === 'restart' && /(?:^|:)4320(?:\/|$)/.test(action.target ?? '')))
 const identityIssues = (expected = {}, observed = {}) => [
   ['staticSha', 'SERVED_STATIC_SHA_MISMATCH'], ['snapshotId', 'API_SNAPSHOT_MISMATCH'],
   ['bundleVersion', 'API_BUNDLE_MISMATCH'], ['reviewRevision', 'API_REVIEW_REVISION_MISMATCH'],
-].flatMap(([field, code]) => expected[field] === observed[field]
-  ? [] : [issue(code, expected[field], observed[field])])
+  ['originContext', 'API_ORIGIN_CONTEXT_MISMATCH'],
+].flatMap(([field, code]) => sameIdentityValue(field, expected[field], observed[field])
+    ? [] : [issue(code, expected[field], observed[field])])
 export const validateBrowserMode = input => {
   const issues = [
     ...(MODES.has(input.mode) ? [] : [issue('INVALID_BROWSER_MODE', [...MODES], input.mode)]),
     ...(input.declaredUrl === input.requestedUrl
       ? [] : [issue('UNDECLARED_BROWSER_URL', input.declaredUrl, input.requestedUrl)]),
     ...(input.mode === 'live' && hasManagerInterception(input.routes)
-      ? [issue('LIVE_MANAGER_INTERCEPTION_FORBIDDEN', 'no /api/manager fulfillment', input.routes)] : []),
+      ? [issue('LIVE_MANAGER_INTERCEPTION_FORBIDDEN', 'no /api/manager or /api/origins fulfillment', input.routes)] : []),
+    ...(input.mode === 'live' && input.sourceMode === 'persisted-fixture'
+      ? [issue('FIXTURE_AS_LIVE', 'observed live instance', input.sourceMode)] : []),
     ...(input.projectionSource === 'persisted-reader'
       ? [] : [issue('PREBUILT_PROJECTION_FORBIDDEN', 'persisted-reader', input.projectionSource)]),
     ...identityIssues(input.expectedIdentity, input.observedIdentity),
@@ -104,10 +108,10 @@ export const captureEvidence = async ({
   const observations = journeys.flatMap(row => row.observations ?? [])
   const receipt = {
     schema: 'cdt-browser-capture/v1', stageId: request.stage, evidenceId: request.evidenceId,
-    url: request.url, mode: request.mode, realInstanceAcceptance: request.mode === 'live',
+    url: request.url, mode: request.mode, realInstanceAcceptance: request.mode === 'live' && request.liveStatus !== 'unavailable',
     sourceMode: request.mode === 'live' ? 'live' : 'persisted-fixture',
     liveInstance: { status: request.liveStatus ?? (request.mode === 'live' ? 'observed' : 'not-checked') },
-    unresolvedLimits: request.mode === 'live' ? [] : ['real-instance-acceptance-open'],
+    unresolvedLimits: request.mode === 'live' && request.liveStatus !== 'unavailable' ? [] : ['real-instance-acceptance-open'],
     testIds: [...declaration.stage.journeyIds], primaryJourneyId: declaration.stage.primaryJourneyId ?? declaration.stage.journeyIds[0],
     journeys: journeyReceipts(journeys, request.outputRoot),
     observations,
@@ -125,6 +129,7 @@ import { fileURLToPath } from 'node:url'
 import { resolveSkillRunDir } from '../../../lib/output.mjs'
 import { readPlaywrightEvidence } from './lib/evidence/playwrightCapture.mjs'
 import { projectPlaywrightResults } from './lib/evidence/playwrightReport.mjs'
+import { parseCaptureArgv, runStage2Capture, sameIdentityValue } from './lib/evidence/stage2Capture.mjs'
 const MODES = new Set(['live', 'candidate-isolated']); const HASH = /^[a-f0-9]{64}$/
 const PNG_KINDS = { 'png-recovery-desktop': 'png-desktop', 'png-recovery-mobile': 'png-mobile' }
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'); const CONFIG = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs'); const STAGE0_SPEC = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/stage0.spec.mjs')
@@ -161,6 +166,7 @@ const runPlaywright = (outputRoot, requestedUrl, expectedJourneyIds) => {
     bundleVersion: manager.bundleVersion, reviewRevision: manager.reviewRevision } }
 }
 export const executeProductionCapture = async (request, runtime = {}) => {
+  if (String(request.stage) === '2') return runStage2Capture(request, { ...runtime, captureEvidence })
   const registry = runtime.registry ?? { 0: { evidenceId: 'E0.2', declaredUrls: [request.url], journeyIds: STAGE0_JOURNEYS } }
   if (!registry[request.stage]) return { valid: false, issues: [issue('UNDECLARED_BROWSER_STAGE', Object.keys(registry), request.stage)] }
   const outputRoot = (runtime.resolveOutputRoot ?? resolveSkillRunDir)('customer-defect-trends/recovery', `s${request.stage}`)
@@ -172,26 +178,14 @@ export const executeProductionCapture = async (request, runtime = {}) => {
     runJourneys: runtime.runJourneys ?? (async () => run), digestArtifact: runtime.digestArtifact ?? digestFile,
     writeReceipt: receipt => write(resolve(outputRoot, 'browser-capture.json'), receipt) })
 }
-const parseCliArgs = argv => {
-  const values = {}
-  for (let index = 0; index < argv.length; index += 2) {
-    const flag = argv[index]
-    if (!['--stage', '--url'].includes(flag) || values[flag] || !argv[index + 1]) return null
-    values[flag] = argv[index + 1]
-  }
-  try {
-    const url = new URL(values['--url'])
-    return /^\d+$/.test(values['--stage'] ?? '') && ['http:', 'https:'].includes(url.protocol)
-      ? { stage: values['--stage'], url: url.href } : null
-  } catch { return null }
-}
+const parseCliArgs = argv => parseCaptureArgv(argv)
 export const runCaptureCli = async ({ argv = process.argv.slice(2), executeCapture = executeProductionCapture, runtime } = {}) => {
   const request = parseCliArgs(argv)
   if (!request) return { valid: false, exitCode: 2, issues: [issue('INVALID_CAPTURE_INVOCATION', '--stage N --url URL', argv)] }
   try {
     const result = await executeCapture(request, runtime)
     return result?.valid ? { ...result, exitCode: 0 }
-      : { valid: false, exitCode: 3, issues: result?.issues?.length ? result.issues : [issue('CAPTURE_RUNTIME_FAILED', 'nonempty capture result', result)] }
+      : { valid: false, exitCode: 3, issues: result?.issues?.length ? result.issues : [issue('CAPTURE_RUNTIME_FAILED', 'nonempty capture result', result)], receipt: result?.receipt ?? null }
   } catch (error) { return { valid: false, exitCode: 3, issues: [issue('CAPTURE_RUNTIME_FAILED', 'successful Playwright capture', error?.message ?? String(error))] } }
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

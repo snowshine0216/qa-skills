@@ -118,4 +118,55 @@ describe('projectReleaseBundle', () => {
     }
     expect(projectReleaseBundle(base, '25.12', legacyPartial).features.rows).toEqual([])
   })
+
+  it('Feature customerSources retain non Feature kinds without report-build fallback', () => {
+    const artifacts = {
+      'analytics.json': { metrics: [] },
+      'features.json': {
+        release: '25.11',
+        features: [{ key: 'FEAT-11' }],
+        customerSources: [
+          {
+            key: 'C-DEFECT', reportBuild: '25.12', reportBuildState: 'known', state: 'earlier-release',
+            source: { kind: 'defect', id: 'DE123', release: '25.08' },
+          },
+          {
+            key: 'C-OTHER', reportBuild: null, reportBuildState: 'unknown', state: 'source-release-unknown',
+            source: { kind: 'other', id: 'config-rollout', release: null },
+          },
+          {
+            key: 'C-MISSING', release: '25.11', state: 'same-release',
+            source: { kind: 'feature', id: 'FEAT-11', release: '25.11' },
+          },
+        ],
+      },
+      'prs.json': { features: [{ key: 'FEAT-11', prs: [{ url: 'https://example.test/11' }] }] },
+      'pr-evidence.json': [], 'metric-reconciliation.json': {}, 'evidence-ledgers.json': {},
+      'evidence-attempts.json': {}, 'findings.json': {}, 'prevention.json': {},
+    }
+    const manifest = createReleaseBundleManifest({
+      release: '25.11', version: 'r-sources', availability: 'full-inventory', artifacts,
+      cohort: {
+        snapshotId: 'snap-1', attributionRevision: 'lineage-r1', definitionPolicy: 'policy-v1',
+        sourceDigests: { features: 'source-hash' },
+        observationWindow: { asOf: '2026-09-13T00:00:00.000Z', days: 90 },
+      },
+    })
+    const result = projectReleaseBundle(base, '25.11', { ...manifest, manifest, release: '25.11', artifacts })
+    expect(result.features.customerSources).toEqual([
+      expect.objectContaining({
+        key: 'C-DEFECT', reportBuild: '25.12', reportBuildState: 'known', scopeStatus: 'legacy-unverified',
+        source: { kind: 'defect', id: 'DE123', release: '25.08' },
+      }),
+      expect.objectContaining({
+        key: 'C-OTHER', reportBuild: null, reportBuildState: 'unknown', scopeStatus: 'legacy-unverified',
+        source: { kind: 'other', id: 'config-rollout', release: null },
+      }),
+      expect.objectContaining({
+        key: 'C-MISSING', reportBuild: null, reportBuildState: 'unknown', scopeStatus: 'legacy-unverified',
+        source: { kind: 'feature', id: 'FEAT-11', release: '25.11' },
+      }),
+    ])
+    expect(result.features.customerSources.find((row) => row.key === 'C-MISSING').reportBuild).not.toBe('25.11')
+  })
 })

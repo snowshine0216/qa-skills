@@ -47,21 +47,29 @@ async function listJsonNames(dir) {
   return entries.filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => entry.name)
 }
 
-function customerFromRecord(record, calendar) {
+function parsedReportBuild(record) {
+  const calendar = parseBuildNumber(record.reportBuild).calendar
+  return calendar === '' ? null : calendar
+}
+
+function customerRow(record) {
   if (!isSafeKey(record?.key)) return null
-  if (parseBuildNumber(record.reportBuild).calendar !== calendar) return null
+  const reportBuild = parsedReportBuild(record)
   const firstDetectedAt = typeof record.created === 'string' && record.created !== ''
     ? record.created
     : null
-  return firstDetectedAt ? { key: record.key, firstDetectedAt } : { key: record.key }
+  return firstDetectedAt ? { key: record.key, firstDetectedAt, reportBuild } : { key: record.key, reportBuild }
+}
+
+function customerFromRecord(record, calendar) {
+  const row = customerRow(record)
+  if (row == null) return null
+  if (calendar != null && row.reportBuild !== calendar) return null
+  return row
 }
 
 function customerWithReportBuild(record) {
-  if (!isSafeKey(record?.key)) return null
-  const reportBuild = parseBuildNumber(record.reportBuild).calendar
-  if (reportBuild == null) return null
-  const customer = customerFromRecord(record, reportBuild)
-  return customer == null ? null : { ...customer, reportBuild }
+  return customerRow(record)
 }
 
 export async function readTrendsCustomerDefects(recordsDir, calendar = '25.12') {

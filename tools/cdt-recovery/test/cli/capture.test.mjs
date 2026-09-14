@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { access, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -98,4 +98,97 @@ describe('capture CLI', () => {
       await expect(access(receiptPath)).rejects.toThrow()
     } finally { await rm(mainRoot, { recursive: true, force: true }) }
   }, TWO_NODE_TEST_TIMEOUT_MS)
+
+  test('rejects missing Stage 2 flags without undeclared-stage leftover', async () => {
+    const result = await runCaptureCli({
+      argv: ['--stage', '2', '--url', 'http://127.0.0.1:4320/'],
+    })
+    expect(result.valid).toBe(false)
+    expect(result.issues.map(({ code }) => code)).toContain('MISSING_STAGE2_CAPTURE_FLAGS')
+    expect(result.issues.map(({ code }) => code)).not.toContain('UNDECLARED_BROWSER_STAGE')
+  })
+
+  test('rejects a Stage 2 URL that is not the declared live instance or isolated localhost', async () => {
+    const prepared = await stage2CliFiles()
+    try {
+      const result = await runCaptureCli({
+        argv: [
+          '--stage', '2', '--url', 'http://example.invalid/',
+          '--mode', 'live', '--output-root', prepared.outputRoot, '--identity', prepared.identityPath,
+        ],
+        runtime: { env: { ...process.env, QA_SKILLS_MAIN_ROOT: prepared.mainRoot } },
+      })
+      expect(result.valid).toBe(false)
+      expect(result.issues.map(({ code }) => code)).toContain('UNDECLARED_BROWSER_URL')
+    } finally { await rm(prepared.mainRoot, { recursive: true, force: true }) }
+  })
+
+  test('rejects Stage 2 with missing or mismatched identity', async () => {
+    const prepared = await stage2CliFiles()
+    try {
+      const missing = await runCaptureCli({
+        argv: [
+          '--stage', '2', '--url', 'http://127.0.0.1:4320/',
+          '--mode', 'live', '--output-root', prepared.outputRoot, '--identity', resolve(prepared.outputRoot, 'missing.json'),
+        ],
+        runtime: { env: { ...process.env, QA_SKILLS_MAIN_ROOT: prepared.mainRoot } },
+      })
+      expect(missing.valid).toBe(false)
+      expect(missing.issues.map(({ code }) => code)).toContain('MISSING_CAPTURE_IDENTITY')
+
+      await writeFile(prepared.identityPath, `${JSON.stringify({ staticSha: 'a'.repeat(64) })}\n`)
+      const incomplete = await runCaptureCli({
+        argv: [
+          '--stage', '2', '--url', 'http://127.0.0.1:4320/',
+          '--mode', 'live', '--output-root', prepared.outputRoot, '--identity', prepared.identityPath,
+        ],
+        runtime: { env: { ...process.env, QA_SKILLS_MAIN_ROOT: prepared.mainRoot } },
+      })
+      expect(incomplete.valid).toBe(false)
+      expect(incomplete.issues.map(({ code }) => code)).toContain('INVALID_CAPTURE_IDENTITY')
+    } finally { await rm(prepared.mainRoot, { recursive: true, force: true }) }
+  })
+
+  test('rejects Stage 2 fixture-as-live claims', async () => {
+    const prepared = await stage2CliFiles()
+    try {
+      const result = await runCaptureCli({
+        argv: [
+          '--stage', '2', '--url', 'http://127.0.0.1:4320/',
+          '--mode', 'live', '--output-root', prepared.outputRoot, '--identity', prepared.identityPath,
+        ],
+        runtime: {
+          env: { ...process.env, QA_SKILLS_MAIN_ROOT: prepared.mainRoot },
+          probeLive: async () => ({ listening: true }),
+          inspect: async () => ({
+            routes: [], projectionSource: 'persisted-reader', actions: [],
+            sourceMode: 'persisted-fixture',
+            expectedIdentity: prepared.identity, observedIdentity: prepared.identity,
+          }),
+          runJourneys: async () => ({ journeys: [] }),
+        },
+      })
+      expect(result.valid).toBe(false)
+      expect(result.issues.map(({ code }) => code)).toContain('FIXTURE_AS_LIVE')
+      expect(result.receipt?.realInstanceAcceptance ?? false).toBe(false)
+    } finally { await rm(prepared.mainRoot, { recursive: true, force: true }) }
+  })
 })
+
+const stage2Identity = () => ({
+  staticSha: 'a'.repeat(64), snapshotId: 'snap-1', bundleVersion: 'bundle-1', reviewRevision: 3,
+  originContext: {
+    snapshotId: 'snap-1', reviewRevision: 3, lineageRevision: 'lin-1',
+    featureRelease: null, bundleVersion: null, caseRevision: null, definitionVersion: 'customer-origins/v1',
+  },
+})
+
+const stage2CliFiles = async () => {
+  const mainRoot = await mkdtemp(join(tmpdir(), 'cdt-capture-s2-cli-'))
+  const outputRoot = resolve(mainRoot, 'output/customer-defect-trends/recovery/s2')
+  await mkdir(outputRoot, { recursive: true })
+  const identityPath = resolve(outputRoot, 'capture-identity.json')
+  const identity = stage2Identity()
+  await writeFile(identityPath, `${JSON.stringify(identity, null, 2)}\n`)
+  return { mainRoot, outputRoot, identityPath, identity }
+}

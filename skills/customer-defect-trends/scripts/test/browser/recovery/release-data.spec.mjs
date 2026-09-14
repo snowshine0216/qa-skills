@@ -36,6 +36,8 @@ test.afterAll(async () => {
 test.beforeEach(async ({ page }) => {
   await page.goto(harness.url, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('[data-page="manager"]')).toBeVisible()
+  await page.getByRole('tab', { name: 'Released changes' }).click()
+  await expect(page.getByRole('tab', { name: 'Released changes' })).toHaveAttribute('aria-current', 'page')
 })
 
 test('default-and-explicit-release-have-identical-members', async ({ page }) => {

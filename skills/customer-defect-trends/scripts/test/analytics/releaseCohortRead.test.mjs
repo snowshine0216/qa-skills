@@ -204,7 +204,7 @@ describe('buildReleaseCohortFromSources', () => {
       expect.objectContaining({ source: 'jira-release-search', query: 'test-defect', pageCount: 1, itemCount: 3, status: 'complete' }),
     ])
     expect(sources.customerDefects).toEqual([
-      { key: 'C-1', firstDetectedAt: '2026-01-02T00:00:00.000Z' },
+      { key: 'C-1', firstDetectedAt: '2026-01-02T00:00:00.000Z', reportBuild: '25.12' },
     ])
     expect(sources.input.census.cohortId).toBe('jira-release-25.12')
     expect(sources.input.census.snapshotId).toBe('snap-1')
@@ -278,6 +278,35 @@ describe('releaseCohortSidecar', () => {
       expect.objectContaining({ key: 'CUSTOMER-UNKNOWN', state: 'unknown', source: null }),
       expect.objectContaining({ key: 'CUSTOMER-LATER', state: 'later-label', source: { kind: 'feature', id: 'FEAT-LATER', release: '25.13' } }),
     ])
+  })
+
+  it('does not fill missing report-build from the selected Feature release', () => {
+    const sidecar = releaseCohortSidecar({
+      release: '25.11',
+      features: [{ key: 'FEAT-1', summary: 'Feature' }],
+      testDefects: [],
+      customerDefects: [
+        { key: 'C-MISSING' },
+        { key: 'C-ACTUAL', reportBuild: '25.12' },
+        { key: 'C-FALLBACK-RELEASE', release: '25.11' },
+      ],
+      lineage: [
+        { key: 'C-MISSING', source: { kind: 'defect', id: 'DE1', release: '25.08' } },
+        { key: 'C-ACTUAL', source: { kind: 'other', id: 'config-rollout', release: null } },
+        { key: 'C-FALLBACK-RELEASE', source: { kind: 'feature', id: 'FEAT-1', release: '25.11' } },
+      ],
+    })
+    expect(sidecar.customerSources.find((row) => row.key === 'C-MISSING')).toMatchObject({
+      reportBuild: null, reportBuildState: 'unknown', state: 'unknown',
+      source: { kind: 'defect', id: 'DE1', release: '25.08' },
+    })
+    expect(sidecar.customerSources.find((row) => row.key === 'C-ACTUAL')).toMatchObject({
+      reportBuild: '25.12', source: { kind: 'other', id: 'config-rollout', release: null },
+    })
+    expect(sidecar.customerSources.find((row) => row.key === 'C-FALLBACK-RELEASE')).toMatchObject({
+      reportBuild: null, reportBuildState: 'unknown',
+    })
+    expect(sidecar.customerSources.find((row) => row.key === 'C-FALLBACK-RELEASE').reportBuild).not.toBe('25.11')
   })
 
   it('defaults Feature outcomes to unresolved when introductions are omitted', () => {

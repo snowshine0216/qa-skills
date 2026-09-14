@@ -86,6 +86,20 @@ export const loadPrevention = () => getJson('/api/prevention')
 export const loadPreventionAction = (actionId, release, bundleVersion) =>
   getJson(`/api/prevention/${encodeURIComponent(actionId)}${releaseQuery(release, bundleVersion)}`)
 
+export function originsQuery({ reportBuild, bucket, sourceRelease, context, key } = {}) {
+  const params = new URLSearchParams()
+  if (reportBuild) params.set('reportBuild', reportBuild)
+  if (bucket) params.set('bucket', bucket)
+  if (sourceRelease) params.set('sourceRelease', sourceRelease)
+  if (context) params.set('context', JSON.stringify(context))
+  if (key) params.set('key', key)
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export const loadOrigins = (scope = {}) => getJson(`/api/origins${originsQuery(scope)}`)
+export const loadOriginMembers = (query = {}) => getJson(`/api/origins/members${originsQuery(query)}`)
+
 export const listenProjectionRefresh = (load) => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') load()

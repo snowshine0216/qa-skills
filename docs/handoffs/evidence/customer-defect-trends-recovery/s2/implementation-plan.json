@@ -1,0 +1,1774 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "stageBinding": {
+    "stageId": "2",
+    "contractRevision": 9,
+    "milestone": "A user can retain existing Statistics, trace a report-build cohort into earlier/same/later/unknown source buckets, and browse each release inventory without mixing populations.",
+    "baseCommit": "d4a494f0a",
+    "branch": "codex/cdt-recovery-s2",
+    "integration": "codex/cdt-recovery",
+    "approvalState": "not-approved; D-NAV-01 proposed four destinations requires actual user decision, final contract amendment, independent reviews and packet-bound plan approval before dispatch",
+    "navigationProposal": {
+      "decisionId": "D-NAV-01",
+      "status": "pending-user-decision",
+      "destinations": [
+        "Statistics",
+        "Customer origins",
+        "Released changes",
+        "Investigation"
+      ],
+      "default": "Statistics",
+      "findings": "separate source-observation and comparative sections within Customer origins"
+    },
+    "evidenceRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/",
+    "limits": [
+      "No product code or tests changed during planning",
+      "New tests are proposed and must be discovered after RED authoring",
+      "Live port4320 unavailable during preparation; real-instance E2.1 acceptance open",
+      "Historical fixture67 and Feature31/19/8 are not live constants",
+      "Prerequisite authority documents are hash-verified untracked copies, not committed inputs"
+    ]
+  },
+  "pathIndex": [
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.1-receipt.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.2-receipt.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.3-receipt.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.4-receipt.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.5-receipt.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/cold-implementer-review.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/cross-stage-contract-review.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/readiness.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/data-and-ui-implementation.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage2-plan.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/cqtCohortRead.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseCohortRead.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/originContext.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/originSanitize.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/originSources.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/origins.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/releaseContext.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/serve.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/introduction/history.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/introduction/lineage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/introduction/originHistory.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/introduction/persist.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/introduction/stamps.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/observations.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/write.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/features.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/originDecisions.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/origins.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/project.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/releaseBundle.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/sourceObservations.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/stageWrite.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/status.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/sanitize/credentials.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/sanitize/pii.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/series/buildNumber.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/cqtCohortRead.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/releaseCohortRead.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/origins/observations.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/origins.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/navigation-capture.spec.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/introduction/originHistory.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/origins.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/api.js",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/app.js",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/index.html",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/manager-events.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/navigation/events.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/navigation/render.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/navigation/state.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/events.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/matrix.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/observations.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/origins.css",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/origins/render.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-findings.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-shell.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/responsive.css",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/state.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/capture.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage2Capture.test.mjs",
+      "status": "proposed"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S2.1",
+      "stage": "2",
+      "requirementIds": [
+        "R06",
+        "R07",
+        "R09"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/project.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/lineage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/history.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/series/buildNumber.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "projectRecords",
+          "readLineage",
+          "buildLineageEdge",
+          "parseBuildNumber"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/project.mjs",
+            "status": "existing"
+          },
+          "observation": "projectRecords returns Statistics/features but no independent origin population.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/lineage.mjs",
+            "status": "existing"
+          },
+          "observation": "readLineage requires legacy non-null source and returns newest edge; history-only reviewed unknown cannot be read here.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        }
+      ],
+      "expectedBehavior": "Customer origins conserve exact active report-build membership and distinguish reviewed, known and unknown numerators; source kinds and proposals remain explicit.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/projection/origins.test.mjs",
+          "status": "proposed"
+        },
+        "name": "accepted source and reviewed unknown use different numerators",
+        "input": "Synthetic 67 customers on named December 2025 builds; six accepted earlier (including DE332316/25.08), two same, one later other source, one reviewed unknown, 57 pending. One accepted source has newer conflicting proposal.",
+        "assertion": "populationIds length 67; counts population=67 reviewed=10 knownOrigin=9 unknownOrigin=58; six earlier IDs equal bucket and matrix union; proposal does not move acceptance.",
+        "expected": "projectCustomerOrigins is absent; after stub import setup assertions fail with missing/incorrect numerators and member arrays.",
+        "runnerCommand": "npx vitest run skills/customer-defect-trends/scripts/test/projection/origins.test.mjs",
+        "greenExpected": "populationIds length 67; counts population=67 reviewed=10 knownOrigin=9 unknownOrigin=58; six earlier IDs equal bucket and matrix union; proposal does not move acceptance.; runner exits 0."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/origins.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/originDecisions.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/projection/origins.test.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "projectCustomerOrigins",
+          "originMembers",
+          "selectAcceptedOrigin"
+        ],
+        "callers": [
+          "createOriginHandlers reads explicit validated inputs"
+        ],
+        "consumers": [
+          "Customer origins buckets/matrix",
+          "origin member API",
+          "source observation projection"
+        ]
+      },
+      "contract": {
+        "schema": "customer-defect-trends-origins/v1",
+        "fields": [
+          {
+            "name": "context",
+            "semanticIdentity": "cdt.origin.publication-context",
+            "definition": "Seven fields snapshotId/reviewRevision/lineageRevision/featureRelease/bundleVersion/caseRevision/definitionVersion. Origins sets last release/bundle/case identities null, definitionVersion customer-origins/v1; lineageRevision hashes all exact origin inputs, not Feature bundle attribution.",
+            "consumers": [
+              "createOriginHandlers",
+              "loadOrigins",
+              "originMembers"
+            ]
+          },
+          {
+            "name": "scope",
+            "semanticIdentity": "cdt.origin.report-build-population",
+            "definition": "kind report-build; reportBuild null/all, YY.MM/exact or reportBuildState unknown for absent raw labels; unique active populationIds and acquisition completeness/manifest digest. Source coverage reads population.json.activeKeys, full refresh manifest, receipts/search.json complete/itemCount; absent report-build scope is unevaluated unless explicit verified receipts/origin-scope.json declares that scope. Invalid parser empty calendar maps unknown.",
+            "consumers": [
+              "projectCustomerOrigins",
+              "renderOrigins",
+              "renderOriginMatrix"
+            ]
+          },
+          {
+            "name": "counts",
+            "semanticIdentity": "cdt.origin.counts",
+            "definition": "Unique population; reviewed terminal decisions including reviewed unknown; knownOrigin accepted non-null source; unknownOrigin population minus knownOrigin. Known source without release is still known.",
+            "consumers": [
+              "renderOrigins",
+              "projectSourceObservations"
+            ]
+          },
+          {
+            "name": "buckets",
+            "semanticIdentity": "cdt.origin.bucket-membership",
+            "definition": "Disjoint earlier-release/same-release/later-label/source-release-unknown/unknown members. Counts equal unique memberIds; compare source label to each customer report-build, never delivery fact.",
+            "consumers": [
+              "originMembers",
+              "renderOrigins"
+            ]
+          },
+          {
+            "name": "matrix",
+            "semanticIdentity": "cdt.origin.matrix-membership",
+            "definition": "Report-build columns crossed with source-release rows. Cells hold evaluationStatus/memberIds/count and source availability. Unknown label distinct from unevaluated scope; count null unless evaluated. Source inventory availability is not-checked; Feature descriptor metadata is independently pinned and not included in origin context.",
+            "consumers": [
+              "renderOriginMatrix",
+              "originMembers"
+            ]
+          },
+          {
+            "name": "cases",
+            "semanticIdentity": "cdt.origin.case-source",
+            "definition": "key/rawReportBuild/reportBuild/decisionState/source/originState/evidenceRefs/proposals. Feature, defect and other sources preserved. Proposals never replace accepted history; conflict stays unknown.",
+            "consumers": [
+              "originMembers",
+              "origin events",
+              "Stage 3 case packet input"
+            ]
+          }
+        ],
+        "identity": "Customer key deduplicates counts. Immutable edge revision/supersedes orders terminal decisions. Source identity kind+id+release does not identify a customer. Source rows never join by summary. Conflicting unordered stamps become explicit conflict. Origin input digest includes source manifests.",
+        "states": [
+          "accepted",
+          "reviewed-unknown",
+          "pending",
+          "conflict",
+          "evaluated",
+          "not-evaluated"
+        ],
+        "unknowns": "Missing/unparseable raw report-build is unknown; known non-null source with null release gets source-release-unknown; corrupt input is an error at adapter boundary; no selected-release fallback.",
+        "compatibility": "Additive read DTO; no durable schema migration. Legacy accepted links retain optional provenance null. Statistics and Feature outcomes retain existing definitions."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-trends/scripts/test/projection/origins.test.mjs"
+        ],
+        "expectedTests": [
+          "accepted source and reviewed unknown use different numerators",
+          "proposal does not replace accepted origin",
+          "non Feature source survives with no source inventory",
+          "reported build is not silently filled from selected Feature release",
+          "matrix and bucket members are identical",
+          "not evaluated is not zero",
+          "known source with no release is not an unknown origin",
+          "conflicting terminal stamps are explicit unknowns"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.1-receipt.json",
+            "status": "proposed"
+          }
+        ],
+        "testBindings": [
+          {
+            "path": "skills/customer-defect-trends/scripts/test/projection/origins.test.mjs",
+            "name": "accepted source and reviewed unknown use different numerators",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert only this item and dependent Stage 2 readers/presentation together; retain accepted lineage, immutable history and bundles, source bytes and evidence receipts. No production pointer change. New URLs fall back to old Statistics on rollback without reinterpretation.",
+      "dependencies": [],
+      "openDecisions": [],
+      "focusedSpecification": {
+        "path": "docs/plans/customer-defect-trends-recovery/stage2-plan.md",
+        "status": "existing"
+      },
+      "testStatus": "proposed titles; author tests first, discover exact names and capture behavioral RED before GREEN"
+    },
+    {
+      "id": "S2.2",
+      "stage": "2",
+      "requirementIds": [
+        "R06",
+        "R07",
+        "R09"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/serve.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/releaseContext.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/history.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/stamps.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "createTrendsHttpOptions",
+          "handleRequest",
+          "errorStatus",
+          "buildReleaseContext",
+          "readCurrentLineageEdge",
+          "listIntroductionStamps"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+            "status": "existing"
+          },
+          "observation": "No origins route; invalid_query maps 400 and stale_context maps 409 already, but no 503 origin-source mapping.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/persist.mjs",
+            "status": "existing"
+          },
+          "observation": "persistAcceptedIntroduction writes lineage to outputRoot and accepted stamps to publishedRoot.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/stamps.mjs",
+            "status": "existing"
+          },
+          "observation": "listIntroductionStamps silently drops malformed files; new origin adapter must not use this as evidence of empty history.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        }
+      ],
+      "expectedBehavior": "Production disk-backed origin list/member routes bind exact customer publication and campaign lineage, reject mixed/stale selections and expose honest missing/unavailable responses.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+          "status": "proposed"
+        },
+        "name": "origin members reject stale context and conflicting filters",
+        "input": "Create production server on temp campaign with published snapshot A records/stamps, campaign lineage history and proposals. GET origin list context A; change lineage digest then request members A; separately send bucket plus sourceRelease.",
+        "assertion": "Stale members return HTTP409 {error:stale_context,expected,actual}; conflicting filters return400 invalid_query; unchanged pin returns exact sorted selected keys.",
+        "expected": "Current server responds404 because origins route is absent; an unpinned implementation would return200 drifting members.",
+        "runnerCommand": "npx vitest run skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+        "greenExpected": "Stale members return HTTP409 {error:stale_context,expected,actual}; conflicting filters return400 invalid_query; unchanged pin returns exact sorted selected keys.; runner exits 0."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/origins.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/originContext.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/originSources.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/introduction/originHistory.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/serve.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/introduction/originHistory.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/originSanitize.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "createOriginHandlers",
+          "dispatchOriginRead",
+          "parseOriginRequest",
+          "buildOriginContext",
+          "readOriginSources",
+          "readOriginHistory",
+          "createTrendsHttpOptions",
+          "handleRequest",
+          "errorStatus",
+          "sanitizeOriginRow",
+          "origin members key-filter read"
+        ],
+        "callers": [
+          "GET /api/origins",
+          "GET /api/origins/members",
+          "loadOrigins",
+          "loadOriginMembers"
+        ],
+        "consumers": [
+          "Origins list",
+          "Origins member drawer",
+          "Stage 3 route handoff"
+        ]
+      },
+      "contract": {
+        "schema": "customer-defect-trends-origins/v1",
+        "fields": [
+          {
+            "name": "context",
+            "semanticIdentity": "cdt.origin.publication-context",
+            "definition": "Seven fields snapshotId/reviewRevision/lineageRevision/featureRelease/bundleVersion/caseRevision/definitionVersion. Origins sets last release/bundle/case identities null, definitionVersion customer-origins/v1; lineageRevision hashes all exact origin inputs, not Feature bundle attribution.",
+            "consumers": [
+              "createOriginHandlers",
+              "loadOrigins",
+              "originMembers"
+            ]
+          },
+          {
+            "name": "scope",
+            "semanticIdentity": "cdt.origin.report-build-population",
+            "definition": "kind report-build; reportBuild null/all, YY.MM/exact or reportBuildState unknown for absent raw labels; unique active populationIds and acquisition completeness/manifest digest. Source coverage reads population.json.activeKeys, full refresh manifest, receipts/search.json complete/itemCount; absent report-build scope is unevaluated unless explicit verified receipts/origin-scope.json declares that scope. Invalid parser empty calendar maps unknown.",
+            "consumers": [
+              "projectCustomerOrigins",
+              "renderOrigins",
+              "renderOriginMatrix"
+            ]
+          },
+          {
+            "name": "counts",
+            "semanticIdentity": "cdt.origin.counts",
+            "definition": "Unique population; reviewed terminal decisions including reviewed unknown; knownOrigin accepted non-null source; unknownOrigin population minus knownOrigin. Known source without release is still known.",
+            "consumers": [
+              "renderOrigins",
+              "projectSourceObservations"
+            ]
+          },
+          {
+            "name": "buckets",
+            "semanticIdentity": "cdt.origin.bucket-membership",
+            "definition": "Disjoint earlier-release/same-release/later-label/source-release-unknown/unknown members. Counts equal unique memberIds; compare source label to each customer report-build, never delivery fact.",
+            "consumers": [
+              "originMembers",
+              "renderOrigins"
+            ]
+          },
+          {
+            "name": "matrix",
+            "semanticIdentity": "cdt.origin.matrix-membership",
+            "definition": "Report-build columns crossed with source-release rows. Cells hold evaluationStatus/memberIds/count and source availability. Unknown label distinct from unevaluated scope; count null unless evaluated. Source inventory availability is not-checked; Feature descriptor metadata is independently pinned and not included in origin context.",
+            "consumers": [
+              "renderOriginMatrix",
+              "originMembers"
+            ]
+          },
+          {
+            "name": "cases",
+            "semanticIdentity": "cdt.origin.case-source",
+            "definition": "key/rawReportBuild/reportBuild/decisionState/source/originState/evidenceRefs/proposals. Feature, defect and other sources preserved. Proposals never replace accepted history; conflict stays unknown.",
+            "consumers": [
+              "originMembers",
+              "origin events",
+              "Stage 3 case packet input"
+            ]
+          },
+          {
+            "name": "members",
+            "semanticIdentity": "cdt.origin.selected-members",
+            "definition": "Response schema/context/scope/filter/memberIds/count plus sanitized rows key/summary/jiraUrl/reportBuild/source/decisionState/originState/evidenceRefs. No filesystem paths or arbitrary remote links. Summary uses stripPii and redactCredentials plus path/URL stripping; evidenceRefs only sha256 logical IDs; optional key filter supports pinned case preview.",
+            "consumers": [
+              "renderOriginMembers",
+              "origin ticket action"
+            ]
+          }
+        ],
+        "identity": "Pin published records/stamps to snapshotId and reviewRevision; lineageRevision=digestOf canonical sorted manifest including campaign current/history/proposals, accepted stamps, records, preview and source manifest digests. Re-read all before responding. Feature release/bundle/case null; definitionVersion customer-origins/v1. Unknown historical digest returns409, never newly computed content under old pin.",
+        "states": [
+          "200-ready",
+          "200-not-evaluated",
+          "400-invalid_query",
+          "404-not_found",
+          "409-stale_context",
+          "503-origin_source_unavailable"
+        ],
+        "unknowns": "Require context on member reads; strict duplicate/enum/key validation; bucket and sourceRelease exclusive; complete scalar legacy pins only and must match context. Unknown labels use explicit unknown token. Missing scope200 unevaluated; corrupt required source503. Optional key filter returns one pinned row or404; case previews use this same endpoint, never unpinned issue detail.",
+        "compatibility": "Reuse seven-field context names with explicit origin identity domain. Existing release API and writer behavior unchanged; history-only source-null records supported by new read adapter."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test/introduction/originHistory.test.mjs"
+        ],
+        "expectedTests": [
+          "origin members reject stale context and conflicting filters",
+          "origin members require the list context",
+          "origin list reads publication records and campaign lineage consistently",
+          "history-only reviewed unknown and proposed supersession retain correct counts",
+          "corrupt origin source returns 503 without empty success",
+          "unknown report build differs from an unacquired report build",
+          "origin pin is independent of Feature bundle revision",
+          "origin response exposes no raw evidence paths",
+          "pinned case preview rejects changed origin context",
+          "origin summary sanitizes customer names credentials and paths"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.2-receipt.json",
+            "status": "proposed"
+          }
+        ],
+        "testBindings": [
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+            "name": "origin members reject stale context and conflicting filters",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+            "name": "pinned case preview rejects changed origin context",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/origins.test.mjs",
+            "name": "origin summary sanitizes customer names credentials and paths",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert only this item and dependent Stage 2 readers/presentation together; retain accepted lineage, immutable history and bundles, source bytes and evidence receipts. No production pointer change. New URLs fall back to old Statistics on rollback without reinterpretation.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        }
+      ],
+      "openDecisions": [],
+      "focusedSpecification": {
+        "path": "docs/plans/customer-defect-trends-recovery/stage2-plan.md",
+        "status": "existing"
+      },
+      "testStatus": "proposed titles; author tests first, discover exact names and capture behavioral RED before GREEN"
+    },
+    {
+      "id": "S2.3",
+      "stage": "2",
+      "requirementIds": [
+        "R07",
+        "R08",
+        "R09"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/static/app.js",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/state.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/manager-events.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/render-shell.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/api.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "paint",
+          "initialState",
+          "attachManagerEvents",
+          "renderShell",
+          "loadManager"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/static/render-shell.mjs",
+            "status": "existing"
+          },
+          "observation": "One stacked manager page contains Statistics, Feature metrics/details, findings and prevention.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/static/state.mjs",
+            "status": "existing"
+          },
+          "observation": "Existing immutable state preserves split/chart types/volume metrics/drawer and has only featureRelease selection.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        }
+      ],
+      "expectedBehavior": "Four approved-proposal destinations retain existing Statistics analyses and independent reportBuild/release controls, pinned origin drilldown, accessible mobile state and browser history; C handoff is truthful until Stage3.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+          "status": "proposed"
+        },
+        "name": "Statistics survives navigation",
+        "input": "Disk-backed synthetic stage2 fixture; open Statistics, set Regression split, open known RCA member drawer, visit Customer origins then return. Exercise selected release25.11 independently from customer reportBuild25.12.",
+        "assertion": "Statistics returns same split/chart controls/population and exact RCA member IDs; reportBuild cohort stays67 after Feature release25.11; member/case URLs restore without cross-domain resets.",
+        "expected": "Current page lacks destination controls and independent origin state; navigation assertion fails.",
+        "runnerCommand": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/origins npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs --grep-invert \"source-only observation is visible\"",
+        "greenExpected": "Statistics returns same split/chart controls/population and exact RCA member IDs; reportBuild cohort stays67 after Feature release25.11; member/case URLs restore without cross-domain resets.; runner exits 0."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/static/navigation/state.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/navigation/render.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/navigation/events.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/render.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/matrix.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/events.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/origins.css",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/app.js",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/state.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/manager-events.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/api.js",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/render-shell.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/index.html",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/responsive.css",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/origins.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "parseViewLocation",
+          "serializeViewLocation",
+          "transitionView",
+          "renderNavigation",
+          "attachNavigationEvents",
+          "renderOrigins",
+          "renderOriginMatrix",
+          "attachOriginEvents",
+          "paint",
+          "initialState",
+          "loadOrigins",
+          "loadOriginMembers",
+          "renderShell",
+          "seedOriginFixture",
+          "loadPinnedCasePreview"
+        ],
+        "callers": [
+          "Browser navigation and popstate",
+          "origin bucket/cell/ticket click",
+          "Feature release chip click",
+          "manager boot",
+          "Direct case URL -> origin list -> pinned origin members key filter"
+        ],
+        "consumers": [
+          "Statistics original renderers and drawer",
+          "Origins buckets/matrix",
+          "Released changes metrics/features",
+          "Stage3 Investigation handoff"
+        ]
+      },
+      "contract": {
+        "schema": "customer-defect-trends-navigation/v1",
+        "fields": [
+          {
+            "name": "view",
+            "semanticIdentity": "cdt.navigation.destination",
+            "definition": "statistics(default), origins, changes, investigation; visible labels Statistics/Customer origins/Released changes/Investigation. Findings subsection in origins.",
+            "consumers": [
+              "renderNavigation",
+              "paint"
+            ]
+          },
+          {
+            "name": "reportBuild",
+            "semanticIdentity": "cdt.navigation.customer-scope",
+            "definition": "Omitted/all, YY.MM/exact, unknown token; never changed by Feature selection.",
+            "consumers": [
+              "loadOrigins",
+              "serializeViewLocation"
+            ]
+          },
+          {
+            "name": "release",
+            "semanticIdentity": "cdt.navigation.feature-inventory",
+            "definition": "URL alias for state.featureRelease; chooses one independently versioned bundle, retains source/customer filters.",
+            "consumers": [
+              "loadManager",
+              "selectedReleaseBundle"
+            ]
+          },
+          {
+            "name": "sourceRelease",
+            "semanticIdentity": "cdt.navigation.source-filter",
+            "definition": "YY.MM or unknown matrix filter, exclusive with origin bucket; does not select Feature bundle.",
+            "consumers": [
+              "loadOriginMembers",
+              "renderOriginMatrix"
+            ]
+          },
+          {
+            "name": "origin",
+            "semanticIdentity": "cdt.navigation.origin-bucket",
+            "definition": "One of five origin bucket IDs, exclusive with sourceRelease; sets only origin membership selection.",
+            "consumers": [
+              "loadOriginMembers",
+              "renderOrigins"
+            ]
+          },
+          {
+            "name": "case",
+            "semanticIdentity": "cdt.navigation.customer-case",
+            "definition": "Validated Jira key; selects already pinned sanitized origin member preview or loads members key filter with context. No unpinned /api/issue request; Stage3 full dossier unavailable.",
+            "consumers": [
+              "loadPinnedCasePreview",
+              "Investigation handoff"
+            ]
+          },
+          {
+            "name": "context",
+            "semanticIdentity": "cdt.navigation.origin-pin",
+            "definition": "Seven-field origin context from origin list, separate from Feature context; history.state may retain it, reload verifies a fresh list before members.",
+            "consumers": [
+              "loadOriginMembers",
+              "transitionView"
+            ]
+          }
+        ],
+        "identity": "Parse/serialize same query grammar; invalid/duplicate keys show invalid-selection without network. One push per user action; initial normalization replace; popstate no push. Keep Statistics/Origins drawers and focus separate; selectedCase stays independent from release.",
+        "states": [
+          "idle",
+          "loading",
+          "ready",
+          "invalid-selection",
+          "stale-context",
+          "error",
+          "dossier-not-collected"
+        ],
+        "unknowns": "Invalid selection never fires origin/case request; absent source inventory shows lineage-only/countnull; initial unknown pins reload explicitly; no prototype case presented as production. Investigation handoff only renders already pinned origin member row; direct URL requests same pinned members with key; no /api/issue fetch.",
+        "compatibility": "Existing Statistics chart owners unchanged; move scoped panels into destination with regression test navigation updates only. Clerk unchanged. Stage3 consumes view/reportBuild/source/case contract."
+      },
+      "verification": {
+        "commands": [
+          "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/origins npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs --grep-invert \"source-only observation is visible\"",
+          "npx vitest run skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs"
+        ],
+        "expectedTests": [
+          "Statistics survives navigation",
+          "earlier bucket to matrix to ticket",
+          "independent release controls",
+          "URL round trip",
+          "mobile and keyboard"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.3-receipt.json",
+            "status": "proposed"
+          }
+        ],
+        "testBindings": [
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "name": "Statistics survives navigation",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "name": "Statistics survives navigation",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "name": "earlier bucket to matrix to ticket",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "name": "independent release controls",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "name": "URL round trip",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "name": "mobile and keyboard",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert only this item and dependent Stage 2 readers/presentation together; retain accepted lineage, immutable history and bundles, source bytes and evidence receipts. No production pointer change. New URLs fall back to old Statistics on rollback without reinterpretation.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        }
+      ],
+      "openDecisions": [],
+      "focusedSpecification": {
+        "path": "docs/plans/customer-defect-trends-recovery/stage2-plan.md",
+        "status": "existing"
+      },
+      "testStatus": "proposed titles; author tests first, discover exact names and capture behavioral RED before GREEN"
+    },
+    {
+      "id": "S2.4",
+      "stage": "2",
+      "requirementIds": [
+        "R06",
+        "R07",
+        "R08",
+        "R14"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/observations.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/features.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseCohortRead.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/cqtCohortRead.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/app.js",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "projectQuantitative",
+          "buildSourceObservation",
+          "listPayload",
+          "projectFeatures",
+          "releaseCohortSidecar",
+          "customerFromRecord",
+          "load"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+            "status": "existing"
+          },
+          "observation": "projectQuantitative returns comparative findings but drops sourceObservation; existing two tests pass parent baseline 2026-09-14.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/observations.mjs",
+            "status": "existing"
+          },
+          "observation": "Producer takes contributors and emits contributorIds, drops explicit population/known/reviewed, can default total to6+58=64.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseCohortRead.mjs",
+            "status": "existing"
+          },
+          "observation": "customerSources fills missing reportBuild from row.release or selected release.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        }
+      ],
+      "expectedBehavior": "Supported observations survive without contrasts; exact contributor membership/scope stays visible. Feature-side source evidence retains kind and actual report-build. Independent response generations prevent old origins/cases from replacing current selection. Preserve existing legacy findings precedence; new observations remain additive.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+          "status": "existing"
+        },
+        "name": "source observation survives with no contrasts or dossiers",
+        "input": "Raw then persisted normalized sourceObservation with populationIds67, earlier contributors6, other known3, unknownIds58, knownOrigin9 reviewed10 total67; empty findings/dossiers/contrasts.",
+        "assertion": "sourceObservations contains supported source-observation with six exact contributors, unknown58 total67 known9 reviewed10; analytics.findings remains[] and no invented familyId/risk ratio; raw/normalized input both preserve identity.",
+        "expected": "Current projectQuantitative omits sourceObservations and producer loses denominator metadata.",
+        "runnerCommand": "npx vitest run skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+        "greenExpected": "sourceObservations contains supported source-observation with six exact contributors, unknown58 total67 known9 reviewed10; analytics.findings remains[] and no invented familyId/risk ratio; raw/normalized input both preserve identity.; runner exits 0."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/investigation/observations.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/sourceObservations.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/features.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/projection/releaseBundle.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/cqtCohortRead.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseCohortRead.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/observations.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/render-findings.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/origins/events.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/navigation/events.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/app.js",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/static/api.js",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/analytics/releaseCohortRead.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/analytics/cqtCohortRead.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/origins/observations.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/http/serve.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildSourceObservation",
+          "projectSourceObservations",
+          "projectQuantitative",
+          "listPayload",
+          "projectFeatures",
+          "customerFromRecord",
+          "customerSources",
+          "renderSourceObservations",
+          "renderFindings",
+          "loadOrigins",
+          "loadOriginMembers",
+          "loadPinnedCasePreview",
+          "createPublishedInvestigationReaders",
+          "deriveOriginSourceObservations",
+          "loadPinnedCasePreview"
+        ],
+        "callers": [
+          "assembleInvestigation",
+          "projectRecords",
+          "projectReleaseBundle",
+          "GET /api/investigation",
+          "paint",
+          "origin/case action handlers",
+          "Default GET /api/investigation joins origin reader output via createTrendsHttpOptions; selected release uses hash-valid nested bundle sourceObservation"
+        ],
+        "consumers": [
+          "Origins descriptive Findings subsection",
+          "investigation API consumers",
+          "Feature details customerSources",
+          "Stage6 caseMechanisms sibling field"
+        ]
+      },
+      "contract": {
+        "schema": "customer-defect-trends-source-observations/v1",
+        "fields": [
+          {
+            "name": "sourceObservations",
+            "semanticIdentity": "cdt.observation.descriptive-collection",
+            "definition": "Additive array of supported source observations, never legacy comparative findings; explicit absent/unavailable acquisition state.",
+            "consumers": [
+              "renderSourceObservations",
+              "listPayload"
+            ]
+          },
+          {
+            "name": "id",
+            "semanticIdentity": "cdt.observation.identity",
+            "definition": "Stable scope/kind/member identity with exact context and source inputs; no fabricated familyId.",
+            "consumers": [
+              "observation detail",
+              "member drilldown"
+            ]
+          },
+          {
+            "name": "populationIds",
+            "semanticIdentity": "cdt.observation.denominator",
+            "definition": "Explicit unique customer population within observation scope; total equals its length. Earlier contributors+unknowns may omit other known source buckets.",
+            "consumers": [
+              "projectSourceObservations",
+              "renderSourceObservations"
+            ]
+          },
+          {
+            "name": "contributorIds",
+            "semanticIdentity": "cdt.observation.contributors",
+            "definition": "Sorted supported customer IDs subset of population, disjoint unknown IDs; producer raw contributors adapts once to normalized contributorIds.",
+            "consumers": [
+              "observation member links"
+            ]
+          },
+          {
+            "name": "knownOrigin",
+            "semanticIdentity": "cdt.observation.known-source-count",
+            "definition": "Accepted non-null sources in complete population (9 fixture), not observation supported count(6).",
+            "consumers": [
+              "renderSourceObservations"
+            ]
+          },
+          {
+            "name": "reviewed",
+            "semanticIdentity": "cdt.observation.reviewed-count",
+            "definition": "Terminal reviewed customers including reviewed unknown(10 fixture), independent from known-source count.",
+            "consumers": [
+              "renderSourceObservations"
+            ]
+          },
+          {
+            "name": "limitations",
+            "semanticIdentity": "cdt.observation.limits",
+            "definition": "Actual acquisition/scope limitations with supportingEvidence/contradictingEvidence and nextCheck; empty evidence is explicit, not invented.",
+            "consumers": [
+              "renderSourceObservations"
+            ]
+          },
+          {
+            "name": "customerSources",
+            "semanticIdentity": "cdt.feature.source-evidence",
+            "definition": "Retained selected release-side source rows, including non-Feature kind and known/missing normalized reportBuild; legacy-unverified scope is disclosed and not origin authority.",
+            "consumers": [
+              "renderFeatureDetails"
+            ]
+          }
+        ],
+        "identity": "Normalize raw contributors only at producer, preserve normalized contributorIds at projection; no double-normalization. Scope/context and exact population validate membership, unknowns disjoint. Independent generation+selection+context checks per Feature/origin-list/origin-member/case request. Default investigation source observations derive from origin read adapter because default snapshot writer drops singular observation; include separate sourceObservationContext. Selected bundle observations use exact bundle analytics bytes and declared scope.",
+        "states": [
+          "supported-observation",
+          "no-input",
+          "unavailable",
+          "legacy-unverified",
+          "loading",
+          "ready",
+          "stale",
+          "error"
+        ],
+        "unknowns": "No input -> [] plus actual gap; invalid totals/member scope -> unavailable reason; retained legacy lacks certified scope. Superseded successes/errors ignored; current errors preserve stale same-domain content labelled explicitly.",
+        "compatibility": "Preserve legacy findingsOf dossier-first precedence and existing tests. New observations never enter that array; empty dossiers+contrast+findings remains[]. Stage6 owns caseMechanisms and precedence refactor. Default observations derive at read boundary from pinned origins; selected bundle observation reads exact hash-valid analytics artifact. No snapshot writer/envelope change."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseCohortRead.test.mjs skills/customer-defect-trends/scripts/test/analytics/cqtCohortRead.test.mjs skills/customer-defect-trends/scripts/test/browser/origins/observations.test.mjs",
+          "env PLAYWRIGHT_JSON_OUTPUT_FILE=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/races/report.json npx playwright test skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs --project=chromium --output=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/races/artifacts --reporter=list,json",
+          "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/origins npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs"
+        ],
+        "expectedTests": [
+          "source observation survives with no contrasts or dossiers",
+          "source observation contributors reject incompatible scope",
+          "Feature customerSources retain non Feature kinds without report-build fallback",
+          "delayed origin members cannot overwrite the selected report build",
+          "delayed case detail cannot overwrite the selected case",
+          "Feature switching preserves the active origin request",
+          "default investigation exposes origin observations without persisted dossiers",
+          "selected bundle observation survives absent comparative evidence",
+          "source-only observation is visible"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.4-receipt.json",
+            "status": "proposed"
+          }
+        ],
+        "testBindings": [
+          {
+            "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+            "name": "source observation survives with no contrasts or dossiers",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+            "name": "source observation contributors reject incompatible scope",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+            "name": "Feature customerSources retain non Feature kinds without report-build fallback",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+            "name": "default investigation exposes origin observations without persisted dossiers",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+            "name": "selected bundle observation survives absent comparative evidence",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs",
+            "name": "delayed origin members cannot overwrite the selected report build",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs",
+            "name": "delayed case detail cannot overwrite the selected case",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs",
+            "name": "Feature switching preserves the active origin request",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins.spec.mjs",
+            "name": "source-only observation is visible",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert only this item and dependent Stage 2 readers/presentation together; retain accepted lineage, immutable history and bundles, source bytes and evidence receipts. No production pointer change. New URLs fall back to old Statistics on rollback without reinterpretation.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.3"
+        }
+      ],
+      "openDecisions": [],
+      "focusedSpecification": {
+        "path": "docs/plans/customer-defect-trends-recovery/stage2-plan.md",
+        "status": "existing"
+      },
+      "testStatus": "proposed titles; author tests first, discover exact names and capture behavioral RED before GREEN"
+    },
+    {
+      "id": "S2.5",
+      "stage": "2",
+      "requirementIds": [
+        "R06",
+        "R08",
+        "R09",
+        "R14",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tools/cdt-recovery/scripts/capture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "executeProductionCapture",
+          "runPlaywright",
+          "startPersistedServer"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/capture.mjs",
+            "status": "existing"
+          },
+          "observation": "Parent executed canonical --stage2 --url http://127.0.0.1:4320/: exits3 UNDECLARED_BROWSER_STAGE expected[0] actual2. Registry/spec supports Stage0 only.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+            "status": "existing"
+          },
+          "observation": "Existing desktop1440x1000/mobile390x844 projects with trace; default output is worktree scratch unless env explicitly supplied.",
+          "provenance": "Source inspection at d4a494f0a, 2026-09-14; proposed test names are not executed/discovered claims."
+        }
+      ],
+      "expectedBehavior": "Exact named Stage2 checks and honest production/candidate capture execute; UI review has sanitized HTML/API/member/PNG/trace artifacts and exact served identities. Missing live server stays unavailable, never fixture-as-live.",
+      "redTest": {
+        "path": {
+          "path": "tools/cdt-recovery/test/evidence/stage2Capture.test.mjs",
+          "status": "proposed"
+        },
+        "name": "stage 2 capture dispatches declared navigation journeys without stage 0 fallback",
+        "input": "Invoke real capture dispatch with stage2 declared URL and test boundary process adapter; supply actual stage2 report/trace shape and a separate unavailable live response.",
+        "assertion": "Stage2 dispatch uses navigation-capture.spec.mjs with S2-NAVIGATION-PARITY and S2-ORIGIN-MEMBERS on desktop/mobile, produces typed capture with served asset/API pins; unavailable server cannot produce realInstanceAcceptance true.",
+        "expected": "Current registry yields UNDECLARED_BROWSER_STAGE and hardcoded runner selects Stage0 spec.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/stage2Capture.test.mjs",
+        "greenExpected": "Stage2 dispatch uses navigation-capture.spec.mjs with S2-NAVIGATION-PARITY and S2-ORIGIN-MEMBERS on desktop/mobile, produces typed capture with served asset/API pins; unavailable server cannot produce realInstanceAcceptance true.; runner exits 0."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tools/cdt-recovery/scripts/capture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage2Capture.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/navigation-capture.spec.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "executeProductionCapture",
+          "runStage2Capture",
+          "readStage2CaptureEvidence",
+          "Stage2 browser capture journeys"
+        ],
+        "callers": [
+          "node tools/cdt-recovery/scripts/capture.mjs --stage 2 --url http://127.0.0.1:4320/",
+          "Stage2 A/E verification runner",
+          "stage-done parent closure"
+        ],
+        "consumers": [
+          "E2.1 review artifact",
+          "cdt-browser-capture/v1 adapter",
+          "closure gate and human acceptance"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-browser-capture/v1",
+        "fields": [
+          {
+            "name": "stageId",
+            "semanticIdentity": "cdt.capture.stage",
+            "definition": "Literal 2; registered Stage2 journeys and spec, never Stage0 fallback.",
+            "consumers": [
+              "captureEvidence",
+              "adaptBrowserCapture"
+            ]
+          },
+          {
+            "name": "servedIdentity",
+            "semanticIdentity": "cdt.capture.served-identity",
+            "definition": "Observed served production asset digest + manager snapshot/bundle/review and origin context exact members; local hash alone is not served identity.",
+            "consumers": [
+              "validateBrowserMode",
+              "E2.1 reviewer"
+            ]
+          },
+          {
+            "name": "journeys",
+            "semanticIdentity": "cdt.capture.journeys",
+            "definition": "S2-NAVIGATION-PARITY and S2-ORIGIN-MEMBERS \u00d7 recovery-desktop/mobile with actual URLs/actions/observations/report/trace and HTML+PNG artifacts.",
+            "consumers": [
+              "adaptBrowserCapture",
+              "stage evidence gate"
+            ]
+          },
+          {
+            "name": "realInstanceAcceptance",
+            "semanticIdentity": "cdt.capture.live-status",
+            "definition": "True only for observed declared live instance with no unresolved limits; candidate-isolated and unavailable are explicit.",
+            "consumers": [
+              "stage-done",
+              "E2.1 approval"
+            ]
+          }
+        ],
+        "identity": "Bind candidate revision/assets, immutable fixture manifest or actual source/context digest, exact command/discovery, runtime identity and artifact sha256. Capture must compare APIs to UI on same context, not fixture constants. Stage2 CLI requires --mode, --output-root, --identity expectation JSON. Parent binds candidate expected identity independently; browser observed identity must match. Stage0 CLI defaults unchanged.",
+        "states": [
+          "live-observed",
+          "candidate-isolated",
+          "unavailable",
+          "invalid"
+        ],
+        "unknowns": "Unavailable server records typed failure; no recrawl/restart/pointer writes. No normal-success route fulfillment. Dates/counts are fixture or dated evidence, not live constants.",
+        "compatibility": "Stage0 capture behavior preserved; existing closure adapters unchanged; minimal stage-specific capture registration only."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/stage2Capture.test.mjs",
+          "npx vitest run tools/cdt-recovery/test/cli/capture.test.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test",
+          "env PLAYWRIGHT_JSON_OUTPUT_FILE=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/regression/report.json npx playwright test skills/customer-defect-trends/scripts/test/browser/customer-defect-trends.spec.mjs skills/customer-defect-trends/scripts/test/browser/release-switch-race.spec.mjs --project=chromium --output=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/playwright/regression/artifacts --reporter=list,json"
+        ],
+        "expectedTests": [
+          "stage 2 capture dispatches declared navigation journeys without stage 0 fallback",
+          "keeps the newest release when older manager responses finish out of order",
+          "ignores a superseded failure and reports the current release failure",
+          "pins metric drilldowns to the bundle painted by the selected release"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.5-receipt.json",
+            "status": "proposed"
+          }
+        ],
+        "testBindings": [
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage2Capture.test.mjs",
+            "name": "stage 2 capture dispatches declared navigation journeys without stage 0 fallback",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert only this item and dependent Stage 2 readers/presentation together; retain accepted lineage, immutable history and bundles, source bytes and evidence receipts. No production pointer change. New URLs fall back to old Statistics on rollback without reinterpretation.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.3"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.4"
+        }
+      ],
+      "openDecisions": [],
+      "focusedSpecification": {
+        "path": "docs/plans/customer-defect-trends-recovery/stage2-plan.md",
+        "status": "existing"
+      },
+      "testStatus": "proposed titles; author tests first, discover exact names and capture behavioral RED before GREEN"
+    }
+  ]
+}

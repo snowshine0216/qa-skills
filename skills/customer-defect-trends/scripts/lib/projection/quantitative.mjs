@@ -4,6 +4,7 @@ import { summarizeMetrics, summarizeOverlapForExport } from '../analytics/summar
 import { summarizeBatch } from '../investigation/batch.mjs'
 import { recommendDecision } from '../prevention/recommend.mjs'
 import { listQueue } from '../prevention/trial.mjs'
+import { projectSourceObservations } from './sourceObservations.mjs'
 
 const findingFields = (row = {}) => {
   const table = row.table ?? {}
@@ -95,12 +96,24 @@ function preventionOf(bundle = {}) {
   }
 }
 
+function observationsOf(bundle = {}) {
+  return projectSourceObservations({
+    sourceObservations: bundle.sourceObservations,
+    sourceObservation: bundle.investigation?.sourceObservation ?? bundle.sourceObservation,
+    origins: bundle.origins,
+  })
+}
+
 export function projectQuantitative(analyticsBundle = {}) {
+  const observations = observationsOf(analyticsBundle)
   return {
     metrics: summarizeMetrics(Array.isArray(analyticsBundle.metrics) ? analyticsBundle.metrics : []),
     overlap: overlapOf(analyticsBundle),
     findings: findingsOf(analyticsBundle),
     investigation: investigationOf(analyticsBundle),
     prevention: preventionOf(analyticsBundle),
+    sourceObservations: observations.rows,
+    sourceObservationContext: observations.context,
+    sourceObservationState: { status: observations.state, reason: observations.reason },
   }
 }

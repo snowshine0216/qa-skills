@@ -1,0 +1,88 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "2",
+  "workItemId": "S2.1",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": ["R06", "R07", "R09"],
+  "packetDigest": "ed19dce73b9b851ca21136369689a9b94910f52ae9313624dd160c793c2f0318",
+  "planApproval": "user-message:2026-09-14-implement-stage2-plan",
+  "navigationDecision": {
+    "id": "D-NAV-01",
+    "status": "approved",
+    "destinations": ["Statistics", "Customer origins", "Released changes", "Investigation"],
+    "default": "Statistics"
+  },
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/origins.mjs",
+      "sha256": "bf9af026c1c177810f13605f8b5994d77d2b09391529a017de24becba55e9061"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/originDecisions.mjs",
+      "sha256": "47aea2fe2e9eac89f35ebbe9029cc9da63510351af12bab6bebadb741f4e27df"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/origins.test.mjs",
+      "sha256": "4d5bf2cc7399f1a059d5bd5fac40f9c3a1d44e90e2c24a0c1066d39dd4d91def"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.1-receipt.json"
+    }
+  ],
+  "functions": [
+    "projectCustomerOrigins",
+    "originMembers",
+    "selectAcceptedOrigin"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/origins.test.mjs",
+    "failingTitles": [
+      "accepted source and reviewed unknown use different numerators",
+      "not evaluated is not zero"
+    ],
+    "excerpts": [
+      {
+        "kind": "setup-missing-export",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/projection/origins.mjs' imported from .../scripts/test/projection/origins.test.mjs"
+      },
+      {
+        "kind": "behavioral-stub",
+        "title": "accepted source and reviewed unknown use different numerators",
+        "excerpt": "AssertionError: expected [] to have a length of 67 but got +0\nexpect(projection.scope.populationIds).toHaveLength(67)"
+      },
+      {
+        "kind": "behavioral",
+        "title": "not evaluated is not zero",
+        "excerpt": "AssertionError: expected +0 to be null\nexpect(originMembers(missing, 'earlier-release').count).toBeNull()"
+      }
+    ]
+  },
+  "greenEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/origins.test.mjs",
+    "passCounts": {
+      "testFiles": 1,
+      "discovered": 8,
+      "executed": 8,
+      "passed": 8,
+      "failed": 0
+    },
+    "discoveredTitles": [
+      "accepted source and reviewed unknown use different numerators",
+      "proposal does not replace accepted origin",
+      "non Feature source survives with no source inventory",
+      "reported build is not silently filled from selected Feature release",
+      "matrix and bucket members are identical",
+      "not evaluated is not zero",
+      "known source with no release is not an unknown origin",
+      "conflicting terminal stamps are explicit unknowns"
+    ]
+  },
+  "unresolvedClaims": [
+    "lineageRevision is passed through as a caller-supplied origin-input identity; S2.1 does not compute digestOf of origin manifests.",
+    "Introduction drafts establish no review only when omitted from acceptedDecisions or marked draft:true; S2.2 must not pass drafts as stamps.",
+    "not-in-cohort plus null source is counted as reviewed only for a matching report-build scope; there is no dedicated title for that branch.",
+    "Titles 2, 3 and 5 passed without a second stub RED because title 1 already required the shared membership and proposal behavior.",
+    "Stage 2 is not complete. S2.2–S2.5 were not started. This receipt is not stage acceptance, merge, or CURRENT.json authority."
+  ]
+}

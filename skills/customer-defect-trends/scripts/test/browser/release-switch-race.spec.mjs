@@ -1,6 +1,10 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { startFixtureServer } from './fixture-server.mjs'
 import { openView } from './journeys.mjs'
+import { startPersistedServer } from './recovery/persisted-server.mjs'
 
 let harness
 
@@ -36,6 +40,7 @@ test('keeps the newest release when older manager responses finish out of order'
   })
 
   await openView(page, harness.url)
+  await page.getByRole('tab', { name: 'Released changes' }).click()
   await page.locator('[data-feature-release="25.11"]').click()
   await page.locator('[data-feature-release="25.08"]').click()
   await expect.poll(() => requests.size).toBe(2)
@@ -62,6 +67,7 @@ test('ignores a superseded failure and reports the current release failure', asy
   })
 
   await openView(page, harness.url)
+  await page.getByRole('tab', { name: 'Released changes' }).click()
   await page.locator('[data-feature-release="25.11"]').click()
   await page.locator('[data-feature-release="25.08"]').click()
   await expect.poll(() => requests.size).toBe(2)
@@ -89,10 +95,97 @@ test('pins metric drilldowns to the bundle painted by the selected release', asy
   })
 
   await openView(page, harness.url)
+  await page.getByRole('tab', { name: 'Released changes' }).click()
   await page.locator('[data-feature-release="25.11"]').click()
   await expect(page.locator('[data-feature-details]')).toContainText('FEATURE-25.11')
   await page.locator('button[data-metric-id]').first().click()
 
   await expect(page.locator('[data-members]')).toBeVisible()
   expect(requests).toEqual([{ release: '25.11', bundleVersion: 'bundle-before-pointer-move' }])
+})
+
+test.describe('independent origin generations', () => {
+  let originHarness
+  let originRoot
+
+  test.beforeAll(async () => {
+    originRoot = await mkdtemp(join(tmpdir(), 'cdt-s24-races-'))
+    originHarness = await startPersistedServer({ outputRoot: originRoot, seedOrigins: true })
+  })
+
+  test.afterAll(async () => {
+    await originHarness?.close()
+    if (originRoot) await rm(originRoot, { recursive: true, force: true })
+  })
+
+  const openOriginView = async (page) => {
+    await page.goto(originHarness.url, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('[data-page="manager"]')).toBeVisible()
+    await page.getByRole('tab', { name: 'Customer origins' }).click()
+    await expect(page.getByRole('tab', { name: 'Customer origins' })).toHaveAttribute('aria-current', 'page')
+  }
+
+  test('delayed origin members cannot overwrite the selected report build', async ({ page }) => {
+    test.setTimeout(90_000)
+    const requests = new Map()
+    await page.route('**/api/origins/members*', async (route) => {
+      const reportBuild = new URL(route.request().url()).searchParams.get('reportBuild') ?? ''
+      requests.set(reportBuild, route)
+    })
+    await openOriginView(page)
+    await page.locator('[data-report-build-choice="25.12"]').click()
+    await expect(page.locator('[data-origin-population]')).toHaveText('67')
+    await page.locator('[data-origin-bucket="earlier-release"]').click()
+    await expect.poll(() => requests.has('25.12')).toBe(true)
+    await page.locator('[data-report-build-choice="unknown"]').click()
+    await expect.poll(() => requests.has('unknown')).toBe(true)
+    await requests.get('25.12').continue()
+    await page.waitForTimeout(50)
+    await expect(page.locator('[data-origin-member-key="BCDA-9507"]')).toHaveCount(0)
+    await requests.get('unknown').continue()
+  })
+
+  test('delayed case detail cannot overwrite the selected case', async ({ page }) => {
+    test.setTimeout(90_000)
+    const requests = new Map()
+    await page.route('**/api/origins/members*', async (route) => {
+      const key = new URL(route.request().url()).searchParams.get('key')
+      if (!key) return route.continue()
+      requests.set(key, route)
+    })
+    await openOriginView(page)
+    await page.locator('[data-report-build-choice="25.12"]').click()
+    await expect(page.locator('[data-origin-population]')).toHaveText('67')
+    await page.locator('[data-origin-bucket="earlier-release"]').click()
+    await expect(page.locator('[data-origin-member-key="BCDA-9507"]')).toBeVisible()
+    await page.locator('[data-origin-member-key="BCDA-9507"]').click()
+    await expect.poll(() => requests.has('BCDA-9507')).toBe(true)
+    await page.locator('[data-back-to-origins]').click()
+    await expect(page.locator('[data-origin-member-key="BCED-4705"]')).toBeVisible()
+    await page.locator('[data-origin-member-key="BCED-4705"]').click()
+    await expect.poll(() => requests.has('BCED-4705')).toBe(true)
+    await requests.get('BCDA-9507').continue()
+    await page.waitForTimeout(50)
+    await expect(page.locator('[data-pinned-case]')).toContainText('BCED-4705')
+    await expect(page.locator('[data-pinned-case]')).not.toContainText('BCDA-9507')
+    await requests.get('BCED-4705').continue()
+  })
+
+  test('Feature switching preserves the active origin request', async ({ page }) => {
+    test.setTimeout(90_000)
+    const held = []
+    await page.route('**/api/origins/members*', async (route) => {
+      held.push(route)
+    })
+    await openOriginView(page)
+    await page.locator('[data-report-build-choice="25.12"]').click()
+    await expect(page.locator('[data-origin-population]')).toHaveText('67')
+    await page.locator('[data-origin-bucket="earlier-release"]').click()
+    await expect.poll(() => held.length).toBe(1)
+    await page.locator('[data-feature-release="25.11"]').click()
+    await expect(page.locator('[data-feature-release="25.11"]')).toHaveAttribute('aria-pressed', 'true')
+    await held[0].continue()
+    await expect(page.locator('[data-origin-member-key="BCDA-9507"]')).toBeVisible()
+    await expect(page.locator('[data-origin-population]')).toHaveText('67')
+  })
 })
