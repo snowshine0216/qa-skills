@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { computeAnalytics } from '../../lib/analytics/compute.mjs'
 import { describeTwoByTwo } from '../../lib/analytics/findings.mjs'
 import { goldenTwoByTwoRows } from '../analytics/fixtures/contrasts.mjs'

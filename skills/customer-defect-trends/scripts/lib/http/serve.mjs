@@ -16,6 +16,7 @@ import { createLiveAdapter } from '../source/search.mjs'
 import { DEFAULT_BIND } from './constants.mjs'
 import { closeServer, formatListenAnnouncement, listenServer } from './listen.mjs'
 import { createPublishedInvestigationReaders } from './investigation.mjs'
+import { readOriginSources as readOriginSourcesFromDisk } from './originSources.mjs'
 import { createPublishedReadOptions } from './publishedReaders.mjs'
 import { createPublishedPreventionReaders } from './prevention.mjs'
 import { createTrendsServer } from './server.mjs'
@@ -57,6 +58,7 @@ const diskReaders = (outputRoot, skillDir, runtime) => ({
     return readJson(evidencePath(snapshotDir(outputRoot, current.snapshotId), key), null)
   },
   readOverlayFlags: async () => ({}),
+  readOriginSources: (requestedContext) => readOriginSourcesFromDisk({ outputRoot, requestedContext }),
   readDraftInput: async (key) => {
     if (!runtime.jiraAdapter) return emptyDraftInput()
     return fetchIssueDraftInput({
@@ -112,6 +114,7 @@ export function createTrendsHttpOptions({
     readMatrixCell: pickReader(runtime, 'readMatrixCell', disk.readMatrixCell),
     readInvestigation: pickReader(runtime, 'readInvestigation', disk.readInvestigation),
     readPrevention: pickReader(runtime, 'readPrevention', disk.readPrevention),
+    readOriginSources: pickReader(runtime, 'readOriginSources', disk.readOriginSources),
   }
 }
 

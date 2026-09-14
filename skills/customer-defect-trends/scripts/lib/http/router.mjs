@@ -1,5 +1,6 @@
 import { createInvestigationHandlers, dispatchInvestigationRead } from './investigation.mjs'
 import { createMetricsHandlers, dispatchMetricsRead } from './metrics.mjs'
+import { createOriginHandlers, dispatchOriginRead } from './origins.mjs'
 import { createOverlayReadHandlers, dispatchOverlayRead } from './overlayReads.mjs'
 import { createPreventionHandlers, dispatchPreventionRead } from './prevention.mjs'
 import { createReadHandlers } from './reads.mjs'
@@ -62,18 +63,22 @@ async function dispatchRead(handlers, request) {
 const errorStatus = (error) => {
   if (error === 'invalid_query') return 400
   if (error === 'stale_context' || error === 'stale_release_selection') return 409
+  if (error === 'origin_source_unavailable') return 503
   return 404
 }
 
 const writeResultError = (response, result) => {
   const status = errorStatus(result.error)
-  if (result.error === 'stale_context') return writeJson(response, status, result)
+  if (result.error === 'stale_context' || result.error === 'origin_source_unavailable') {
+    return writeJson(response, status, result)
+  }
   return writeError(response, status, result.error)
 }
 
 export async function handleRequest(request, response, options) {
   const reads = createReadHandlers(options)
   const metrics = createMetricsHandlers(options)
+  const origins = createOriginHandlers(options)
   const investigation = createInvestigationHandlers(options)
   const prevention = createPreventionHandlers(options)
   const overlayReads = createOverlayReadHandlers(options)
@@ -85,6 +90,9 @@ export async function handleRequest(request, response, options) {
     const metricsRead = await dispatchMetricsRead(metrics, request)
     if (metricsRead?.error) return writeResultError(response, metricsRead)
     if (metricsRead) return writeJson(response, 200, metricsRead)
+    const originRead = await dispatchOriginRead(origins, request)
+    if (originRead?.error) return writeResultError(response, originRead)
+    if (originRead) return writeJson(response, 200, originRead)
     const investigationRead = await dispatchInvestigationRead(investigation, request)
     if (investigationRead?.error) return writeError(response, 404, investigationRead.error)
     if (investigationRead) return writeJson(response, 200, investigationRead)

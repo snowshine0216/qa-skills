@@ -1,8 +1,10 @@
+import { deriveOriginSourceObservations, projectSourceObservations } from '../projection/sourceObservations.mjs'
 import { readInvestigationSnapshot } from '../investigation/write.mjs'
 import { projectQuantitative } from '../projection/quantitative.mjs'
 import { readCurrent } from '../refresh/pointer.mjs'
 import { readReleaseBundle } from '../refresh/releaseBundle.mjs'
 import { snapshotDir } from '../refresh/store.mjs'
+import { createOriginHandlers } from './origins.mjs'
 import { currentFrom, withPin } from './pin.mjs'
 
 const LIST = '/api/investigation'
@@ -20,16 +22,52 @@ const emptyInvestigation = () => ({
 
 const dossiersOf = (bundle) => Array.isArray(bundle?.dossiers) ? bundle.dossiers : []
 
-const listPayload = (bundle) => {
+const observationState = (projected) => ({ status: projected.state, reason: projected.reason })
+
+function listPayload(bundle, observations = null) {
   const quantitative = projectQuantitative({
     investigation: bundle,
     findings: bundle?.findings,
     dossiers: bundle?.dossiers,
     batch: bundle?.batch,
+    sourceObservation: bundle?.sourceObservation,
+    sourceObservations: bundle?.sourceObservations,
   })
+  const projected = observations ?? {
+    rows: quantitative.sourceObservations,
+    context: quantitative.sourceObservationContext,
+    state: quantitative.sourceObservationState?.status,
+    reason: quantitative.sourceObservationState?.reason,
+  }
   return {
     batch: quantitative.investigation,
     findings: quantitative.findings,
+    sourceObservations: projected.rows,
+    sourceObservationContext: projected.context,
+    sourceObservationState: observationState(projected),
+    ...(bundle?.availability ? { availability: bundle.availability } : {}),
+  }
+}
+
+const originGap = (reason = 'origin-acquisition-gap') => ({
+  rows: [], context: null, state: 'no-input', reason,
+})
+
+async function originObservations(options) {
+  const handlers = createOriginHandlers(options)
+  const parsed = { scope: { kind: 'report-build', reportBuild: null }, filter: {}, context: null, key: null }
+  const originList = await handlers.list(parsed)
+  if (originList?.error) return originGap(originList.reason ?? originList.error)
+  return deriveOriginSourceObservations(originList)
+}
+
+function selectedInvestigation(analytics, availability) {
+  const investigation = analytics?.investigation ?? emptyInvestigation()
+  return {
+    ...emptyInvestigation(),
+    ...investigation,
+    sourceObservation: analytics?.sourceObservation ?? investigation.sourceObservation ?? null,
+    availability,
   }
 }
 
@@ -42,8 +80,7 @@ export function createPublishedInvestigationReaders({ outputRoot } = {}) {
       const bundle = await readReleaseBundle(
         snapshotDir(outputRoot, current.snapshotId), release, bundleVersion,
       )
-      if (bundle.availability !== 'full-inventory') return { ...emptyInvestigation(), availability: bundle.availability }
-      return bundle.artifacts['analytics.json']?.investigation ?? emptyInvestigation()
+      return selectedInvestigation(bundle.artifacts['analytics.json'], bundle.availability)
     }
     return readInvestigationSnapshot(snapshotDir(outputRoot, current.snapshotId))
   }
@@ -55,7 +92,12 @@ export function createInvestigationHandlers(options = {}) {
   return Object.freeze({
     list: async (release, bundleVersion) => {
       const current = await currentFrom(options)
-      return withPin(listPayload(await readInvestigation(release, bundleVersion, current) ?? {}), current)
+      const bundle = await readInvestigation(release, bundleVersion, current) ?? {}
+      const observations = release ? projectSourceObservations({
+        sourceObservation: bundle.sourceObservation ?? bundle.investigation?.sourceObservation,
+        sourceObservations: bundle.sourceObservations,
+      }) : await originObservations(options)
+      return withPin(listPayload(bundle, observations), current)
     },
     detail: async (familyId, release, bundleVersion) => {
       if (release && !bundleVersion) return { error: 'stale_release_selection' }

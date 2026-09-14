@@ -73,6 +73,25 @@ const withDisplayOutcome = (row, drafts) => ({
   }),
 })
 
+const LEGACY_SCOPE = 'legacy-unverified'
+
+function sourceEvidenceRow(row) {
+  const reportBuild = typeof row?.reportBuild === 'string' && row.reportBuild !== '' ? row.reportBuild : null
+  return {
+    key: row.key,
+    reportBuild,
+    reportBuildState: reportBuild == null ? 'unknown' : (row.reportBuildState ?? 'known'),
+    source: row.source == null ? null : { ...row.source },
+    state: row.state ?? null,
+    scopeStatus: LEGACY_SCOPE,
+  }
+}
+
+function selectedCustomerSources(selected) {
+  const rows = Array.isArray(selected?.customerSources) ? selected.customerSources : []
+  return rows.filter((row) => typeof row?.key === 'string' && row.key !== '').map(sourceEvidenceRow)
+}
+
 export function projectFeatures(sidecars = [], pointer = {}, introductionDrafts = []) {
   const valid = (Array.isArray(sidecars) ? sidecars : [])
     .filter((sidecar) => sidecar != null && isReleaseToken(sidecar.release))
@@ -97,6 +116,7 @@ export function projectFeatures(sidecars = [], pointer = {}, introductionDrafts 
     majority: measured.majority,
     rows,
     releases,
+    customerSources: selectedCustomerSources(selected),
   }
 }
 

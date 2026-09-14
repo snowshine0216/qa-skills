@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { assessReadiness } from '../../scripts/lib/contract/readiness.mjs'
 import { repoRoot } from './fixtures/contract.mjs'
+import { currentRevisionIssues } from './fixtures/revisionCompatibility.mjs'
 
 const POLICY = 'docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-pr-candidate-policy.json'
 const PACKET = 'docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-work-items.json'
@@ -175,7 +176,7 @@ function identityIssues(files) {
       || gitLines(['ls-files', '--others', '--exclude-standard', '--', path]).length > 0)
   const lines = focused.split('\n')
   return [
-    ...miss('contract.revision !== 9', contract.revision === 9),
+    ...currentRevisionIssues(contract.revision, plan.stageBinding.contractRevision),
     ...miss('missing S1.Q1/S1.Q2 work-item IDs', same(stage.workItems, STAGE_IDS)),
     ...miss('missing eleven ownedChanges rows', same(owned, OWNED)),
     ...miss('revision-8 A1.1 argv missing the three split siblings', same(a11.argv, A11)),

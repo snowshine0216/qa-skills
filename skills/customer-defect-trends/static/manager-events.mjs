@@ -117,12 +117,10 @@ const onClick = async (ctx, event) => {
   if (split) return commit(ctx, withSplit(ctx.getState(), split.getAttribute('data-split-choice')))
   const featureRelease = event.target.closest('[data-feature-release]')
   if (featureRelease) {
-    const next = withFeatureRelease(
-      ctx.getState(),
-      featureRelease.getAttribute('data-feature-release'),
-    )
+    const next = withFeatureRelease(ctx.getState(), featureRelease.getAttribute('data-feature-release'))
     if (next === ctx.getState()) return true
     await loadFeatureRelease(ctx, next, ctx.getState())
+    ctx.syncLocation?.({ featureRelease: ctx.getState().featureRelease })
     return true
   }
   const controls = applyReleaseControl(ctx.getState(), event.target)

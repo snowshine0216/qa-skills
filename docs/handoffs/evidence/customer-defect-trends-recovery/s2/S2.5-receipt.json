@@ -1,0 +1,148 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "2",
+  "workItemId": "S2.5",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": ["R06", "R08", "R09", "R14", "R15"],
+  "packetDigest": "ed19dce73b9b851ca21136369689a9b94910f52ae9313624dd160c793c2f0318",
+  "planApproval": "user-message:2026-09-14-implement-stage2-plan",
+  "navigationDecision": {
+    "id": "D-NAV-01",
+    "status": "approved",
+    "destinations": ["Statistics", "Customer origins", "Released changes", "Investigation"],
+    "default": "Statistics"
+  },
+  "changedFiles": [
+    {
+      "path": "tools/cdt-recovery/scripts/capture.mjs",
+      "sha256": "08c5d32567329ec4f4bbb4c1b5f177a0fc2f538a4da6cddae8e5eada562fadb0"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "sha256": "91cf411fdaa1a4b0e73b99303179ad9eac5c6d4fbecf9efd91b84dd201051cff"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Journeys.mjs",
+      "sha256": "4d64f77c95d2516bfd53120a5f56ca3fc87ae2c7bf5ecedd93a8f24a896471f0",
+      "note": "sibling extracted so capture.mjs and stage2Capture.mjs stay under 200 lines"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage2Capture.test.mjs",
+      "sha256": "846760e4016f88ce81aaf322b754efef1a4f5531e3ac6c37c17107aee58f713c"
+    },
+    {
+      "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+      "sha256": "b1b6d47ec29abca8bda24047ebadb9b4bdfff86343f538854c2309a3b8d472df"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/navigation-capture.spec.mjs",
+      "sha256": "dce702dfcd21615f4d56d95f3f706091ee4be8f6a219db60b2df040dd4773566"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/S2.5-receipt.json"
+    }
+  ],
+  "functions": [
+    "executeProductionCapture",
+    "runStage2Capture",
+    "readStage2CaptureEvidence",
+    "parseCaptureArgv",
+    "sameIdentityValue",
+    "runStage2Playwright",
+    "S2-NAVIGATION-PARITY",
+    "S2-ORIGIN-MEMBERS"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run tools/cdt-recovery/test/evidence/stage2Capture.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+    "failingTitles": [
+      "stage 2 capture dispatches declared navigation journeys without stage 0 fallback",
+      "treats origin context as a deep value not an object reference",
+      "rejects live manager or origins fulfillment and fixture-as-live",
+      "rejects missing Stage 2 flags without undeclared-stage leftover",
+      "rejects a Stage 2 URL that is not the declared live instance or isolated localhost",
+      "rejects Stage 2 with missing or mismatched identity",
+      "rejects Stage 2 fixture-as-live claims"
+    ],
+    "existingCliTitlesStillPassing": [
+      "rejects an empty invocation with typed nonempty JSON",
+      "runs an injected hermetic capture and returns its written receipt",
+      "returns a typed runtime failure without an empty success",
+      "runs the actual isolated CLI at the requested port and rejects a non-local URL"
+    ],
+    "excerpts": [
+      {
+        "kind": "behavioral",
+        "title": "stage 2 capture dispatches declared navigation journeys without stage 0 fallback",
+        "excerpt": "AssertionError: expected [ 'UNDECLARED_BROWSER_STAGE' ] to not include 'UNDECLARED_BROWSER_STAGE'\nHEAD executeProductionCapture default registry is stage 0 only; runPlaywright hardcodes stage0.spec.mjs. Process adapter was not consulted."
+      },
+      {
+        "kind": "behavioral",
+        "title": "rejects missing Stage 2 flags without undeclared-stage leftover",
+        "excerpt": "AssertionError: expected [ 'UNDECLARED_BROWSER_STAGE' ] to include 'MISSING_STAGE2_CAPTURE_FLAGS'\n`--stage 2 --url http://127.0.0.1:4320/` parsed as a valid stage/url pair then failed as undeclared stage."
+      },
+      {
+        "kind": "behavioral",
+        "title": "rejects a Stage 2 URL that is not the declared live instance or isolated localhost",
+        "excerpt": "AssertionError: expected [ 'INVALID_CAPTURE_INVOCATION' ] to include 'UNDECLARED_BROWSER_URL'\nHEAD parseCliArgs allowed only `--stage`/`--url`, so Stage 2 `--mode/--output-root/--identity` returned null."
+      },
+      {
+        "kind": "behavioral",
+        "title": "treats origin context as a deep value not an object reference",
+        "excerpt": "AssertionError: expected true to be false\nHEAD identityIssues compared staticSha/snapshotId/bundleVersion/reviewRevision with === and ignored originContext, so a lineageRevision mismatch stayed valid."
+      },
+      {
+        "kind": "behavioral",
+        "title": "rejects live manager or origins fulfillment and fixture-as-live",
+        "excerpt": "AssertionError: expected [] to include 'LIVE_MANAGER_INTERCEPTION_FORBIDDEN'\nHEAD blocked only pathname === '/api/manager'; `/api/origins` fulfillment and sourceMode persisted-fixture on live were not issues."
+      }
+    ]
+  },
+  "greenEvidence": {
+    "commands": [
+      "npx vitest run tools/cdt-recovery/test/evidence/stage2Capture.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+      "env QA_SKILLS_MAIN_ROOT=<temp> CDT_RECOVERY_BROWSER_OUTPUT=<temp>/output/.../playwright CDT_RECOVERY_TARGET_URL=http://127.0.0.1:<ephemeral>/ CDT_RECOVERY_CAPTURE_MODE=candidate-isolated npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs navigation-capture.spec.mjs"
+    ],
+    "passCounts": {
+      "unit": {
+        "testFiles": 2,
+        "discovered": 11,
+        "executed": 11,
+        "passed": 11,
+        "failed": 0
+      },
+      "playwrightNavigationCaptureOptional": {
+        "testFiles": 1,
+        "projects": ["recovery-desktop", "recovery-mobile"],
+        "discovered": 4,
+        "executed": 4,
+        "passed": 4,
+        "failed": 0,
+        "note": "candidate-isolated against a temp primary output root and ephemeral localhost port; not live 4320 acceptance"
+      }
+    },
+    "discoveredTitles": [
+      "stage 2 capture dispatches declared navigation journeys without stage 0 fallback",
+      "treats origin context as a deep value not an object reference",
+      "rejects live manager or origins fulfillment and fixture-as-live",
+      "rejects missing Stage 2 flags without undeclared-stage leftover",
+      "rejects a Stage 2 URL that is not the declared live instance or isolated localhost",
+      "rejects Stage 2 with missing or mismatched identity",
+      "rejects Stage 2 fixture-as-live claims",
+      "rejects an empty invocation with typed nonempty JSON",
+      "runs an injected hermetic capture and returns its written receipt",
+      "returns a typed runtime failure without an empty success",
+      "runs the actual isolated CLI at the requested port and rejects a non-local URL",
+      "S2-NAVIGATION-PARITY@recovery-desktop",
+      "S2-ORIGIN-MEMBERS@recovery-desktop",
+      "S2-NAVIGATION-PARITY@recovery-mobile",
+      "S2-ORIGIN-MEMBERS@recovery-mobile"
+    ]
+  },
+  "unresolvedClaims": [
+    "Stage 2 is not complete. This receipt is implementation of S2.5 capture support only, not stage acceptance, merge, recrawl, or CURRENT.json authority.",
+    "E2.1 live acceptance is parent-owned. A missing or pre-existing 127.0.0.1:4320 listener is not GREEN acceptance. Live-unavailable returns realInstanceAcceptance:false and leaves E2.1 open.",
+    "67/9/58/10 remains a synthetic fixture illustration, not a live invariant. Capture compares UI members to the same captured API member set.",
+    "playwright.config.mjs was not changed; the default Stage 0 output path remains output/customer-defect-trends/recovery/s0/playwright unless CDT_RECOVERY_BROWSER_OUTPUT is set.",
+    "The C six-node reference is recorded as a future-layout constraint with currentProductionC:false. Case handoff asserts dossier-not-collected, not a production six-node dossier."
+  ]
+}

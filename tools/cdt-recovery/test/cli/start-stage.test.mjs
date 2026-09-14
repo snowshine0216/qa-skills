@@ -215,7 +215,7 @@ describe('startStage', () => {
     expect(result.packet).toMatchObject({ ownedPaths: authorizedPlanEdits })
   })
   test.each([
-    ['pending', () => {}],
+    ['pending', value => Object.assign(value.decisionGates[0], { status: 'pending-user-decision', userDecisionRef: null })],
     ['rejected', value => Object.assign(value.decisionGates[0], { status: 'rejected', userDecisionRef: 'user-message:nav-rejected' })],
     ['missing', value => { value.decisionGates = [] }],
     ['conflict', value => { value.decisionGates.push({ ...value.decisionGates[0] }) }],

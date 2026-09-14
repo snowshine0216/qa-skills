@@ -1,4 +1,5 @@
 import { escapeHtml } from './escape.mjs'
+import { renderSourceObservations } from './origins/observations.mjs'
 
 const formatNumber = (value) => {
   if (value == null || Number.isNaN(Number(value))) return '—'
@@ -26,9 +27,11 @@ const findingRow = (finding) => `
   </tr>
 `
 
-export function renderFindings(findings) {
-  if (!Array.isArray(findings)) return ''
+export function renderFindings(findings, sourceObservations) {
+  const descriptive = renderSourceObservations(sourceObservations)
+  if (!Array.isArray(findings)) return descriptive
   return `
+    ${descriptive}
     <section class="block" data-findings>
       <h2>Findings</h2>
       <p class="caption">Association claims only. Show a Wilson interval when it exists; otherwise not-estimable.</p>
