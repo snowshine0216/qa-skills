@@ -7,6 +7,7 @@ import { collectInventory } from '../git/inventory.mjs'
 import { readState } from '../git/readState.mjs'
 import { canonicalValueDigest } from '../contract/dispatch.mjs'
 import { resolveEvidenceInputs } from './inputManifest.mjs'
+import { isValidInventory } from './receipts.mjs'
 
 const exec = promisify(execFile)
 export const GIT_INVENTORY_MAX_BUFFER_BYTES = 64 * 1024 * 1024
@@ -17,11 +18,6 @@ const git = createGitRunner()
 const ENV_GROUPS = ['config', 'runtime', 'toolchain', 'fixtures', 'schema', 'claim']
 const sha256 = value => createHash('sha256').update(value).digest('hex')
 const issue = (code, expected, actual) => ({ code, requirementId: 'R15', evidenceId: 'evidence-lineage', expected, actual })
-const inventoryDigest = value => {
-  const { digest: _digest, ...body } = value ?? {}
-  return sha256(JSON.stringify(body))
-}
-
 const readEntry = async (root, declaration) => {
   const path = resolve(root, declaration.path); const stats = await lstat(path)
   const symlink = stats.isSymbolicLink(); const value = symlink ? Buffer.from(await readlink(path)) : await readFile(path)
@@ -105,16 +101,21 @@ const inventoryChanges = async ({ runner, root, baseline, current, currentLive }
 
 export const readEvidenceLineageState = async ({ repositoryRoot, evidenceLineage, baselineInventory,
   currentInventory, inventoriesByDigest = new Map(), stage, virtualInputs, readEvidenceArtifact, runner = git, readInput }) => {
-  const inventoryValid = value => value?.schema === 'cdt-git-inventory/v1' && value.digest === inventoryDigest(value)
   const deltas = evidenceLineage?.deltas ?? []
   const inventories = new Map(inventoriesByDigest); inventories.set(baselineInventory?.digest, baselineInventory)
   inventories.set(currentInventory?.digest, currentInventory)
   const required = new Set(deltas.flatMap(delta => [delta?.from?.inventoryDigest, delta?.to?.inventoryDigest]))
-  const invalid = [...required].filter(digest => !inventoryValid(inventories.get(digest)))
+  const invalid = [...required].filter(digest => !isValidInventory(inventories.get(digest)))
+  const headMismatches = deltas.flatMap(delta => [delta?.from, delta?.to]).filter(endpoint => {
+    const inventory = inventories.get(endpoint?.inventoryDigest)
+    return isValidInventory(inventory) && inventory.head !== endpoint?.commit
+  })
   const final = deltas.at(-1)?.to ?? { commit: baselineInventory?.head, inventoryDigest: baselineInventory?.digest }
   const shapeIssues = [
     ...(invalid.length === 0 ? []
       : [issue('INVALID_LINEAGE_INVENTORY_CHAIN', 'hash-verified inventory for every transition endpoint', invalid)]),
+    ...(headMismatches.length === 0 ? []
+      : [issue('LINEAGE_INVENTORY_HEAD_MISMATCH', 'inventory.head equals endpoint.commit', headMismatches)]),
     ...(final.commit === currentInventory?.head && final.inventoryDigest === currentInventory?.digest ? []
       : [issue('LINEAGE_CURRENT_ENDPOINT_MISMATCH', { commit: currentInventory?.head,
         inventoryDigest: currentInventory?.digest }, final)]),

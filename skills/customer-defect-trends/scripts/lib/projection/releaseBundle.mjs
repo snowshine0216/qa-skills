@@ -1,5 +1,6 @@
 import { projectFeatures } from './features.mjs'
 import { projectQuantitative } from './quantitative.mjs'
+import { readableInventory, readableMetrics, releaseReadiness } from '../analytics/releaseReadiness.mjs'
 
 const emptyAnalytics = () => projectQuantitative({})
 const unavailableFeatures = (features, release, availability) => ({
@@ -28,10 +29,17 @@ const scopedEvidence = (artifacts, available) => ({
   prevention: available ? artifacts['prevention.json'] ?? null : null,
 })
 
+const withSourceMetadata = (features, bundle) => ({
+  ...features,
+  sourceCompleteness: bundle.manifest?.inventory?.features?.completeness ?? (bundle.manifest?.availability === 'full-inventory' ? 'complete' : 'unknown'),
+  sourceReason: bundle.manifest?.inventory?.features?.reason ?? null,
+})
+
 export function projectReleaseBundle(projection, release, bundle) {
-  const available = bundle?.availability === 'full-inventory'
+  const inventoryAvailable = readableInventory(bundle)
+  const metricsAvailable = readableMetrics(bundle)
   const artifacts = bundle?.artifacts ?? {}
-  const features = available
+  const features = inventoryAvailable
     ? projectFeatures([mergeFeatures(artifacts['features.json'], artifacts['prs.json'])], { release })
     : null
   return {
@@ -39,8 +47,11 @@ export function projectReleaseBundle(projection, release, bundle) {
     featureRelease: release,
     availability: bundle?.availability ?? 'not-collected',
     bundleVersion: bundle?.version ?? null,
-    analytics: available ? projectQuantitative(artifacts['analytics.json']) : emptyAnalytics(),
-    features: features ?? unavailableFeatures(projection.features, release, bundle?.availability ?? 'not-collected'),
-    evidence: scopedEvidence(artifacts, available),
+    analytics: metricsAvailable ? projectQuantitative(artifacts['analytics.json']) : emptyAnalytics(),
+    features: features ? withSourceMetadata(features, bundle) : unavailableFeatures(projection.features, release, bundle?.availability ?? 'not-collected'),
+    evidence: scopedEvidence(artifacts, inventoryAvailable),
+    evidenceAvailability: bundle?.evidenceAvailability ?? null,
+    readiness: releaseReadiness(bundle),
+    lastAttempt: bundle?.lastAttempt ?? null,
   }
 }

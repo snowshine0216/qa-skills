@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "implementation-plan-review/v1",
+  "reviewType": "cross-stage",
+  "identity": "/cursor/stage1_quality_cross_review_completion",
+  "independent": true,
+  "reviewedAt": "2026-09-13T23:23:10Z",
+  "bindings": {
+    "planSha256": "7fd9c72e8405dfd493bca255ae2ea7b71051c62735ee0653fb5d50139b66d746",
+    "workItemsSha256": "59dc8c4b0f9e72f3090e8ca43a9838e0dd4d2c0eec787324d9a26ca9a9c2da12",
+    "titleCensusSha256": "b11e308351b65499e02db88ba56a54f004a385c828592bd41d1de88f756cd8ae",
+    "candidatePolicySha256": "e2a2b700494d66c5b2d806db0ed07024d0c811e298b8db875e21800bcf7b8357"
+  },
+  "findings": [
+    {
+      "issueId": "XS-CS-001",
+      "affectedWorkItems": ["S1.Q2", "S1.3", "S5.1-S5.5"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "R12 Stage 1 slice is readiness/withholding on S1.3; Stage 5 retains all-24 completion."
+    },
+    {
+      "issueId": "XS-CS-002",
+      "affectedWorkItems": ["S1.Q1", "S1.3"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "unavailableReleaseReadiness keeps the inventory/metrics DTO; Stage 5 deriveAcquisitionReadiness stays distinct."
+    },
+    {
+      "issueId": "XS-CS-003",
+      "affectedWorkItems": ["S1.Q1", "S1.Q2"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "Revision-9 A1.1 argv discovers every A1.1 expectedTest after the three sibling insertions."
+    },
+    {
+      "issueId": "XS-CS-004",
+      "affectedWorkItems": ["S1.Q2"],
+      "materiality": "non-material",
+      "disposition": "resolved",
+      "decision": "Focused stage1-plan A1.1 omitting capture.test.mjs is an allowed existing difference."
+    },
+    {
+      "issueId": "XS-CS-005",
+      "affectedWorkItems": ["S1.Q2"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "Hook placeholders are not live packet bytes; typed consumers still require SHA-256 after revision-9 rebuild."
+    },
+    {
+      "issueId": "XS-CS-006",
+      "affectedWorkItems": ["S1.Q1", "S1.Q2", "S1.G1"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "Remediation forces fresh A/E; accepted baseline/delta 1 stay immutable."
+    },
+    {
+      "issueId": "XS-CS-007",
+      "affectedWorkItems": ["S1.Q2", "S1.G1", "S1.5"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "Exclusion-wins does not overlap required S1.G1 artifacts or capture paths."
+    },
+    {
+      "issueId": "XS-CS-008",
+      "affectedWorkItems": ["S1.Q2", "S1.3"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "Canonical digest domains remain distinct; new helper modules are not new digest domains."
+    },
+    {
+      "issueId": "XS-CS-009",
+      "affectedWorkItems": ["S1.Q1", "S1.Q2"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "The eleven exact ownedChanges rows cover every new tools/cdt-recovery proposed pathIndex path."
+    },
+    {
+      "issueId": "XS-CS-010",
+      "affectedWorkItems": ["S1.Q1", "S1.Q2", "S1.2", "S1.3", "S1.4", "S1.5", "S1.G1"],
+      "materiality": "material",
+      "disposition": "resolved",
+      "decision": "S1.Q2 retargets S1.2/S1.3/S1.4/S1.5/S1.G1 runners so each expectedTest remains discoverable after the split."
+    }
+  ],
+  "openMaterialFindings": [],
+  "bindingConfirmed": true,
+  "verdict": "implementation-ready-after-explicit-user-approval"
+}

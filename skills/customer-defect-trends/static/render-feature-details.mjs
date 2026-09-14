@@ -18,6 +18,7 @@ const majorityLabel = (shown, captured) => (
 const featureCaption = (release, rows, n) => {
   const shown = rows.length
   const captured = capturedCount(rows)
+  if (!Number.isFinite(n)) return `Feature details — Jira Release ${release} · Feature census unavailable · ${GLOSSARY}`
   return `Feature details — Jira Release ${release} · ${shown}/${n} features · churn from ${captured}/${shown} with diffs (majority ${majorityLabel(shown, captured)}) · ${GLOSSARY}`
 }
 
@@ -93,17 +94,48 @@ const featureRow = (row) => {
   </tr>`
 }
 
+const humanState = (value) => String(value ?? 'not-collected').replaceAll('-', ' ')
+const featureTotal = (features) => Object.hasOwn(features, 'featureCount')
+  ? features.featureCount
+  : (features.rows ?? []).length
+
+const certificationLabel = (features) => {
+  const inventory = features.readiness?.inventory
+  if (inventory?.certified) return 'Certified complete'
+  if (inventory?.readable) return `Captured · certification unknown${inventory.reason ? ` · ${humanState(inventory.reason)}` : ''}`
+  return `Unavailable · ${humanState(inventory?.reason ?? features.availability)}`
+}
+
+const evidenceLabel = (features) => {
+  const evidence = features.source?.evidenceAvailability
+  if (!evidence) return 'Not available'
+  return `Requirements ${humanState(evidence.requirements)} · attempts ${humanState(evidence.attempts)}`
+}
+
+const breakableIdentity = (value) => (String(value ?? 'Unavailable').match(/.{1,16}/g) ?? [])
+  .map(escapeHtml).join('<wbr>')
+
+const featureMetadata = (features) => `<dl class="metrics" data-feature-source>
+  <div><dt>Inventory state</dt><dd data-feature-inventory-state>${escapeHtml(humanState(features.availability))}</dd></div>
+  <div><dt>Feature count</dt><dd data-feature-count>${Number.isFinite(features.featureCount) ? features.featureCount : 'Unknown'}</dd></div>
+  <div><dt>Certification</dt><dd data-feature-certification>${escapeHtml(certificationLabel(features))}</dd></div>
+  <div><dt>Bundle version</dt><dd data-feature-bundle-version>${escapeHtml(features.bundleVersion ?? 'Unavailable')}</dd></div>
+  <div><dt>Source revision</dt><dd data-feature-source-revision>${breakableIdentity(features.source?.attributionRevision)}</dd></div>
+  <div><dt>Optional evidence</dt><dd data-feature-evidence>${escapeHtml(evidenceLabel(features))}</dd></div>
+</dl>`
+
 export function renderFeatureDetails(features, state = {}) {
   if (features == null || !Array.isArray(features.rows)) return ''
   const release = selectedRelease(features, state)
   const rows = rowsFor(features, release)
   return `
-    <section class="block" data-feature-details>
+    <section class="block" data-feature-details data-selected-release="${escapeHtml(release)}">
       <h2>Feature details</h2>
-      <p class="caption">${escapeHtml(featureCaption(release, rows, (features.rows ?? []).length))}</p>
+      <p class="caption">${escapeHtml(featureCaption(release, rows, featureTotal(features)))}</p>
       ${features.availability && features.availability !== 'full-inventory'
         ? `<p data-feature-availability>${escapeHtml(features.availability.replaceAll('-', ' '))}</p>` : ''}
       ${releaseChips(features.releases ?? [], release)}
+      ${featureMetadata(features)}
       <table class="mix">
         <thead>
           <tr>

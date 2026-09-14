@@ -75,6 +75,7 @@ export function resolveRecordDecision({
   authorization = null,
   now,
   evidenceChanged = false,
+  evidenceChangedFields = {},
   autoEvents = {},
 } = {}) {
   const gatesPass = assessment?.outcome === 'classified'
@@ -86,7 +87,9 @@ export function resolveRecordDecision({
       human: overlayFor(humanOverlay, field),
       autoEvent: autoEvents[field] ?? null,
       authorization,
-      evidenceChanged,
+      evidenceChanged: Object.hasOwn(evidenceChangedFields, field)
+        ? evidenceChangedFields[field]
+        : evidenceChanged,
       gatesPass,
       outcome: assessment?.outcome,
       now,
