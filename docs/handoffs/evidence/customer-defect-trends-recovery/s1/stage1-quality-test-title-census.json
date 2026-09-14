@@ -1,0 +1,301 @@
+{
+  "schema": "cdt-stage1-test-title-census/v1",
+  "fixedPoint": "66c04fb676abe68b83ad795639195b7bdf4b2ece",
+  "command": "npx vitest list skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/classification/decisionContext.test.mjs skills/customer-defect-trends/scripts/test/classification/readerState.test.mjs skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs skills/customer-defect-trends/scripts/test/migration/legacyRelease.test.mjs skills/customer-defect-trends/scripts/test/refresh/assessment.test.mjs skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs tools/cdt-recovery/test/contract/schema.test.mjs tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs --json",
+  "sources": [
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs",
+      "sha256": "39914b52c912330a8014895df95ebe42bce87242cf871e5b41cb43e0f19c0a7e",
+      "discovered": 17
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/decisionContext.test.mjs",
+      "sha256": "449f8d7c967116811a6efdbd1c8d9498d7c1ce52d9e9611495335a26052a55da",
+      "discovered": 6
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/readerState.test.mjs",
+      "sha256": "6343a22490704b5d4f5be77dfa8a037569a2666426be620845bca184005cbe09",
+      "discovered": 11
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs",
+      "sha256": "d15a47997823dd050173279d696a2619275a55e11a485a044e183c33c8a7ecdf",
+      "discovered": 9
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/migration/legacyRelease.test.mjs",
+      "sha256": "9d37a6730021b4587ecebd0b558d1f49c824a10638cb6188efca51bb752ce6b4",
+      "discovered": 8
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/assessment.test.mjs",
+      "sha256": "6e499140fd6cbbe23dab4480116ea6bc04a9e442efbfe8d2de9ab44a5ebd45a9",
+      "discovered": 12
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs",
+      "sha256": "a1c8569532e5d1d9774f10b794d7c57133620eebf590541efddaec958012a2e9",
+      "discovered": 12
+    },
+    {
+      "path": "tools/cdt-recovery/test/contract/schema.test.mjs",
+      "sha256": "9b6b63f2d8a5c434f51bce5573ef2ebb841b2d89b4a0f215b8a02ca1484b3ef4",
+      "discovered": 35
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+      "sha256": "36270da37e0639f577191a19222944ca846f3b57d5624b7d00490b7895526ee2",
+      "discovered": 16
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+      "sha256": "9c9f7586930903789c3aa2ec8e53cd7f06f1ef59c68585e0980a58568f767361",
+      "discovered": 7
+    }
+  ],
+  "totalDiscovered": 133,
+  "uniqueTitles": 133,
+  "destinations": [
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs",
+      "titles": [
+        "release bundle paths > keeps derived bundles versioned within their release subtree",
+        "release bundle paths > rejects unsafe bundle versions",
+        "release bundle paths > changes the selected version when calculated-definition policy changes",
+        "release bundle availability > normalizes the explicit availability vocabulary",
+        "release bundle manifest > records the versioned cohort identity and every artifact digest",
+        "release bundle manifest > rejects schema and digest mismatches before publication",
+        "release bundle manifest > requires non-empty source digests for new full-inventory manifests while accepting legacy v1",
+        "release bundle manifest > requires complete v2 full-inventory cohort provenance without requiring report build scope",
+        "release bundle manifest > requires a parseable observation date and a positive observation-window length"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/releaseReadiness.test.mjs",
+      "titles": [
+        "release bundle manifest > validates captured v3 inventory against release, source hashes, and unique members",
+        "release bundle manifest > v1 and v2 compatibility does not certify partial inventories",
+        "release bundle manifest > failed v3 inventory metadata cannot make captured members readable",
+        "release bundle manifest > readiness derives duplicate availability, schema, and inventory fields from the validated manifest",
+        "release bundle manifest > v3 PR inventory requires a valid role-bound artifact for the same release",
+        "release bundle manifest > v3 full availability cannot certify unknown inventory or absent evidence provenance",
+        "release bundle manifest > v3 validation reports a malformed Feature membership without throwing",
+        "release bundle manifest > v3 validation reports a null Feature member without throwing"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/decisionContext.test.mjs",
+      "titles": [
+        "persisted decision context > first acceptance requires a valid current timestamp",
+        "persisted decision context > persisted reload retains conflict for an unchanged accepted class after changed evidence",
+        "persisted decision context > repeated refresh carries the original invalidation across unchanged evidence",
+        "persisted decision context > newer explicit acceptance clears only its field until another digest changes"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/decisionContextCompatibility.test.mjs",
+      "titles": [
+        "persisted decision context > stale or tampered v2 context fails closed while strict drafter v1 stays compatible",
+        "persisted decision context > allows the first acceptance on an unchanged previously unaccepted context"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/readerState.test.mjs",
+      "titles": [
+        "decorateRecord > returns a new object and never mutates the record or draft",
+        "decorateRecord > keeps human/record overlay values over a leftover draft",
+        "decorateRecord > fills unlabeled overlay fields from the draft",
+        "decorateRecord > keeps the human RCA value on conflict and still attaches decision.rca.conflict",
+        "decorateRecord > exposes a public decision without currentlyVerifiedFields",
+        "verifiedRecords > keeps currentlyVerified fields and excludes conflicted and proposed",
+        "decisionFromSidecar persisted context > fails closed and strips private metadata when persisted v2 context is missing"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/readerStateProjection.test.mjs",
+      "titles": [
+        "chartRecordsFor > keeps proposed and unverified chart values and drops conflicted, withdrawn, and stale",
+        "humanOverlayFromRecord > reads overlay acceptedAt stamps onto deliverySurface, capability, and rcaClass",
+        "assessmentSummary > keeps outcome, testingGapSubtype, and digest and drops customer secrets",
+        "summarizeDecisions > counts states with an explicit population denominator"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs",
+      "titles": [
+        "persisted release selection contract > same release on first load and explicit selection has identical Feature members",
+        "persisted release selection contract > pinned metric members do not drift during release switching; context-pinned metric detail reads retained snapshot or returns stale_context 409",
+        "persisted release selection contract > legacy stale release selection returns 409 without changing its error code"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/releaseSelectionFailures.test.mjs",
+      "titles": [
+        "persisted release selection contract > corrupt required artifact is not a valid empty release",
+        "persisted release selection contract > failed required inventory does not replace last readable selection",
+        "persisted release selection contract > stale empty projection does not hide a valid persisted legacy Feature census",
+        "persisted release selection contract > release descriptors count validated bundle members instead of stale projection rows",
+        "persisted release selection contract > actual lineage-only releases remain distinct from empty uncollected cohort directories",
+        "persisted release selection contract > pinned Feature metadata stays bound to the requested retained bundle"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/assessment.test.mjs",
+      "titles": [
+        "humanOverlayFromRecord > maps independently accepted overlay fields and ignores unset stamps",
+        "runRefresh assessment integration > default fixture runRefresh writes one evidence and assessment sidecar per active key and completes",
+        "runRefresh assessment integration > empty or missing assessment batch cannot publish CURRENT"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentConflict.test.mjs",
+      "titles": [
+        "runRefresh assessment integration > REF-01 Previously classified issue gains new RCA evidence keeps human class conflicted",
+        "runRefresh assessment integration > REF-07 Shared plan digest changes while Jira issue does not refresh the assessment",
+        "runRefresh assessment integration > REF-10 Human-accepted class conflicts with fresh evidence without a stale verified label"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentFinalization.test.mjs",
+      "titles": [
+        "runRefresh assessment integration > final published projection and export bind finalized assessment and evidence hashes",
+        "runRefresh assessment integration > does not stamp overlay fields via automatic acceptance",
+        "runRefresh assessment integration > haltForAssessment writes evidence and does not replace CURRENT",
+        "runRefresh assessment integration > writes an assessment spawn manifest without overlay draft schema when requested"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/assessmentPersistence.test.mjs",
+      "titles": [
+        "runRefresh assessment integration > changed evidence with an unchanged accepted class stays conflicted after persisted reload",
+        "runRefresh assessment integration > carries an unresolved assessment conflict through unchanged refresh and re-entry"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs",
+      "titles": [
+        "release bundle publication > publishes one validated version atomically and reads only its selected release",
+        "release bundle publication > keeps the prior complete pointer when candidate validation fails",
+        "release bundle publication > retains the last complete selection while storing a partial candidate for diagnosis",
+        "release bundle publication > reads an exact published version after the current pointer advances",
+        "release bundle publication > rejects null artifacts and treats a missing selected artifact as failed",
+        "release bundle publication > does not mistake a legitimate missing:true artifact payload for an absent file",
+        "release bundle publication > corrupt required artifact is not a valid empty release"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/releaseBundleFailures.test.mjs",
+      "titles": [
+        "release bundle publication > keeps the prior pointer when the pre-publication freshness check races",
+        "release bundle publication > keeps selected same-version bytes intact when a conflicting candidate fails verification",
+        "release bundle publication > returns explicit not-collected status instead of falling back to another release",
+        "release bundle publication > failed required inventory does not replace last readable selection",
+        "release bundle publication > does not select a failed required inventory when no readable version exists"
+      ]
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/migrateRelease.test.mjs",
+      "titles": [
+        "legacy release migration > legacy migration preserves source hashes and is idempotent",
+        "legacy release migration > invalid legacy release identity blocks publication",
+        "legacy release migration > legacy migration rejects stale snapshot lineage and decision pins",
+        "legacy release migration > rejects CURRENT generation change between root resolution and baseline pin",
+        "legacy release migration > rejects global analytics mutation after candidate derivation",
+        "legacy release migration > already readable current inventory skips migration publication",
+        "legacy release migration > migration rollback retains newer reviewed history",
+        "legacy release migration > validated v2 partial upgrade preserves original artifacts without certifying missing evidence"
+      ]
+    },
+    {
+      "path": "tools/cdt-recovery/test/contract/schema.test.mjs",
+      "titles": [
+        "validateContract > validates the tracked execution contract and every approved plan digest",
+        "validateContract > accepts the required cdt-stage-contract/v1 topology",
+        "validateContract > requires a reviewed personal repository declaration and exact transition artifact paths",
+        "validateContract > rejects malformed topology: wrong schema",
+        "validateContract > rejects malformed topology: missing stage",
+        "validateContract > rejects malformed topology: reordered stages",
+        "validateContract > rejects malformed topology: wrong dependency",
+        "validateContract > rejects malformed topology: stage targeting final base",
+        "validateContract > rejects model policy drift in role",
+        "validateContract > rejects model policy drift in model",
+        "validateContract > rejects model policy drift in reasoningEffort",
+        "validateContract > rejects model policy drift in fallback",
+        "validateContract > rejects an incomplete R01-R15 baseline",
+        "validateContract > rejects a changed accepted requirement digest",
+        "validateContract > requires a complete companion plan digest set",
+        "validateContract > rejects requirement stage references outside the frozen topology",
+        "validateContract > rejects malformed amendment records",
+        "validateContract > keeps Stage 0 workflow approval separate from pending product design",
+        "validateContract > rejects unsafe integration topology: integration equals final base",
+        "validateContract > rejects unsafe integration topology: integration is main",
+        "validateContract > rejects unsafe integration topology: integration is master",
+        "validateContract > rejects unsafe integration topology: unreviewed integration target",
+        "validateContract > rejects invalid pathCatalog: missing catalog",
+        "validateContract > rejects invalid pathCatalog: duplicate path",
+        "validateContract > rejects invalid pathCatalog: unsafe path",
+        "validateContract > rejects invalid pathCatalog: null row",
+        "validateContract > rejects invalid pathCatalog: uncovered owned path"
+      ]
+    },
+    {
+      "path": "tools/cdt-recovery/test/contract/schemaAmendments.test.mjs",
+      "titles": [
+        "validateContract > accepts an approved amendment bound to requirement digest and contract revision",
+        "validateContract > rejects amendment digest/revision drift and false approval",
+        "validateContract > rejects a changed R11 row against the separately frozen source baseline",
+        "validateContract > rejects a self-consistent alternate R11 contract against injected source text",
+        "validateContract > rejects duplicate/conflicting gates and requires exactly one Stage 2 reference",
+        "validateContract > exposes the Stage 2 decision-readiness seam without treating pending as approved",
+        "validateContract > rejects final-base drift from the reviewed topology",
+        "validateContract > validates and freezes unique safe metadata-only stage paths"
+      ]
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+      "titles": [
+        "evidence input identities > builds a canonical manifest only from a complete authoritative snapshot",
+        "evidence lineage > docs-only delta reuses unchanged evidence and rejects incomplete lineage",
+        "evidence lineage > accepts an exact provenance-only delta after unchanged captured bytes are committed",
+        "evidence lineage > accepts a replacement receipt for an affected manifest and rejects forged reuse",
+        "evidence lineage > rejects a hash-valid report whose actual decision and reviewer do not match the delta",
+        "evidence lineage > reruns an environment-only manifest change without inventing a file change",
+        "evidence lineage > binds reused acceptance to the same evidence claim",
+        "evidence lineage > rejects endpoint discontinuity even when the delta digest and caller facts are self-consistent",
+        "evidence lineage > rejects non-independent reviewer even when the delta digest and caller facts are self-consistent",
+        "evidence lineage > rejects uncovered path even when the delta digest and caller facts are self-consistent",
+        "evidence lineage > rejects free caller manifest even when the delta digest and caller facts are self-consistent",
+        "evidence lineage > rejects replacement receipt presented as reuse even when the delta digest and caller facts are self-consistent"
+      ]
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/evidenceLineageDelta.test.mjs",
+      "titles": [
+        "evidence lineage > accepts an exact declared metadata-only change without historical coverage",
+        "evidence lineage > rejects undeclared wrong-stage unknown-classification covered-path and manifest-affecting metadata-only dispositions",
+        "evidence lineage > requires the active-stage metadata-only declaration to match reviewed dispositions exactly",
+        "evidence lineage > validates each rerun against its own intermediate manifest in a multi-delta chain"
+      ]
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
+      "titles": [
+        "v2 evidence reuse gate > composes real v2 lineage while retaining independent hard-gate failures",
+        "v2 evidence reuse gate > loads immutable artifacts while taking transitions and current manifests only from runtime state",
+        "v2 evidence reuse gate > binds composed closure to verified evidence inputs without rebinding provenance to current Git",
+        "v2 evidence reuse gate > verifies terminal metadata after merge without feeding terminal identity into execution evidence"
+      ]
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/inventoryRegistryGate.test.mjs",
+      "titles": [
+        "v2 evidence reuse gate > closure gate accepts explicitly declared metadata-only delta through a lineage inventory registry",
+        "v2 evidence reuse gate > rejects unsafe tampered changing-reader duplicate and head-mismatched inventory registry entries",
+        "v2 evidence reuse gate > keeps revision-7 absent fields and legacy endpoint-local inventory references compatible"
+      ]
+    }
+  ],
+  "preservationRule": "After splitting, each of these original titles must be discovered exactly once at its bound destination. New remediation-only quality/binding or pure migration titles are allowed when separately enumerated in the remediation receipt."
+}
+

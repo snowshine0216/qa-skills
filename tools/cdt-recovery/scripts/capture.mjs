@@ -127,7 +127,7 @@ import { readPlaywrightEvidence } from './lib/evidence/playwrightCapture.mjs'
 import { projectPlaywrightResults } from './lib/evidence/playwrightReport.mjs'
 const MODES = new Set(['live', 'candidate-isolated']); const HASH = /^[a-f0-9]{64}$/
 const PNG_KINDS = { 'png-recovery-desktop': 'png-desktop', 'png-recovery-mobile': 'png-mobile' }
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'); const CONFIG = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs')
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'); const CONFIG = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs'); const STAGE0_SPEC = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/stage0.spec.mjs')
 const BASE_JOURNEYS = ['S0-PERSISTED-SOURCE', 'S0-REFERENCE-PARITY']; const VIEWPORTS = { 'recovery-desktop': { width: 1440, height: 1000 }, 'recovery-mobile': { width: 390, height: 844 } }
 const STAGE0_JOURNEYS = Object.keys(VIEWPORTS).flatMap(project => BASE_JOURNEYS.map(id => `${id}@${project}`))
 const digestFile = path => { const bytes = readFileSync(path); return { sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length } }
@@ -141,7 +141,7 @@ const traceNavigation = trace => traceRows(trace).find(row => row.snapshot?._res
   && row.snapshot?.response?.status === 200)?.snapshot?.request?.url
 const runPlaywright = (outputRoot, requestedUrl, expectedJourneyIds) => {
   const browserRoot = resolve(outputRoot, 'playwright')
-  execFileSync('npx', ['playwright', 'test', '--config', CONFIG], {
+  execFileSync('npx', ['playwright', 'test', STAGE0_SPEC, '--config', CONFIG], {
     cwd: ROOT, env: { ...process.env, CDT_RECOVERY_BROWSER_OUTPUT: browserRoot, CDT_RECOVERY_TARGET_URL: requestedUrl },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

@@ -3,7 +3,13 @@ import { assessRecord } from '../classification/assess.mjs'
 import { validateAssessmentBatch } from '../classification/batch.mjs'
 import { sourceBundleDigest } from '../classification/digest.mjs'
 import { resolveRecordDecision } from '../classification/effectiveDecision.mjs'
+import {
+  createPersistedAssessment,
+  evidenceChangedFields,
+  publicAssessment,
+} from '../classification/decisionContext.mjs'
 import { assessmentPath } from './store.mjs'
+import { historyRoot } from './store.mjs'
 
 export const DEFAULT_ASSESSMENT_VERSIONS = Object.freeze({
   classifierVersion: 'customer-defect-trends-classifier/v1',
@@ -33,22 +39,19 @@ export function digestByKeyFromLookups(lookups = {}) {
 
 async function loadPreviousAssessment(previousRoot, key) {
   if (!previousRoot) return null
-  return readJson(assessmentPath(previousRoot, key), null)
+  return await readJson(assessmentPath(previousRoot, key), null)
+    ?? readJson(assessmentPath(historyRoot(previousRoot), key), null)
 }
 
 async function defaultAssessRecords({ records, lookups, snapshotId, previousRoot, versions }) {
-  const assessments = []
-  for (const record of records) {
-    assessments.push(assessRecord({
-      key: record.key,
-      snapshotId,
-      lookup: lookups[record.key],
-      proposal: {},
-      versions,
-      previousAssessment: await loadPreviousAssessment(previousRoot, record.key),
-    }))
-  }
-  return assessments
+  return Promise.all(records.map(async (record) => assessRecord({
+    key: record.key,
+    snapshotId,
+    lookup: lookups[record.key],
+    proposal: {},
+    versions,
+    previousAssessment: await loadPreviousAssessment(previousRoot, record.key),
+  })))
 }
 
 export async function collectAssessments({
@@ -73,25 +76,25 @@ export async function writeAssessments(staging, assessments) {
   }
 }
 
-function digestChanged(previous, assessment) {
-  return Boolean(previous && previous.sourceBundleDigest !== assessment.sourceBundleDigest)
+export async function resolveDecisions({ records, assessments, now } = {}) {
+  const byKey = Object.fromEntries((assessments ?? []).map((row) => [row.key, row]))
+  return Object.fromEntries((records ?? []).map((record) => [record.key, resolveRecordDecision({
+    assessment: publicAssessment(byKey[record.key]),
+    humanOverlay: humanOverlayFromRecord(record),
+    authorization: null,
+    now,
+    evidenceChangedFields: evidenceChangedFields({ assessment: byKey[record.key], record }),
+  })]))
 }
 
-export async function resolveDecisions({ records, assessments, previousRoot, now } = {}) {
-  const byKey = Object.fromEntries((assessments ?? []).map((row) => [row.key, row]))
-  const decisions = {}
-  for (const record of records) {
-    const assessment = byKey[record.key]
-    const previous = await loadPreviousAssessment(previousRoot, record.key)
-    decisions[record.key] = resolveRecordDecision({
-      assessment,
-      humanOverlay: humanOverlayFromRecord(record),
-      authorization: null,
-      now,
-      evidenceChanged: digestChanged(previous, assessment),
-    })
-  }
-  return decisions
+async function promoteAssessments({ records, assessments, previousRoot, at }) {
+  const byKey = Object.fromEntries(assessments.map((row) => [row.key, row]))
+  return Promise.all(records.map(async (record) => createPersistedAssessment({
+    assessment: byKey[record.key],
+    previousAssessment: await loadPreviousAssessment(previousRoot, record.key),
+    record,
+    at,
+  })))
 }
 
 export async function integrateAssessments({
@@ -106,8 +109,9 @@ export async function integrateAssessments({
     digestByKey: digestByKeyFromLookups(lookups),
     assessments,
   })
-  await writeAssessments(staging, assessments)
-  const decisions = await resolveDecisions({ records, assessments, previousRoot, now: at })
+  const persisted = await promoteAssessments({ records, assessments, previousRoot, at })
+  await writeAssessments(staging, persisted)
+  const decisions = await resolveDecisions({ records, assessments: persisted, now: at })
   await options.writeProjection(staging)
   await options.writeExport(staging)
   return { assessments, decisions }

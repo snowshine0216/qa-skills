@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { validatePersonalRepositoryDeclaration } from '../evidence/installation.mjs';
+import { createHash } from 'node:crypto'; import { validatePersonalRepositoryDeclaration } from '../evidence/installation.mjs';
 const HASH = /^[a-f0-9]{64}$/;
 const REQUIRED_REQUIREMENTS = Array.from({ length: 15 }, (_, index) => `R${String(index + 1).padStart(2, '0')}`);
 const REQUIRED_STAGES = Array.from({ length: 8 }, (_, index) => String(index));
@@ -12,8 +11,8 @@ const isSafePath = (value) => isText(value) && value !== '.' && !value.startsWit
 const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const problem = (code, path, expected, actual) => ({ code, path, expected, actual });
-const requireText = (issues, value, path) => isText(value) ? issues : [...issues, problem('MISSING_FIELD', path, 'non-empty string', value)];
-const requireHash = (issues, value, path) => HASH.test(value ?? '') ? issues : [...issues, problem('INVALID_DIGEST', path, '64 lowercase hex characters', value)];
+const requireText = (issues, value, path) => isText(value) ? issues : [...issues, problem('MISSING_FIELD', path, 'non-empty string', value)]; const requireHash = (issues, value, path) => HASH.test(value ?? '') ? issues : [...issues, problem('INVALID_DIGEST', path, '64 lowercase hex characters', value)];
+const metadataOnlyIssues = (value, path) => value === undefined || (Array.isArray(value) && value.length > 0 && value.every(isSafePath) && new Set(value).size === value.length) ? [] : [problem('INVALID_METADATA_ONLY_CHANGES', path, 'unique nonempty safe exact paths', value)];
 const validateApprovedPlan = (approvedPlan) => {
   if (!isObject(approvedPlan)) return [problem('MISSING_FIELD', 'approvedPlan', 'object', approvedPlan)];
   const basics = requireHash(requireText(requireText([], approvedPlan.path, 'approvedPlan.path'), approvedPlan.approvalRef, 'approvedPlan.approvalRef'), approvedPlan.sha256, 'approvedPlan.sha256');
@@ -74,6 +73,7 @@ const validateApprovedPlan = (approvedPlan) => {
     ...validateVisual(stage.visual, id),
     ...(!Array.isArray(stage.mandatorySourceAttempts) ? [problem('MISSING_FIELD', `stages.${id}.mandatorySourceAttempts`, 'array', stage.mandatorySourceAttempts)] : []),
     ...(!Array.isArray(stage.decisionRefs) ? [problem('MISSING_FIELD', `stages.${id}.decisionRefs`, 'array', stage.decisionRefs)] : []),
+    ...metadataOnlyIssues(stage.metadataOnlyChanges, `stages.${id}.metadataOnlyChanges`),
     ...requireText([], stage.rollback, `stages.${id}.rollback`)];
 };
 const validateTopology = (contract) => {

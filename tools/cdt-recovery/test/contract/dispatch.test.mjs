@@ -56,6 +56,19 @@ describe('canonical dispatch contract', () => {
     expect(dispatchPacketIssues(result.packet)).toEqual([])
   })
 
+  test('freezes the exact stage metadata-only declaration into dispatch', async () => {
+    const { createDispatchPacket, dispatchPacketIssues } = await loadDispatch(); const value = await fixture()
+    value.stage.metadataOnlyChanges = ['docs/handoffs/stage-1.md']
+    value.basePacket.metadataOnlyChanges = [...value.stage.metadataOnlyChanges]
+    const result = createDispatchPacket(value)
+    expect(result.packet.metadataOnlyChanges).toEqual(value.stage.metadataOnlyChanges)
+    value.stage.metadataOnlyChanges[0] = 'changed-after-dispatch.md'
+    expect(result.packet.metadataOnlyChanges).toEqual(['docs/handoffs/stage-1.md'])
+    expect(dispatchPacketIssues(result.packet)).toEqual([])
+    const missing = await fixture(); missing.stage.metadataOnlyChanges = ['docs/handoffs/stage-1.md']
+    expect(codes(createDispatchPacket(missing))).toContain('METADATA_ONLY_BINDING_MISMATCH')
+  })
+
   test.each([
     ['plan schema', value => { value.implementationPlan.schemaVersion = 'legacy/v1' }, 'IMPLEMENTATION_PLAN_SELECTION_MISMATCH'],
     ['selected item ID', value => { value.implementationPlan.workItems[0].id = 'S1.1' }, 'IMPLEMENTATION_PLAN_SELECTION_MISMATCH'],
