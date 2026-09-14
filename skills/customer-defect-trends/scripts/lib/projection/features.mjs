@@ -6,7 +6,6 @@ import { releaseCohortId } from '../analytics/releaseCohort.mjs'
 import { isReleaseToken } from '../analytics/releaseJql.mjs'
 import { displayFeatureOutcome } from '../introduction/display.mjs'
 import { readReleaseBundle } from '../refresh/releaseBundle.mjs'
-import { readableInventory } from '../analytics/releaseReadiness.mjs'
 
 const GLOSSARY =
   'unresolved means no Feature↔customer link yet; it is not no-known-escape.'
@@ -115,7 +114,7 @@ async function readCohortSidecar(dir, name) {
 
 async function readBundleSidecar(snapshotRoot, release) {
   const bundle = await readReleaseBundle(snapshotRoot, release)
-  if (bundle.version == null || !readableInventory(bundle)) return null
+  if (bundle.version == null || bundle.availability !== 'full-inventory') return null
   const features = bundle.artifacts['features.json']
   if (features == null || !isReleaseToken(features.release)) return null
   const byKey = prRowByKey(bundle.artifacts['prs.json'])

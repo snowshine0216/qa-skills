@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { readJson, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { deriveTiming } from '../clock/timing.mjs'
 import { writeCustomerIndex } from '../customer/index.mjs'
 import { writeIssuePreview } from '../customer/preview.mjs'
@@ -12,7 +12,7 @@ import {
   recordFromIssue,
 } from '../source/refresh.mjs'
 import { loadExistingRecord } from './previous.mjs'
-import { assessmentPath, historyRoot, timingPath } from './store.mjs'
+import { historyRoot, timingPath } from './store.mjs'
 
 export async function createStagingDir(staging) {
   await mkdir(staging, { recursive: true })
@@ -37,14 +37,7 @@ export async function copyInactiveHistory({ staging, inactive, previousRoot }) {
   for (const { key } of inactive) {
     const record = await loadExistingRecord(previousRoot, key)
     if (record) await writeRecord(historyRoot(staging), record)
-    const assessment = await loadExistingAssessment(previousRoot, key)
-    if (assessment) await writeJsonAtomic(assessmentPath(historyRoot(staging), key), assessment)
   }
-}
-
-async function loadExistingAssessment(root, key) {
-  return await readJson(assessmentPath(root, key), null)
-    ?? readJson(assessmentPath(historyRoot(root), key), null)
 }
 
 export async function writeActiveTiming({ staging, issues, changelogs, snapshotAt }) {

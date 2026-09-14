@@ -23,27 +23,24 @@ describe('v2 evidence reuse gate', () => {
     const evidence = { evidenceId: 'A0.1', requirementIds: ['R15'], reportArtifact: reportRef, bindings: { historical: true } }
     const wrapperBytes = Buffer.from(JSON.stringify({ schema: 'cdt-evidence-receipt/v2', evidenceId: 'A0.1',
       manifestDigest: manifest.digest, evidence })); const wrapper = { path: 'receipts/a.json', sha256: sha(wrapperBytes) }
-    const candidate = { commit: oid('a'), tree: oid('b') }
-    const inventoryBody = { schema: 'cdt-git-inventory/v1', head: candidate.commit, tracked: [], untracked: [] }
-    const baselineInventory = { ...inventoryBody, digest: sha(JSON.stringify(inventoryBody)) }
-    const inventoryBytes = Buffer.from(JSON.stringify(baselineInventory)); const inventoryDigest = baselineInventory.digest
+    const candidate = { commit: oid('a'), tree: oid('b') }; const inventoryDigest = sha('inventory')
     const baselineBody = { schema: 'cdt-evidence-baseline/v2', candidate, inventoryDigest, manifests: [manifest],
       acceptanceRefs: [], evidence: [{ evidenceId: 'A0.1', manifestDigest: manifest.digest, receipt: wrapper,
         acceptanceRefs: [] }], coverage: [] }
     const baselineBytes = Buffer.from(JSON.stringify(baselineBody)); const baselineRef = { path: 'baseline.json', sha256: sha(baselineBytes) }
-    const inventoryRef = artifact('inventory.json', inventoryBytes)
+    const inventoryRef = artifact('inventory.json', '{}')
     const evidenceLineage = { schema: 'cdt-evidence-lineage/v2', baseline: { artifact: baselineRef, candidate,
       inventoryDigest, inventoryArtifact: inventoryRef, manifests: [manifest], acceptanceRefs: [] }, deltas: [],
       manifestDeclarations: [{ evidenceId: 'A0.1', command: { argv: ['node', 'test.mjs'], cwd: '.' } }] }
     const values = new Map([[baselineRef.path, baselineBytes], [wrapper.path, wrapperBytes], [reportRef.path, reportBytes],
-      [inventoryRef.path, inventoryBytes]])
+      [inventoryRef.path, Buffer.from('{}')]])
     const valid = { valid: true, issues: [] }; const hardFailure = { valid: false, issues: [{ code: 'WRONG_INTEGRATION_TARGET' }] }
     const stage = { id: '0', branch: 'codex/s0', automated: [{ id: 'A0.1', argv: ['node', 'test.mjs'], cwd: '.',
       expectedTests: ['passes'] }], visual: [], ownedChanges: [] }
-    const receipts = { evidenceLineage, dispatchBindings: {}, baselineInventory, approval: {} }
+    const receipts = { evidenceLineage, dispatchBindings: {}, baselineInventory: { digest: inventoryDigest }, approval: {} }
     const outcomes = await evaluateClosure({ contract: { repo: { integration: 'codex/integration' }, requirements: [] }, stage,
       receipts, sourceOutcome: valid, readArtifact: path => values.get(path), readRepositoryBytes: () => Buffer.alloc(0),
-      repositoryRoot: '.', collectCurrentInventory: async () => baselineInventory,
+      repositoryRoot: '.', collectCurrentInventory: async () => ({ digest: inventoryDigest }),
       readRepositoryState: async () => ({ actual: {} }), readModelState: async () => ({}), readText: async () => '',
       readEvidenceLineageState: async () => ({ authoritativeTransitions: [], currentManifests: [manifest], issues: [] }),
       validators: { validateContract: () => valid, assessReadiness: () => valid, verifyRepositoryBindings: () => ({ ...valid, binding: {} }),
@@ -63,13 +60,11 @@ describe('v2 evidence reuse gate', () => {
     const validateEvidenceLineage = input => ({ valid: true, affectedIds: [], issues: [],
       effectiveEvidence: [{ evidenceId: 'A0.1', receipt, manifestDigest: sha('inputs'), acceptanceRefs: [] }], input })
     const values = new Map([[baseline.path, Buffer.from('baseline')], [receipt.path, Buffer.from(JSON.stringify({ evidenceId: 'A0.1' }))]])
-    const result = validateLineageClosure({ evidenceLineage, runtime,
-      stage: { id: '0', automated: [], metadataOnlyChanges: ['docs/handoff.md'] },
+    const result = validateLineageClosure({ evidenceLineage, runtime, stage: { id: '0', automated: [] },
       readArtifact: path => values.get(path), validateEvidenceLineage })
     expect(result.lineage.input.authoritativeTransitions).toBe(runtime.authoritativeTransitions)
     expect(result.lineage.input.currentManifests).toBe(runtime.currentManifests)
     expect(result.receipts.testRuns).toEqual([{ evidenceId: 'A0.1' }])
-    expect(result.lineage.input.metadataOnlyChanges).toEqual(['docs/handoff.md'])
   })
 
   test('binds composed closure to verified evidence inputs without rebinding provenance to current Git', () => {
@@ -100,6 +95,7 @@ describe('v2 evidence reuse gate', () => {
     const result = validateTerminalMetadata(input)
     expect(result).toMatchObject({ valid: true, receipt: { schema: 'cdt-terminal-metadata/v1',
       executionPacketDigest: sha('packet'), reachable: true }, issues: [] })
+
     const tampered = structuredClone({ ...input, artifactBytes: undefined }); tampered.artifactBytes = input.artifactBytes
     tampered.authoritativeGit.changedPaths.push('src/gate.mjs')
     expect(validateTerminalMetadata(tampered).issues.map(row => row.code)).toContain('TERMINAL_METADATA_DELTA_MISMATCH')

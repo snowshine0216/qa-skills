@@ -36,7 +36,6 @@ const cohortOf = (options) => options?.cohort ?? options?.features ?? null
 const cohortRelease = (cohort, options) => options?.featureRelease ?? cohort.release
 
 const cohortCount = (cohort, release) => {
-  if (Object.hasOwn(cohort, 'featureCount')) return cohort.featureCount
   const rows = Array.isArray(cohort.rows) ? cohort.rows : []
   const matched = rows.filter((row) => row.release === release)
   return matched.length > 0 ? matched.length : rows.length
@@ -55,7 +54,6 @@ const metricsHeading = (options) => {
   const release = cohort == null ? null : cohortRelease(cohort, options)
   if (!release) return 'Metrics'
   const n = cohortCount(cohort, release)
-  if (!Number.isFinite(n)) return `Metrics — Jira Release ${release} · census unavailable`
   const captured = capturedDiffsOf(cohort, release)
   if (captured == null) return `Metrics — Jira Release ${release} · ${n} features`
   return `Metrics — Jira Release ${release} · ${n} features · ${captured}/${n} features with diffs`

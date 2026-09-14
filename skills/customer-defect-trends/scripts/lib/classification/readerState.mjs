@@ -1,6 +1,5 @@
 import { resolveRecordDecision } from './effectiveDecision.mjs'
 import { ASSESSMENT_FIELDS, DECISION_STATES } from './schema.mjs'
-import { evidenceChangedFields, publicAssessment } from './decisionContext.mjs'
 
 const copyList = (value) => [...(value ?? [])]
 
@@ -72,7 +71,7 @@ export function decorateRecord({ record, assessment = null, decision = null, dra
     capability: effective.capability,
     rcaClass: effective.rcaClass,
     rcaGist: effective.rcaGist,
-    assessment: publicAssessment(assessment),
+    assessment: assessment ?? null,
     decision: publicDecision(decision),
     draft: draft ?? null,
     effective,
@@ -108,10 +107,9 @@ export function humanOverlayFromRecord(record) {
 export function decisionFromSidecar(record, assessment, now) {
   if (!assessment) return record?.decision ?? null
   return resolveRecordDecision({
-    assessment: publicAssessment(assessment),
+    assessment,
     humanOverlay: humanOverlayFromRecord(record),
     now,
-    evidenceChangedFields: evidenceChangedFields({ assessment, record }),
   })
 }
 

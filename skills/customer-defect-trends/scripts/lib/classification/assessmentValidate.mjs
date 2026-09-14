@@ -8,10 +8,7 @@ import {
   RCA_FIELD_KEYS,
   TERMINAL_OUTCOMES,
   TESTING_GAP_SUBTYPES,
-  PERSISTED_ASSESSMENT_KEYS,
-  PERSISTED_ASSESSMENT_SCHEMA_VERSION,
 } from './schema.mjs'
-import { assertDecisionContextShape } from './decisionContextValidate.mjs'
 
 const isStringArray = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string')
 
@@ -73,20 +70,4 @@ export function assertAssessmentShape(assessment) {
   assertListField(assessment.proposed.deliverySurface, 'proposed.deliverySurface')
   assertListField(assessment.proposed.capability, 'proposed.capability')
   assertRca(assessment.proposed.rca)
-}
-
-function drafterProjection(assessment) {
-  const { decisionContext: ignored, ...core } = assessment
-  void ignored
-  return { ...core, schemaVersion: ASSESSMENT_SCHEMA_VERSION }
-}
-
-export function assertPersistedAssessmentShape(assessment) {
-  assertExactKeys(assessment, PERSISTED_ASSESSMENT_KEYS, 'persisted assessment')
-  if (assessment.schemaVersion !== PERSISTED_ASSESSMENT_SCHEMA_VERSION) {
-    throw new Error('persisted assessment schemaVersion is invalid')
-  }
-  assertAssessmentShape(drafterProjection(assessment))
-  assertDecisionContextShape(assessment)
-  return assessment
 }

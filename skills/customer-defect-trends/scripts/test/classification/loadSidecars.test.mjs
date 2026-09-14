@@ -58,28 +58,4 @@ describe('loadSidecars', () => {
     expect(decorated.assessment.outcome).toBe('classified')
     expect(record.rcaClass).toBe('spec-gap')
   })
-
-  it('does not certify a human value when persisted v2 context is missing', async () => {
-    const snapshotRoot = tempRoot()
-    const record = trendsRecord({
-      key: 'BCFR-T001',
-      rcaClass: 'missed-test',
-      rcaGist: 'Coverage missed the export filter.',
-      overlay: { rcaAcceptedAt: '2026-08-01T00:00:00.000Z' },
-    })
-    await writeJsonAtomic(join(snapshotRoot, 'assessments', 'BCFR-T001.json'), {
-      key: 'BCFR-T001',
-      schemaVersion: 'customer-defect-trends-assessment/v2',
-      snapshotId: 'snap-1',
-      outcome: 'classified',
-      sourceBundleDigest: 'c'.repeat(64),
-      proposed: { rca: { value: 'missed-test' } },
-    })
-
-    const [decorated] = await decorateRecordsFromSidecars([record], snapshotRoot)
-    expect(decorated.decision.rca.state).toBe('conflicted')
-    expect(decorated.decision.rca.currentlyVerified).toBe(false)
-    expect(decorated.assessment.schemaVersion).toBe('customer-defect-trends-assessment/v1')
-    expect(decorated.assessment).not.toHaveProperty('decisionContext')
-  })
 })

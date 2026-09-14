@@ -1,4 +1,6 @@
-import { createHash } from 'node:crypto'; import { posix } from 'node:path'; import { classifyOwnership } from '../git/inventory.mjs'
+import { createHash } from 'node:crypto'
+import { posix } from 'node:path'
+import { classifyOwnership } from '../git/inventory.mjs'
 const HASH = /^[a-f0-9]{64}$/; const BLOB = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
 const FILE_MODES = new Set(['100644', '100755', '120000', null]); const MODES = new Set(['live', 'candidate-isolated'])
 const NODE_LABELS = ['Customer issue', 'Introducing change', 'Affected artifact', 'Applicable tests', 'Investigation', 'Learning action']
@@ -9,8 +11,10 @@ const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 const byPathBytes = (left, right) => Buffer.compare(Buffer.from(left.path), Buffer.from(right.path)); const canonicalRows = rows => [...rows].sort(byPathBytes)
 const nonEmpty = value => Array.isArray(value) && value.length > 0
 const uniqueText = value => Array.isArray(value) && value.every(item => typeof item === 'string' && item.length > 0) && new Set(value).size === value.length
-const safePath = value => typeof value === 'string' && value.length > 0 && !posix.isAbsolute(value) && !value.includes('\\') && !value.split('/').includes('..') && posix.normalize(value) === value
-const issue = (code, receipt, expected, actual) => ({ code, requirementId: receipt?.requirementIds?.[0] ?? null, evidenceId: receipt?.evidenceId ?? null, expected, actual })
+const safePath = value => typeof value === 'string' && value.length > 0 && !posix.isAbsolute(value)
+  && !value.includes('\\') && !value.split('/').includes('..') && posix.normalize(value) === value
+const issue = (code, receipt, expected, actual) => ({ code, requirementId: receipt?.requirementIds?.[0] ?? null,
+  evidenceId: receipt?.evidenceId ?? null, expected, actual })
 const bindingIssues = (expected, receipt, lineage) => lineage?.schema === 'cdt-evidence-lineage-result/v2' && lineage.valid
   ? [] : same(receipt?.bindings, expected)
   ? [] : [issue('STALE_EVIDENCE_BINDING', receipt, expected, receipt?.bindings)]
@@ -28,15 +32,14 @@ const itemProjectionValid = value => {
 export const validateDispatchBindings = ({ contract, stage, receipts, repository, model }) => {
   const value = receipts?.dispatchBindings; const repositoryBinding = repository?.binding ?? {}
   const v2 = receipts?.evidenceLineage?.schema === 'cdt-evidence-lineage/v2'
-  const typedTransition = typeof stage?.handoffPath === 'string' && typeof stage?.transitionReceiptPath === 'string'; const fields = [...DISPATCH_FIELDS, ...(v2 ? ['evidenceLineage'] : []), ...(stage?.metadataOnlyChanges ? ['metadataOnlyChanges'] : [])]
-    .filter(field => (field !== 'personalRepository' || contract?.personalRepository) && (!TRANSITION_FIELDS.has(field) || typedTransition))
+  const typedTransition = typeof stage?.handoffPath === 'string' && typeof stage?.transitionReceiptPath === 'string'; const fields = [...DISPATCH_FIELDS,
+    ...(v2 ? ['evidenceLineage'] : [])].filter(field => (field !== 'personalRepository' || contract?.personalRepository) && (!TRANSITION_FIELDS.has(field) || typedTransition))
   if (!exactKeys(value, fields)) return { valid: false, issues: [dispatchIssue('INVALID_DISPATCH_BINDINGS', fields, value)] }
   const expectedRequirements = (contract?.requirements ?? []).filter(row => row.stages?.includes(String(stage?.id))).map(row => row.id)
   const pathsValid = [value.ownedPaths, value.protectedForeignPaths].every(rows => uniqueText(rows) && rows.every(safePath))
   const coreValid = value.schema === 'cdt-stage-dispatch/v1' && value.stageId === String(stage?.id) && value.workstreamId === contract?.workstreamId
     && value.contractRevision === contract?.revision && value.milestone === stage?.milestone && value.branch === stage?.branch
     && value.integration === contract?.repo?.integration && same(value.personalRepository, contract?.personalRepository)
-    && same(value.metadataOnlyChanges, stage?.metadataOnlyChanges)
     && same(value.requirementIds, expectedRequirements) && (!v2 || same(value.evidenceLineage, receipts.evidenceLineage))
     && same(value.ownedChanges, stage?.ownedChanges) && same(value.automated, stage?.automated) && same(value.visual, stage?.visual)
   const sourcesValid = value.approvedPlan?.path === contract?.approvedPlan?.path && same(value.approvedPlan?.digestSet, repositoryBinding.planDigestSet)
@@ -151,7 +154,7 @@ const validInventoryRows = value => value.tracked.every(row => isObject(row) && 
   && validIdentity(row.index) && validIdentity(row.worktree))
   && value.untracked.every(row => isObject(row) && safePath(row.path) && BLOB.test(row.blob ?? '') && FILE_MODES.has(row.mode))
   && new Set([...value.tracked, ...value.untracked].map(row => row.path)).size === value.tracked.length + value.untracked.length
-export const isValidInventory = value => isObject(value) && value.schema === 'cdt-git-inventory/v1'
+const validInventory = value => isObject(value) && value.schema === 'cdt-git-inventory/v1'
   && Array.isArray(value.tracked) && Array.isArray(value.untracked) && HASH.test(value.digest ?? '')
   && validInventoryRows(value) && inventoryDigest(value) === value.digest
 const retained = row => row.disposition !== 'unchanged'
@@ -179,7 +182,7 @@ export const validateOwnershipEvidence = ({ contract, stage, receipts, currentIn
   const baseline = receipts?.baselineInventory; const allowed = receipts?.allowedChanges; const reviewed = receipts?.reviewedDispositions
   const changeRowsValid = Array.isArray(allowed) && allowed.every(row => validChange(row, contract, stage))
     && new Set(allowed.map(row => row?.path)).size === allowed.length
-  const inventoryValid = isValidInventory(baseline) && isValidInventory(currentInventory)
+  const inventoryValid = validInventory(baseline) && validInventory(currentInventory)
   const reviewedValid = Array.isArray(reviewed) && reviewed.every(row => isObject(row) && safePath(row.path)
     && ['owned', 'foreign'].includes(row.disposition)) && new Set(reviewed.map(row => row?.path)).size === reviewed.length
   const shapeIssues = [

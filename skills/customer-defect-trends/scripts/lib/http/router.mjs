@@ -3,7 +3,6 @@ import { createMetricsHandlers, dispatchMetricsRead } from './metrics.mjs'
 import { createOverlayReadHandlers, dispatchOverlayRead } from './overlayReads.mjs'
 import { createPreventionHandlers, dispatchPreventionRead } from './prevention.mjs'
 import { createReadHandlers } from './reads.mjs'
-import { parseReleaseRequest } from './releaseContext.mjs'
 import { writeError, writeJson } from './security.mjs'
 import { serveStatic } from './static.mjs'
 import { createOverlayWriteHandlers, dispatchDraftHalt, dispatchOverlayWrite } from './writes.mjs'
@@ -44,11 +43,7 @@ function parseClick(params) {
 async function dispatchRead(handlers, request) {
   if (request.method !== 'GET') return null
   const url = parseUrl(request)
-  if (url.pathname === '/api/manager') {
-    const selection = parseReleaseRequest(url)
-    if (selection.error) return selection
-    return handlers.manager(selection.release, selection.bundleVersion, selection.context)
-  }
+  if (url.pathname === '/api/manager') return handlers.manager(url.searchParams.get('release') ?? undefined)
   if (url.pathname === '/api/manager/bucket') {
     const click = parseClick(url.searchParams)
     if (click.error) return click
@@ -57,18 +52,6 @@ async function dispatchRead(handlers, request) {
   const issue = url.pathname.match(ISSUE)
   if (issue) return handlers.issue(decodeURIComponent(issue[1]))
   return null
-}
-
-const errorStatus = (error) => {
-  if (error === 'invalid_query') return 400
-  if (error === 'stale_context' || error === 'stale_release_selection') return 409
-  return 404
-}
-
-const writeResultError = (response, result) => {
-  const status = errorStatus(result.error)
-  if (result.error === 'stale_context') return writeJson(response, status, result)
-  return writeError(response, status, result.error)
 }
 
 export async function handleRequest(request, response, options) {
@@ -80,10 +63,11 @@ export async function handleRequest(request, response, options) {
   const overlayWrites = createOverlayWriteHandlers(options)
   try {
     const read = await dispatchRead(reads, request)
-    if (read?.error) return writeResultError(response, read)
+    if (read?.error === 'invalid_query') return writeError(response, 400, 'invalid_query')
+    if (read?.error) return writeError(response, 404, read.error)
     if (read) return writeJson(response, 200, read)
     const metricsRead = await dispatchMetricsRead(metrics, request)
-    if (metricsRead?.error) return writeResultError(response, metricsRead)
+    if (metricsRead?.error) return writeError(response, 404, metricsRead.error)
     if (metricsRead) return writeJson(response, 200, metricsRead)
     const investigationRead = await dispatchInvestigationRead(investigation, request)
     if (investigationRead?.error) return writeError(response, 404, investigationRead.error)
