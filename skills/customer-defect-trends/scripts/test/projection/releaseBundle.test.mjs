@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectReleaseBundle } from '../../lib/projection/releaseBundle.mjs'
 import { readFeatureSidecars } from '../../lib/projection/features.mjs'
+import { digestOf } from '../../lib/delivery/digest.mjs'
+import { createReleaseBundleManifest, RELEASE_BUNDLE_V3_SCHEMA_VERSION } from '../../lib/analytics/releaseBundle.mjs'
 
 const dirs = []
 const tempRoot = () => {
@@ -16,23 +18,60 @@ afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, f
 
 const base = Object.freeze({ strip: { population: 7 }, analytics: { metrics: [{ value: 999 }] }, features: null })
 
+const capturedBundle = () => {
+  const artifacts = {
+    'features.json': { release: '25.12', features: [{ key: 'F12-A' }, { key: 'F12-B' }] },
+    'prs.json': { features: [{ key: 'F12-A', storyKeys: ['S-1'], prs: [] }] },
+  }
+  const sourceDigest = digestOf({ path: 'legacy/features.json' })
+  const prsSourceDigest = digestOf({ path: 'legacy/prs.json' })
+  const manifest = createReleaseBundleManifest({
+    schemaVersion: RELEASE_BUNDLE_V3_SCHEMA_VERSION,
+    release: '25.12', version: 'v3-partial', availability: 'partial', artifacts,
+    cohort: { snapshotId: 'snap-1', attributionRevision: 'lineage-r1', definitionPolicy: 'policy-v1', sourceDigests: { features: sourceDigest } },
+    inventory: {
+      features: { status: 'captured', count: 2, completeness: 'unknown', reason: 'legacy-query-receipt-missing', sourceDigest },
+      prs: { status: 'captured', completeness: 'partial', sourceDigest: prsSourceDigest },
+    },
+    evidenceAvailability: { requirements: 'not-collected', attempts: 'not-collected' },
+    migration: {
+      from: 'release-bundle-v2',
+      sourceDigests: { 'features.json': sourceDigest, 'prs.json': prsSourceDigest },
+      previousBundleVersion: 'v2-original',
+    },
+  })
+  return { ...manifest, manifest, release: '25.12', artifacts }
+}
+
+const completeBundle = () => {
+  const artifacts = {
+    'analytics.json': { metrics: [{ metricId: 'released-change-volume', value: 11 }] },
+    'features.json': { release: '25.11', features: [{ key: 'FEAT-11' }] },
+    'prs.json': { features: [{ key: 'FEAT-11', prs: [{ url: 'https://example.test/11' }] }] },
+    'pr-evidence.json': [], 'metric-reconciliation.json': {}, 'evidence-ledgers.json': {},
+    'evidence-attempts.json': {}, 'findings.json': {}, 'prevention.json': {},
+  }
+  const manifest = createReleaseBundleManifest({
+    release: '25.11', version: 'r1', availability: 'full-inventory', artifacts,
+    cohort: {
+      snapshotId: 'snap-1', attributionRevision: 'lineage-r1', definitionPolicy: 'policy-v1',
+      sourceDigests: { features: 'source-hash' },
+      observationWindow: { asOf: '2026-09-13T00:00:00.000Z', days: 90 },
+    },
+  })
+  return { ...manifest, manifest, release: '25.11', artifacts }
+}
+
 describe('projectReleaseBundle', () => {
   it('replaces only release-scoped fields with one selected complete bundle', () => {
-    const result = projectReleaseBundle(base, '25.11', {
-      version: 'r1', availability: 'full-inventory', cohort: { snapshotId: 'snap-1' },
-      artifacts: {
-        'analytics.json': { metrics: [{ metricId: 'released-change-volume', value: 11 }] },
-        'features.json': { release: '25.11', features: [{ key: 'FEAT-11' }] },
-        'prs.json': { features: [{ key: 'FEAT-11', prs: [{ url: 'https://example.test/11' }] }] },
-      },
-    })
+    const result = projectReleaseBundle(base, '25.11', completeBundle())
     expect(result.strip).toEqual(base.strip)
     expect(result.featureRelease).toBe('25.11')
     expect(result.bundleVersion).toBe('r1')
     expect(result.analytics.metrics).toEqual(expect.arrayContaining([expect.objectContaining({ value: 11 })]))
     expect(result.features.rows.map((row) => row.key)).toEqual(['FEAT-11'])
     expect(result.features.rows[0].prs).toEqual([{ url: 'https://example.test/11' }])
-    expect(result.evidence).toEqual({ ledgers: null, attempts: null, findings: null, prevention: null })
+    expect(result.evidence).toEqual({ ledgers: {}, attempts: {}, findings: {}, prevention: {} })
   })
 
   it('exposes unavailable selection with empty scoped fields instead of global values', () => {
@@ -52,5 +91,31 @@ describe('projectReleaseBundle', () => {
     writeFileSync(join(cohort, 'features.json'), '{"release":"25.12","features":[{"key":"LEGACY-1"}]}\n')
 
     await expect(readFeatureSidecars(root)).resolves.toEqual([])
+  })
+
+  it('optional evidence gaps do not hide a valid Feature census', () => {
+    const bundle = capturedBundle()
+    const result = projectReleaseBundle(base, '25.12', bundle)
+    expect(result.features.rows.map((row) => row.key)).toEqual(['F12-A', 'F12-B'])
+    expect(result.features).toMatchObject({ sourceCompleteness: 'unknown', sourceReason: 'legacy-query-receipt-missing' })
+    expect(result.analytics.metrics).toEqual([])
+    expect(result.readiness).toEqual({
+      inventory: { readable: true, certified: false, reason: 'legacy-query-receipt-missing' },
+      metrics: { readable: false, reason: 'inventory-or-analytics-certification-incomplete' },
+    })
+    expect(result.evidenceAvailability).toEqual({ requirements: 'not-collected', attempts: 'not-collected' })
+
+    const corrupt = {
+      ...bundle,
+      artifacts: { ...bundle.artifacts, 'features.json': { ...bundle.artifacts['features.json'], features: [{ key: 'CORRUPT' }] } },
+    }
+    expect(projectReleaseBundle(base, '25.12', corrupt).features.rows).toEqual([])
+    const legacyManifest = createReleaseBundleManifest({
+      release: '25.12', version: 'legacy-partial', availability: 'partial', artifacts: bundle.artifacts,
+    })
+    const legacyPartial = {
+      ...legacyManifest, manifest: legacyManifest, release: '25.12', artifacts: bundle.artifacts,
+    }
+    expect(projectReleaseBundle(base, '25.12', legacyPartial).features.rows).toEqual([])
   })
 })

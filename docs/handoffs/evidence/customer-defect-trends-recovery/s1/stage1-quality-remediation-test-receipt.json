@@ -1,0 +1,155 @@
+{
+  "schema": "cdt-stage1-quality-remediation-test-receipt/v1",
+  "stageId": "1",
+  "workItemIds": ["S1.Q1", "S1.Q2"],
+  "requirementIds": ["R12", "R15"],
+  "recordedAt": "2026-09-14T00:40:15Z",
+  "authority": {
+    "plan": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-plan.md",
+      "sha256": "7fd9c72e8405dfd493bca255ae2ea7b71051c62735ee0653fb5d50139b66d746"
+    },
+    "workItems": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-work-items.json",
+      "sha256": "59dc8c4b0f9e72f3090e8ca43a9838e0dd4d2c0eec787324d9a26ca9a9c2da12"
+    },
+    "approval": {
+      "ref": "user-message:2026-09-14-approve",
+      "scope": "S1.Q1-then-S1.Q2-implementation-only"
+    }
+  },
+  "contract": {
+    "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+    "revision": 9,
+    "sha256": "561317e0168f17c6f48e248bfdbe0c9e257a57e30a3230be6c4bc7a3f4ccfbe6"
+  },
+  "canonicalStage1Plan": {
+    "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json",
+    "fileSha256": "d2967ed9b95dc22fc0c1f64b93167ff3bdb134dbb0f76f77080541016fcdccf4",
+    "canonicalSha256": "6dc12dfebb42e5a62e0179c9b8e5589c934e6f623cdb7f30e0ffe48cbaa501b9"
+  },
+  "census": {
+    "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-test-title-census.json",
+    "sha256": "b11e308351b65499e02db88ba56a54f004a385c828592bd41d1de88f756cd8ae",
+    "originalTitles": 133,
+    "preservation": "each original title discovered exactly once at its bound destination"
+  },
+  "candidatePolicy": {
+    "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-pr-candidate-policy.json",
+    "sha256": "e2a2b700494d66c5b2d806db0ed07024d0c811e298b8db875e21800bcf7b8357"
+  },
+  "red": [
+    {
+      "workItemId": "S1.Q1",
+      "claim": "Stage 1 changed modules violate size, cleanup, readiness-builder, runtime-mirror, and census-destination rules",
+      "command": "npx vitest run tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs",
+      "exitCode": 1,
+      "attestation": "implementer-observed-before-green",
+      "implementer": "c8e496d8-dcc4-4536-a37b-f92d2ad65200",
+      "namedViolations": [
+        "nine oversized modules 337/232/311/267/525/225/221/237/274",
+        "parseArgs 54",
+        "validateEvidenceLineage 70",
+        "evaluateClosure 69",
+        "REF-01 60",
+        "REF-10 57",
+        "inventory-registry it 84",
+        "five module-level cleanup arrays",
+        "duplicate unavailable readiness builders",
+        "eight runtime titles in test/migration/legacyRelease.test.mjs"
+      ]
+    },
+    {
+      "workItemId": "S1.Q2",
+      "claim": "revision-8 identities omit R12, S1.Q1/S1.Q2, capture provenance, split A1.1 argv, eleven ownedChanges rows, and retargeted runners",
+      "command": "npx vitest run tools/cdt-recovery/test/contract/stage1Binding.test.mjs",
+      "exitCode": 1,
+      "attestation": "implementer-observed-before-green",
+      "implementer": "c6b32dbd-dc3c-4c57-ae80-012d19c5330b",
+      "namedViolations": [
+        "missing R12 on stageBinding",
+        "missing S1.Q1/S1.Q2 work-item IDs",
+        "absent capture provenance on S1.5",
+        "revision-8 A1.1 argv missing three split siblings",
+        "missing eleven ownedChanges rows",
+        "stale S1.2/S1.3/S1.4/S1.5/S1.G1 runners"
+      ]
+    }
+  ],
+  "green": [
+    {
+      "id": "A-Q1",
+      "command": "npx vitest run tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs",
+      "exitCode": 0,
+      "files": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "attestation": "parent-executed"
+    },
+    {
+      "id": "A-Q2",
+      "command": "npx vitest run tools/cdt-recovery/test/contract/stage1Binding.test.mjs",
+      "exitCode": 0,
+      "files": 1,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "attestation": "parent-executed"
+    },
+    {
+      "id": "A-Q3",
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs skills/customer-defect-trends/scripts/test/http/releaseSelectionFailures.test.mjs skills/customer-defect-trends/scripts/test/migration/legacyRelease.test.mjs skills/customer-defect-trends/scripts/test/runtime/migrateRelease.test.mjs skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/refresh/releaseBundleFailures.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseReadiness.test.mjs",
+      "exitCode": 0,
+      "files": 9,
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "attestation": "parent-executed"
+    },
+    {
+      "id": "A-Q4",
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test",
+      "exitCode": 0,
+      "files": 218,
+      "passed": 1359,
+      "failed": 0,
+      "skipped": 0,
+      "attestation": "parent-executed"
+    },
+    {
+      "id": "A-Q5",
+      "command": "npx vitest run tools/cdt-recovery/test",
+      "exitCode": 0,
+      "files": 32,
+      "passed": 380,
+      "failed": 0,
+      "skipped": 0,
+      "attestation": "parent-executed"
+    },
+    {
+      "id": "A-Q6",
+      "command": "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-work-items.json --root /Users/xuyin/.codex/worktrees/a2cf/qa-skills",
+      "exitCode": 0,
+      "ready": true,
+      "issues": [],
+      "attestation": "parent-executed"
+    }
+  ],
+  "newTitles": [
+    "Stage 1 changed modules satisfy repository size immutability and mirrored-layout rules",
+    "Stage 1 canonical plan matches contract requirements work items and owned candidate paths",
+    "legacy release builders > buildLegacyReleaseCandidate is idempotent and withholds unverified analytics",
+    "legacy release builders > buildLegacyReleaseCandidate copies bound analytics.json",
+    "legacy release builders > buildLegacyReleaseCandidate rejects identity, duplicate, malformed, and ambiguous sources",
+    "legacy release builders > reconcileLegacyRelease reports added and removed Feature keys"
+  ],
+  "acceptedBaselineMutated": false,
+  "acceptedDeltaMutated": false,
+  "closureGateRun": false,
+  "aggregateMetadataRefreshed": false,
+  "liveCampaignMutated": false,
+  "stage2Started": false,
+  "committed": false,
+  "prOpened": false
+}

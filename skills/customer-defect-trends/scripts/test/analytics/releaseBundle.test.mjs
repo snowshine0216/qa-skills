@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { digestOf } from '../../lib/delivery/digest.mjs'
 import {
-  RELEASE_AVAILABILITY,
   RELEASE_BUNDLE_SCHEMA_VERSION,
+  RELEASE_AVAILABILITY,
   createReleaseBundleManifest,
   contentDerivedBundleVersion,
   migrateReleaseBundleManifest,
@@ -12,14 +12,9 @@ import {
   releaseBundleVersionDir,
   validateReleaseBundleManifest,
 } from '../../lib/analytics/releaseBundle.mjs'
+import { releaseBundleFixture } from './fixtures/releaseBundle.mjs'
 
-const root = '/tmp/customer-defect-trends/snapshots/snap-1'
-const artifacts = {
-  'features.json': [{ key: 'FEAT-1' }],
-  'analytics.json': { metrics: [] },
-  'prs.json': {}, 'pr-evidence.json': [], 'metric-reconciliation.json': {}, 'evidence-ledgers.json': {},
-  'evidence-attempts.json': {}, 'findings.json': {}, 'prevention.json': {},
-}
+const { root, artifacts } = releaseBundleFixture()
 
 describe('release bundle paths', () => {
   it('keeps derived bundles versioned within their release subtree', () => {

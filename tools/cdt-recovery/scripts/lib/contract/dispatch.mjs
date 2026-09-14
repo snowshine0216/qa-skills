@@ -29,6 +29,8 @@ const issue = (code, expected, actual) => ({ code, requirementId: 'R15', evidenc
 const add = (condition, code, expected, actual) => condition ? [] : [issue(code, expected, actual)]
 const unique = values => new Set(values).size === values.length
 const within = (path, root) => path === root || (root.endsWith('/') && path.startsWith(root))
+const metadataPathsValid = value => value === undefined
+  || (textList(value) && unique(value) && value.every(safePath))
 
 export const packetCore = packet => {
   const { packetDigest: _digest, ...body } = packet
@@ -145,6 +147,8 @@ export const createDispatchPacket = ({ basePacket, stage, implementationPlan, re
     ...add(implementationPlan?.schemaVersion === 'implementation-plan/v1' && same(items.map(item => item?.id), ids),
       'IMPLEMENTATION_PLAN_SELECTION_MISMATCH', ids, items.map(item => item?.id)),
     ...itemIssues(items, stageId, ids), ...transitionIssues(basePacket),
+    ...add(metadataPathsValid(stage?.metadataOnlyChanges) && same(basePacket?.metadataOnlyChanges,
+      stage?.metadataOnlyChanges), 'METADATA_ONLY_BINDING_MISMATCH', stage?.metadataOnlyChanges, basePacket?.metadataOnlyChanges),
     ...validatePersonalRepositoryDeclaration(basePacket.personalRepository).issues,
     ...readinessIssues(readinessResult, planSha256, ids),
     ...reviewIssues(planReviews, planSha256, ids, readinessResult?.reviewItems), ...approvalIssues(planApproval, stageId, planSha256, ids),
@@ -159,7 +163,8 @@ export const createDispatchPacket = ({ basePacket, stage, implementationPlan, re
     implementationPlan: structuredClone(implementationPlan), implementationPlanSha256: planSha256,
     ...projections(items), readinessResult: structuredClone(readinessResult), planReviews: structuredClone(planReviews),
     planApproval: structuredClone(planApproval), ownedPaths: [...ownedPaths], protectedForeignPaths: [...protectedForeignPaths],
-    nonGoals: [...nonGoals], contractSha256, closureGateHook: structuredClone(closureGateHook) }
+    nonGoals: [...nonGoals], contractSha256, closureGateHook: structuredClone(closureGateHook),
+    ...(stage.metadataOnlyChanges ? { metadataOnlyChanges: [...stage.metadataOnlyChanges] } : {}) }
   const packetDigest = canonicalValueDigest(packetCore(packet))
   return { valid: true, issues: [], packet: { ...packet, packetDigest,
     closureGateHook: { ...packet.closureGateHook, expected: { ...packet.closureGateHook.expected, packetSha256: packetDigest } } } }
@@ -175,6 +180,8 @@ export const dispatchPacketIssues = packet => {
     ...add(packet?.implementationPlan?.schemaVersion === 'implementation-plan/v1'
       && same(packet?.implementationPlan?.workItems, items), 'IMPLEMENTATION_PLAN_SELECTION_MISMATCH', items, packet?.implementationPlan),
     ...itemIssues(items, String(packet?.stageId), ids), ...transitionIssues(packet),
+    ...add(metadataPathsValid(packet?.metadataOnlyChanges), 'METADATA_ONLY_BINDING_MISMATCH',
+      'optional unique safe exact paths', packet?.metadataOnlyChanges),
     ...validatePersonalRepositoryDeclaration(packet?.personalRepository).issues,
     ...add(packet?.implementationPlanSha256 === planSha256, 'IMPLEMENTATION_PLAN_DIGEST_MISMATCH', planSha256, packet?.implementationPlanSha256),
     ...Object.entries(derived).flatMap(([field, value]) => add(same(packet?.[field], value), 'DISPATCH_PROJECTION_MISMATCH', { field, value }, packet?.[field])),

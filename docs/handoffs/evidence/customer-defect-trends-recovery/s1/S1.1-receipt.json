@@ -1,0 +1,136 @@
+{
+  "schema": "cdt-work-item-final-review-receipt/v1",
+  "stageId": "1",
+  "workItemId": "S1.1",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": [
+    "R06",
+    "R09"
+  ],
+  "entryPacketDigest": "d153fca1a8b539efc811ecc58c8c6701a69034d77175fe39234d14437e6d577b",
+  "contractSha256": "114718cf50eeab38045c7c18f00bc33276cf19aa59391bdf615575ee97625491",
+  "entryPacketArtifact": {
+    "path": "dispatch-packet-final.json",
+    "sha256": "fb29862bc569c36d29fc6f7729c77bec081ab33e8370fea975adb1928305abd6"
+  },
+  "evidenceRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-13-stage1/s1",
+  "sourceHashes": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs",
+      "sha256": "9472859270e75c5d0986736da74c2c834bb337b430ee9b8af7fe8e3a3e7ccdbd"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/serve.mjs",
+      "sha256": "e02c81d1857631c507e59dd3bb35aa268ad6f6439afcdb29589dc6ad09725412"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs",
+      "sha256": "d15a47997823dd050173279d696a2619275a55e11a485a044e183c33c8a7ecdf"
+    }
+  ],
+  "automatedEvidence": [
+    {
+      "evidenceId": "A1.1",
+      "argv": [
+        "npx",
+        "vitest",
+        "run",
+        "skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs",
+        "skills/customer-defect-trends/scripts/test/migration/legacyRelease.test.mjs",
+        "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+        "skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs",
+        "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs"
+      ],
+      "normalizedReportArtifact": {
+        "path": "test-reports/A1.1.json",
+        "sha256": "85899f7864e90a06f69060e956eaea2e92547f557a5f294bbc60957cfd445b44"
+      },
+      "originalReportArtifact": {
+        "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-13-stage1/s1/A1.1-report.json",
+        "sha256": "9590d895c5581c84efb1701211fee09da380f8c84919198f247edacb7d70cb1f"
+      },
+      "counts": {
+        "discovered": 50,
+        "executed": 50,
+        "passed": 50,
+        "skipped": 0
+      },
+      "expectedTestsAllPassed": true
+    },
+    {
+      "evidenceId": "A1.2",
+      "argv": [
+        "npx",
+        "vitest",
+        "run",
+        "skills/customer-defect-trends/scripts/test"
+      ],
+      "normalizedReportArtifact": {
+        "path": "test-reports/A1.2.json",
+        "sha256": "52c525088b3c53af1868177f0a5d3cd70752f2f24aee1098a92dbe0d0fc0d3e4"
+      },
+      "originalReportArtifact": {
+        "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-13-stage1/s1/A1.2-report.json",
+        "sha256": "9e6b298d45e57bef1f68c0f073ee5c3271e50c62ef26b6be2a8103c4cf213725"
+      },
+      "counts": {
+        "discovered": 1355,
+        "executed": 1355,
+        "passed": 1355,
+        "skipped": 0
+      },
+      "expectedTestsAllPassed": true
+    },
+    {
+      "evidenceId": "A1.3",
+      "argv": [
+        "env",
+        "CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s1",
+        "PLAYWRIGHT_JSON_OUTPUT_FILE=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s1/report.json",
+        "npx",
+        "playwright",
+        "test",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/release-data.spec.mjs",
+        "--config=skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+        "--workers=1",
+        "--reporter=list,json",
+        "--output=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s1/test-results"
+      ],
+      "normalizedReportArtifact": {
+        "path": "test-reports/A1.3.json",
+        "sha256": "c04b04d04e5feb46839f508c0fd08303e0fbb67177ecec79350c7710818de86d"
+      },
+      "originalReportArtifact": {
+        "path": "/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s1/report.json",
+        "sha256": "bf5ab821aac3189c4d003aac353e022229df272572f27c55addeca88652c1e4a"
+      },
+      "counts": {
+        "discovered": 12,
+        "executed": 12,
+        "passed": 12,
+        "skipped": 0
+      },
+      "expectedTestsAllPassed": true
+    }
+  ],
+  "historicalEvidence": [
+    {
+      "path": "S1.1/green-stdout.txt",
+      "sha256": "da5e02a46132c1616d9831c895bf9fc085a517e9effc0f68faac8746ff5e13c3"
+    },
+    {
+      "path": "S1.1/receipt.json",
+      "sha256": "0017da39e169c99ebe0315d6398411d3820e5b30773bdd54cdedd12e96cbd70d"
+    },
+    {
+      "path": "S1.1/red-stdout.txt",
+      "sha256": "efc36e222d667f7bf91c8df3e612a5cd222201840b81743007debb777087f95c"
+    },
+    {
+      "path": "S1.1/review.json",
+      "sha256": "88fb8b32b507766eaac22bf01d08b9acc249eee96ec6f5eb0ff91e151953602c"
+    }
+  ],
+  "historyPolicy": "References preserve original historical receipts and RED/review evidence bytes; final source hashes and reports supersede old execution identities. This file asserts no evidence acceptance, gate result, merge or closure.",
+  "stageAcceptance": null
+}

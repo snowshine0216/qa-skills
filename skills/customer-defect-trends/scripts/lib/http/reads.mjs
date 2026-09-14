@@ -52,10 +52,11 @@ export function createReadHandlers(options = {}) {
   })
   const pin = (payload, current) => withPin(payload, current)
   return Object.freeze({
-    manager: async (release) => {
+    manager: async (release, bundleVersion, context) => {
       const current = await currentFrom(options)
-      const projection = await readProjection(release, current)
+      const projection = await readProjection(release, current, context, bundleVersion)
       if (projection == null) return { error: 'projection_missing' }
+      if (projection.error) return projection
       return pin(sanitizeManagerProjection(projection), current)
     },
     bucket: async (click) => pin(await bucketWithCustomers({
