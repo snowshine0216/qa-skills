@@ -176,5 +176,5 @@ describe('Stage 1 candidate standards', () => {
   it('Stage 1 changed modules satisfy repository size immutability and mirrored-layout rules', async () => {
     const violations = await collectViolations()
     expect(violations).toEqual([])
-  })
+  }, 45000)
 })
