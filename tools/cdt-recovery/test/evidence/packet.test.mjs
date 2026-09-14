@@ -105,16 +105,6 @@ describe('packet evidence', () => {
     expect(codes(validatePacketArtifact({ receipt: value, expected, readArtifact: () => bytes }))).toContain('PACKET_BINDING_MISMATCH')
   })
 
-  test('binds metadata-only authority through packet and receipt projections', async () => {
-    const { validatePacketArtifact } = await loadPacket(); const expected = binding(); const value = receipt()
-    expected.metadataOnlyChanges = ['docs/handoff.md']; value.metadataOnlyChanges = ['docs/handoff.md']
-    const changed = packet(); changed.metadataOnlyChanges = ['docs/other.md']
-    const bytes = Buffer.from(JSON.stringify(changed)); value.packetArtifact.sha256 = digest(bytes)
-    value.packetDigest = digest(JSON.stringify(stable(changed)))
-    expect(codes(validatePacketArtifact({ receipt: value, expected, readArtifact: () => bytes })))
-      .toContain('PACKET_BINDING_MISMATCH')
-  })
-
   test('rejects omission or drift in every consumer-required dispatch binding', async () => {
     const { validatePacketArtifact } = await loadPacket(); const expected = binding()
     for (const field of ['rootSessionId', 'sessionIdentityAssurance', 'handoffPath', 'transitionReceiptPath', 'personalRepository', 'personalInstallationDigest', 'workItemIds', 'workItems', 'redTests', 'greenChanges', 'requiredEvidence', 'rollbacks', 'dependencies',

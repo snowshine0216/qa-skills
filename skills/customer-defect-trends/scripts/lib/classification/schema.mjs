@@ -1,6 +1,4 @@
 export const ASSESSMENT_SCHEMA_VERSION = 'customer-defect-trends-assessment/v1'
-export const PERSISTED_ASSESSMENT_SCHEMA_VERSION = 'customer-defect-trends-assessment/v2'
-export const DECISION_CONTEXT_SCHEMA_VERSION = 'customer-defect-trends-decision-context/v1'
 export const ASSESSMENT_FIELDS = Object.freeze(['deliverySurface', 'capability', 'rca'])
 export const TESTING_GAP_SUBTYPES = Object.freeze([
   'missed-test',
@@ -50,26 +48,6 @@ export const ASSESSMENT_KEYS = Object.freeze([
   'unknownReasons',
   'counterevidence',
   'supersedes',
-])
-
-export const PERSISTED_ASSESSMENT_KEYS = Object.freeze([
-  ...ASSESSMENT_KEYS,
-  'decisionContext',
-])
-export const DECISION_CONTEXT_KEYS = Object.freeze([
-  'schemaVersion',
-  'key',
-  'snapshotId',
-  'sourceBundleDigest',
-  'assessmentDigest',
-  'fields',
-  'integrityDigest',
-])
-export const DECISION_CONTEXT_FIELD_KEYS = Object.freeze([
-  'acceptedValue',
-  'acceptedAt',
-  'requiresReview',
-  'invalidatedAt',
 ])
 
 export const PROPOSED_KEYS = Object.freeze(['deliverySurface', 'capability', 'rca'])

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { mkdir, readFile, unlink } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { dirname, extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadSourceConfig } from '../../../lib/source/jql.mjs'
@@ -9,15 +9,9 @@ import { runRefresh } from '../../../lib/refresh/coordinator.mjs'
 import { readCurrent, currentPath } from '../../../lib/refresh/pointer.mjs'
 import { publishReleaseBundle, readReleaseBundle } from '../../../lib/refresh/releaseBundle.mjs'
 import { releaseBundleVersionDir } from '../../../lib/analytics/releaseBundle.mjs'
-import {
-  LEGACY_RELEASE_BUNDLE_SCHEMA_VERSION,
-  RELEASE_BUNDLE_V3_SCHEMA_VERSION,
-} from '../../../lib/analytics/releaseBundle.mjs'
 import { snapshotDir } from '../../../lib/refresh/store.mjs'
 import { createTrendsHttpOptions } from '../../../lib/http/serve.mjs'
 import { createTrendsServer } from '../../../lib/http/server.mjs'
-import { managerProjectionPath } from '../../../lib/projection/write.mjs'
-import { readJson as readStoredJson, writeJsonAtomic } from '../../../../../../lib/json-io.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = resolve(here, '../../../../../..')
@@ -25,7 +19,6 @@ const manifestPath = resolve(here, 'fixtures/manifest.json')
 const sourceConfigPath = resolve(here, '../../../../config/jira-source.json')
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
-const S1_MEMBERS = Object.freeze({ '25.12': ['F12-A', 'F12-B'], '25.11': ['F11-A'], '25.08': ['F08-A'], '25.07': [], '25.05': ['F05-A'] })
 
 const verifiedManifest = async () => {
   const manifest = await readJson(manifestPath)
@@ -90,59 +83,12 @@ const publishFixtureBundle = async ({ manifest, snapshotRoot, snapshotId }) => {
   })
 }
 
-const releaseArtifacts = (template, release, keys) => ({
-  ...structuredClone(template),
-  'features.json': { release, features: keys.map(key => ({ key, summary: `${key} summary` })) },
-  'prs.json': { release, features: keys.map(key => ({ key, prs: [] })) },
-})
-
-const cohortFor = (snapshotId, release, digest) => ({
-  snapshotId, attributionRevision: sha256(`lineage-${release}`), definitionPolicy: 's1-fixture-v1',
-  sourceDigests: { features: digest },
-  observationWindow: { asOf: '2026-09-13T00:00:00.000Z', days: 90 },
-})
-
-const publishS1Release = async ({ template, snapshotRoot, snapshotId, release }) => {
-  const artifacts = releaseArtifacts(template, release, S1_MEMBERS[release])
-  const featuresDigest = sha256(JSON.stringify(artifacts['features.json']))
-  const prsDigest = sha256(JSON.stringify(artifacts['prs.json']))
-  const v3 = release === '25.12'
-  return publishReleaseBundle({
-    snapshotRoot, release, version: `s1-${release}`, artifacts,
-    schemaVersion: v3 ? RELEASE_BUNDLE_V3_SCHEMA_VERSION
-      : (release === '25.08' ? LEGACY_RELEASE_BUNDLE_SCHEMA_VERSION : undefined),
-    availability: v3 ? 'partial' : 'full-inventory',
-    cohort: cohortFor(snapshotId, release, featuresDigest),
-    ...(v3 ? {
-      inventory: {
-        features: { status: 'captured', count: S1_MEMBERS[release].length, completeness: 'unknown', reason: 'legacy-query-receipt-missing', sourceDigest: featuresDigest },
-        prs: { status: 'captured', completeness: 'partial', sourceDigest: prsDigest },
-      },
-      evidenceAvailability: { requirements: 'not-collected', attempts: 'not-collected' },
-      migration: { from: 'legacy-sidecars', sourceDigests: { 'features.json': featuresDigest, 'prs.json': prsDigest }, previousBundleVersion: null },
-    } : {}),
-  })
-}
-
-const publishS1Fixtures = async ({ manifest, snapshotRoot, snapshotId }) => {
-  const template = await readJson(resolve(repositoryRoot, manifest.derivatives[0].path))
-  await Promise.all(Object.keys(S1_MEMBERS).map(release => publishS1Release({ template, snapshotRoot, snapshotId, release })))
-  await unlink(resolve(releaseBundleVersionDir(snapshotRoot, '25.05', 's1-25.05'), 'features.json'))
-  await mkdir(resolve(snapshotRoot, 'cohorts', '25.06'), { recursive: true })
-}
-
-const selectStage1Default = async snapshotRoot => {
-  const path = managerProjectionPath(snapshotRoot)
-  const projection = await readStoredJson(path, null)
-  await writeJsonAtomic(path, { ...projection, featureRelease: '25.12' })
-}
-
 export const inspectPersistedState = async paths => ({
   current: await readCurrent(paths.outputRoot),
   bundle: await readReleaseBundle(paths.snapshotRoot, paths.release),
 })
 
-export const startPersistedServer = async ({ outputRoot, host = '127.0.0.1', port = 0, stage1 = false }) => {
+export const startPersistedServer = async ({ outputRoot, host = '127.0.0.1', port = 0 }) => {
   const manifest = await verifiedManifest()
   const published = await runRefresh({
     outputRoot,
@@ -151,10 +97,7 @@ export const startPersistedServer = async ({ outputRoot, host = '127.0.0.1', por
   })
   const current = await readCurrent(outputRoot)
   const publishedRoot = snapshotDir(outputRoot, published.snapshotId)
-  if (stage1) await selectStage1Default(publishedRoot)
-  const bundle = stage1
-    ? (await publishS1Fixtures({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId }), await readReleaseBundle(publishedRoot, '25.12'))
-    : await publishFixtureBundle({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
+  const bundle = await publishFixtureBundle({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
   const server = createTrendsServer(createTrendsHttpOptions({ outputRoot }))
   await listen(server, { host, port })
   let reference

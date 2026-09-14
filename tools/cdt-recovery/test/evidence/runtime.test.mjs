@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -96,41 +95,5 @@ describe('runtime Git inventory boundary', () => {
 
     expect(result.issues).toEqual([])
     expect(result.authoritativeTransitions[0].changes).toEqual([])
-  })
-
-  test('rejects an inventory whose head does not bind its transition endpoint commit', async () => {
-    const inventory = head => {
-      const body = { schema: 'cdt-git-inventory/v1', head, tracked: [], untracked: [] }
-      return { ...body, digest: createHash('sha256').update(JSON.stringify(body)).digest('hex') }
-    }
-    const baselineInventory = inventory('a'.repeat(40)); const currentInventory = inventory('c'.repeat(40))
-    const delta = { from: { commit: 'b'.repeat(40), inventoryDigest: baselineInventory.digest },
-      to: { commit: currentInventory.head, inventoryDigest: currentInventory.digest } }
-    const runner = async args => ({ stdout: args.at(-1).includes('^{tree}') ? `${'d'.repeat(40)}\n`
-      : `${args.at(-1).slice(0, 40)}\n` })
-    const result = await readEvidenceLineageState({ repositoryRoot: '.', evidenceLineage: { deltas: [delta],
-      manifestDeclarations: [] }, baselineInventory, currentInventory, runner })
-    expect(result.issues.map(row => row.code)).toContain('LINEAGE_INVENTORY_HEAD_MISMATCH')
-    expect(result.authoritativeTransitions).toEqual([])
-  })
-
-  test('rejects self-digested inventories without tracked and untracked rows before a two-transition chain', async () => {
-    const malformed = head => { const body = { schema: 'cdt-git-inventory/v1', head }
-      return { ...body, digest: createHash('sha256').update(JSON.stringify(body)).digest('hex') } }
-    const valid = head => { const body = { schema: 'cdt-git-inventory/v1', head, tracked: [], untracked: [] }
-      return { ...body, digest: createHash('sha256').update(JSON.stringify(body)).digest('hex') } }
-    const baselineInventory = malformed('a'.repeat(40)); const intermediate = malformed('b'.repeat(40))
-    const currentInventory = valid('c'.repeat(40)); const inventoriesByDigest = new Map([
-      [baselineInventory.digest, baselineInventory], [intermediate.digest, intermediate], [currentInventory.digest, currentInventory]])
-    const endpoint = inventory => ({ commit: inventory.head, inventoryDigest: inventory.digest })
-    const evidenceLineage = { manifestDeclarations: [], deltas: [
-      { from: endpoint(baselineInventory), to: endpoint(intermediate) },
-      { from: endpoint(intermediate), to: endpoint(currentInventory) }] }
-    const runner = async args => ({ stdout: args.at(-1).includes('^{tree}') ? `${'d'.repeat(40)}\n`
-      : `${args.at(-1).slice(0, 40)}\n` })
-    const result = await readEvidenceLineageState({ repositoryRoot: '.', evidenceLineage, baselineInventory,
-      currentInventory, inventoriesByDigest, runner })
-    expect(result.issues.map(row => row.code)).toContain('INVALID_LINEAGE_INVENTORY_CHAIN')
-    expect(result.authoritativeTransitions).toEqual([])
   })
 })

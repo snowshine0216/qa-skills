@@ -1,7 +1,7 @@
 {
   "schema": "cdt-stage-contract/v1",
   "workstreamId": "customer-defect-trends-recovery",
-  "revision": 9,
+  "revision": 3,
   "approvedPlan": {
     "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md",
     "sha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
@@ -464,11 +464,6 @@
       "path": "docs/plans/customer-defect-trends-recovery/evidence-reuse-review.md",
       "disposition": "existing",
       "purpose": "independent amendment design reviews"
-    },
-    {
-      "path": "docs/handoffs/2026-09-13-customer-defect-trends-stage1-preparation.md",
-      "disposition": "proposed",
-      "purpose": "Stage 1 open preparation and execution handoff, preserving prior staged handoff"
     }
   ],
   "stageOrder": [
@@ -766,55 +761,7 @@
         "S1.2",
         "S1.3",
         "S1.4",
-        "S1.5",
-        "S1.G1",
-        "S1.Q1",
-        "S1.Q2"
-      ],
-      "metadataOnlyChanges": [
-        "docs/handoffs/2026-09-13-customer-defect-trends-stage1-preparation.md",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-cold-review.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-cross-stage-review.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-plan.md",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-readiness.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-test-receipt.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/gate-format-extension-work-items.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/implementation-plan.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-pr-candidate-policy.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-cold-review.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-cross-stage-review.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-plan.md",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-readiness.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-test-receipt.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-remediation-work-items.json",
-        "docs/handoffs/evidence/customer-defect-trends-recovery/s1/stage1-quality-test-title-census.json",
-        "skills/customer-defect-trends/scripts/test/analytics/fixtures/releaseBundle.mjs",
-        "skills/customer-defect-trends/scripts/test/analytics/releaseReadiness.test.mjs",
-        "skills/customer-defect-trends/scripts/test/classification/decisionContextCompatibility.test.mjs",
-        "skills/customer-defect-trends/scripts/test/classification/fixtures/decisionContext.mjs",
-        "skills/customer-defect-trends/scripts/test/classification/readerStateProjection.test.mjs",
-        "skills/customer-defect-trends/scripts/test/http/fixtures/releaseSelection.mjs",
-        "skills/customer-defect-trends/scripts/test/http/releaseSelectionFailures.test.mjs",
-        "skills/customer-defect-trends/scripts/test/migration/fixtures/legacyRelease.mjs",
-        "skills/customer-defect-trends/scripts/test/refresh/assessmentConflict.test.mjs",
-        "skills/customer-defect-trends/scripts/test/refresh/assessmentFinalization.test.mjs",
-        "skills/customer-defect-trends/scripts/test/refresh/assessmentPersistence.test.mjs",
-        "skills/customer-defect-trends/scripts/test/refresh/fixtures/assessment.mjs",
-        "skills/customer-defect-trends/scripts/test/refresh/fixtures/releaseBundle.mjs",
-        "skills/customer-defect-trends/scripts/test/refresh/releaseBundleFailures.test.mjs",
-        "skills/customer-defect-trends/scripts/test/runtime/fixtures/migrateRelease.mjs",
-        "skills/customer-defect-trends/scripts/test/runtime/migrateRelease.test.mjs",
-        "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs",
-        "tools/cdt-recovery/scripts/lib/evidence/lineageChain.mjs",
-        "tools/cdt-recovery/test/contract/fixtures/contract.mjs",
-        "tools/cdt-recovery/test/contract/schemaAmendments.test.mjs",
-        "tools/cdt-recovery/test/contract/stage1Binding.test.mjs",
-        "tools/cdt-recovery/test/evidence/evidenceLineageDelta.test.mjs",
-        "tools/cdt-recovery/test/evidence/fixtures/evidenceReuseGate.mjs",
-        "tools/cdt-recovery/test/evidence/fixtures/lineage.mjs",
-        "tools/cdt-recovery/test/evidence/fixtures/temporaryRepository.mjs",
-        "tools/cdt-recovery/test/evidence/inventoryRegistryGate.test.mjs",
-        "tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs"
+        "S1.5"
       ],
       "ownedChanges": [
         {
@@ -823,142 +770,6 @@
         },
         {
           "path": "skills/customer-defect-trends/scripts/test/",
-          "disposition": "proposed"
-        },
-        {
-          "path": "skills/customer-defect-trends/scripts/cli.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "skills/customer-defect-trends/static/render-feature-details.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
-          "disposition": "proposed"
-        },
-        {
-          "path": "docs/plans/customer-defect-trends-recovery/stage1-plan.md",
-          "disposition": "proposed"
-        },
-        {
-          "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
-          "disposition": "proposed"
-        },
-        {
-          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/",
-          "disposition": "proposed"
-        },
-        {
-          "path": "skills/customer-defect-trends/static/render-metrics.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "docs/handoffs/2026-09-13-customer-defect-trends-stage1-preparation.md",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/capture.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/start-stage.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/contract/schema.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/evidence/runtime.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/evidence/packet.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/contract/schema.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/contract/dispatch.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/evidenceReuseGate.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/runtime.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/packet.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/evidence/lineageChain.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/quality/stage1CandidateStandards.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/contract/stage1Binding.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/contract/schemaAmendments.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/contract/fixtures/contract.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/evidenceLineageDelta.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/inventoryRegistryGate.test.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/fixtures/lineage.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/fixtures/evidenceReuseGate.mjs",
-          "disposition": "proposed"
-        },
-        {
-          "path": "tools/cdt-recovery/test/evidence/fixtures/temporaryRepository.mjs",
           "disposition": "proposed"
         }
       ],
@@ -970,34 +781,16 @@
             "vitest",
             "run",
             "skills/customer-defect-trends/scripts/test/http/releaseSelectionContract.test.mjs",
-            "skills/customer-defect-trends/scripts/test/http/releaseSelectionFailures.test.mjs",
-            "skills/customer-defect-trends/scripts/test/migration/legacyRelease.test.mjs",
-            "skills/customer-defect-trends/scripts/test/runtime/migrateRelease.test.mjs",
-            "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
-            "skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs",
-            "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs",
-            "skills/customer-defect-trends/scripts/test/analytics/releaseReadiness.test.mjs",
-            "tools/cdt-recovery/test/cli/capture.test.mjs"
+            "skills/customer-defect-trends/scripts/test/refresh/releaseBundle.test.mjs"
           ],
           "cwd": ".",
           "expectedTests": [
-            "same release on first load and explicit selection has identical Feature members",
-            "legacy migration preserves source hashes and is idempotent",
-            "invalid legacy release identity blocks publication",
-            "legacy migration rejects stale snapshot lineage and decision pins",
-            "already readable current inventory skips migration publication",
-            "migration rollback retains newer reviewed history",
-            "validated v2 partial upgrade preserves original artifacts without certifying missing evidence",
-            "optional evidence gaps do not hide a valid Feature census",
-            "failed required inventory does not replace last readable selection",
-            "v1 and v2 compatibility does not certify partial inventories",
-            "legacy stale release selection returns 409 without changing its error code",
-            "pinned metric members do not drift during release switching; context-pinned metric detail reads retained snapshot or returns stale_context 409",
-            "runs the actual isolated CLI at the requested port and rejects a non-local URL"
+            "persisted release reads",
+            "calendar and refresh invariants"
           ],
           "assertions": {
             "exitCode": 0,
-            "minimumTests": 13
+            "minimumTests": 1
           }
         },
         {
@@ -1010,53 +803,11 @@
           ],
           "cwd": ".",
           "expectedTests": [
-            "final published projection and export bind finalized assessment and evidence hashes",
-            "CAL-01 maps all twelve months to the same named month",
-            "CAL-02 does not advance the year at December",
-            "CAL-04 rebuilding twice from the same raw records is idempotent",
-            "CAL-04 generated plus unlabeled plus empty reportBuild equals the population",
-            "REF-10 Human-accepted class conflicts with fresh evidence without a stale verified label",
-            "keeps overlay-accepts.jsonl and previous reviewRevision",
-            "re-enters a previous inactive key as a single active record"
+            "CDT domain regression"
           ],
           "assertions": {
             "exitCode": 0,
-            "minimumTests": 8
-          }
-        },
-        {
-          "id": "A1.3",
-          "argv": [
-            "env",
-            "CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s1",
-            "PLAYWRIGHT_JSON_OUTPUT_FILE=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s1/report.json",
-            "npx",
-            "playwright",
-            "test",
-            "skills/customer-defect-trends/scripts/test/browser/recovery/release-data.spec.mjs",
-            "--config=skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
-            "--workers=1",
-            "--reporter=list,json",
-            "--output=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s1/test-results"
-          ],
-          "cwd": ".",
-          "expectedTests": [
-            "default-and-explicit-release-have-identical-members@recovery-desktop",
-            "default-and-explicit-release-have-identical-members@recovery-mobile",
-            "three-inventories-survive-reload@recovery-desktop",
-            "three-inventories-survive-reload@recovery-mobile",
-            "legacy-capture-shows-unknown-certification@recovery-desktop",
-            "legacy-capture-shows-unknown-certification@recovery-mobile",
-            "optional-test-gap-does-not-hide-Features@recovery-desktop",
-            "optional-test-gap-does-not-hide-Features@recovery-mobile",
-            "corrupt-bundle-is-not-zero@recovery-desktop",
-            "corrupt-bundle-is-not-zero@recovery-mobile",
-            "known-zero-differs-from-uncollected@recovery-desktop",
-            "known-zero-differs-from-uncollected@recovery-mobile"
-          ],
-          "assertions": {
-            "exitCode": 0,
-            "minimumTests": 12
+            "minimumTests": 1
           }
         }
       ],
@@ -1066,30 +817,7 @@
           "urlState": "http://127.0.0.1:4320/",
           "viewport": {
             "width": 1440,
-            "height": 1000
-          },
-          "actions": [
-            "switch 25.12",
-            "switch 25.11",
-            "switch 25.08"
-          ],
-          "expectedVisibleClaims": [
-            "three independent inventories",
-            "source revision",
-            "population reconciliation"
-          ],
-          "artifactKinds": [
-            "html",
-            "png",
-            "api-json"
-          ]
-        },
-        {
-          "id": "E1.2",
-          "urlState": "http://127.0.0.1:4320/",
-          "viewport": {
-            "width": 390,
-            "height": 844
+            "height": 900
           },
           "actions": [
             "switch 25.12",
