@@ -65,10 +65,15 @@ function freshInstance({ consumer, observed }) {
   return { compatible: false, reason: 'stale_filters', recovery: null }
 }
 
-function savedObject({ producer, consumer }) {
+function savedObject({ producer, consumer, observed }) {
   const from = producer?.fixtureOid ?? null
   const to = consumer?.fixtureOid ?? null
   if (from && to && from !== to) return { compatible: false, reason: 'wrong_fixture', recovery: null }
+  const producerDigest = producer?.instanceStateDigest ?? null
+  const observedDigest = observed == null ? null : digestInstanceState(observed)
+  if (producerDigest != null && observedDigest != null && producerDigest !== observedDigest) {
+    return { compatible: false, reason: 'wrong_instance', recovery: null }
+  }
   return { compatible: true, reason: 'saved_object', recovery: null }
 }
 
@@ -76,5 +81,5 @@ export function isConsumeCompatible({ producer, consumer, observed } = {}) {
   const requirement = consumer?.requirement ?? producer?.requirement ?? 'saved_object'
   if (requirement === 'retained_live_instance') return retainedLive({ producer, consumer, observed })
   if (requirement === 'fresh_instance') return freshInstance({ consumer, observed })
-  return savedObject({ producer, consumer })
+  return savedObject({ producer, consumer, observed })
 }
