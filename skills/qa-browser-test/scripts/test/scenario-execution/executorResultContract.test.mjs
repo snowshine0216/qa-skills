@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { liveProducerIdentityInput } from '../../lib/coverage-contract/producerAccount.mjs'
+import { buildProducerIdentity } from '../../lib/coverage-contract/producerIdentity.mjs'
 import { scenarioOutputBlock } from '../../lib/scenario-execution/scenarioOutputContract.mjs'
 import { buildScenarioPrompt } from '../../lib/scenario-execution/scenarioRunner.mjs'
 import { normalizeTiming } from '../../lib/unit-commit/normalizeTiming.mjs'
@@ -85,5 +87,35 @@ describe('executor result contract (S3.1 / A8)', () => {
     expect(meta).toMatchObject({ timing_anomaly: true })
     expect(projectsMissingClockCode(timing)).toBe(true)
     expect(projectsMissingClockCode(meta)).toBe(true)
+  })
+})
+
+describe('executor result contract (S3.2 / A9)', () => {
+  it('executor prompt requires instance_state.savedOid and chips; digest non-null from that shape', () => {
+    const { block, spawn } = renderContractPrompt()
+    expect(block).toMatch(/`instance_state`/)
+    expect(block).toContain('savedOid')
+    expect(block).toContain('viewFilterChips')
+    expect(block).toContain('"instance_state"')
+    expect(spawn).toContain('"instance_state"')
+    expect(spawn).toContain('savedOid')
+
+    const arrayObservations = ['opened report', 'Keep Only Electronics']
+    const fromState = buildProducerIdentity(liveProducerIdentityInput({
+      result: {
+        instance_state: {
+          savedOid: '8D6C6BF04B9C4A1B9E2F3A4B5C6D7E8F',
+          viewFilterChips: ['Electronics'],
+        },
+        observations: arrayObservations,
+      },
+    }))
+    expect(fromState.instanceStateDigest).toEqual(expect.any(String))
+    expect(fromState.instanceStateDigest).not.toBeNull()
+
+    const fromArrayOnly = buildProducerIdentity(liveProducerIdentityInput({
+      result: { observations: arrayObservations },
+    }))
+    expect(fromArrayOnly.instanceStateDigest).toBeNull()
   })
 })

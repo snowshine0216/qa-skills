@@ -17,10 +17,18 @@ function chipKey(chips) {
   return JSON.stringify([...(chips || [])].map(String).sort())
 }
 
+function liveInstanceId(record) {
+  return record?.instanceId
+    ?? record?.savedOid
+    ?? record?.instanceState?.instanceId
+    ?? record?.instanceState?.savedOid
+    ?? null
+}
+
 function matchingLiveInstance(producer, observed) {
-  if (producer?.instanceId && observed?.instanceId) {
-    return producer.instanceId === observed.instanceId
-  }
+  const producerId = liveInstanceId(producer)
+  const observedId = liveInstanceId(observed)
+  if (producerId && observedId) return producerId === observedId
   const producerChips = producer?.viewFilterChips ?? producer?.instanceState?.viewFilterChips
   const observedChips = observed?.viewFilterChips ?? observed?.filterChips
   if (producerChips && observedChips) return chipKey(producerChips) === chipKey(observedChips)
