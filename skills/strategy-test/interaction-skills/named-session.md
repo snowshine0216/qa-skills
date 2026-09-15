@@ -112,14 +112,6 @@ Evidence: On qa-an earlier run-w3, eval wrapping window.fetch to record filter/s
 ```
 
 Evidence: After the scenario passed, playwright-cli tab-close 2 (filter editor) then tab-close 1 (report /edit) left tab 0 Library home. The next tab-select 0 / eval failed with The browser qa-an earlier run-w3 is not open. playwright-cli list no longer showed w3 (in-memory profile). Re-open with run playwright.config.json landed on /auth/ui/loginPage; one login as lane user ai-admin-3 restored /app search+account.
-## playwright-cli --raw eval "$(cat file.js)" of a multi-line page function wipes the named session's tabs to about:blank; use a one-line eval string instead.
-
-```text
-playwright-cli --raw eval '() => ({ href: location.href, title: document.title })'
-# WRONG: playwright-cli --raw eval "$(cat probe-grid.js)"  # newlines -> about:blank, leftover tabs gone
-```
-
-Evidence: On qa-an earlier run after recording RPT_S40_DMProfit_Tgt consumption, playwright-cli --raw eval "$(cat scratch/probe-grid.js)" with a multi-line arrow function replaced every tab with a single about:blank page. playwright-cli tab-list then showed only 0: (current) [](about:blank). Subsequent eval reported href about:blank. Session name stayed open. Recovery: unset TMPDIR; playwright-cli goto Library URL (later a full reopen after a later crash). Do not pass a cat'd multi-line function to eval.
 ## Bootstrap (every unit)
 
 The orchestrator injects `QA_BROWSER_PW_SESSION=qa-<run-id>` into your env. Run this once at the start of your unit:
