@@ -1,3 +1,14 @@
+## [0.18.0.1] - 2026-09-15
+
+### Fixed
+
+- **Customer Defect Triage No progress uses last-comment age.** The tab and matching metric now include not-Done customer issues whose latest comment is at least 14 days old, or that have a confirmed empty comment list and were created at least 14 days ago. Issue `updated` time and stale flags no longer decide this view.
+- **Presentation-only no-progress candidates cannot be assigned.** Broad-fetch rows stay in the hour snapshot for the tab, but HTTP assign returns 404 and the Assign control stays unavailable.
+
+### Changed
+
+- **Hourly ingest hydrates a broader not-Done customer candidate universe** once per issue. Operational cursor, ownership, and notifications still use the legacy live membership.
+
 ## [0.18.0.0] - 2026-09-12
 
 ### Added

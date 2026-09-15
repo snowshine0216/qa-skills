@@ -7,6 +7,12 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — Customer Defect Triage no-progress comments (v0.18.0.1)
+
+- [ ] **Treat mixed invalid comment `created` timestamps as unknown.** A nonempty list currently keeps the max of parseable times; a newer unparsed comment can still look stale.
+- [ ] **Measure hourly hydrate cost of the broad not-Done customer union.** Concurrency is 4 and every candidate is fully hydrated; confirm the hour still finishes.
+- [ ] **Fail closed when Jira comment pages omit `total`.** Page-1-only inventories must not classify as a complete empty or complete stale list.
+
 ## Followups — Customer Defect Trends evidence experience (v0.18.0.0)
 
 - [x] **Publish an explicit failed acquisition state.** A top-level Jira Feature,
