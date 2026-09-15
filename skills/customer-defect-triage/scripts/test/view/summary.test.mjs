@@ -441,6 +441,19 @@ describe('buildSummaryViewModel', () => {
     expect(view.processingGrid[0].issueKey).toBe('BCDA-22')
   })
 
+  it('excludes candidate-only rows from uniqueGenerations when operationalMember is false', () => {
+    const view = model({
+      rows: [
+        accepted('BCDA-1', XUYIN, [{ accountId: XUYIN }]),
+        {
+          ...accepted('BCVE-9400', XUYIN, [{ accountId: XUYIN }]),
+          operationalMember: false,
+        },
+      ],
+    })
+    expect(view.cards.humanProcessed.issueKeys).toEqual(['BCDA-1'])
+  })
+
   it('builds a proposal grid with correctness vs processedBy and Assign-to', () => {
     const view = model({
       rows: [{

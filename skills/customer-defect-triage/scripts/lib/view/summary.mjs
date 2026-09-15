@@ -7,6 +7,7 @@ import { carriedUnsummarized, resolveCarriedActions } from './summaryCarry.mjs'
 import { buildProposalGrid, buildProcessingGrid } from './summaryGrids.mjs'
 import { buildMatrix } from './summaryMatrix.mjs'
 import { inWindow, primaryWindow, quarterOptions, summaryWindow } from './window.mjs'
+import { operationalRowsOf } from '../source/sourceMembership.mjs'
 
 const ASSIGNMENT_SOURCES = new Set(['Human assigned', 'Human reassigned', 'assignment', 'reassignment'])
 
@@ -34,7 +35,7 @@ const cardsOf = (rows, window, primary) => {
 }
 
 export const buildSummaryViewModel = ({ projection, now, date, quarter } = {}) => {
-  const rows = uniqueGenerations(projection?.rows ?? [])
+  const rows = uniqueGenerations(operationalRowsOf(projection?.rows ?? []))
   const window = summaryWindow({ now, date, quarter })
   const movements = projection?.movements ?? []
   const journal = projection?.journal ?? []

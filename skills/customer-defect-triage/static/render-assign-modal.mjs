@@ -21,7 +21,7 @@ export const assignDialogHtml = ({
   const canSubmit = canSubmitAssign({ actorId, selectedAccountId, assignmentReason, assignmentNote })
   return `<dialog id="assign-dialog" class="status-modal" aria-busy="false">
     <h2>Assign</h2>
-    <form data-assign-form>
+    <form data-assign-form onsubmit="event.preventDefault()">
       <label>Acting as
         <select name="acting-as" data-field="assign-actor" aria-label="Acting as" required>
           <option value="">Select operator</option>

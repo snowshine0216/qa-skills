@@ -66,6 +66,7 @@ describe('skipped ingest overlay', () => {
       hoursRoot: root,
       captured: new Map(),
       ingested: [{ issueKey: 'BCFR-1' }, { issueKey: 'BCSA-2' }],
+      ingestCompleted: false,
       buildProjection: async () => {
         built.push(true)
         throw new Error('overlay missing live bundles: BCFR-1,BCSA-2')
@@ -75,6 +76,61 @@ describe('skipped ingest overlay', () => {
     expect(resolved.reused).toBe(true)
     expect(resolved.projectionPath).toBe(existing)
     expect(resolved.projection.rows).toEqual([{ issueKey: 'BCFR-1' }])
+  })
+
+  it('reuses when ingestCompleted is omitted even if captured is empty', async () => {
+    const root = hoursRoot()
+    writeProjection(root, 'run-2026-08-18T10', { rows: [{ issueKey: 'BCFR-1' }] })
+    const built = []
+    const resolved = await resolveHourProjection({
+      hoursRoot: root,
+      captured: new Map(),
+      ingested: [{ issueKey: 'BCFR-1' }],
+      buildProjection: async () => {
+        built.push(true)
+        return { rows: [] }
+      },
+    })
+    expect(built).toEqual([])
+    expect(resolved.reused).toBe(true)
+  })
+
+  it('builds a complete empty projection after a completed empty ingest', async () => {
+    const root = hoursRoot()
+    writeProjection(root, 'run-2026-08-18T10', {
+      runId: 'run-2026-08-18T10',
+      rows: [{ issueKey: 'BCFR-1' }],
+    })
+    const built = []
+    const asOf = '2026-09-15T01:00:06.602Z'
+    const resolved = await resolveHourProjection({
+      hoursRoot: root,
+      captured: new Map(),
+      ingested: [],
+      ingestCompleted: true,
+      buildProjection: async () => {
+        built.push(true)
+        return {
+          rows: [],
+          health: { freshness: asOf },
+          noProgressEvidence: {
+            schemaVersion: 'no-progress-evidence/v1',
+            status: 'complete',
+            incompleteCount: 0,
+            asOf,
+          },
+        }
+      },
+    })
+    expect(built).toEqual([true])
+    expect(resolved.reused).toBe(false)
+    expect(resolved.projection.rows).toEqual([])
+    expect(resolved.projection.noProgressEvidence).toEqual({
+      schemaVersion: 'no-progress-evidence/v1',
+      status: 'complete',
+      incompleteCount: 0,
+      asOf,
+    })
   })
 
   it('persists a rebuilt hour and leaves a reused path untouched', async () => {
@@ -106,8 +162,25 @@ describe('skipped ingest overlay', () => {
       hoursRoot: root,
       captured,
       ingested: [{ issueKey: 'BCFR-1' }, { issueKey: 'BCSA-2' }],
+      ingestCompleted: true,
       buildProjection: async () => ({ rows: [] }),
     })).rejects.toThrow('overlay missing live bundles: BCSA-2')
+  })
+
+  it('fails closed when reusing with no prior hour file', async () => {
+    const root = hoursRoot()
+    const built = []
+    await expect(resolveHourProjection({
+      hoursRoot: root,
+      captured: new Map(),
+      ingested: [{ issueKey: 'BCFR-1' }],
+      ingestCompleted: false,
+      buildProjection: async () => {
+        built.push(true)
+        return { rows: [] }
+      },
+    })).rejects.toThrow(/no prior hour file/i)
+    expect(built).toEqual([])
   })
 })
 

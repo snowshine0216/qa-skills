@@ -11,12 +11,12 @@ import { hasLiveSourceScope, requireAllowedSourceScope } from './source-scope.mj
 
 export { JIRA_HYDRATE_CONCURRENCY } from './jiraSource/constants.mjs'
 
-const quoteJql = (value) =>
+export const quoteJql = (value) =>
   `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
 const projectValue = (project) => /^[A-Z][A-Z0-9]+$/.test(project) ? project : quoteJql(project)
 
-const projectClause = ({ projects }) =>
+export const projectClause = ({ projects }) =>
   `project IN (${requireAllowedSourceScope(projects).map(projectValue).join(', ')})`
 
 const formatJiraMinute = (value) => {
@@ -37,7 +37,7 @@ export const resolveRequiredFields = (jiraFields, requiredNames) =>
     return [logicalName, matches[0].id]
   }))
 
-const jqlFieldName = (fieldSpec) =>
+export const jqlFieldName = (fieldSpec) =>
   typeof fieldSpec === 'string' ? fieldSpec : fieldSpec.jqlName
 
 const revisedScopeClause = (config) => {
@@ -85,13 +85,13 @@ export const buildStaleScopeJql = (config, { days = 14 } = {}) => [
   'ORDER BY updated ASC, key ASC',
 ].join(' AND ').replace(' AND ORDER BY', ' ORDER BY')
 
-const distinctKeys = (...groups) => [
+export const distinctKeys = (...groups) => [
   ...new Set(groups.flat().map((item) => typeof item === 'string' ? item : item?.key).filter(Boolean)),
 ]
 
-const searchRequest = (jql) => ({ jql, fields: ['key'], maxResults: 100 })
+export const searchRequest = (jql) => ({ jql, fields: ['key'], maxResults: 100 })
 
-const sourceReads = (overrides) => ({
+export const sourceReads = (overrides) => ({
   getJiraFields, searchJqlPages, getIssue, getAllIssueComments, getAllIssueChangelog,
   ...overrides,
 })

@@ -1,6 +1,9 @@
+import { isNoProgressRow } from '../lifecycle/noProgressComment.mjs'
+import { noProgressEvidenceFrom } from '../lifecycle/noProgressEvidence.mjs'
 import { deriveTriageSummaries } from '../lifecycle/summaries.mjs'
 import { isLiveUnscheduledOverlayExcluded } from '../source-policy.mjs'
 import { LIVE_SOURCE_PROJECTS } from '../source-scope.mjs'
+import { isLiveViewMember } from '../source/sourceMembership.mjs'
 import { needsAttention } from './attention.mjs'
 import { LIVE_VIEW, NO_PROGRESS, SUMMARY_KEYS, TITLE } from './constants.mjs'
 import { metricStripOf } from './metricStrip.mjs'
@@ -17,14 +20,14 @@ const slimSummaries = (summaries) => Object.freeze(Object.fromEntries(
 
 const isNoProgressView = (filters) => filters?.view === 'no-progress'
 
-const isNoProgressRow = (row) => row?.noProgress14Days === true || row?.stale14d === true
+const hasLegacyStaleFlag = (row) => row?.noProgress14Days === true || row?.stale14d === true
 
 const isStaleOnly = (row) =>
-  isNoProgressRow(row) && row?.escalated !== true && row?.unscheduled !== true
+  hasLegacyStaleFlag(row) && row?.escalated !== true && row?.unscheduled !== true
 
 const viewRowsOf = (rows, filters) => {
   if (isNoProgressView(filters)) return rows.filter(isNoProgressRow)
-  return rows.filter((row) => !isStaleOnly(row))
+  return rows.filter((row) => isLiveViewMember(row, (item) => !isStaleOnly(item)))
 }
 
 const overlayDisplayRow = (row) => isLiveUnscheduledOverlayExcluded(row)
@@ -65,6 +68,7 @@ export const buildTriageViewModel = ({ projection, filters = {} } = {}) => {
     filters: Object.freeze({ ...filters }),
     sourceProjects: sourceProjectsOf(projection?.sourceProjects),
     roster: Object.freeze((projection?.roster ?? []).map((item) => Object.freeze({ ...item }))),
+    noProgressEvidence: noProgressEvidenceFrom(projection),
     rows: Object.freeze(visible),
     attentionRows: Object.freeze(qeLens ? [] : visible.filter((row) => row.needsAttention)),
     otherRows: Object.freeze(qeLens ? [] : visible.filter((row) => !row.needsAttention)),

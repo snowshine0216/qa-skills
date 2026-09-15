@@ -7,9 +7,10 @@ import { parseTriageQuery } from '../../lib/view/query.mjs'
 import { buildTriageViewModel } from '../../lib/view/triage.mjs'
 import {
   JIRA_BASE, NOW, PCHEN, SUMMARY_KEYS, TITLE, XUYIN, YAOLLI,
-  acceptedRow, botOnlyRow, completeEmptyRow, escalatedRow, humanLookedRow,
-  noProgressRow, nonTriageProcessed, pendingAssignRow, policyExceptionRow,
-  processor, projection, recentAssignedRow, sourceRow, unresolvedRow,
+  acceptedRow, botOnlyRow, completeEmptyRow, eligibleNoProgressComment,
+  escalatedRow, humanLookedRow, noProgressRow, nonTriageProcessed,
+  pendingAssignRow, policyExceptionRow, processor, projection,
+  recentAssignedRow, sourceRow, unresolvedRow,
 } from './fixtures.mjs'
 
 const liveRows = () => [escalatedRow(), acceptedRow(), sourceRow(), noProgressRow()]
@@ -352,6 +353,21 @@ describe('buildTriageViewModel', () => {
     expect(moved.originIssueKey).toBe('BCED-6813')
   })
 
+  it('disallows assignment for candidate-only rows even when ingest left them in triage', () => {
+    const candidate = model([sourceRow({
+      issueKey: 'BCIN-9373',
+      operationalMember: false,
+      inTriage: true,
+      unscheduled: true,
+    })]).rows[0]
+    expect(candidate.assignmentPolicy).toMatchObject({
+      allowed: false,
+      code: 'not_operational_member',
+    })
+    expect(candidate.assignmentPolicy.reason).toMatch(/presentation-only candidates/i)
+    expect(model([sourceRow()]).rows[0].assignmentPolicy.allowed).toBe(true)
+  })
+
   it('exposes sourceProjects from the projection or the live seven', () => {
     const omitted = model(liveRows())
     expect(omitted.sourceProjects).toEqual([...LIVE_SOURCE_PROJECTS])
@@ -494,6 +510,7 @@ describe('buildTriageViewModel', () => {
       inTriage: false,
       unscheduled: false,
       noProgress14Days: true,
+      noProgressComment: eligibleNoProgressComment(),
     })
     const aliasStale = sourceRow({
       issueKey: 'BCVE-9312',
@@ -501,6 +518,7 @@ describe('buildTriageViewModel', () => {
       inTriage: false,
       unscheduled: false,
       stale14d: true,
+      noProgressComment: eligibleNoProgressComment(),
     })
     const view = model([
       noProgressRow(), sourceRow(), scheduledStale, aliasStale,
@@ -685,6 +703,7 @@ describe('buildTriageViewModel', () => {
       unscheduled: false,
       noProgress14Days: true,
       stale14d: true,
+      noProgressComment: eligibleNoProgressComment(),
       labels: ['yaoli_Q3'],
     })
     const live = model([sourceRow(), scheduledStale])
@@ -703,5 +722,179 @@ describe('buildTriageViewModel', () => {
     expect(view.rows[0].category).toBe('Unscheduled · AI proposed')
     expect(view.summaries['Unscheduled · AI proposed'].count).toBe(1)
     expect(view.summaries['Unscheduled · AI proposed'].issueKeys).toContain(row.issueKey)
+  })
+
+  it('does not admit a broad-only row when liveViewMember is false', () => {
+    const live = model([
+      sourceRow(),
+      sourceRow({
+        issueKey: 'BCVE-9400',
+        liveViewMember: false,
+        operationalMember: false,
+        unscheduled: true,
+        noProgress14Days: false,
+        stale14d: false,
+      }),
+    ])
+    expect(live.rows.map((row) => row.issueKey)).toEqual(['BCDA-1'])
+  })
+
+  it('keeps old projections without liveViewMember on the existing stale-only fallback', () => {
+    const scheduledStale = sourceRow({
+      issueKey: 'BCIN-9182',
+      inTriage: false,
+      unscheduled: false,
+      stale14d: true,
+      noProgress14Days: true,
+    })
+    const live = model([sourceRow(), scheduledStale])
+    expect(live.rows.map((row) => row.issueKey)).toEqual(['BCDA-1'])
+  })
+
+  it('does not admit legacy stale flags alone into the no-progress tab or metric', () => {
+    const flagged = sourceRow({
+      issueKey: 'BCIN-9182',
+      inTriage: false,
+      unscheduled: false,
+      noProgress14Days: true,
+      stale14d: true,
+    })
+    const view = model([sourceRow(), flagged], { view: 'no-progress' })
+    expect(view.rows).toEqual([])
+    expect(view.summaries['No progress ≥14 days'].count).toBe(0)
+    expect(view.summaries['No progress ≥14 days'].issueKeys).toEqual([])
+    const live = model([sourceRow(), flagged])
+    expect(live.rows.map((row) => row.issueKey)).toEqual(['BCDA-1'])
+  })
+
+  it('excludes malformed and unknown noProgressComment DTOs from the tab and metric', () => {
+    const rows = [
+      sourceRow({
+        issueKey: 'BCDA-OLD',
+        noProgress14Days: true,
+        noProgressComment: { schemaVersion: 'no-progress-comment/v0', state: 'eligible' },
+      }),
+      sourceRow({
+        issueKey: 'BCDA-MISS',
+        stale14d: true,
+        noProgressComment: { state: 'eligible' },
+      }),
+      sourceRow({
+        issueKey: 'BCDA-UNK',
+        noProgress14Days: true,
+        noProgressComment: eligibleNoProgressComment({
+          state: 'unknown',
+          reason: 'incomplete-evidence',
+          basis: null,
+          basisAt: null,
+          ageDays: null,
+        }),
+      }),
+    ]
+    const view = model(rows, { view: 'no-progress' })
+    expect(view.rows).toEqual([])
+    expect(view.summaries['No progress ≥14 days'].count).toBe(0)
+  })
+
+  it('selects the four live-probe keys that have old comments and false legacy flags', () => {
+    const asOf = '2026-09-15T01:00:06.602Z'
+    const lastCommentAt = '2026-09-01T01:00:06.602Z'
+    const probe = (issueKey) => sourceRow({
+      issueKey,
+      project: { key: issueKey.split('-')[0] },
+      status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } },
+      noProgress14Days: false,
+      stale14d: false,
+      unscheduled: false,
+      inTriage: false,
+      noProgressComment: eligibleNoProgressComment({
+        lastCommentAt,
+        basisAt: lastCommentAt,
+        ageDays: 14,
+        asOf,
+      }),
+    })
+    const keys = ['BCVE-10124', 'BCIN-9373', 'BCIN-9539', 'BCDA-10197']
+    const view = model(keys.map(probe), { view: 'no-progress' }, {
+      health: { status: 'ok', freshness: asOf, revision: 'rev-1' },
+    })
+    expect(view.rows.map((row) => row.issueKey).toSorted()).toEqual([...keys].toSorted())
+    expect(view.summaries['No progress ≥14 days'].count).toBe(keys.length)
+    expect(view.summaries['No progress ≥14 days'].issueKeys.toSorted()).toEqual([...keys].toSorted())
+  })
+
+  it('keeps the no-progress metric on the unfiltered fetched universe', () => {
+    const rows = [
+      sourceRow({
+        issueKey: 'BCVE-10124',
+        company: 'Acme',
+        noProgress14Days: false,
+        stale14d: false,
+        noProgressComment: eligibleNoProgressComment(),
+      }),
+      sourceRow({
+        issueKey: 'BCIN-9373',
+        company: 'Beta',
+        noProgress14Days: false,
+        stale14d: false,
+        noProgressComment: eligibleNoProgressComment(),
+      }),
+    ]
+    const filtered = model(rows, { view: 'no-progress', q: 'beta' })
+    expect(filtered.rows.map((row) => row.issueKey)).toEqual(['BCIN-9373'])
+    expect(filtered.summaries['No progress ≥14 days'].count).toBe(2)
+    expect(filtered.summaries['No progress ≥14 days'].issueKeys.toSorted()).toEqual([
+      'BCIN-9373', 'BCVE-10124',
+    ])
+  })
+
+  it('forwards a validated noProgressEvidence envelope and synthesizes refresh-needed when missing', () => {
+    const complete = model([], {}, {
+      noProgressEvidence: {
+        schemaVersion: 'no-progress-evidence/v1',
+        status: 'complete',
+        incompleteCount: 0,
+        asOf: '2026-09-15T01:00:06.602Z',
+      },
+    })
+    expect(complete.noProgressEvidence).toEqual({
+      schemaVersion: 'no-progress-evidence/v1',
+      status: 'complete',
+      incompleteCount: 0,
+      asOf: '2026-09-15T01:00:06.602Z',
+    })
+    const oldEmpty = buildTriageViewModel({
+      projection: { rows: [], health: { status: 'ok', freshness: '2026-09-15T01:00:06.602Z' } },
+    })
+    expect(oldEmpty.noProgressEvidence).toEqual({
+      schemaVersion: 'no-progress-evidence/v1',
+      status: 'refresh-needed',
+      incompleteCount: 0,
+      asOf: null,
+    })
+    const oldNonempty = model([sourceRow(), sourceRow({ issueKey: 'BCFR-2' })])
+    expect(oldNonempty.noProgressEvidence).toEqual({
+      schemaVersion: 'no-progress-evidence/v1',
+      status: 'refresh-needed',
+      incompleteCount: 2,
+      asOf: null,
+    })
+  })
+
+  it('forwards noProgressComment on presentation rows without changing lastUpdate.at', () => {
+    const asOf = '2026-09-15T01:00:06.602Z'
+    const lastCommentAt = '2026-09-01T01:00:06.602Z'
+    const updatedAt = '2026-09-14T18:22:00.000Z'
+    const dto = eligibleNoProgressComment({
+      ageDays: 14, lastCommentAt, basisAt: lastCommentAt, asOf,
+    })
+    const view = model([sourceRow({
+      issueKey: 'BCIN-9373',
+      updatedAt,
+      noProgressComment: dto,
+    })], { view: 'no-progress' })
+    expect(view.rows[0].noProgressComment).toEqual(dto)
+    expect(view.rows[0].lastUpdate.at).toBe(updatedAt)
+    expect(view.rows[0].lastUpdate.at).not.toBe(lastCommentAt)
   })
 })

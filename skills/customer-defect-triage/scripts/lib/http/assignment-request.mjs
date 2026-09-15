@@ -1,3 +1,5 @@
+import { isOperationalMember } from '../source/sourceMembership.mjs'
+
 const operatorsOf = (snapshot) => {
   const directory = snapshot?.operators
   if (Array.isArray(directory)) return directory
@@ -15,6 +17,11 @@ export const invalidAssignBody = (body) => !body?.selectedAccountId
   || !body?.recordedOperatorAccountId
   || !body?.assignmentReason
   || !assignNoteOf(body.assignmentNote)
+
+export function assignableSnapshotRow(rows, issueKey) {
+  const row = (rows ?? []).find((item) => item.issueKey === issueKey)
+  return row && isOperationalMember(row) ? row : null
+}
 
 const originRefOf = (row, body) => body?.originProposalDecisionRef
   ?? row.assignmentCommand?.originProposalDecisionRef
