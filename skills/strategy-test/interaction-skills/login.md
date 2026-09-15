@@ -107,6 +107,22 @@ Evidence: objects_to_create/metadata.json environment_prerequisites editor-ineli
 ```
 
 Evidence: After the seamless-editor 401 redirected to bare /auth/ui/loginPage (empty search, empty hash), one #loginForm submit as ai-admin-3 rewrote the same tab to https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0C8EF0EE9F4988A505BC08B2A2E1D2DD/K53--K46/edit?continue title RPT_NormalObjectPrompt. Polled 4 times over ~20s: #loginForm absent, navbar-search-input absent, navbar-account absent, a.mstrd-LibraryNavItem-link navbar-go-to-home present, [data-feature-id=report-authoring-toolbar-resume] aria-label Resume Data Retrieval, body text Data Retrieval Paused, report-authoring-toolbar-save present, vizKey grid rows []. Did not File > Save. Did not click navbar-authoring-enter. Screenshot 008-after-relogin-restored-editor.png.
+## Library Session Timed Out alertdialog uses .mstrd-MessageBox .mstrd-ActionLinkContainer-text Log in; after login the leftover consumption URL is restored via ?continue so go-home+search is still required.
+
+```text
+playwright-cli click '.mstrd-MessageBox .mstrd-ActionLinkContainer-text'; /* then one #loginForm submit */; /* lands leftover /K53--K46?continue — still click a[data-feature-id=navbar-go-to-home] before search */
+```
+
+Evidence: On leftover consumption .../0C8EF0EE.../K53--K46, go-to-home was intercepted by .mstrd-MessageBox overlay title Session Timed Out / Your session has timed out, please log in. Console had GET /api/sessions/lifetime 401. Click .mstrd-MessageBox .mstrd-ActionLinkContainer-text (Log in) landed /auth/ui/loginPage. One #loginForm submit as mstr1 restored the leftover consumption via ?continue. Did not retry login. Did not close the session.
+## After a fresh named-session reopen plus one Library login, /app can render the SPA error 'Sorry, an error has occurred. Refresh' with search/account absent; click the Refresh button once to hydrate home.
+
+```text
+playwright-cli --raw eval '() => { const a=[...document.querySelectorAll("a,button,span,div")].find(e=>e.offsetHeight>0 && (e.textContent||"").trim()==="Refresh"); a && a.setAttribute("data-qa-refresh","1"); return {found:!!a}; }'
+playwright-cli click '[data-qa-refresh="1"]'
+# then poll [data-feature-id=navbar-search-input]; do not retry #loginForm
+```
+
+Evidence: After qa-an earlier run in-memory session died, reopen with run playwright.config.json then one #loginForm submit as mstr1 landed /MicroStrategyLibrary/app title Library loginForm false incorrect false but search and account still false. Body was only 'Sorry, an error has occurred. Refresh'. Screenshot 008. Clicking the visible BUTTON text Refresh (not playwright-cli reload) recovered title Strategy, search true, account true, Favorites home. Did not consume a second login.
 ## Slot-based credentials
 
 Read from env (see SKILL.md § Credential contract). The pattern is the same across all three surfaces — substitute the appropriate prefix:

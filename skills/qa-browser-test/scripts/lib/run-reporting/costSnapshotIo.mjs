@@ -3,6 +3,11 @@ import { readdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { readJson, writeFileAtomic, writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
+import { pathInside } from './promotedOutputResolver.mjs'
+import {
+  nonLlmStageMarkers,
+  orchestratorUsageReportsForStages,
+} from './orchestratorStageAttribution.mjs'
 import {
   buildRunCostSnapshot,
   occupiedIntervalFromUnit,
@@ -14,6 +19,12 @@ import {
 const CONTAINERS = Object.freeze([
   ['scenario', 'scenarios'],
   ['object', 'objects'],
+])
+const ORCHESTRATOR_SIDECAR_DIRS = Object.freeze([
+  ['context'],
+  ['test_progress', 'shards'],
+  ['reviews', 'test-plan'],
+  [],
 ])
 
 async function listUnitIds(root) {
@@ -40,6 +51,32 @@ async function collectStandaloneRecords(runDir) {
     })
   }
   return records
+}
+
+function usageLabelFromFilename(name) {
+  if (typeof name !== 'string' || !name.endsWith('.usage.json')) return null
+  const label = name.slice(0, -'.usage.json'.length)
+  if (!label || label === '.' || label === '..') return null
+  if (label.includes('/') || label.includes('\\') || label.includes('\0')) return null
+  return label.length <= 255 ? label : null
+}
+
+async function collectOrchestratorSidecars(runDir) {
+  const found = new Map()
+  for (const parts of ORCHESTRATOR_SIDECAR_DIRS) {
+    const dir = parts.length === 0 ? runDir : join(runDir, ...parts)
+    if (dir !== runDir && !pathInside(runDir, dir)) continue
+    for (const name of await listUnitIds(dir)) {
+      const label = usageLabelFromFilename(name)
+      if (!label || found.has(label)) continue
+      const filePath = join(dir, name)
+      if (!pathInside(runDir, filePath)) continue
+      const usage = await readJson(filePath, null)
+      if (!usage || typeof usage !== 'object' || Array.isArray(usage)) continue
+      found.set(label, { label, usage })
+    }
+  }
+  return [...found.values()]
 }
 
 async function collectUnitRecords(runDir) {
@@ -74,9 +111,10 @@ async function resolveRunId(runDir) {
 }
 
 export async function writeRunCostSnapshot(runDir) {
-  const [events, records, canonical, runId] = await Promise.all([
+  const [events, records, sidecarRecords, canonical, runId] = await Promise.all([
     readEvents(runDir),
     collectUnitRecords(runDir),
+    collectOrchestratorSidecars(runDir),
     readJson(join(runDir, 'run_usage.json'), null),
     resolveRunId(runDir),
   ])
@@ -84,7 +122,11 @@ export async function writeRunCostSnapshot(runDir) {
   const report = buildRunCostSnapshot({
     runId,
     events,
-    usageReports,
+    usageReports: [
+      ...usageReports,
+      ...orchestratorUsageReportsForStages({ sidecarRecords, childReports: usageReports }),
+      ...nonLlmStageMarkers({ events }),
+    ],
     runUsage: runUsageForAggregate(canonical),
     intervals,
     notApplicableKeys: canonical?.not_applicable_keys,
