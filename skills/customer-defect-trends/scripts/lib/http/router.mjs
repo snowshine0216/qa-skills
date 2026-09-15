@@ -1,3 +1,4 @@
+import { createCaseHandlers, dispatchCaseRead } from './cases.mjs'
 import { createInvestigationHandlers, dispatchInvestigationRead } from './investigation.mjs'
 import { createMetricsHandlers, dispatchMetricsRead } from './metrics.mjs'
 import { createOriginHandlers, dispatchOriginRead } from './origins.mjs'
@@ -62,16 +63,20 @@ async function dispatchRead(handlers, request) {
 
 const errorStatus = (error) => {
   if (error === 'invalid_query') return 400
-  if (error === 'stale_context' || error === 'stale_release_selection') return 409
-  if (error === 'origin_source_unavailable') return 503
+  if (error === 'stale_context' || error === 'stale_release_selection' || error === 'case_revision_unavailable') {
+    return 409
+  }
+  if (error === 'origin_source_unavailable' || error === 'case_materialization_corrupt') return 503
   return 404
 }
 
+const jsonErrors = new Set([
+  'stale_context', 'origin_source_unavailable', 'case_revision_unavailable', 'case_materialization_corrupt',
+])
+
 const writeResultError = (response, result) => {
   const status = errorStatus(result.error)
-  if (result.error === 'stale_context' || result.error === 'origin_source_unavailable') {
-    return writeJson(response, status, result)
-  }
+  if (jsonErrors.has(result.error)) return writeJson(response, status, result)
   return writeError(response, status, result.error)
 }
 
@@ -79,6 +84,7 @@ export async function handleRequest(request, response, options) {
   const reads = createReadHandlers(options)
   const metrics = createMetricsHandlers(options)
   const origins = createOriginHandlers(options)
+  const cases = createCaseHandlers(options)
   const investigation = createInvestigationHandlers(options)
   const prevention = createPreventionHandlers(options)
   const overlayReads = createOverlayReadHandlers(options)
@@ -93,6 +99,9 @@ export async function handleRequest(request, response, options) {
     const originRead = await dispatchOriginRead(origins, request)
     if (originRead?.error) return writeResultError(response, originRead)
     if (originRead) return writeJson(response, 200, originRead)
+    const caseRead = await dispatchCaseRead(cases, request)
+    if (caseRead?.error) return writeResultError(response, caseRead)
+    if (caseRead) return writeJson(response, 200, caseRead)
     const investigationRead = await dispatchInvestigationRead(investigation, request)
     if (investigationRead?.error) return writeError(response, 404, investigationRead.error)
     if (investigationRead) return writeJson(response, 200, investigationRead)

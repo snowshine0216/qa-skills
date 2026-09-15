@@ -100,6 +100,19 @@ export function originsQuery({ reportBuild, bucket, sourceRelease, context, key 
 export const loadOrigins = (scope = {}) => getJson(`/api/origins${originsQuery(scope)}`)
 export const loadOriginMembers = (query = {}) => getJson(`/api/origins/members${originsQuery(query)}`)
 
+export function casesQuery({ reportBuild, context } = {}) {
+  const params = new URLSearchParams()
+  if (reportBuild) params.set('reportBuild', reportBuild)
+  if (context) params.set('context', JSON.stringify(context))
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
+
+export const loadCases = (scope = {}) => getJson(`/api/cases${casesQuery(scope)}`)
+export const loadCase = (key, scope = {}) => getJson(
+  `/api/cases/${encodeURIComponent(key)}${casesQuery(scope)}`,
+)
+
 export const listenProjectionRefresh = (load) => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') load()

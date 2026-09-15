@@ -1,0 +1,178 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "3",
+  "workItemId": "S3.2",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": ["R06", "R10", "R11"],
+  "packetDigest": "ef42d3f8124989285b7ba9df3749af2181bb3af81725c7d3858f8aa04044e100",
+  "planApproval": "user-message:2026-09-14-approve-stage3-plan",
+  "contractRevision": {
+    "revision": 11,
+    "sha256": "fa95ed1f599478533952f45b4ff747fb722a58af95d9dbc465af71b95156e767"
+  },
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs",
+      "sha256": "03794b599099b4c2ab78c5d711c08cdbfbe6209146497a901e6543b4b5695352"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+      "sha256": "0a0e292ff36fae851b80565f9b502ff20adc932a52b6926a163ce19addfdc21d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionBudget.mjs",
+      "sha256": "9c479e266eb431d64b67d57b65a2d585a2a44ebaeeee30fdabf92287d49851b2"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionSources.mjs",
+      "sha256": "d4bd55ab1c7d6c3253fe7b3c0b1dca4446e73966a396233b0e815314fb5514ce"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs",
+      "sha256": "2fa5396df30fda691039092332733e9d7d60be668a2e1b3a6fb7384a3cd6aa60"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+      "sha256": "03b5cbdaed4ecd08e23d2b73213fb1d95040e9dfdd2590a6e2c7325614d981c0"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/cli.mjs",
+      "sha256": "9f43b79330eb16bc1990775eeb7a76c724bd3e0dba6a3df5a19d12822542e352"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/structured-layout.md",
+      "sha256": "256765e9a39ec44500bcc1daf85e86f004c30fdb562192d9a7e9f8d72121c8ad"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs",
+      "sha256": "0a01257bf9c06e0b753f83872688d4fa7d23abbc0405b2c900f013dabebf7c97"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+      "sha256": "4648be2b1d30042c8414986aa8f48bf18139283d7527dcb5834f6d696cfdd452"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs",
+      "sha256": "efbeed48a317739bf1e019ce627f0a069b7b199571280e88adf59d13d57899d6"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs",
+      "sha256": "935ae90bbd24273c29b86d28338ed39ce3e8f8db641e8facbb779709c0ebfde5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs",
+      "sha256": "2e2956703995d4daa608743f1f2710f07d20d80ef455635122793b043151cf37"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs",
+      "sha256": "9afffd2f57f85a380f2f08fc1eeac518e9b7901b5e46dc2d7d801b34ba6721fe"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.2-receipt.json"
+    }
+  ],
+  "functions": [
+    "buildComplaintContext",
+    "buildAcquisitionReceipt",
+    "validateAcquisitionReceipt",
+    "runCaseEvidenceAcquisition",
+    "validateCaseAcquisitionBudget",
+    "buildCaseAcquisitionManifest",
+    "createCaseAcquisitionSources",
+    "dispatchCli",
+    "parseArgs",
+    "captureProviderPayload",
+    "captureGithubResponse",
+    "searchCasePullRequestsPage",
+    "fetchCaseCommentPage"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs",
+    "failingTitles": [],
+    "excerpts": [
+      {
+        "kind": "setup-missing-module",
+        "title": "same source capture supports separate complaint judgments",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/runtime/acquireCaseEvidence.mjs' imported from .../scripts/test/runtime/acquireCaseEvidence.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "complaint context preserves non Feature source and complete comment provenance",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/evidence/complaint.mjs' imported from .../scripts/test/evidence/complaint.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "canonical acquisition receipts preserve conflicting completeness and missing scopes",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/evidence/acquisitionReceipt.mjs' imported from .../scripts/test/evidence/acquisitionReceipt.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "bounded acquisition records every actual request and stops before ceiling",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/runtime/caseAcquisitionBudget.mjs' imported from .../scripts/test/runtime/caseAcquisitionBudget.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "provider capture preserves complete JSON representation before projection",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/runtime/caseAcquisitionSources.mjs' imported from .../scripts/test/runtime/caseAcquisitionSources.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "CLI dry run emits bounded manifest and never publishes or calls providers",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/runtime/caseAcquisitionBudget.mjs' imported from .../scripts/test/runtime/caseAcquisitionCli.test.mjs"
+      }
+    ]
+  },
+  "greenEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs",
+    "passCounts": {
+      "testFiles": 6,
+      "discovered": 11,
+      "executed": 11,
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0
+    },
+    "discoveredTitles": [
+      "same source capture supports separate complaint judgments",
+      "fix record is not automatically introducing code",
+      "PR link alone leaves artifact applicability unresolved",
+      "unknown after bounded search differs from never searched",
+      "bounded acquisition records every actual request and stops before ceiling",
+      "resume reuses verified source bytes without repeating successful requests",
+      "CLI dry run emits bounded manifest and never publishes or calls providers",
+      "canonical acquisition receipts preserve conflicting completeness and missing scopes",
+      "complaint context preserves non Feature source and complete comment provenance",
+      "provider capture preserves complete JSON representation before projection",
+      "Jira second comment page captures comment 101 with counted explicit offset"
+    ]
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3/data",
+    "files": [
+      "acquisition-red-green.json",
+      "acquisition-budget-and-scope.json"
+    ]
+  },
+  "lineCounts": {
+    "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs": 86,
+    "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs": 170,
+    "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionBudget.mjs": 190,
+    "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionSources.mjs": 198,
+    "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs": 149,
+    "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs": 183,
+    "skills/customer-defect-trends/scripts/cli.mjs": 135
+  },
+  "unresolvedClaims": [
+    "Tests use injected counting Jira/GitHub providers and synthetic bytes. They are not live adapter availability proof. S3.5 owns live six-pilot capture receipts.",
+    "No product-manifest provider exists; missing mapping is recorded as not-attempted/adapter-unavailable, not an exhausted search.",
+    "getIssueComments is never called for comment paging; adapter.request with explicit startAt is the only comment transport.",
+    "githubAdapter.mjs was not edited (198 lines). S3.1 casePacket/caseEvidence owners were called, not rewritten.",
+    "Stage 3 is not complete. This implementer did not start S3.4/S3.5. This receipt is not stage acceptance, merge, or CURRENT.json authority."
+  ]
+}

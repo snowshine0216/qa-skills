@@ -1,5 +1,5 @@
 const issue = (code, expected, actual) => ({ code, requirementId: 'R15', evidenceId: 'browser-capture', expected, actual })
-const blockedApi = url => { const path = new URL(url, 'http://local').pathname; return path === '/api/manager' || path.startsWith('/api/origins') }
+const blockedApi = url => { const path = new URL(url, 'http://local').pathname; return path === '/api/manager' || path.startsWith('/api/origins') || path === '/api/cases' || path.startsWith('/api/cases/') }
 const hasManagerInterception = routes => (routes ?? []).some(route => blockedApi(route.url))
 const hasProductionMutation = actions => (actions ?? []).some(action =>
   (action.type === 'write' && /(?:^|\/)CURRENT\.json$/.test(action.path ?? ''))
@@ -7,7 +7,8 @@ const hasProductionMutation = actions => (actions ?? []).some(action =>
 const identityIssues = (expected = {}, observed = {}) => [
   ['staticSha', 'SERVED_STATIC_SHA_MISMATCH'], ['snapshotId', 'API_SNAPSHOT_MISMATCH'],
   ['bundleVersion', 'API_BUNDLE_MISMATCH'], ['reviewRevision', 'API_REVIEW_REVISION_MISMATCH'],
-  ['originContext', 'API_ORIGIN_CONTEXT_MISMATCH'],
+  ['originContext', 'API_ORIGIN_CONTEXT_MISMATCH'], ['casePins', 'CASE_REVISION_MISMATCH'],
+  ['candidateRevision', 'CANDIDATE_REVISION_MISMATCH'], ['assetSet', 'SERVED_ASSET_SET_MISMATCH'],
 ].flatMap(([field, code]) => sameIdentityValue(field, expected[field], observed[field])
     ? [] : [issue(code, expected[field], observed[field])])
 export const validateBrowserMode = input => {
@@ -16,7 +17,7 @@ export const validateBrowserMode = input => {
     ...(input.declaredUrl === input.requestedUrl
       ? [] : [issue('UNDECLARED_BROWSER_URL', input.declaredUrl, input.requestedUrl)]),
     ...(input.mode === 'live' && hasManagerInterception(input.routes)
-      ? [issue('LIVE_MANAGER_INTERCEPTION_FORBIDDEN', 'no /api/manager or /api/origins fulfillment', input.routes)] : []),
+      ? [issue('LIVE_MANAGER_INTERCEPTION_FORBIDDEN', 'no /api/manager, /api/origins or /api/cases fulfillment', input.routes)] : []),
     ...(input.mode === 'live' && input.sourceMode === 'persisted-fixture'
       ? [issue('FIXTURE_AS_LIVE', 'observed live instance', input.sourceMode)] : []),
     ...(input.projectionSource === 'persisted-reader'
@@ -130,6 +131,7 @@ import { resolveSkillRunDir } from '../../../lib/output.mjs'
 import { readPlaywrightEvidence } from './lib/evidence/playwrightCapture.mjs'
 import { projectPlaywrightResults } from './lib/evidence/playwrightReport.mjs'
 import { parseCaptureArgv, runStage2Capture, sameIdentityValue } from './lib/evidence/stage2Capture.mjs'
+import { runStage3Capture } from './lib/evidence/stage3Capture.mjs'
 const MODES = new Set(['live', 'candidate-isolated']); const HASH = /^[a-f0-9]{64}$/
 const PNG_KINDS = { 'png-recovery-desktop': 'png-desktop', 'png-recovery-mobile': 'png-mobile' }
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'); const CONFIG = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs'); const STAGE0_SPEC = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/stage0.spec.mjs')
@@ -167,6 +169,7 @@ const runPlaywright = (outputRoot, requestedUrl, expectedJourneyIds) => {
 }
 export const executeProductionCapture = async (request, runtime = {}) => {
   if (String(request.stage) === '2') return runStage2Capture(request, { ...runtime, captureEvidence })
+  if (String(request.stage) === '3') return runStage3Capture(request, { ...runtime, captureEvidence })
   const registry = runtime.registry ?? { 0: { evidenceId: 'E0.2', declaredUrls: [request.url], journeyIds: STAGE0_JOURNEYS } }
   if (!registry[request.stage]) return { valid: false, issues: [issue('UNDECLARED_BROWSER_STAGE', Object.keys(registry), request.stage)] }
   const outputRoot = (runtime.resolveOutputRoot ?? resolveSkillRunDir)('customer-defect-trends/recovery', `s${request.stage}`)

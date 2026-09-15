@@ -1,0 +1,134 @@
+{
+  "reviewType": "cold-implementer",
+  "reviewerId": "stage3-independent-cold-implementer-2026-09-14",
+  "planSha256": "c9de8e3b77a95011ab517d7a1e9cc8d9d5f30d4e2f641f5a512abd65529c4075",
+  "workItemIds": [
+    "S3.1",
+    "S3.2",
+    "S3.3",
+    "S3.4",
+    "S3.5"
+  ],
+  "findings": [
+    {
+      "reviewType": "cold-implementer",
+      "materiality": false,
+      "authority": "Approved recovery Stage 3 and frozen data-and-ui-implementation.md §3; final focused plan approval remains with user",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": [],
+      "issueId": "S3-COLD-001",
+      "workItemIds": [
+        "S3.1"
+      ],
+      "decision": "No additional material decision found in packet/read ownership: new case projection, immutable publication, router and published-reader owners are explicit; RED exercises unknown customer and retained/corrupt revisions. Origin caseRevision projection, six nodes, typed error states, lock revalidation and preserving history during rollback are decided.",
+      "evidence": [
+        "implementation-plan.json S3.1 currentOwner/redTest/greenChange/contract/verification/rollback",
+        "skills/customer-defect-trends/scripts/lib/http/router.mjs:handleRequest/errorStatus currently omit cases",
+        "skills/customer-defect-trends/scripts/lib/http/originSources.mjs:readOriginSources compares complete context via sameContext; originContext.mjs:buildOriginContext sets caseRevision null",
+        "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs:createPublishedReadOptions is an existing disk-reader seam",
+        "data-and-ui-implementation.md §3.1–3.3 requires independent customer-key route and immutable validated packets"
+      ]
+    },
+    {
+      "reviewType": "cold-implementer",
+      "materiality": true,
+      "authority": "Parent plan author must bind bounded GitHub search producer and executable RED; user approves resulting focused execution plan",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "stage3-plan-review-r2",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s3/implementation-plan.json",
+            "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionSources.mjs",
+            "skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs"
+          ],
+          "tests": [
+            "planned: bounded search charges every page and stops before the next request",
+            "planned: bounded PR metadata capture has no hidden file requests",
+            "planned: GitHub source capture hashes complete stdout before normalization"
+          ]
+        }
+      ],
+      "readinessReviewItems": [],
+      "issueId": "S3-COLD-002",
+      "workItemIds": [
+        "S3.2",
+        "S3.3"
+      ],
+      "decision": "Resolved at planning level in stage3-plan-review-r2. S3.3 explicitly owns searchGhPullRequestsPage, viewGhPullRequestPage and readGhPullRequestFilesPage using one gh api request per charged boundary, with no gh search/pr view/--paginate/--slurp/nested GraphQL file requests in bounded mode. S3.2 fixes searchPageSize100/searchPageCeiling1 and preserves total_count/incomplete_results and continuation limits. Exact proposed tests cover stopping before the next search request and absence of hidden metadata file requests. No product verification or executed RED/GREEN is claimed.",
+      "evidence": [
+        "implementation-plan.json S3.2 contract budget permits GitHub ceiling42 and at most6 explicit-key PR searches; requestCount requires every real provider request including pagination/retries charged before sending",
+        "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs:searchGhPullRequests invokes gh search prs with SEARCH_RESULT_LIMIT=1000 and exposes only final array; it returns no per-page request/continuation evidence",
+        "implementation-plan.json S3.3 greenChange.functions includes viewGhPullRequestDiff/filesFromView but does not bind searchGhPullRequests; capture contract specifically addresses nested gh file pagination",
+        "implementation-plan.json S3.2 RED injects counting providers and S3.3 RED models file pages; neither names a live-search pagination/request-boundary negative",
+        "data-and-ui-implementation.md §3.4 requires bounded actual source searches and truthful scope/failure receipts",
+        "implementation-plan.json reviewResolutionNotes.revision=stage3-plan-review-r2; S3.2 budget and captureRepresentation; S3.3 boundedProviderRequests and greenChange.functions/verification.testBindings"
+      ]
+    },
+    {
+      "reviewType": "cold-implementer",
+      "materiality": false,
+      "authority": "Approved recovery Stage 3 and frozen data-and-ui-implementation.md §3; final focused plan approval remains with user",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": [],
+      "issueId": "S3-COLD-003",
+      "workItemIds": [
+        "S3.2",
+        "S3.3"
+      ],
+      "decision": "Complaint/source capture and code/artifact work have executable bounded ownership and failure contracts. Shared transport versus distinct complaint judgment, aggregate LOC versus real file census, role evidence versus artifact/deployment/activation, unknown adapter disposition, resume checks, dependency order and rollback are explicit. Revision r2 now names complete stored source representations and separately identifies unavailable wire digests; S3-COLD-002 is resolved in this proposed plan. Independent r3 delta review confirms fetchCaseCommentPage uses adapter.request with explicit startAt, complete page capture, budget charging, progress/duplicate/empty-page guards and preserved comment101. The new test is bound to the existing S3.2 literal runner. GREEN prose now matches eleven enumerated test identities in both S3.2 and S3.3.",
+      "evidence": [
+        "implementation-plan.json S3.2 complaint/sourceIndex/manifest contracts and dependencies S3.1+S3.3",
+        "implementation-plan.json S3.3 role/artifact/deploymentActivation/inventory contracts and compatibility/rollback",
+        "skills/customer-defect-trends/scripts/lib/source/search.mjs:createLiveAdapter exposes request:jiraRequest; lib/jira/client.mjs:jiraRequest(config,method,path,body) supports explicit GET offset path while getIssueComments is first-page-only",
+        "skills/customer-defect-trends/scripts/lib/analytics/prDiffs.mjs:filesFromDiff currently fabricates path pr; new RED directly reverses this behavior",
+        "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs retains PR revisions and file SHA while fallback invents pr, matching proposed GREEN scope",
+        "implementation-plan.json S3.2 contract.jiraCommentPaging, greenChange.functions fetchCaseCommentPage and verification.testBindings Jira second comment page captures comment 101 with counted explicit offset"
+      ]
+    },
+    {
+      "reviewType": "cold-implementer",
+      "materiality": false,
+      "authority": "Approved recovery Stage 3 and frozen data-and-ui-implementation.md §3; final focused plan approval remains with user",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": [],
+      "issueId": "S3-COLD-004",
+      "workItemIds": [
+        "S3.4"
+      ],
+      "decision": "No additional material implementation decision found in restored workspace. Exact UI modules and integration seams, direct boot/selection behavior, queue/detail generation guards, node detail history/focus/scroll, 409 retry, stale identity, desktop/mobile hierarchy and rollback are decided. RED uses persisted production reader/publisher fixtures and named browser/unit runners; new test titles are correctly proposed rather than claimed executed.",
+      "evidence": [
+        "implementation-plan.json S3.4 redTest/greenChange/contract/behaviorBindings/verification",
+        "data-and-ui-implementation.md §3.5–3.6 requires frozen C hierarchy and preserved selection",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs discovers *.spec.mjs on recovery-desktop and recovery-mobile",
+        "vitest.config.mjs excludes recovery/*.spec.mjs while allowing proposed investigation/*.test.mjs",
+        "docs/design/customer-defect-trends/recovery-reference/app.mjs and styles.css are identified immutable layout authority"
+      ]
+    },
+    {
+      "reviewType": "cold-implementer",
+      "materiality": false,
+      "authority": "Approved recovery Stage 3 and frozen data-and-ui-implementation.md §3; final focused plan approval remains with user",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": [],
+      "issueId": "S3-COLD-005",
+      "workItemIds": [
+        "S3.5"
+      ],
+      "decision": "Capture/closure ownership and evidence gates are concrete: Stage 3 capture modules and CLI wiring, independent expected identity, exact six pilot ledgers, live versus isolated acceptance, successful response interception rejection, retained failed attempts and all four dependencies are declared. Revised request-accounting contract resolves S3-COLD-002. Final user approval of proposed revision11 ownership/verification amendment is a known authorization gate, not an unresolved technical design defect.",
+      "evidence": [
+        "implementation-plan.json S3.5 redTest/greenChange/contract/pilotRequirements/captureExecution/rollback",
+        "stage3-plan.md explicitly preserves revision10 and requires focused amendment/final packet approval",
+        "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs:reviewIssues requires all workitems covered and no open-material findings; approvalIssues independently requires exact plan digest approval",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs supplies named desktop/mobile projects for declared S3 capture journeys",
+        "data-and-ui-implementation.md §3.6 requires six real acquisition ledgers and specific unresolved reasons, distinct from deterministic fixtures"
+      ]
+    }
+  ],
+  "reviewedRevision": "stage3-plan-review-r3"
+}

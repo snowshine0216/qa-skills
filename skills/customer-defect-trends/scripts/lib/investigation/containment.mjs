@@ -44,7 +44,13 @@ export function readContainment(fixRecord) {
   const artifact = asArtifact(terminal.image)
   const commitSha = commitShaFromHops(fixRecord?.hops)
   if (build == null && artifact == null && commitSha == null) return null
-  return { build, artifact, commitSha }
+  return {
+    build,
+    artifact,
+    commitSha,
+    introduction: { status: 'unknown', reason: 'containment-is-not-introduction' },
+    affectedArtifact: { status: 'unknown', reason: 'fixing-artifact-is-not-affected-artifact' },
+  }
 }
 
 export function interpretContainment(fixRecord) {

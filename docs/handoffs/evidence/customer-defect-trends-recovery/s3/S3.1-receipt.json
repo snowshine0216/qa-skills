@@ -1,0 +1,154 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "3",
+  "workItemId": "S3.1",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": ["R06", "R10", "R11"],
+  "packetDigest": "ef42d3f8124989285b7ba9df3749af2181bb3af81725c7d3858f8aa04044e100",
+  "planApproval": "user-message:2026-09-14-approve-stage3-plan",
+  "contractRevision": {
+    "revision": 11,
+    "sha256": "fa95ed1f599478533952f45b4ff747fb722a58af95d9dbc465af71b95156e767"
+  },
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/casePacket.mjs",
+      "sha256": "920d4c453953783614b05073625264e5af2588de19a2df05aa26ea0d09e33b1d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs",
+      "sha256": "1e8d9d69717debf3f6d006672aae57454873b0a16102c73f0520a1664f427263"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/caseEvidence.mjs",
+      "sha256": "d3a42c48ac6cc395650a3be07a9147544aa5c145f8ae1db8102233f6999a0e87"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/cases.mjs",
+      "sha256": "9d5edf69ad65172effdc41acff37b87c15129afc081360492c3fbe19cfdb6976"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/caseContext.mjs",
+      "sha256": "f3fb1e72811e954a9d5f41f34efd8ad5c4941c99e92ec8035b2cc790878786f6"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+      "sha256": "175d25de4cedb1a908da36574a0ad70832b0e23c95d83fd565ec9fae3bd67b10"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/structured-layout.md",
+      "sha256": "b13cfbe77364403ce95ef7b20158e4cf1f9c23822b79801fc939a001bab10211"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs",
+      "sha256": "3bf2d3c59e8e194531580bd2e8a4edbf5725bd00ac045f91c9cb2001c65348e9"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+      "sha256": "df5745424aba0f71c1ce11497a89f9be0aa0b0a22183c8c3783df53fe013e475"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/cases.test.mjs",
+      "sha256": "62d18f15b4278c732e4992f7caa279865005b312f09e0b300ba8d828632e32d7"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs",
+      "sha256": "bef2b40d6c83634c886a7b6f6cb974ef8b4d304f49c9854e2f0eedfc9d8e066d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+      "sha256": "9094c508f1fee4a5709d1e5d43231be86d3d7e699d501c7adc0c1af9e8233dbe"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.1-receipt.json"
+    }
+  ],
+  "functions": [
+    "buildCasePacket",
+    "validateCasePacket",
+    "projectCasePacket",
+    "publishCasePacket",
+    "readCasePacket",
+    "createCaseHandlers",
+    "dispatchCaseRead",
+    "parseCaseRequest",
+    "originContextForCase",
+    "handleRequest"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs skills/customer-defect-trends/scripts/test/http/cases.test.mjs skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+    "failingTitles": [],
+    "excerpts": [
+      {
+        "kind": "setup-missing-module",
+        "title": "six nodes are present and ordered for every ticket",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/investigation/casePacket.mjs' imported from .../scripts/test/investigation/casePacket.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "case evidence links allow approved revision URLs and redact private paths",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/investigation/caseProjection.mjs' imported from .../scripts/test/investigation/caseProjection.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "case context projects origin pins without changing the Stage 2 digest",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/http/caseContext.mjs' imported from .../scripts/test/http/caseContext.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "customer key opens a dossier without familyId",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/investigation/casePacket.mjs' imported from .../scripts/test/http/cases.test.mjs"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "case versions are pinned across publication",
+        "exit": "failed suite, 0 tests",
+        "excerpt": "Error: Cannot find module '../../lib/investigation/casePacket.mjs' imported from .../scripts/test/refresh/caseEvidence.test.mjs"
+      }
+    ]
+  },
+  "greenEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs skills/customer-defect-trends/scripts/test/http/cases.test.mjs skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+    "passCounts": {
+      "testFiles": 5,
+      "discovered": 9,
+      "executed": 9,
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "discoveredTitles": [
+      "customer key opens a dossier without familyId",
+      "uncollected case reads six nodes without persisting a packet",
+      "case versions are pinned across publication",
+      "failed case refresh preserves previous packet",
+      "case publication validates semantic revision and final bytes independently",
+      "case context projects origin pins without changing the Stage 2 digest",
+      "six nodes are present and ordered for every ticket",
+      "source ticket kind is retained",
+      "case evidence links allow approved revision URLs and redact private paths"
+    ],
+    "compatibility": {
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test/http/origins.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/http/issueDetail.test.mjs",
+      "passed": 21,
+      "failed": 0
+    }
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3/data",
+    "files": [
+      "case-contract-red-green.json",
+      "case-api-byte-reconciliation.json"
+    ]
+  },
+  "unresolvedClaims": [
+    "serve.mjs was not edited. Case handlers are created in router.mjs from existing options (outputRoot, readOriginSources, readCurrent).",
+    "publishedReaders.mjs was not changed; disk seams for case reads live in caseEvidence.mjs and are invoked from cases.mjs.",
+    "Queue listing reads per-case pointers but never publishes packets. Uncollected active keys return a six-node shell with caseRevision null and write no files.",
+    "Stage 3 is not complete. S3.2–S3.5 were not started. This receipt is not stage acceptance, merge, or CURRENT.json authority."
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "schema": "cdt-stage-contract/v1",
   "workstreamId": "customer-defect-trends-recovery",
-  "revision": 10,
+  "revision": 11,
   "approvedPlan": {
     "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md",
     "sha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
@@ -474,6 +474,16 @@
       "path": "docs/handoffs/2026-09-14-customer-defect-trends-stage2-preparation.md",
       "disposition": "proposed",
       "purpose": "Stage 2 preparation and execution handoff, preserving prior staged handoff"
+    },
+    {
+      "path": "docs/design/customer-defect-trends/structured-layout.md",
+      "disposition": "existing",
+      "purpose": "Stage 3 storage contract and open workstream handoff"
+    },
+    {
+      "path": "docs/handoffs/2026-09-14-customer-defect-trends-stage3-preparation.md",
+      "disposition": "existing",
+      "purpose": "Stage 3 storage contract and open workstream handoff"
     }
   ],
   "stageOrder": [
@@ -1762,11 +1772,347 @@
       ],
       "ownedChanges": [
         {
-          "path": "skills/customer-defect-trends/static/investigation/",
+          "path": "skills/customer-defect-trends/scripts/lib/investigation/casePacket.mjs",
           "disposition": "proposed"
         },
         {
-          "path": "skills/customer-defect-trends/scripts/lib/investigation/",
+          "path": "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/refresh/caseEvidence.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/http/cases.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/http/caseContext.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "docs/design/customer-defect-trends/structured-layout.md",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/http/cases.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionBudget.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionSources.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/cli.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/analytics/prDiffs.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/investigation/codeEvidence.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/investigation/containment.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/delivery/churn.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/analytics/prDiffs.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/investigation/codeEvidence.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/investigation/containment.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/investigation/render.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/investigation/queue.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/investigation/node.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/investigation/events.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/investigation/state.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/investigation/detail.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/investigation/investigation.css",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/api.js",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/app.js",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/render-shell.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/navigation/state.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/navigation/events.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/origins/events.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/index.html",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/investigation/state.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/investigation.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/investigation/manifest.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/capture.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Capture.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Journeys.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage3Evidence.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage3Capture.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage3CaptureValidation.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/fixtures/stage3CaptureFixture.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/investigation-capture.spec.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage3-capture-helpers.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "docs/plans/customer-defect-trends-recovery/stage3-plan.md",
+          "disposition": "existing"
+        },
+        {
+          "path": "docs/plans/customer-defect-trends-recovery/stage3-contract-amendment.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+          "disposition": "existing"
+        },
+        {
+          "path": "docs/handoffs/2026-09-14-customer-defect-trends-stage3-preparation.md",
+          "disposition": "existing"
+        },
+        {
+          "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+          "disposition": "existing"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/implementation-plan.json",
+          "disposition": "existing"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/readiness.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/cold-implementer-review.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/cross-stage-contract-review.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/transition-receipt.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.1-receipt.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.2-receipt.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.3-receipt.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.4-receipt.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.5-receipt.json",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs",
           "disposition": "proposed"
         }
       ],
@@ -1778,32 +2124,148 @@
             "vitest",
             "run",
             "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs",
+            "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
             "skills/customer-defect-trends/scripts/test/http/cases.test.mjs",
+            "skills/customer-defect-trends/scripts/test/http/caseContext.test.mjs",
             "skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs"
           ],
           "cwd": ".",
           "expectedTests": [
-            "ticket to source to code to artifact"
+            "customer key opens a dossier without familyId",
+            "six nodes are present and ordered for every ticket",
+            "source ticket kind is retained",
+            "case versions are pinned across publication",
+            "failed case refresh preserves previous packet",
+            "case publication validates semantic revision and final bytes independently",
+            "case context projects origin pins without changing the Stage 2 digest",
+            "uncollected case reads six nodes without persisting a packet",
+            "case evidence links allow approved revision URLs and redact private paths"
           ],
           "assertions": {
             "exitCode": 0,
-            "minimumTests": 1
+            "minimumTests": 9
+          }
+        },
+        {
+          "id": "A3.2",
+          "argv": [
+            "npx",
+            "vitest",
+            "run",
+            "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs",
+            "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/acquireCaseEvidence.test.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionBudget.test.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionSources.test.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/caseAcquisitionCli.test.mjs",
+            "skills/customer-defect-trends/scripts/test/analytics/prDiffs.test.mjs",
+            "skills/customer-defect-trends/scripts/test/investigation/codeEvidence.test.mjs",
+            "skills/customer-defect-trends/scripts/test/investigation/containment.test.mjs",
+            "skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+            "skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs",
+            "skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs",
+            "skills/customer-defect-trends/scripts/test/analytics/githubAdapter.test.mjs",
+            "skills/customer-defect-trends/scripts/test/analytics/prHarvest.test.mjs"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "same source capture supports separate complaint judgments",
+            "fix record is not automatically introducing code",
+            "PR link alone leaves artifact applicability unresolved",
+            "unknown after bounded search differs from never searched",
+            "bounded acquisition records every actual request and stops before ceiling",
+            "resume reuses verified source bytes without repeating successful requests",
+            "CLI dry run emits bounded manifest and never publishes or calls providers",
+            "canonical acquisition receipts preserve conflicting completeness and missing scopes",
+            "complaint context preserves non Feature source and complete comment provenance",
+            "provider capture preserves complete JSON representation before projection",
+            "Jira second comment page captures comment 101 with counted explicit offset",
+            "PR aggregate fallback retains LOC without fabricating a source file",
+            "complete zero file response differs from unavailable file inventory",
+            "bounded file pagination preserves revisions and truthful completeness",
+            "typed role evidence distinguishes introducing fixing and exposing changes",
+            "artifact inclusion does not establish customer deployment or activation",
+            "Feature PR inventory records every exclusion and deduplicates shared captures",
+            "fetches a shared PR once while retaining it for every Feature",
+            "INT-01 v3 manifest without env_build_identity is unknown; v2 matching identity can apply",
+            "bounded search charges every page and stops before the next request",
+            "bounded PR metadata capture has no hidden file requests",
+            "GitHub source capture hashes complete stdout before normalization"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 22
+          }
+        },
+        {
+          "id": "A3.3",
+          "argv": [
+            "npx",
+            "playwright",
+            "test",
+            "--config",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+            "investigation.spec.mjs",
+            "origins.spec.mjs",
+            "origin-observations.spec.mjs"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "six nodes are present and ordered for every ticket",
+            "customer key opens a dossier without familyId",
+            "source ticket kind is retained",
+            "fix record is not automatically introducing code",
+            "same source capture supports separate complaint judgments",
+            "PR link alone leaves artifact applicability unresolved",
+            "unknown after bounded search differs from never searched",
+            "node detail and browser back retain case selection and queue position",
+            "case versions are pinned across publication",
+            "current case read failure retains explicit stale identity",
+            "superseded case response cannot overwrite selected ticket",
+            "direct investigation reload resolves queue and selected case without origin filters",
+            "investigation mobile preserves queue dossier support action order without page overflow"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 26
+          }
+        },
+        {
+          "id": "A3.4",
+          "argv": [
+            "npx",
+            "vitest",
+            "run",
+            "skills/customer-defect-trends/scripts/test",
+            "tools/cdt-recovery/test"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "stage 3 capture dispatches six-case investigation journeys without stage 0 fallback",
+            "stage 3 capture rejects case response fulfillment in live mode",
+            "stage 3 capture rejects mixed case revisions and missing acquisition ledgers",
+            "stage 3 unavailable live server never becomes real instance acceptance"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 4
           }
         }
       ],
       "visual": [
         {
           "id": "E3.1",
-          "urlState": "http://127.0.0.1:4320/investigation",
+          "urlState": "http://127.0.0.1:4320/?view=investigation",
           "viewport": {
             "width": 1440,
             "height": 900
           },
           "actions": [
-            "open BCIN-6936",
-            "open BCDA-9507",
-            "open unknown case",
-            "compare mobile"
+            "open all six pilot cases",
+            "open known PR and revision file links",
+            "inspect specific unresolved artifact reasons",
+            "open node detail and return to selected ticket",
+            "compare restored C at desktop and mobile"
           ],
           "expectedVisibleClaims": [
             "restored six-node order",
@@ -1814,6 +2276,8 @@
             "html",
             "png-desktop",
             "png-mobile",
+            "trace",
+            "api-json",
             "six-case-receipts"
           ]
         }
@@ -1824,7 +2288,24 @@
         "artifact identity"
       ],
       "decisionRefs": [],
-      "rollback": "Revert Stage 3 readers and UI; retain case captures and immutable source receipts."
+      "rollback": "Revert Stage 3 readers and UI; retain case captures and immutable source receipts.",
+      "metadataOnlyChanges": [
+        "docs/plans/customer-defect-trends-recovery/stage3-plan.md",
+        "docs/plans/customer-defect-trends-recovery/stage3-contract-amendment.json",
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+        "docs/handoffs/2026-09-14-customer-defect-trends-stage3-preparation.md",
+        "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/implementation-plan.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/readiness.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/cold-implementer-review.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/cross-stage-contract-review.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/transition-receipt.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.1-receipt.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.2-receipt.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.3-receipt.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.4-receipt.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s3/S3.5-receipt.json"
+      ]
     },
     "4": {
       "milestone": "The six pilot dossiers distinguish historical applicable tests and actual executions from later, unrelated or unavailable evidence, with auditable coverage cells.",
