@@ -49,6 +49,7 @@ export function buildUnitMeta({
     timing_source: timing.timing_source,
     timing_anomaly: timing.timing_anomaly,
     timing_anomaly_detail: timing.timing_anomaly_detail,
+    timing_contract_violation: timing.timing_contract_violation,
     findings_before: findings.findingsBefore,
     findings_after: findings.findingsAfter,
     findings_captured: findings.findingsCaptured,

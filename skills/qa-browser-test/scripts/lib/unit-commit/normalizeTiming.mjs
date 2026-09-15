@@ -77,7 +77,18 @@ function executorProblem(startedAt, completedAt) {
   }
 }
 
-export function normalizeTiming({
+const MISSING_EXECUTOR_CLOCKS = 'contract_violation_missing_executor_clocks'
+
+function missingExecutorClockViolation(startedAt, completedAt) {
+  const problem = executorProblem(startedAt, completedAt)
+  return problem.missing || problem.invalid ? MISSING_EXECUTOR_CLOCKS : null
+}
+
+function withMissingClockContract(startedAt, completedAt, result) {
+  return { ...result, timing_contract_violation: missingExecutorClockViolation(startedAt, completedAt) }
+}
+
+function resolveNormalizedTiming({
   startedAt, completedAt, priorStartedAt, orchestratorStartedAt, orchestratorCompletedAt,
   admittedCompletedAt = null, objectStartAt = null, objectEndAt = null,
 }) {
@@ -125,6 +136,10 @@ export function normalizeTiming({
     anomaly: true,
     detail: 'executor timestamps are inverted and no valid orchestrator envelope exists',
   })
+}
+
+export function normalizeTiming(opts) {
+  return withMissingClockContract(opts.startedAt, opts.completedAt, resolveNormalizedTiming(opts))
 }
 
 /** Returns priorStartedAt if it is a valid timestamp <= endDate; otherwise returns completedAt. */

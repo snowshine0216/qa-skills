@@ -228,6 +228,9 @@ in \`errors[].screenshot\`, in \`verification[].screenshots\`, and in
 under more than one unit, so a bare name cannot be resolved back to a file, and a reader
 who cannot open your evidence cannot check it. Use exactly the prefix above; do not
 rewrite it, shorten it to the filename, or make it absolute.
+\`started_at\`, \`completed_at\`, and \`agent_runtime\` are REQUIRED on every result.
+\`started_at\` and \`completed_at\` are ISO-8601 instants of the work you actually did — not the orchestrator dispatch/commit envelope.
+\`agent_runtime\` is the runtime that executed this unit (named agent or \`general-purpose\`).
 For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
 propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
 infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
@@ -238,6 +241,7 @@ infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
   "scenario_id": "scenario-01",
   "status": "pass|fail|blocked",
   "failure_kind": "product_assertion|fixture|reset|auth|environment|build_health|null",
+  "started_at": "<ISO-8601>", "completed_at": "<ISO-8601>", "agent_runtime": "<named-agent|general-purpose>",
   "steps_total": <number>, "steps_pass": <number>,
   "knowledge_required": "what you needed to know", "observations": ["observation"],
   "verification": [{"step":"Email defaults ON","method":"dom_probe","expected":"aria-checked=true","observed":"aria-checked=true","status":"pass","evidence":"DELIVERY panel","screenshots":["scenarios/scenario-01/screenshots/001-verification.png"]}],
