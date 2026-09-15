@@ -1,0 +1,1249 @@
+{
+  "schema": "cdt-stage-contract-amendment-proposal/v1",
+  "status": "proposed-pending-approval",
+  "stageId": "4",
+  "baseRevision": 11,
+  "baseContractSha256": "fa95ed1f599478533952f45b4ff747fb722a58af95d9dbc465af71b95156e767",
+  "proposedRevision": 12,
+  "candidateContractSha256": "676ee7c4a89a0c83b9441bb23b166d33bc3f5de2c7b90e6127c7d670672e587c",
+  "implementationPlanDigest": "6acd9f5eb0af3c733553e512a998e3b61fd3353ac837c75ef0cd7336893fa9ee",
+  "approvalRef": null,
+  "reason": "Bind exact Stage4 owners and executed verification required by frozen Stage4 scope; revision11 names only two directory roots.",
+  "unchanged": [
+    "all other stages",
+    "Stage4 milestone and work-item IDs",
+    "integration target and main restriction",
+    "frozen plan digests",
+    "model policy",
+    "Stage3 closed evidence"
+  ],
+  "replaceStage": {
+    "milestone": "The six pilot dossiers distinguish historical applicable tests and actual executions from later, unrelated or unavailable evidence, with auditable coverage cells.",
+    "branch": "codex/cdt-recovery-s4",
+    "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+    "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/transition-receipt.json",
+    "dependencies": [
+      "3"
+    ],
+    "workItems": [
+      "S4.1",
+      "S4.2",
+      "S4.3",
+      "S4.4",
+      "S4.5",
+      "S4.6"
+    ],
+    "ownedChanges": [
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/refresh/evidenceWrite.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/refresh/start.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/collect.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/confluence.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/search.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/schema.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/historicalSource.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/historicalContent.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/source/search.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "lib/confluence/version-content.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "lib/confluence/read-client.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/refresh/evidenceBinding.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/confluence.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/historicalSource.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/historicalContent.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/source/search.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "lib/confluence/tests/read-client.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "lib/confluence/tests/version-content.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/storageAssertions.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/storageAssertions.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/planner.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/identity.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/applicability.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/planner.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/applicability.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/execution.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/executionStore.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/executionIdentity.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/executionOrder.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/executionSources.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/delivery/artifact.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/delivery/equivalence.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/execution.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/executionStore.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/fixtures/executionSources.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/ledger.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageCells.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageCellIdentity.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/testEvidenceSchema.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/matrix.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/classification/evidenceFacts.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/classification/evidenceRules.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/matrix.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/coverageCells.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/ledger.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/testEvidenceSchema.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/fixtures/coverageCells.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/requirementInventory.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageAnalytics.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/sanitize.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/requirementInventory.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/coverageAnalytics.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/publishCaseTests.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/ingestBundle.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/ingestCohort.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/investigation/casePacket.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/refresh/caseEvidence.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/http/cases.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/http/testMatrix.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/http/publishedReaders.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/compatibility.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseBundle.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/http/testMatrix.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/http/cases.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/ingestCohort.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/investigation/test-detail.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/investigation/detail.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/investigation/node.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/investigation/events.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/investigation/investigation.css",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/test-evidence/matrix.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/test-evidence/events.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/test-evidence/state.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/test-evidence/matrix.css",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/api.js",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/app.js",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/render-feature-details.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/test-evidence/state.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/applicability.spec.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/applicability.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/applicability/manifest.json",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/cli.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionSources.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionBudget.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/portal.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionConfig.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionBudget.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalComplaintInputs.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionCli.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionConfig.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionBudget.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/applicability-capture.spec.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage4-capture-helpers.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/capture.mjs",
+        "disposition": "existing"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Evidence.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Journeys.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/fixtures/stage4CaptureFixture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/prepare-stage4-capture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Identity.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/stage4Identity.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/stage4-plan.md",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/stage4-provider-capability.md",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/stage4-contract-amendment.json",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/handoffs/2026-09-15-customer-defect-trends-stage4-preparation.md",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/readiness.json",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/cold-implementer-review.json",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/cross-stage-contract-review.json",
+        "disposition": "existing"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/transition-receipt.json",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.1-receipt.json",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.2-receipt.json",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.3-receipt.json",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.4-receipt.json",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.5-receipt.json",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.6-receipt.json",
+        "disposition": "proposed"
+      },
+      {
+        "path": "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md",
+        "disposition": "existing"
+      }
+    ],
+    "automated": [
+      {
+        "id": "A4.1",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/refresh/evidenceBinding.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/confluence.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/historicalSource.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/historicalContent.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+          "skills/customer-defect-trends/scripts/test/source/search.test.mjs",
+          "lib/confluence/tests/read-client.test.mjs",
+          "lib/confluence/tests/version-content.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/storageAssertions.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "comment 101 supplies the only historical plan link",
+          "Confluence cap is not exhaustive absence",
+          "explicit implicated release bypasses recency-only folder traversal",
+          "old page creation does not date current version",
+          "Confluence page discovery alone yields no planned assertions",
+          "source defect and other-change can discover tests",
+          "absent historical adapter remains not-attempted",
+          "exact historical body rejects resolved version mismatch",
+          "historical body preserves requested version bytes and availability",
+          "historical version unavailable never retries latest",
+          "repeated Confluence continuation stops with a bounded receipt",
+          "source-format extraction preserves assertion locator and expected result",
+          "historical source kind extension preserves old acquisition receipts",
+          "existing injected lookup receives complete complaint context",
+          "storage table retains explicit assertion IDs and expected results",
+          "storage heading and list assertion preserves exact block locator",
+          "unknown storage macro preserves limitation without fabricating assertion",
+          "storage escaped markup remains inert source text",
+          "comment101 portal link preserves DE332316 without Jira key coercion",
+          "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+          "legacy lookup without detailed applicability reads as unknown"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 21
+        }
+      },
+      {
+        "id": "A4.2",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/evidence/planner.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/applicability.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "old page creation does not date current version",
+          "Confluence page discovery alone yields no planned assertions",
+          "source defect and other-change can discover tests",
+          "absent historical adapter remains not-attempted",
+          "planner start is not finalized plan availability",
+          "duplicate plan IDs from different features remain distinct",
+          "declared maxRuns is actually enforced",
+          "planner budget includes flat legacy content reads",
+          "planner budget is shared across all source keys",
+          "flat plan remains undated without independent version receipt",
+          "same-time different plan digests remain a conflict",
+          "unreadable planner metadata remains incomplete",
+          "older finalized plan is selected by complete identity",
+          "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+          "legacy lookup without detailed applicability reads as unknown"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 15
+        }
+      },
+      {
+        "id": "A4.3",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/evidence/execution.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/executionStore.test.mjs",
+          "skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "unknown expected product identity does not certify applicability",
+          "tool repository SHA never substitutes for product artifact",
+          "same title without check identity is only a candidate",
+          "stable check ID and validated plan identity join",
+          "event ordering is deterministic",
+          "post-cutoff attempts stay visible as later evidence",
+          "skip blocked cancelled and running are not completed",
+          "missing or conflicting duplicate attempt ID is unknown",
+          "equivalent backport needs relevant-content proof",
+          "v2 summary totals cannot manufacture attempts",
+          "original v3 journal and legacy attempt files retain source identities",
+          "execution source budget reports every inspected and skipped run",
+          "execution source reader rejects traversal symlink escape and digest drift",
+          "derived v3 attempt zero is not actual execution",
+          "v3 settled run is not a completed check census",
+          "equal time conflicting outcomes remain unknown without authoritative sequence",
+          "archived and current copies of one attempt count once",
+          "bare equivalent flag cannot certify relevant artifact equivalence"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 18
+        }
+      },
+      {
+        "id": "A4.4",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/qa-browser-test/scripts/test/coverage-contract/statusAggregate.test.mjs",
+          "skills/qa-browser-test/scripts/test/coverage-contract/checkJournal.test.mjs",
+          "skills/qa-browser-test/scripts/test/coverage-contract/executionContractV3.test.mjs",
+          "skills/qa-browser-test/scripts/test/coverage-contract/consumeCompatibility.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "exhaustive master + all required canaries pass → pass_with_parity"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 1
+        }
+      },
+      {
+        "id": "A4.5",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/evidence/coverageCells.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/ledger.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+          "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs",
+          "skills/customer-defect-trends/scripts/test/analytics/matrix.test.mjs",
+          "skills/customer-defect-trends/scripts/test/classification/evidenceRules.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/testEvidenceSchema.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/requirementInventory.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/coverageAnalytics.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "absent historical adapter remains not-attempted",
+          "independent requirement denominator survives sparse tests",
+          "scenario derived inventory is never a behavioral denominator",
+          "coverage cells retain requirement assertion attempt and evidence identities",
+          "unknown execution search never creates an execution gap",
+          "later applicable passing rerun resolves earlier failure before cutoff",
+          "independent requirement ledger preserves source completeness and freezes cells",
+          "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+          "legacy lookup without detailed applicability reads as unknown",
+          "execution coverage excludes unknown applicability and incomplete states",
+          "reversed rerun order cannot erase applicable failure",
+          "matrix unknown product identity remains unknown with executed flag",
+          "incomplete exact execution inventory cannot establish exact test not run",
+          "title-only adjacent scenario cannot establish missed test",
+          "test evidence schema rejects dangling cells and mixed source digests",
+          "independent requirement table admits only provenance bound obligations",
+          "test plan rows and unproven completeness cannot create a requirement census",
+          "coverage adapter preserves compound references and scoped release denominator",
+          "ten cells survive analytics bundle and matrix readers with original rerun evidence",
+          "structured lookup redaction preserves private source bytes and compound identity",
+          "multiple incompatible evidence scopes preserve groups and withhold aggregate coverage"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 21
+        }
+      },
+      {
+        "id": "A4.6",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs",
+          "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs",
+          "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+          "skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs",
+          "skills/customer-defect-trends/scripts/test/http/cases.test.mjs",
+          "skills/customer-defect-trends/scripts/test/http/testMatrix.test.mjs",
+          "skills/customer-defect-trends/scripts/test/runtime/ingestCohort.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "published case tests and release matrix bind identical retained evidence revisions without recrawling",
+          "case tests preserve v1 digest when optional evidence is absent",
+          "case publication does not replace retained release on evidence republish failure",
+          "matrix rejects stale case and bundle revisions without fallback",
+          "case projection withholds private nested plan attempt and receipt locators"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 5
+        }
+      },
+      {
+        "id": "A4.7",
+        "argv": [
+          "env",
+          "CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s4",
+          "npx",
+          "playwright",
+          "test",
+          "skills/customer-defect-trends/scripts/test/browser/recovery/applicability.spec.mjs",
+          "--config=skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+          "--workers=1"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "case tests and Released changes open the same pinned auditable matrix",
+          "later attempts stay visible without historical coverage",
+          "missing history shows bounded receipt and next source"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 3
+        }
+      },
+      {
+        "id": "A4.8",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/test-evidence/state.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "matrix stale response cannot replace selected release"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 1
+        }
+      },
+      {
+        "id": "A4.9",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionCli.test.mjs",
+          "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionConfig.test.mjs",
+          "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionBudget.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "CLI historical acquisition resolves real adapters and publishes exact persisted test evidence",
+          "historical CLI dry-run performs no provider calls or publication",
+          "global historical budget charges provider retries redirects files and conversions once",
+          "historical config rejects unmapped sources and managed-clone roots"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 4
+        }
+      },
+      {
+        "id": "A4.10",
+        "argv": [
+          "env",
+          "CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s4/regression",
+          "npx",
+          "playwright",
+          "test",
+          "--config",
+          "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+          "investigation.spec.mjs",
+          "origins.spec.mjs",
+          "origin-observations.spec.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "six nodes are present and ordered for every ticket"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 1
+        }
+      },
+      {
+        "id": "A4.11",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+          "tools/cdt-recovery/test/evidence/stage4Identity.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+          "Stage4 capture preserves isolated limitation and validates original negative evidence",
+          "capture identity is independently built from retained pins and rejects drift"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 3
+        }
+      },
+      {
+        "id": "A4.12",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test",
+          "tools/cdt-recovery/test",
+          "lib/confluence/tests"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "comment 101 supplies the only historical plan link",
+          "Confluence cap is not exhaustive absence",
+          "explicit implicated release bypasses recency-only folder traversal",
+          "old page creation does not date current version",
+          "Confluence page discovery alone yields no planned assertions",
+          "source defect and other-change can discover tests",
+          "absent historical adapter remains not-attempted",
+          "exact historical body rejects resolved version mismatch",
+          "historical body preserves requested version bytes and availability",
+          "historical version unavailable never retries latest",
+          "repeated Confluence continuation stops with a bounded receipt",
+          "source-format extraction preserves assertion locator and expected result",
+          "historical source kind extension preserves old acquisition receipts",
+          "existing injected lookup receives complete complaint context",
+          "storage table retains explicit assertion IDs and expected results",
+          "storage heading and list assertion preserves exact block locator",
+          "unknown storage macro preserves limitation without fabricating assertion",
+          "storage escaped markup remains inert source text",
+          "comment101 portal link preserves DE332316 without Jira key coercion",
+          "planner start is not finalized plan availability",
+          "duplicate plan IDs from different features remain distinct",
+          "declared maxRuns is actually enforced",
+          "planner budget includes flat legacy content reads",
+          "planner budget is shared across all source keys",
+          "flat plan remains undated without independent version receipt",
+          "same-time different plan digests remain a conflict",
+          "unreadable planner metadata remains incomplete",
+          "older finalized plan is selected by complete identity",
+          "unknown expected product identity does not certify applicability",
+          "tool repository SHA never substitutes for product artifact",
+          "same title without check identity is only a candidate",
+          "stable check ID and validated plan identity join",
+          "event ordering is deterministic",
+          "post-cutoff attempts stay visible as later evidence",
+          "skip blocked cancelled and running are not completed",
+          "missing or conflicting duplicate attempt ID is unknown",
+          "equivalent backport needs relevant-content proof",
+          "v2 summary totals cannot manufacture attempts",
+          "original v3 journal and legacy attempt files retain source identities",
+          "execution source budget reports every inspected and skipped run",
+          "execution source reader rejects traversal symlink escape and digest drift",
+          "derived v3 attempt zero is not actual execution",
+          "v3 settled run is not a completed check census",
+          "equal time conflicting outcomes remain unknown without authoritative sequence",
+          "archived and current copies of one attempt count once",
+          "bare equivalent flag cannot certify relevant artifact equivalence",
+          "independent requirement denominator survives sparse tests",
+          "scenario derived inventory is never a behavioral denominator",
+          "coverage cells retain requirement assertion attempt and evidence identities",
+          "unknown execution search never creates an execution gap",
+          "later applicable passing rerun resolves earlier failure before cutoff",
+          "independent requirement ledger preserves source completeness and freezes cells",
+          "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+          "legacy lookup without detailed applicability reads as unknown",
+          "execution coverage excludes unknown applicability and incomplete states",
+          "reversed rerun order cannot erase applicable failure",
+          "matrix unknown product identity remains unknown with executed flag",
+          "incomplete exact execution inventory cannot establish exact test not run",
+          "title-only adjacent scenario cannot establish missed test",
+          "test evidence schema rejects dangling cells and mixed source digests",
+          "independent requirement table admits only provenance bound obligations",
+          "test plan rows and unproven completeness cannot create a requirement census",
+          "coverage adapter preserves compound references and scoped release denominator",
+          "ten cells survive analytics bundle and matrix readers with original rerun evidence",
+          "structured lookup redaction preserves private source bytes and compound identity",
+          "published case tests and release matrix bind identical retained evidence revisions without recrawling",
+          "case tests preserve v1 digest when optional evidence is absent",
+          "case publication does not replace retained release on evidence republish failure",
+          "matrix rejects stale case and bundle revisions without fallback",
+          "case projection withholds private nested plan attempt and receipt locators",
+          "matrix stale response cannot replace selected release",
+          "CLI historical acquisition resolves real adapters and publishes exact persisted test evidence",
+          "historical CLI dry-run performs no provider calls or publication",
+          "global historical budget charges provider retries redirects files and conversions once",
+          "historical config rejects unmapped sources and managed-clone roots",
+          "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+          "Stage4 capture preserves isolated limitation and validates original negative evidence",
+          "capture identity is independently built from retained pins and rejects drift",
+          "multiple incompatible evidence scopes preserve groups and withhold aggregate coverage"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 79
+        }
+      },
+      {
+        "id": "A4.13",
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "comment 101 supplies the only historical plan link",
+          "Confluence cap is not exhaustive absence",
+          "explicit implicated release bypasses recency-only folder traversal",
+          "old page creation does not date current version",
+          "Confluence page discovery alone yields no planned assertions",
+          "source defect and other-change can discover tests",
+          "absent historical adapter remains not-attempted",
+          "exact historical body rejects resolved version mismatch",
+          "historical body preserves requested version bytes and availability",
+          "historical version unavailable never retries latest",
+          "repeated Confluence continuation stops with a bounded receipt",
+          "source-format extraction preserves assertion locator and expected result",
+          "historical source kind extension preserves old acquisition receipts",
+          "existing injected lookup receives complete complaint context",
+          "storage table retains explicit assertion IDs and expected results",
+          "storage heading and list assertion preserves exact block locator",
+          "unknown storage macro preserves limitation without fabricating assertion",
+          "storage escaped markup remains inert source text",
+          "comment101 portal link preserves DE332316 without Jira key coercion",
+          "planner start is not finalized plan availability",
+          "duplicate plan IDs from different features remain distinct",
+          "declared maxRuns is actually enforced",
+          "planner budget includes flat legacy content reads",
+          "planner budget is shared across all source keys",
+          "flat plan remains undated without independent version receipt",
+          "same-time different plan digests remain a conflict",
+          "unreadable planner metadata remains incomplete",
+          "older finalized plan is selected by complete identity",
+          "unknown expected product identity does not certify applicability",
+          "tool repository SHA never substitutes for product artifact",
+          "same title without check identity is only a candidate",
+          "stable check ID and validated plan identity join",
+          "event ordering is deterministic",
+          "post-cutoff attempts stay visible as later evidence",
+          "skip blocked cancelled and running are not completed",
+          "missing or conflicting duplicate attempt ID is unknown",
+          "equivalent backport needs relevant-content proof",
+          "v2 summary totals cannot manufacture attempts",
+          "original v3 journal and legacy attempt files retain source identities",
+          "execution source budget reports every inspected and skipped run",
+          "execution source reader rejects traversal symlink escape and digest drift",
+          "derived v3 attempt zero is not actual execution",
+          "v3 settled run is not a completed check census",
+          "equal time conflicting outcomes remain unknown without authoritative sequence",
+          "archived and current copies of one attempt count once",
+          "bare equivalent flag cannot certify relevant artifact equivalence",
+          "independent requirement denominator survives sparse tests",
+          "scenario derived inventory is never a behavioral denominator",
+          "coverage cells retain requirement assertion attempt and evidence identities",
+          "unknown execution search never creates an execution gap",
+          "later applicable passing rerun resolves earlier failure before cutoff",
+          "independent requirement ledger preserves source completeness and freezes cells",
+          "lookup v2 keeps later attempts visible and legacy attempts applicable only",
+          "legacy lookup without detailed applicability reads as unknown",
+          "execution coverage excludes unknown applicability and incomplete states",
+          "reversed rerun order cannot erase applicable failure",
+          "matrix unknown product identity remains unknown with executed flag",
+          "incomplete exact execution inventory cannot establish exact test not run",
+          "title-only adjacent scenario cannot establish missed test",
+          "test evidence schema rejects dangling cells and mixed source digests",
+          "independent requirement table admits only provenance bound obligations",
+          "test plan rows and unproven completeness cannot create a requirement census",
+          "coverage adapter preserves compound references and scoped release denominator",
+          "ten cells survive analytics bundle and matrix readers with original rerun evidence",
+          "structured lookup redaction preserves private source bytes and compound identity",
+          "published case tests and release matrix bind identical retained evidence revisions without recrawling",
+          "case tests preserve v1 digest when optional evidence is absent",
+          "case publication does not replace retained release on evidence republish failure",
+          "matrix rejects stale case and bundle revisions without fallback",
+          "case projection withholds private nested plan attempt and receipt locators",
+          "matrix stale response cannot replace selected release",
+          "CLI historical acquisition resolves real adapters and publishes exact persisted test evidence",
+          "historical CLI dry-run performs no provider calls or publication",
+          "global historical budget charges provider retries redirects files and conversions once",
+          "historical config rejects unmapped sources and managed-clone roots",
+          "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+          "Stage4 capture preserves isolated limitation and validates original negative evidence",
+          "capture identity is independently built from retained pins and rejects drift",
+          "exhaustive master + all required canaries pass → pass_with_parity",
+          "multiple incompatible evidence scopes preserve groups and withhold aggregate coverage"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 80
+        }
+      }
+    ],
+    "visual": [
+      {
+        "id": "E4.1",
+        "urlState": "http://127.0.0.1:4320/investigation",
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "actions": [
+          "trace code",
+          "open historical assertion",
+          "open actual attempt",
+          "inspect later evidence"
+        ],
+        "expectedVisibleClaims": [
+          "historical and later evidence separated",
+          "artifact applicability",
+          "unavailable reason"
+        ],
+        "artifactKinds": [
+          "html",
+          "png",
+          "six-acquisition-receipts"
+        ]
+      }
+    ],
+    "mandatorySourceAttempts": [
+      "Jira comment 101",
+      "Confluence continuation",
+      "older-than-12 release folder",
+      "historical content version",
+      "original execution identity"
+    ],
+    "decisionRefs": [],
+    "rollback": "Retain original source bytes and case versions; select prior validated references without erasing contradictions.",
+    "metadataOnlyChanges": [
+      "docs/plans/customer-defect-trends-recovery/stage4-plan.md",
+      "docs/plans/customer-defect-trends-recovery/stage4-provider-capability.md",
+      "docs/plans/customer-defect-trends-recovery/stage4-contract-amendment.json",
+      "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "docs/handoffs/2026-09-15-customer-defect-trends-stage4-preparation.md",
+      "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/readiness.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/cold-implementer-review.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/cross-stage-contract-review.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/transition-receipt.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.1-receipt.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.2-receipt.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.3-receipt.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.4-receipt.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.5-receipt.json",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.6-receipt.json",
+      "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md"
+    ]
+  },
+  "closureGateHook": {
+    "argv": [
+      "node",
+      "tools/cdt-recovery/scripts/check.mjs",
+      "--stage",
+      "4",
+      "--contract",
+      "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "--receipt",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/closure-receipt.json",
+      "--evidence-root",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4"
+    ],
+    "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+    "contractPath": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+    "receiptPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/closure-receipt.json",
+    "evidenceRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4",
+    "expected": {
+      "schema": "cdt-stage-gate-result/v1",
+      "status": "ready",
+      "stageId": "4",
+      "gate": "stage-evidence",
+      "planSha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
+      "packetSha256": null,
+      "contractSha256": "676ee7c4a89a0c83b9441bb23b166d33bc3f5de2c7b90e6127c7d670672e587c",
+      "issues": []
+    }
+  },
+  "pendingBindings": [
+    "User implementation-plan approval",
+    "Approved dispatch packet digest computed by existing stage entry"
+  ],
+  "pathCatalogAdditions": [
+    {
+      "path": "lib/confluence/version-content.mjs",
+      "disposition": "proposed",
+      "purpose": "Exact Stage4 historical evidence, runtime, publication or preparation owner"
+    },
+    {
+      "path": "lib/confluence/read-client.mjs",
+      "disposition": "existing",
+      "purpose": "Exact Stage4 historical evidence, runtime, publication or preparation owner"
+    },
+    {
+      "path": "lib/confluence/tests/read-client.test.mjs",
+      "disposition": "existing",
+      "purpose": "Exact Stage4 historical evidence, runtime, publication or preparation owner"
+    },
+    {
+      "path": "lib/confluence/tests/version-content.test.mjs",
+      "disposition": "proposed",
+      "purpose": "Exact Stage4 historical evidence, runtime, publication or preparation owner"
+    },
+    {
+      "path": "docs/handoffs/2026-09-15-customer-defect-trends-stage4-preparation.md",
+      "disposition": "proposed",
+      "purpose": "Exact Stage4 historical evidence, runtime, publication or preparation owner"
+    }
+  ]
+}

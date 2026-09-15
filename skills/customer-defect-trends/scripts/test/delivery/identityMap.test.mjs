@@ -45,28 +45,50 @@ describe('mapFindingAliases', () => {
   })
 })
 
+const PROOF_DIGEST = 'c'.repeat(64)
+const DELIVERED = Object.freeze({ ...BUILD, digest: 'sha256:build-2' })
+const EQUIVALENCE_PROOF = Object.freeze({
+  equivalent: true,
+  method: 'checked-content-equivalence',
+  testedDigest: BUILD.digest,
+  deliveredDigest: DELIVERED.digest,
+  relevantIdentities: Object.freeze(['Library']),
+  evidenceDigest: PROOF_DIGEST,
+  evidenceIds: Object.freeze(['eq-1']),
+})
+
 describe('mapArtifactIdentity', () => {
   it('wraps resolveArtifactApplicability and retains documented equivalence evidenceDigest', () => {
     expect(mapArtifactIdentity({ tested: BUILD, delivered: BUILD }).status).toBe('applicable')
 
     const equivalent = mapArtifactIdentity({
       tested: BUILD,
-      delivered: Object.freeze({ ...BUILD, digest: 'sha256:build-2' }),
+      delivered: DELIVERED,
+      equivalence: EQUIVALENCE_PROOF,
+    })
+    expect(equivalent.status).toBe('applicable_equivalent')
+    expect(equivalent.evidenceDigest).toBe(PROOF_DIGEST)
+
+    const incomplete = mapArtifactIdentity({
+      tested: BUILD,
+      delivered: DELIVERED,
       equivalence: Object.freeze({
         equivalent: true,
         kind: 'backport',
         evidenceDigest: 'sha256:eq-1',
       }),
     })
-    expect(equivalent.status).toBe('applicable_equivalent')
-    expect(equivalent.evidenceDigest).toBe('sha256:eq-1')
+    expect(incomplete.status).toBe('unknown')
+    expect(incomplete.reason).toBe('equivalence-proof-missing')
 
     const similar = mapArtifactIdentity({
       tested: BUILD,
-      delivered: Object.freeze({ ...BUILD, digest: 'sha256:build-2' }),
+      delivered: DELIVERED,
       equivalence: Object.freeze({ similarPatch: true }),
     })
-    expect(similar.status).toBe('artifact_gap')
+    expect(similar.status).toBe('unknown')
+    expect(similar.reason).toBe('equivalence-proof-missing')
+    expect(similar.status).not.toBe('artifact_gap')
     expect(similar.status).not.toBe('applicable')
     expect(similar.status).not.toBe('applicable_equivalent')
   })

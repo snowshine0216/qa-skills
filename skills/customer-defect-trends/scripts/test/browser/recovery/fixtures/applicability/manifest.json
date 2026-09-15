@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "customer-defect-trends-applicability-fixture/v1",
+  "syntheticLaterRun": {
+    "id": "a-later-26.09",
+    "productVersion": "26.09",
+    "sourceId": "BCIN-9122",
+    "note": "Synthetic later run unless a sanitized original is supplied."
+  },
+  "historicalCheckId": "CHK-01",
+  "planId": "20250601T000000Z-old",
+  "missingHistoryCase": "BCFR-4871"
+}

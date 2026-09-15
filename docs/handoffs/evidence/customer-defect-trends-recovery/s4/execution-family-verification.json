@@ -1,0 +1,134 @@
+{
+  "schemaVersion": "cdt-historical-search-provenance/v1",
+  "workItemId": "S4.R2",
+  "kind": "execution-family-verification",
+  "containsRawCustomerBodies": false,
+  "recrawl": false,
+  "globalCurrentWritten": false,
+  "productionFamilyReceiptsMutated": false,
+  "productionFamilyReceiptsRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/acquisition/family-receipts",
+  "requiredTitles": [
+    "historical execution discovery retains truncation reason and loaded history at every budget boundary",
+    "planner-only later evidence never marks execution-source captured",
+    "historical family receipts preserve measured counts digests and incomplete scope",
+    "persisted historical lookup retains truncated execution search and available original attempts",
+    "historical receipt reconciliation preserves predecessor bytes and records affected claim digests",
+    "public execution search preserves unknown status without exposing private root or run locators",
+    "historical receipt counts preserve explicit null and reject invalid numeric measurements",
+    "historical family receipts retain original timing and query or explicit unavailable telemetry"
+  ],
+  "red": {
+    "recordedAt": "2026-09-15T17:22:14+08:00",
+    "exitCode": 1,
+    "summary": "10 failed / 31 passed across 8 files before implementation. Existing skill-directory journal and listExecutions consumers still passed.",
+    "failingTitles": [
+      "historical execution discovery retains truncation reason and loaded history at every budget boundary",
+      "planner-only later evidence never marks execution-source captured",
+      "historical family receipts preserve measured counts digests and incomplete scope",
+      "historical family receipts retain original timing and query or explicit unavailable telemetry",
+      "historical receipt reconciliation preserves predecessor bytes and records affected claim digests",
+      "persistHistoricalFamilyReceipts writes five families without using planner laterEvidence as execution",
+      "persisted historical lookup retains truncated execution search and available original attempts",
+      "public execution search preserves unknown status without exposing private root or run locators",
+      "historical receipt counts preserve explicit null and reject invalid numeric measurements"
+    ],
+    "observations": [
+      "listHistoricalExecutions returned merged history only; executionSearch was undefined at every budget boundary.",
+      "planner-plan laterEvidence counted as execution-source capture (status captured, pageCount/itemCount/requestCount=1, complete=true).",
+      "historicalFamilyReceipt used reconstruction now for startedAt/finishedAt.",
+      "buildAcquisitionReceipt coalesced explicit null historical counts to 0.",
+      "projectExecutionSearch / reconcileHistoricalFamilyReceipts were absent."
+    ]
+  },
+  "green": {
+    "recordedAt": "2026-09-15T17:29:17+08:00",
+    "commands": [
+      {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs",
+        "exitCode": 0,
+        "testFiles": 1,
+        "passed": 2,
+        "failed": 0
+      },
+      {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/historicalFamilyReceipts.test.mjs skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+        "exitCode": 0,
+        "testFiles": 5,
+        "passed": 32,
+        "failed": 0
+      },
+      {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+        "exitCode": 0,
+        "testFiles": 2,
+        "passed": 7,
+        "failed": 0
+      }
+    ],
+    "requiredTitlesDiscovered": true,
+    "existingConsumersStillPassing": [
+      "resolves skill-directory and parent-of-skill executionRoots to the same runs path",
+      "listExecutions returns v3 journal history when executionRoots is the skill directory"
+    ]
+  },
+  "plannerOnlyLaterEvidenceProof": {
+    "input": {
+      "laterEvidence": [
+        {
+          "id": "plan-later-1",
+          "kind": "planner-plan",
+          "reason": "postdates-cutoff"
+        }
+      ],
+      "discoveredAttempts": [],
+      "executed": { "attempts": [] }
+    },
+    "executionSource": {
+      "status": "not-attempted",
+      "captured": false,
+      "scopeComplete": false,
+      "pageCountNotOne": true,
+      "itemCountNotOne": true,
+      "requestCount": 0,
+      "contentDigests": []
+    },
+    "plannerPlan": {
+      "status": "captured",
+      "note": "planner-plan laterEvidence remains planner-family capture only"
+    },
+    "testTitle": "planner-only later evidence never marks execution-source captured"
+  },
+  "reconciliation": {
+    "mode": "fixture-copies-only",
+    "productionOverwritten": false,
+    "predecessorReceiptCount": 30,
+    "affectedExecutionSource": [
+      {
+        "caseKey": "BCIN-6936",
+        "sourceKind": "execution-source",
+        "predecessorFileSha256": "f1b440253b2609740dfcafbec473863ccfac069e3fe0a154566cbdc38fce1257",
+        "predecessorReceiptId": "7b2f1578ae44d1375bfe001b40e23c9fd440f72c56d31187b172d9a1d5516abc",
+        "predecessorStatus": "captured",
+        "predecessorPageCount": 1,
+        "predecessorItemCount": 1,
+        "predecessorRequestCount": 1,
+        "predecessorComplete": true,
+        "reconstructedStatus": "not-attempted",
+        "note": "False capture from planner-only laterEvidence; predecessor bytes retained."
+      },
+      {
+        "caseKey": "BCIN-6968",
+        "sourceKind": "execution-source",
+        "predecessorFileSha256": "30ebc1fc6d23eb28f7d3b9cb62d2822acb78ca5a7c538fcc2ca160d6cf7ecf2d",
+        "predecessorReceiptId": "db6aabf83ab4bcc84d8cffbe836ba0f0ae5efab9452921c7fe54eb57116caab3",
+        "predecessorStatus": "captured",
+        "predecessorPageCount": 1,
+        "predecessorItemCount": 1,
+        "predecessorRequestCount": 1,
+        "predecessorComplete": true,
+        "reconstructedStatus": "not-attempted",
+        "note": "False capture from planner-only laterEvidence; predecessor bytes retained."
+      }
+    ]
+  }
+}

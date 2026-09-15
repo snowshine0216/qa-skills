@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCasePacket, validateCasePacket } from '../../lib/investigation/casePacket.mjs'
+import { buildCasePacket, caseSemanticDigest, validateCasePacket } from '../../lib/investigation/casePacket.mjs'
 import { provenRegressionLedger } from './fixtures/cda.mjs'
 
 const NODE_IDS = Object.freeze([
@@ -91,5 +91,34 @@ describe('case packet contract', () => {
       ...defect,
       source: { ...defect.source, id: '' },
     })).toThrow()
+  })
+
+  it('case tests preserve v1 digest when optional evidence is absent', () => {
+    const first = packetOf()
+    const second = packetOf()
+    expect(first).not.toHaveProperty('testEvidence')
+    expect(first).not.toHaveProperty('evidenceRevisionRefs')
+    expect(caseSemanticDigest(first)).toBe(caseSemanticDigest(second))
+    const withEvidence = buildCasePacket({
+      caseKey: 'TEST-0001',
+      context: CONTEXT,
+      complaint: complaint(),
+      testEvidence: {
+        schemaVersion: 'customer-defect-trends-test-evidence/v1',
+        requirementInventory: { kind: 'behavioral-requirements', requirements: [] },
+        plans: [], assertions: [], attempts: [], cells: [], acquisitionReceiptIds: [],
+      },
+      evidenceRevisionRefs: {
+        lookupDigest: 'a'.repeat(64), requirementDigest: 'b'.repeat(64),
+        attemptDigest: 'c'.repeat(64), cellDigest: 'd'.repeat(64),
+        sourceRelease: '25.11', sourceBundleVersion: 'bundle-a',
+      },
+    })
+    expect(withEvidence.testEvidence.schemaVersion).toBe('customer-defect-trends-test-evidence/v1')
+    expect(withEvidence.evidenceRevisionRefs.lookupDigest).toBe('a'.repeat(64))
+    expect(withEvidence.context.featureRelease).toBeNull()
+    expect(withEvidence.context.bundleVersion).toBeNull()
+    expect(caseSemanticDigest(withEvidence)).not.toBe(caseSemanticDigest(first))
+    expect(validateCasePacket(withEvidence).context.featureRelease).toBeNull()
   })
 })

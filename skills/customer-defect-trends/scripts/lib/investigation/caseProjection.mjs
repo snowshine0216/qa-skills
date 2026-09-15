@@ -92,6 +92,30 @@ const copyRow = (row) => ({
   ...row, evidenceIds: [...(row.evidenceIds ?? [])],
 })
 
+function projectNestedRow(row, limitations) {
+  if (row == null || typeof row !== 'object') return row
+  const next = { ...row }
+  delete next.path
+  delete next.content
+  if (isPrivateLocator(row.locator)) {
+    const withheldRow = withheld()
+    limitations.push(withheldRow.limitation)
+    next.locator = null
+  }
+  return next
+}
+
+function projectTestEvidence(testEvidence, limitations) {
+  if (testEvidence == null) return testEvidence
+  const next = { ...testEvidence }
+  for (const key of ['plans', 'attempts', 'receipts', 'laterEvidence']) {
+    if (Array.isArray(testEvidence[key])) {
+      next[key] = testEvidence[key].map((row) => projectNestedRow(row, limitations))
+    }
+  }
+  return next
+}
+
 export function projectCasePacket(packet = {}, options = {}) {
   const githubHosts = options.githubHosts ?? ['github.com']
   const jiraBrowseBase = options.jiraBrowseBase ?? ''
@@ -109,5 +133,6 @@ export function projectCasePacket(packet = {}, options = {}) {
     nodes: (packet.nodes ?? []).map(copyRow),
     edges: (packet.edges ?? []).map(copyRow),
     evidence, limitations,
+    testEvidence: projectTestEvidence(packet.testEvidence, limitations),
   }
 }

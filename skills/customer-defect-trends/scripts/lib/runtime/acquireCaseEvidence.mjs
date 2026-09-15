@@ -16,6 +16,7 @@ import {
   preloadSourceCache, sourceCacheKey, sourceIndexEntries, writeSourceIndex,
 } from './caseAcquisitionBudget.mjs'
 import { resolveTrendsOutputRoot } from './outputRoot.mjs'
+import { runHistoricalCaseEvidenceAcquisition } from './historicalAcquisitionSources.mjs'
 
 const JIRA_KEY = /^[A-Z][A-Z0-9]+-[A-Z0-9]+$/
 const listed = (value) => (Array.isArray(value) ? value : [])
@@ -35,7 +36,6 @@ async function lineageForKeys(outputRoot, keys) {
 function dependents(rows, identity) {
   return rows.filter((row) => row.key === identity || row.source?.id === identity).map((row) => row.key)
 }
-
 function commentsView(cache, key) {
   const row = cache.get(sourceCacheKey('jira-comments', key))
   const items = row?.comments ?? row?.walked?.comments ?? []
@@ -143,6 +143,9 @@ export async function runCaseEvidenceAcquisition(input = {}) {
   const now = input.now ?? Date.now
   const startedAt = isoOf(now)
   const budget = await loadCaseAcquisitionBudget(input)
+  if (budget.mode === 'historical-tests') {
+    return runHistoricalCaseEvidenceAcquisition({ ...input, budget })
+  }
   const keys = listed(input.keys).filter((key) => budget.pilotKeys.includes(key))
   const outputRoot = input.outputRoot
   const runId = input.runId ?? `acq-${now()}`

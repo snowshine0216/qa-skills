@@ -1,4 +1,5 @@
 import { escapeHtml } from '../escape.mjs'
+import { renderTestMatrix } from '../test-evidence/matrix.mjs'
 import { renderCaseDetail } from './detail.mjs'
 import { renderInvestigationNodes } from './node.mjs'
 import { renderCaseQueue } from './queue.mjs'
@@ -81,5 +82,6 @@ export function renderInvestigation(state = {}) {
       </div>
       <button type="button" data-back-to-origins>Back to origins</button>
       ${renderCaseDetail({ packet, selectedNode: investigation.selectedNode ?? state.selectedNode })}
-    </section>`
+    </section>
+    ${renderTestMatrix(state.testMatrix)}`
 }

@@ -1,0 +1,253 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "4",
+  "workItemId": "S4.2",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": [
+    "R02",
+    "R03",
+    "R10",
+    "R11"
+  ],
+  "packetDigest": "deef2f1c3cfe03165e58b792d628cee053a1bbbbdb00355ed0c31307689985b7",
+  "planApproval": "user-message:2026-09-15-approve-stage4-plan",
+  "contractRevision": {
+    "revision": 12,
+    "sha256": "676ee7c4a89a0c83b9441bb23b166d33bc3f5de2c7b90e6127c7d670672e587c"
+  },
+  "implementationPlanSha256": "6acd9f5eb0af3c733553e512a998e3b61fd3353ac837c75ef0cd7336893fa9ee",
+  "model_source": "parent_attested_runtime",
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/planner.mjs",
+      "sha256": "7830d98c69237fa591d49637317f004e16aa8c5faaf72477f92ef064d4f7b03f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/identity.mjs",
+      "sha256": "e025a8a93ba729819d0a474cb522a4c120b27f53e7cd6d0f67558dfd83eaa403"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/applicability.mjs",
+      "sha256": "e90ff1e9da8a783f873fea219c3bb58937465ceef7c24fbcc9fcf69a2d69cc17"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/collect.mjs",
+      "sha256": "a505e577837940fd6b7553f232d4732b744555f366aef0323a710cf2e3130fa7"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs",
+      "sha256": "21bda015b78c99dcea7fcf4cc4c2c631c6b607354f50292c5104729e18e1a02e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/search.mjs",
+      "sha256": "6fbec59ad658823f01703457a6eba1fa8eb735b53b07fd8bf906fd034d012027"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/schema.mjs",
+      "sha256": "d8864a0e559d5adb9e4e895df4cd9e194b49d5991725eb5d2828ae5d6622d959"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/planner.test.mjs",
+      "sha256": "b8e3805043e3dee0346ccfb62678f42d1756f064b3e698dfcc6ad61978bf2ce7"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/S4.2-red-green.json",
+      "sha256": "668ceff96e8e7a7fe39bce5cab392ff19857dcae9376800f9f9b9d5aede1834a"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/planner-scope-identity-reconciliation.json",
+      "sha256": "b51b1bf3e595153dc87d5ccb8c800184cd71db37ed516a0229489373c83a692f"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.2-receipt.json"
+    }
+  ],
+  "functions": [
+    "candidateFromRun",
+    "plannerIdentity",
+    "enumeratePlannerCandidates",
+    "selectHistoricalPlannerPlan",
+    "historicalTime",
+    "selectApplicableVersion",
+    "captureKey",
+    "readPlanner",
+    "limitsFrom",
+    "buildSearchRecord",
+    "fullIdentityKey",
+    "sourceIdentityEquals",
+    "plannerBudget",
+    "remainingPlannerLimits",
+    "plannerOrigin"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/planner.test.mjs skills/customer-defect-trends/scripts/test/evidence/applicability.test.mjs skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs",
+    "failingTitles": [
+      "planner start is not finalized plan availability",
+      "duplicate plan IDs from different features remain distinct",
+      "declared maxRuns is actually enforced",
+      "planner budget includes flat legacy content reads",
+      "planner budget is shared across all source keys",
+      "flat plan remains undated without independent version receipt",
+      "same-time different plan digests remain a conflict",
+      "unreadable planner metadata remains incomplete",
+      "older finalized plan is selected by complete identity"
+    ],
+    "excerpts": [
+      {
+        "kind": "assertion",
+        "title": "planner start is not finalized plan availability",
+        "excerpt": "expected '2025-01-01T00:00:00.000Z' to be null"
+      },
+      {
+        "kind": "assertion",
+        "title": "duplicate plan IDs from different features remain distinct",
+        "excerpt": "expected 'local' to contain 'FEAT-B'"
+      },
+      {
+        "kind": "assertion",
+        "title": "declared maxRuns is actually enforced",
+        "excerpt": "expected [ \u2026(61) ] to have a length of 5 but got 61"
+      },
+      {
+        "kind": "assertion",
+        "title": "planner budget includes flat legacy content reads",
+        "excerpt": "Cannot read properties of undefined (reading 'inspectedLocators')"
+      },
+      {
+        "kind": "assertion",
+        "title": "planner budget is shared across all source keys",
+        "excerpt": "expected 10 to be less than or equal to 5"
+      },
+      {
+        "kind": "assertion",
+        "title": "flat plan remains undated without independent version receipt",
+        "excerpt": "expected 'flat' to be null"
+      },
+      {
+        "kind": "assertion",
+        "title": "same-time different plan digests remain a conflict",
+        "excerpt": "expected 'applicable' to be 'unknown'"
+      },
+      {
+        "kind": "assertion",
+        "title": "unreadable planner metadata remains incomplete",
+        "excerpt": "expected 'complete' to be 'unknown'"
+      },
+      {
+        "kind": "assertion",
+        "title": "older finalized plan is selected by complete identity",
+        "excerpt": "origin expected local:feature:BCIN-1, received local"
+      }
+    ],
+    "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.2-red-stdout.txt"
+  },
+  "greenEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/planner.test.mjs skills/customer-defect-trends/scripts/test/evidence/applicability.test.mjs skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs",
+    "passCounts": {
+      "testFiles": 4,
+      "discovered": 37,
+      "executed": 37,
+      "passed": 37,
+      "failed": 0,
+      "skipped": 0
+    },
+    "discoveredTitles": [
+      "EVD-03 latest plan after cutoff is not historical coverage",
+      "EVD-04 older applicable planner run selected, not latest",
+      "EVD-09 portal file mtime is not a trustworthy availableAt",
+      "missing historical identity is unknown, not a gap",
+      "re-evaluates the same capture per complaint surface and cutoff",
+      "EVD-02 collects portal markdown without mutating the complaint",
+      "old page creation does not date current version",
+      "Confluence page discovery alone yields no planned assertions",
+      "source defect and other-change can discover tests",
+      "EVD-02 Jira plan link uses GET markdown API with no writes",
+      "EVD-03 latest plan after cutoff is not historical coverage",
+      "EVD-04 older applicable planner run selected, not latest",
+      "EVD-05 plan in month folder older than 12 newest folders is found",
+      "EVD-06 truncated confluence page blocks absence confidence",
+      "EVD-07 XMind topic omitted from page body is retained with version/source",
+      "EVD-08 conversion/permission failure is unknown, never no-test",
+      "EVD-09 portal file overwritten after incident is not pre-release coverage",
+      "exhausted search remains unknown with nextLookup",
+      "missing feature ID is unknown",
+      "absent historical adapter remains not-attempted",
+      "records predecessor and shared-suite expansion when exact keys are absent",
+      "plan-to-attempt join distinguishes matching attempts from planned-only",
+      "S4 only joins historical v3 attempts with the selected plan and delivered product identity",
+      "INT-04 credentials, names, and INC are stripped from persisted lookup text",
+      "EVD-04 older applicable planner run selected, not latest",
+      "EVD-03 latest plan after cutoff is not historical coverage",
+      "missing feature ID is unknown, not empty coverage",
+      "includes a pre-migration flat feature directory when present",
+      "planner start is not finalized plan availability",
+      "duplicate plan IDs from different features remain distinct",
+      "declared maxRuns is actually enforced",
+      "planner budget includes flat legacy content reads",
+      "planner budget is shared across all source keys",
+      "flat plan remains undated without independent version receipt",
+      "same-time different plan digests remain a conflict",
+      "unreadable planner metadata remains incomplete",
+      "older finalized plan is selected by complete identity"
+    ],
+    "requiredTitles": [
+      "planner start is not finalized plan availability",
+      "duplicate plan IDs from different features remain distinct",
+      "declared maxRuns is actually enforced",
+      "planner budget includes flat legacy content reads",
+      "planner budget is shared across all source keys",
+      "flat plan remains undated without independent version receipt",
+      "same-time different plan digests remain a conflict",
+      "unreadable planner metadata remains incomplete",
+      "older finalized plan is selected by complete identity"
+    ],
+    "requiredTitlesDiscovered": true,
+    "s41HistoricalRunner": {
+      "testFiles": 12,
+      "passed": 79,
+      "failed": 0
+    }
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data",
+    "files": [
+      "S4.2-red-green.json",
+      "S4.2-red-stdout.txt",
+      "S4.2-green-stdout.txt",
+      "S4.2-green-vitest.json",
+      "planner-scope-identity-reconciliation.json"
+    ],
+    "trackedProjections": [
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/S4.2-red-green.json",
+        "sha256": "668ceff96e8e7a7fe39bce5cab392ff19857dcae9376800f9f9b9d5aede1834a",
+        "primarySha256": "f3d77573c36323ab0a86605562d07fb314c400f14b546e6ae189deae4ca01608"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/planner-scope-identity-reconciliation.json",
+        "sha256": "b51b1bf3e595153dc87d5ccb8c800184cd71db37ed516a0229489373c83a692f",
+        "primarySha256": "53ef14e233b9f0baa271f3f3e288cb3c04a0977d7b5dcb12ac2ade90298babdd"
+      }
+    ]
+  },
+  "lineCounts": {
+    "skills/customer-defect-trends/scripts/lib/evidence/planner.mjs": 194,
+    "skills/customer-defect-trends/scripts/lib/evidence/identity.mjs": 85,
+    "skills/customer-defect-trends/scripts/lib/evidence/applicability.mjs": 64,
+    "skills/customer-defect-trends/scripts/lib/evidence/collect.mjs": 192,
+    "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs": 196,
+    "skills/customer-defect-trends/scripts/lib/evidence/search.mjs": 77,
+    "skills/customer-defect-trends/scripts/lib/evidence/schema.mjs": 108,
+    "skills/customer-defect-trends/scripts/test/evidence/planner.test.mjs": 409,
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/S4.2-red-green.json": 47,
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/planner-scope-identity-reconciliation.json": 134
+  },
+  "unresolvedClaims": [
+    "applicability.test.mjs, lookup.test.mjs, and collect.test.mjs were owned but left unchanged: the nine required titles live in planner.test.mjs, and existing S4.1 cases already cover historical lookup/collect behavior.",
+    "captureKey now includes origin via fullIdentityKey for new in-memory reads. No persisted capture-key files were rewritten; S4.5 retains historical v1 serialization.",
+    "readPortal in collect.mjs remains a pre-existing 58-line function from S4.1 and was not refactored in this slice.",
+    "S4.3\u2013S4.6 were not started. executionStore, coverage cells, publication/CLI, and capture were not implemented.",
+    "No global CURRENT.json was written. Subagent completion is not stage acceptance, merge, or commit.",
+    "Host could not dispatch gpt-5.6-sol-high. This receipt records model_source parent_attested_runtime and does not claim GPT-5.6 Sol runtime."
+  ]
+}

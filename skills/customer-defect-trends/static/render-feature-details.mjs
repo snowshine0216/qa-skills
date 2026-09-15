@@ -1,4 +1,5 @@
 import { escapeHtml } from './escape.mjs'
+import { renderTestMatrix } from './test-evidence/matrix.mjs'
 
 const GLOSSARY =
   'unresolved means no Feature↔customer link yet; it is not no-known-escape.'
@@ -125,7 +126,7 @@ const featureMetadata = (features) => `<dl class="metrics" data-feature-source>
 </dl>`
 
 export function renderFeatureDetails(features, state = {}) {
-  if (features == null || !Array.isArray(features.rows)) return ''
+  if (features == null || !Array.isArray(features.rows)) return renderTestMatrix(state.testMatrix)
   const release = selectedRelease(features, state)
   const rows = rowsFor(features, release)
   return `
@@ -136,6 +137,8 @@ export function renderFeatureDetails(features, state = {}) {
         ? `<p data-feature-availability>${escapeHtml(features.availability.replaceAll('-', ' '))}</p>` : ''}
       ${releaseChips(features.releases ?? [], release)}
       ${featureMetadata(features)}
+      <p><button type="button" class="detail-button" data-open-test-matrix data-matrix-release="${escapeHtml(release ?? '')}">Open test matrix</button></p>
+      <div data-feature-table>
       <table class="mix">
         <thead>
           <tr>
@@ -150,7 +153,9 @@ export function renderFeatureDetails(features, state = {}) {
         </thead>
         <tbody>${rows.map(featureRow).join('')}</tbody>
       </table>
+      </div>
       ${lineageDetails(features.customerSources)}
     </section>
+    ${renderTestMatrix(state.testMatrix)}
   `
 }

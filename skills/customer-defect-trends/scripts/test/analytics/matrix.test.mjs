@@ -170,6 +170,23 @@ describe('classifyMatrixCell QNT-06', () => {
       covered: true,
     })).outcome).toBe('applicable')
   })
+
+  it('matrix unknown product identity remains unknown with executed flag', () => {
+    const result = classifyMatrixCell({
+      changeId: 'chg-executed',
+      cellId: 'cell-executed',
+      planned: true,
+      executed: true,
+      covered: true,
+      scenarioInInventory: true,
+      inventoryComplete: true,
+      executionInventoryComplete: true,
+    })
+    expect(result.outcome).toBe('unknown')
+    expect(result.identityMissing).toBe(true)
+    expect(result.reason).toBe('absent-identity')
+    expect(result.outcome).not.toBe('applicable')
+  })
 })
 
 describe('buildValidationMatrix QNT-12', () => {

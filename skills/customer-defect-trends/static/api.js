@@ -113,6 +113,14 @@ export const loadCase = (key, scope = {}) => getJson(
   `/api/cases/${encodeURIComponent(key)}${casesQuery(scope)}`,
 )
 
+export function loadTestMatrix({ release, context, bundleVersion } = {}) {
+  const params = new URLSearchParams()
+  if (release) params.set('release', release)
+  if (bundleVersion) params.set('bundleVersion', bundleVersion)
+  if (context) params.set('context', JSON.stringify(context))
+  return getJson(`/api/test-matrix?${params}`)
+}
+
 export const listenProjectionRefresh = (load) => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') load()

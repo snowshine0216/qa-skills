@@ -1,0 +1,955 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/closure-binding-verification.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/closure-hook.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/cold-implementer-review.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/cross-review.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/execution-family-verification.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/observed-identity-verification.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/ownership-audit.json",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/readiness.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/verification-bindings.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/work-items.json",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalFamilyReceipts.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/historicalFamilyReceipts.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Evidence.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage4ObservedIdentity.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/test/contract/dispatch.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage4ObservedIdentity.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coverageCellStatus.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/coveragePass.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/laterEvidence.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/requirementInventoryParse.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/render.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/classification/fixtures/lookup.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/delivery/identityMap.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/test-evidence/events.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/test-evidence/matrix.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/laterEvidence.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/lookupLaterEvidence.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/navigation/state.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/manifest.json",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/sanitize.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json",
+      "status": "existing"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S4.R1",
+      "stage": "4",
+      "requirementIds": [
+        "R15",
+        "S4.6"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage4ObservedIdentity.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Evidence.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "projectObservedAssetSet",
+          "observedStage4Identity",
+          "runStage4Capture",
+          "collectStage4CaptureIssues"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage4ObservedIdentity.mjs",
+            "status": "existing"
+          },
+          "observation": "projectObservedAssetSet uses observed?.index ?? expected.index and missing scripts/styles map to expected row; byPath Map also selects the last duplicate path.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        },
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs",
+            "status": "existing"
+          },
+          "observation": "runStage4Capture passes independent expected identity to observedStage4Identity before captureEvidence. The correction must reach this actual capture path.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        },
+        {
+          "source": {
+            "path": "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+            "status": "existing"
+          },
+          "observation": "Existing executeProductionCapture harness exercises real capture entry with processAdapter and persisted fixtures; proposed missing-observed regressions extend this path.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        }
+      ],
+      "expectedBehavior": "Observed identity retains the full actually observed index/script/style set. Missing or extra assets, malformed rows, hash mismatch or conflicting duplicate observations fail closed at actual capture entry. No expected value supplies an observed value; complete exact matching observations still pass.",
+      "redTest": {
+        "path": {
+          "path": "tools/cdt-recovery/test/evidence/stage4ObservedIdentity.test.mjs",
+          "status": "proposed"
+        },
+        "name": "observed asset projection never fills missing observed assets from expected identity",
+        "input": "Frozen expected index / and scripts /investigation.js,/test-evidence.js plus /investigation.css; table cases absent observed set, absent index, one missing expected script/style, changed observed hash, duplicate same-path conflicting observed hashes, and all observed assets plus an unrelated extra asset.",
+        "assertion": "projectObservedAssetSet and observedStage4Identity retain the full actual asset set including unexpected scripts/styles, preserve missing values and actual hashes, never mutate inputs; any exact-set mismatch or conflicting required identity makes executeProductionCapture invalid and emits no valid persisted receipt.",
+        "expected": "Before repair missing index/script/style is replaced by expected bytes/hash and the required identity can compare equal; the new no-substitution assertion fails.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/evidence/stage4ObservedIdentity.test.mjs",
+        "greenExpected": "All table cases pass: missing entries stay missing, changed hashes stay changed, extra scripts/styles stay in observed identity and trigger exact-set mismatch, conflicting duplicate observations reject, complete identical observed/expected sets pass."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage4ObservedIdentity.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/stage4Evidence.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage4ObservedIdentity.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "tools/cdt-recovery/test/evidence/stage4Capture.test.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "projectObservedAssetSet",
+          "observedStage4Identity",
+          "runStage4Capture",
+          "collectStage4CaptureIssues"
+        ],
+        "callers": [
+          "executeProductionCapture stage 4 dispatch",
+          "runStage4Capture default inspect callback"
+        ],
+        "consumers": [
+          "captureEvidence identity comparison",
+          "persisted browser-capture.json servedIdentity",
+          "E4.1 closure capture adapter"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-stage4-observed-identity-remediation/v1",
+        "fields": [
+          {
+            "name": "assetSet.index",
+            "semanticIdentity": "stage4.observed.index",
+            "definition": "The actually observed served index path and SHA-256; absent observation remains absent.",
+            "consumers": [
+              "captureEvidence identity comparison"
+            ]
+          },
+          {
+            "name": "assetSet.scripts",
+            "semanticIdentity": "stage4.observed.scripts",
+            "definition": "All actually observed script rows, including unexpected paths; no missing row is synthesized.",
+            "consumers": [
+              "captureEvidence identity comparison"
+            ]
+          },
+          {
+            "name": "assetSet.styles",
+            "semanticIdentity": "stage4.observed.styles",
+            "definition": "All actually observed style rows, including unexpected paths; no missing row is synthesized.",
+            "consumers": [
+              "captureEvidence identity comparison"
+            ]
+          }
+        ],
+        "identity": "Compare the complete observed served index/script/style set against the complete independently pinned expected set, using exact path and actual SHA-256. Preserve extra observations so exact-set mismatch fails; never silently filter. Identical duplicate path/hash observations deduplicate; conflicting hashes under one path produce a typed issue and fail. Without expected identity retain ordered complete actual observations.",
+        "states": [
+          "complete-match",
+          "missing-observation",
+          "hash-mismatch",
+          "conflicting-observation",
+          "unexpected-observation"
+        ],
+        "unknowns": "Missing whole asset set, index, hash or required row remains unknown/missing and rejects capture. No success receipt may be synthesized. Keep negative test evidence and partial observations in diagnostic artifacts.",
+        "compatibility": "Existing cdt-browser-capture/v1 remains readable; historical E4.1 capture bytes are immutable. A previously accepted capture cannot inherit approval after changing the observed asset or receipt claim; create a new capture identity/evidence revision and explicitly link the superseded digest."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/evidence/stage4ObservedIdentity.test.mjs",
+          "npx vitest run tools/cdt-recovery/test/evidence/stage4Capture.test.mjs tools/cdt-recovery/test/evidence/stage4Identity.test.mjs"
+        ],
+        "expectedTests": [
+          "observed asset projection never fills missing observed assets from expected identity",
+          "Stage4 production capture rejects a missing observed asset despite a complete expected identity",
+          "Stage4 production capture rejects conflicting observed hashes for one required asset",
+          "Stage4 production capture retains unexpected observed assets and rejects exact-set mismatch"
+        ],
+        "evidence": [
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/observed-identity-verification.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert only R1-owned code/test delta. Retain negative diagnostics and original/new capture digests. A rollback does not reinstate approval for missing/conflicting observed identities; affected closure remains blocked.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S4.R2",
+      "stage": "4",
+      "requirementIds": [
+        "S4.1",
+        "S4.3",
+        "S4.4",
+        "S4.5",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalFamilyReceipts.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "listHistoricalExecutions",
+          "historicalFamilyReceipt",
+          "persistHistoricalFamilyReceipts",
+          "testEvidenceOf",
+          "packetFromLookup",
+          "runHistoricalCaseEvidenceAcquisition",
+          "assembleLookup",
+          "finishLookup",
+          "buildAcquisitionReceipt"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs",
+            "status": "existing"
+          },
+          "observation": "walkFeatureRuns/readRuns track truncated/reason internally but listHistoricalExecutions returns only merged history.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalFamilyReceipts.mjs",
+            "status": "existing"
+          },
+          "observation": "execution-source status sums every laterEvidence row including planner-plan; captured forces scope.complete=true and pageCount/itemCount/requestCount=1 with no content digests.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs",
+            "status": "existing"
+          },
+          "observation": "testEvidenceOf passes attempts to buildCoverageCells but neither passes nor persists executionSearch. prepareHistoricalCases calls lookupHistoricalEvidence before family receipt persistence and case publication.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        },
+        {
+          "source": {
+            "path": "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs",
+            "status": "existing"
+          },
+          "observation": "assembleLookup normalizes execution history but finishLookup exposes no executionSearch; source search completeness is separate and cannot substitute for execution inventory completeness.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        }
+      ],
+      "expectedBehavior": "Available historical and later execution evidence remains visible with original identity, while execution discovery status and family provenance remain truthful through runtime, lookup, receipt persistence and pinned case publication. Planner-only evidence cannot imply captured execution. Observed partial evidence never proves exhaustive search or no testing. Reconcile existing derived receipts against retained originals without overwriting accepted evidence.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs",
+          "status": "existing"
+        },
+        "name": "historical execution discovery retains truncation reason and loaded history at every budget boundary",
+        "input": "Temporary original v3 runs written by writeV3Run. Exercise denied directory listing, denied contract file read after one readable file, maxRuns=1 with two runs, successful bounded empty directory, absent root, and an explicit original run locator. Use real listHistoricalExecutions with injected readFile/requestBudget; no provider recrawl.",
+        "assertion": "Returned executionSearch preserves exact truncation and first stopping reason, scope/limits and measured read counts/digests; all available original history survives. Feed result to lookupHistoricalEvidence and case publication then re-read persisted lookup/testEvidence; execution unknown is retained and cannot become no-testing.",
+        "expected": "Before repair walkFeatureRuns truncation is discarded by selecting .runs, readRuns truncation is discarded by returning mergeExecutionHistories only, and no executionSearch reaches lookup/publication.",
+        "runnerCommand": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs",
+        "greenExpected": "Every stopping boundary yields status=truncated, complete=false, inventoryComplete=false and exact reason; available attempts/source bytes stay preserved through persisted lookup. Successful empty bounded scope is not-found-in-scope with explicit bounded scope, no certified no-testing or invented full inventory."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalFamilyReceipts.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/historicalFamilyReceipts.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/lib/evidence/sanitize.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "listHistoricalExecutions",
+          "walkFeatureRuns",
+          "readRuns",
+          "readContractHistory",
+          "historicalFamilyReceipt",
+          "persistHistoricalFamilyReceipts",
+          "assembleLookup",
+          "finishLookup",
+          "testEvidenceOf",
+          "packetFromLookup",
+          "buildAcquisitionReceipt",
+          "projectExecutionSearch (proposed pure allowlist helper in evidence/sanitize.mjs)"
+        ],
+        "callers": [
+          "createHistoricalAcquisitionSources.listExecutions",
+          "lookupHistoricalEvidence",
+          "prepareHistoricalCases",
+          "runHistoricalCaseEvidenceAcquisition"
+        ],
+        "consumers": [
+          "buildCoverageCells executionSearch parameter",
+          "coverageCellStatus.classifyExecuted",
+          "persisted lookup via packetFromLookup and publishCaseTestEvidence",
+          "family-receipts read by stage4-capture-helpers.readFamilyReceipts",
+          "case evidence and release matrix pinned readers"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-historical-search-provenance/v1",
+        "fields": [
+          {
+            "name": "executionSearch",
+            "semanticIdentity": "execution.search.provenance",
+            "definition": "Bounded execution-only search outcome with status, reason, complete, inventoryComplete, truncated, scope, limits, counts and retained contentDigests.",
+            "consumers": [
+              "assembleLookup",
+              "finishLookup",
+              "testEvidenceOf",
+              "buildCoverageCells"
+            ]
+          },
+          {
+            "name": "status",
+            "semanticIdentity": "execution.search.status",
+            "definition": "captured for available original execution source bytes, not-found-in-scope for an attempted bounded search with none, truncated for any stopped search, not-attempted only when no search and no retained execution source exists; permission-denied, unreachable and identity-unresolved preserve actual acquisition failures.",
+            "consumers": [
+              "historicalFamilyReceipt",
+              "coverageCellStatus.classifyExecuted"
+            ]
+          },
+          {
+            "name": "complete",
+            "semanticIdentity": "execution.search.scope-complete",
+            "definition": "True only when every declared bounded execution location was enumerated/read without interruption and that exact scope is retained; says nothing about all organizational testing.",
+            "consumers": [
+              "historicalFamilyReceipt scope.complete",
+              "buildCoverageCells"
+            ]
+          },
+          {
+            "name": "inventoryComplete",
+            "semanticIdentity": "execution.search.inventory-complete",
+            "definition": "False unless an independent explicit validated inventory assertion covers the same execution scope; captured rows, a successful loop or zero results alone never establish this.",
+            "consumers": [
+              "coverageCellStatus.classifyExecuted",
+              "coverageAnalytics.buildCoverageAnalyticsInput"
+            ]
+          },
+          {
+            "name": "reason",
+            "semanticIdentity": "execution.search.stopping-reason",
+            "definition": "First deterministic actual stopping/error reason; preserved through assembly, sanitization and persistence.",
+            "consumers": [
+              "historicalFamilyReceipt",
+              "persisted testEvidence"
+            ]
+          },
+          {
+            "name": "contentDigests",
+            "semanticIdentity": "family.retained-content-digests",
+            "definition": "Exact SHA-256, byteLength and representation of actually retained original bytes; no digest can be synthesized from expected evidence.",
+            "consumers": [
+              "historicalFamilyReceipt",
+              "E4.1 family receipt audit"
+            ]
+          },
+          {
+            "name": "requestCount",
+            "semanticIdentity": "family.measured-io-count",
+            "definition": "Measured actual executed local list/read operations or provider requests for the declared family; denied pre-I/O budget charge does not increment. Null means unavailable historical telemetry, never assumed one.",
+            "consumers": [
+              "buildAcquisitionReceipt",
+              "historicalFamilyReceipt"
+            ]
+          },
+          {
+            "name": "pageCount",
+            "semanticIdentity": "family.measured-page-count",
+            "definition": "Actual provider pages returned; local execution-file search is zero pages; null when historical telemetry is unavailable.",
+            "consumers": [
+              "buildAcquisitionReceipt",
+              "historicalFamilyReceipt"
+            ]
+          },
+          {
+            "name": "itemCount",
+            "semanticIdentity": "family.measured-item-count",
+            "definition": "Distinct captured source objects in the declared family (execution source contract files for local history), with deduplication by locator plus digest. Null when not reconstructable; never number of arbitrary later rows.",
+            "consumers": [
+              "buildAcquisitionReceipt",
+              "historicalFamilyReceipt"
+            ]
+          },
+          {
+            "name": "scope",
+            "semanticIdentity": "execution.search.scope",
+            "definition": "Exact type and omission behavior defined by contract.dto; runtime-to-public allowlist retains only bounded safe search evidence.",
+            "consumers": [
+              "projectExecutionSearch",
+              "finishLookup",
+              "testEvidenceOf",
+              "historicalFamilyReceipt"
+            ]
+          },
+          {
+            "name": "limits",
+            "semanticIdentity": "execution.search.limits",
+            "definition": "Exact type and omission behavior defined by contract.dto; runtime-to-public allowlist retains only bounded safe search evidence.",
+            "consumers": [
+              "projectExecutionSearch",
+              "finishLookup",
+              "testEvidenceOf",
+              "historicalFamilyReceipt"
+            ]
+          },
+          {
+            "name": "truncated",
+            "semanticIdentity": "execution.search.truncated",
+            "definition": "Exact type and omission behavior defined by contract.dto; runtime-to-public allowlist retains only bounded safe search evidence.",
+            "consumers": [
+              "projectExecutionSearch",
+              "finishLookup",
+              "testEvidenceOf",
+              "historicalFamilyReceipt"
+            ]
+          },
+          {
+            "name": "schemaVersion",
+            "semanticIdentity": "execution.search.schemaVersion",
+            "definition": "Exact type and omission behavior defined by contract.dto; runtime-to-public allowlist retains only bounded safe search evidence.",
+            "consumers": [
+              "projectExecutionSearch",
+              "finishLookup",
+              "testEvidenceOf",
+              "historicalFamilyReceipt"
+            ]
+          }
+        ],
+        "identity": "Retain source-root/run/unit/check/attempt identity and original file digests. Family membership follows source kind: later planner-plan is planner only; later execution attempts with original execution provenance remain execution even after cutoff. Retained source digests prove capture, while search and inventory scope establish completeness separately. Keep source bytes private; sanitized receipt projections retain digests and safe locators. Runtime private acquisitionProvenance may contain exact inspected/skipped local locators; never publish it. executionSearch uses only opaque sourceRootId=SHA-256 of canonical private root identity and opaque runId=SHA-256 of sourceRootId plus original run identity; retain the private mapping beside source bytes.",
+        "states": [
+          "captured",
+          "not-found-in-scope",
+          "permission-denied",
+          "unreachable",
+          "truncated",
+          "historical-version-unavailable",
+          "unsupported-format",
+          "identity-unresolved",
+          "not-attempted"
+        ],
+        "unknowns": "Truncation dominates overall search status and forces both complete flags false while preserving all loaded histories/attempts. Never derive not-tested or gap from missing metadata/empty arrays. Legacy evidence without search telemetry keeps available rows; unavailable counts are null with missingDimensions and reason. Non-attempted has query=null/requestCount=0. Family captured with incomplete telemetry may have complete=false; if source provenance itself cannot be verified use identity-unresolved. Do not turn planner sources into execution provenance.",
+        "compatibility": "Add executionSearch to lookup v2/testEvidence; old readers without it remain unknown. Preserve lookup v1 legacy behavior and immutable prior source/receipt/capture bytes. Permit explicit null measurement counts for historical family receipts in buildAcquisitionReceipt while retaining existing default behavior for other kinds; tests bind this boundary. Audit all 30 existing family receipts, especially four captured planner/execution receipts for BCIN-6936/BCIN-6968, against retained originals before asserting which counts/statuses are wrong. Publish corrected derived receipts/case versions under a new revision with predecessor digests, rebuild dependent capture identity, and obtain fresh affected E4.1 acceptance. Never rewrite global CURRENT.json or recrawl. projectExecutionSearch is an allowlisted pure projection in evidence/sanitize.mjs, called by finishLookup and testEvidenceOf before either lookup or case DTO publication; caseProjection tests verify no private paths or acquisitionProvenance survive. This public projection has only schemaVersion,status,reason,complete,inventoryComplete,truncated,scope,limits,requestCount,pageCount,itemCount,contentDigests; it does not spread the runtime history object.",
+        "dto": {
+          "schemaVersion": "cdt-historical-search-provenance/v1",
+          "scope": "{featureKey:string|null, sourceRootIds:string[sha256][], inspectedRunIds:string[sha256][], skippedRunIds:string[sha256][], missingDimensions:string[]}; scoped arrays contain opaque identities only, never local paths. FeatureKey is source-provided or null. Scope omitted in old DTO becomes unknown, not an empty complete scope.",
+          "limits": "{maxRuns:nonnegative integer|null,maxFiles:nonnegative integer|null}; configured values copied from actual budget; missing values null, not guessed.",
+          "counts": "requestCount/pageCount/itemCount are finite nonnegative integers or explicit null; null means not measured/reconstructable. Local execution requestCount=successful pre-I/O charge followed by attempted directory-list or file-read including ENOENT; denied charge=0 new I/O. pageCount=0 for local-file search. itemCount=distinct successfully read contract files by opaque locator plus digest. Mixed/legacy missing metrics retain null; no count defaults to 1.",
+          "privateCounts": "acquisitionProvenance.ioCounts={directoryList:number|null,fileRead:number|null,providerRequest:number|null}; actual executed calls only; requestCount is sum only when every applicable kind is measured. Private proof retains exact locators and actual receipt refs.",
+          "contentDigests": "Array<{representation:\"local-file\"|\"canonical-json\"|\"source-text\",contentDigest:64 lowercase hex,byteLength:finite nonnegative integer,wireBytesDigest:null,sanitizedDerivativeDigest:64 lowercase hex|null}>; original retained bytes only. Missing legacy capture digest stays absent plus identity-unresolved/incomplete outcome; no expected digest substitution.",
+          "booleans": "Normalize raw runtime/legacy input before projection: omission yields false completeness and reason=search-telemetry-unavailable; truncated=true normalizes complete=false and inventoryComplete=false. Validate already-projected DTO strictly: contradictory truncated=true/complete=true or inventoryComplete=true is invalid. Tests bind the normalization and validation phases separately.",
+          "errors": "Actual budget stop status=truncated and first stopping reason string. Actual permission/read failures preserve permission-denied/unreachable with complete=false and available loaded history; unexpected programming errors still throw. No execution adapter means not-attempted, complete=false,inventoryComplete=false,query=null and requestCount=0.",
+          "receiptBuilder": "For the five historical sourceKind values only, an explicitly present null pageCount/itemCount/requestCount remains null; omitted count becomes null except not-attempted requestCount=0 by actual no-I/O semantics. Each present numeric count must be finite integer >=0; reject negative, fractional, NaN and Infinity. Preserve current defaulting and receipt identity for all other sourceKind values. No migration rewrite of prior receipt bytes.",
+          "familyProvenance": "Private familyAcquisitions is keyed only by the five declared families. Each value is {sourceKind,sourceRefs:[{sourceId,contentDigest,representation,byteLength}],receiptRefs:[{receiptId,receiptDigest}],status,reason,query:object|null,startedAt:ISO8601|null,finishedAt:ISO8601|null,scope:{complete:boolean,missingDimensions:string[]},ioCounts:{directoryList:number|null,fileRead:number|null,providerRequest:number|null},pageCount:number|null,itemCount:number|null,truncated:boolean,limits:object}. Populate from a retained validated canonical acquisition receipt or measured current local-read result; do not recrawl providers. Missing old telemetry remains null, with explicit missingDimensions/reason, even if matching source bytes remain captured. Never use receipt reconstruction time as source acquisition time. Query copies retained original query if available, else null; not-attempted always query=null and zero requests. First actual error in deterministic source order wins; subsequent loaded bytes remain retained.",
+          "familySourceBinding": "finishLookup assembles private family provenance from collected historical source capture/receipt refs and runtime execution acquisitionProvenance. historicalAcquisitionSources uses that private result for historicalFamilyReceipt before publishing any lookup DTO. Public lookup/case DTO excludes familyAcquisitions, acquisitionProvenance and all exact local locators via projectExecutionSearch/allowlisted packet assembly. If legacy imported evidence has no valid receipt/ref, retain available source rows while emitting unknown measurement fields and incomplete scope; do not fabricate a receipt ref or timestamps."
+        }
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-trends/scripts/test/runtime/historicalExecutions.test.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test/runtime/historicalFamilyReceipts.test.mjs skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionSources.test.mjs skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+          "npx vitest run skills/customer-defect-trends/scripts/test/evidence/sanitize.test.mjs skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs"
+        ],
+        "expectedTests": [
+          "historical execution discovery retains truncation reason and loaded history at every budget boundary",
+          "planner-only later evidence never marks execution-source captured",
+          "historical family receipts preserve measured counts digests and incomplete scope",
+          "persisted historical lookup retains truncated execution search and available original attempts",
+          "historical receipt reconciliation preserves predecessor bytes and records affected claim digests",
+          "public execution search preserves unknown status without exposing private root or run locators",
+          "historical receipt counts preserve explicit null and reject invalid numeric measurements",
+          "historical family receipts retain original timing and query or explicit unavailable telemetry"
+        ],
+        "evidence": [
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/execution-family-verification.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert the bounded R2 code delta and select prior compatible derived versions without deleting originals or revised receipts. Keep the audit/supersession mapping. Missing telemetry remains unknown; rollback cannot reactivate invalid completeness or reuse superseded E4.1 acceptance.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S4.R3",
+      "stage": "4",
+      "requirementIds": [
+        "S4.1",
+        "S4.2",
+        "S4.3",
+        "S4.4",
+        "S4.5",
+        "S4.6",
+        "R15"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "status": "existing"
+          },
+          {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "createDispatchPacket",
+          "dispatchPacketIssues",
+          "validateLineageClosure"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/lib/contract/dispatch.mjs",
+            "status": "existing"
+          },
+          "observation": "createDispatchPacket requires exact equality of active stage workItem IDs, canonical index, hash-bound readiness/reviews and implementation-plan user approval; ownership is validated against active stage ownedChanges.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        },
+        {
+          "source": {
+            "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+            "status": "existing"
+          },
+          "observation": "validateLineageClosure compares manifest argv/cwd and retained artifact hashes; changed requirements cannot inherit closure evidence silently.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        },
+        {
+          "source": {
+            "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "status": "existing"
+          },
+          "observation": "Existing S4.1..S4.6 index is retained historical implementation authority; new remediation index is not selected by its existing contract or approvals.",
+          "provenance": "Source inspected 2026-09-15 in Stage4 working tree, HEAD 1c896b172825baa9532535c1a86c43a1018472c3 plus existing uncommitted Stage4 implementation; source observation only unless a parent diagnostic receipt is expressly cited."
+        },
+        {
+          "source": {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/ownership-audit.json",
+            "status": "existing"
+          },
+          "observation": "Independent audit identifies exact 19 missing owned paths: 17 existing Stage4 responsibilities and two predecessor fixture/test drift repairs, with work-item/caller/test mappings. Contract/packet ownership lists match each other.",
+          "provenance": "Independent ownership auditor, 2026-09-15, source audit SHA-256 25effb169fcae96e0aa699d8af2765f082676f96ba9e262761b1dea22d2bc53a; exported-function reproduction harness exit 0."
+        }
+      ],
+      "expectedBehavior": "Prepare metadata only: versioned amendment binds the exact audited ownership paths, same active S4.1..S4.6 IDs/milestone, proposed fixes, explicit verification policy and newly required approval/evidence bindings. Reuse existing tests/validators unchanged; activate nothing while material decisions remain. Concrete contract-amendment.json and exact20 skip-policy-proposal.json exist for user review now; after approval R3 activates/checks those resolved metadata choices rather than authoring new scope.",
+      "redTest": {
+        "path": {
+          "path": "tools/cdt-recovery/test/contract/dispatch.test.mjs",
+          "status": "existing"
+        },
+        "name": "freezes the exact stage metadata-only declaration into dispatch",
+        "input": "Use the existing canonical dispatch contract fixture/test unchanged. Separately inspect actual current Stage4 contract/packet against the independently audited 19 missing paths and current evidence/title bindings. This remediation index is an amendment ledger and does not replace active S4.1..S4.6 IDs.",
+        "assertion": "Existing test confirms exact metadata freezing and METADATA_ONLY_BINDING_MISMATCH rejection. Actual metadata audit is the RED signal: 19 required paths absent in current ownedChanges/ownedPaths and old digests cannot bind revised claims. Candidate metadata must enumerate each audited path and preserve original Stage4 IDs.",
+        "expected": "The existing test is already passing; do not claim a new failing regression or modify tests. The actual ownership audit reports 19 missing paths and stale binding concerns before metadata repair.",
+        "runnerCommand": "npx vitest run tools/cdt-recovery/test/contract/dispatch.test.mjs",
+        "greenExpected": "Existing validator test still passes unchanged; exact candidate metadata audit has zero missing owned paths, unchanged active S4.1..S4.6 IDs, and internally coherent versioned bindings. Real approval/evidence fields remain blocked until actual decisions exist."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json",
+            "status": "existing"
+          },
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/ownership-audit.json",
+            "status": "existing"
+          },
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/verification-bindings.json",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/closure-hook.json",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/work-items.json",
+            "status": "existing"
+          },
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md",
+            "status": "existing"
+          },
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "createDispatchPacket (existing validator consumer only)",
+          "dispatchPacketIssues (existing validator consumer only)",
+          "validateLineageClosure (existing closure consumer only)"
+        ],
+        "callers": [
+          "Stage4 stage-entry command after actual amendment/plan approval",
+          "stage-done closure decision after current A/E evidence acceptance"
+        ],
+        "consumers": [
+          "active execution-contract Stage4 workItems and ownedChanges after approved amendment",
+          "canonical cdt-stage-dispatch/v1 binding",
+          "Stage4 automated/visual lineage gate"
+        ]
+      },
+      "contract": {
+        "schema": "cdt-stage4-closure-remediation-binding/v1",
+        "fields": [
+          {
+            "name": "workItems",
+            "semanticIdentity": "stage4.remediation.work-items",
+            "definition": "This amendment ledger uses S4.R1..S4.R3 only for remediation traceability. Preserve the active contract/dispatch canonical IDs S4.1..S4.6; merge approved refinements into those exact original items before rebuilding canonical stage metadata.",
+            "consumers": [
+              "createDispatchPacket"
+            ]
+          },
+          {
+            "name": "ownedPaths",
+            "semanticIdentity": "stage4.remediation.owned-paths",
+            "definition": "Exact verified files from independent ownership audit, with no directory-only or foreign-path expansion.",
+            "consumers": [
+              "createDispatchPacket",
+              "dispatchPacketIssues"
+            ]
+          },
+          {
+            "name": "verificationBindings",
+            "semanticIdentity": "stage4.remediation.verification",
+            "definition": "Literal argv/cwd, exact required test titles, discovered census and approved skip policy if one exists.",
+            "consumers": [
+              "validateLineageClosure",
+              "Stage4 stage-evidence gate"
+            ]
+          },
+          {
+            "name": "supersededEvidence",
+            "semanticIdentity": "stage4.remediation.superseded-evidence",
+            "definition": "Digest mapping from retained historical artifact/acceptance to revised evidence and explicit affected claims.",
+            "consumers": [
+              "Stage4 E4.1 acceptance review",
+              "validateLineageClosure"
+            ]
+          },
+          {
+            "name": "approval",
+            "semanticIdentity": "stage4.remediation.approval",
+            "definition": "New actual user approval binds the final amendment/index digests; old Stage4 approvals apply only to their retained original digest.",
+            "consumers": [
+              "createDispatchPacket"
+            ]
+          }
+        ],
+        "identity": "This three-item index is a remediation amendment ledger, never passed directly as the active Stage4 dispatch index. Preserve active S4.1..S4.6 IDs and merge approved refinements into their exact current canonical work items, retaining historical revisions and approvals. Use canonical digest and exact file SHA-256 domains consumed by existing dispatch/lineage APIs; active revision12 remains unchanged until an approved candidate revision is applied.",
+        "states": [
+          "draft",
+          "blocked-material-decisions",
+          "reviewed-awaiting-approval",
+          "approved-not-activated",
+          "active-after-explicit-amendment",
+          "evidence-awaiting-acceptance",
+          "closure-ready"
+        ],
+        "unknowns": "Missing audit, unresolved suite fixture failures, unapproved skip policy, stale approval/review hash, missing actual E4.1 acceptance or non-ready hook blocks dispatch/closure. Structural success never equals plan approval.",
+        "compatibility": "Retain original plan, packet, contract revisions and historical acceptance bytes. Prepare new files without modifying live contract or old packet. After approval only, use existing stage-entry/closure APIs to activate matching metadata. No Stage5, main merge, global CURRENT, or foreign edits. No product gate changes are authorized by this metadata item."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run tools/cdt-recovery/test/contract/dispatch.test.mjs",
+          "npx vitest run tools/cdt-recovery/test/contract/dispatch.test.mjs tools/cdt-recovery/test/contract/schemaAmendments.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+          "npm test"
+        ],
+        "expectedTests": [
+          "freezes the exact stage metadata-only declaration into dispatch",
+          "emits a consumer-complete canonical dispatch packet"
+        ],
+        "evidence": [
+          {
+            "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/closure-binding-verification.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Discard unapproved candidate amendment files without changing active metadata. If activated later, restore only previous compatible metadata through approved transition, retain all revisions and evidence, and keep affected acceptance invalidated; never rewrite accepted historical receipts.",
+      "dependencies": [],
+      "openDecisions": []
+    }
+  ]
+}

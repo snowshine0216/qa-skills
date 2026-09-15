@@ -8,6 +8,7 @@ import { createReadHandlers } from './reads.mjs'
 import { parseReleaseRequest } from './releaseContext.mjs'
 import { writeError, writeJson } from './security.mjs'
 import { serveStatic } from './static.mjs'
+import { createTestMatrixHandlers, dispatchTestMatrixRead } from './testMatrix.mjs'
 import { createOverlayWriteHandlers, dispatchDraftHalt, dispatchOverlayWrite } from './writes.mjs'
 
 const ISSUE = /^\/api\/issue\/([^/]+)$/
@@ -102,6 +103,9 @@ export async function handleRequest(request, response, options) {
     const caseRead = await dispatchCaseRead(cases, request)
     if (caseRead?.error) return writeResultError(response, caseRead)
     if (caseRead) return writeJson(response, 200, caseRead)
+    const matrix = await dispatchTestMatrixRead(createTestMatrixHandlers(options), request)
+    if (matrix?.error) return writeResultError(response, matrix)
+    if (matrix) return writeJson(response, 200, matrix)
     const investigationRead = await dispatchInvestigationRead(investigation, request)
     if (investigationRead?.error) return writeError(response, 404, investigationRead.error)
     if (investigationRead) return writeJson(response, 200, investigationRead)

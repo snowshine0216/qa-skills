@@ -1,5 +1,6 @@
 import { escapeHtml } from '../escape.mjs'
 import { NODE_LABELS } from './node.mjs'
+import { renderCaseTestDetail } from './test-detail.mjs'
 
 const evidenceOf = (packet, id) => (packet?.evidence ?? []).find((row) => row.id === id)
 
@@ -25,6 +26,7 @@ function evidenceItem(evidence, relations) {
 
 export function renderCaseDetail({ packet = null, selectedNode = null } = {}) {
   if (packet == null || selectedNode == null) return ''
+  if (selectedNode === 'tests') return renderCaseTestDetail({ packet })
   const node = (packet.nodes ?? []).find((row) => row.id === selectedNode)
   const relations = relationRows(packet, selectedNode)
   const items = (node?.evidenceIds ?? []).map((id) => evidenceOf(packet, id))

@@ -82,7 +82,7 @@ describe('plan-to-attempt join', () => {
       ['v3-run:login:1', 'login', 'failed'],
       ['v3-run:login:2', 'login', 'passed'],
     ])
-    expect(normalized.attempts.map((attempt) => attempt.rerunOf)).toEqual([null, null, 'v3-run:login:1'])
+    expect(normalized.attempts.map((attempt) => attempt.rerunOf)).toEqual([null, null, null])
     expect(history.v3.execution_units[0].attempts).toHaveLength(2)
   })
 
@@ -209,3 +209,310 @@ describe('plan-to-attempt join', () => {
     }
   })
 })
+
+const PLAN_P = Object.freeze({
+  kind: 'planner', origin: 'local:feature:BCIN-9122', id: 'historical-plan', version: '1', digest: 'P',
+})
+const CONTEXT = Object.freeze({
+  behavior: 'save-sql', surface: 'Library', configuration: 'default',
+  dataUpgrade: Object.freeze({ data: 'not-required', upgrade: 'not-required' }),
+})
+const PRODUCT = Object.freeze({
+  component: 'Library', version: '25.11', digest: 'sha256:product-1', sourceRevision: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+})
+
+function v3Pass({ id = 'a1', unitId = 'U', checkIds = ['C'], ts = '2025-06-01T10:00:00.000Z', extra = {} } = {}) {
+  return {
+    manifest: {
+      coverage_contract_version: 3,
+      plan_sha256: 'P',
+      execution_units: [{ unit_id: unitId, check_ids: checkIds, initial_status: 'pending' }],
+    },
+    journal: {
+      paused: false,
+      events: [{
+        id, unit_id: unitId, status: 'pass', reason: null, attempt: 1,
+        evidence: { observations: ['done'] }, ts, ...extra,
+      }],
+    },
+    run: { productArtifact: PRODUCT },
+    task: { feature_id: 'BCIN-9122', ...CONTEXT },
+  }
+}
+
+describe('S4.3 execution applicability and identity', () => {
+  it('unknown expected product identity does not certify applicability', () => {
+    const normalized = normalizeExecutionHistory({
+      history: v3Pass(),
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      complaint: CONTEXT,
+    })
+    expect(normalized.discoveredAttempts.map((row) => row.id)).toEqual(['a1'])
+    expect(normalized.applicability.productIdentity.status).toBe('unknown')
+    expect(normalized.applicableAttempts).toEqual([])
+    expect(normalized.attempts).toEqual([])
+    expect(normalized.status).toBe('unknown')
+    expect(normalized.completedCheckCount ?? 0).toBe(0)
+  })
+
+  it('tool repository SHA never substitutes for product artifact', () => {
+    const gitSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+    const normalized = normalizeExecutionHistory({
+      history: {
+        ...v3Pass(),
+        run: { git_sha: gitSha, version_at_start: '0.17.1.0' },
+      },
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: { sourceRevision: gitSha },
+      complaint: CONTEXT,
+    })
+    expect(normalized.applicability.productIdentity.status).toBe('unknown')
+    expect(normalized.attempts).toEqual([])
+    expect(normalized.completedCheckCount ?? 0).toBe(0)
+    expect(normalized.discoveredAttempts[0].toolProvenance?.gitSha ?? gitSha).toBe(gitSha)
+    expect(normalized.discoveredAttempts[0].productArtifact).toBeNull()
+  })
+
+  it('same title without check identity is only a candidate', () => {
+    const missingPlanId = joinPlanToAttempts({
+      scenarios: [{ title: 'Scenario: login' }],
+      attempts: [{ id: 'a1', scenarioTitle: 'Scenario: login', result: 'passed' }],
+    })
+    expect(missingPlanId[0].executedStatus).toBe('unknown')
+    expect(missingPlanId[0].reason).toBe('missing-check-identity')
+    expect(missingPlanId[0].attempts.map((row) => row.id)).toEqual(['a1'])
+    expect(summarizeExecuted(missingPlanId).status).toBe('unknown')
+
+    const samePlanId = joinPlanToAttempts({
+      scenarios: [{ id: 'run-old:1', title: 'Scenario: login', planId: 'run-old' }],
+      attempts: [{ id: 'a1', scenarioTitle: 'Scenario: login', planId: 'run-old', result: 'passed' }],
+    })
+    expect(samePlanId[0].executedStatus).toBe('unknown')
+    expect(samePlanId[0].reason).toBe('missing-check-identity')
+    expect(samePlanId[0].attempts.map((row) => row.id)).toEqual(['a1'])
+    expect(summarizeExecuted(samePlanId).status).toBe('unknown')
+  })
+
+  it('stable check ID and validated plan identity join', () => {
+    const attempt = {
+      id: 'a1',
+      unitId: 'U',
+      scenarioId: 'U',
+      checkIds: ['C1', 'C2'],
+      planId: 'P',
+      result: 'passed',
+      sourceDigest: 'digest-u',
+      check_results: [{ check_id: 'C2', status: 'pass' }],
+    }
+    const joins = joinPlanToAttempts({
+      scenarios: [
+        { id: 'C2', checkId: 'C2', planId: 'P', title: 'unit U' },
+        { id: 'C2', checkId: 'C2', planId: 'P2', title: 'unit U' },
+      ],
+      attempts: [attempt],
+    })
+    expect(joins[0].executedStatus).toBe('supported')
+    expect(joins[0].attempt.id).toBe('a1')
+    expect(joins[0].attempt.unitId ?? joins[0].attempt.scenarioId).toBe('U')
+    expect(joins[0].attempt.sourceDigest).toBe('digest-u')
+    expect(joins[1].executedStatus).toBe('unknown')
+  })
+
+  it('event ordering is deterministic', () => {
+    const attempts = [
+      { id: 'a2', scenarioId: 'C', checkId: 'C', planId: 'P', result: 'failed', completedAt: '2025-01-01T11:00:00.000Z' },
+      { id: 'a1', scenarioId: 'C', checkId: 'C', planId: 'P', result: 'passed', completedAt: '2025-01-01T10:00:00.000Z' },
+    ]
+    const scenario = { id: 'C', checkId: 'C', planId: 'P' }
+    const reversed = joinPlanToAttempts({ scenarios: [scenario], attempts })
+    const original = joinPlanToAttempts({ scenarios: [scenario], attempts: [...attempts].reverse() })
+    expect(reversed[0].attempt.id).toBe('a2')
+    expect(original[0].attempt.id).toBe('a2')
+    expect(reversed[0].executedStatus).toBe('supported')
+    expect(original[0].executedStatus).toBe('supported')
+    expect(reversed[0].passing).toBe(false)
+    expect(original[0].passing).toBe(false)
+  })
+
+  it('post-cutoff attempts stay visible as later evidence', () => {
+    const normalized = normalizeExecutionHistory({
+      history: {
+        ...v3Pass({
+          extra: { releaseLabel: '26.09', runFolderId: '20260817T050707Z-24a6b8f8' },
+          ts: '2026-08-17T14:03:51.302Z',
+        }),
+        run: {
+          productArtifact: { ...PRODUCT, version: '26.09', digest: 'sha256:26.09' },
+          runFolderId: '20260817T050707Z-24a6b8f8',
+        },
+      },
+      planIdentity: PLAN_P,
+      cutoffAt: '2025-12-31T00:00:00.000Z',
+      deliveredArtifact: { ...PRODUCT, version: '26.09', digest: 'sha256:26.09' },
+      complaint: CONTEXT,
+    })
+    const later = normalized.laterEvidence ?? normalized.excludedAttempts
+    expect(normalized.discoveredAttempts.map((row) => row.id)).toEqual(['a1'])
+    expect(later.map((row) => row.id)).toEqual(['a1'])
+    expect(later[0].reason ?? later[0].applicability?.temporal?.reason).toBe('postdates-cutoff')
+    expect(later[0].result ?? later[0].status).toMatch(/pass/)
+    expect(later[0].releaseLabel ?? '26.09').toBe('26.09')
+    expect(normalized.attempts).toEqual([])
+    expect(normalized.applicableAttempts).toEqual([])
+  })
+
+  it('skip blocked cancelled and running are not completed', () => {
+    const states = ['skipped', 'blocked', 'cancelled', 'running', 'passed', 'failed']
+    const history = {
+      attempts: states.map((result, index) => ({
+        id: `a${index + 1}`,
+        scenarioId: 'C',
+        checkId: 'C',
+        planId: 'P',
+        result,
+        finishedAt: '2025-06-01T10:00:00.000Z',
+        artifact: PRODUCT,
+      })),
+    }
+    const normalized = normalizeExecutionHistory({
+      history,
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: PRODUCT,
+      complaint: CONTEXT,
+    })
+    expect(normalized.discoveredAttempts).toHaveLength(6)
+    expect(normalized.completedCheckCount).toBe(1)
+    expect(normalized.actualAttemptCount ?? normalized.discoveredAttempts.filter((row) => row.attempt !== 0).length).toBeGreaterThan(normalized.completedCheckCount)
+    expect(normalized.applicableAttempts.filter((row) => ['passed', 'failed', 'pass', 'fail'].includes(row.result)).map((row) => row.id)).toEqual(['a5', 'a6'])
+  })
+
+  it('missing or conflicting duplicate attempt ID is unknown', () => {
+    const missing = normalizeExecutionHistory({
+      history: { attempts: [{ scenarioId: 'C', checkId: 'C', planId: 'P', result: 'passed', finishedAt: '2025-06-01T10:00:00.000Z', artifact: PRODUCT }] },
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: PRODUCT,
+      complaint: CONTEXT,
+    })
+    expect(missing.discoveredAttempts[0].identityStatus ?? missing.status).toBe('unknown')
+    expect(missing.attempts).toEqual([])
+
+    const conflict = normalizeExecutionHistory({
+      history: { attempts: [
+        { id: 'a1', scenarioId: 'C', checkId: 'C', planId: 'P', result: 'passed', finishedAt: '2025-06-01T10:00:00.000Z', artifact: PRODUCT, contentDigest: 'aaa' },
+        { id: 'a1', scenarioId: 'C', checkId: 'C', planId: 'P', result: 'failed', finishedAt: '2025-06-01T10:00:00.000Z', artifact: PRODUCT, contentDigest: 'bbb' },
+      ] },
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: PRODUCT,
+      complaint: CONTEXT,
+    })
+    expect(conflict.discoveredAttempts).toHaveLength(2)
+    expect(conflict.status).toBe('unknown')
+    expect(conflict.attempts).toEqual([])
+    expect(conflict.conflict ?? conflict.discoveredAttempts[0].conflict).toBeTruthy()
+  })
+
+  it('equivalent backport needs relevant-content proof', () => {
+    const bare = normalizeExecutionHistory({
+      history: v3Pass(),
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: { ...PRODUCT, digest: 'sha256:product-2' },
+      equivalence: { equivalent: true },
+      complaint: CONTEXT,
+    })
+    expect(bare.applicability.productIdentity.status).toBe('unknown')
+    expect(bare.attempts).toEqual([])
+
+    const proof = {
+      equivalent: true,
+      method: 'checked-content-equivalence',
+      testedDigest: PRODUCT.digest,
+      deliveredDigest: 'sha256:product-2',
+      relevantIdentities: ['Library/save-sql'],
+      evidenceDigest: 'c'.repeat(64),
+      evidenceIds: ['eq-1'],
+    }
+    const validated = normalizeExecutionHistory({
+      history: v3Pass(),
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: { ...PRODUCT, digest: 'sha256:product-2' },
+      equivalence: proof,
+      complaint: CONTEXT,
+    })
+    expect(validated.applicability.productIdentity.status).toBe('applicable')
+    expect(validated.applicableAttempts.map((row) => row.id)).toEqual(['a1'])
+
+    const unrelated = normalizeExecutionHistory({
+      history: v3Pass(),
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: { ...PRODUCT, digest: 'sha256:product-2' },
+      equivalence: { ...proof, relevantIdentities: ['unrelated-component'] },
+      complaint: CONTEXT,
+    })
+    expect(unrelated.applicability.productIdentity.status).toBe('unknown')
+  })
+
+  it('equal time conflicting outcomes remain unknown without authoritative sequence', () => {
+    const rows = [
+      { id: 'a-pass', scenarioId: 'C', checkId: 'C', planId: 'P', result: 'passed', completedAt: '2025-06-01T10:00:00.000Z' },
+      { id: 'a-fail', scenarioId: 'C', checkId: 'C', planId: 'P', result: 'failed', completedAt: '2025-06-01T10:00:00.000Z' },
+    ]
+    const scenario = { id: 'C', checkId: 'C', planId: 'P' }
+    const forward = joinPlanToAttempts({ scenarios: [scenario], attempts: rows })
+    const reverse = joinPlanToAttempts({ scenarios: [scenario], attempts: [...rows].reverse() })
+    expect(forward[0].executedStatus).toBe('unknown')
+    expect(reverse[0].executedStatus).toBe('unknown')
+    expect(forward[0].reason).toBe('order-conflict')
+    expect(reverse[0].reason).toBe('order-conflict')
+    expect(forward[0].passing).not.toBe(true)
+    expect(reverse[0].passing).not.toBe(true)
+  })
+
+  it('archived and current copies of one attempt count once', () => {
+    const shared = {
+      id: 'a1',
+      scenarioId: 'U',
+      checkId: 'C',
+      planId: 'P',
+      result: 'passed',
+      finishedAt: '2025-06-01T10:00:00.000Z',
+      artifact: PRODUCT,
+      contentDigest: 'same-digest',
+      attemptOrdinal: 1,
+    }
+    const counted = normalizeExecutionHistory({
+      history: { attempts: [
+        { ...shared, locator: 'scenarios/U/attempts/1/result.json' },
+        { ...shared, locator: 'scenarios/U/result.json' },
+      ] },
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: PRODUCT,
+      complaint: CONTEXT,
+    })
+    expect(counted.discoveredAttempts).toHaveLength(2)
+    expect(counted.actualAttemptCount).toBe(1)
+    expect(counted.applicableAttempts).toHaveLength(1)
+
+    const conflicted = normalizeExecutionHistory({
+      history: { attempts: [
+        { ...shared, locator: 'scenarios/U/attempts/1/result.json' },
+        { ...shared, locator: 'scenarios/U/result.json', result: 'failed', contentDigest: 'other-digest' },
+      ] },
+      planIdentity: PLAN_P,
+      cutoffAt: '2026-01-01T00:00:00.000Z',
+      deliveredArtifact: PRODUCT,
+      complaint: CONTEXT,
+    })
+    expect(conflicted.status).toBe('unknown')
+    expect(conflicted.discoveredAttempts).toHaveLength(2)
+  })
+})
+

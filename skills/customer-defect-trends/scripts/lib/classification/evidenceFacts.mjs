@@ -21,9 +21,13 @@ export function searchIncomplete(lookup) {
 
 export function inventoryDeclaredComplete(lookup) {
   if (searchIncomplete(lookup) || lookup?.search?.complete !== true) return false
-  return lookup?.inventoryComplete === true
-    || lookup?.search?.inventoryComplete === true
-    || lookup?.planned?.inventoryComplete === true
+  const inventory = lookup?.requirementInventory
+  if (inventory?.kind !== 'behavioral-requirements' || inventory.completeness !== 'complete') return false
+  const evidence = [
+    ...(inventory.admission?.evidenceIds ?? []),
+    ...(inventory.evidenceIds ?? []),
+  ]
+  return evidence.length > 0
 }
 
 export function plannedScenarios(lookup) {
@@ -37,7 +41,8 @@ function complaintScenario(lookup) {
 function isExactScenario(scenario, complaint) {
   if (scenario?.exact === true || scenario?.matchesComplaint === true) return true
   if (complaint?.id && scenario?.id === complaint.id) return true
-  if (complaint?.title && scenario?.title === complaint.title) return true
+  if (complaint?.checkId && scenario?.checkId && scenario.checkId === complaint.checkId) return true
+  if (complaint?.requirementId && scenario?.requirementId === complaint.requirementId) return true
   return false
 }
 
@@ -49,16 +54,23 @@ export function exactScenarios(lookup) {
 function attemptsFor(lookup, scenario) {
   return (lookup?.executed?.attempts ?? []).filter((attempt) => (
     attempt.scenarioId === scenario.id
-    || attempt.scenarioTitle === scenario.title
     || (attempt.checkId && attempt.checkId === scenario.checkId)
+    || (attempt.assertionRef && attempt.assertionRef === scenario.assertionRef)
   ))
 }
 
+function executionInventoryComplete(lookup) {
+  return lookup?.executionInventoryComplete === true
+    || lookup?.executed?.inventoryComplete === true
+}
+
 export function unexecutedExactScenarios(lookup) {
+  if (!executionInventoryComplete(lookup)) return []
   return exactScenarios(lookup).filter((scenario) => attemptsFor(lookup, scenario).length === 0)
 }
 
 export function adjacentOmission(lookup) {
+  if (!inventoryDeclaredComplete(lookup)) return false
   return plannedScenarios(lookup).length > 0 && exactScenarios(lookup).length === 0
 }
 

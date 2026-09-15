@@ -1,0 +1,378 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "4",
+  "workItemId": "S4.1",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": [
+    "R02",
+    "R03",
+    "R10",
+    "R11"
+  ],
+  "packetDigest": "deef2f1c3cfe03165e58b792d628cee053a1bbbbdb00355ed0c31307689985b7",
+  "planApproval": "user-message:2026-09-15-approve-stage4-plan",
+  "contractRevision": {
+    "revision": 12,
+    "sha256": "676ee7c4a89a0c83b9441bb23b166d33bc3f5de2c7b90e6127c7d670672e587c"
+  },
+  "implementationPlanSha256": "6acd9f5eb0af3c733553e512a998e3b61fd3353ac837c75ef0cd7336893fa9ee",
+  "model_source": "parent_attested_runtime",
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/evidenceWrite.mjs",
+      "sha256": "18d13253582f82ae339e2ba75f890bd50c84bcf8384558dd64d6c884f507ff7e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/start.mjs",
+      "sha256": "f4e490434f0caa5651725d7c57d5caeb4dd0a17ee831b1c4314668efdef627cd"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs",
+      "sha256": "4b3f35b3fc7888b23598036136d33930acc7cf341d46046a4709815bde463785"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/collect.mjs",
+      "sha256": "f69c3daeee6df1c19ceb66f2167008a6fda61076fa0d3107888d6a8bae3e01dc"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/confluence.mjs",
+      "sha256": "48379b4a8cd3a9c748aba540bf40e1883b28ae8b205eb5e1326d674216f2a958"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs",
+      "sha256": "30b020ac47c661f7e518d7b0245d5aa8b9494b2725ac952e0fbb71d8197fbb53"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/search.mjs",
+      "sha256": "7e015c77abff9ef3a4d425bcceeeedfccb78e7d56af6476d8c34cb7b5a259edc"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/schema.mjs",
+      "sha256": "82b98788741aab7514186345995a2460ab378419e87b13e1bf615cfc61a0c71c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/historicalSource.mjs",
+      "sha256": "a2a9ffc1ed8cf0d86b52d11b6de7bfae411928910b85b783608fef6b40cf11e5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/historicalContent.mjs",
+      "sha256": "5df239ddf33773684737e62333c067d3f39a3a149f20bc2bf42df1d30ba05e44"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+      "sha256": "38dc286b3be6638866ba3424efab0e31ac250c92ceb163d32b7c1dc3bf257653"
+    },
+    {
+      "path": "lib/confluence/version-content.mjs",
+      "sha256": "e90d1420d33a4c2832228645ce4be16fa37d7d00db736b37b62c76d6ce8ba1a8"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/storageAssertions.mjs",
+      "sha256": "1358ae3b1e73d0711fd161310b717b3711da0fc7c538b779fb495dde5369b26d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/evidenceBinding.test.mjs",
+      "sha256": "d385759f7af3152f2ac4bf2563b3853c01f715b7e40563f33b67abe7896bd06c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs",
+      "sha256": "1da112fa33a6c3e1e39e8c705f7641832ae38ea457afd6c9c7cbb25907e36f17"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs",
+      "sha256": "953e7165c42f2965242f3b2c105f872dbb9b4e98e4be37b879d61157f3982db9"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/confluence.test.mjs",
+      "sha256": "d299f755c67a7dda88d509250088938cef794e460a67a257787dbeac9c43b5d5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs",
+      "sha256": "2252c817127b17ce9a90464b40e12c85227c609a759b18f312aedcecbe8cc81a"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/historicalSource.test.mjs",
+      "sha256": "3f2c0b7a7fc3cb921abd4541b486769be30ae1798ca5a08ab04f3d992a0a61aa"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/historicalContent.test.mjs",
+      "sha256": "64f09e8e86fd92e7a3e5133877f6ac5371b525e7699afd3973676bb5fd0ff796"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+      "sha256": "36df352d877951c88abaf2531fa9efce5dc5b51343f9c01fa9ecf82c2f5d4aed"
+    },
+    {
+      "path": "lib/confluence/tests/version-content.test.mjs",
+      "sha256": "aa8aa1918a5c690e5ac46a4673cd6ff6777d5a4621cc8081c4b0bc030ee3bdac"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/storageAssertions.test.mjs",
+      "sha256": "dbc855ca3d67e4204ab15c44c0d4ffaeb7c78a86032138a6101d20f86328acb4"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/S4.1-red-green.json",
+      "sha256": "4afc5bbe76aac35b7b76f4c1ee260b5907e865be7e10a464203f2d08cbb20f8f"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/historical-content-reconciliation.json",
+      "sha256": "84a0ca5f7369308cd06374f933da806e68ac1eaed8c2e4b14737be123b28f154"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.1-receipt.json"
+    }
+  ],
+  "functions": [
+    "lookupForRecord",
+    "writeEvidenceSidecars",
+    "unknownLookup",
+    "writeStagedSnapshot",
+    "buildComplaintContext",
+    "collectExactKeys",
+    "readPortal",
+    "readConfluence",
+    "collectSources",
+    "collectScenarios",
+    "unknownRecord",
+    "getPageVersionContent",
+    "discoverHistoricalFolder",
+    "listAllChildren",
+    "buildHistoricalSource",
+    "validateHistoricalSource",
+    "extractHistoricalAssertions",
+    "validateAcquisitionReceipt",
+    "buildSearchRecord",
+    "listPageVersions",
+    "parseStorageBlocks",
+    "extractStorageAssertions",
+    "planLinksFrom",
+    "PLAN_RE"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/refresh/evidenceBinding.test.mjs skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs skills/customer-defect-trends/scripts/test/evidence/confluence.test.mjs skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs skills/customer-defect-trends/scripts/test/evidence/historicalSource.test.mjs skills/customer-defect-trends/scripts/test/evidence/historicalContent.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs skills/customer-defect-trends/scripts/test/source/search.test.mjs lib/confluence/tests/read-client.test.mjs lib/confluence/tests/version-content.test.mjs skills/customer-defect-trends/scripts/test/evidence/storageAssertions.test.mjs",
+    "failingTitles": [
+      "comment 101 supplies the only historical plan link",
+      "existing injected lookup receives complete complaint context",
+      "comment101 portal link preserves DE332316 without Jira key coercion",
+      "historical source kind extension preserves old acquisition receipts",
+      "old page creation does not date current version",
+      "source defect and other-change can discover tests",
+      "explicit implicated release bypasses recency-only folder traversal",
+      "repeated Confluence continuation stops with a bounded receipt",
+      "absent historical adapter remains not-attempted"
+    ],
+    "excerpts": [
+      {
+        "kind": "setup-missing-module",
+        "title": "exact historical body rejects resolved version mismatch",
+        "excerpt": "Error: Cannot find module '../version-content.mjs'"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "source-format extraction preserves assertion locator and expected result",
+        "excerpt": "Error: Cannot find module '../../lib/evidence/historicalContent.mjs'"
+      },
+      {
+        "kind": "setup-missing-module",
+        "title": "storage table retains explicit assertion IDs and expected results",
+        "excerpt": "Error: Cannot find module '../../lib/evidence/storageAssertions.mjs'"
+      },
+      {
+        "kind": "assertion",
+        "title": "comment 101 supplies the only historical plan link",
+        "excerpt": "expected [] to deeply equal GET https://qa.example/api/plan?key=DE332316"
+      },
+      {
+        "kind": "assertion",
+        "title": "comment101 portal link preserves DE332316 without Jira key coercion",
+        "excerpt": "planLinks expected object href DE332316, received []"
+      },
+      {
+        "kind": "assertion",
+        "title": "explicit implicated release bypasses recency-only folder traversal",
+        "excerpt": "expected 'exhausted' to be 'found'"
+      },
+      {
+        "kind": "assertion",
+        "title": "historical source kind extension preserves old acquisition receipts",
+        "excerpt": "Error: invalid kind or status"
+      },
+      {
+        "kind": "unbounded-loop",
+        "title": "repeated Confluence continuation stops with a bounded receipt",
+        "excerpt": "Error: unbounded continuation"
+      }
+    ],
+    "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.1-red-stdout.txt"
+  },
+  "greenEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/refresh/evidenceBinding.test.mjs skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs skills/customer-defect-trends/scripts/test/evidence/confluence.test.mjs skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs skills/customer-defect-trends/scripts/test/evidence/historicalSource.test.mjs skills/customer-defect-trends/scripts/test/evidence/historicalContent.test.mjs skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs skills/customer-defect-trends/scripts/test/source/search.test.mjs lib/confluence/tests/read-client.test.mjs lib/confluence/tests/version-content.test.mjs skills/customer-defect-trends/scripts/test/evidence/storageAssertions.test.mjs",
+    "passCounts": {
+      "testFiles": 12,
+      "discovered": 79,
+      "executed": 79,
+      "passed": 79,
+      "failed": 0,
+      "skipped": 0
+    },
+    "discoveredTitles": [
+      "maps rows from content.{id,title} + top-level excerpt",
+      "returns nextStart when hasMore and under the 200-row cap",
+      "caps nextStart at null once start+rows would reach 200, even when the API still reports hasMore",
+      "nextStart is null when the API reports no next link, regardless of row count",
+      "requests /content/search with cql, start, limit query params",
+      "throws a redacted (query-string-free) error on a non-ok response",
+      "EVD-06 Confluence cap reached while server has next page",
+      "reports under-cap continuation with completeness fields",
+      "reports no truncation when the API has no next link",
+      "maps id/title rows and paginates up to the 500 cap",
+      "caps nextStart at null once start+rows reaches 500",
+      "reports truncation when the 500-row cap hides a server next page",
+      "maps version, history timestamps, ancestors, status, and web URL metadata",
+      "returns one page with expanded identity and lifecycle metadata",
+      "does not put version on the query string when omitted",
+      "puts version=3 on the query string and still maps id/title/version/timestamps",
+      "maps id/title/mediaType/fileSize/version rows",
+      "caps nextStart at null once start+rows reaches 500",
+      "rejects from Content-Length when it exceeds maxBytes, without writing any file",
+      "rejects mid-stream when actual bytes exceed maxBytes with no Content-Length header, and cleans up the temp file",
+      "streams to outputPath with correct byte count and sha256, using the /wiki/rest/api download URL",
+      "sends a Basic Authorization header built from config.email/token",
+      "sends a Bearer Authorization header when config.authType is bearer",
+      "normalizes a nested confluence-cli export to the requested flat outputPath and reads the title",
+      "accepts a flat (non-nested) export and falls back to pageId when no metadata file is present",
+      "throws when the CLI exits non-zero",
+      "redacts a query-string token from a URL embedded in CLI stderr before throwing",
+      "throws when spawnSync itself errors (e.g. ENOENT/timeout)",
+      "throws when the CLI reports success but produces no findable file",
+      "exact historical body rejects resolved version mismatch",
+      "historical body preserves requested version bytes and availability",
+      "historical version unavailable never retries latest",
+      "non-Cloud deployments stay unsupported-provider",
+      "enumerates Cloud versions without appending legacy apiPath",
+      "canonical acquisition receipts preserve conflicting completeness and missing scopes",
+      "historical source kind extension preserves old acquisition receipts",
+      "EVD-02 collects portal markdown without mutating the complaint",
+      "old page creation does not date current version",
+      "Confluence page discovery alone yields no planned assertions",
+      "source defect and other-change can discover tests",
+      "complaint context preserves non Feature source and complete comment provenance",
+      "PR link alone leaves artifact applicability unresolved",
+      "fix record is not automatically introducing code",
+      "comment101 portal link preserves DE332316 without Jira key coercion",
+      "parses YY.MM folder titles",
+      "EVD-05 plan in month folder older than 12 newest folders is found",
+      "EVD-06 truncated confluence page blocks absence confidence",
+      "exhausted search remains unknown with nextLookup when maxFolders runs out",
+      "Confluence cap is not exhaustive absence",
+      "explicit implicated release bypasses recency-only folder traversal",
+      "repeated Confluence continuation stops with a bounded receipt",
+      "source-format extraction preserves assertion locator and expected result",
+      "historical source DTO keeps version availability distinct from retrieval time",
+      "EVD-02 Jira plan link uses GET markdown API with no writes",
+      "EVD-03 latest plan after cutoff is not historical coverage",
+      "EVD-04 older applicable planner run selected, not latest",
+      "EVD-05 plan in month folder older than 12 newest folders is found",
+      "EVD-06 truncated confluence page blocks absence confidence",
+      "EVD-07 XMind topic omitted from page body is retained with version/source",
+      "EVD-08 conversion/permission failure is unknown, never no-test",
+      "EVD-09 portal file overwritten after incident is not pre-release coverage",
+      "exhausted search remains unknown with nextLookup",
+      "missing feature ID is unknown",
+      "absent historical adapter remains not-attempted",
+      "records predecessor and shared-suite expansion when exact keys are absent",
+      "plan-to-attempt join distinguishes matching attempts from planned-only",
+      "S4 only joins historical v3 attempts with the selected plan and delivered product identity",
+      "INT-04 credentials, names, and INC are stripped from persisted lookup text",
+      "storage table retains explicit assertion IDs and expected results",
+      "storage heading and list assertion preserves exact block locator",
+      "unknown storage macro preserves limitation without fabricating assertion",
+      "storage escaped markup remains inert source text",
+      "comment 101 supplies the only historical plan link",
+      "existing injected lookup receives complete complaint context",
+      "exposes getAllIssueComments for full comment pagination",
+      "searches with population JQL, index-only customer columns, and summary for the preview",
+      "fails closed when the adapter omits the issues array",
+      "caps concurrent changelog walks at 4",
+      "EVD-01 Decisive comment after item 100"
+    ],
+    "requiredTitles": [
+      "comment 101 supplies the only historical plan link",
+      "Confluence cap is not exhaustive absence",
+      "explicit implicated release bypasses recency-only folder traversal",
+      "old page creation does not date current version",
+      "Confluence page discovery alone yields no planned assertions",
+      "source defect and other-change can discover tests",
+      "absent historical adapter remains not-attempted",
+      "exact historical body rejects resolved version mismatch",
+      "historical body preserves requested version bytes and availability",
+      "historical version unavailable never retries latest",
+      "repeated Confluence continuation stops with a bounded receipt",
+      "source-format extraction preserves assertion locator and expected result",
+      "historical source kind extension preserves old acquisition receipts",
+      "existing injected lookup receives complete complaint context",
+      "storage table retains explicit assertion IDs and expected results",
+      "storage heading and list assertion preserves exact block locator",
+      "unknown storage macro preserves limitation without fabricating assertion",
+      "storage escaped markup remains inert source text",
+      "comment101 portal link preserves DE332316 without Jira key coercion"
+    ],
+    "requiredTitlesDiscovered": true
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data",
+    "files": [
+      "S4.1-red-green.json",
+      "S4.1-red-stdout.txt",
+      "S4.1-green-stdout.txt",
+      "historical-content-reconciliation.json"
+    ],
+    "trackedProjections": [
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/S4.1-red-green.json",
+        "sha256": "4afc5bbe76aac35b7b76f4c1ee260b5907e865be7e10a464203f2d08cbb20f8f",
+        "primarySha256": "4cef379b525014b5651a02ed4c5d8e9726c46a4020ca6a9431f7eea9f7cefeaf"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/historical-content-reconciliation.json",
+        "sha256": "84a0ca5f7369308cd06374f933da806e68ac1eaed8c2e4b14737be123b28f154",
+        "primarySha256": "04f4695bffc7e86eeaa1ffcf4f97c6a5b9525e34811079eea447418d3daaa74d"
+      }
+    ]
+  },
+  "lineCounts": {
+    "skills/customer-defect-trends/scripts/lib/refresh/evidenceWrite.mjs": 133,
+    "skills/customer-defect-trends/scripts/lib/refresh/start.mjs": 143,
+    "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs": 116,
+    "skills/customer-defect-trends/scripts/lib/evidence/collect.mjs": 164,
+    "skills/customer-defect-trends/scripts/lib/evidence/confluence.mjs": 129,
+    "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs": 200,
+    "skills/customer-defect-trends/scripts/lib/evidence/search.mjs": 76,
+    "skills/customer-defect-trends/scripts/lib/evidence/schema.mjs": 62,
+    "skills/customer-defect-trends/scripts/lib/evidence/historicalSource.mjs": 107,
+    "skills/customer-defect-trends/scripts/lib/evidence/historicalContent.mjs": 172,
+    "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs": 171,
+    "lib/confluence/version-content.mjs": 134,
+    "skills/customer-defect-trends/scripts/lib/evidence/storageAssertions.mjs": 170,
+    "skills/customer-defect-trends/scripts/test/refresh/evidenceBinding.test.mjs": 277,
+    "skills/customer-defect-trends/scripts/test/evidence/complaint.test.mjs": 199,
+    "skills/customer-defect-trends/scripts/test/evidence/collect.test.mjs": 186,
+    "skills/customer-defect-trends/scripts/test/evidence/confluence.test.mjs": 169,
+    "skills/customer-defect-trends/scripts/test/evidence/lookup.test.mjs": 442,
+    "skills/customer-defect-trends/scripts/test/evidence/historicalSource.test.mjs": 71,
+    "skills/customer-defect-trends/scripts/test/evidence/historicalContent.test.mjs": 59,
+    "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs": 210,
+    "lib/confluence/tests/version-content.test.mjs": 132,
+    "skills/customer-defect-trends/scripts/test/evidence/storageAssertions.test.mjs": 78,
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/S4.1-red-green.json": 56,
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/historical-content-reconciliation.json": 80
+  },
+  "unresolvedClaims": [
+    "lib/confluence/read-client.mjs and source/search.mjs were inspected and left unchanged: getPage/listChildren/exportPageMarkdown behavior is untouched; fetchComments already uses getAllIssueComments and returns {comments,receipts} with pageCount null.",
+    "identity.mjs is unowned; planHref unwraps {href,provenance} at owned call sites. PLAN_RE in complaint.mjs now admits DE332316 without hyphen coercion.",
+    "Existing confluence/lookup exhausted and EVD-05 tests were updated to metadata-first semantics (maxFolders:0 for exhausted; inspected=1/listingRows>12 for EVD-05).",
+    "S4.2–S4.6 were not started. Planner startedAt, executionStore, coverage cells, publication/CLI, and capture were not implemented.",
+    "No global CURRENT.json was written. Subagent completion is not stage acceptance, merge, or commit.",
+    "Host could not dispatch gpt-5.6-sol-high. This receipt records model_source parent_attested_runtime and does not claim GPT-5.6 Sol runtime."
+  ]
+}

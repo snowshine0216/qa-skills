@@ -1,4 +1,5 @@
 import { writeAssessmentSpawnManifest } from '../classification/spawn.mjs'
+import { listLineage } from '../introduction/lineage.mjs'
 import { acquireSources } from '../source/refresh.mjs'
 import { integrateAssessments } from './assess.mjs'
 import { snapshotDigest } from './digest.mjs'
@@ -102,6 +103,11 @@ async function writeStagedSnapshot({ options, at, previousRoot, snapshotId, stag
     snapshotId,
     lookupEvidence: options.lookupEvidence,
     evidenceDeps: options.evidenceDeps,
+    comments: acquired.comments,
+    lineageRows: options.lineageRows ?? await listLineage(options.outputRoot),
+    decisions: options.decisions ?? {},
+    sourceRefsByKey: options.evidenceSourceRefs ?? {},
+    budget: options.evidenceBudget,
   })
   const digest = snapshotDigest({
     activeKeys: membership.activeKeys,

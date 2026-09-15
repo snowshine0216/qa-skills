@@ -1,0 +1,26 @@
+{
+  "ready": true,
+  "semanticReviewRequired": true,
+  "issues": [],
+  "reviewItems": [],
+  "planSha256": "b36ccb7a339ec8bbd3c9fa1be0404ebacb82b90e4e265109c07377b477e5d9e3",
+  "workItemIds": [
+    "S4.1",
+    "S4.2",
+    "S4.3",
+    "S4.4",
+    "S4.5",
+    "S4.6"
+  ],
+  "command": [
+    "node",
+    "/Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs",
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+    "--root",
+    "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills"
+  ],
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+  "verificationKind": "planning-only",
+  "approvalRef": "user-message:2026-09-15-approve-stage4-closure-remediation",
+  "contractRevision": 13
+}

@@ -1,10 +1,15 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { listRuns } from '../../../../../lib/run-trace/runRegistry.mjs'
 import { lookupHistoricalEvidence } from '../../lib/evidence/lookup.mjs'
+import { adaptLookupV1, interpretLegacyLookup } from '../../lib/evidence/lookupCompatibility.mjs'
+import { createHistoricalAcquisitionBudget } from '../../lib/runtime/historicalAcquisitionBudget.mjs'
+import { listHistoricalExecutions } from '../../lib/runtime/historicalExecutions.mjs'
+import { CUTOFF_AT } from './fixtures/coverageCells.mjs'
+import { FEATURE, writeV3Run } from './fixtures/executionSources.mjs'
 import { writePlannerRun } from './fixtures/planner.mjs'
 
 const NOW = () => '2026-09-01T00:00:00.000Z'
@@ -45,7 +50,7 @@ describe('lookupHistoricalEvidence', () => {
       { url: 'http://127.0.0.1:4173/api/plan?key=BCIN-1', method: 'GET', headers: {} },
     ])
     expect(result.sources.some((row) => row.identity.kind === 'portal')).toBe(true)
-    expect(result.schemaVersion).toBe('customer-defect-trends-evidence-lookup/v1')
+    expect(result.schemaVersion).toBe('customer-defect-trends-evidence-lookup/v2')
   })
 
   it('EVD-03 latest plan after cutoff is not historical coverage', async () => {
@@ -246,12 +251,15 @@ describe('lookupHistoricalEvidence', () => {
   })
 
   it('exhausted search remains unknown with nextLookup', async () => {
-    const folders = Array.from({ length: 20 }, (_, index) => {
-      const month = 12 - (index % 12)
-      const year = 25 - Math.floor(index / 12)
-      const token = `${String(year).padStart(2, '0')}.${String(month).padStart(2, '0')}`
-      return { id: `folder-${token}`, title: token }
-    })
+    const folders = [
+      ...Array.from({ length: 20 }, (_, index) => {
+        const month = 12 - (index % 12)
+        const year = 25 - Math.floor(index / 12)
+        const token = `${String(year).padStart(2, '0')}.${String(month).padStart(2, '0')}`
+        return { id: `folder-${token}`, title: token }
+      }),
+      { id: 'folder-23.04', title: '23.04' },
+    ]
     const result = await lookupHistoricalEvidence({
       complaint: {
         key: 'BCIN-1',
@@ -259,7 +267,7 @@ describe('lookupHistoricalEvidence', () => {
         confluence: { indexPageId: 'index', targetFolder: '23.04' },
       },
       cutoffAt: CUTOFF,
-      budget: { maxFolders: 12 },
+      budget: { maxFolders: 0 },
       deps: {
         config: CONFIG,
         now: NOW,
@@ -285,6 +293,32 @@ describe('lookupHistoricalEvidence', () => {
     expect(result.evidenceStatus).toBe('unknown')
     expect(result.unknown.reason).toBe('missing-feature-id')
     expect(result.planned.status).toBe('unknown')
+  })
+
+  it('absent historical adapter remains not-attempted', async () => {
+    const result = await lookupHistoricalEvidence({
+      complaint: {
+        key: 'BCDA-9507',
+        sourceKind: 'defect',
+        sourceId: 'DE332316',
+        planLinks: [{
+          href: 'https://qa.example/view?key=DE332316',
+          provenance: { commentId: '101', locator: 'comment:101' },
+        }],
+        confluence: { indexPageId: 'index', targetFolder: '25.08' },
+      },
+      cutoffAt: CUTOFF,
+      deps: { config: CONFIG, now: NOW },
+    })
+    expect(result.search.complete).toBe(false)
+    expect(result.planned.status).not.toBe('supported')
+    const statuses = [
+      result.unknown?.reason,
+      ...(result.historicalSources ?? []).map((row) => row.acquisitionStatus),
+      ...(result.sources ?? []).map((row) => row.acquisitionStatus ?? row.completeness?.reason),
+    ]
+    expect(statuses.some((value) => value === 'not-attempted' || value === 'adapter-unavailable')).toBe(true)
+    expect(result.planned.scenarios).toEqual([])
   })
 
   it('records predecessor and shared-suite expansion when exact keys are absent', async () => {
@@ -346,6 +380,8 @@ describe('lookupHistoricalEvidence', () => {
         now: NOW,
         listExecutions: async () => [{
           id: 'attempt-1',
+          scenarioId: '20250601T000000Z-old:1',
+          checkId: '20250601T000000Z-old:1',
           scenarioTitle: 'Scenario: login',
           planId: '20250601T000000Z-old',
           featureKey: 'BCIN-1',
@@ -409,5 +445,120 @@ describe('lookupHistoricalEvidence', () => {
     expect(text).not.toContain('Bearer abc')
     expect(text).not.toContain('Acme Fixture Co')
     expect(text).not.toMatch(/INC12345/i)
+  })
+
+  it('lookup v2 keeps later attempts visible and legacy attempts applicable only', async () => {
+    const plannerRoot = mkdtempSync(join(tmpdir(), 'trends-lookup-v2-later-'))
+    writePlannerRun(plannerRoot, 'BCIN-1', '20250601T000000Z-old', {
+      plan: '# QA Plan\n## Scenario: login\n',
+      startedAt: '2025-06-01T00:00:00.000Z',
+      finalizedAt: '2025-06-02T00:00:00.000Z',
+    })
+    const result = await lookupHistoricalEvidence({
+      complaint: { key: 'BCIN-1', featureKey: 'BCIN-1', deliveredArtifact: { digest: 'release-a' } },
+      cutoffAt: CUTOFF,
+      deps: {
+        config: CONFIG, plannerRoot, listPlannerRuns: listRuns, readFile, now: NOW,
+        listExecutions: async () => ([
+          {
+            id: 'a1',
+            scenarioId: '20250601T000000Z-old:1',
+            checkId: '20250601T000000Z-old:1',
+            planId: '20250601T000000Z-old',
+            featureKey: 'BCIN-1',
+            result: 'passed',
+            finishedAt: '2025-07-01T00:00:00.000Z',
+            artifact: { digest: 'release-a' },
+          },
+          {
+            id: 'a2',
+            scenarioId: '20250601T000000Z-old:1',
+            checkId: '20250601T000000Z-old:1',
+            planId: '20250601T000000Z-old',
+            featureKey: 'BCIN-1',
+            result: 'passed',
+            finishedAt: '2026-08-01T00:00:00.000Z',
+            artifact: { digest: 'release-a' },
+          },
+        ]),
+      },
+    })
+    expect(result.schemaVersion).toBe('customer-defect-trends-evidence-lookup/v2')
+    const laterIds = [
+      ...(result.laterEvidence ?? []).map((row) => row.id ?? row.attempt?.id),
+      ...(result.discoveredAttempts ?? []).map((row) => row.id),
+      ...(result.executionLedger?.laterEvidence ?? []).map((row) => row.id),
+      ...(result.executionLedger?.discoveredAttempts ?? []).map((row) => row.id),
+    ]
+    expect(laterIds).toContain('a2')
+    const legacy = adaptLookupV1(result)
+    expect(legacy.executed.attempts.map((row) => row.id)).toEqual(['a1'])
+    expect(legacy.executed.attempts.map((row) => row.id)).not.toContain('a2')
+  })
+
+  it('legacy lookup without detailed applicability reads as unknown', () => {
+    const stored = {
+      schemaVersion: 'customer-defect-trends-evidence-lookup/v1',
+      revision: 'lookup-rev-9',
+      complaintKey: 'BCIN-1',
+      cutoffAt: CUTOFF_AT,
+      planned: { status: 'supported', scenarios: [{ id: 'login', title: 'login' }] },
+      executed: { status: 'supported', attempts: [{ id: 'a1', result: 'passed' }] },
+      applicability: { status: 'applicable', reason: null, selectedIdentity: { id: 'plan-17' } },
+      evidenceStatus: 'supported',
+      raw: { digest: 'ab'.repeat(32), body: 'legacy-bytes' },
+    }
+    const before = JSON.stringify(stored)
+    const read = interpretLegacyLookup(stored)
+    expect(JSON.stringify(stored)).toBe(before)
+    expect(read.schemaVersion).toBe('customer-defect-trends-evidence-lookup/v1')
+    expect(read.revision).toBe('lookup-rev-9')
+    expect(read.raw).toEqual(stored.raw)
+    expect(read.applicability.productIdentity?.status ?? read.structuredApplicability?.productIdentity).toBe('unknown')
+    expect(read.supportInferred).not.toBe(true)
+    expect(read.testEvidence?.cells?.[0]?.planned).not.toBe('supported')
+  })
+
+  it('persisted historical lookup retains truncated execution search and available original attempts', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'cdt-lookup-exec-search-'))
+    writeV3Run(parent, { runId: '20260817T050707Z-aaaaaaa1' })
+    writeV3Run(parent, { runId: '20260817T050708Z-bbbbbbb2' })
+    const executionRoots = [join(parent, 'qa-browser-test')]
+    const budget = {
+      localLimits: { maxRuns: 1, maxFiles: 120 },
+      historical: { roots: { executionRoots } },
+    }
+    const history = await listHistoricalExecutions({
+      budget,
+      requestBudget: createHistoricalAcquisitionBudget({
+        limits: {
+          requestCeiling: 120, elapsedMs: 900000, retryCeiling: 1, requestReservation: 12,
+          localLimits: budget.localLimits, providerCeilings: { 'execution-source': 48 },
+        },
+      }),
+      featureKey: FEATURE,
+    })
+    const result = await lookupHistoricalEvidence({
+      complaint: { key: 'BCIN-6936', featureKey: FEATURE },
+      cutoffAt: CUTOFF,
+      deps: {
+        listExecutions: async () => history,
+        now: NOW,
+        config: { portal: { allowedOrigins: [] } },
+      },
+    })
+    const lookupPath = join(parent, 'lookup.json')
+    writeFileSync(lookupPath, `${JSON.stringify(result)}\n`)
+    const persisted = JSON.parse(readFileSync(lookupPath, 'utf8'))
+    expect(history.journal?.events?.length).toBeGreaterThan(0)
+    expect(persisted.executionSearch.status).toBe('truncated')
+    expect(persisted.executionSearch.complete).toBe(false)
+    expect(persisted.executionSearch.inventoryComplete).toBe(false)
+    expect(persisted.executionSearch.reason).toBe('max-runs')
+    expect(persisted.discoveredAttempts.length).toBeGreaterThan(0)
+    expect(persisted.executed.status).toBe('unknown')
+    expect(JSON.stringify(persisted.executionSearch)).not.toContain(parent)
+    expect(persisted.familyAcquisitions).toBeUndefined()
+    expect(persisted.executionSearch.acquisitionProvenance).toBeUndefined()
   })
 })
