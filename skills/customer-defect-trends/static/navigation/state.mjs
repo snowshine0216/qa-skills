@@ -29,7 +29,7 @@ export const emptyNavigationState = () => ({
 
 const invalid = () => ({ ok: false, reason: 'invalid-selection' })
 
-const noLoad = () => ({ origins: false, members: false, casePreview: false })
+const noLoad = () => ({ origins: false, members: false, casePreview: false, caseQueue: false })
 
 const single = (params, name) => {
   const values = params.getAll(name)
@@ -122,9 +122,13 @@ function requiredReads(previous, next, intent) {
   if (next.invalidSelection) return noLoad()
   const needsCase = next.selectedCase != null
   const needsMembers = next.origin != null || next.sourceRelease != null
-  const needsOrigins = needsMembers || needsCase || next.view === 'origins' || next.view === 'investigation'
-    || next.reportBuild != null
-  if (intent === 'boot') return { origins: needsOrigins, members: needsMembers, casePreview: needsCase }
+  const needsQueue = next.view === 'investigation'
+  const needsOrigins = needsMembers || needsCase || next.view === 'origins'
+    || (next.view === 'investigation' && needsMembers)
+    || (next.view !== 'investigation' && next.reportBuild != null)
+  if (intent === 'boot') {
+    return { origins: needsOrigins, members: needsMembers, casePreview: needsCase, caseQueue: needsQueue }
+  }
   if (intent === 'popstate' && next.view === 'statistics') return noLoad()
   const sameScope = previous?.reportBuild === next.reportBuild
   const sameFilter = previous?.origin === next.origin && previous?.sourceRelease === next.sourceRelease
@@ -138,6 +142,7 @@ function requiredReads(previous, next, intent) {
     casePreview: needsCase && (
       previous?.selectedCase !== next.selectedCase || !sameScope || !sameFilter || enteredInvestigation
     ),
+    caseQueue: needsQueue && (enteredInvestigation || !sameScope),
   }
 }
 
@@ -149,6 +154,8 @@ export function selectionOf(state = {}) {
     sourceRelease: state.sourceRelease ?? null,
     origin: state.origin ?? null,
     selectedCase: state.selectedCase ?? null,
+    selectedNode: state.selectedNode ?? null,
+    queueScroll: state.queueScroll ?? 0,
     originContext: state.originContext ?? null,
     invalidSelection: state.invalidSelection ?? null,
   }
@@ -170,10 +177,19 @@ export function transitionView({
       load: noLoad(),
     }
   }
+  const changedCase = parsed.selection.selectedCase !== previous.selectedCase
   const selection = {
     ...parsed.selection,
     invalidSelection: null,
     originContext: intent === 'boot' ? null : (parsed.selection.originContext ?? previous.originContext ?? null),
+    selectedNode: intent === 'popstate'
+      ? (historyState?.selectedNode ?? null)
+      : (intent === 'boot' || (intent === 'user' && changedCase)
+        ? null
+        : (historyState?.selectedNode ?? previous.selectedNode ?? null)),
+    queueScroll: intent === 'popstate'
+      ? (historyState?.queueScroll ?? 0)
+      : (historyState?.queueScroll ?? previous.queueScroll ?? 0),
   }
   return {
     selection,

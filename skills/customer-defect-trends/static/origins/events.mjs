@@ -166,13 +166,6 @@ function onOriginClick(ctx, event) {
     const key = event.target.closest?.('[data-origin-member-key]')
     if (key) {
       const id = key.getAttribute('data-origin-member-key')
-      const row = (ctx.getOriginMembers()?.rows ?? ctx.getState().originDrawer.rows)
-        .find((item) => item.key === id)
-      ctx.setState({
-        ...ctx.getState(),
-        casePreview: row ?? null,
-        caseStatus: { kind: 'dossier-not-collected' },
-      })
       void ctx.goTo({ view: 'investigation', selectedCase: id })
       return true
     }

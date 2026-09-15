@@ -16,6 +16,7 @@ import { resolvePublishedRoot } from '../refresh/resolve.mjs'
 import { resolveTrendsOutputRoot } from './outputRoot.mjs'
 import { dispatchIngestCohort } from './ingestCohort.mjs'
 import { dispatchAcceptIntroduction, dispatchTagIntroductions } from './introductions.mjs'
+import { dispatchAcquireCaseEvidence } from './acquireCaseEvidence.mjs'
 import { runMigrateRelease } from './migrateRelease.mjs'
 import { loadAnalyticsInput } from '../analytics/cqtCohortRead.mjs'
 import { loadFixtureAdapter } from '../source/fixture.mjs'
@@ -140,37 +141,19 @@ async function dispatchShadowMigrate(args, io) {
   io.stdout(`wrote ${result.reportPath}\n`)
   return 0
 }
-async function dispatchCutover(args, io) {
-  if (!args.from || !args.to) {
-    io.stderr('cutover requires --from and --to\n')
+async function dispatchSnapshot(args, io, { needFrom }) {
+  if ((needFrom && !args.from) || !args.to) {
+    io.stderr(needFrom ? 'cutover requires --from and --to\n' : 'rollback requires --to\n')
     return 2
   }
   try {
-    const result = await cutover({
-      outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
-      fromSnapshotId: args.from,
-      toSnapshotId: args.to,
-      authorization: null,
-    })
-    io.stdout(`pointed CURRENT at ${result.current.snapshotId}\n`)
-    return 0
-  } catch (error) {
-    io.stderr(`${error.message}\n`)
-    return 1
-  }
-}
-
-async function dispatchRollback(args, io) {
-  if (!args.to) {
-    io.stderr('rollback requires --to\n')
-    return 2
-  }
-  try {
-    const result = await rollback({
-      outputRoot: resolveTrendsOutputRoot({ outputDir: args.outputDir }),
-      toSnapshotId: args.to,
-    })
-    io.stdout(`rolled back CURRENT to ${result.current.snapshotId}\n`)
+    const outputRoot = resolveTrendsOutputRoot({ outputDir: args.outputDir })
+    const result = needFrom
+      ? await cutover({ outputRoot, fromSnapshotId: args.from, toSnapshotId: args.to, authorization: null })
+      : await rollback({ outputRoot, toSnapshotId: args.to })
+    io.stdout(needFrom
+      ? `pointed CURRENT at ${result.current.snapshotId}\n`
+      : `rolled back CURRENT to ${result.current.snapshotId}\n`)
     return 0
   } catch (error) {
     io.stderr(`${error.message}\n`)
@@ -189,8 +172,9 @@ const VERBS = {
   'export-test-planning': (args, io) => dispatchExportTestPlanning(args, io),
   'migrate-release': (args, io) => dispatchMigrateRelease(args, io),
   'shadow-migrate': (args, io) => dispatchShadowMigrate(args, io),
-  cutover: (args, io) => dispatchCutover(args, io),
-  rollback: (args, io) => dispatchRollback(args, io),
+  cutover: (args, io) => dispatchSnapshot(args, io, { needFrom: true }),
+  rollback: (args, io) => dispatchSnapshot(args, io, { needFrom: false }),
+  'acquire-case-evidence': (args, io, argv, runtime) => dispatchAcquireCaseEvidence(args, io, argv, runtime),
 }
 export async function dispatchCli(args, io, argv, runtime) {
   const run = VERBS[args.verb]

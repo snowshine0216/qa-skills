@@ -1,0 +1,155 @@
+{
+  "reviewType": "cross-stage",
+  "reviewerId": "stage3-cross-review-independent-2026-09-14",
+  "planSha256": "c9de8e3b77a95011ab517d7a1e9cc8d9d5f30d4e2f641f5a512abd65529c4075",
+  "workItemIds": [
+    "S3.1",
+    "S3.2",
+    "S3.3",
+    "S3.4",
+    "S3.5"
+  ],
+  "findings": [
+    {
+      "issueId": "S3-XR-01",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S3.1",
+        "S3.2",
+        "S3.3",
+        "S3.5"
+      ],
+      "decision": "Resolved at planning level: complete Jira provider JSON is retained before projection as explicit canonical-provider-json/v1 capture bytes; GitHub complete gh api stdout is retained before parsing as gh-api-json/v1. Both have exact stored-byte digests and separate derivative hashes, with wireBytesDigest unavailable. The frozen spec requires integrity of retained source captures, not HTTP-wire byte equivalence. This explicit representation closes the original ambiguity without shared Jira edits; newly bound tests must still be executed during implementation.",
+      "evidence": [
+        "implementation-plan.json S3.1 contract.evidence and identity: digest references raw capture bytes; do not hash projected/redacted DTO as raw evidence.",
+        "implementation-plan.json S3.2 contentDigests/sourceIndex and GREEN call chain: createCaseAcquisitionSources -> existing live adapters; proposed tests promise immutable raw bytes.",
+        "skills/customer-defect-trends/scripts/lib/source/search.mjs:createLiveAdapter delegates getIssue/getIssueComments to lib/jira/client.mjs; lib/jira/client.mjs:19-33 jiraRequest returns res.json().",
+        "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs:searchGhPullRequests and viewGhPullRequestDiff parse stdout and return transformed arrays/objects, without original payload exposure.",
+        "docs/plans/customer-defect-trends-recovery/data-and-ui-implementation.md shared public projection boundary and Stage3 case packet integrity; S3.5 requires resolving exact source hashes."
+      ],
+      "materiality": true,
+      "authority": "Recovery plan author can specify an additive capture seam within approved Stage3 scope; expand proposed ownership before final packet approval if shared Jira boundary needs edits.",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "stage3-plan-review-r3",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s3/implementation-plan.json"
+          ],
+          "tests": [
+            "provider capture preserves complete JSON representation before projection",
+            "GitHub source capture hashes complete stdout before normalization"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S3-XR-02",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S3.2",
+        "S3.3",
+        "S3.5"
+      ],
+      "decision": "Resolved at planning level: bounded mode uses one gh api call per search page, PR metadata and file page; no gh search, gh pr view, --paginate or nested GraphQL. Search ceiling is one page of100 for each of at most6 exact scoped searches, with total_count/incomplete_results yielding truthful partial state. Every request/retry is charged before exec, preserving GitHub42/global90 ceilings. New bounded transport tests are bound; execution remains future implementation work.",
+      "evidence": [
+        "implementation-plan.json S3.2 budget: GitHub42 = PR metadata/files36 + at most6 explicit-key searches; requestCount counts every real provider request before sending.",
+        "implementation-plan.json S3.3 capture specifies bounded file page requests and no nested uncounted gh pagination, but no search-page adapter/function or request envelope is bound.",
+        "skills/customer-defect-trends/scripts/lib/analytics/githubAdapter.mjs:37-55 searchGhPullRequests uses gh search prs with SEARCH_RESULT_LIMIT=1000; only a full 1000-result array triggers its completeness failure.",
+        "implementation-plan.json S3.5 pilotAcquisition and unknown pilot BCFR-4871 require actual bounded exact-key repository searches and numeric cost receipts."
+      ],
+      "materiality": true,
+      "authority": "Recovery plan author must choose the bounded search transport and verification before final approval; implementers must not redefine requestCount.",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "stage3-plan-review-r3",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s3/implementation-plan.json"
+          ],
+          "tests": [
+            "bounded search charges every page and stops before the next request",
+            "bounded PR metadata capture has no hidden file requests"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S3-XR-03",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S3.1",
+        "S3.4"
+      ],
+      "decision": "Origin and case identities reconcile: queue caseRevision=null; case projection nulls only that field before the Stage2 reader; lineageRevision remains the full originInputDigest, and the source decision carries its separate edge/stamp reference. Immutable semantic packet revision excludes context.caseRevision, final bytes get a separate artifactDigest, and pointer selection validates both. A changed mutable origin input can make old detail reads409 while retaining history, which is permitted by the frozen compatibility rule. Keep these exact tests and distinctions during implementation.",
+      "evidence": [
+        "implementation-plan.json S3.1 context/currentPointer/identity/rollback; S3.4 identity and race guards.",
+        "skills/customer-defect-trends/scripts/lib/http/originSources.mjs:loadSnapshot hashes population, records, stamps, drafts, preview and lineage files; readOriginSources compares full requested context.",
+        "docs/plans/customer-defect-trends-recovery/data-and-ui-implementation.md:34-36 and 252-262 allow retained pinned history or409 for incompatible/unavailable context; case semantic and byte digest domains are distinct."
+      ],
+      "materiality": false,
+      "authority": "Frozen Stage2 reader and Stage3 data/UI contract; no new product decision needed.",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S3-XR-04",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S3.1",
+        "S3.2",
+        "S3.3",
+        "S3.4",
+        "S3.5"
+      ],
+      "decision": "Stage boundaries and proof authority reconcile: accepted source links, introducing/fixing/exposing roles, artifact inclusion, deployment, configuration and CDA proof remain separate. Missing artifact provider is not-attempted/adapter-unavailable; Stage4 owns historical lookup wiring and exact product applicability; Stage6 owns causal/action completion. Proof rendering should display only the actual consumeCdaProof result, not manufacture every advertised enum value. Browser discovery is supported by the existing *.spec.mjs config and both projects, with new Stage3 capture registration and interception guards explicitly planned. Final contract amendment and human approval remain independent gates, not technical review success.",
+      "evidence": [
+        "implementation-plan.json S3.1 source/edges, S3.2 complaint discovery/unknowns, S3.3 role/artifact/deploymentActivation, S3.4 renderer, S3.5 capture identities and no interception requirements.",
+        "skills/customer-defect-trends/scripts/lib/investigation/cda.mjs:consumeCdaProof and investigation/proof.mjs:classifyDriverClaim separate direct proof and scope-checked reuse.",
+        "docs/plans/customer-defect-trends-recovery/data-and-ui-implementation.md Stage4 4.2/4.5 consumes buildComplaintContext and publishes pinned lookup/attempt additions without claiming atomic case/bundle pointers.",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs has testMatch *.spec.mjs and recovery-desktop/recovery-mobile projects; S3.5 plans exact two capture journey IDs.",
+        "docs/plans/customer-defect-trends-recovery/stage3-plan.md says current revision10 remains unchanged and broader ownership/verification needs a proposed revision11 and final focused packet approval."
+      ],
+      "materiality": false,
+      "authority": "Frozen Stage3/4/6 requirements and existing proof validator; final approval remains with the user.",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S3-XR-05",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S3.2",
+        "S3.5"
+      ],
+      "decision": "Resolved at planning level: S3.2 now explicitly uses adapter.request with encoded issue key, maxResults100 and observed startAt offsets; the first-page-only getIssueComments wrapper is excluded. Whole page objects are captured and each request charged before sending. Returned offset/total, progress and duplicate checks prevent repeated or empty nonterminal pages from claiming completeness; page/request/time ceilings retain truthful continuation. The second-page/comment101 test and fetchCaseCommentPage owner are bound for implementation.",
+      "evidence": [
+        "implementation-plan.json S3.2 currentBehaviorEvidence for source/search.mjs says bounded per-page adapter uses existing getIssueComments with explicit pagination.",
+        "lib/jira/client.mjs:getIssueComments is a two-argument wrapper over /rest/api/3/issue/${issueKey}/comment?maxResults=100.",
+        "skills/customer-defect-trends/scripts/lib/source/search.mjs:createLiveAdapter already exposes request:jiraRequest, which permits an explicit per-page URL.",
+        "Frozen Stage4 comment101 discovery requirement depends on the complete complaint/comment provenance Stage3 promises."
+      ],
+      "materiality": true,
+      "authority": "Recovery plan author can bind the existing request primitive inside Stage3 acquisition owners before dispatch; no shared library change needed.",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "stage3-plan-review-r3",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s3/implementation-plan.json",
+            "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionSources.mjs"
+          ],
+          "tests": [
+            "Jira second comment page captures comment 101 with counted explicit offset"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    }
+  ],
+  "reviewScope": "Independent planning re-review through stage3-plan-review-r3. All three material findings resolved by explicit capture representation and request transport contracts; all five items covered. Resolution evidence binds planned owners/tests and does not claim implementation or executed product tests. Final focused packet and contract amendment approval remain independent gates."
+}

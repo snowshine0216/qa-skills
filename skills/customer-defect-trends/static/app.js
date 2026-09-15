@@ -1,4 +1,10 @@
 import { listenProjectionRefresh, loadManager } from './api.js'
+import {
+  attachInvestigationEvents, ensureInvestigationStyles, loadCaseQueue, loadSelectedCase,
+  restoreInvestigationScroll,
+} from './investigation/events.mjs'
+import { renderInvestigation } from './investigation/render.mjs'
+import { initialInvestigationState, transitionInvestigation } from './investigation/state.mjs'
 import { attachManagerEvents } from './manager-events.mjs'
 import { applyHistory, attachNavigationEvents } from './navigation/events.mjs'
 import { renderNavigation, renderNavigationAlert } from './navigation/render.mjs'
@@ -8,7 +14,7 @@ import { bumpGeneration } from './origins/generations.mjs'
 import {
   attachOriginEvents, loadOriginMembers, loadOrigins, loadPinnedCasePreview,
 } from './origins/events.mjs'
-import { renderOriginDrawer, renderOrigins, renderPinnedCase } from './origins/render.mjs'
+import { renderOriginDrawer, renderOrigins } from './origins/render.mjs'
 import { renderDrawer } from './render-drawer.mjs'
 import { renderFeatureDetails } from './render-feature-details.mjs'
 import { renderFindings } from './render-findings.mjs'
@@ -28,10 +34,10 @@ let projection = null
 let origins = null
 let originMembers = null
 let sourceObservations = []
-let state = initialState()
+let state = { ...initialState(), investigation: initialInvestigationState() }
 let releaseStatus = null
 let managerLoadGeneration = 0
-let generations = { origins: 0, members: 0, case: 0 }
+let generations = { origins: 0, members: 0, case: 0, caseQueue: 0, caseDetail: 0 }
 
 const releaseStatusHtml = (status) => {
   if (!status) return ''
@@ -59,7 +65,7 @@ const viewMain = () => {
       origins, state, releases: projection.features?.releases ?? [],
     }) + findingsHtml()
   }
-  if (state.view === 'investigation') return renderPinnedCase(state)
+  if (state.view === 'investigation') return renderInvestigation(state)
   return [
     renderRank('deliverySurface', 'Delivery surface', projection.rankings.deliverySurface, state),
     renderRank('capability', 'Capability', projection.rankings.capability, state),
@@ -77,20 +83,18 @@ const viewDrawer = () => {
 
 const paint = () => {
   if (!projection) return
+  if (state.view === 'investigation') ensureInvestigationStyles()
   app.innerHTML = renderShell({
-    strip: renderStrip(projection.strip),
-    health: renderHealth(projection.health, projection.decisions),
-    split: state.split,
-    navigation: renderNavigation(state),
-    alert: renderNavigationAlert(state),
+    strip: renderStrip(projection.strip), health: renderHealth(projection.health, projection.decisions),
+    split: state.split, navigation: renderNavigation(state), alert: renderNavigationAlert(state),
     view: state.invalidSelection ? state.view : (state.view ?? 'statistics'),
-    main: viewMain(),
-    drawer: viewDrawer(),
+    main: viewMain(), drawer: viewDrawer(),
   })
   app.querySelector('.masthead')?.insertAdjacentHTML('beforeend', releaseStatusHtml(releaseStatus))
   restoreOriginDrawerFocus({
     app, drawerOpen: Boolean(state.originDrawer?.open), activeElement: document.activeElement,
   })
+  if (state.view === 'investigation') restoreInvestigationScroll(app, state)
 }
 
 const load = async (release = state.featureRelease) => {
@@ -118,22 +122,22 @@ const setReleaseStatus = (next) => {
 const applyDestination = (selection) => {
   const leaving = state.view === 'statistics' && selection.view !== 'statistics'
   const returning = selection.view === 'statistics' && state.view !== 'statistics'
+  const investigation = transitionInvestigation(state.investigation ?? initialInvestigationState(), {
+    type: 'restore-history', selectedNode: selection.selectedNode ?? null,
+    queueScroll: selection.queueScroll ?? 0,
+  })
   state = {
-    ...state,
-    ...selection,
+    ...state, ...selection, investigation,
     statisticsDrawer: leaving ? state.drawer : (returning ? null : state.statisticsDrawer),
     drawer: leaving ? emptyDrawer() : (returning ? (state.statisticsDrawer ?? state.drawer) : state.drawer),
   }
 }
 
 const mergePatch = (patch) => {
+  const pick = (key) => (patch[key] === undefined ? state[key] : patch[key])
   const next = {
-    view: patch.view ?? state.view,
-    reportBuild: patch.reportBuild === undefined ? state.reportBuild : patch.reportBuild,
-    featureRelease: patch.featureRelease === undefined ? state.featureRelease : patch.featureRelease,
-    sourceRelease: patch.sourceRelease === undefined ? state.sourceRelease : patch.sourceRelease,
-    origin: patch.origin === undefined ? state.origin : patch.origin,
-    selectedCase: patch.selectedCase === undefined ? state.selectedCase : patch.selectedCase,
+    view: pick('view'), reportBuild: pick('reportBuild'), featureRelease: pick('featureRelease'),
+    sourceRelease: pick('sourceRelease'), origin: pick('origin'), selectedCase: pick('selectedCase'),
   }
   if (patch.origin) next.sourceRelease = null
   if (patch.sourceRelease) next.origin = null
@@ -141,28 +145,22 @@ const mergePatch = (patch) => {
 }
 
 const ctx = {
-  app,
-  getState: () => state,
-  setState: (next) => { state = next },
-  getProjection: () => projection,
-  getOrigins: () => origins,
-  setOrigins: (next) => { origins = next },
-  getOriginMembers: () => originMembers,
-  setOriginMembers: (next) => { originMembers = next },
+  app, paint, loadRelease: load, setReleaseStatus,
+  getState: () => state, setState: (next) => { state = next },
+  getProjection: () => projection, getOrigins: () => origins, setOrigins: (next) => { origins = next },
+  getOriginMembers: () => originMembers, setOriginMembers: (next) => { originMembers = next },
   getSourceObservations: () => sourceObservations,
   setSourceObservations: (next) => { sourceObservations = next },
   bump: (key) => (generations = bumpGeneration(generations, key))[key],
-  generation: (key) => generations[key],
-  paint,
-  loadRelease: load,
-  getReleaseStatus: () => releaseStatus,
-  setReleaseStatus,
+  generation: (key) => generations[key], getReleaseStatus: () => releaseStatus,
 }
 
 const runLoads = async (flags, options = {}) => {
   if (flags.origins) await loadOrigins(ctx)
   if (flags.members) await loadOriginMembers(ctx, { openDrawer: state.view === 'origins', returnFocus: options.returnFocus })
-  if (flags.casePreview) await loadPinnedCasePreview(ctx)
+  if (flags.caseQueue) await loadCaseQueue(ctx)
+  if (flags.casePreview && state.view === 'investigation') await loadSelectedCase(ctx)
+  else if (flags.casePreview) await loadPinnedCasePreview(ctx)
 }
 
 const goToLocation = async (location, intent, historyState, options = {}) => {
@@ -182,13 +180,15 @@ ctx.syncLocation = (patch) => ctx.goTo(patch)
 attachManagerEvents(ctx)
 attachNavigationEvents(ctx)
 attachOriginEvents(ctx)
+attachInvestigationEvents(ctx)
 listenProjectionRefresh(load)
 await goToLocation(window.location, 'boot', window.history.state)
 await load()
-if (state.view === 'origins' || state.origin || state.sourceRelease || state.selectedCase) {
+if (state.view === 'origins' || state.view === 'investigation' || state.origin || state.sourceRelease || state.selectedCase) {
+  const onC = state.view === 'investigation'
   await runLoads({
-    origins: origins == null && !state.invalidSelection,
-    members: Boolean(state.origin || state.sourceRelease),
-    casePreview: Boolean(state.selectedCase),
+    origins: origins == null && !state.invalidSelection && !onC,
+    members: Boolean(state.origin || state.sourceRelease) && !onC,
+    caseQueue: onC, casePreview: Boolean(state.selectedCase),
   })
 }

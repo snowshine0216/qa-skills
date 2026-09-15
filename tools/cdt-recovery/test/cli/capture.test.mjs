@@ -149,6 +149,15 @@ describe('capture CLI', () => {
     } finally { await rm(prepared.mainRoot, { recursive: true, force: true }) }
   })
 
+  test('rejects missing Stage 3 flags without undeclared-stage leftover', async () => {
+    const result = await runCaptureCli({
+      argv: ['--stage', '3', '--url', 'http://127.0.0.1:4320/'],
+    })
+    expect(result.valid).toBe(false)
+    expect(result.issues.map(({ code }) => code)).toContain('MISSING_STAGE3_CAPTURE_FLAGS')
+    expect(result.issues.map(({ code }) => code)).not.toContain('UNDECLARED_BROWSER_STAGE')
+  })
+
   test('rejects Stage 2 fixture-as-live claims', async () => {
     const prepared = await stage2CliFiles()
     try {

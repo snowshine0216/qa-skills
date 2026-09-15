@@ -25,8 +25,9 @@ export function deepEqual(left, right) {
     && keys.every(key => Object.hasOwn(right, key) && deepEqual(left[key], right[key]))
 }
 
+const DEEP_IDENTITY = new Set(['originContext', 'queueContext', 'casePins', 'assetSet'])
 export function sameIdentityValue(field, expected, observed) {
-  return field === 'originContext' ? deepEqual(expected, observed) : expected === observed
+  return DEEP_IDENTITY.has(field) ? deepEqual(expected, observed) : expected === observed
 }
 
 export function parseCaptureArgv(argv) {
@@ -40,7 +41,7 @@ export function parseCaptureArgv(argv) {
     const url = new URL(values['--url'])
     if (!/^\d+$/.test(values['--stage'] ?? '') || !['http:', 'https:'].includes(url.protocol)) return null
     const stage = values['--stage']; const flags = Object.keys(values)
-    if (stage === '2') {
+    if (stage === '2' || stage === '3') {
       if (flags.some(flag => !STAGE2_FLAGS.has(flag))) return null
       return { stage, url: url.href, mode: values['--mode'], outputRoot: values['--output-root'], identityPath: values['--identity'] }
     }

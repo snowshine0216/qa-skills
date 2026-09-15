@@ -1,0 +1,44 @@
+{
+  "schema": "cdt-investigation-fixture-provenance/v1",
+  "synthetic": true,
+  "liveJira": false,
+  "liveGithub": false,
+  "publisher": "publishCasePacket",
+  "cases": [
+    {
+      "caseKey": "BCIN-6936",
+      "source": { "kind": "feature", "id": "BCIN-9122", "release": "25.11" },
+      "sharedSourceDigestWith": ["BCIN-6968"],
+      "complaint": "Library filter X drops rows",
+      "notes": "Later 26.09 evidence is not historical 25.11 coverage."
+    },
+    {
+      "caseKey": "BCIN-6968",
+      "source": { "kind": "feature", "id": "BCIN-9122", "release": "25.11" },
+      "sharedSourceDigestWith": ["BCIN-6936"],
+      "complaint": "Web filter Y drops rows",
+      "notes": "Shared source capture, independent complaint judgment."
+    },
+    {
+      "caseKey": "BCDA-9507",
+      "source": { "kind": "defect", "id": "DE332316", "release": "25.08" },
+      "pr": "https://github.com/mstr-kiai/web-dossier/pull/20507",
+      "notes": "PR without product digest; fixing role is not introducing code."
+    },
+    {
+      "caseKey": "BCDA-8065",
+      "source": { "kind": "feature", "id": "BCDA-6766", "release": "25.12" },
+      "notes": "Same-release accepted source; artifact inclusion unresolved."
+    },
+    {
+      "caseKey": "BCFR-4871",
+      "source": null,
+      "notes": "Reviewed unknown after bounded search; tests remain not-attempted."
+    },
+    {
+      "caseKey": "BCED-4942",
+      "source": { "kind": "other", "id": "NDE-iframe", "release": "26.02" },
+      "notes": "Later-label other source retained; no Feature coercion."
+    }
+  ]
+}
