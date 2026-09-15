@@ -1,6 +1,12 @@
 **Purpose:** The **report-embedded Metric / Formula editor** — creating a derived metric from the metric-card menu, the Formula Editor (Switch / Validate / Save), the formula-return-type → data-type mapping, what the editor *cannot* stamp (column data type, HTML content), and the session/persistence traps (in-memory edits, the one-edit-per-session wedge, the fact-vs-metric ambiguity dialog). Report **Save** persistence and the `.okBtn` commit live in [./save-and-save-as.md](./save-and-save-as.md); axis/`Metric Names` placement lives in [./panels-and-grid.md](./panels-and-grid.md).
 **Related:** [./save-and-save-as.md](./save-and-save-as.md), [./panels-and-grid.md](./panels-and-grid.md), [./object-browser.md](./object-browser.md), [./README.md](./README.md), [../report-editor.md](../report-editor.md)
+## Tutorial Revenue formula ambiguity lists three rows (fc FACT default-selected, am, m METRIC); pick class m then Select, never the pre-selected FACT.
 
+```text
+const rows=[...document.querySelectorAll('.mstrmojo-ME-ambiguityDialog .mstrmojo-object-name')].map(e=>({type:/\bfc\b/.test(e.className)?'FACT':/\bm\b/.test(e.className)?'METRIC':e.className, sel:(e.parentElement.className||'').includes('selected')})); // pick class m METRIC real-pointer then dialog Select
+```
+
+Evidence: RPT_S36_DMProfit clone 4EB53E3DE243B6CE7D3ACAB277325414 Formula Editor Validate of Revenue-Cost opened Object Ambiguity - Revenue with three identical-text rows: idx0 class fc FACT default selected, idx1 class am, idx2 class m METRIC. Status read Validation failed with object ambiguity! Real-pointer at METRIC centre (833,625) then dialog Select resolved tokens to mstr and footer Valid metric formula.
 ## Create a derived metric in the report editor: Create Metric… → Formula Editor → Validate → Save
 
 A derived metric is created via the editor-panel metric-card right-click menu **`Create Metric...`** (card = `.editor-panel-card.metric-card`), or the metric-inventory list item's right-click menu, which opens the full mstrmojo Metric Editor. Click `Switch to Formula Editor`, type a formula into the contenteditable formula box, click `Validate` (footer reads `Valid metric formula.`), then Save. This lets an object-creator build metrics of specific data types directly in Library without Strategy Developer or Workstation. Genuinely-typed data types are producible by **formula return type**:

@@ -1241,3 +1241,260 @@ document.querySelector('.ant-tabs-tab-btn .tab-icon.filter-icon').click(); [...d
 ```
 
 Evidence: After Edit with current selections on RPT_NormalObjectPrompt, .mstrd-FilterSummaryBar was null. FILTER funnel opened Report Filter first (Shortcut to a Filter Region Filter). View Filter sub-tab (.tab-view-tab text View Filter) showed Attribute Qualification cards 'Category Electronics' AND 'Subcategory 22:Cameras'. querySelector('.view-filter-tab, .filter-qualification-container') still returned Report Filters Region Filter.
+## Report Filter qualification Done creates a FILTER card, but FILTER panel Apply must be clicked before File > Save As or a prompted-report fresh consumption omits the new qualification.
+
+```text
+document.querySelector('.ant-tabs-tab-btn .tab-icon.filter-icon').click(); /* plus, Based On Country, tick USA, Done */ const apply=[...document.querySelectorAll('button')].find(e=>/Apply/.test(e.innerText||'')&&e.getBoundingClientRect().width>2); apply.click(); /* wait until Apply disabled */ /* then File > Save As .okButton */
+```
+
+Evidence: On RPT_NormalObjectPrompt 0C8EF0EE9F4988A505BC08B2A2E1D2DD, Report Filter '+' Based On Country, tick USA, Done created a Country USA card in FILTER. File > Save As to S38_AddRF_USA_20260914T0215 (oid 66F08EED074DB760577C7D919AE71022) without clicking FILTER panel Apply. Fresh consumption of that copy after prompt Apply showed REPORT FILTERS Region Northeast only; Country USA was absent (visible USA was only in the report name). Returning to the copy editor, clicking FILTER blue Apply disabled the button and Last Updated became 09/14/2026 10:19:20 AM. A second Save As S38_AddRF_USA_20260914T0219 (oid 5064C421FA4DFA863EE396A43AECD37F) then consumed with Country (in list USA) in the filter bar. Original paused /edit saved definition still showed only Region Filter shortcut, no Country/USA.
+## Save and View on this prompted report drops a newly added Country In-list report filter; consumption keeps only the pre-existing Region Filter shortcut.
+
+```text
+editor FILTER .filter-expression-predicate text 'Country USA'; after Save and View consumption .mstrd-ReportFilterSummaryBar-item is only Region (DESC)=Northeast
+```
+
+Evidence: On Save As copy RPT_NormalObjectPrompt 0C8EF0EE, FILTER Report Filters plus -> Based On Country Geography -> In list USA -> Done produced card 'Country USA' (aria Attribute Qualification). Save and View (toolbar arrow, Keep prompted + current answers as default) left /edit to consumption /K53--K46. FilterSummaryBar and expanded View all showed only Shortcut-to-Filter Region Northeast. Re-entered Edit with current selections: FILTER had only Region Filter; Country USA was gone. Repeated without FILTER Apply: same drop. Grid stayed Northeast $7,253,683. Did not File > Save onto source 3F1269F1.
+## Prompted-report consumption of a Save As copy keeps a newly added Country In-list report filter only if FILTER Apply ran before that Save As; the earlier no-Apply copy omits it.
+
+```text
+/* 0215 66F08EED: FilterSummaryBar Country USA false; 0219 5064C421: Country (in list USA) true */
+```
+
+Evidence: Fresh consumption of S38_AddRF_USA_20260914T0215 oid 66F08EED074DB760577C7D919AE71022 (Save As without FILTER Apply) FilterSummaryBar: REPORT FILTERS Region Northeast only; Country USA absent; 8 Rows Electronics Cost. Fresh consumption of S38_AddRF_USA_20260914T0219 oid 5064C421FA4DFA863EE396A43AECD37F (FILTER Apply then second Save As) FilterSummaryBar includes Country (in list USA). Original 0C8EF0EE fresh consumption: Region Northeast only, Country USA absent, grid Cost + DM_Profit from sibling arm. Never File > Save onto 3F1269F1.
+## FILTER panel Apply drops a newly added Country In-list USA qualification on both the original seamless leftover instance and the in-place rebound overwrite-target editor of this prompted report.
+
+```text
+Done creates .filter-expression-predicate text 'Country USA'; click FILTER Apply; card gone (only Region Filter shortcut remains). Save As without Apply then fresh consumption also omits Country (in list USA).
+```
+
+Evidence: On seamless Edit with current selections of 0C8EF0EE, Report Filters plus Based On Country Geography In list USA Done produced Attribute Qualification card Country USA. FILTER Apply then dropped that card (preds=[Region Filter] only) and Apply disabled. After Save As overwrite rebound to 6B1CA811 with Country USA card still visible, Apply on the target live editor also dropped Country USA. Fresh target consumption FilterSummaryBar is REPORT FILTERS Region Northeast only; Country (in list USA) false.
+## FILTER Apply on a live (unpaused) seamless editor of this prompted copy kept the Country In-list USA card; the Apply-drop trap is not universal.
+
+```text
+document.querySelector('.ant-tabs-tab-btn .tab-icon.filter-icon').click(); /* plus Based On Country Geography, tick USA, Done */ const apply=[...document.querySelectorAll('button')].find(e=>/^Apply$/.test(e.innerText.trim())&&e.getBoundingClientRect().width>2); apply.click(); /* wait until disabled; preds still include text Country USA */
+```
+
+Evidence: On seamless Edit with current selections of 0C8EF0EE (pause present, resume absent, data retrieval ON), Report Filters plus -> Based On Country Geography -> tick USA checkbox -> Done produced preds Region Filter AND Country USA. FILTER Apply then left both cards visible and disabled Apply. Contrast: sibling overwrite arm saw Apply drop Country USA on a leftover instance.
+## SQL-view View Filter plus is the visible .view-filter-tab .new-qualification-button; an unscoped plus click hits the hidden Report Filter twin.
+
+```text
+const vis=e=>{const r=e.getBoundingClientRect();return r.width>2&&r.height>2}; const plus=[...document.querySelectorAll('.view-filter-tab .new-qualification-button')].find(vis); // real-pointer at centre; do not click unscoped .new-qualification-button
+```
+
+Evidence: RPT_SqlView 8740B591 /edit FILTER View Filter. Unscoped playwright-cli click '.new-qualification-button' timed out: locator resolved to the hidden Report Filter plus (0x0). Visible plus is .view-filter-tab .new-qualification-button at 490,202 18x18. Real-pointer mousemove 499,211 mousedown/mouseup opened Based On popover first try.
+## SQL-view View Filter Based On lists only objects already on the report; add Revenue to Metrics before authoring Revenue greater than 5000.
+
+```text
+playwright-cli fill 'input[placeholder="Search Metrics..."]' 'Revenue'; playwright-cli press Enter; const e=document.querySelector('.object-item-container[aria-label="Metric, Revenue."]'); const pk=Object.keys(e).find(k=>k.startsWith('__reactProps$')); e[pk].onDoubleClick({preventDefault(){},stopPropagation(){},currentTarget:e,target:e,detail:2}); // then View Filter + Based On Metric, Revenue
+```
+
+Evidence: RPT_SqlView 8740B591 editor axes Metrics (1) Cost only. View Filter Based On after ArrowDown listed only Category 6 and Cost. After ALL OBJECTS Metrics search Revenue + React onDoubleClick of .object-item-container[aria-label="Metric, Revenue."], axes became Metrics (2) CostRevenue and Based On then offered Metric, Revenue.
+## Library SQL-view reports (Switch to SQL View, not FFSQL edit-sql) still expose Report Filter and View Filter tabs.
+
+```text
+document.querySelector('[data-feature-id=report-authoring-toolbar-sql-view]')?.getAttribute('aria-label'); // Switch to SQL View
+[...document.querySelectorAll('[data-feature-id^=report-authoring-filter-panel-]')].map(e=>e.getAttribute('data-feature-id'))
+```
+
+Evidence: RPT_SqlView 8740B591 toolbar [data-feature-id=report-authoring-toolbar-sql-view] aria-label Switch to SQL View; edit-sql and python-view absent. FILTER panel still mounted both [data-feature-id=report-authoring-filter-panel-report-filter] and [data-feature-id=report-authoring-filter-panel-view-filter]. FFSQL-only .view-filter-tab recipe does not apply.
+## FILTER Apply on a live unpaused seamless editor of this prompted exclusive clone drops a newly added Country In-list USA card because Apply sends rebuildDocument only.
+
+```text
+const apply=[...document.querySelectorAll("button")].find(e=>/^Apply$/.test(e.innerText.trim())&&e.getBoundingClientRect().width>2); apply.click(); // POST manipulations {actions:[{act:"rebuildDocument"}]} => 200; preds lose Country USA
+```
+
+Evidence: On exclusive clone RPT_S36_AddRF oid CE96279168440DB5893D4AA70911AEEA live seamless /edit (pause present, resume absent, Data Retrieval Paused text false, PUT renderMode 204). Done created Attribute Qualification card Country USA next to Region Filter shortcut. FILTER Apply (2/2) POSTed /api/documents/CE962791.../instances/880AB5A6.../manipulations => 200 with body actions:[{act:rebuildDocument}] only (no filter action). Card dropped; preds=[Region Filter]; Apply disabled; Last Updated stayed 09/14/2026 10:05:37 PM. Screenshots 011/012 and 013/014.
+## File>Save 201 after FILTER Apply dropped Country USA does not put Country (in list USA) on a fresh Reports-tab consumption FilterSummaryBar; Region Northeast remains the only report filter.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing CE96279168440DB5893D4AA70911AEEA */; playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# => REPORT FILTERS | Filter [(Region (DESC) = "Northeast")] View all  // Country USA absent
+```
+
+Evidence: Fresh Reports-tab search-open of exclusive clone RPT_S36_AddRF oid CE96279168440DB5893D4AA70911AEEA at /K53--K46 (not /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis false; headers Category/Cost; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 5:58:25 AM); cells Books $506,490 Electronics $4,909,404 Movies $938,491 Music $899,299. FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only. Expanded .mstrd-FilterSummaryPanel also hasCountry=false hasUSA=false. My Library (98) search row href still .../CE962791... POST .../instances 201 messageId 85D4017D. Screenshots 004/005/006.
+## FILTER Apply on a live unpaused seamless editor of this prompted exclusive clone drops a Country In-list Canada card (after USA then Clear All/Canada) because Apply sends rebuildDocument only.
+
+```text
+const apply=[...document.querySelectorAll("button")].find(e=>/^Apply$/.test(e.innerText.trim())&&e.getBoundingClientRect().width>2); apply.click(); // POST manipulations {actions:[{act:"rebuildDocument"}]} => 200; preds lose Country Canada
+```
+
+Evidence: On exclusive clone RPT_S36_ModRF oid 9A8D5709404C4FC2DD370589326342FC live seamless /edit (pause present, resume absent, Data Retrieval Paused text false, PUT renderMode 204 twice on instance 0BD8DFE6). Done created Country USA then Edit/Clear All/tick Canada/Done produced Attribute Qualification Country Canada next to Region Filter. FILTER Apply 2/2 (after Pause+Resume recovery) POSTed /api/documents/9A8D5709.../instances/0BD8DFE6.../manipulations => 200 with body actions:[{act:rebuildDocument}] only. Card dropped; preds=[Region Filter]; Apply disabled; Last Updated stayed 09/15/2026 6:07:09 AM. File>Save PromptOptionEditor hot Save POST instances/save 201 stayed /edit. Screenshots 008/009 and 010/011.
+## File>Save 201 after FILTER Apply dropped Country Canada does not put Country (in list Canada) on a fresh Reports-tab consumption FilterSummaryBar; Region Northeast remains the only report filter.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing 9A8D5709404C4FC2DD370589326342FC */; playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# => REPORT FILTERS | Filter [(Region (DESC) = "Northeast")] View all  // Country Canada absent
+```
+
+Evidence: Fresh Reports-tab search-open of exclusive clone RPT_S36_ModRF oid 9A8D5709404C4FC2DD370589326342FC at /K53--K46 (not /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis false; headers Category/Cost; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 6:16:48 AM); cells Books $506,490 Electronics $4,909,404 Movies $938,491 Music $899,299. FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only. Expanded .mstrd-FilterSummaryPanel also hasCountry=false hasCanada=false hasUSA=false. My Library (98) search row href still .../9A8D5709... POST .../instances 201 messageId 818AD25D. Screenshots 003/004/006.
+## File>Save 201 on RPT_S36_PromptRF after Prompt Year Add to Report Filter was absent does not put prompt Year on a fresh Reports-tab consumption FilterSummaryBar; Region Northeast remains the only report filter.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing 9F9B885534491F45CA0B2C9F88622273 */; playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'\n# => REPORT FILTERS | Filter [(Region (DESC) = \"Northeast\")] View all; hasYear false
+```
+
+Evidence: Fresh Reports-tab search-open of exclusive clone RPT_S36_PromptRF oid 9F9B885534491F45CA0B2C9F88622273 at /K53--K46 (not leftover /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). Authoring File>Save 201 but Prompt Year Add to Report Filter was absent and FILTER stayed Region Filter. Consumption promptVis false; FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only; expanded .mstrd-FilterSummaryPanel hasYear=false hasPrompt=false hasRegion=true; headers Category/Cost; 4 rows Books $506,490 / Electronics $4,909,404 / Movies $938,491 / Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 7:21:22 AM). POST .../instances 201 messageId E51AB1ECC440BC6CC68F529864D8EBDF. My Library (98) .mstrd-SearchResultListItem-link href still .../9F9B885534491F45CA0B2C9F88622273 (not clicked).
+## View Filter Based On on a normal prompted Library report lists only objects already on the report; add Metric Revenue to Metrics before authoring Revenue greater than.
+
+```text
+playwright-cli fill 'input[aria-label="Type text and hit enter to search."]' 'Revenue'; playwright-cli press Enter; const e=[...document.querySelectorAll('.object-item-container')].find(x=>(x.getAttribute('aria-label')||'')==='Metric, Revenue.'); const pk=Object.keys(e).find(k=>k.startsWith('__reactProps$')); e[pk].onDoubleClick({preventDefault(){},stopPropagation(){},currentTarget:e,target:e,detail:2}); // then View Filter plus, Based On Revenue
+```
+
+Evidence: On prompted clone RPT_S36_ViewFilt 94E4DFFAAB4894E64A9FA5A704338701 /K53--K46/edit after Edit with current selections, Metrics was Cost only. FILTER View Filter plus Based On after ArrowDown listed only Category and Cost (hasRevenue false). ALL OBJECTS search Revenue then React onDoubleClick of .object-item-container aria Metric, Revenue. made Metrics (2) CostRevenue; Based On then listed Category, Cost, Revenue. Real-pointer on Revenue opened metric qual Function Metric Value Operator Equals.
+## View Filter metric-qualification card truncates the constant; the discriminating oracle is the right-panel Enter a value input on card-edit, not card innerText.
+
+```text
+document.querySelector('.view-filter-tab .filter-expression-predicate').click(); document.querySelector('.right-panel-form input[placeholder="Enter a value"]').value // => '5000.0'
+```
+
+Evidence: After Done on Revenue Greater than 1000 then edit to 5000, View Filter .filter-expression-predicate innerText stayed 'Revenue Greater than' with no 1000/5000. Clicking the card reopened .ant-popover.qualification-panel-popover; .right-panel-form input[placeholder='Enter a value'] was 1000 then 5000.0 after File>Save 201. Card aria-label Metric Qualification class predicate-type-predicate_metric_qualification.
+## File>Save 201 after View Filter Metric Qualification Revenue Greater than 5000 keeps Revenue greater than 5000 on a fresh Reports-tab consumption FilterSummaryBar of the same clone; pre-edit 1000 and Electronics view filter are not restored; leftover editor /edit and My Library persist-list are not the oracle.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing 94E4DFFAAB4894E64A9FA5A704338701 */; playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# => REPORT FILTERS | Filter [(Region (DESC) = "Northeast")] VIEW FILTERS | Revenue [greater than 5000] View all
+```
+
+Evidence: Fresh Reports-tab search-open of exclusive clone RPT_S36_ViewFilt oid 94E4DFFAAB4894E64A9FA5A704338701 at /K53--K46 (not leftover /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis false; consumption-mode; FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast plus VIEW FILTERS Revenue [greater than 5000]; expanded panel items Filter Region Northeast and Revenue: Greater than 5000; has1000 false; hasElectronicsView false; headers Category/cost1/revenue2; cells Books $506,490 $646,421 / Electronics $4,909,404 $5,962,709 / Movies $938,491 $1,001,561 / Music $899,299 $943,724; footer 4 Rows, 2 Columns (Last Updated: 09/15/2026 8:04:55 AM) this-open clock; POST .../instances 201 messageId CFA507615440424BD69FAF80FAECE58E. My Library (98) .mstrd-SearchResultListItem-link href still .../94E4DFFAAB4894E64A9FA5A704338701 (not clicked). Screenshots 003/004/005/006.
+## FILTER Apply on a live unpaused seamless editor of exclusive clone RPT_S38_AddRF drops a newly added Country In-list USA card.
+
+```text
+const apply=[...document.querySelectorAll("button")].find(e=>/^Apply$/.test(e.innerText.trim())&&e.getBoundingClientRect().width>2); apply.click(); // POST manipulations => 202/200; preds lose Country USA
+```
+
+Evidence: Exclusive clone RPT_S38_AddRF oid 9F0722F8F744D7F31260D2B574772613 live seamless /edit (pause present, resume absent, Data Retrieval Paused text false). Done created Attribute Qualification card Country USA next to Region Filter shortcut. FILTER Apply (innerText exactly Apply, width 250) POSTed /api/documents/9F0722F8.../instances/210975CF.../manipulations => 202 then 200. Card dropped; preds=[Region Filter]; Apply disabled; Last Updated stayed 09/15/2026 9:03:30 AM. Grid still 4 rows Books/Electronics/Movies/Music. Screenshots 014/015.
+## After Apply drops a new Country USA card, Pause+Resume then re-add USA and File > Save As while the card is still visible after Done (do not Apply again) persists the card on the copy editor.
+
+```text
+/* do not click FILTER Apply */ const file=document.querySelector("[data-feature-id=report-authoring-menubar-file]"); file.click(); document.querySelector("[data-feature-id=report-authoring-menubar-file-save-as] span[role=button]").click(); /* fill unique name; assert Save in an earlier run; click .mstrmojo-Button.okButton */
+```
+
+Evidence: After FILTER Apply dropped Country USA on exclusive clone 9F0722F8... live /edit, Pause then Resume, Report Filters plus Based On Attribute Country Geography, tick USA, Done. File > Save As (one eval File then save-as span[role=button]) name S38_AddRF_USA_20260915T0112 Save in an earlier run Keep prompted true, one-click .okButton. POST .../9F0722F8.../instances/saveAs => 201 overwrite:false. Editor rebound to A7825FC4E9426ADFC0FD138BB6CF66CB/edit title S38_AddRF_USA_20260915T0112. preds still Region Filter AND Country USA. Confirm Overwrite absent. Screenshots 016-018.
+## File>Save As while Country USA card visible (no FILTER Apply) does not put Country (in list USA) on a fresh Reports-tab consumption FilterSummaryBar of the new oid; Region Northeast remains the only report filter. Original clone stays unmutated.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing A7825FC4E9426ADFC0FD138BB6CF66CB */; playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# => REPORT FILTERS | Filter [(Region (DESC) = "Northeast")] View all  // Country USA absent
+```
+
+Evidence: Fresh Reports-tab search-open of Save As copy S38_AddRF_USA_20260915T0112 oid A7825FC4E9426ADFC0FD138BB6CF66CB at /K53--K46 (not leftover /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true then Apply defaults Selected Category Region Northeast. FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only; expanded .mstrd-FilterSummaryPanel hasCountry=false hasUSA=false; headers Category/Cost; cells Books $506,490 Electronics $4,909,404 Movies $938,491 Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 9:20:14 AM); POST .../A7825FC4.../instances 201 messageId C560F1DBCC40DAFC209A049141CF8DFA. Original RPT_S38_AddRF oid 9F0722F8F744D7F31260D2B574772613 FilterSummaryBar also Region Northeast only (not mutated). My Library .mstrd-SearchResultListItem-link for RPT_S38_AddRF still .../9F0722F8... (not clicked, not copy A7825FC4). Leftover copy /edit still showed Country USA card. Screenshots 003/005/006/007/009/010.
+## FILTER Apply on a live unpaused seamless editor of exclusive clone RPT_S38_ModRF drops a Country In-list Canada card.
+
+```text
+const apply=[...document.querySelectorAll("button")].find(e=>/^Apply$/.test(e.innerText.trim())&&e.getBoundingClientRect().width>2); apply.click(); // POST manipulations => 202/200; preds lose Country Canada
+```
+
+Evidence: Exclusive clone RPT_S38_ModRF oid F7DC4701874B5A3CEB8AFD91C7312876 live seamless /edit (pause present, resume absent, Data Retrieval Paused text false). Done created Country USA then Edit/Clear All/tick Canada/Done produced Attribute Qualification Country Canada next to Region Filter. FILTER Apply (innerText exactly Apply, width 250) POSTed /api/documents/F7DC4701.../instances/25854CC3.../manipulations => 202 then 200 with body actions:[{act:rebuildDocument}]. Card dropped; preds=[Region Filter]; Apply disabled; Last Updated stayed 09/15/2026 9:31:12 AM. Screenshots 009/010.
+## After Apply drops a new Country Canada card, Pause+Resume then re-add USA, change to Canada, and File > Save As while the card is still visible after Done (do not Apply again) persists the card on the copy editor.
+
+```text
+/* do not click FILTER Apply a second time */ const file=document.querySelector("[data-feature-id=report-authoring-menubar-file]"); file.click(); document.querySelector("[data-feature-id=report-authoring-menubar-file-save-as] span[role=button]").click(); /* fill unique name; assert Save in an earlier run; click .mstrmojo-Button.okButton */
+```
+
+Evidence: After FILTER Apply dropped Country Canada on exclusive clone F7DC4701874B5A3CEB8AFD91C7312876 live /edit, Pause then Resume, re-add Geography Country USA then Edit/Clear All/tick Canada/Done. File > Save As (one eval File then save-as span[role=button]) name S38_ModRF_Canada_20260915T0139 Save in an earlier run Keep prompted true, one-click .okButton. POST .../F7DC4701.../instances/saveAs => 201 overwrite:false destinationFolderId CB9FB34F384928014059329A6EC38EA3. Editor rebound to D4808D398345075B31EDCD89D497A515/edit title S38_ModRF_Canada_20260915T0139. preds still Region Filter AND Country Canada. Confirm Overwrite absent. Screenshots 011-013.
+## File>Save As while Country Canada card visible (no FILTER Apply) does not put Country (in list Canada) on a fresh Reports-tab consumption FilterSummaryBar of the new oid; Region Northeast remains the only report filter. Original clone stays unmutated.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing D4808D398345075B31EDCD89D497A515 */; playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# => REPORT FILTERS | Filter [(Region (DESC) = "Northeast")] View all  // Country Canada absent
+```
+
+Evidence: Fresh Reports-tab search-open of Save As copy S38_ModRF_Canada_20260915T0139 oid D4808D398345075B31EDCD89D497A515 at /K53--K46 (not leftover /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true then Apply defaults Selected Category Region Northeast. FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only; expanded .mstrd-FilterSummaryPanel hasCountry=false hasCanada=false hasUSA=false; headers Category/Cost; cells Books $506,490 Electronics $4,909,404 Movies $938,491 Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 9:46:37 AM); POST .../D4808D39.../instances 201 messageId F3210A7CBC458FD549A731B1FC9CBF86. Original RPT_S38_ModRF oid F7DC4701874B5A3CEB8AFD91C7312876 FilterSummaryBar also Region Northeast only (not mutated); footer Last Updated 09/15/2026 9:31:12 AM; POST .../F7DC4701.../instances 201 messageId F43AFA221342F59406237F8168024E5B. My Library .mstrd-SearchResultListItem-link for RPT_S38_ModRF still .../F7DC4701... (not clicked, not copy D4808D39). Leftover copy /edit at unit start showed preds Region Filter AND Country Canada. Screenshots 003/005/006/007/009/010.
+## Save As copy of RPT_S38_PromptRF after Prompt Year Add to Report Filter was absent still shows only Region Filter on fresh Reports-tab consumption; original clone FILTER and My Library shortcut stay on the original oid.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing D84B2E5A024E6C0E529F78B9E8421AFB */; playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'\n# => REPORT FILTERS | Filter [(Region (DESC) = \"Northeast\")] View all; hasYear false\n# after hover .icon-v-down.edit-nav-arrow then .mstrd-EditItemContainer: FILTER .filter-expression-predicate text Region Filter aria Shortcut to a Filter
+```
+
+Evidence: Fresh Reports-tab search-open of Save As copy S38_PromptRF_20260915T0255 oid D84B2E5A024E6C0E529F78B9E8421AFB at /K53--K46 (not leftover /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true Selected: Category Available: Subcategory Region Northeast. Apply via div.mstrPromptEditorButtonRun. headers Category/Cost; rows Books $506,490 / Electronics $4,909,404 / Movies $938,491 / Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 11:04:30 AM) this-open clock; FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only; expanded panel hasYear=false hasPrompt=false hasRegion=true. Edit with current selections PUT renderMode 204 twice on instance 846FE2381C499EE1E90601871C894E73. FILTER Report Filters Shortcut to a Filter hover Filter, Region Filter.; Year absent. POST .../D84B2E5A.../instances 201 messageId 846FE2381C499EE1E90601871C894E73. Fresh Reports-tab search-open original RPT_S38_PromptRF oid 58C54D64E745BA1B05ACEC8A943E6CF5 /K53--K46 skipped prompt (Last Updated 09/15/2026 10:51:52 AM leftover authoring stamp); FilterSummaryBar Region Northeast only; seamless FILTER same Region Filter Year absent. My Library (99) .mstrd-SearchResultListItem-link for RPT_S38_PromptRF still .../58C54D64... (not copy D84B2E5A; not clicked as open path). Zero instances/save. Never File > Save onto copy, original, or Tutorial.
+## View Filter Based On on prompted Library report RPT_S38_ViewFilt lists only objects already on the report; add Metric Revenue to Metrics before authoring Revenue greater than.
+
+```text
+playwright-cli fill 'input[aria-label="Type text and hit enter to search."]' 'Revenue'; playwright-cli press Enter; const e=[...document.querySelectorAll('.object-item-container')].find(x=>(x.getAttribute('aria-label')||'')==='Metric, Revenue.'); const pk=Object.keys(e).find(k=>k.startsWith('__reactProps$')); e[pk].onDoubleClick({preventDefault(){},stopPropagation(){},currentTarget:e,target:e,detail:2});
+```
+
+Evidence: On exclusive clone RPT_S38_ViewFilt oid 55CD0A101D454E2F49880F918C50495F /K53--K46/edit after Edit with current selections, FILTER View Filter was empty (no Revenue>1000). Metrics was Cost only. Plus .view-filter-tab .new-qualification-button opened Based On which listed only Category and Cost. ALL OBJECTS search Revenue then React onDoubleClick of .object-item-container aria-label Metric, Revenue. made Metrics (2) CostRevenue; Based On then listed Category, Cost, Revenue at 860,210. Real-pointer on Revenue then Operator Greater than and right-panel 1000 then 5000.
+## View Filter metric-qualification card truncates the constant; the discriminating oracle is the right-panel Enter a value input on card-edit, including after Save As, not card innerText.
+
+```text
+document.querySelector('.view-filter-tab .filter-expression-predicate').click(); document.querySelector('.right-panel-form input[placeholder="Enter a value"]').value // => '5000.0'
+```
+
+Evidence: After Done on Revenue Greater than 1000 then edit to 5000 on exclusive clone RPT_S38_ViewFilt 55CD0A101D454E2F49880F918C50495F, View Filter .filter-expression-predicate innerText stayed 'Revenue Greater than' with no 1000/5000. FILTER Apply kept the Metric Qualification card and disabled Apply. After File>Save As 201 to 94CA7E67134CAE4E2C29A3A6BF6BC9EC, clicking the copy card reopened .ant-popover.qualification-panel-popover; .right-panel-form input[placeholder='Enter a value'] was 5000.0. Operator Greater than selected. Card aria-label Metric Qualification.
+## File>Save As of a prompted clone after View Filter Revenue Greater than 5000 keeps that qualification on a fresh Reports-tab consumption of the new oid; the original clone FilterSummaryBar has no Revenue greater than 5000 and My Library still points at the original oid.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing 94CA7E67134CAE4E2C29A3A6BF6BC9EC */; /* Apply defaults if .mstrPromptEditor visible */ playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# copy => REPORT FILTERS Region (DESC)=Northeast VIEW FILTERS Revenue [greater than 5000]; expanded Revenue: Greater than 5000; has1000 false
+# original 55CD0A10 => REPORT FILTERS Region Northeast only; VIEW FILTERS/5000 absent; My Library href still original oid. Leftover My Library persist-list is not the oracle.
+```
+
+Evidence: Fresh Reports-tab search-open of Save As copy S38_ViewFilt_20260915T0348 oid 94CA7E67134CAE4E2C29A3A6BF6BC9EC at /K53--K46 (not leftover /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true Selected: Category Available: Subcategory Region input Northeast; Apply via div.mstrPromptEditorButtonRun. FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast plus VIEW FILTERS Revenue [greater than 5000]; expanded panel Revenue: Greater than 5000; has1000 false; Electronics view filter absent; headers Category/cost1/revenue2; cells Books $506,490 $646,421 / Electronics $4,909,404 $5,962,709 / Movies $938,491 $1,001,561 / Music $899,299 $943,724; footer 4 Rows, 2 Columns (Last Updated: 09/15/2026 11:57:54 AM) this-open clock; POST .../94CA7E67.../instances 201 messageId 321A5215CC4488C3C268D1B12DC09A3B. Fresh Reports-tab search-open original RPT_S38_ViewFilt oid 55CD0A101D454E2F49880F918C50495F /K53--K46 skipped prompt (Last Updated 09/15/2026 11:41:47 AM leftover authoring stamp); FilterSummaryBar REPORT FILTERS Region Northeast only; VIEW FILTERS/Revenue/5000 absent; expanded panel Region Northeast only; headers Category/Cost; 4 Category rows. My Library .mstrd-SearchResultListItem-link for RPT_S38_ViewFilt still .../55CD0A10... (not copy 94CA7E67; not clicked as open path). Zero instances/save. Never File > Save onto copy, original, or Tutorial.
+## FILTER Apply on a live unpaused seamless editor of exclusive clone RPT_S40_AddRF_Src drops a newly added Country In-list USA card because Apply sends rebuildDocument only.
+
+```text
+const apply=[...document.querySelectorAll("button")].find(e=>/^Apply$/.test(e.innerText.trim())&&e.getBoundingClientRect().width>2); apply.click(); // POST manipulations {actions:[{act:"rebuildDocument"}]} => 200; preds lose Country USA
+```
+
+Evidence: Exclusive clone RPT_S40_AddRF_Src oid A96F8571B141867BB1FD65AA35EC3D63 live seamless /edit (pause present, resume absent, Data Retrieval Paused text false). Done created Attribute Qualification card Country USA next to Region Filter shortcut. FILTER Apply (innerText exactly Apply, width 250) POSTed /api/documents/A96F8571.../instances/4D68317D.../manipulations format => 202 then rebuildDocument => 200. Card dropped; preds=[Region Filter]; Apply disabled. Screenshots 010/011.
+## After Apply drops a new Country USA card on this overwrite unit, Pause+Resume then re-add USA and File > Save As overwrite while the card is still visible after Done (do not Apply again) keeps the card on the rebound target editor.
+
+```text
+/* do not click FILTER Apply a second time */ /* fill exact Tgt name; assert Save in an earlier run; click .mstrmojo-Button.okButton; tag Yes: [...document.querySelectorAll("div.mstrmojo-Button.mstrmojo-WebButton")].find(e=>e.textContent.trim()==="Yes") */
+```
+
+Evidence: After FILTER Apply dropped Country USA on exclusive clone A96F8571B141867BB1FD65AA35EC3D63 live /edit, Pause then Resume, re-add Geography Country USA, Done. File > Save As while the card was still visible (no second Apply). Name RPT_S40_AddRF_Tgt Save in an earlier run Keep prompted true, one-click .okButton. Confirm Overwrite Yes/No (not OK/Cancel); tagged Yes via div.mstrmojo-Button.mstrmojo-WebButton exact text Yes. First saveAs overwrite:false => 400 then overwrite:true => 201 destinationFolderId CB9FB34F384928014059329A6EC38EA3. Editor rebound in place (sentinel s19-1789448209192) to 4B7D44C95A4C3E2A076E0A908D669367/edit title RPT_S40_AddRF_Tgt. preds still Region Filter AND Country USA. Zero instances/save. Screenshots 012-015.
+## File>Save As overwrite of RPT_S40_AddRF_Tgt while Country USA card visible (no second FILTER Apply) does not put Country (in list USA) on a fresh Reports-tab consumption FilterSummaryBar of the overwritten oid; Region Northeast remains the only report filter. Original Src clone stays unmutated.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing 4B7D44C95A4C3E2A076E0A908D669367 */; /* Apply defaults if .mstrPromptEditor visible */ playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# => REPORT FILTERS | Filter [(Region (DESC) = "Northeast")] View all  // Country USA absent
+```
+
+Evidence: Fresh Reports-tab search-open of overwritten Tgt RPT_S40_AddRF_Tgt oid 4B7D44C95A4C3E2A076E0A908D669367 at /K53--K46 (not leftover /edit tab 7/8; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true Selected Category Available Subcategory Region Northeast; Apply via div.mstrPromptEditorButtonRun. FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only; expanded .mstrd-FilterSummaryPanel hasCountry=false hasUSA=false; headers Category/Cost (pre-overwrite Category/Revenue gone); cells Books $506,490 Electronics $4,909,404 Movies $938,491 Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 1:05:07 PM) this-open clock; POST .../4B7D44C9.../instances 201 messageId 81F6F788CF4A24AC8BD742A03D47B157. Original Src RPT_S40_AddRF_Src oid A96F8571B141867BB1FD65AA35EC3D63 FilterSummaryBar also Region Northeast only (Country USA absent, not mutated); footer Last Updated 09/15/2026 12:49:38 PM leftover authoring stamp; POST .../A96F8571.../instances 201 messageId DFD09F74594B61163D16E7893835D5F1. My Library .mstrd-SearchResultListItem-link for RPT_S40_AddRF_Src still .../A96F8571... (not clicked, not Tgt 4B7D44C9). Leftover Tgt /edit still open from authoring. Screenshots 003/004/005/006/007/008/009/010.
+## FILTER Apply on a live unpaused seamless editor of exclusive clone RPT_S40_ModRF_Src drops a Country In-list Canada card because Apply sends rebuildDocument only.
+
+```text
+const apply=[...document.querySelectorAll("button")].find(e=>(e.innerText||"").trim()==="Apply" && Math.round(e.getBoundingClientRect().width)===250); /* then POST .../manipulations => 202/200; preds become [Region Filter] */
+```
+
+Evidence: Exclusive clone RPT_S40_ModRF_Src oid B2009EA316467A6995D4299CBC93E7D9 live seamless /edit (pause present, resume absent, Data Retrieval Paused text false). Done created Country USA then Edit/Clear All/tick Canada/Done produced Attribute Qualification Country Canada next to Region Filter. FILTER Apply (innerText exactly Apply, width 250) POSTed /api/documents/B2009EA3.../instances/1D86F2D0.../manipulations => 202 then 200. Card dropped; preds=[Region Filter]. Screenshots 008/009.
+## After Apply drops a new Country Canada card on this overwrite unit, Pause+Resume then re-add USA, change to Canada, and File > Save As overwrite while the card is still visible after Done (do not Apply again) keeps the card on the rebound target editor.
+
+```text
+/* do not click FILTER Apply a second time */ /* fill exact Tgt name; assert Save in an earlier run; click .mstrmojo-Button.okButton; tag Yes: [...document.querySelectorAll("div.mstrmojo-Button.mstrmojo-WebButton")].find(e=>e.textContent.trim()==="Yes") */
+```
+
+Evidence: After FILTER Apply dropped Country Canada on exclusive clone B2009EA316467A6995D4299CBC93E7D9 live /edit, Pause then Resume, re-add Geography Country USA then Edit/Clear All/tick Canada/Done. File > Save As while the card was still visible (no second Apply). Name RPT_S40_ModRF_Tgt Save in an earlier run Keep prompted true, one-click .okButton. Confirm Overwrite Yes/No (not OK/Cancel); tagged Yes via div.mstrmojo-Button.mstrmojo-WebButton exact text Yes. First saveAs overwrite:false => 400 then overwrite:true => 201 destinationFolderId CB9FB34F384928014059329A6EC38EA3. Editor rebound in place (sentinel s20-1789450067269) to B08797FAE44A67755036E0A30CD203AF/edit title RPT_S40_ModRF_Tgt. preds still Region Filter AND Country Canada. Zero instances/save. Screenshots 010-013.
+## File>Save As overwrite of RPT_S40_ModRF_Tgt while Country Canada card visible (no second FILTER Apply) does not put Country (in list Canada) on a fresh Reports-tab consumption FilterSummaryBar of the overwritten oid; Region Northeast remains the only report filter. Original Src clone stays unmutated.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing B08797FAE44A67755036E0A30CD203AF */; /* Apply defaults if .mstrPromptEditor visible */ playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# => REPORT FILTERS | Filter [(Region (DESC) = "Northeast")] View all  // Country Canada absent
+```
+
+Evidence: Fresh Reports-tab search-open of overwritten Tgt RPT_S40_ModRF_Tgt oid B08797FAE44A67755036E0A30CD203AF at /K53--K46 (not leftover /edit tab 11 leftover consumption / leftover authoring /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true Selected Category Available Subcategory Region Northeast; Apply via div.mstrPromptEditorButtonRun. FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only; expanded .mstrd-FilterSummaryPanel hasCountry=false hasCanada=false hasUSA=false; headers Category/Cost (pre-overwrite Category/Revenue gone); cells Books $506,490 Electronics $4,909,404 Movies $938,491 Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 1:36:57 PM) this-open clock; POST .../B08797FA.../instances 201 messageId 4209EB92924A54A19EF0D488C4845F35. Original Src RPT_S40_ModRF_Src oid B2009EA316467A6995D4299CBC93E7D9 skipped prompt; FilterSummaryBar also Region Northeast only (Country Canada absent, not mutated); footer Last Updated 09/15/2026 1:17:21 PM leftover authoring stamp; POST .../B2009EA3.../instances 201 messageId 1F38942EA9421AF1F2B6D8A39D533684. My Library (100) .mstrd-SearchResultListItem-link for RPT_S40_ModRF_Src still .../B2009EA3... (not clicked, not Tgt B08797FA). Leftover Tgt /edit still open from authoring. Screenshots 003/004/005/006/007/008/009/010.
+## File>Save As overwrite of RPT_S40_PromptRF_Tgt after Prompt Year Add to Report Filter was absent does not put prompt Year on fresh Reports-tab consumption FilterSummaryBar or FILTER Report Filters; Region Filter remains; Src unmutated.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing C9BD0F7C504A26DFEB107D8930EBF180 */; /* Apply defaults if .mstrPromptEditor visible */ playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+```
+
+Evidence: Fresh Reports-tab search-open Tgt RPT_S40_PromptRF_Tgt oid C9BD0F7C504A26DFEB107D8930EBF180 /K53--K46 promptVis true Selected Category Region Northeast Apply; FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only hasYear false; Edit with current selections FILTER Report Filters Shortcut to a Filter hover Filter, Region Filter. Year absent. Src 5846E9BFEE4050F4D59056B0D8BD8400 same Region Filter Year absent. My Library RPT_S40_PromptRF_Src href still Src oid. Authoring Prompt Year Add to Report Filter UI_CONTROL_ABSENT. Zero instances/save.
+## View Filter plus is .view-filter-tab .new-qualification-button; Metric Revenue must be on Metrics before Based On lists it; card innerText truncates and the value oracle is the right-panel input 5000.0.
+
+```text
+playwright-cli click '.view-filter-tab .new-qualification-button'; /* after ArrowDown Based On lists Category, Cost, Revenue only once Metric Revenue is on Metrics */ document.querySelector('.right-panel-form input[placeholder="Enter a value"]').value /* 5000.0 after Done+Apply */
+```
+
+Evidence: On exclusive clone RPT_S40_ViewFilt_Src CC7C7EC39C45502FEE44F58CCF3CCBCA /edit, FILTER View Filter was empty. Unscoped plus hits a hidden Report Filter twin; Plus .view-filter-tab .new-qualification-button vis 18x18 opened Based On. Based On listed only Category and Cost until Metric Revenue was added to Metrics via ALL OBJECTS search input[aria-label="Type text and hit enter to search."] plus React onDoubleClick on .object-item-container[aria-label="Metric, Revenue."]. Created Revenue Greater than 1000 then edited the card to 5000. Card innerText truncated to Revenue Greater than; popover right-panel .right-panel-form input[placeholder="Enter a value"] showed 5000 then after overwrite 5000.0. FILTER Apply (width 250) kept the Metric Qualification card and disabled Apply.
+## File>Save As overwrite of RPT_S40_ViewFilt_Tgt after View Filter Revenue Greater than 5000 keeps that qualification on a fresh Reports-tab consumption of the overwritten oid; the original Src clone FilterSummaryBar has no Revenue greater than 5000 and My Library still points at the original oid.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing E7A7C623524D613E13EC29ACBCC488C1 */; /* Apply defaults if .mstrPromptEditor visible */ playwright-cli --raw eval '() => ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# tgt => REPORT FILTERS Region (DESC)=Northeast VIEW FILTERS Revenue [greater than 5000]; expanded Revenue: Greater than 5000; has1000 false
+# src CC7C7EC3 => REPORT FILTERS Region Northeast only; VIEW FILTERS/5000 absent; My Library href still original oid. Leftover My Library persist-list is not the oracle.
+```
+
+Evidence: Fresh Reports-tab search-open of overwritten Tgt RPT_S40_ViewFilt_Tgt oid E7A7C623524D613E13EC29ACBCC488C1 at /K53--K46 (not leftover /edit tab 18; not leftover My Library persist-list; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true Selected: Category Available: Subcategory Region Northeast; Electronics never a cart row. Apply via div.mstrPromptEditorButtonRun. FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast plus VIEW FILTERS Revenue [greater than 5000]; expanded panel Revenue: Greater than 5000; has1000 false; Electronics view filter absent; headers Category/cost1/revenue2; cells Books $506,490 $646,421 / Electronics $4,909,404 $5,962,709 / Movies $938,491 $1,001,561 / Music $899,299 $943,724. Footer 4 Rows, 2 Columns (Last Updated: 09/15/2026 4:24:01 PM) this-open clock; pre-overwrite FILTERS (0) Category/Revenue 4 Rows 1 Columns gone. POST .../E7A7C623.../instances 201 messageId E378F9DC854D6CA4004A548DDF2771AD. Fresh Reports-tab search-open original RPT_S40_ViewFilt_Src oid CC7C7EC39C45502FEE44F58CCF3CCBCA /K53--K46 skipped prompt (Last Updated: 09/15/2026 4:03:48 PM leftover authoring stamp); FilterSummaryBar REPORT FILTERS Region Northeast only; VIEW FILTERS/Revenue/5000 absent; expanded panel Region Northeast only; headers Category/Cost; 4 Category rows Books $506,490 / Electronics $4,909,404 / Movies $938,491 / Music $899,299. My Library (100) .mstrd-SearchResultListItem-link for RPT_S40_ViewFilt_Src still .../CC7C7EC3... (not Tgt E7A7C623; not clicked as open path). Zero instances/save. Never File > Save onto Src, Tgt, Tutorial, or inventory.

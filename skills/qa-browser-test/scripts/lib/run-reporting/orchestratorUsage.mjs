@@ -6,6 +6,7 @@ import { readFile, readdir, access, realpath } from 'node:fs/promises'
 import { dirname, join, extname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { parseAgentUsageBlock, parseUsageBlock } from '../../../../../lib/cost-tracker/usageParser.mjs'
 import { sidecarPathFor, writeEstimatedSidecar, defaultWriteSidecar } from './depClassifierUsageBackfill.mjs'
+import { resolvePromotedOutput } from './promotedOutputResolver.mjs'
 import { dispatchOf } from '../../../../../lib/dispatchEnvelope.mjs'
 import {
   totalsFromUsageJson,
@@ -51,8 +52,6 @@ export async function collectMarkdownRequests(runDir) {
   return requests
 }
 
-const DEP_CLASSIFIER_ARCHIVE = 'context/dependency_classifier_output.json'
-
 const completedOutputFor = (request, traceRecords, runDir) => [...traceRecords].reverse().find((record) => (
   record?.kind === 'llm'
   && record.lifecycle === 'completed'
@@ -62,15 +61,20 @@ const completedOutputFor = (request, traceRecords, runDir) => [...traceRecords].
     || String(record.call_id ?? '').includes(`::${request.label}::`))
 ))?.output_path ?? null
 
-/** Pure: resolve the promoted output without mutating the manifest request. */
+/** Resolve the promoted output without mutating the manifest request. */
 export function resolveEffectiveOutputRequest({ request, runDir, traceRecords = [] }) {
   const tracedRaw = completedOutputFor(request, Array.isArray(traceRecords) ? traceRecords : [], runDir)
   const traced = tracedRaw ? outputPath(runDir, tracedRaw) : null
-  const compatibilityArchive = request.agentName === 'qa-dep-classifier'
-    ? join(runDir, DEP_CLASSIFIER_ARCHIVE)
-    : null
-  return { ...request, outputFile: traced ?? compatibilityArchive ?? request.outputFile,
-    outputResolution: traced ? 'completed_trace' : compatibilityArchive ? 'dep_classifier_archive' : 'manifest' }
+  if (traced) return { ...request, outputFile: traced, outputResolution: 'completed_trace' }
+  const promoted = resolvePromotedOutput({ runDir, request })
+  if (promoted.state === 'promoted') {
+    return {
+      ...request,
+      outputFile: promoted.outputFile,
+      outputResolution: promoted.kind === 'classifier_archive' ? 'dep_classifier_archive' : 'promoted',
+    }
+  }
+  return { ...request, outputFile: request.outputFile, outputResolution: 'manifest' }
 }
 
 async function collectEffectiveRequests(runDir) {

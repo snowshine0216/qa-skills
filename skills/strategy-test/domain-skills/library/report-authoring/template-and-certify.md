@@ -139,3 +139,24 @@ const set=[...document.querySelectorAll('.confirmation-dialog__button--primary')
 ```
 
 Evidence: After Save All as a Filter with replace-shortcut on RPT_TemplateSource_001, File > Set as Template opened .confirmation-dialog overlay: 'To set this report as a template, all current changes will be saved. Continue?' Primary .confirmation-dialog__button--primary 'Set and Save'. Confirming posted POST /api/model/reports/221CF1C4344271DA73FAD5AC228BFB43/instances/save => 500. MessageBox then report-error-popup: Intelligence Server Gateway Error: Cannot save, move or copy this Report Definition object because it has been changed in the Metadata. Overlay class confirmation-dialog__overlay intercepts File at (80,20). Fresh /edit still had three Attribute Qualification cards; File menu then read Unset as Template (flag applied despite save 500).
+## File > Set as Template on a prompted Library report is Set-and-Save then Prompt options hot Save, not User Comments .okBtn.
+
+```text
+playwright-cli --raw eval '() => { const file=document.querySelector("[data-feature-id=report-authoring-menubar-file]"); file.click(); const li=document.querySelector("[data-feature-id=report-authoring-menubar-file-set-as-template]"); const sp=li.querySelector("span[role=button]"); if (getComputedStyle(li).visibility!=="visible") return {clicked:false}; sp.click(); return {clicked:true}; }'; sleep 4; playwright-cli click '.confirmation-dialog__button--primary'; sleep 3; const save=[...document.querySelectorAll('.mstrmojo-PromptOptionEditor-Editor .mstrmojo-Button')].find(e=>e.innerText.trim()==='Save' && /hot/.test(e.className)); save.setAttribute('data-qa-prompt-save','1'); playwright-cli click '[data-qa-prompt-save="1"]'; // oracle: POST .../instances/save => 201 then File menu Unset as Template
+```
+
+Evidence: RPT_NormalObjectPrompt copy 0C8EF0EE9F4988A505BC08B2A2E1D2DD seamless /edit after Dark Grid. File menu read Set as Template. JS file.click() then [data-feature-id=report-authoring-menubar-file-set-as-template] span[role=button].click() opened .confirmation-dialog__overlay 'To set this report as a template, all current changes will be saved. Continue?' with Set and Save / Cancel. Clicking .confirmation-dialog__button--primary then opened .mstrmojo-PromptOptionEditor-Editor titled Prompt options (Keep this object prompted; and use the current answers as the default selected). Hot .mstrmojo-Button Save (not .okBtn) POSTed /api/model/reports/0C8EF0EE.../instances/save => 201. File menu then Unset as Template. Still on copy oid, never source 3F1269F1.
+## playwright-cli click of File > Set as Template span after a real-pointer File open times out as not-visible; JS file.click() then span.click() in one eval actuates.
+
+```text
+playwright-cli --raw eval '() => { const file=document.querySelector("[data-feature-id=report-authoring-menubar-file]"); file.click(); const li=document.querySelector("[data-feature-id=report-authoring-menubar-file-set-as-template]"); const sp=li.querySelector("span[role=button]"); if (getComputedStyle(li).visibility!=="visible") return {clicked:false}; sp.click(); return {clicked:true, text:sp.innerText.trim()}; }'
+```
+
+Evidence: Same File-open recipe as Save (mousemove 80,20 down/up then playwright-cli click '[data-feature-id=report-authoring-menubar-file-set-as-template] span[role=button]') timed out: locator resolved to the Set as Template span but 'element is not visible' across retries; confirmation dialog never opened. Immediately afterwards one-eval file.click() + span.click() returned clicked:true with li visibility visible and opened .confirmation-dialog__overlay. A stale .ant-tooltip count was 1 at JS-click time.
+## Save As Set as Template checkbox does not toggle on JS click; real-pointer click on the checkbox span (not the 0x0 inner input) does.
+
+```text
+const cb=document.querySelector('.mstrmojo-setAsTemplate-checkbox'); const r=cb.getBoundingClientRect(); /* playwright-cli mousemove Math.round(r.x+12) Math.round(r.y+r.height/2); mousedown; mouseup */ cb.getAttribute('aria-checked') // => 'true'. Do not use cb.click() or click the hidden input.
+```
+
+Evidence: On .mstrmojo-SaveAsEditor, span.mstrmojo-setAsTemplate-checkbox JS .click() left aria-checked=false. Inner input#mstr733_input has 0x0 rect. Real pointer mousemove to span left+12px vertical center then mousedown/mouseup flipped aria-checked to true. Name RPT_NormalObjectPrompt_SetAsTemplate_s47 and Save in an earlier run were unchanged.

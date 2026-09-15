@@ -42,6 +42,7 @@ import { buildShardContext } from '../test-plan/shardContext.mjs'
 import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsRepository.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
+import { harvestStagedUsage } from '../run-reporting/usageHarvest.mjs'
 
 // Global constraint: "three planner attempts" (rewrite requests) / mirrors
 // stageLimits.mjs's MAX_SPAWN_ATTEMPTS for the base wave — kept a local
@@ -200,6 +201,13 @@ async function settleStagedShard(runDir, shardId, allowedUnitIds, canonicalText)
   if (!existsSync(stagingPath)) return { promoted: false }
   const stagedText = await readFile(stagingPath, 'utf8')
   if (stagedText === canonicalText) return { promoted: false }
+
+  await harvestStagedUsage({
+    runDir,
+    label: `test-plan-shard-${shardId}`,
+    agentName: 'qa-test-planner',
+    stagedPath: stagingPath,
+  })
 
   const checkout = { stagingPath, shardId, expectedSha256: sha256Bytes(canonicalText), allowedUnitIds, actor: 'planner' }
   try {

@@ -1800,6 +1800,125 @@ playwright-cli click 'input[type=checkbox][data-qa-yr-cb="1"]'
 ```
 
 Evidence: Consumption Filter Data Based On Year element picker row 2021 has col-id=selected wrapping a raw input[type=checkbox] (no ag-checkbox-input-wrapper). playwright-cli click of the name cell 2021 left checked=false and Done disabled. Click of input[type=checkbox] in that row checked it and enabled Done.
+## Library Global Search by object GUID returns zero results and a Resource-not-found Server Error; search the logical name then match the oid in the result-row href.
+
+```text
+playwright-cli fill '[data-feature-id=navbar-search-input]' 'RPT_NormalObjectPrompt'; playwright-cli press Enter; // then click .mstrd-GlobalSearchResultListItem-link whose href contains the oid. Do not search the GUID itself.
+```
+
+Evidence: Global Search fill+Enter of oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD showed All (0) Reports (0) plus Server Error Resource not found; POST /api/searches/objects?...extraFilter=SUPPORTED_REPORTS_IN_LIBRARY_ONLY => 404. Name search RPT_NormalObjectPrompt returned All (158) Reports (158) with first row href .../0C8EF0EE9F4988A505BC08B2A2E1D2DD By mstr1 Modified 9min ago.
+## Library Global Search Server Error Resource not found (objects?type=55 404) intercepts the first result-link click; dismiss OK then retry opens consumption.
+
+```text
+playwright-cli click '.mstrd-MessageBox .mstrd-ActionLinkContainer-text'; sleep 10; playwright-cli click '[data-qa-gs=orig] .mstrd-GlobalSearchResultListItem-link'
+```
+
+Evidence: Global Search of RPT_NormalObjectPrompt showed the oid-correct row (href 0C8EF0EE9F4988A505BC08B2A2E1D2DD, My Library (1)) while .mstrd-MessageBox overlay 'Server Error Resource not found' intercepts the first name-link click. Console: GET /api/objects/0C8EF0EE9F4988A505BC08B2A2E1D2DD?type=55 => 404. Dismiss .mstrd-MessageBox .mstrd-ActionLinkContainer-text OK, wait 8-10s, retry name-link: consumption tab opened /K53--K46. Did not reload. Screenshot 007-messagebox-blocking-open.png.
+## My Library tab of Global Search uses .mstrd-SearchResultListItem-link, not .mstrd-GlobalSearchResultListItem-link.
+
+```text
+const names=[...document.querySelectorAll('.mstrd-SearchResultListItem-link')].map(a=>({name:a.textContent.trim(),href:a.getAttribute('href')})); // All-tab twin .mstrd-GlobalSearchResultListItem-link is 0 on My Library
+```
+
+Evidence: Global Search All tab rows are .mstrd-GlobalSearchResultListItem-link. After clicking My Library (6), those nodes are 0; visible rows are .mstrd-SearchResultListItem-link (RPT_SQL_Saved, RPT_ValuePrompt, RPT_AdvancedSort, RPT_TemplateSource_001, RPT_NormalObjectPrompt, RPT_HierarchyAttrPrompt).
+## A second Library consumption tab of the same report while a leftover /K53--K46 instance is already open can surface Server Error titled Library | Login with no login form; dismiss OK does not hydrate; retry from Global Search succeeds.
+
+```text
+playwright-cli tab-select 0
+playwright-cli click '[data-qa-gs=original] .mstrd-GlobalSearchResultListItem-link'
+# if title Library | Login and loginForm false: dismiss .mstrd-ActionLinkContainer OK, wait 8-10s, retry once from search. Do NOT reload. Do NOT treat as logout.
+```
+
+Evidence: While leftover original consumption tab 4 already held /K53--K46 for F9D238CF954AFB28C9909C9E0DA02B92, a Global Search name-link open created tab 6 titled Library | Login with #loginForm absent, body Server Error Sorry, an error has occurred. OK Send Email plus Page 1 of 0. Dismiss .mstrd-ActionLinkContainer OK left empty Page 1 of 0. Did not reload. Did not login. Retry from healthy Global Search tab opened tab 7 .../F9D238CF.../K53--K46 with Customer/Year grid. Leftover /edit tab 1 was not File > Saved.
+## My Library shortcut reopen of shared Save As copy 0C8EF0EE after Pause-then-Save can reopen a later leftover persist-list instance with no Country (in list USA) on REPORT FILTERS.
+
+```text
+playwright-cli click 'a[data-feature-id=navbar-go-to-home]'; playwright-cli fill '[data-feature-id=navbar-search-input]' 'RPT_NormalObjectPrompt'; playwright-cli press Enter; playwright-cli click '[data-feature-id=library-search-mylibrary-tab]'; const want='0C8EF0EE9F4988A505BC08B2A2E1D2DD'; const a=[...document.querySelectorAll('.mstrd-SearchResultListItem-link')].find(x=>(x.getAttribute('href')||'').toUpperCase().includes(want)); a.setAttribute('data-qa-gs','1'); playwright-cli click '[data-qa-gs="1"]'; /* tab-select consumption */ playwright-cli click '.mstrd-FilterSummaryBar-viewAll'; /* oracle: panel innerText Country/USA */
+```
+
+Evidence: After scenario-42 authoring Pause-then-Save (Country USA + Region Northeast, 24 Rows, Last Updated 09/14/2026 12:50:52 PM), this consumption unit went home, committed Global Search RPT_NormalObjectPrompt, clicked [data-feature-id=library-search-mylibrary-tab], and opened .mstrd-SearchResultListItem-link href .../0C8EF0EE9F4988A505BC08B2A2E1D2DD (not source 3F1269F1). New tab /K53--K46 consumption-mode: FilterSummaryBar REPORT FILTERS Region Northeast only plus VIEW FILTERS Category (in list Electronics); expanded .mstrd-FilterSummaryPanel also hasCountry=false hasUSA=false; footer 7 Rows Last Updated 09/14/2026 2:45:20 PM; headers Category/Subcategory/Cost; first row Cameras $1,021,946. Did not File > Save.
+## After discard-answers Save on shared copy 0C8EF0EE, All-tab search-open still skips .mstrPromptEditor and reuses leftover persist-list (Last Updated 2:45:20 PM, VIEW FILTER Category Electronics) instead of first-run re-prompt.
+
+```text
+playwright-cli click 'a.mstrd-LibraryNavItem-link[data-feature-id=navbar-go-to-home]'; playwright-cli fill '[data-feature-id=navbar-search-input]' 'RPT_NormalObjectPrompt'; playwright-cli press Enter; /* click .mstrd-GlobalSearchResultListItem-link href containing 0C8EF0EE */ playwright-cli tab-select <new>; playwright-cli --raw eval '() => ({ promptVis:!![...document.querySelectorAll(".mstrPromptEditor")].find(e=>e.offsetParent), footer:(document.querySelector(".report-footer__right")||{}).textContent, headers:[...document.querySelectorAll(".ag-header-cell")].filter(e=>e.offsetHeight>0).map(e=>(e.innerText||"").trim()) })' /* discard first-run: promptVis true Selected:(none) 0 Rows; leftover trap: promptVis false + Subcategory + VIEW FILTERS Electronics + Last Updated 2:45:20 PM */
+```
+
+Evidence: After scenario-45 authoring File>Save keep-prompted + discard current answers (saveAsWithAnswers:false, object-prompt defaultAnswer:[]), this secondary went Library home then committed Global Search All-tab name-link href 0C8EF0EE9F4988A505BC08B2A2E1D2DD. New tab /K53--K46 (no /edit, not source 3F1269F1). promptVis false, promptAny 0, iframes []. Footer 7 Rows, 1 Columns Last Updated 09/14/2026 2:45:20 PM (unchanged from scenario-43 leftover). Headers Category+Subcategory+Cost. VIEW FILTERS Category In List Electronics. Cells Cameras $1,021,946 ... Total $4,909,404. Add to Library already unmounted; navbar-reprompt present. Network: POST dossiers/instances 201 then POST model/reports/0C8EF0EE/instances?newDocumentInstance=false&useDocumentInstance=true 201; GET checkPrompted=true 200. Authoring first-run oracle was promptVis true Selected:(none) 0 Rows. Did not File > Save. Did not click navbar-authoring-enter.
+## MessageBox OK on consumption Page cannot be loaded can navigate the dossier tab to Library home instead of remaining on the report.
+
+```text
+/* do not click MessageBox OK if you need to keep the dossier tab; screenshot details first; reopen via tab-new of the oid */
+```
+
+Evidence: On certified 0C8EF0EE /K53--K46 hasError consumption (Page cannot be loaded, 0 Rows), playwright-cli click of unique div.mstrd-ActionLinkContainer-text:text-is(OK) navigated that same tab to Library home title Strategy-Default /app. Certified icon and the dossier URL were gone. Retry required a new Global Search or tab-new.
+## Library Global Search name-link for a SQL-view report is /app/<proj>/<oid>/edit?sv, not consumption /K53--K46. Clicking it enters the editor; a consumption-only unit must tab-new /app/<proj>/<oid>/ instead.
+
+```text
+playwright-cli fill '[data-feature-id=navbar-search-input]' 'RPT_SqlView'; playwright-cli press Enter; const a=[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem-link')].find(x=>(x.getAttribute('href')||'').toUpperCase().includes('8740B5910B45629C437930AD42414324')); // href ends /edit?sv — do NOT click. playwright-cli tab-new 'https://<host>/MicroStrategyLibrary/app/<proj>/8740B5910B45629C437930AD42414324/'
+```
+
+Evidence: Committed Global Search of logical name RPT_SqlView on tec-l-1183620: All (165) Reports (165). First All-tab .mstrd-GlobalSearchResultListItem-link name RPT_SqlView href=/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/8740B5910B45629C437930AD42414324/edit?sv. Sibling SQL-view rows also used /edit?sv (RPT_SqlViewOverwriteTarget, viewFilterWithPrompt-sqlview). Ordinary report RPT_NormalObjectPrompt href had no /edit. Screenshot 003-search-rpt-sqlview.png.
+## Certified Max-rows-10 consumption reopen of original shortcut 0C8EF0EE stays certified but QueryEngine -2147205488 blanks the grid instead of truncating to at most 10 rows.
+
+```text
+href .../0C8EF0EE9F4988A505BC08B2A2E1D2DD/K53--K46; .mstrd-CertifiedIcon[aria-label=Certified]; footer 0 Rows, 0 Columns; MessageBox current limit: 10 Error Code= -2147205488; POST .../instances => 500
+```
+
+Evidence: Secondary consumption reopen of certified Save As copy RPT_NormalObjectPrompt oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD: leftover /K53--K46 plus committed Global Search name-link (search-row .mstrd-CertifiedIcon count 1) plus tab-new retry. All three stayed consumption-mode (no /edit), title-bar .mstrd-CertifiedIcon[aria-label=Certified], footer 0 Rows, 0 Columns, 0 .ag-cell. .mstrd-MessageBox-detailsBtn JS click expanded QueryEngine Error Code= -2147205488 Jobs 8092 then 8099: Maximum number of results rows per report exceeded the current limit: 10. POST /api/model/reports/0C8EF0EE.../instances 500 and GET dossiers/.../instances?includeTOC=true 500. Did not click MessageBox OK. Did not click navbar-authoring-enter. Source 3F1269F1 not File>Saved.
+## A Library SQL-view Save As copy keeps the Global Search name-link /edit?sv shape; that href still enters the editor, so a consumption-only reopen must tab-new /app/<proj>/<newOid>/ instead of clicking search.
+
+```text
+playwright-cli fill '[data-feature-id=navbar-search-input]' 'RPT_SqlView_DM_Profit_20260914T094950'; playwright-cli press Enter; playwright-cli click '[data-feature-id=library-search-reports-tab]'; const a=[...document.querySelectorAll('.mstrd-GlobalSearchResultListItem-link')].find(x=>(x.getAttribute('href')||'').toUpperCase().includes('0C1B62450244851C726D37A27BFDFC97')); // href ends /edit?sv — do NOT click. playwright-cli tab-new '.../app/<proj>/0C1B62450244851C726D37A27BFDFC97/'
+```
+
+Evidence: After File>Save As of RPT_SqlView 8740B591 to RPT_SqlView_DM_Profit_20260914T094950 oid 0C1B62450244851C726D37A27BFDFC97, committed Global Search Reports-tab first hit name RPT_SqlView_DM_Profit_20260914T094950 href=/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0C1B62450244851C726D37A27BFDFC97/edit?sv. Original RPT_SqlView still 8740B591/edit?sv. Source viewFilterWithPrompt-sqlview FC788D11 still separate /edit?sv. Did not click the /edit?sv row.
+## When a Library SQL-view consumption grid is 0 Columns because a Cost-equals prompt excludes all data, derived-metric presence is still on DocModel datasets units and on the same oid's /edit REPORT OBJECTS — do not treat empty .ag-header-cell as DM_Profit absent.
+
+```text
+const dm=Object.values(mstrmojo.all).find(w=>w&&w.scriptClass==='mstrmojo.vi.models.DocModel'); const units=[]; const walk=(o,d)=>{ if(!o||d>6) return; if(Array.isArray(o)){o.forEach(x=>walk(x,d+1)); return;} if(typeof o!=='object') return; const n=o.n||o.name||o.alias; if(n&&/DM_Profit|Cost|Revenue|Category/.test(String(n))) units.push(String(n)); for (const k of Object.keys(o).slice(0,30)) { if(['parent','model','docModel','controller'].includes(k)) continue; try{walk(o[k],d+1)}catch(e){} } }; walk(dm.datasets||dm.data||dm.defn||dm,0); // => includes DM_Profit even when .ag-header-cell is []
+```
+
+Evidence: New SQL-view copy 0C1B6245 consumption /K53--K46 after Number prompt Apply (1000000 then 0): footer 0 Rows, 0 Columns, No data returned because REPORT FILTERS Cost equals <prompt> plus VIEW FILTERS Revenue greater than 5000. .ag-header-cell count 0 so DM_Profit is not readable as a grid column. Same-oid rebound /edit REPORT OBJECTS = Category 6, Cost, DM_Profit, Revenue; toolbar Switch to SQL View. Consumption DocModel.datasets walk listed units Category 6, Cost, DM_Profit, Revenue. Original 8740B591 consumption Last Updated stayed 09/14/2026 5:27:43 PM with bodyHasDM false.
+## After SQL-view Save As overwrite, a leftover consumption tab of the target oid keeps the pre-overwrite instance; only a fresh tab-new /app/<proj>/<oid>/ (not search /edit?sv) shows the replaced definition (here Number prompt instead of Subcategory).
+
+```text
+playwright-cli tab-new 'https://<host>/MicroStrategyLibrary/app/<proj>/DA5977F57E43003D0E33FC8260D5E934/'; // wait /K53--K46. Do NOT reuse an already-open /K53--K46 tab of the same oid. Search href .../edit?sv is SQL-view identity only — do not click.
+```
+
+Evidence: Pre-overwrite target DA5977F57 consumption prompted Subcategory element-list; Add All Apply 24 Rows 3 Columns Last Updated 09/14/2026 6:08:31 PM; cells rgb(255,255,255). After overwrite, leftover tab 5 still that old instance. Fresh tab-new .../DA5977F57.../ prompted Number (RPT_SqlView definition) default 0; Last Updated 09/14/2026 6:20:56 PM; REPORT FILTERS Age Range + Cost equals 0. Search still /DA5977F57.../edit?sv and original /8740B591.../edit?sv. Do not click /edit?sv; do not use leftover tab for post-overwrite theme.
+## A consumption-only SQL-view Save As isolation check must use DocModel datasets units on both oids, not Last Updated and not empty .ag-header-cell: the new copy lists DM_Profit even with 0 Columns, the original does not, and Last Updated on a fresh tab-new is this-open clock.
+
+```text
+const walkUnits=(oidHint)=>{ const dm=Object.values(mstrmojo.all).find(w=>w&&w.scriptClass==='mstrmojo.vi.models.DocModel'); const units=[]; const walk=(o,d)=>{ if(!o||d>6) return; if(Array.isArray(o)){o.forEach(x=>walk(x,d+1)); return;} if(typeof o!=='object') return; const n=o.n||o.name||o.alias; if(n&&/DM_Profit|Cost|Revenue|Category/.test(String(n))) units.push(String(n)); for (const k of Object.keys(o).slice(0,30)) { if(['parent','model','docModel','controller'].includes(k)) continue; try{walk(o[k],d+1)}catch(e){} } }; walk(dm.datasets||dm.data||dm.defn||dm,0); return [...new Set(units)]; }; // new oid => includes DM_Profit; original 8740B591 => Category 6, Cost, Revenue. Do NOT treat .report-footer__right Last Updated or empty .ag-header-cell as isolation. Search href /edit?sv is SQL-view identity — do not click; stay on /K53--K46.
+```
+
+Evidence: Secondary consumption of Save As copy RPT_SqlView_DM_Profit_20260914T094950 oid 0C1B62450244851C726D37A27BFDFC97 at /K53--K46 (no /edit): Number prompt Apply 1000000; footer 0 Rows, 0 Columns; .ag-header-cell 0. DocModel datasets walk units Category 6, Cost, DM_Profit, Revenue. Search Reports-tab name-link href .../0C1B6245.../edit?sv (not clicked). Fresh tab-new of original 8740B5910B45629C437930AD42414324 /K53--K46 title RPT_SqlView: DocModel units Category 6, Cost, Revenue (no DM_Profit); visibleDM []; Last Updated 09/14/2026 6:39:46 PM (this-open clock, not authoring leftover 5:27:43 PM). Did not click navbar-authoring-enter. Never File > Save onto 8740B591 or source FC788D11.
+## Fresh Reports-tab consumption of exclusive clone RPT_S36_RowLimit returns 4 rows (at most 10) on Category/Cost with Region Northeast even when authoring could not set named Max rows 10 and skipped File>Save; leftover /edit and My Library persist-list are not the oracle.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing 9539A9DBED48CA25F6B93C82E4FA8C1D */; playwright-cli --raw eval '() => ((document.querySelector(".report-footer__right")||{}).innerText||"").replace(/\\s+/g," ").trim()'
+# => 4 Rows, 1 Columns (Last Updated: 09/15/2026 8:18:44 AM)
+```
+
+Evidence: Fresh Reports-tab search-open of exclusive clone RPT_S36_RowLimit oid 9539A9DBED48CA25F6B93C82E4FA8C1D at /K53--K46 (not leftover /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis false; consumption-mode; headers Category/Cost; cells Books $506,490 / Electronics $4,909,404 / Movies $938,491 / Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 8:18:44 AM) this-open clock; visRows 4; atMost10 true; FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast; POST .../instances 201 messageId A19D4B8903425B09E0093BB747AF3D49. Authoring did not File>Save Max rows 10. My Library (98) .mstrd-SearchResultListItem-link href still .../9539A9DBED48CA25F6B93C82E4FA8C1D (not clicked). Screenshots 003/004/005/006.
+## Fresh Reports-tab consumption of Save As copy S38_RowLimit_20260915T0411 shows the default 4-row Category/Cost grid with no Max rows 10 on the copy; 4 rows is not evidence the named Max rows 10 manipulation persisted. Original clone also lacks Max rows 10 and My Library still points at the original oid.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing E65DCB9E694F3F7DEA0D2C8EB41B86B8 */; /* Apply defaults if .mstrPromptEditor visible */ playwright-cli --raw eval '() => ({ footer: ((document.querySelector(".report-footer__right")||{}).innerText||"").replace(/\\s+/g," ").trim(), rows: [...document.querySelectorAll(".ag-center-cols-container .ag-row")].filter(e=>e.offsetHeight>0).map(r=>[...r.querySelectorAll(".ag-cell")].map(c=>(c.innerText||"").trim())), bar: ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim(), hasMaxRows: /Max rows/i.test(document.body.innerText||"") })'
+# copy => footer 4 Rows, 1 Columns; rows Books/Electronics/Movies/Music; hasMaxRows false. Do not treat visRows 4 as Max rows 10.
+# original 0694E054 => same 4 Category/Cost rows; My Library href still original oid. Leftover My Library persist-list is not the oracle.
+```
+
+Evidence: Fresh Reports-tab search-open of Save As copy S38_RowLimit_20260915T0411 oid E65DCB9E694F3F7DEA0D2C8EB41B86B8 at /K53--K46 (not leftover /edit; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true Selected: Category Available: Subcategory Region input Northeast; Apply via div.mstrPromptEditorButtonRun. headers Category/cost1; cells Books $506,490 / Electronics $4,909,404 / Movies $938,491 / Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 12:18:48 PM) this-open clock; visRows 4; FilterSummaryBar REPORT FILTERS Region (DESC)=Northeast only; expanded panel Region Northeast; Max rows/row-limit text absent; VIEW FILTERS absent. POST .../E65DCB9E.../instances 201 messageId A07A8273404797E0E1ADE7A891205531. Authoring minted the copy via Save As 201 with named Max rows 10 absent (UI_CONTROL_ABSENT) and did not set Results Set Row Limit. Default Category/Cost grid is 4 rows; 4 rows is not evidence Max rows 10 persisted. Fresh Reports-tab search-open original RPT_S38_RowLimit oid 0694E054F14350C2CC79C8A07C97DBD6 /K53--K46 skipped prompt (Last Updated: 09/15/2026 12:07:40 PM leftover authoring stamp); same 4 Category/Cost rows; FilterSummaryBar Region Northeast only; Max rows absent. My Library (99) .mstrd-SearchResultListItem-link for RPT_S38_RowLimit still .../0694E054... (not copy E65DCB9E; not clicked as open path). Zero instances/save. Never File > Save onto copy, original, Tutorial 3F1269F1/A2F84B1B, or inventory 0C8EF0EE/6B1CA811.
+## Fresh Reports-tab consumption of overwritten RPT_S40_RowLimit_Tgt shows the default 4-row Category/Cost grid with no Max rows 10; 4 rows is not evidence the named Max rows 10 manipulation persisted.
+
+```text
+playwright-cli click '[data-feature-id=library-search-reports-tab]'; /* click .mstrd-GlobalSearchResultListItem-link href containing 9D99626CD44260B10C7141BF35EEE7BF */; /* Apply defaults if .mstrPromptEditor visible */ playwright-cli --raw eval '() => ({ footer: ((document.querySelector(".report-footer__right")||{}).innerText||"").replace(/\\s+/g," ").trim(), rows: [...document.querySelectorAll(".ag-center-cols-container .ag-row")].filter(e=>e.offsetHeight>0).map(r=>[...r.querySelectorAll(".ag-cell")].map(c=>(c.innerText||"").trim())), bar: ((document.querySelector(".mstrd-FilterSummaryBar")||{}).innerText||"").replace(/\\s+/g," ").trim(), hasMaxRows: /Max rows/i.test(document.body.innerText||"") })'
+# tgt => footer 4 Rows, 1 Columns; rows Books/Electronics/Movies/Music; hasMaxRows false. Do not treat visRows 4 as Max rows 10.
+# src 145125B3 => same 4 Category/Cost rows; My Library href still original oid. Leftover My Library persist-list is not the oracle.
+```
+
+Evidence: Fresh Reports-tab search-open of overwritten Tgt RPT_S40_RowLimit_Tgt oid 9D99626CD44260B10C7141BF35EEE7BF at /K53--K46 (not leftover /edit tab 25; not leftover My Library persist-list; not Tutorial 3F1269F1/A2F84B1B; not inventory 0C8EF0EE/6B1CA811). promptVis true Selected Category Available Subcategory Region Northeast; Apply via div.mstrPromptEditorButtonRun. headers Category/cost1; visRows 4 Books $506,490 / Electronics $4,909,404 / Movies $938,491 / Music $899,299; footer 4 Rows, 1 Columns (Last Updated: 09/15/2026 4:51:39 PM); FilterSummaryBar REPORT FILTERS Region Northeast only; visible Max rows text absent. Pre-overwrite Category/Revenue gone. Authoring Save As overwrite 201 with named Max rows 10 never applied. Default 4-row Category/Cost is not Max rows 10.
 ## Reopen a saved object — quick-search, not the home grid
 
 A freshly-saved object is NOT in the "Date Viewed" home grid (it sorts by view recency, and saving

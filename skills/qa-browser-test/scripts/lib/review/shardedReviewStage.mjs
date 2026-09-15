@@ -56,6 +56,7 @@ import {
 import { computeRewriteRequestId, sortUnitIdsInShardOrder } from '../pipeline/progressPlanningStage.mjs'
 import { countRewriteRoundsFor, findActiveRewriteEvent, rewriteRequestFromEvent } from '../unit-commit/rewriteRequestEvents.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
+import { harvestStagedUsage } from '../run-reporting/usageHarvest.mjs'
 const LEGACY_REVIEW_RESULT_FILENAME = 'review_result.md'
 const REVIEWS_DIRNAME = 'reviews'
 const TARGET_FAMILY_DIRNAME = 'test-plan'
@@ -154,6 +155,15 @@ function targetsMatch(a, b) {
   return !!a && !!b && a.kind === b.kind && a.shard_id === b.shard_id
 }
 
+async function harvestReviewStagingUsage(runDir, targetId, stagingPath) {
+  await harvestStagedUsage({
+    runDir,
+    label: `test-plan-review-${targetId}`,
+    agentName: 'qa-test-reviewer',
+    stagedPath: stagingPath,
+  })
+}
+
 // I/O: read + interpret whatever is currently canonical/staged for one target
 // against `built` (the freshly computed prompt + expected input_hashes for its
 // CURRENT content). Never mutates progress; only ever reads/writes under
@@ -190,6 +200,8 @@ async function settleTarget(runDir, targetId, expectedTarget, built, validateCon
   if (!validated.ok) return { decision: 'pending' }
 
   if (!hashesMatch(validated.result.input_hashes, built.inputHashes)) return { decision: 'pending' }
+
+  await harvestReviewStagingUsage(runDir, targetId, stagingPath)
 
   if (validated.result.verdict === 'PASS') {
     await writeFileAtomic(canonicalPath, canonicalLeanJson(validated.result))

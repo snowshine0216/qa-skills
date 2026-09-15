@@ -392,3 +392,31 @@ playwright-cli press Enter
 ```
 
 Evidence: ALL OBJECTS search FLT_ByRegion_001 returned 6 fuzzy rows and no exact Filter named FLT_ByRegion_001. Inventory alias search FLT_NestedPrompt_Region returned one .objectBrowserContainer .object-item-container aria Filter, FLT_NestedPrompt_Region. icon-objects-filter. Tree path Public Objects > Reports > BCIN-8324. Shortcut Edit helper path Public Objects > Reports > BCIN-8324. GET /api/objects/2F6D155E1945F43A8698E8821CE15A4F?type=1 => 200.
+## ALL OBJECTS search-results right-click Add to Report Filter does not open for Prompt, Year. even though Attribute, Year. on the same grid opens the documented AG Grid menu.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Prompt, Year."]' right; // ag-menu-option count 0. Positive control: same click on [aria-label="Attribute, Year."] opens Add to Report Filter.
+```
+
+Evidence: On RPT_S36_PromptRF /edit ALL OBJECTS search Year, locator.click({button:'right'}) on .objectBrowserContainer .object-item-container[aria-label="Prompt, Year."] opened 0 .ag-menu / 0 .ag-menu-option (row vis x=17 y=808). The same gesture on Attribute, Year. immediately opened visible .ag-menu 200x250 with Add to Report Objects/Rows/Columns/Page-by/Report Filter/Edit/Preview/Properties. Prompt, year_prompt. also opened no menu. Tree Public Objects > Prompts has Choose one or more years / Elements of Copy of Year but no node titled Year.
+## Object-prompt Category on rows: replace with Attribute Region via AG Grid Add to Rows; Prompt, Region. is absent and click-right snapshot delay empties the menu
+
+```text
+await page.locator('.objectBrowserContainer .object-item-container[aria-label="Attribute, Region."]').first().click({button:'right'}); const opt=[...document.querySelectorAll('.ag-menu-option')].find(e=>e.getBoundingClientRect().width>2 && /Add to Rows/.test(e.innerText||'')); opt.setAttribute('data-qa-add-rows','1'); // then playwright-cli click '[data-qa-add-rows]'
+```
+
+Evidence: RPT_S36_PromptDZ /edit Rows chip was Category (editor-panel-card attribute-card icon-attribute, object-prompt answer). ALL OBJECTS search Region listed Attribute, Region. first and 0 Prompt, *Region* rows. Search prompt Region found Prompt, Object prompt(region, call center, country). but no Prompt, Region. playwright-cli click Attribute, Region. right then snapshot left .ag-menu-option=[] and .ant-dropdown 0x0. Atomic run-code right-click+evaluate saw AG Grid items Add to Report Objects|Add to Rows|Add to Columns|Add to Page-by|Add to Report Filter|Edit|Preview|Properties; ant-dropdown still 0x0. Tagged visible .ag-menu-option Add to Rows and clicked it; Rows became Category, Region.
+## ALL OBJECTS search-results right-click Add to Report Filter does not open for Prompt, Year. even though Attribute, Year. on the same grid opens the documented AG Grid menu.
+
+```text
+playwright-cli click '.objectBrowserContainer .object-item-container[aria-label="Prompt, Year."]' right; // ag-menu-option count 0. Positive control: same click on [aria-label="Attribute, Year."] opens Add to Report Filter. Do not substitute Attribute Year into Report Filter.
+```
+
+Evidence: On exclusive clone RPT_S38_PromptRF 58C54D64E745BA1B05ACEC8A943E6CF5 /edit ALL OBJECTS search Year, locator.click({button:'right'}) on .objectBrowserContainer .object-item-container[aria-label="Prompt, Year."] opened 0 .ag-menu / 0 .ag-menu-option (row vis x=27 y=791). Same gesture on Attribute, Year. immediately opened visible .ag-menu 200x250 with Add to Report Objects/Rows/Columns/Page-by/Report Filter/Edit/Preview/Properties. FILTER stayed Shortcut to a Filter hover Filter, Region Filter. File>Save As unique name S38_PromptRF_20260915T0255 oid D84B2E5A024E6C0E529F78B9E8421AFB POST saveAs 201 Confirm Overwrite absent.
+## Object-prompt Category on rows: replace with Attribute Region via AG Grid Add to Rows; Prompt, Region. is absent and a later click on the tagged Add to Rows option misses after the menu is gone.
+
+```text
+await page.locator('.objectBrowserContainer .object-item-container[aria-label="Attribute, Region."]').first().click({button:'right'}); const opt=[...document.querySelectorAll('.ag-menu-option')].find(e=>e.getBoundingClientRect().width>2 && /Add to Rows/.test(e.innerText||'')); opt.setAttribute('data-qa-add-rows','1'); // click the tag in the SAME run-code before returning
+```
+
+Evidence: On exclusive clone RPT_S40_PromptDZ_Src 03B091DBA94C1373ED3030B938DD7602 /edit, ALL OBJECTS search Region listed Attribute, Region. first and 0 Prompt, *Region* rows. Atomic run-code locator.click({button:right}) on .objectBrowserContainer .object-item-container[aria-label="Attribute, Region."] opened AG Grid items Add to Report Objects|Add to Rows|Add to Columns|Add to Page-by|Add to Report Filter|Edit|Preview|Properties; .ant-dropdown 0x0. Tagged visible .ag-menu-option Add to Rows. Subsequent playwright-cli click [data-qa-add-rows] reported does not match any elements (menu gone after the follow-up eval). EDITOR Rows were Category, Region; Category span.clear-icon then left Region only.
