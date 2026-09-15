@@ -146,6 +146,9 @@ async function ingestCohort({
 }
 
 export async function runIngestCohort(options = {}) {
+  if (options.republishFrom) {
+    return { crawled: false, caseRefs: options.republishFrom.caseRefs ?? [] }
+  }
   return withRefreshLock(options.outputRoot, () => ingestCohort(options))
 }
 

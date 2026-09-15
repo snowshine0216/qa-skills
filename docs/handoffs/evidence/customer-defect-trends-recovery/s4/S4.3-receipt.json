@@ -1,0 +1,336 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "4",
+  "workItemId": "S4.3",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": [
+    "R02",
+    "R03",
+    "R04",
+    "R10",
+    "R11"
+  ],
+  "packetDigest": "deef2f1c3cfe03165e58b792d628cee053a1bbbbdb00355ed0c31307689985b7",
+  "planApproval": "user-message:2026-09-15-approve-stage4-plan",
+  "contractRevision": {
+    "revision": 12,
+    "sha256": "676ee7c4a89a0c83b9441bb23b166d33bc3f5de2c7b90e6127c7d670672e587c"
+  },
+  "implementationPlanSha256": "6acd9f5eb0af3c733553e512a998e3b61fd3353ac837c75ef0cd7336893fa9ee",
+  "model_source": "parent_attested_runtime",
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/execution.mjs",
+      "sha256": "c7a9e0a62ffa6bcffd7e52594cf679fb39c2aedc8b42883ad96f4ed95449bd3f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/executionStore.mjs",
+      "sha256": "1d979b4fc097f8bb609e7f20a37d15d42e9deae6b4c7343bd0798eae7269e2d3"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/executionIdentity.mjs",
+      "sha256": "2ac14064faf7eed95c7e460d714192a4d26a8e9cd721ef7b413aad12645335c8"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/executionOrder.mjs",
+      "sha256": "29dde9d6bba8901a5376fffdc499a77157a4025042a08cdab8df96fdd032c748"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/executionSources.mjs",
+      "sha256": "c515a9e3099f1573621a4098aace6e4eacdf291007f4c6b8218174d89ef6cd32"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/delivery/artifact.mjs",
+      "sha256": "3e4beb1f74621430da6087c909737fd06d067b81bb235207a71f9b3c71c1cd23"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/delivery/equivalence.mjs",
+      "sha256": "1e8b2a7e4350cfd72ef772813837ec098cbe397f5a22796a392bc6f870d5a5ee"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+      "sha256": "888ac42ebe6368215daffe512a6e5315c7b9513704b93508ad01645c9340ba02"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/execution.test.mjs",
+      "sha256": "5b916e47a16594b87b38f9e120acb9d825351b24e744dd335eec93cc8f6de7f3"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/executionStore.test.mjs",
+      "sha256": "271cd4419aac252df1f5061a4a3b3ef0cf4bccb8b53f850bbb6e1c678c89808e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/evidence/fixtures/executionSources.mjs",
+      "sha256": "a258484dfbad5bba8e5bd828673bd4b10b85d9e4d78d6a6c273e2ac669bc4818"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/execution-red-green.json",
+      "sha256": "470811148a6cf358350f2624bb01b20eb9dc73ffefbcfed1fa93f32f3a4f149d",
+      "primarySha256": "903ceaddbfeb0d00da04c1bdb581c8e06bf653bffd8106d5518a75f5a93328cf"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/original-execution-source-index.json",
+      "sha256": "769d0fb1b2bcdf9fff5e1b01f371836223886a2b5048b21ee230cb92f1df819d",
+      "primarySha256": "7994415c551bf182c2cd42ff9ff4ce4b5f83e125b057b1c6cc00a75b6705d789"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.3-receipt.json"
+    }
+  ],
+  "functions": [
+    "listExecutionSources",
+    "readExecutionSource",
+    "normalizeExecutionHistory",
+    "normalizeOriginalAttemptIdentity",
+    "orderExecutionEvents",
+    "joinPlanToAttempts",
+    "summarizeExecuted",
+    "validateArtifactEquivalence",
+    "resolveArtifactApplicability",
+    "resolveRevalidation"
+  ],
+  "redEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/execution.test.mjs skills/customer-defect-trends/scripts/test/evidence/executionStore.test.mjs skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+    "failingTitles": [
+      "bare equivalent flag cannot certify relevant artifact equivalence",
+      "unknown expected product identity does not certify applicability",
+      "tool repository SHA never substitutes for product artifact",
+      "same title without check identity is only a candidate",
+      "stable check ID and validated plan identity join",
+      "event ordering is deterministic",
+      "post-cutoff attempts stay visible as later evidence",
+      "skip blocked cancelled and running are not completed",
+      "missing or conflicting duplicate attempt ID is unknown",
+      "equivalent backport needs relevant-content proof",
+      "equal time conflicting outcomes remain unknown without authoritative sequence",
+      "archived and current copies of one attempt count once",
+      "v2 summary totals cannot manufacture attempts",
+      "original v3 journal and legacy attempt files retain source identities",
+      "execution source budget reports every inspected and skipped run",
+      "execution source reader rejects traversal symlink escape and digest drift",
+      "derived v3 attempt zero is not actual execution",
+      "v3 settled run is not a completed check census"
+    ],
+    "excerpts": [
+      {
+        "kind": "assertion",
+        "title": "bare equivalent flag cannot certify relevant artifact equivalence",
+        "excerpt": "AssertionError: expected 'applicable_equivalent' to be 'unknown' // Object.is equality"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "unknown expected product identity does not certify applicability",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'map')"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "tool repository SHA never substitutes for product artifact",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'productIdentity')"
+      },
+      {
+        "kind": "assertion",
+        "title": "same title without check identity is only a candidate",
+        "excerpt": "AssertionError: expected 'supported' to be 'unknown' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "stable check ID and validated plan identity join",
+        "excerpt": "AssertionError: expected 'unknown' to be 'supported' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "event ordering is deterministic",
+        "excerpt": "AssertionError: expected 'a1' to be 'a2' // Object.is equality"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "post-cutoff attempts stay visible as later evidence",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'map')"
+      },
+      {
+        "kind": "assertion",
+        "title": "skip blocked cancelled and running are not completed",
+        "excerpt": "AssertionError: Target cannot be null or undefined."
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "missing or conflicting duplicate attempt ID is unknown",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading '0')"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "equivalent backport needs relevant-content proof",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'productIdentity')"
+      },
+      {
+        "kind": "assertion",
+        "title": "equal time conflicting outcomes remain unknown without authoritative sequence",
+        "excerpt": "AssertionError: expected 'supported' to be 'unknown' // Object.is equality"
+      },
+      {
+        "kind": "assertion",
+        "title": "archived and current copies of one attempt count once",
+        "excerpt": "AssertionError: Target cannot be null or undefined."
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "v2 summary totals cannot manufacture attempts",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'locator')"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "original v3 journal and legacy attempt files retain source identities",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'locator')"
+      },
+      {
+        "kind": "assertion",
+        "title": "execution source budget reports every inspected and skipped run",
+        "excerpt": "AssertionError: expected true to be false // Object.is equality"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "execution source reader rejects traversal symlink escape and digest drift",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'locator')"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "derived v3 attempt zero is not actual execution",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'locator')"
+      },
+      {
+        "kind": "setup-incomplete-api",
+        "title": "v3 settled run is not a completed check census",
+        "excerpt": "TypeError: Cannot read properties of undefined (reading 'locator')"
+      }
+    ],
+    "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.3-red-stdout.txt"
+  },
+  "greenEvidence": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/evidence/execution.test.mjs skills/customer-defect-trends/scripts/test/evidence/executionStore.test.mjs skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs",
+    "passCounts": {
+      "testFiles": 3,
+      "discovered": 30,
+      "executed": 30,
+      "passed": 30,
+      "failed": 0,
+      "skipped": 0
+    },
+    "discoveredTitles": [
+      "INT-01 v3 manifest without env_build_identity is unknown; v2 matching identity can apply",
+      "QNT-06 post-test relevant diff needs revalidation; equivalent backport applies; absent identity is unknown",
+      "bare equivalent flag cannot certify relevant artifact equivalence",
+      "joins a planned scenario to a matching attempt and leaves planned-only unknown",
+      "missing attempt identity stays executed unknown",
+      "a plan is not an execution",
+      "S4 retains every matching rerun in execution order while keeping the final attempt compatibility field",
+      "S4 retains v2 and v3 attempts, skips, failures and reruns without inventing an identity",
+      "S4 rejects post-cutoff or wrong-plan/product attempts as historical proof",
+      "S4 does not treat an untimed or product-unidentified attempt as historical proof",
+      "S4 consumes the frozen v3 manifest and journal shape without dropping journal events",
+      "S4 derives v3 completeness from each unit latest journal state",
+      "S4 uses canonical v3 settled states and manifest defaults for completion",
+      "unknown expected product identity does not certify applicability",
+      "tool repository SHA never substitutes for product artifact",
+      "same title without check identity is only a candidate",
+      "stable check ID and validated plan identity join",
+      "event ordering is deterministic",
+      "post-cutoff attempts stay visible as later evidence",
+      "skip blocked cancelled and running are not completed",
+      "missing or conflicting duplicate attempt ID is unknown",
+      "equivalent backport needs relevant-content proof",
+      "equal time conflicting outcomes remain unknown without authoritative sequence",
+      "archived and current copies of one attempt count once",
+      "v2 summary totals cannot manufacture attempts",
+      "original v3 journal and legacy attempt files retain source identities",
+      "execution source budget reports every inspected and skipped run",
+      "execution source reader rejects traversal symlink escape and digest drift",
+      "derived v3 attempt zero is not actual execution",
+      "v3 settled run is not a completed check census"
+    ],
+    "requiredTitles": [
+      "unknown expected product identity does not certify applicability",
+      "tool repository SHA never substitutes for product artifact",
+      "same title without check identity is only a candidate",
+      "stable check ID and validated plan identity join",
+      "event ordering is deterministic",
+      "post-cutoff attempts stay visible as later evidence",
+      "skip blocked cancelled and running are not completed",
+      "missing or conflicting duplicate attempt ID is unknown",
+      "equivalent backport needs relevant-content proof",
+      "v2 summary totals cannot manufacture attempts",
+      "original v3 journal and legacy attempt files retain source identities",
+      "execution source budget reports every inspected and skipped run",
+      "execution source reader rejects traversal symlink escape and digest drift",
+      "derived v3 attempt zero is not actual execution",
+      "v3 settled run is not a completed check census",
+      "equal time conflicting outcomes remain unknown without authoritative sequence",
+      "archived and current copies of one attempt count once",
+      "bare equivalent flag cannot certify relevant artifact equivalence"
+    ],
+    "requiredTitlesDiscovered": true,
+    "s41HistoricalRunner": {
+      "testFiles": 12,
+      "passed": 79,
+      "failed": 0
+    },
+    "s42Runner": {
+      "testFiles": 4,
+      "passed": 37,
+      "failed": 0
+    },
+    "compatibilityRunner": {
+      "command": "npx vitest run skills/qa-browser-test/scripts/test/coverage-contract/statusAggregate.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/checkJournal.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/executionContractV3.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/consumeCompatibility.test.mjs",
+      "testFiles": 4,
+      "passed": 109,
+      "failed": 0
+    }
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data",
+    "files": [
+      "execution-red-green.json",
+      "original-execution-source-index.json",
+      "S4.3-red-stdout.txt",
+      "S4.3-green-stdout.txt",
+      "S4.3-red-vitest.json",
+      "S4.3-green-vitest.json",
+      "S4.3-compat-vitest.json"
+    ],
+    "trackedProjections": [
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/execution-red-green.json",
+        "sha256": "470811148a6cf358350f2624bb01b20eb9dc73ffefbcfed1fa93f32f3a4f149d",
+        "primarySha256": "903ceaddbfeb0d00da04c1bdb581c8e06bf653bffd8106d5518a75f5a93328cf"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/original-execution-source-index.json",
+        "sha256": "769d0fb1b2bcdf9fff5e1b01f371836223886a2b5048b21ee230cb92f1df819d",
+        "primarySha256": "7994415c551bf182c2cd42ff9ff4ce4b5f83e125b057b1c6cc00a75b6705d789"
+      }
+    ]
+  },
+  "lineCounts": {
+    "skills/customer-defect-trends/scripts/lib/evidence/execution.mjs": 139,
+    "skills/customer-defect-trends/scripts/lib/evidence/executionStore.mjs": 190,
+    "skills/customer-defect-trends/scripts/lib/evidence/executionIdentity.mjs": 184,
+    "skills/customer-defect-trends/scripts/lib/evidence/executionOrder.mjs": 194,
+    "skills/customer-defect-trends/scripts/lib/evidence/executionSources.mjs": 139,
+    "skills/customer-defect-trends/scripts/lib/delivery/artifact.mjs": 93,
+    "skills/customer-defect-trends/scripts/lib/delivery/equivalence.mjs": 46,
+    "skills/customer-defect-trends/scripts/test/delivery/artifact.test.mjs": 153,
+    "skills/customer-defect-trends/scripts/test/evidence/execution.test.mjs": 509,
+    "skills/customer-defect-trends/scripts/test/evidence/executionStore.test.mjs": 187,
+    "skills/customer-defect-trends/scripts/test/evidence/fixtures/executionSources.mjs": 116,
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/execution-red-green.json": 70,
+    "docs/handoffs/evidence/customer-defect-trends-recovery/s4/data/original-execution-source-index.json": 45
+  },
+  "unresolvedClaims": [
+    "S4.4\u2013S4.6 were not started. Coverage cells, publication/CLI, and capture remain out of scope.",
+    "No global CURRENT.json was written. Subagent completion is not stage acceptance, merge, or commit.",
+    "Host could not dispatch gpt-5.6-sol-high. This receipt records model_source parent_attested_runtime and does not claim GPT-5.6 Sol runtime.",
+    "S4.1 lookup test plan-to-attempt join distinguishes matching attempts from planned-only is preserved via a v2-adapter seam: title plus matching validated plan identity may join; title without plan or check identity remains only a candidate.",
+    "Original BCIN-9122 run 20260817T050707Z-24a6b8f8 also contains scenario meta/result/attempt files (44/44/11). Listing classifies it as v3-manifest-journal; those files are extra locators, not a completed-check census.",
+    "26.09 is a source-text label in journal/manifest/task text, not a product digest. Mutable source counts were pinned at this inspection and must be re-pinned at acceptance.",
+    "qa-browser-test producer contracts were not edited. Compatibility suite ran as regression only."
+  ]
+}

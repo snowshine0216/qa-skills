@@ -92,8 +92,8 @@ function classifyApplicable(input) {
     }
     return null
   }
-  if (input.executed && input.planned !== false && input.covered !== false && input.scenarioInInventory !== false) {
-    return cellResult(input, 'applicable', null)
+  if (input.executed) {
+    return cellResult(input, 'unknown', 'absent-identity', { identityMissing: true })
   }
   return null
 }

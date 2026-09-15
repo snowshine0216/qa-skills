@@ -1,0 +1,507 @@
+{
+  "schema": "cdt-work-item-implementation-receipt/v1",
+  "stageId": "4",
+  "workItemId": "S4.5",
+  "status": "implementation-verified-awaiting-stage-evidence-acceptance",
+  "requirementIds": [
+    "R02",
+    "R03",
+    "R04",
+    "R10",
+    "R11"
+  ],
+  "packetDigest": "deef2f1c3cfe03165e58b792d628cee053a1bbbbdb00355ed0c31307689985b7",
+  "planApproval": "user-message:2026-09-15-approve-stage4-plan",
+  "contractRevision": {
+    "revision": 12,
+    "sha256": "676ee7c4a89a0c83b9441bb23b166d33bc3f5de2c7b90e6127c7d670672e587c"
+  },
+  "implementationPlanSha256": "6acd9f5eb0af3c733553e512a998e3b61fd3353ac837c75ef0cd7336893fa9ee",
+  "model_source": "parent_attested_runtime",
+  "changedFiles": [
+    {
+      "path": "skills/customer-defect-trends/scripts/cli.mjs",
+      "sha256": "e59fc4edc2e12ae3a6e11b0737980b67b897e1a242d67108179e1e6fdb250a07"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs",
+      "sha256": "7ff5b60e4b78b53be2532cc2b83bb2a273adfdb26b4f24fb93adf0f1db541113"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs",
+      "sha256": "b0a6579535eef51f78d0ec98b17d052e8fc8f5aae8b75b1444030764d05fc0f9"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/router.mjs",
+      "sha256": "a9b490bd96d56cd1af2d7e59bcbc293270c4bc4c77fa7440160c81749438ef35"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/testMatrix.mjs",
+      "sha256": "584362ad9184b6c75488ea2b004aecbe363f7796dfcad0e6b4c3476376740202"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/casePacket.mjs",
+      "sha256": "c77a1b6f697bded2d3e5092e2f5fa1f643b9d2253a9b2f30d8da158bd08a508b"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs",
+      "sha256": "ef791c89385e348c1b44c1aef7f1244b34f37dab5c4c3c4b680dbc803252ebac"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs",
+      "sha256": "65c3bbed6449980a5887d706c2216d46f383a8c0d6304fd3329476b072620fd1"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionBudget.mjs",
+      "sha256": "74f9be4d4430a7c7bda35d6f49cfe6763cfabc722ab8759e8ce50338da8a05d3"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/ingestCohort.mjs",
+      "sha256": "a5b3610575a7200f8bd5ecb37ed7d4036f19c3527748bed2894c48cb556d26f6"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionBudget.mjs",
+      "sha256": "1612f293052645570cd7def2d13d410c4ce8789333f6a3a12752e6ab978f5dec"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionConfig.mjs",
+      "sha256": "a6a7568744a5ede6ef10206defc58f6f791bd460e0a86cf91de88b69e8d7c034"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs",
+      "sha256": "510f10832c42e13ed059fc69c94642efb73d7c4f073396beb48c35bd42b7f1ec"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/historicalComplaintInputs.mjs",
+      "sha256": "8efca773105c572bc8ce5fd00a8eb898066da6d29ed7feace3375a701144084d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/publishCaseTests.mjs",
+      "sha256": "4fcb81ab53652ca077998e2085369bdb8f6098dfde91ab72acf95fc3f67bca1d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs",
+      "sha256": "c0aaaaf9ea348017171e859552069e5cee2547cb17e911df2a251139045db180"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs",
+      "sha256": "891ab8c80c6bac38657c3bc85a900b8ca86611b205be928e26fa70e1fd5ebd06"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/applicability.spec.mjs",
+      "sha256": "0ac5ba22c2d1bdc42df768e97cc4ef0eb0e7dc426c5233c5b872639171f7b2a6"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/applicability.mjs",
+      "sha256": "9fac4251dacaab89709f63c91e2dece4aa6b3bc25bce8c5e590f7391ba107cd2"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/applicability/manifest.json",
+      "sha256": "e6a815d7e4c5134cbd74acb5e28c737396a98f29684eb96c13729ec74fff32f4"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/manifest.json",
+      "sha256": "3ff353913ccf97dc2ce34777bf6336673679c81e0ec8c589dba9eb604b842c00"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+      "sha256": "707a74bd41946cc23e48cb2285d59d899c4ddcbee53b97dc1cb4fc99b03913c3"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/test-evidence/state.test.mjs",
+      "sha256": "c2c114c8611089410bd51e783612f50bed5d2d01e3ba1c25fc26d2abd7a9d64d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/testMatrix.test.mjs",
+      "sha256": "b9539a1d83de042dab4d59f381789d0a08911626cc3d133b1383093d58dbb64c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs",
+      "sha256": "b7082489a726d861428db20a6d68a08b053ab3ca8b4fa54ab16de7e95a8593b1"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs",
+      "sha256": "bb04594122c5f3e872cd7febf698c03f4d2e9b76491c5aeee2a6bb8807a77042"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/ingestCohort.test.mjs",
+      "sha256": "7b955cc40533be8ab25d5467dd61f71a0901b2e79bcddd8c505150970342fa3d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionBudget.test.mjs",
+      "sha256": "a3c692f6da3dd799e7949864dc5ac191b10e9e11825bf531daf3743944c20b81"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionCli.test.mjs",
+      "sha256": "5614955ddd7a9437dcfaf9c243b43ac679a2cf656c520b57691939ca897c8d35"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionConfig.test.mjs",
+      "sha256": "0a3f5ca2c54c23b8e571f233344d66e4d304c19926c97f1ce3e23087b69aefe3"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs",
+      "sha256": "cddcb04e8ae0d5668b7b77417b838784041c194cb9ca1d1084bf152e0fb90bda"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/api.js",
+      "sha256": "6d5dc02ff46767d50f85150126355208f6745ddccb00d581f142245c27881c12"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/app.js",
+      "sha256": "295d7e51ad310a78dfb7fc8c9aa747471a910d0a4b1cdf0e219bb4a9bdec8221"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/detail.mjs",
+      "sha256": "6c842e1da764ade2498ae5a3d40e80064b763d28de69be05dd0ce55fc7f2f49c"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/investigation/test-detail.mjs",
+      "sha256": "99966faeb9b372b9e34ae2370ee3cdbde6cc2d37c8ff01f2cc05a40b05db5ec3"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-feature-details.mjs",
+      "sha256": "d05eefd4084d7fbe1a8d6c18f2d85dafd6a98fe7200b5a67ff1cf16497078acd"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/test-evidence/events.mjs",
+      "sha256": "ff8b4f275c6b5894e37346eeccbd378d6677f7be9c3f161092feeab506156c3f"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/test-evidence/matrix.css",
+      "sha256": "d82f0dae17ba301bfe96679da6ec24d8ae4bed81f6edc714f0390c9c58fee54d"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/test-evidence/matrix.mjs",
+      "sha256": "e64a837bfcdab8d747414af7fdb433b1ab6d12bd521e440f94b195b99db10ac5"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/test-evidence/state.mjs",
+      "sha256": "7fbfc98861276539831dd962d50bb663a9af3ee055030e86153d2e49302d7cbb"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/publication-verification.json",
+      "sha256": "7aaf26068c57007eca78bbfa7031676518937e8c045ced91d0bda680cd1fdbd9",
+      "primarySha256": "7aaf26068c57007eca78bbfa7031676518937e8c045ced91d0bda680cd1fdbd9"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/ui-verification.json",
+      "sha256": "da8b700e323218683641026ae449e19c1788399ccc57e797713dce58d9358882",
+      "primarySha256": "da8b700e323218683641026ae449e19c1788399ccc57e797713dce58d9358882"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/runtime-wiring-verification.json",
+      "sha256": "d1a953b99f6040256b5696b7357ae34c1e73482b404c29970f90acb65a925e93",
+      "primarySha256": "d1a953b99f6040256b5696b7357ae34c1e73482b404c29970f90acb65a925e93"
+    },
+    {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/S4.5-receipt.json"
+    }
+  ],
+  "functions": [
+    "publishCaseTestEvidence",
+    "buildCaseEvidenceArtifacts",
+    "buildCaseTestBundleCandidate",
+    "validateCaseTestEvidence",
+    "createTestMatrixHandlers",
+    "dispatchTestMatrixRead",
+    "createHistoricalAcquisitionBudget",
+    "validateHistoricalAcquisitionConfig",
+    "resolveHistoricalRuntime",
+    "buildHistoricalManifest",
+    "createHistoricalAcquisitionSources",
+    "runHistoricalCaseEvidenceAcquisition",
+    "loadHistoricalComplaintInputs",
+    "renderCaseTestDetail",
+    "renderTestMatrix",
+    "transitionTestMatrix",
+    "attachTestEvidenceEvents",
+    "openTestMatrix",
+    "ensureTestEvidenceStyles",
+    "loadTestMatrix",
+    "runIngestCohort",
+    "runCaseEvidenceAcquisition"
+  ],
+  "redEvidence": {
+    "groups": [
+      {
+        "id": "g1-publication",
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs skills/customer-defect-trends/scripts/test/http/cases.test.mjs skills/customer-defect-trends/scripts/test/http/testMatrix.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestCohort.test.mjs",
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g1-red-stdout.txt",
+        "exitCode": 1
+      },
+      {
+        "id": "g2-browser-vitest",
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs skills/customer-defect-trends/scripts/test/browser/test-evidence/state.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g2-red-stdout.txt",
+        "exitCode": 1
+      },
+      {
+        "id": "g3-historical",
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionCli.test.mjs skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionConfig.test.mjs skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionBudget.test.mjs",
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g3-red-stdout.txt",
+        "exitCode": 1
+      },
+      {
+        "id": "g4-applicability",
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s4 npx playwright test skills/customer-defect-trends/scripts/test/browser/recovery/applicability.spec.mjs --config=skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs --workers=1",
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g4-red-stdout.txt",
+        "exitCode": 1
+      }
+    ],
+    "failingTitles": [
+      "case projection withholds private nested plan attempt and receipt locators",
+      "case tests preserve v1 digest when optional evidence is absent",
+      "republishes tests from pinned retained census without provider crawling",
+      "published case tests and release matrix bind identical retained evidence revisions without recrawling",
+      "matrix rejects stale case and bundle revisions without fallback",
+      "tests node drawer shows historical assertion original attempt and later evidence",
+      "loadTestMatrix pins release context and never uses familyId",
+      "registers both viewports and lists every exact Stage 0 journey",
+      "matrix stale response cannot replace selected release",
+      "historical CLI dry-run performs no provider calls or publication",
+      "CLI historical acquisition resolves real adapters and publishes exact persisted test evidence",
+      "global historical budget charges provider retries redirects files and conversions once",
+      "historical config rejects unmapped sources and managed-clone roots",
+      "case tests and Released changes open the same pinned auditable matrix"
+    ]
+  },
+  "greenEvidence": {
+    "groups": [
+      {
+        "id": "g1-publication",
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs skills/customer-defect-trends/scripts/test/refresh/caseEvidence.test.mjs skills/customer-defect-trends/scripts/test/http/cases.test.mjs skills/customer-defect-trends/scripts/test/http/testMatrix.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestCohort.test.mjs",
+        "exitCode": 0,
+        "passCounts": {
+          "testFiles": 7,
+          "discovered": 18,
+          "executed": 18,
+          "passed": 18,
+          "failed": 0,
+          "skipped": 0
+        },
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g1-green-stdout.txt"
+      },
+      {
+        "id": "g2-browser-vitest",
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs skills/customer-defect-trends/scripts/test/browser/test-evidence/state.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+        "exitCode": 0,
+        "passCounts": {
+          "testFiles": 4,
+          "discovered": 23,
+          "executed": 23,
+          "passed": 23,
+          "failed": 0,
+          "skipped": 0
+        },
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g2-green-stdout.txt"
+      },
+      {
+        "id": "g3-historical",
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionCli.test.mjs skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionConfig.test.mjs skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionBudget.test.mjs",
+        "exitCode": 0,
+        "passCounts": {
+          "testFiles": 3,
+          "discovered": 4,
+          "executed": 4,
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0
+        },
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g3-green-stdout.txt"
+      },
+      {
+        "id": "g4-applicability",
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s4 npx playwright test skills/customer-defect-trends/scripts/test/browser/recovery/applicability.spec.mjs --config=skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs --workers=1",
+        "exitCode": 0,
+        "passCounts": {
+          "projects": 2,
+          "discovered": 6,
+          "executed": 6,
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0
+        },
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g4-green-stdout.txt"
+      },
+      {
+        "id": "g5-regression",
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s4/regression npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs investigation.spec.mjs origins.spec.mjs origin-observations.spec.mjs",
+        "exitCode": 0,
+        "passCounts": {
+          "projects": 2,
+          "discovered": 40,
+          "executed": 40,
+          "passed": 40,
+          "failed": 0,
+          "skipped": 0
+        },
+        "stdoutPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/S4.5-g5-green-stdout.txt"
+      }
+    ],
+    "discoveredTitles": [
+      "published case tests and release matrix bind identical retained evidence revisions without recrawling",
+      "case publication does not replace retained release on evidence republish failure",
+      "case versions are pinned across publication",
+      "failed case refresh preserves previous packet",
+      "case publication validates semantic revision and final bytes independently",
+      "customer key opens a dossier without familyId",
+      "uncollected case reads six nodes without persisting a packet",
+      "matrix rejects stale case and bundle revisions without fallback",
+      "six nodes are present and ordered for every ticket",
+      "source ticket kind is retained",
+      "case tests preserve v1 digest when optional evidence is absent",
+      "case evidence links allow approved revision URLs and redact private paths",
+      "case projection withholds private nested plan attempt and receipt locators",
+      "requires explicit complete discovery and an explicit Feature inventory",
+      "does not publish an acquisition failure as a full inventory",
+      "marks captured PR inventory partial when a requested diff failed",
+      "requires complete acquisition receipts even when every search has a known-zero result",
+      "republishes tests from pinned retained census without provider crawling",
+      "fix record is not automatically introducing code",
+      "same source capture supports separate complaint judgments",
+      "PR link alone leaves artifact applicability unresolved",
+      "unknown after bounded search differs from never searched",
+      "investigation mobile preserves queue dossier support action order without page overflow",
+      "tests node drawer shows historical assertion original attempt and later evidence",
+      "superseded case response cannot overwrite selected ticket",
+      "current case read failure retains explicit stale identity",
+      "direct investigation reload resolves queue and selected case without origin filters",
+      "same-case user reselect still loads case detail",
+      "loadTestMatrix pins release context and never uses familyId",
+      "attaches when candidate-isolated target already returns HTTP 200",
+      "falls back to a fixture server when candidate-isolated fetch fails",
+      "rejects when recovery spec is absent from dedicated config",
+      "rejects when an expected journey ID is absent",
+      "rejects when Playwright list discovers zero tests",
+      "rejects when Vitest excludes recovery discovery broadly",
+      "registers both viewports and lists every exact Stage 0 journey",
+      "matrix stale response cannot replace selected release",
+      "historical CLI dry-run performs no provider calls or publication",
+      "CLI historical acquisition resolves real adapters and publishes exact persisted test evidence",
+      "global historical budget charges provider retries redirects files and conversions once",
+      "historical config rejects unmapped sources and managed-clone roots",
+      "case tests and Released changes open the same pinned auditable matrix",
+      "later attempts stay visible without historical coverage",
+      "missing history shows bounded receipt and next source",
+      "node detail and browser back retain case selection and queue position",
+      "selected report-build observations use the pinned origin population",
+      "Statistics survives navigation",
+      "earlier bucket to matrix to ticket",
+      "independent release controls",
+      "URL round trip",
+      "mobile and keyboard",
+      "source-only observation is visible"
+    ],
+    "requiredTitles": [
+      "published case tests and release matrix bind identical retained evidence revisions without recrawling",
+      "case tests preserve v1 digest when optional evidence is absent",
+      "case publication does not replace retained release on evidence republish failure",
+      "matrix rejects stale case and bundle revisions without fallback",
+      "case projection withholds private nested plan attempt and receipt locators",
+      "case tests and Released changes open the same pinned auditable matrix",
+      "later attempts stay visible without historical coverage",
+      "missing history shows bounded receipt and next source",
+      "matrix stale response cannot replace selected release",
+      "CLI historical acquisition resolves real adapters and publishes exact persisted test evidence",
+      "historical CLI dry-run performs no provider calls or publication",
+      "global historical budget charges provider retries redirects files and conversions once",
+      "historical config rejects unmapped sources and managed-clone roots",
+      "six nodes are present and ordered for every ticket"
+    ],
+    "requiredTitlesDiscovered": true,
+    "skipped": 0
+  },
+  "dataEvidence": {
+    "primaryOutput": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data",
+    "files": [
+      "S4.5-g1-green-stdout.txt",
+      "S4.5-g1-green-vitest.json",
+      "S4.5-g1-red-stdout.txt",
+      "S4.5-g1-red-vitest.json",
+      "S4.5-g2-green-stdout.txt",
+      "S4.5-g2-green-vitest.json",
+      "S4.5-g2-red-stdout.txt",
+      "S4.5-g2-red-vitest.json",
+      "S4.5-g3-green-stdout.txt",
+      "S4.5-g3-green-vitest.json",
+      "S4.5-g3-red-stdout.txt",
+      "S4.5-g3-red-vitest.json",
+      "S4.5-g4-green-playwright.json",
+      "S4.5-g4-green-stdout.txt",
+      "S4.5-g4-red-stdout.txt",
+      "S4.5-g5-green-playwright.json",
+      "S4.5-g5-green-stdout.txt"
+    ],
+    "trackedProjections": [
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/publication-verification.json",
+        "sha256": "7aaf26068c57007eca78bbfa7031676518937e8c045ced91d0bda680cd1fdbd9",
+        "primarySha256": "7aaf26068c57007eca78bbfa7031676518937e8c045ced91d0bda680cd1fdbd9"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/ui-verification.json",
+        "sha256": "da8b700e323218683641026ae449e19c1788399ccc57e797713dce58d9358882",
+        "primarySha256": "da8b700e323218683641026ae449e19c1788399ccc57e797713dce58d9358882"
+      },
+      {
+        "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/runtime-wiring-verification.json",
+        "sha256": "d1a953b99f6040256b5696b7357ae34c1e73482b404c29970f90acb65a925e93",
+        "primarySha256": "d1a953b99f6040256b5696b7357ae34c1e73482b404c29970f90acb65a925e93"
+      }
+    ]
+  },
+  "lineCounts": {
+    "skills/customer-defect-trends/scripts/cli.mjs": 136,
+    "skills/customer-defect-trends/scripts/lib/evidence/complaint.mjs": 118,
+    "skills/customer-defect-trends/scripts/lib/evidence/lookup.mjs": 60,
+    "skills/customer-defect-trends/scripts/lib/http/router.mjs": 127,
+    "skills/customer-defect-trends/scripts/lib/http/testMatrix.mjs": 101,
+    "skills/customer-defect-trends/scripts/lib/investigation/casePacket.mjs": 186,
+    "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs": 138,
+    "skills/customer-defect-trends/scripts/lib/runtime/acquireCaseEvidence.mjs": 200,
+    "skills/customer-defect-trends/scripts/lib/runtime/caseAcquisitionBudget.mjs": 198,
+    "skills/customer-defect-trends/scripts/lib/runtime/ingestCohort.mjs": 185,
+    "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionBudget.mjs": 91,
+    "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionConfig.mjs": 116,
+    "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs": 191,
+    "skills/customer-defect-trends/scripts/lib/runtime/historicalComplaintInputs.mjs": 86,
+    "skills/customer-defect-trends/scripts/lib/runtime/publishCaseTests.mjs": 127,
+    "skills/customer-defect-trends/scripts/test/browser/investigation/api.test.mjs": 215,
+    "skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs": 326,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/applicability.spec.mjs": 131,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/applicability.mjs": 173,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/applicability/manifest.json": 12,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/manifest.json": 38,
+    "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs": 202,
+    "skills/customer-defect-trends/scripts/test/browser/test-evidence/state.test.mjs": 35,
+    "skills/customer-defect-trends/scripts/test/http/testMatrix.test.mjs": 143,
+    "skills/customer-defect-trends/scripts/test/investigation/casePacket.test.mjs": 124,
+    "skills/customer-defect-trends/scripts/test/investigation/caseProjection.test.mjs": 109,
+    "skills/customer-defect-trends/scripts/test/runtime/ingestCohort.test.mjs": 71,
+    "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionBudget.test.mjs": 61,
+    "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionCli.test.mjs": 361,
+    "skills/customer-defect-trends/scripts/test/runtime/historicalAcquisitionConfig.test.mjs": 140,
+    "skills/customer-defect-trends/scripts/test/runtime/publishCaseTests.test.mjs": 267,
+    "skills/customer-defect-trends/static/api.js": 131,
+    "skills/customer-defect-trends/static/app.js": 199,
+    "skills/customer-defect-trends/static/investigation/detail.mjs": 46,
+    "skills/customer-defect-trends/static/investigation/test-detail.mjs": 50,
+    "skills/customer-defect-trends/static/render-feature-details.mjs": 159,
+    "skills/customer-defect-trends/static/test-evidence/events.mjs": 60,
+    "skills/customer-defect-trends/static/test-evidence/matrix.css": 25,
+    "skills/customer-defect-trends/static/test-evidence/matrix.mjs": 24,
+    "skills/customer-defect-trends/static/test-evidence/state.mjs": 36
+  },
+  "unresolvedClaims": [
+    "S4.6 live acquisition was not started. Subagent completion is not stage acceptance, merge, or commit.",
+    "No global CURRENT.json was written by this slice.",
+    "Host could not dispatch gpt-5.6-sol-high. This receipt records model_source parent_attested_runtime and does not claim GPT-5.6 Sol runtime.",
+    "Title-only execution joins remain candidates only.",
+    "publishCases remains in acquireCaseEvidence.mjs because that file is at the 200-line limit; moving it would overflow publishCaseTests.mjs.",
+    "Recovery fixture catalog digest for static/index.html in skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/manifest.json was refreshed from committed Stage 3 bytes so startPersistedServer can boot. Index.html content was not edited in S4.5.",
+    "wrapFetch does not auto-map sequential same-URL calls as retries; explicit charge({isRetry, logicalId}) still enforces retryCeiling 1.",
+    "ingestCohort.mjs inner ingestCohort remains over 50 lines from prior slices; S4.5 only added the republishFrom early-return on runIngestCohort.",
+    "Playwright artifacts were written under the primary checkout output/playwright/customer-defect-trends-recovery/s4, not the worktree output/."
+  ]
+}

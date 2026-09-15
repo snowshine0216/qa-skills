@@ -5,7 +5,7 @@ import { CSP, NOSNIFF } from './constants.mjs'
 
 export const STATIC_ROOT = fileURLToPath(new URL('../../../static/', import.meta.url))
 
-const SHARED_MODULES = Object.freeze({
+export const SHARED_MODULES = Object.freeze({
   '/scripts/lib/series/defectRelease.mjs': fileURLToPath(
     new URL('../../lib/series/defectRelease.mjs', import.meta.url),
   ),

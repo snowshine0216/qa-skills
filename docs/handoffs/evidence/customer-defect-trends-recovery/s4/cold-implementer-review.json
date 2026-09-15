@@ -1,0 +1,612 @@
+{
+  "reviewType": "cold-implementer",
+  "reviewerId": "stage4-r13-cold-implementer-2026-09-15",
+  "planSha256": "b36ccb7a339ec8bbd3c9fa1be0404ebacb82b90e4e265109c07377b477e5d9e3",
+  "workItemIds": [
+    "S4.1",
+    "S4.2",
+    "S4.3",
+    "S4.4",
+    "S4.5",
+    "S4.6"
+  ],
+  "reviewedRevision": "revision-13-closure-remediation-merged",
+  "findings": [
+    {
+      "issueId": "S4-COLD-001",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.3",
+        "S4.5",
+        "S4.6"
+      ],
+      "decision": "Resolved at planning level in stage4-review-r2 and rebound on revision 13. stageBinding.acquisitionProtocol now declares the six pilots, five mandatory families, 120-request/900000ms campaign, family ceilings, local/page/conversion limits and all30 reservations. Each item binds that protocol. S4.5 owns the budget, source factory, CLI/config and historical complaint input modules, with v2 budget/source-manifest schemas, explicit verified Stage3 replay, real provider adapters, real filesystem readers and no implicit Jira/GitHub recrawl. The subprocess RED exercises actual CLI dry-run/publish against source protocol fixtures and temporary original files without injected runtime dependencies. Missing mappings remain explicit unavailable outcomes; resolved source values must be pinned before actual acquisition. No live capability or execution success is claimed.",
+      "evidence": [
+        "implementation-plan.json S4.1 contract.receipt.limits refers to approved numeric budget; S4.3 sourceRoots.budget requires maxRuns/maxFiles/maxBytes/elapsedMs without campaign values; S4.5 expectedBehavior names five family outcomes but does not enumerate them; S4.6.contract only has schema/fields/identity/states/unknowns/compatibility",
+        "runtime/acquireCaseEvidence.mjs:dispatchAcquireCaseEvidence forwards runtime.adapters??{} and runtime.expectedContext; runCaseEvidenceAcquisition always constructs createCaseAcquisitionSources and calls captureDeclaredSources for Jira/GitHub before publication",
+        "runtime/caseAcquisitionSources.mjs:createCaseAcquisitionSources exposes only getIssue, fetchCaseCommentPage, fetchCaseComments and three GitHub readers; no Confluence version/listChildren, portal, XMind, planner or execution adapter",
+        "runtime/caseAcquisitionBudget.mjs:PRODUCTION_CASE_ACQUISITION_BUDGET and createRequestBudget contain only Jira/GitHub ceilings; an unrecognized provider increments the GitHub counter. Neither budget nor source factory is owned in the canonical Stage4 green files",
+        "evidence/collect.mjs requires deps.plannerRoot, deps.listChildren plus complaint.confluence.indexPageId/targetFolder, deps.fetch/config.portal.allowedOrigins and deps.convertXMind/complaint.xmind; lookup.mjs uses deps.listExecutions. None is supplied by the present acquire-case CLI",
+        "Frozen data-and-ui-implementation.md Stage4 acceptance requires numeric source/request/time budgets before real acquisition, exact inspected/skipped scope and a real bounded outcome for every pilot",
+        "implementation-plan.json stageBinding.contractRevision 13, planApprovalRef user-message:2026-09-15-approve-stage4-closure-remediation, canonical digest b36ccb7a339ec8bbd3c9fa1be0404ebacb82b90e4e265109c07377b477e5d9e3"
+      ],
+      "materiality": true,
+      "authority": "Parent reconciles the frozen Stage4 bounded-acquisition requirement with the authored acquisition protocol and current runtime seams; user approves the resulting focused packet",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "stage4-review-r2",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#stageBinding.acquisitionProtocol",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.5.contract.budgetFileContract",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.5.contract.sourceManifestContract",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.5.contract.adapterBindings",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.5.contract.budgetRuntimeRules"
+          ],
+          "tests": [
+            "planned: CLI historical acquisition resolves real adapters and publishes exact persisted test evidence",
+            "planned: historical CLI dry-run performs no provider calls or publication",
+            "planned: global historical budget charges provider retries redirects files and conversions once",
+            "planned: historical config rejects unmapped sources and managed-clone roots"
+          ]
+        },
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json"
+          ],
+          "tests": [
+            "CLI historical acquisition resolves real adapters and publishes exact persisted test evidence",
+            "historical CLI dry-run performs no provider calls or publication",
+            "global historical budget charges provider retries redirects files and conversions once",
+            "historical config rejects unmapped sources and managed-clone roots"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-002",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.4",
+        "S4.5",
+        "S4.6"
+      ],
+      "decision": "Resolved at planning level in stage4-review-r2 and rebound on revision 13. The normative Stage4 data contract names readRequirementInventory, exact source/admission inputs, explicit requirement table grammar, original source bytes/version/locator, required dimensions, completeness evidence and conservative absent/unstructured outcomes. S4.5 source manifest pins requirementSourceRefs and admission before retrieval; runCaseEvidenceAcquisition feeds the extractor and assembleLookup feeds ledger/cells. S4.4 owns extractor and tests. Compound requirement/case/release identities and the coverageAnalytics adapter bind the real consumer path without scenario-derived census or duplicated shared-release obligations. No actual pilot inventory completeness is claimed.",
+      "evidence": [
+        "implementation-plan.json S4.4 contract.requirementInventory defines only kind/sourceId/version/digest/completeness/requiredCellIds, while cells requires requirementId, behaviorId, surface, configuration, dataUpgrade and evidenced assertion mapping",
+        "implementation-plan.json S4.4 greenChange functions are buildRequirementLedger/buildCoverageCells and consumers; no independent requirement extraction/acquisition or reviewed mapping input owner is named",
+        "evidence/ledger.mjs:buildRequirementLedger currently copies scenarios into requirements; lookup.mjs:finishLookup supplies only applicability and scenarios",
+        "runtime/acquireCaseEvidence.mjs:publishCases builds behaviorContract from issue description through buildComplaintContext; complaint.mjs always sets expected:null and has no requirement inventory or dimension obligation producer",
+        "Frozen main plan Stage4 says resolve independent requirement inventory; data-and-ui-implementation.md requires assembleLookup to consume historical requirement inputs and distinguishes known-planned-scenarios from behavioral-requirements"
+      ],
+      "materiality": true,
+      "authority": "Parent must bind the authoritative evidence input and review/admission policy within frozen Stage4; user approval covers resulting focused execution plan",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "stage4-review-r2",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md#Independent requirement producer",
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md#Compound identities",
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md#Analytics adapter",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.4.greenChange",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.5.contract.sourceManifestContract"
+          ],
+          "tests": [
+            "planned: independent requirement table admits only provenance bound obligations",
+            "planned: test plan rows and unproven completeness cannot create a requirement census",
+            "planned: coverage adapter preserves compound references and scoped release denominator",
+            "planned: ten cells survive analytics bundle and matrix readers with original rerun evidence"
+          ]
+        },
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md"
+          ],
+          "tests": [
+            "independent requirement table admits only provenance bound obligations",
+            "test plan rows and unproven completeness cannot create a requirement census",
+            "coverage adapter preserves compound references and scoped release denominator",
+            "ten cells survive analytics bundle and matrix readers with original rerun evidence"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-003",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.4",
+        "S4.5"
+      ],
+      "decision": "Resolved at planning level in stage4-review-r2 and rebound on revision 13. The data contract now forbids passing private immutable capture through blanket sanitizeLookup as if original bytes were unchanged. S4.4 owns evidence/sanitize.mjs and projectStructuredLookupV2, preserving original sourceDigest and exact compound reference IDs while producing a separately hashed allowlisted derivative. S4.5 nested public projection consumes those defined domains. The proposed RED explicitly checks retained byte/hash identity, redacted display, projection digest and post-redaction joins.",
+      "evidence": [
+        "evidence/lookup.mjs:lookupHistoricalEvidence returns sanitizeLookup(await assembleLookup(...), names) for all results",
+        "evidence/sanitize.mjs:sanitizeValue recursively rewrites every string using sanitizeEvidenceText; sanitize/pii.mjs strips INC/SN identifiers, ServiceNow URLs and supplied names",
+        "implementation-plan.json S4.1 content.text is exact captured UTF-8 body and digest hashes those bytes; contract requires original source capture and separate sanitized derivative hashes",
+        "implementation-plan.json S4.5 projection allowlist is a later public boundary, but no item owns evidence/sanitize.mjs or declares how lookup v2 preserves its raw content and IDs across the existing sanitizer",
+        "S4.5 caseProjection test covers private locators, but no declared test proves raw source digest/locator stability through lookup sanitization"
+      ],
+      "materiality": true,
+      "authority": "Parent chooses explicit raw-to-public boundary under frozen evidence retention and sanitization requirements",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "stage4-review-r2",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md#Capture and sanitization domains",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.4.greenChange",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.4.verification.testBindings"
+          ],
+          "tests": [
+            "planned: structured lookup redaction preserves private source bytes and compound identity",
+            "planned: case projection withholds private nested plan attempt and receipt locators"
+          ]
+        },
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md"
+          ],
+          "tests": [
+            "structured lookup redaction preserves private source bytes and compound identity",
+            "case projection withholds private nested plan attempt and receipt locators",
+            "public execution search preserves unknown status without exposing private root or run locators"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-004",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.3",
+        "S4.5",
+        "S4.6"
+      ],
+      "decision": "Resolved at planning level in stage4-review-r2 and rebound on revision 13. A4.1-A4.13 now bind exact expected test titles to commands selecting their declared files; Playwright titles are removed from Vitest publication checks, compatibility/browser regression anchors are verified existing titles, and primary-output environment is explicit for browser runs. S4.6 owns prepare-stage4-capture.mjs and independent stage4Identity producer with complete prepare/capture argv including mode/output-root/identity. Expected source/asset/persisted identities are computed independently of observed HTTP responses. Existing runner discovery rules admit the proposed tests; structural checker was rerun successfully during this delta review. Proposed product tests have not been executed.",
+      "evidence": [
+        "stage4-contract-amendment.json replaceStage.automated A4.6 includes 'case tests and Released changes open the same pinned auditable matrix' while argv is Vitest publication/API suites",
+        "A4.7 Playwright and A4.8 Vitest browser units expectedTests both equal ['existing source-contract compatibility regression tests']; A4.4 uses same placeholder; A4.10/A4.11 use descriptive categories",
+        "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs:testIssues requires exact expected ID membership in executedTestIds and passedTestIds and returns MANDATORY_TEST_NOT_EXECUTED / MANDATORY_TEST_NOT_PASSED",
+        "vitest.config.js excludes recovery/*.spec.mjs; recovery/playwright.config.mjs discovers *.spec.mjs under recovery-desktop and recovery-mobile",
+        "stage4-plan.md E4.1 command is capture.mjs --stage 4 --url http://127.0.0.1:4320/; stage3Capture.mjs:stage3RequestIssues requires mode, outputRoot and identityPath, while Stage4 plan does not bind its replacement identity-manifest production command",
+        "execution-contract.json revision 13 A4.13 skipPolicy binds remainingCount 20 and approvalRef user-message:2026-09-15-approve-stage4-closure-remediation"
+      ],
+      "materiality": true,
+      "authority": "Parent must reconcile executable verification and capture bindings with existing gate behavior; no product decision is required",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "stage4-review-r2",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage4-contract-amendment.json#replaceStage.automated",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#verification.testBindings",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.6.contract.captureInvocation",
+            "docs/plans/customer-defect-trends-recovery/stage4-plan.md",
+            "skills/qa-browser-test/scripts/test/coverage-contract/statusAggregate.test.mjs:86",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/investigation.spec.mjs:47",
+            "vitest.config.js",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs"
+          ],
+          "tests": [
+            "planned: capture identity is independently built from retained pins and rejects drift",
+            "existing: exhaustive master + all required canaries pass \u2192 pass_with_parity",
+            "existing: six nodes are present and ordered for every ticket",
+            "executed planning verification: check-readiness.mjs returns ready:true, issues:[], reviewItems:[]"
+          ]
+        },
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/readiness.json"
+          ],
+          "tests": [
+            "capture identity is independently built from retained pins and rejects drift",
+            "Stage4 capture rejects forged historical members and incomplete pilot receipts",
+            "freezes the exact stage metadata-only declaration into dispatch"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-005",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1"
+      ],
+      "decision": "No additional material decision. S4.1.contract.planLinkGrammar explicitly admits DE332316 and BCIN-6936 without Jira-key coercion and retains original href/comment provenance. A named complaint extractor test is bound to A4.1. Exact Cloud version/body capture and bounded extraction contracts remain concrete; live retention remains an actual acquisition outcome.",
+      "evidence": [
+        "implementation-plan.json S4.1 redTest.input uses https://qa.example/view?key=DE332316 in comment101",
+        "evidence/complaint.mjs:PLAN_RE accepts /view?key=[A-Z][A-Z0-9]+-[A-Z0-9]+; planLinksFrom consumes that regex",
+        "S4.1 owns complaint.mjs/buildComplaintContext and the comment101 behavioral RED, so fixing the extractor is already within scope",
+        "stage4-provider-capability.md explicitly separates verified Cloud API capability from unproven live customer retention"
+      ],
+      "materiality": false,
+      "authority": "Frozen Stage4 comment101 requirement and S4.1 bounded ownership",
+      "disposition": "non-material",
+      "resolutionEvidence": [
+        {
+          "revision": "stage4-review-r2",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.1.contract.planLinkGrammar",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.1.verification.testBindings"
+          ],
+          "tests": [
+            "planned: comment101 portal link preserves DE332316 without Jira key coercion"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-006",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.2",
+        "S4.3"
+      ],
+      "decision": "No additional material decision found in planner temporal identity or execution normalization itself. Full source identity, no startedAt/mtime fallback, cross-key read ceiling, null provenance, tied digest conflict, exact check/product joins, attempt0 exclusion, alias deduplication, original append order, independent rerun ordering, noncompleted states and relevant-content equivalence are explicit. Campaign wiring/budgets are now resolved at planning level in S4-COLD-001. Compound references in stage4-data-contract.md preserve original IDs and conflicts. This is readiness review, not implementation or live evidence acceptance. S4.2 is not a GREEN owner of the merged executionSearch/family-receipt repairs.",
+      "evidence": [
+        "evidence/planner.mjs:candidateFromRun currently uses finalizedAt??startedAt; enumeratePlannerCandidates reads every run plus flat plan; selectHistoricalPlannerPlan resolves selected id only",
+        "implementation-plan.json S4.2 redTest/contract.identity/plannerEnumeration.limits/unknowns and exact nine proposed test names address these observed seams",
+        "S4.3 contract.sourceIdentity/attemptIdentity/events/planIdentity/productArtifact/equivalence and redCases specify original v3 and legacy source layouts, compound identity, compatibility and deterministic conflict outcomes",
+        "S4.3 keeps existing QA producer contract unchanged and names its compatibility runner separately from CDT normalization tests",
+        "contract-amendment.json auxiliaryRemediationMapping maps S4.R2 to S4.1/S4.3/S4.4/S4.5 only; S4.2 remains planner-scope"
+      ],
+      "materiality": false,
+      "authority": "Frozen Stage4 original-execution and historical-applicability requirements",
+      "disposition": "non-material",
+      "resolutionEvidence": [
+        {
+          "revision": "stage4-review-r2",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md#Compound identities",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#stageBinding.acquisitionProtocol"
+          ],
+          "tests": [
+            "planner start is not finalized plan availability",
+            "older finalized plan is selected by complete identity"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-007",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.4",
+        "S4.5",
+        "S4.6"
+      ],
+      "decision": "Coverage and publication semantics are otherwise concrete: independent supported/gap/unknown partitions, complete-scope negative gates, chronological pass/fail outcomes, exact caseRefs, case-first sequential publication with partial failure receipts, pinned release APIs and C-preserving navigation are decided. Missing source release stays visible; later or unavailable evidence cannot imply not-tested. Capture distinguishes live from isolated and rejects synthetic-as-live negative evidence. The upstream production, sanitization and executable capture bindings are now resolved at planning level in the findings above. Actual six-pilot source limitations and human evidence acceptance remain to be established during approved execution. Final narrow delta review confirms multiple incompatible evidence scopes retain every grouped member and explicitly withhold singular aggregate coverage; the adapter, publication and matrix API/UI consumers are bound to the same scope groups. Tracked docs receipts are explicitly sanitized immutable projections referencing primary-output underlying bytes, not substitutes for execution evidence. No new material decision found.",
+      "evidence": [
+        "implementation-plan.json S4.4 cells.planned/executed/passing, compatibility and redCases bind existing analytics/coverage.mjs and classification/evidenceRules.mjs consumers",
+        "runtime/acquireCaseEvidence.mjs:publishCases currently creates six-node packets; refresh/caseEvidence.mjs:publishCasePacket writes immutable versions under withRefreshLock and revalidates origin pins",
+        "S4.5 evidenceRevisionRefs, caseRefs, publicationReceipt and identity explicitly avoid output-bundle/case digest cycles and dual-pointer atomicity claims",
+        "S4.5 browser testBinding includes actual persisted server, desktop/mobile, two matrix entry paths, focus/queue preservation and stale response guards",
+        "S4.6 contract requires all six pins, API/source hashes, original negative evidence and distinct isolated acceptance; it retains failed attempts and source history"
+      ],
+      "materiality": false,
+      "authority": "Frozen Stage4 milestone and retained Stage3 case/UI/publication contracts",
+      "disposition": "non-material",
+      "resolutionEvidence": [
+        {
+          "revision": "stage4-review-r2",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.6.contract.captureInvocation"
+          ],
+          "tests": [
+            "published case tests and release matrix bind identical retained evidence revisions without recrawling",
+            "multiple incompatible evidence scopes preserve groups and withhold aggregate coverage"
+          ]
+        },
+        {
+          "revision": "stage4-review-r2-final-scope-and-artifact-delta",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md:33",
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md:47",
+            "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md:57",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#stageBinding.artifactPolicy",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json#S4.5.contract.multiScopePublication"
+          ],
+          "tests": [
+            "planned: multiple incompatible evidence scopes preserve groups and withhold aggregate coverage"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-008",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.6"
+      ],
+      "decision": "Resolved at planning level after revision 13 merge. S4.R1 is not an active dispatch ID; observed-identity GREEN belongs to S4.6. projectObservedAssetSet currently copies missing observed index/script/style from expected identity and byPath keeps the last duplicate. S4.6 owns stage4ObservedIdentity.mjs, runStage4Capture, collectStage4CaptureIssues, proposed stage4ObservedIdentity.test.mjs, existing stage4Capture.test.mjs, and shared parseCaptureArgv in stage2Capture.mjs with no Stage2 behavior change. Complete actual observed index/script/style set is retained including extras; expected identity supplies comparison values only; missing, changed-hash, conflicting-duplicate, extra, or malformed observations reject executeProductionCapture and emit no valid persisted receipt. Identical complete sets still pass. S4.6 keeps its original capture redTest as the primary named redTest; the four observed-identity titles are additional proposed verification tests whose RED input/assertion are the approved R1 redTest plus S4.6.contract.assetSet fields.",
+      "evidence": [
+        "tools/cdt-recovery/scripts/lib/evidence/stage4ObservedIdentity.mjs:10-18 projectObservedAssetSet uses observed?.index ?? expected.index and maps missing expected scripts/styles from expected rows; byPath Map last-write-wins",
+        "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs runStage4Capture passes independent expected identity into observedStage4Identity then captureEvidence",
+        "implementation-plan.json S4.6.currentBehaviorEvidence records the expected-value fill; expectedBehavior and contract.assetSet.index/scripts/styles forbid synthesis of missing rows",
+        "implementation-plan.json S4.6.verification.commands run stage4ObservedIdentity.test.mjs and stage4Capture.test.mjs; four new titles are bound as proposed on stage4ObservedIdentity.test.mjs",
+        "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json auxiliaryRemediationMapping S4.R1→S4.6 and exactAdditionsAndRepairOwners assign stage4ObservedIdentity.mjs, stage4Capture.mjs, stage4Evidence.mjs, stage2Capture.mjs to S4.6",
+        "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md states new R1 titles are proposed, not yet discovered or executed"
+      ],
+      "materiality": true,
+      "authority": "Approved revision-13 amendment and S4.6 merged contract; user approval user-message:2026-09-15-approve-stage4-closure-remediation",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/work-items.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "tools/cdt-recovery/scripts/lib/evidence/stage4ObservedIdentity.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/stage4Capture.mjs"
+          ],
+          "tests": [
+            "observed asset projection never fills missing observed assets from expected identity",
+            "Stage4 production capture rejects a missing observed asset despite a complete expected identity",
+            "Stage4 production capture rejects conflicting observed hashes for one required asset",
+            "Stage4 production capture retains unexpected observed assets and rejects exact-set mismatch"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-009",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.3",
+        "S4.4",
+        "S4.5"
+      ],
+      "decision": "Resolved at planning level after revision 13 merge. S4.R2 is not an active dispatch ID. listHistoricalExecutions currently discards walkFeatureRuns/readRuns truncation by returning mergeExecutionHistories only, so executionSearch cannot reach lookup or publication. Approved GREEN owners: S4.5 historicalExecutions.mjs and historicalAcquisitionSources.mjs; S4.4 lookupCompatibility.mjs assembleLookup/finishLookup; S4.1 buildAcquisitionReceipt; S4.3 original execution identity/attempt consumers. executionSearch DTO, truncation dominance, opaque sourceRootId/runId, inventoryComplete independence, and persistence through lookup/testEvidence/case publication are specified. Truncation keeps loaded original attempts; successful empty bounded search is not-found-in-scope, never certified no-testing.",
+      "evidence": [
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs:153-167 walkFeatureRuns/readRuns track truncated/reason then listHistoricalExecutions returns only mergeExecutionHistories",
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalAcquisitionSources.mjs and evidence/lookupCompatibility.mjs currently expose no executionSearch",
+        "implementation-plan.json S4.1/S4.3/S4.4/S4.5 currentBehaviorEvidence and contract.executionSearch fields match the approved R2 DTO",
+        "contract-amendment.json maps historicalExecutions.mjs and historicalAcquisitionSources.mjs to S4.5, lookupCompatibility.mjs to S4.4, acquisitionReceipt.mjs to S4.1",
+        "A4.12/A4.13 expectedTests include historical execution discovery retains truncation reason and loaded history at every budget boundary and persisted historical lookup retains truncated execution search and available original attempts"
+      ],
+      "materiality": true,
+      "authority": "Approved revision-13 amendment and merged S4.1/S4.3/S4.4/S4.5 contracts",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/work-items.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json",
+            "skills/customer-defect-trends/scripts/lib/runtime/historicalExecutions.mjs",
+            "skills/customer-defect-trends/scripts/lib/evidence/lookupCompatibility.mjs"
+          ],
+          "tests": [
+            "historical execution discovery retains truncation reason and loaded history at every budget boundary",
+            "persisted historical lookup retains truncated execution search and available original attempts",
+            "unknown execution search never creates an execution gap"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-010",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.3",
+        "S4.4",
+        "S4.5"
+      ],
+      "decision": "Resolved at planning level after revision 13 merge. historicalFamilyReceipt currently treats any laterEvidence plus discovered/executed attempts as execution-source captured and forces scope.complete plus pageCount/itemCount/requestCount=1 with reconstruction-time timestamps and no content digests. Approved familySourceBinding and receiptBuilder confine measured or validated-retained provenance to the five historical families; planner-only later rows cannot certify execution capture; valid journal-derived execution attempts remain execution. Explicit null counts stay null for those kinds; omitted counts become null except not-attempted requestCount=0; invalid numeric measurements are rejected. Audit all 30 retained family receipts, especially four captured planner/execution receipts for BCIN-6936/BCIN-6968, against retained originals before asserting which specific claim is wrong. Publish corrected derived revisions with predecessor digests; never rewrite global CURRENT or original bytes.",
+      "evidence": [
+        "skills/customer-defect-trends/scripts/lib/runtime/historicalFamilyReceipts.mjs:12-50 familyStatus sums laterEvidence for execution-source; captured forces complete true and counts 1; startedAt/finishedAt use now",
+        "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs:92-101 coalesces pageCount/itemCount/requestCount with ?? 0",
+        "implementation-plan.json S4.1/S4.3/S4.4/S4.5 contract fields name historicalFamilyReceipt consumers, measured counts, original query/timing, and incomplete scope",
+        "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md records four retained captured/complete receipts with fixed counts and no digests; existence alone does not prove every claim false",
+        "pathIndex marks skills/customer-defect-trends/scripts/test/runtime/historicalFamilyReceipts.test.mjs proposed"
+      ],
+      "materiality": true,
+      "authority": "Approved revision-13 amendment familyProvenance/receiptBuilder and S4.5 GREEN ownership of historicalFamilyReceipts.mjs",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/work-items.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json",
+            "skills/customer-defect-trends/scripts/lib/runtime/historicalFamilyReceipts.mjs",
+            "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs"
+          ],
+          "tests": [
+            "planner-only later evidence never marks execution-source captured",
+            "historical family receipts preserve measured counts digests and incomplete scope",
+            "historical receipt counts preserve explicit null and reject invalid numeric measurements",
+            "historical family receipts retain original timing and query or explicit unavailable telemetry",
+            "historical receipt reconciliation preserves predecessor bytes and records affected claim digests"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-011",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.3",
+        "S4.4",
+        "S4.5"
+      ],
+      "decision": "Resolved at planning level after revision 13 merge. Public executionSearch is an allowlisted projection, not a runtime object spread. projectTestEvidence currently copies plans/attempts/receipts/laterEvidence only and would leak private locators if executionSearch were attached by spread. S4.4 owns projectExecutionSearch in evidence/sanitize.mjs plus sanitize.test.mjs; S4.5 owns caseProjection public-search regression; S4.1/S4.3 supply private acquisitionProvenance before projection. Public DTO keeps schemaVersion/status/reason/complete/inventoryComplete/truncated/scope/limits/requestCount/pageCount/itemCount/contentDigests with opaque root/run identities only. FamilyAcquisitions and exact local locators stay private.",
+      "evidence": [
+        "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs:108-117 projectTestEvidence only maps plans/attempts/receipts/laterEvidence and spreads remaining testEvidence keys",
+        "implementation-plan.json S4.1/S4.3/S4.4/S4.5 greenChange functions include projectExecutionSearch proposed in evidence/sanitize.mjs",
+        "contract-amendment.json assigns sanitize.mjs, sanitize.test.mjs, and caseProjection.test.mjs to S4.4 with S4.R2; caseProjection.mjs remains an S4.5 publication owner",
+        "S4.4 verification.commands include sanitize.test.mjs and caseProjection.test.mjs; expectedTests include public execution search preserves unknown status without exposing private root or run locators"
+      ],
+      "materiality": true,
+      "authority": "Approved revision-13 amendment compatibility/projectExecutionSearch contract",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/work-items.json",
+            "skills/customer-defect-trends/scripts/lib/evidence/sanitize.mjs",
+            "skills/customer-defect-trends/scripts/lib/investigation/caseProjection.mjs"
+          ],
+          "tests": [
+            "public execution search preserves unknown status without exposing private root or run locators",
+            "case projection withholds private nested plan attempt and receipt locators",
+            "structured lookup redaction preserves private source bytes and compound identity"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S4-COLD-012",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.3",
+        "S4.4",
+        "S4.5",
+        "S4.6"
+      ],
+      "decision": "Resolved at planning level: merged testBindings compress new R1/R2 titles onto existing host files (historicalExecutions.test.mjs and stage4ObservedIdentity.test.mjs) with status existing, while the titles are not present in those files and historicalFamilyReceipts.test.mjs remains proposed. This is not a product choice. Discovery authority is the approved amendment command set, pathIndex statuses, and plan.md statement that new R1/R2 titles are proposed until RED is authored. Implementer must write those titles so they fail for the stated reason on the files selected by the listed verification.commands, including the proposed observed-identity and family-receipt files, before GREEN. Status existing on a host file is not a claim that the new titles already pass.",
+      "evidence": [
+        "implementation-plan.json S4.1/S4.3/S4.4/S4.5 testBindings bind all eight R2 titles to historicalExecutions.test.mjs status existing; grep of those titles in skills/customer-defect-trends/scripts/test and tools/cdt-recovery/test returns no matches",
+        "implementation-plan.json S4.6 testBindings bind three production-capture titles to proposed stage4ObservedIdentity.test.mjs; S4.6.redTest.runnerCommand still equals the existing capture/identity command, while verification.commands also run the proposed observed-identity file",
+        "pathIndex lists historicalFamilyReceipts.test.mjs and stage4ObservedIdentity.test.mjs as proposed",
+        "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md Assumptions: New R1/R2 test titles are proposed, not yet discovered or executed; RED execution must demonstrate the regression in real exported functions before code changes",
+        "contract-amendment.json verification.appendCommandsAndProposedTitles lists the exact command arrays including both proposed files"
+      ],
+      "materiality": true,
+      "authority": "Approved revision-13 amendment verification commands/titles and plan.md proposed-title rule",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json"
+          ],
+          "tests": [
+            "observed asset projection never fills missing observed assets from expected identity",
+            "historical execution discovery retains truncation reason and loaded history at every budget boundary",
+            "historical family receipts preserve measured counts digests and incomplete scope",
+            "public execution search preserves unknown status without exposing private root or run locators"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "D-A4.13-SKIPS",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.2",
+        "S4.3",
+        "S4.4",
+        "S4.5",
+        "S4.6"
+      ],
+      "decision": "User resolved. A4.13 may permit only the exact hash-bound 20 residual skips (12 BCIN-8194 absent legacy task.json and 8 FIX_TRACKER_LIVE external PR/Jenkins opt-ins), with command-local GIT_CONFIG maintenance.auto=false and CLARIFICATION_RECALL_CORPUS_GATE=1, requiring zero failures and zero skipped mandatory Stage4 titles. Approval does not certify those 20 titles executed. Strict zero total skips is out of authorized scope.",
+      "evidence": [
+        "user-message:2026-09-15-approve-stage4-closure-remediation closed D-A4.13-SKIPS",
+        "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json status approved remainingCount 20 stageRequiredTitleOverlap []",
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json revision 13 A4.13 skipPolicy.approvalRef user-message:2026-09-15-approve-stage4-closure-remediation",
+        "implementation-plan.json stageBinding.skipPolicyApprovalRef user-message:2026-09-15-approve-stage4-closure-remediation",
+        "auxiliary S4.R3 is ledger-only; active IDs remain S4.1-S4.6"
+      ],
+      "materiality": true,
+      "authority": "user",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md"
+          ],
+          "tests": [
+            "freezes the exact stage metadata-only declaration into dispatch",
+            "emits a consumer-complete canonical dispatch packet",
+            "capture identity is independently built from retained pins and rejects drift"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "D-AMENDMENT-APPROVAL",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.1",
+        "S4.2",
+        "S4.3",
+        "S4.4",
+        "S4.5",
+        "S4.6"
+      ],
+      "decision": "User resolved. The revision-13 closure-remediation amendment, six-item canonical index, skip census, and this rebinding review are approved for implementation by user-message:2026-09-15-approve-stage4-closure-remediation. Historical Stage4 implementation and E4.1 approvals remain bound to their original digests and do not transfer onto changed claims. Active dispatch IDs stay S4.1-S4.6; S4.R1/S4.R2/S4.R3 stay ledger traceability only. Ready:true canonical readiness is bound to planSha256 b36ccb7a339ec8bbd3c9fa1be0404ebacb82b90e4e265109c07377b477e5d9e3. Stage 5 is not authorized.",
+      "evidence": [
+        "user-message:2026-09-15-approve-stage4-closure-remediation closed D-AMENDMENT-APPROVAL",
+        "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json status approved proposedRevision 13 approvalRef user-message:2026-09-15-approve-stage4-closure-remediation workItems S4.1-S4.6",
+        "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md Status Approved for implementation",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s4/readiness.json ready true planSha256 b36ccb7a339ec8bbd3c9fa1be0404ebacb82b90e4e265109c07377b477e5d9e3 reviewItems [] approvalRef user-message:2026-09-15-approve-stage4-closure-remediation",
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json revision 13 stages.4.workItems remain S4.1-S4.6"
+      ],
+      "materiality": true,
+      "authority": "user after parent independent reviews",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "revision-13-closure-remediation-merged",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/implementation-plan.json",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s4/readiness.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json"
+          ],
+          "tests": [
+            "freezes the exact stage metadata-only declaration into dispatch",
+            "emits a consumer-complete canonical dispatch packet"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    }
+  ]
+}

@@ -18,6 +18,7 @@ import { createTrendsHttpOptions } from '../../../lib/http/serve.mjs'
 import { createTrendsServer } from '../../../lib/http/server.mjs'
 import { managerProjectionPath } from '../../../lib/projection/write.mjs'
 import { readJson as readStoredJson, writeJsonAtomic } from '../../../../../../lib/json-io.mjs'
+import { seedApplicabilityFixture } from './fixtures/applicability.mjs'
 import { seedInvestigationFixture } from './fixtures/investigation.mjs'
 import { seedOriginFixture } from './fixtures/origins.mjs'
 
@@ -146,7 +147,7 @@ export const inspectPersistedState = async paths => ({
 
 export const startPersistedServer = async ({
   outputRoot, host = '127.0.0.1', port = 0, stage1 = false, seedOrigins = false,
-  seedInvestigation = false,
+  seedInvestigation = false, seedApplicability = false,
 }) => {
   const manifest = await verifiedManifest()
   const published = await runRefresh({
@@ -160,13 +161,16 @@ export const startPersistedServer = async ({
   const bundle = stage1
     ? (await publishS1Fixtures({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId }), await readReleaseBundle(publishedRoot, '25.12'))
     : await publishFixtureBundle({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
-  if (seedOrigins || seedInvestigation) {
+  if (seedOrigins || seedInvestigation || seedApplicability) {
     await seedOriginFixture({
       outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId,
     })
   }
   const investigation = seedInvestigation
     ? await seedInvestigationFixture({ outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
+    : null
+  const applicability = seedApplicability
+    ? await seedApplicabilityFixture({ outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
     : null
   const identityBundle = (seedOrigins || seedInvestigation)
     ? await readReleaseBundle(publishedRoot, '25.12')
@@ -191,6 +195,7 @@ export const startPersistedServer = async ({
       bundleVersion: identityBundle.version, reviewRevision: current.reviewRevision,
     },
     investigation,
+    applicability,
     outputRoot,
     close: () => Promise.all([close(server), close(reference.server)]),
   }

@@ -105,8 +105,9 @@ export async function main(argv, deps = {}) {
     io.stdout(`${usage()}\n`)
     return 0
   }
-  if (args.verb === 'migrate-release' && argv.includes('--dry-run') && argv.includes('--publish')) {
-    io.stderr('migrate-release accepts only one of --dry-run or --publish\n')
+  if ((args.verb === 'migrate-release' || args.verb === 'acquire-case-evidence')
+    && argv.includes('--dry-run') && argv.includes('--publish')) {
+    io.stderr(`${args.verb} accepts only one of --dry-run or --publish\n`)
     return 2
   }
   const needsRelease = ['ingest-cohort', 'tag-introductions', 'accept-introduction', 'migrate-release']

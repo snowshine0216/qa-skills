@@ -17,6 +17,7 @@ import {
 import { renderOriginDrawer, renderOrigins } from './origins/render.mjs'
 import { renderDrawer } from './render-drawer.mjs'
 import { renderFeatureDetails } from './render-feature-details.mjs'
+import { attachTestEvidenceEvents, ensureTestEvidenceStyles } from './test-evidence/events.mjs'
 import { renderFindings } from './render-findings.mjs'
 import { renderHealth } from './render-health.mjs'
 import { renderMetrics } from './render-metrics.mjs'
@@ -75,15 +76,13 @@ const viewMain = () => {
   ) + renderRca(projection.rca, state.split)
 }
 
-const viewDrawer = () => {
-  if (state.view === 'origins') return renderDrawer(state.drawer) + renderOriginDrawer(state.originDrawer)
-  if (state.view === 'investigation') return ''
-  return renderDrawer(state.drawer)
-}
+const viewDrawer = () => (state.view === 'investigation' ? '' : renderDrawer(state.drawer)
+  + (state.view === 'origins' ? renderOriginDrawer(state.originDrawer) : ''))
 
 const paint = () => {
   if (!projection) return
   if (state.view === 'investigation') ensureInvestigationStyles()
+  ensureTestEvidenceStyles()
   app.innerHTML = renderShell({
     strip: renderStrip(projection.strip), health: renderHealth(projection.health, projection.decisions),
     split: state.split, navigation: renderNavigation(state), alert: renderNavigationAlert(state),
@@ -130,6 +129,9 @@ const applyDestination = (selection) => {
     ...state, ...selection, investigation,
     statisticsDrawer: leaving ? state.drawer : (returning ? null : state.statisticsDrawer),
     drawer: leaving ? emptyDrawer() : (returning ? (state.statisticsDrawer ?? state.drawer) : state.drawer),
+    testMatrix: selection.view === state.view ? state.testMatrix : {
+      ...(state.testMatrix ?? {}), matrix: null, requestedContext: null, unavailableReason: null,
+    },
   }
 }
 
@@ -181,6 +183,7 @@ attachManagerEvents(ctx)
 attachNavigationEvents(ctx)
 attachOriginEvents(ctx)
 attachInvestigationEvents(ctx)
+attachTestEvidenceEvents(ctx)
 listenProjectionRefresh(load)
 await goToLocation(window.location, 'boot', window.history.state)
 await load()

@@ -20,6 +20,15 @@ export function matchingCitation(identity = sourceIdentity()) {
   return { id: identity.id, digest: identity.digest }
 }
 
+function behavioralRequirementInventory() {
+  return {
+    kind: 'behavioral-requirements',
+    completeness: 'complete',
+    admission: { sourceKind: 'requirements', evidenceIds: ['census-1'] },
+    evidenceIds: ['census-1'],
+  }
+}
+
 export function lookupFixture(overrides = {}) {
   const identity = overrides.identity ?? sourceIdentity()
   const { identity: _ignored, search, sources, planned, executed, applicability, ...rest } = overrides
@@ -68,6 +77,7 @@ export function adjacentCoverageLookup(overrides = {}) {
     },
     complaintScenario: { id: 'export-filter', title: 'export filter' },
     evidenceStatus: 'partial',
+    requirementInventory: behavioralRequirementInventory(),
     ...overrides,
   })
 }
@@ -78,6 +88,7 @@ export function completeInventoryLookup(overrides = {}) {
     search: { inventoryComplete: true, complete: true },
     planned: { status: 'supported', scenarios: [] },
     evidenceStatus: 'supported',
+    requirementInventory: behavioralRequirementInventory(),
     ...overrides,
   })
 }

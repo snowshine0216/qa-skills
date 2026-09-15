@@ -2,7 +2,12 @@ import { adfToText } from '../../../../../lib/jira/adf.mjs'
 import { extractPrsFromComments } from '../analytics/prDiscovery.mjs'
 
 export const COMPLAINT_SCHEMA_VERSION = 'customer-defect-trends-complaint/v1'
-const PLAN_RE = /https?:\/\/[^\s"'<>]+\/view\?key=[A-Z][A-Z0-9]+-[A-Z0-9]+/g
+const PLAN_RE = /https?:\/\/[^\s"'<>]+\/view\?key=[A-Z][A-Z0-9]*-?[0-9]+/g
+
+export function planHref(link) {
+  if (typeof link === 'string') return link
+  return typeof link?.href === 'string' ? link.href : null
+}
 
 const listed = (value) => (Array.isArray(value) ? value : [])
 const textOf = (value) => {
@@ -52,10 +57,12 @@ export function buildComplaintContext({
   const observed = textOf(issue?.fields?.description)
   const digest = sourceRefs.sourceDigest ?? null
   const complete = comments?.complete === true && comments?.truncated !== true
+  const source = sourceFrom(lineage)
   return Object.freeze({
     schemaVersion: COMPLAINT_SCHEMA_VERSION,
     key: record?.key ?? issue?.key ?? null,
-    ...sourceFrom(lineage),
+    featureKey: source.sourceKind === 'feature' ? source.sourceId : null,
+    ...source,
     reportBuild: record?.reportBuild ?? null,
     behaviorContract: observed === '' ? null : Object.freeze({
       observed, expected: null, evidenceIds: digest == null ? [] : [digest],
@@ -68,6 +75,8 @@ export function buildComplaintContext({
     configuration: issue?.fields?.configuration ?? sourceRefs.configuration ?? null,
     affectedArtifact: null,
     introducingChange: null,
+    confluence: sourceRefs.confluence ?? null,
+    xmind: sourceRefs.xmind ?? null,
     codeRole: 'unknown',
     resultingFields: prs.length > 0 ? Object.freeze(['candidatePrLinks']) : Object.freeze([]),
     provenance: Object.freeze({

@@ -6,12 +6,16 @@ const HEX = /^[a-f0-9]{64}$/
 const KINDS = Object.freeze([
   'jira-issue', 'jira-comments', 'github-search', 'github-pr', 'github-files',
   'lineage', 'fix-containment', 'product-manifest', 'feature-pr-inventory',
+  'confluence-page', 'portal-plan', 'planner-plan', 'xmind-attachment', 'execution-source',
 ])
 const STATES = Object.freeze([
   'captured', 'not-found-in-scope', 'permission-denied', 'unreachable', 'truncated',
   'historical-version-unavailable', 'unsupported-format', 'identity-unresolved', 'not-attempted',
 ])
 const COLLECTIONS = new Set(['jira-comments', 'github-search', 'github-files', 'feature-pr-inventory'])
+const HISTORICAL_KINDS = new Set([
+  'confluence-page', 'portal-plan', 'planner-plan', 'xmind-attachment', 'execution-source',
+])
 const fail = (message) => { throw new Error(message) }
 const listed = (value) => (Array.isArray(value) ? value : [])
 const isObject = (value) => value != null && typeof value === 'object' && !Array.isArray(value)
@@ -56,6 +60,18 @@ function assertDigests(receipt) {
   }
 }
 
+function measuredCount(input, field) {
+  if (!HISTORICAL_KINDS.has(input.sourceKind)) return input[field] ?? 0
+  if (Object.hasOwn(input, field)) {
+    const value = input[field]
+    if (value === null) return null
+    if (!Number.isInteger(value) || value < 0) fail(`invalid ${field}`)
+    return value
+  }
+  if (field === 'requestCount' && input.status === 'not-attempted') return 0
+  return null
+}
+
 export function validateAcquisitionReceipt(receipt) {
   if (!isObject(receipt) || receipt.schemaVersion !== ACQUISITION_RECEIPT_SCHEMA) fail('invalid acquisition schema')
   if (!HEX.test(receipt.receiptId) || receipt.receiptId !== receiptDigest(receipt)) fail('invalid receiptId')
@@ -88,8 +104,8 @@ export function buildAcquisitionReceipt(input = {}) {
     finishedAt: input.finishedAt ?? null,
     status: input.status,
     reason: input.reason ?? null,
-    pageCount: input.pageCount ?? 0,
-    itemCount: input.itemCount ?? 0,
+    pageCount: measuredCount(input, 'pageCount'),
+    itemCount: measuredCount(input, 'itemCount'),
     serverHasMore: input.serverHasMore ?? null,
     truncated: input.truncated === true,
     limits: { ...(input.limits ?? {}) },
@@ -97,7 +113,7 @@ export function buildAcquisitionReceipt(input = {}) {
     dependentCaseKeys: listed(input.dependentCaseKeys),
     adapterVersion: input.adapterVersion ?? 'case-acquisition-sources/v1',
     nextAction: input.nextAction ?? null,
-    requestCount: input.requestCount ?? 0,
+    requestCount: measuredCount(input, 'requestCount'),
     continuation: input.continuation ?? null,
     resultingFields: listed(input.resultingFields),
   }

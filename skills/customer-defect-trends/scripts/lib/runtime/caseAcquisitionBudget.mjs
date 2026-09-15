@@ -49,10 +49,18 @@ export function validateCaseAcquisitionBudget(budget) {
   return budget
 }
 
+function parsedBudget(value) {
+  if (value?.schemaVersion === 'customer-defect-trends-case-acquisition-budget/v2'
+    && value.mode === 'historical-tests') {
+    return value
+  }
+  return validateCaseAcquisitionBudget(value)
+}
+
 export async function loadCaseAcquisitionBudget({ budgets, budgetFile } = {}) {
-  if (budgets != null) return validateCaseAcquisitionBudget(budgets)
+  if (budgets != null) return parsedBudget(budgets)
   if (typeof budgetFile !== 'string' || budgetFile === '') fail('budget file required')
-  return validateCaseAcquisitionBudget(JSON.parse(await readFile(budgetFile, 'utf8')))
+  return parsedBudget(JSON.parse(await readFile(budgetFile, 'utf8')))
 }
 
 export function budgetDigest(budget) {

@@ -1,0 +1,239 @@
+{
+  "schema": "cdt-a413-proposed-residual-skip-census/v1",
+  "status": "approved",
+  "sourceCensusPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/continuation-2026-09-15/test-diagnosis/skip-census.normalized.json",
+  "sourceCensusSha256": "283df1a096c44d95601ac888e366b81f3fb6ea09653f16db9561ce098c8d72f8",
+  "reason": "Local clarification recall opt-in is now verified passing 13/13; residual guards remain unchanged. This is a proposed exact allowlist, not a waiver or a full-suite rerun result.",
+  "environment": {
+    "CLARIFICATION_RECALL_CORPUS_GATE": "1",
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "maintenance.auto",
+    "GIT_CONFIG_VALUE_0": "false"
+  },
+  "remainingCount": 20,
+  "stageRequiredTitleOverlap": [],
+  "rows": [
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "resumes with ZERO staleness once env drift is neutralized: schema v1, matching content_hash, byte-identical manifest",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) full manifest re-derivation — env drift neutralized (see file-header doc comment) resumes with ZERO staleness once env drift is neutralized: schema v1, matching content_hash, byte-identical manifest",
+      "status": "pending",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "7d75eac4287fb5e3df97d44b1d1f18ff3a46421295fbc63691309f5db5e71cc7",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "documents WHY neutralization is required: the SAME manifest against the REAL un-neutralized env drift throws — and it is a legitimate staleness error, never a schema one",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) full manifest re-derivation — env drift neutralized (see file-header doc comment) documents WHY neutralization is required: the SAME manifest against the REAL un-neutralized env drift throws — and it is a legitimate staleness error, never a schema one",
+      "status": "pending",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "d5e0494183ea5e8147c6dbabe33f91a1e0ea0f8f076382141cb1303c074b8175",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "classifies the frozen (pre-existing) manifest as legacy schema v1",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy classifies the frozen (pre-existing) manifest as legacy schema v1",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "081d8116bccb80a992e1b8193adeca4b6fb385953f7646b4f231462092268599",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "reconcile-progress and status both run cleanly (sanity: the pass this suite pins actually executed)",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy reconcile-progress and status both run cleanly (sanity: the pass this suite pins actually executed)",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "cb1fd376a83baf2d74ab2b25f769173158e830f98c9752bc4e6bc9f9def40af9",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "the execution dry entry legitimately fails on missing credentials, never on schema staleness",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy the execution dry entry legitimately fails on missing credentials, never on schema staleness",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "517179d66d49b2af16d68a1927d385ef5ad7e37cc0dd6c91c3c83a3c3f3e84a5",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "never mentions schema staleness across reconcile, status, or the execution dry entry",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy never mentions schema staleness across reconcile, status, or the execution dry entry",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "2d406c5626d283ad9bd1244d6d63dd114b102318d14ae4d4e788aa693c997971",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "coverage_execution_manifest.json bytes are byte-for-byte unchanged after the full pass",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy coverage_execution_manifest.json bytes are byte-for-byte unchanged after the full pass",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "52efcf4d50e2fbeacf872db1d4e836d64ae1402d1b26deefb4f7516ea5cd2cf5",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "events.jsonl is append-only: every prior line stays byte-identical, nothing is ever rewritten",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy events.jsonl is append-only: every prior line stays byte-identical, nothing is ever rewritten",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "67d82c69eaefa859f968a4e45d30160c4e7ecb1343230ab157d9cf2dd1e258ee",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "no scenario_start event is appended for any unit that was already terminal before this pass",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy no scenario_start event is appended for any unit that was already terminal before this pass",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "78de94af7afca74590027d60f86cf8a65374daca460b22240660d445343526ad",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "every task.stages entry that was already completed stays byte-identical (status + timestamps)",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy every task.stages entry that was already completed stays byte-identical (status + timestamps)",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "beda12d5738970131f3cd56416cc64fff1f5c52ef1dc2083818069a9345bf75c",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "no quarantined_scenarios.json is created — every materialized unit belongs to the frozen manifest",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy no quarantined_scenarios.json is created — every materialized unit belongs to the frozen manifest",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "c7cea9005a7fc610ff3f2f3f6646a2ad134e1318598d08822796963eb9ff675c",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "title": "status totals are stable: a reconcile-progress pass run before vs. after the status+execution sequence reports identical counts",
+      "fullName": "BCIN-8194 frozen-run compatibility (Task 9 release gate) reconcile-progress + status + execution dry entry — one shared temp copy status totals are stable: a reconcile-progress pass run before vs. after the status+execution sequence reports identical counts",
+      "status": "skipped",
+      "reason": "required legacy task.json absent",
+      "titleSha256": "da3d408ddce745808633fbb6ab8447135bffdd5777b43455efc13950af50375f",
+      "sourceGuardSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "fileSha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f"
+    },
+    {
+      "file": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "title": "mstr-kiai/server#13851 equals independently derived retained target matches",
+      "fullName": "live requested PR containment mstr-kiai/server#13851 equals independently derived retained target matches",
+      "status": "skipped",
+      "reason": "FIX_TRACKER_LIVE is not 1",
+      "titleSha256": "fcab67abd4120febfbabea7f45f2e8b5449753af302922d101ad25b29d859dee",
+      "sourceGuardSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "fileSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b"
+    },
+    {
+      "file": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "title": "mstr-kiai/server#13852 equals independently derived retained target matches",
+      "fullName": "live requested PR containment mstr-kiai/server#13852 equals independently derived retained target matches",
+      "status": "skipped",
+      "reason": "FIX_TRACKER_LIVE is not 1",
+      "titleSha256": "251550ea017ae42bb24de1f4cf1666e0fcb5362fbddb3588574635eba8d27990",
+      "sourceGuardSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "fileSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b"
+    },
+    {
+      "file": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "title": "mstr-modules/react-report-editor#1697 equals independently derived retained target matches",
+      "fullName": "live requested PR containment mstr-modules/react-report-editor#1697 equals independently derived retained target matches",
+      "status": "skipped",
+      "reason": "FIX_TRACKER_LIVE is not 1",
+      "titleSha256": "c8c363e9f0271340b188ae3311fba934b17303a216dc55c336a9244493f77cb6",
+      "sourceGuardSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "fileSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b"
+    },
+    {
+      "file": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "title": "mstr-kiai/web-dossier#24628 equals independently derived retained target matches",
+      "fullName": "live requested PR containment mstr-kiai/web-dossier#24628 equals independently derived retained target matches",
+      "status": "skipped",
+      "reason": "FIX_TRACKER_LIVE is not 1",
+      "titleSha256": "980410bdfb114c61c0f8cffa20da709698109a903d3ee43e1a8d43386b7e39ce",
+      "sourceGuardSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "fileSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b"
+    },
+    {
+      "file": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "title": "mstr-kiai/web-dossier#24627 equals independently derived retained target matches",
+      "fullName": "live requested PR containment mstr-kiai/web-dossier#24627 equals independently derived retained target matches",
+      "status": "skipped",
+      "reason": "FIX_TRACKER_LIVE is not 1",
+      "titleSha256": "44582b48502675c22c7ac340f68a6625e9d706161598b1673cde1f86a144f974",
+      "sourceGuardSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "fileSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b"
+    },
+    {
+      "file": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "title": "mstr-kiai/mojojs#10126 equals independently derived retained target matches",
+      "fullName": "live requested PR containment mstr-kiai/mojojs#10126 equals independently derived retained target matches",
+      "status": "skipped",
+      "reason": "FIX_TRACKER_LIVE is not 1",
+      "titleSha256": "ef639e3928d54ff3c6f799144b49cc6b6b17db2e51f65125980f5f0f4490a61b",
+      "sourceGuardSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "fileSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b"
+    },
+    {
+      "file": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "title": "mstr-modules/react-report-editor#1706 equals independently derived retained target matches",
+      "fullName": "live requested PR containment mstr-modules/react-report-editor#1706 equals independently derived retained target matches",
+      "status": "skipped",
+      "reason": "FIX_TRACKER_LIVE is not 1",
+      "titleSha256": "cec5c5a8c3887859a87d0a3dc20003795dd61b65b32deef368a4c1d07cc828e9",
+      "sourceGuardSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "fileSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b"
+    },
+    {
+      "file": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "title": "mstr-modules/react-report-editor#1707 equals independently derived retained target matches",
+      "fullName": "live requested PR containment mstr-modules/react-report-editor#1707 equals independently derived retained target matches",
+      "status": "skipped",
+      "reason": "FIX_TRACKER_LIVE is not 1",
+      "titleSha256": "7c4583464a3bd54f79b885ff5afd6027e259f8aa437cb378e23459041a3c3215",
+      "sourceGuardSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "fileSha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b"
+    }
+  ],
+  "sourceGuards": [
+    {
+      "path": "skills/qa-browser-test/scripts/test/bcin8194Compat.e2e.test.mjs",
+      "sha256": "18e878e8fb95d0c5916796834bb253dcd4b3a70f7fe11ad39de5446abcd9ca8f",
+      "guard": "describe.skipIf(!frozenRunPresent); frozenRunPresent = existsSync(join(FROZEN_RUN_DIR, TASK_NAME))"
+    },
+    {
+      "path": "skills/fix-tracker/scripts/test/acceptance/live-prs.live.test.mjs",
+      "sha256": "07d432bf9c421846950ec6e94f6c55f6b2ab1b9c98fcbaa0534516e2dbd4f59b",
+      "guard": "describe.skipIf(!enabled); enabled = process.env.FIX_TRACKER_LIVE === '1'"
+    },
+    {
+      "path": "skills/fix-tracker/scripts/test/acceptance/requestedCases.mjs",
+      "sha256": "364685ee35e7287e731d0f965c0a06b85817c5928e04e92fe90973633c292292",
+      "guard": "requestedCases exact eight expansion rows"
+    }
+  ],
+  "sourceProposalSha256": "e8840c44266e8377e8a05c0743db4fd5b548fa542686e226f9e8939771e8780a",
+  "sourceProposalArtifact": "primary output/customer-defect-trends/recovery/2026-09-15-stage4/s4/continuation-2026-09-15/test-diagnosis/proposed-exact20-skips.json",
+  "environmentPreservation": "Append maintenance.auto=false after any existing GIT_CONFIG_COUNT entries; the literal COUNT=1 example is valid only when no inherited entries exist. No global config writes.",
+  "passCriterion": "npm test exit0 and zero failed titles; every mandatory Stage4 title discovered/passed and unskipped; any pending/skipped title must match an exact file/fullName/source digest in these 20 rows and retain the stated guard reason. No other skip allowed. Approval does not certify these 20 executed.",
+  "approvalRef": "user-message:2026-09-15-approve-stage4-closure-remediation"
+}

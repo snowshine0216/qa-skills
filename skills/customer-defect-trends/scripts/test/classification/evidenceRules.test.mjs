@@ -17,9 +17,18 @@ const cited = (lookup, extra = {}) => ({
   ...extra,
 })
 
+const behavioralCensus = {
+  requirementInventory: {
+    kind: 'behavioral-requirements',
+    completeness: 'complete',
+    admission: { sourceKind: 'requirements', evidenceIds: ['census-1'] },
+    evidenceIds: ['census-1'],
+  },
+}
+
 describe('evaluateEvidenceGates', () => {
   it('RCA-01 Adjacent historical coverage plus precise scenario omission → evidence-supported missed-test (subject to precedence)', () => {
-    const result = evaluateEvidenceGates(cited(adjacentCoverageLookup(), {
+    const result = evaluateEvidenceGates(cited(adjacentCoverageLookup(behavioralCensus), {
       proposedClass: 'missed-test',
       supportedClasses: ['missed-test'],
     }))
@@ -31,7 +40,7 @@ describe('evaluateEvidenceGates', () => {
   })
 
   it('RCA-02 Declared complete historical behavior inventory lacks coverage → scoped no-test; truncated/exhausted search must NOT become no-test', () => {
-    const complete = evaluateEvidenceGates(cited(completeInventoryLookup(), {
+    const complete = evaluateEvidenceGates(cited(completeInventoryLookup(behavioralCensus), {
       proposedClass: 'no-test',
       supportedClasses: ['no-test'],
     }))
@@ -51,7 +60,10 @@ describe('evaluateEvidenceGates', () => {
   })
 
   it('RCA-03 Exact scenario exists but was not executed → process-gap + testingGapSubtype exact-test-not-run, not coverage absence', () => {
-    const result = evaluateEvidenceGates(cited(exactUnexecutedLookup(), {
+    const result = evaluateEvidenceGates(cited(exactUnexecutedLookup({
+      executionInventoryComplete: true,
+      executed: { status: 'unknown', attempts: [], inventoryComplete: true },
+    }), {
       proposedClass: 'missed-test',
       supportedClasses: ['missed-test', 'no-test'],
     }))
@@ -87,7 +99,7 @@ describe('evaluateEvidenceGates', () => {
   })
 
   it('RCA-05 Upgrade condition and testing gap both supported → primary upgrade-path (RCA_PRECEDENCE), orthogonal testingGapSubtype retained', () => {
-    const result = evaluateEvidenceGates(cited(adjacentCoverageLookup(), {
+    const result = evaluateEvidenceGates(cited(adjacentCoverageLookup(behavioralCensus), {
       proposedClass: 'missed-test',
       supportedClasses: ['upgrade-path', 'missed-test'],
     }))
@@ -135,5 +147,41 @@ describe('evaluateEvidenceGates', () => {
     expect(result.outcome).toBe('insufficient_evidence')
     expect(result.pass).toBe(false)
     expect(result.currentlyVerified).toBe(false)
+  })
+
+  it('incomplete exact execution inventory cannot establish exact test not run', () => {
+    const result = evaluateEvidenceGates(cited({
+      ...exactUnexecutedLookup(),
+      executionInventoryComplete: false,
+      executed: { status: 'unknown', attempts: [], inventoryComplete: false },
+      evidenceStatus: 'partial',
+    }, {
+      proposedClass: 'missed-test',
+      supportedClasses: ['missed-test', 'no-test'],
+    }))
+    expect(result.pass).toBe(false)
+    expect(result.outcome).toBe('insufficient_evidence')
+    expect(result.testingGapSubtype).not.toBe('exact-test-not-run')
+    expect(result.primaryClass).not.toBe('process-gap')
+  })
+
+  it('title-only adjacent scenario cannot establish missed test', () => {
+    const result = evaluateEvidenceGates(cited({
+      ...adjacentCoverageLookup(),
+      search: { complete: true, scope: 'metadata' },
+      inventoryComplete: false,
+      requirementInventory: {
+        kind: 'known-planned-scenarios',
+        completeness: 'unknown',
+        requirements: [],
+      },
+    }, {
+      proposedClass: 'missed-test',
+      supportedClasses: ['missed-test', 'no-test'],
+    }))
+    expect(result.primaryClass).not.toBe('missed-test')
+    expect(result.primaryClass).not.toBe('no-test')
+    expect(result.testingGapSubtype).not.toBe('missed-test')
+    expect(result.testingGapSubtype).not.toBe('no-test')
   })
 })

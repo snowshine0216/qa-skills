@@ -86,10 +86,18 @@ describe('resolveRevalidation', () => {
       testedAt: '2026-01-01T00:00:00.000Z',
       deliveredAt: '2026-01-10T00:00:00.000Z',
       relevantDiff: { relevant: true },
-      equivalence: { equivalent: true, kind: 'backport', evidenceDigest: 'sha256:eq-1' },
+      equivalence: {
+        equivalent: true,
+        method: 'checked-content-equivalence',
+        testedDigest: BUILD.digest,
+        deliveredDigest: 'sha256:build-2',
+        relevantIdentities: ['Library'],
+        evidenceDigest: 'c'.repeat(64),
+        evidenceIds: ['eq-1'],
+      },
     })
     expect(backport.status).toBe('applicable_equivalent')
-    expect(backport.reason).toBe('backport')
+    expect(backport.reason).toBe('checked-content-equivalence')
 
     const absent = resolveRevalidation({
       testedArtifact: null,
@@ -98,5 +106,48 @@ describe('resolveRevalidation', () => {
     })
     expect(absent.status).toBe('unknown')
     expect(absent.reason).toBe('absent-identity')
+  })
+})
+
+const PROOF = {
+  equivalent: true,
+  method: 'checked-content-equivalence',
+  testedDigest: BUILD.digest,
+  deliveredDigest: 'sha256:build-2',
+  relevantIdentities: ['Library'],
+  evidenceDigest: 'c'.repeat(64),
+  evidenceIds: ['eq-1'],
+}
+
+describe('S4.3 artifact equivalence proof', () => {
+  it('bare equivalent flag cannot certify relevant artifact equivalence', () => {
+    const delivered = { ...BUILD, digest: 'sha256:build-2' }
+    const applicability = resolveArtifactApplicability({
+      testedArtifact: BUILD,
+      deliveredArtifact: delivered,
+      equivalence: { equivalent: true },
+    })
+    const revalidation = resolveRevalidation({
+      testedArtifact: BUILD,
+      deliveredArtifact: delivered,
+      equivalence: { equivalent: true },
+    })
+    expect(applicability.status).toBe('unknown')
+    expect(applicability.reason).toBe('equivalence-proof-missing')
+    expect(revalidation.status).toBe('unknown')
+    expect(revalidation.reason).toBe('equivalence-proof-missing')
+
+    const proved = resolveArtifactApplicability({
+      testedArtifact: BUILD,
+      deliveredArtifact: delivered,
+      equivalence: PROOF,
+    })
+    const provedRevalidation = resolveRevalidation({
+      testedArtifact: BUILD,
+      deliveredArtifact: delivered,
+      equivalence: PROOF,
+    })
+    expect(proved.status).toBe('applicable_equivalent')
+    expect(provedRevalidation.status).toBe('applicable_equivalent')
   })
 })

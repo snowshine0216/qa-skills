@@ -38,8 +38,38 @@ export function createSourceIdentity({
   })
 }
 
+export function plannerOrigin(featureKey) {
+  return `local:feature:${featureKey}`
+}
+
+export function plannerIdentity({ featureKey, runId, version, digest, retrievedAt, availableAt }) {
+  return createSourceIdentity({
+    kind: 'planner',
+    origin: plannerOrigin(featureKey),
+    id: runId,
+    version,
+    digest,
+    retrievedAt,
+    availableAt,
+  })
+}
+
+export function fullIdentityKey(identity) {
+  return [
+    identity?.kind ?? '',
+    identity?.origin ?? '',
+    identity?.id ?? '',
+    identity?.version ?? '',
+    identity?.digest ?? '',
+  ].join('\u001f')
+}
+
 export function captureKey(identity) {
-  return [identity.kind, identity.id, identity.version ?? '', identity.digest ?? ''].join('\u001f')
+  return fullIdentityKey(identity)
+}
+
+export function sourceIdentityEquals(left, right) {
+  return Boolean(left) && Boolean(right) && fullIdentityKey(left) === fullIdentityKey(right)
 }
 
 export function parseViewPlanLink(url) {

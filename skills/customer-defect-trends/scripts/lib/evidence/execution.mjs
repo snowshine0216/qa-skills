@@ -1,127 +1,123 @@
 import { aggregateV3Run } from '../../../../qa-browser-test/scripts/lib/coverage-contract/statusAggregate.mjs'
-
-function attemptId(attempt) {
-  return attempt?.id ?? attempt?.attemptId ?? null
-}
-
-const asArray = (value) => (Array.isArray(value) ? value : [])
-const outcomeOf = (attempt) => String(attempt?.result ?? attempt?.status ?? attempt?.outcome ?? '').toLowerCase()
-const occurredAt = (attempt) => attempt?.finishedAt ?? attempt?.completedAt ?? attempt?.availableAt ?? null
-const artifactOf = (attempt) => attempt?.artifact ?? attempt?.productArtifact ?? null
-
-function v2Attempts(history) {
-  return asArray(history?.v2?.attempts ?? history?.attempts).map((attempt) => ({
-    ...attempt,
-    id: attemptId(attempt),
-    scenarioId: attempt.scenarioId ?? attempt.checkId ?? null,
-    result: outcomeOf(attempt),
-    rerunOf: attempt.rerunOf ?? null,
-  }))
-}
-
-function v3Attempts(history) {
-  return asArray(history?.v3?.execution_units ?? history?.execution_units).flatMap((unit) =>
-    asArray(unit?.attempts).map((attempt, index) => ({
-      ...attempt,
-      id: attemptId(attempt),
-      scenarioId: attempt.scenarioId ?? attempt.checkId ?? unit.unit_id ?? unit.id ?? null,
-      result: outcomeOf(attempt),
-      rerunOf: attempt.rerunOf ?? (index > 0 ? attemptId(unit.attempts[index - 1]) : null),
-    })))
-}
-
-function manifestUnits(history) {
-  return new Map(asArray(history?.manifest?.execution_units).map((unit) => [unit.unit_id, unit]))
-}
-
-function journalId(event) {
-  return `${event.unit_id}:${event.attempt ?? 0}:${event.ts ?? 'unknown-time'}`
-}
-
-function journalAttempts(history) {
-  const units = manifestUnits(history)
-  return asArray(history?.journal?.events).map((event) => {
-    const unit = units.get(event.unit_id) ?? {}
-    return {
-      ...event,
-      id: event.id ?? journalId(event),
-      scenarioId: event.unit_id ?? null,
-      checkIds: [...(unit.check_ids ?? [])],
-      planId: history.manifest?.plan_sha256 ?? null,
-      featureKey: history.task?.feature_id ?? history.run?.featureKey ?? null,
-      result: outcomeOf(event),
-      completedAt: event.ts ?? null,
-      artifact: history.run?.productArtifact ?? history.task?.productArtifact ?? null,
-      rerunOf: null,
-    }
-  })
-}
+import {
+  checkIdsOf,
+  collectExecutionAttempts,
+  EXECUTION_SCHEMA,
+  executionSourceState,
+  isDerivedDisposition,
+  listed,
+  manifestUnitList,
+  originalAttemptId,
+} from './executionIdentity.mjs'
+import {
+  actualAttemptCount,
+  assessExecutionAttempt,
+  dimension,
+  isCompletedOutcome,
+  orderExecutionEvents,
+  outcomeOf,
+  reconcileAttemptCopies,
+} from './executionOrder.mjs'
 
 function sourceState(history) {
-  if (history?.manifest?.coverage_contract_version === 3 && history?.journal) {
-    const view = { units: [...manifestUnits(history).values()] }
-    const { complete } = aggregateV3Run(view, history.journal.events)
-    return { contract: 'v3-manifest-journal', inventoryStatus: complete ? 'complete' : 'unknown' }
-  }
-  if (history?.v2 || Array.isArray(history?.attempts)) return { contract: 'v2-adapter-input', inventoryStatus: 'unknown' }
-  return { contract: 'unknown', inventoryStatus: 'unknown' }
+  const source = executionSourceState(history)
+  if (source.contract !== 'v3-manifest-journal') return source
+  const { complete } = aggregateV3Run({ units: manifestUnitList(history) }, history.journal.events)
+  return { contract: source.contract, inventoryStatus: complete ? 'complete' : 'unknown' }
 }
 
-function rejectionReason(attempt, { planIdentity, cutoffAt, deliveredArtifact }) {
-  const planIds = [planIdentity?.id, planIdentity?.digest].filter(Boolean)
-  if (planIds.length > 0 && !attempt.planId) return 'missing-plan-identity'
-  if (planIds.length > 0 && !planIds.includes(attempt.planId)) return 'plan-identity-mismatch'
-  const time = Date.parse(occurredAt(attempt) ?? '')
-  if (cutoffAt && !Number.isFinite(time)) return 'missing-attempt-time'
-  if (cutoffAt && Number.isFinite(time) && time > Date.parse(cutoffAt)) return 'postdates-cutoff'
-  const artifact = artifactOf(attempt)
-  if (deliveredArtifact?.digest && artifact?.digest == null) return 'missing-product-identity'
-  if (deliveredArtifact?.digest && artifact?.digest && artifact.digest !== deliveredArtifact.digest) return 'product-identity-mismatch'
-  return null
+function uniqueCompletedChecks(attempts) {
+  return new Set(attempts.filter((row) => isCompletedOutcome(row.result)).flatMap((row) => {
+    const ids = checkIdsOf(row)
+    return ids.length > 0 ? ids : [row.scenarioId ?? row.id]
+  })).size
 }
 
-export function normalizeExecutionHistory({ history = {}, planIdentity, cutoffAt, deliveredArtifact } = {}) {
+export function normalizeExecutionHistory({
+  history = {}, planIdentity, cutoffAt, deliveredArtifact, complaint, equivalence,
+} = {}) {
   const source = sourceState(history)
-  const attempts = history?.manifest?.coverage_contract_version === 3
-    ? journalAttempts(history)
-    : [...v2Attempts(history), ...v3Attempts(history)]
-  const checked = attempts.map((attempt) => ({ attempt, reason: rejectionReason(attempt, { planIdentity, cutoffAt, deliveredArtifact }) }))
-  const accepted = checked.filter((row) => !row.reason).map((row) => row.attempt)
-  const rejected = checked.filter((row) => row.reason).map(({ attempt, reason }) => ({ id: attempt.id, reason }))
+  const raw = collectExecutionAttempts(history).map((attempt) => assessExecutionAttempt(attempt, {
+    planIdentity, cutoffAt, deliveredArtifact, history, source, complaint, equivalence,
+  }))
+  const grouped = reconcileAttemptCopies(raw)
+  const discoveredAttempts = grouped.flatMap((row) => row.members.map((member) => ({
+    ...member, locators: row.locators, conflict: row.conflict, identityStatus: row.identityStatus, copies: row.copies,
+  })))
+  const conflict = grouped.some((row) => row.conflict) || discoveredAttempts.some((row) => row.identityStatus === 'unknown')
+  const applicableAttempts = grouped.filter((row) => row.identityStatus !== 'unknown' && !row.conflict
+    && !isDerivedDisposition(row) && row.applicability?.status === 'applicable')
+  const excludedAttempts = discoveredAttempts.filter((row) => row.applicability?.status !== 'applicable' || isDerivedDisposition(row))
+  const completed = applicableAttempts.filter((row) => isCompletedOutcome(row.result))
   return {
-    status: accepted.length > 0 ? 'supported' : 'unknown',
-    attempts: accepted,
-    rejected,
+    schemaVersion: EXECUTION_SCHEMA,
+    status: conflict || completed.length === 0 ? 'unknown' : 'supported',
+    attempts: applicableAttempts,
+    rejected: excludedAttempts.map((row) => ({ id: row.id, reason: row.reason })),
     source,
+    discoveredAttempts,
+    applicableAttempts,
+    excludedAttempts,
+    laterEvidence: excludedAttempts.filter((row) => row.reason === 'postdates-cutoff'),
+    events: listed(history?.journal?.events).map((event) => ({ ...event })),
+    completedCheckCount: uniqueCompletedChecks(completed),
+    actualAttemptCount: actualAttemptCount(grouped.filter((row) => !isDerivedDisposition(row))),
+    applicability: discoveredAttempts[0]?.applicability ?? {
+      productIdentity: dimension('unknown', 'missing-product-identity'), status: 'unknown',
+    },
   }
+}
+
+function titlesMatch(attempt, scenario) {
+  return Boolean(attempt.scenarioTitle && attempt.scenarioTitle === scenario.title)
 }
 
 function matches(attempt, scenario) {
   if (attempt.planId && scenario.planId && attempt.planId !== scenario.planId) return false
-  if (attempt.featureKey && scenario.featureKey && attempt.featureKey !== scenario.featureKey) {
-    return false
-  }
-  if (attempt.scenarioId && attempt.scenarioId === scenario.id) return true
+  if (attempt.featureKey && scenario.featureKey && attempt.featureKey !== scenario.featureKey) return false
+  const ids = checkIdsOf(attempt)
+  if (scenario.checkId && ids.includes(scenario.checkId)) return true
+  if (scenario.id && ids.includes(scenario.id)) return true
   if (attempt.checkId && scenario.checkId && attempt.checkId === scenario.checkId) return true
-  if (attempt.scenarioTitle && attempt.scenarioTitle === scenario.title) return true
+  if (attempt.scenarioId && attempt.scenarioId === scenario.id) return true
   return false
+}
+
+function titleOnlyJoin(attempt, scenario) {
+  return titlesMatch(attempt, scenario)
+    && !attempt.checkId && listed(attempt.checkIds).length === 0 && !scenario.checkId
 }
 
 export function joinPlanToAttempts({ scenarios = [], attempts = [] }) {
   return scenarios.map((scenario) => {
     const matched = attempts.filter((attempt) => matches(attempt, scenario))
-    if (matched.length === 0) return { scenario, attempt: null, attempts: [], executedStatus: 'unknown' }
-    const attempt = matched.at(-1)
-    if (matched.some((item) => !attemptId(item))) {
+    const titles = attempts.filter((attempt) => titleOnlyJoin(attempt, scenario) && !matches(attempt, scenario))
+    if (matched.length === 0 && titles.length > 0) {
       return {
-        scenario,
-        attempt,
-        attempts: matched,
-        executedStatus: 'unknown',
-        reason: 'missing-attempt-identity',
+        scenario, attempt: titles[0], attempts: titles, executedStatus: 'unknown',
+        reason: 'missing-check-identity', passing: false,
       }
     }
-    return { scenario, attempt, attempts: matched, executedStatus: 'supported' }
+    if (matched.length === 0) return { scenario, attempt: null, attempts: [], executedStatus: 'unknown' }
+    if (matched.some((item) => !originalAttemptId(item))) {
+      const ordered = orderExecutionEvents(matched)
+      return {
+        scenario, attempt: ordered.events.at(-1), attempts: ordered.events,
+        executedStatus: 'unknown', reason: 'missing-attempt-identity', passing: false,
+      }
+    }
+    const ordered = orderExecutionEvents(matched)
+    if (ordered.conflict) {
+      return {
+        scenario, attempt: ordered.events.at(-1), attempts: ordered.events,
+        executedStatus: 'unknown', reason: 'order-conflict', passing: false,
+      }
+    }
+    const attempt = ordered.events.at(-1)
+    return {
+      scenario, attempt, attempts: ordered.events, executedStatus: 'supported',
+      passing: ['pass', 'passed'].includes(outcomeOf(attempt)),
+    }
   })
 }
 

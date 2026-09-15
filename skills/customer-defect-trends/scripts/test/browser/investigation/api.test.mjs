@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadCase, loadCases, loadInvestigationFamily } from '../../../../static/api.js'
+import { loadCase, loadCases, loadInvestigationFamily, loadTestMatrix } from '../../../../static/api.js'
 import {
   loadCaseQueue, loadSelectedCase, selectInvestigationCase,
 } from '../../../../static/investigation/events.mjs'
@@ -172,6 +172,28 @@ describe('investigation case API', () => {
     expect(investigation.detailStatus.kind).toBe('unavailable')
     expect(ctx.getState().selectedCase).toBe('BCIN-6936')
     expect(ctx.goTo).not.toHaveBeenCalled()
+  })
+
+  it('loadTestMatrix pins release context and never uses familyId', async () => {
+    const paths = []
+    vi.stubGlobal('fetch', vi.fn(async (path) => {
+      paths.push(path)
+      return new Response(JSON.stringify({
+        schemaVersion: 'customer-defect-trends-test-matrix/v1',
+        context: { ...CONTEXT, featureRelease: '25.11', bundleVersion: 'bundle-a' },
+        caseRefs: [],
+        matrix: { cells: [{ cellId: 'cell-a' }] },
+      }), { status: 200, statusText: 'OK' })
+    }))
+    const result = await loadTestMatrix({
+      release: '25.11',
+      context: { ...CONTEXT, featureRelease: '25.11', bundleVersion: 'bundle-a' },
+    })
+    expect(result.body.schemaVersion).toBe('customer-defect-trends-test-matrix/v1')
+    expect(paths[0]).toMatch(/^\/api\/test-matrix\?/)
+    expect(paths[0]).toContain('release=25.11')
+    expect(paths[0]).toContain('context=')
+    expect(paths[0]).not.toMatch(/familyId/)
   })
 })
 

@@ -159,4 +159,41 @@ describe('complaint context', () => {
     expect(complaint.introducingChange ?? null).toBeFalsy()
     expect(complaint.codeRole ?? 'unknown').not.toBe('introducing')
   })
+
+  it('comment101 portal link preserves DE332316 without Jira key coercion', () => {
+    const href = 'https://qa.example/view?key=DE332316'
+    const complaint = buildComplaintContext({
+      record: record('BCDA-9507'),
+      issue: issueOf('BCDA-9507', { featureKey: null }),
+      comments: commentsOf([
+        ...Array.from({ length: 100 }, (_, index) => comment(index + 1, `noise ${index + 1}`)),
+        comment(101, `portal ${href}`),
+      ], { complete: true, pageCount: null, total: 101 }),
+      lineage: lineageOf('BCDA-9507', { kind: 'defect', id: 'DE332316', release: '25.08' }),
+    })
+    expect(complaint.planLinks).toEqual([
+      expect.objectContaining({
+        href,
+        provenance: expect.objectContaining({ commentId: '101', locator: 'comment:101' }),
+      }),
+    ])
+    expect(complaint.planLinks[0].href).not.toContain('DE-332316')
+    expect(complaint.planLinks[0].href).not.toMatch(/[A-Z]+-[A-Z0-9]+$/)
+    expect(complaint.sourceId).toBe('DE332316')
+    expect(complaint.sourceKind).toBe('defect')
+    const bcin = buildComplaintContext({
+      record: record('BCIN-6936'),
+      issue: issueOf('BCIN-6936'),
+      comments: commentsOf([
+        comment(7, 'https://qa.example/view?key=BCIN-6936'),
+      ], { complete: true, pageCount: 1, total: 1 }),
+      lineage: lineageOf('BCIN-6936', { kind: 'feature', id: 'BCIN-9122', release: '25.12' }),
+    })
+    expect(bcin.planLinks).toEqual([
+      expect.objectContaining({
+        href: 'https://qa.example/view?key=BCIN-6936',
+        provenance: expect.objectContaining({ commentId: '7' }),
+      }),
+    ])
+  })
 })

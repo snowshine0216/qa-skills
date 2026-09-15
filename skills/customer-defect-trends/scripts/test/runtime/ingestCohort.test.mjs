@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bundleAvailability } from '../../lib/runtime/ingestCohort.mjs'
+import { bundleAvailability, runIngestCohort } from '../../lib/runtime/ingestCohort.mjs'
 
 describe('bundleAvailability', () => {
   it('requires explicit complete discovery and an explicit Feature inventory', () => {
@@ -46,5 +46,26 @@ describe('bundleAvailability', () => {
       acquisition: { status: 'complete' }, features: [{ prs: [{ owner: 'o', repo: 'r', number: 1 }] }],
       evidenceReceipts: [{ pr: { owner: 'o', repo: 'r', number: 1 }, capture: { status: 'unavailable' }, completeness: { status: 'unknown' } }],
     })).toBe('partial')
+  })
+
+  it('republishes tests from pinned retained census without provider crawling', async () => {
+    const journal = []
+    const adapter = {
+      search: async () => { journal.push('jira'); throw new Error('provider recrawl forbidden') },
+    }
+    const github = {
+      searchPulls: async () => { journal.push('github'); throw new Error('provider recrawl forbidden') },
+    }
+    await expect(runIngestCohort({
+      outputRoot: '/tmp/cdt-republish-unused',
+      adapter,
+      github,
+      republishFrom: {
+        release: '25.11',
+        retainedVersion: 'bundle-a',
+        caseRefs: [{ caseKey: 'BCIN-6936', caseRevision: 'a'.repeat(64) }],
+      },
+    })).resolves.toMatchObject({ crawled: false })
+    expect(journal).toEqual([])
   })
 })

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { validateTestEvidence } from '../evidence/testEvidenceSchema.mjs'
 import { validateSource } from '../introduction/source.mjs'
 import { consumeCdaProof } from './cda.mjs'
 import { PROOF_STATUSES } from './schema.mjs'
@@ -123,6 +124,21 @@ function validateSourceShape(source) {
   if (!Array.isArray(source.evidenceIds)) fail('source evidenceIds must be an array')
 }
 
+function validateEvidenceRefs(refs) {
+  if (refs == null) return
+  for (const key of ['lookupDigest', 'requirementDigest', 'attemptDigest', 'cellDigest']) {
+    if (!HEX64.test(refs[key])) fail(`invalid ${key}`)
+  }
+}
+
+function validateOptionalEvidence(packet) {
+  if (packet.testEvidence) {
+    const result = validateTestEvidence(packet.testEvidence)
+    if (!result.ok) fail(`invalid testEvidence: ${result.errors[0]?.type ?? 'invalid'}`)
+  }
+  validateEvidenceRefs(packet.evidenceRevisionRefs)
+}
+
 function validateEdges(edges, packet) {
   const known = evidenceIdsOf(packet)
   const nodeIds = new Set(NODE_IDS)
@@ -150,6 +166,7 @@ export function validateCasePacket(packet) {
   if (!Array.isArray(packet.evidence) || !Array.isArray(packet.acquisitionReceiptIds) || !Array.isArray(packet.limitations)) {
     fail('invalid packet lists')
   }
+  validateOptionalEvidence(packet)
   return packet
 }
 
@@ -163,5 +180,7 @@ export function buildCasePacket(input = {}) {
     edges: listed(input.edges).map((edge) => ({ ...edge, evidenceIds: [...listed(edge.evidenceIds)] })),
     evidence: listed(input.evidence).map((row) => ({ ...row })),
     acquisitionReceiptIds: [...listed(input.acquisitionReceiptIds)], limitations,
+    ...(input.testEvidence ? { testEvidence: input.testEvidence } : {}),
+    ...(input.evidenceRevisionRefs ? { evidenceRevisionRefs: input.evidenceRevisionRefs } : {}),
   })
 }

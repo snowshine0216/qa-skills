@@ -173,4 +173,129 @@ describe('canonical acquisition receipts', () => {
       comments.contentDigests[0].contentDigest,
     )
   })
+
+  it('historical source kind extension preserves old acquisition receipts', () => {
+    const comments = validateAcquisitionReceipt(buildAcquisitionReceipt(base()))
+    expect(comments.receiptId).toBe('b6c8827966735a842e2d0eb1c2515d7e61153d6a423e3c58a765049466e80f3a')
+    expect(comments.sourceKind).toBe('jira-comments')
+    const kinds = [
+      'confluence-page', 'portal-plan', 'planner-plan', 'xmind-attachment', 'execution-source',
+    ]
+    for (const sourceKind of kinds) {
+      const row = validateAcquisitionReceipt(buildAcquisitionReceipt(base({
+        sourceKind,
+        status: 'not-attempted',
+        reason: 'adapter-unavailable',
+        query: null,
+        requestCount: 0,
+        pageCount: 0,
+        itemCount: 0,
+        serverHasMore: null,
+        truncated: false,
+        continuation: null,
+        nextAction: `supply-${sourceKind}-adapter`,
+        contentDigests: [],
+        scope: {
+          caseKeys: ['TEST-0001'],
+          sourceKeys: ['SRC-1000'],
+          complete: false,
+          missingDimensions: [sourceKind],
+        },
+      })))
+      expect(row.sourceKind).toBe(sourceKind)
+      expect(row.receiptId).not.toBe(comments.receiptId)
+      expect(row.receiptId).toMatch(/^[a-f0-9]{64}$/)
+    }
+  })
+
+  it('historical receipt counts preserve explicit null and reject invalid numeric measurements', () => {
+    const kinds = [
+      'confluence-page', 'portal-plan', 'planner-plan', 'xmind-attachment', 'execution-source',
+    ]
+    for (const sourceKind of kinds) {
+      const explicitNull = validateAcquisitionReceipt(buildAcquisitionReceipt(base({
+        sourceKind,
+        status: 'captured',
+        reason: null,
+        query: { family: sourceKind },
+        pageCount: null,
+        itemCount: null,
+        requestCount: null,
+        serverHasMore: false,
+        truncated: false,
+        continuation: null,
+        nextAction: null,
+        contentDigests: [],
+        scope: {
+          caseKeys: ['TEST-0001'],
+          sourceKeys: ['SRC-1000'],
+          complete: false,
+          missingDimensions: [sourceKind],
+        },
+      })))
+      expect(explicitNull.pageCount).toBeNull()
+      expect(explicitNull.itemCount).toBeNull()
+      expect(explicitNull.requestCount).toBeNull()
+      const omitted = {
+        sourceKind,
+        sourceLocator: { kind: sourceKind, caseKey: 'TEST-0001' },
+        scope: {
+          caseKeys: ['TEST-0001'],
+          sourceKeys: ['SRC-1000'],
+          complete: false,
+          missingDimensions: [sourceKind],
+        },
+        query: { family: sourceKind },
+        status: 'captured',
+        reason: null,
+        serverHasMore: false,
+        truncated: false,
+        limits: LIMITS,
+        contentDigests: [],
+        dependentCaseKeys: ['TEST-0001'],
+        nextAction: null,
+        continuation: null,
+        resultingFields: [],
+      }
+      const omittedReceipt = validateAcquisitionReceipt(buildAcquisitionReceipt(omitted))
+      expect(omittedReceipt.pageCount).toBeNull()
+      expect(omittedReceipt.itemCount).toBeNull()
+      expect(omittedReceipt.requestCount).toBeNull()
+      const notAttempted = validateAcquisitionReceipt(buildAcquisitionReceipt({
+        ...omitted,
+        status: 'not-attempted',
+        query: null,
+        reason: 'adapter-unavailable',
+      }))
+      expect(notAttempted.requestCount).toBe(0)
+      expect(notAttempted.pageCount).toBeNull()
+      expect(notAttempted.itemCount).toBeNull()
+      expect(() => buildAcquisitionReceipt(base({ sourceKind, pageCount: -1 }))).toThrow()
+      expect(() => buildAcquisitionReceipt(base({ sourceKind, itemCount: 1.5 }))).toThrow()
+      expect(() => buildAcquisitionReceipt(base({ sourceKind, requestCount: Number.NaN }))).toThrow()
+      expect(() => buildAcquisitionReceipt(base({ sourceKind, pageCount: Number.POSITIVE_INFINITY }))).toThrow()
+      const measured = validateAcquisitionReceipt(buildAcquisitionReceipt(base({
+        sourceKind,
+        status: 'truncated',
+        pageCount: 0,
+        itemCount: 3,
+        requestCount: 5,
+        query: { family: sourceKind },
+        contentDigests: [],
+        scope: {
+          caseKeys: ['TEST-0001'],
+          sourceKeys: ['SRC-1000'],
+          complete: false,
+          missingDimensions: [],
+        },
+      })))
+      expect(measured.pageCount).toBe(0)
+      expect(measured.itemCount).toBe(3)
+      expect(measured.requestCount).toBe(5)
+    }
+    const comments = validateAcquisitionReceipt(buildAcquisitionReceipt(base({ pageCount: null })))
+    expect(comments.pageCount).toBe(0)
+    expect(comments.itemCount).toBe(300)
+    expect(comments.requestCount).toBe(3)
+  })
 })

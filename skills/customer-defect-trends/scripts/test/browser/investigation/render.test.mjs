@@ -288,4 +288,39 @@ describe('investigation workspace render', () => {
     expect(statistics).toMatch(/data-health/)
     expect(statistics).toMatch(/data-split/)
   })
+
+  it('tests node drawer shows historical assertion original attempt and later evidence', () => {
+    const withEvidence = renderInvestigation(stateOf({
+      selectedNode: 'tests',
+      packet: {
+        ...packet(),
+        testEvidence: {
+          schemaVersion: 'customer-defect-trends-test-evidence/v1',
+          plans: [{ identity: { id: '20250601T000000Z-old', version: 'plan-v1' }, versionAvailableAt: '2025-06-02T00:00:00.000Z' }],
+          assertions: [{ assertionId: 'CHK-01', assertionRef: 'assert-chk-01' }],
+          attempts: [{
+            attemptRef: 'att-a1', checkId: 'CHK-01', result: 'failed', finishedAt: '2026-01-15T10:00:00.000Z',
+            applicability: { status: 'applicable', reason: 'product-and-cutoff' },
+          }],
+          laterEvidence: [{
+            id: 'a-later-26.09', checkId: 'CHK-01', result: 'passed', finishedAt: '2026-09-01T00:00:00.000Z',
+            product: { version: '26.09', component: 'Library' },
+          }],
+          cells: [{ id: 'cell-chk-01' }],
+          acquisitionReceiptIds: ['rcpt-hist'],
+        },
+        limitations: [{
+          code: 'historical-version-unavailable', message: 'bounded search incomplete',
+          nextAction: 'retrieve-confluence-page',
+        }],
+      },
+    }))
+    expect(withEvidence).toMatch(/data-test-detail/)
+    expect(withEvidence).toMatch(/data-historical-assertion/)
+    expect(withEvidence).toMatch(/CHK-01/)
+    expect(withEvidence).toMatch(/data-original-attempt/)
+    expect(withEvidence).toMatch(/data-later-evidence/)
+    expect(withEvidence).toMatch(/26\.09/)
+    expect(withEvidence).not.toMatch(/not tested|not-tested/i)
+  })
 })

@@ -1,25 +1,38 @@
-function frozenCopy(value) {
-  if (Array.isArray(value)) return Object.freeze(value.map(frozenCopy))
-  if (value == null || typeof value !== 'object') return value
-  return Object.freeze(Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, frozenCopy(item)]),
-  ))
-}
+import { freezeDeep } from './coverageCellIdentity.mjs'
 
-const frozenRows = (rows) => frozenCopy(rows ?? [])
-
-export function buildRequirementLedger({ applicability = {}, scenarios = [] } = {}) {
-  return Object.freeze({
+export function buildRequirementLedger({
+  applicability = {}, scenarios = [], requirementInventory = null,
+} = {}) {
+  const planIdentity = applicability.selectedIdentity ? freezeDeep(applicability.selectedIdentity) : null
+  if (requirementInventory != null && requirementInventory.kind !== 'known-planned-scenarios') {
+    return freezeDeep({
+      status: applicability.status ?? requirementInventory.completeness ?? 'unknown',
+      planIdentity,
+      kind: requirementInventory.kind ?? 'behavioral-requirements',
+      completeness: requirementInventory.completeness ?? 'unknown',
+      sourceId: requirementInventory.sourceId ?? null,
+      version: requirementInventory.version ?? null,
+      digest: requirementInventory.digest ?? null,
+      requirements: requirementInventory.requirements ?? [],
+      requiredCellIds: requirementInventory.requiredCellIds ?? [],
+      admission: requirementInventory.admission ?? null,
+      reason: requirementInventory.reason ?? null,
+      evidenceIds: requirementInventory.evidenceIds ?? [],
+    })
+  }
+  return freezeDeep({
     status: applicability.status ?? 'unknown',
-    planIdentity: applicability.selectedIdentity ? frozenCopy(applicability.selectedIdentity) : null,
-    requirements: frozenRows(scenarios),
+    planIdentity,
+    kind: 'known-planned-scenarios',
+    completeness: requirementInventory?.completeness ?? 'unknown',
+    requirements: requirementInventory?.requirements ?? scenarios,
   })
 }
 
 export function buildAttemptLedger({ execution = {} } = {}) {
-  return Object.freeze({
+  return freezeDeep({
     status: execution.status ?? 'unknown',
-    attempts: frozenRows(execution.attempts),
-    rejected: frozenRows(execution.rejected),
+    attempts: execution.attempts,
+    rejected: execution.rejected,
   })
 }

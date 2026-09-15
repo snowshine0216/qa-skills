@@ -75,7 +75,9 @@ describe('navigation location contract', () => {
       expect(parsed.reason).toBe('invalid-selection')
       const next = transitionView({ location: parsed, intent: 'user', previous: parsedOf('/').selection })
       expect(next.selection.invalidSelection).toBe('invalid-selection')
-      expect(next.load).toEqual({ origins: false, members: false, casePreview: false })
+      expect(next.load).toEqual({
+        origins: false, members: false, casePreview: false, caseQueue: false,
+      })
     }
   })
 
@@ -91,7 +93,9 @@ describe('navigation location contract', () => {
     })
     expect(pushed.history.type).toBe('push')
     expect(pushed.history.url).toBe('/?view=origins&reportBuild=25.12&origin=earlier-release')
-    expect(pushed.load).toEqual({ origins: true, members: true, casePreview: false })
+    expect(pushed.load).toEqual({
+      origins: true, members: true, casePreview: false, caseQueue: false,
+    })
     const cased = transitionView({
       location: '/?view=investigation&reportBuild=25.12&origin=earlier-release&case=BCDA-9507',
       previous: pushed.selection,
@@ -113,7 +117,9 @@ describe('navigation location contract', () => {
       historyState: { originContext: { snapshotId: 'snap-old' } },
     })
     expect(reload.history.type).toBe('replace')
-    expect(reload.load).toEqual({ origins: true, members: true, casePreview: true })
+    expect(reload.load).toEqual({
+      origins: true, members: true, casePreview: true, caseQueue: false,
+    })
     expect(reload.selection.originContext).toBeNull()
   })
 })

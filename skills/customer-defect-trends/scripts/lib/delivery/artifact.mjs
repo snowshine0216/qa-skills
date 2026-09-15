@@ -1,3 +1,5 @@
+import { validateArtifactEquivalence } from './equivalence.mjs'
+
 const copyIdentity = (value) => {
   if (!value || typeof value !== 'object') return null
   const source = value.env_build_identity ?? value
@@ -36,9 +38,11 @@ export function resolveArtifactApplicability({
   if (tested.digest === delivered.digest) {
     return result('applicable', null, tested, delivered)
   }
-  if (equivalence?.equivalent === true) {
-    return result('applicable_equivalent', equivalence.kind ?? 'equivalent', tested, delivered)
+  const proof = validateArtifactEquivalence(equivalence, { tested, delivered })
+  if (proof.status === 'applicable_equivalent') {
+    return result('applicable_equivalent', proof.reason, tested, delivered)
   }
+  if (equivalence != null) return result('unknown', proof.reason, tested, delivered)
   return result('artifact_gap', 'identity-mismatch', tested, delivered)
 }
 
@@ -68,9 +72,14 @@ export function resolveRevalidation({
   if (copyIdentity(testedArtifact)?.digest == null || copyIdentity(deliveredArtifact)?.digest == null) {
     return { status: 'unknown', reason: 'absent-identity' }
   }
-  if (equivalence?.equivalent === true) {
-    return { status: 'applicable_equivalent', reason: equivalence.kind ?? 'equivalent' }
+  const proof = validateArtifactEquivalence(equivalence, {
+    tested: copyIdentity(testedArtifact),
+    delivered: copyIdentity(deliveredArtifact),
+  })
+  if (proof.status === 'applicable_equivalent') {
+    return { status: 'applicable_equivalent', reason: proof.reason }
   }
+  if (equivalence != null) return { status: 'unknown', reason: proof.reason }
   if (isPostTest({ testedAt, deliveredAt, relevantDiff })) {
     if (executionInventoryComplete === false) {
       return { status: 'unknown', reason: 'execution-inventory-incomplete' }

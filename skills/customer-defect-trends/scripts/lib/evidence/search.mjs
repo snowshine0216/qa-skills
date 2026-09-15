@@ -1,4 +1,5 @@
 import { nonempty, parseViewPlanLink } from './identity.mjs'
+import { planHref } from './complaint.mjs'
 
 export function collectExactKeys(complaint = {}) {
   const keys = []
@@ -10,7 +11,7 @@ export function collectExactKeys(complaint = {}) {
   add(complaint.changeKey)
   for (const key of complaint.qaKeys ?? []) add(key)
   for (const link of complaint.planLinks ?? []) {
-    const parsed = parseViewPlanLink(link)
+    const parsed = parseViewPlanLink(planHref(link))
     if (parsed) add(parsed.key)
   }
   return keys
@@ -57,6 +58,7 @@ export function buildSearchRecord({ scope, complete, limits, nextLookup = null }
       maxKeys: limits.maxKeys,
       maxRuns: limits.maxRuns,
       maxFolders: limits.maxFolders,
+      maxContentReads: limits.maxContentReads ?? limits.maxRuns,
     },
     nextLookup,
   }

@@ -51,6 +51,7 @@ function deriveTestingGap(lookup) {
 
 function allowIndependent(cls, testing) {
   if (cls === 'no-test' && testing.subtype !== 'no-test') return false
+  if (cls === 'missed-test' && testing.subtype !== 'missed-test') return false
   if (COVERAGE_CLASSES.has(cls) && testing.subtype === 'exact-test-not-run') return false
   if (COVERAGE_CLASSES.has(cls) && testing.subtype === 'assertion-unknown') return false
   return true

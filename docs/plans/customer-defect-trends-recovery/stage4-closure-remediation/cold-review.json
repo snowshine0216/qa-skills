@@ -1,0 +1,200 @@
+{
+  "reviewType": "cold-implementer",
+  "reviewerId": "stage4-ownership-audit-independent-cold-review-2026-09-15",
+  "planSha256": "cd8b58bf68dade56036196e34bc7d2602e0479a93946c461c0ddf026803a097f",
+  "planFileSha256": "61f03a3d3e81249c65b5aa9df76afcb47bb97bcd8bab56a30f8594aa991d6553",
+  "workItemIds": [
+    "S4.R1",
+    "S4.R2",
+    "S4.R3"
+  ],
+  "reviewedRevision": "stage4-closure-remediation-final-cd8b58bf",
+  "reviewedArtifacts": [
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/work-items.json",
+      "sha256": "61f03a3d3e81249c65b5aa9df76afcb47bb97bcd8bab56a30f8594aa991d6553"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/plan.md",
+      "sha256": "1d08b638e4033f4e738f5e2e68a108c632491ba813d38974c3fe2994c9844e7a"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/contract-amendment.json",
+      "sha256": "52a3a9b7b0fe368658bdc7203605e008b7ae15b35990766f91bd88aa1da6c059"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/ownership-audit.json",
+      "sha256": "a4f380f32d00a878196baa675ecfc1513e6ff678e2c48493668eafc761c1d040"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json",
+      "sha256": "6ea060c6a50e5aea3ccb156da1cdf806f55817c1f899bc3893160e0dd226cedd"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/readiness.json",
+      "sha256": "c4d0802db0f7cdb19e8101b7bfa0da52baac2576db4ffe0064d9819382343855"
+    }
+  ],
+  "findings": [
+    {
+      "issueId": "S4R-COLD-001",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.R1"
+      ],
+      "decision": "Initial draft filtered unexpected observed assets; final plan requires complete observed set and exact-set comparison without expected-value substitution.",
+      "evidence": [
+        "stage4ObservedIdentity.mjs:15-17 copies missing expected members and drops extras; ownership-reproductions.json observed-assets reproduces both."
+      ],
+      "materiality": true,
+      "authority": "Parent reconciles existing approved S4 requirements; implementer executes only after amendment approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "/workItems/0/contract/identity preserves extras, deduplicates identical observations and rejects conflicting hashes.",
+        "/workItems/0/redTest and verification.expectedTests bind absence, changed hash, conflict, extras and matching control through executeProductionCapture."
+      ]
+    },
+    {
+      "issueId": "S4R-COLD-002",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.R2"
+      ],
+      "decision": "Exact search/count/digest/measurement compatibility choices now bound; no implementer choice between zero and unknown remains.",
+      "evidence": [
+        "historicalExecutions.mjs:163-167 loses truncation; ownership-reproductions.json truncation-propagation compares denied search with uncapped empty search.",
+        "acquisitionReceipt.mjs:95-105 currently coalesces explicit null counts to zero."
+      ],
+      "materiality": true,
+      "authority": "Parent reconciles existing approved S4 requirements; implementer executes only after amendment approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "/workItems/1/contract/dto specifies scope, limits, count units, content digest shape, raw normalization versus strict projected DTO validation, and typed errors.",
+        "/workItems/1/contract/dto/receiptBuilder retains explicit null/omitted unknown for five historical kinds, rejects invalid numeric measurements and preserves old-kind defaults/identities."
+      ]
+    },
+    {
+      "issueId": "S4R-COLD-003",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.R2"
+      ],
+      "decision": "Source-family attribution and measured acquisition provenance are concrete without misclassifying valid original journal-derived attempts.",
+      "evidence": [
+        "historicalFamilyReceipts.mjs:14-18 counts any laterEvidence toward execution family; reproduced planner-only lookup has zero actual/discovered attempts but emits captured execution.",
+        "historicalFamilyReceipts.mjs:42-49 currently supplies fixed complete/count values."
+      ],
+      "materiality": true,
+      "authority": "Parent reconciles existing approved S4 requirements; implementer executes only after amendment approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "/workItems/1/contract/dto/familyProvenance and familySourceBinding name measured or validated-retained source refs, receipt refs, timing, query, counts, scope, limits and status source.",
+        "Missing old telemetry stays null/incomplete; timestamps are never reconstruction time; planner-only rows cannot certify execution while verified later execution sources remain captured.",
+        "/workItems/1/verification binds persistence/reconciliation and predecessor preservation tests; reconciliation must audit all 30 retained receipts before asserting affected real claims."
+      ]
+    },
+    {
+      "issueId": "S4R-COLD-004",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.R2"
+      ],
+      "decision": "New search scope has a named public projection and test boundary; private locators/provenance are not accidentally exposed through case spread.",
+      "evidence": [
+        "caseProjection.mjs:108-117 only recurses plans/attempts/receipts/laterEvidence; initial draft introduced unprojected executionSearch scope.",
+        "lookupCompatibility.mjs:94-163 and historicalAcquisitionSources.mjs:83-101 are actual lookup/testEvidence construction seams."
+      ],
+      "materiality": true,
+      "authority": "Parent reconciles existing approved S4 requirements; implementer executes only after amendment approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "/workItems/1/contract/compatibility requires allowlisted projectExecutionSearch in evidence/sanitize.mjs before lookup and case publication, opaque root/run IDs and no runtime object spread.",
+        "/workItems/1/greenChange owns sanitize source/test and caseProjection test; exact public-search regression and command included."
+      ]
+    },
+    {
+      "issueId": "S4R-COLD-005",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.R3"
+      ],
+      "decision": "Metadata repair uses existing validator behavior and keeps original six Stage4 IDs; unnecessary new code and gate-test proposals were removed.",
+      "evidence": [
+        "dispatch.test.mjs:44 and :59 contain the two exact existing titles; :69 asserts METADATA_ONLY_BINDING_MISMATCH.",
+        "Independent audit records 19 absent paths, 17 approved-stage responsibilities plus two explicit predecessor drift repairs."
+      ],
+      "materiality": true,
+      "authority": "Parent reconciles existing approved S4 requirements; implementer executes only after amendment approval",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        "/workItems/2/greenChange contains metadata only; redTest explicitly labels existing test as already passing and actual audit as metadata RED signal.",
+        "/workItems/2/contract/identity and contract-amendment.json canonicalRebinding retain active S4.1-S4.6 and require fresh six-item canonical reviews/readiness/approval/packet after merge.",
+        "R1/R2 new test titles remain proposed until real RED/GREEN discovery, not falsely reported passed."
+      ]
+    },
+    {
+      "issueId": "D-A4.13-SKIPS",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.R3"
+      ],
+      "decision": "May A4.13 permit only the exact hash-bound 20 existing unrelated skips (12 BCIN-8194 absent legacy task.json and 8 FIX_TRACKER_LIVE external PR/Jenkins opt-ins), enabling the locally passing CLARIFICATION_RECALL_CORPUS_GATE suite, while requiring zero failures and zero skipped mandatory Stage4 titles? Strict zero total skips requires broader fixture/external-test scope. Policy is not applied; final title census and command-local maintenance environment must be hash-bound before approval.",
+      "evidence": [
+        "work-items.json /workItems/2/openDecisions",
+        "readiness.json reports exactly two OPEN_MATERIAL_DECISION issues and no reviewItems."
+      ],
+      "materiality": true,
+      "authority": "user",
+      "disposition": "open-material",
+      "resolutionEvidence": []
+    },
+    {
+      "issueId": "D-AMENDMENT-APPROVAL",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S4.R3"
+      ],
+      "decision": "Approve the final remediation amendment/index and review digests before implementation; historical Stage4 approvals do not authorize this revised packet.",
+      "evidence": [
+        "work-items.json /workItems/2/openDecisions",
+        "readiness.json reports exactly two OPEN_MATERIAL_DECISION issues and no reviewItems."
+      ],
+      "materiality": true,
+      "authority": "user after parent independent reviews",
+      "disposition": "open-material",
+      "resolutionEvidence": []
+    }
+  ],
+  "summary": {
+    "technicalFindingsResolved": 5,
+    "technicalOpenMaterial": 0,
+    "userOpenMaterial": 2,
+    "status": "technically-specified-awaiting-user-decisions",
+    "implementationAuthorized": false,
+    "stageClosureAccepted": false
+  },
+  "evidenceCalibration": {
+    "method": "Independent cold tracing of final canonical bytes against current sources and previously executed ownership harness; no product code or plan authored by reviewer.",
+    "executedHere": "Canonical/file digest assertions and static source/title verification. Earlier ownership harness ran Node v25.8.1 exit 0.",
+    "notClaimed": [
+      "R1/R2 proposed tests discovered or passed",
+      "All retained real receipt statuses fabricated",
+      "Current E4.1 valid after revised evidence",
+      "Remediation ledger ready for direct stage dispatch",
+      "User approval or skip-policy waiver"
+    ]
+  },
+  "remainingPrerequisites": [
+    "Actual D-A4.13-SKIPS decision bound to exact20 census; policy remains unapplied.",
+    "Actual amendment approval bound to final reviewed artifacts.",
+    "Before implementation dispatch, merge refinements into original six-item canonical index and produce its passing readiness, independent reviews and exact approved packet; this review does not authorize substituted bytes.",
+    "R1/R2 implementation RED/GREEN, corrected retained evidence revisions, affected E4.1 recapture and fresh acceptance remain work."
+  ],
+  "terminalMetadataDelta": {
+    "previousPlanFileSha256": "f5ca8af30f59f75e30d61331db2f1a82d113bb68cd5d010fdcc85db1524db348",
+    "planFileSha256": "1d08b638e4033f4e738f5e2e68a108c632491ba813d38974c3fe2994c9844e7a",
+    "verification": "Replacing exactly the two completed-review paragraphs with previously reviewed pending-review wording reconstructs the prior plan SHA-256 byte-for-byte. Canonical work-items and amendment file hashes remain unchanged.",
+    "technicalChange": false,
+    "reviewDispositionChanged": false
+  }
+}
