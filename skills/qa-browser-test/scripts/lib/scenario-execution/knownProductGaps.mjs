@@ -47,6 +47,33 @@ export const KNOWN_PRODUCT_GAPS = Object.freeze([
     confirm_hint: 'Select the group (not an individual member) by clicking its edge/border. Open the group context menu and verify it contains Duplicate and Copy to but no "Move to" entry.',
     ref: 'skills/strategy-test/domain-skills/library/known-product-gaps.md',
   },
+  Object.freeze({
+    id: 'GAP-2607-REPORT-MAX-ROWS',
+    widget: 'FILTER > Report Limits > Max rows',
+    operation: 'set Max rows as a hard cap',
+    summary: 'FILTER > Report Limits > Max rows control is absent / unusable as a hard cap.',
+    confirm_hint: 'Open FILTER > Report Limits and confirm there is no named Max rows control; Report Properties Advanced Properties search for \'Max rows\' returning 0 rows confirms the gap.',
+    check_kind: 'expected_absent',
+    ref: 'skills/strategy-test/domain-skills/library/known-product-gaps.md',
+  }),
+  Object.freeze({
+    id: 'GAP-2607-PROMPT-YEAR-RIGHTCLICK-FILTER',
+    widget: 'Prompt Year',
+    operation: 'right-click filter',
+    summary: 'Prompt Year exposes no right-click Filter action — the filter operation is absent on that prompt control.',
+    confirm_hint: 'Right-click the Prompt Year control and inspect the context menu; if no Filter action appears, the gap is confirmed.',
+    check_kind: 'expected_absent',
+    ref: 'skills/strategy-test/domain-skills/library/known-product-gaps.md',
+  }),
+  Object.freeze({
+    id: 'GAP-2607-OBJECT-PROMPT-CART-AVAILABLE',
+    widget: 'object-prompt cart Available list',
+    operation: 'choose from Available list',
+    summary: 'The object-prompt cart does not expose an Available list/control — the Available inventory surface is absent.',
+    confirm_hint: 'Open the object-prompt cart and inspect the Available list/control; if Available is absent, the gap is confirmed.',
+    check_kind: 'expected_absent',
+    ref: 'skills/strategy-test/domain-skills/library/known-product-gaps.md',
+  }),
 ])
 
 const SEARCHABLE_ENTRY_FIELDS = Object.freeze([
@@ -87,7 +114,7 @@ export function scenarioNeedsGap2607(scenario) {
  */
 export function renderKnownGapsBlock(scenario) {
   if (!scenarioNeedsGap2607(scenario)) return ''
-  const gapRows = KNOWN_PRODUCT_GAPS.map(gap => {
+  const gapRows = KNOWN_PRODUCT_GAPS.filter((gap) => gap.check_kind !== 'expected_absent').map(gap => {
     const lines = [
       `### ${gap.id}`,
       `- **Widget:** ${gap.widget}`,

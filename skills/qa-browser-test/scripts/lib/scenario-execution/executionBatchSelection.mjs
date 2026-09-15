@@ -6,12 +6,24 @@
 import { resolveLaneCount } from '../environment/envParser.mjs'
 import { selectEligibleUnits } from '../coverage-contract/eligibility.mjs'
 import { buildEligibilityInputs } from '../coverage-contract/eligibilityInputs.mjs'
+import { updateScenarioStatus } from '../run-context/workflowState.mjs'
 import { buildExecutionPlan, filterByIds } from './scenarioRunner.mjs'
 import { readKnownAbsences } from '../run-context/knownAbsenceStore.mjs'
+import { partitionExpectedAbsentSkips } from './expectedAbsent.mjs'
 import {
   applyProvenAbsenceSelection as applyAbsenceDisposition,
   clearStaleSchedulingBlocks as clearAbsenceSchedulingBlocks,
 } from './provenAbsenceDisposition.mjs'
+
+function markProducerExpectedAbsent(task, skipped) {
+  return skipped.reduce(
+    (next, { unit, reason }) => updateScenarioStatus(next, unit.id, 'skipped', {
+      skipped_reason: reason,
+      reason,
+    }),
+    task,
+  )
+}
 
 export function applyProvenAbsenceSelection(input) {
   return applyAbsenceDisposition(input)
@@ -53,20 +65,21 @@ export async function selectExecutionBatch({ runDir, task, scenarios, coverageMa
 
   const scope = resolveTestableScope({ allTestable, requestedTestable, statusById, scenarioFilter })
 
-  const testable = scope.testable
+  const { remaining, skipped } = partitionExpectedAbsentSkips(scope.testable)
+  const taskAfterExpectedAbsent = markProducerExpectedAbsent(task, skipped)
   const selectResult = selectEligibleUnits({
-    candidates: testable, evaluate, limit: Math.max(1, testable.length),
+    candidates: remaining, evaluate, limit: Math.max(1, remaining.length),
   })
   const registry = await readKnownAbsences(runDir)
   const absenceSelection = await applyProvenAbsenceSelection({
-    runDir, task, eligible: selectResult.selected, registry,
+    runDir, task: taskAfterExpectedAbsent, eligible: selectResult.selected, registry,
     laneCount: laneCount > 1 ? laneCount : 1, generationFor,
   })
 
   return {
     ...absenceSelection,
     blocked: selectResult.blocked,
-    testable,
+    testable: scope.testable,
     laneCount,
     generationFor,
   }

@@ -19,8 +19,8 @@ describe('KNOWN_PRODUCT_GAPS', () => {
     expect(Object.isFrozen(KNOWN_PRODUCT_GAPS)).toBe(true)
   })
 
-  it('contains exactly 3 gaps', () => {
-    expect(KNOWN_PRODUCT_GAPS).toHaveLength(3)
+  it('contains exactly 6 gaps', () => {
+    expect(KNOWN_PRODUCT_GAPS).toHaveLength(6)
   })
 
   it('each gap has all required fields', () => {
@@ -44,6 +44,9 @@ describe('KNOWN_PRODUCT_GAPS', () => {
     expect(ids).toContain('GAP-2607-SELECTOR-FORMAT-UI')
     expect(ids).toContain('GAP-2607-AM-SELECTOR-MOVE-TO')
     expect(ids).toContain('GAP-2607-GROUP-MOVE-TO')
+    expect(ids).toContain('GAP-2607-REPORT-MAX-ROWS')
+    expect(ids).toContain('GAP-2607-PROMPT-YEAR-RIGHTCLICK-FILTER')
+    expect(ids).toContain('GAP-2607-OBJECT-PROMPT-CART-AVAILABLE')
   })
 
   it('all string fields are non-empty', () => {
@@ -159,16 +162,23 @@ describe('renderKnownGapsBlock', () => {
     expect(renderKnownGapsBlock()).toBe(renderKnownGapsBlock())
   })
 
-  it('contains every gap id', () => {
+  it('contains every selector PRODUCT_GAP id', () => {
     const block = renderKnownGapsBlock()
-    for (const gap of KNOWN_PRODUCT_GAPS) {
+    for (const gap of KNOWN_PRODUCT_GAPS.filter((entry) => entry.check_kind !== 'expected_absent')) {
       expect(block).toContain(gap.id)
     }
   })
 
-  it('contains each gap confirm_hint', () => {
+  it('does not dump expected_absent gap ids into the selector PRODUCT_GAP block', () => {
     const block = renderKnownGapsBlock()
-    for (const gap of KNOWN_PRODUCT_GAPS) {
+    for (const gap of KNOWN_PRODUCT_GAPS.filter((entry) => entry.check_kind === 'expected_absent')) {
+      expect(block).not.toContain(gap.id)
+    }
+  })
+
+  it('contains each selector gap confirm_hint', () => {
+    const block = renderKnownGapsBlock()
+    for (const gap of KNOWN_PRODUCT_GAPS.filter((entry) => entry.check_kind !== 'expected_absent')) {
       expect(block).toContain(gap.confirm_hint)
     }
   })
@@ -211,9 +221,9 @@ describe('renderKnownGapsBlock', () => {
     expect(block).toMatch(/do NOT block|test them normally/i)
   })
 
-  it('renders gap.note for every catalog entry that has one', () => {
+  it('renders gap.note for every selector catalog entry that has one', () => {
     const block = renderKnownGapsBlock()
-    for (const gap of KNOWN_PRODUCT_GAPS) {
+    for (const gap of KNOWN_PRODUCT_GAPS.filter((entry) => entry.check_kind !== 'expected_absent')) {
       if (gap.note) expect(block).toContain(gap.note)
     }
   })
