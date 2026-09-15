@@ -18,6 +18,14 @@ export async function persistClassifiedWait(runDir, wait, at) {
   await writeWait(runDir, wait, at ?? nowIso())
 }
 
+export function poolWaitClock(events, now) {
+  return { last_progress_or_spawn_at: lastProgressOrSpawnAt(events), now }
+}
+
+export async function persistPreparedPoolWait(runDir, wait, now) {
+  await persistClassifiedWait(runDir, wait, now)
+}
+
 export async function persistIdleWait(runDir, idle, { events, now } = {}) {
   const at = now ?? nowIso()
   const inflight = idle?.kind === 'awaiting-inflight' ? idle.units : []
