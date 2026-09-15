@@ -248,6 +248,17 @@ For every Stage 5/6 spawn, follow the [Parent Runtime Termination Adapter](refer
 
 For each spawn point: read the manifest. `entry.dispatch.agentName` set → `runSubagent({ agentName, prompt: entry.dispatch.args.task })`; otherwise spawn a general-purpose Agent with `entry.dispatch.args.task` verbatim. Verify `entry.dispatch.args.output_file` exists after each subagent (retry guard: max 3 attempts). Call `--resume <RUN_ID>`. Repeat until no more `SPAWN_MANIFEST:` signals.
 
+### Serial-lane spawn protocol
+
+Serial lanes book one unit at a time. Stay in the dispatch cycle until the next unit is manifested:
+
+1. Call `mark-dispatched` before spawning so `object_start` / `scenario_start` book the real work start.
+2. Spawn the child.
+3. On serial lanes, re-enter `--resume` immediately after each child returns so the parent can book the next unit.
+4. `parent_idle_after_spawn` in events means the parent violated that contract.
+
+Parallel manifests still dispatch independent requests concurrently, then `--resume` once every required output exists.
+
 ### MANDATORY: Manifest forwarding contract
 
 The orchestrator **must** forward `entry.dispatch.args.task` unchanged to the subagent.
