@@ -3,113 +3,115 @@
 - Handoff path: `docs/handoffs/2026-09-12-customer-defect-trends-recovery.md`
 - Machine transition state: `handoff-committed`
 - Human handoff Status: `closed`
-- Updated: `2026-09-14T11:25:00Z`
+- Updated: `2026-09-15T00:06:30Z`
 
 ## Goal
 
-Stage 2 is closed into `codex/cdt-recovery`. Start **Stage 3 only** in a fresh root session. Preserve Statistics, Customer origins, independent Feature inventories, unrelated QPO/CQT work, and both agreed integration branches. Do not merge `main`. Do not start Stage 3 in the Stage 2 closure session.
+Stage 3 is closed into `codex/cdt-recovery`. Start **Stage 4 only** in a fresh root session. Preserve Statistics, Customer origins, independent Feature inventories, the restored investigation workspace, unrelated QPO/CQT work, and both agreed integration branches. Do not merge `main`. Do not start Stage 4 in the Stage 3 closure session.
 
-Authoritative recovery plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md`. Execution contract: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **10**. Focused Stage 2 plan: `docs/plans/customer-defect-trends-recovery/stage2-plan.md`.
+Authoritative recovery plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md`. Execution contract: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **11**. Focused Stage 3 plan: `docs/plans/customer-defect-trends-recovery/stage3-plan.md`.
 
 ## Stage status
 
-- Plan/revision: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **10**; file SHA-256 `7aab106fa5c1a73636fe81f288bf83ba838ec4c443bd6c294bf2303e2f75aa29`
+- Plan/revision: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision **11**; file SHA-256 `fa95ed1f599478533952f45b4ff747fb722a58af95d9dbc465af71b95156e767`
 - Main plan SHA-256: `cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db`
-- Focused Stage 2 plan SHA-256: `2ca163820463bc704ceca3f9e1406c5f9cf52bdb80404ec53d8645038429cbb8`
-- Canonical Stage 2 index: `docs/handoffs/evidence/customer-defect-trends-recovery/s2/implementation-plan.json`; file SHA-256 `03deaaedd98b7baae1dc068af7bfe58f9604085868d9e2f3e80bfcd910127632`; canonical digest `fdf244f2d29662830d176f3a5812a6eb1539715798b3da8dbd999e6585e289ab`
-- Approved Stage 2 execution packet: `621734121543d3aa154c82186059325ab97dffa86a74809f0335e8084114eaea`; packet file SHA-256 `3470d3fb8f835315c629887b931e454aa5d7ca1bf9e12875eb61e741508409b6`
-- Just closed: **Stage 2 — Deliver Statistics, customer origins and multi-release navigation**
-- Work-item IDs: `S2.1`, `S2.2`, `S2.3`, `S2.4`, `S2.5`
-- Requirement IDs: `R06`, `R07`, `R08`, `R09`, `R14`, `R15`
+- Focused Stage 3 plan SHA-256: `e85ab9c23868d023b58c5c0bb099c4d91e9eba6cc2ee00efa825ac7a8b2c08cf`
+- Canonical Stage 3 index: `docs/handoffs/evidence/customer-defect-trends-recovery/s3/implementation-plan.json`; file SHA-256 `79429038fb74755536ee78d943c2b296bd81ae423369c12a42681b19f84ccaa7`; canonical digest `c9de8e3b77a95011ab517d7a1e9cc8d9d5f30d4e2f641f5a512abd65529c4075`
+- Approved Stage 3 execution packet: `a6ca239b93da23dfeb9b745e53607923c9f247a3e44db347a8200a22fd9c971d`; packet file SHA-256 `b75429ad19b0c490267163f6cd3dc0c80b032401387139f8cac5379c963956d6`
+- Just closed: **Stage 3 — Deliver the restored investigation workspace and code/artifact links**
+- Work-item IDs: `S3.1`, `S3.2`, `S3.3`, `S3.4`, `S3.5`
+- Requirement IDs: `R06`, `R10`, `R11`, `R13`, `R15`
 - Root session ID: `null`
 - Session identity assurance: `operator-attested`
-- Fresh-session user ref: `user-message:2026-09-14-finish-stage2-checkpoints`
-- Session observability limit: Host does not expose root session ID or child runtime-resolution telemetry. Stage 2 continuation is operator-attested by user-message:2026-09-14-finish-stage2-checkpoints; configured and loaded implementer role is GPT-5.6 Sol/high; runtime resolution remains unavailable; no fallback was used.
-- Transition receipt path: `docs/handoffs/evidence/customer-defect-trends-recovery/s2/transition-receipt.json`
+- Fresh-session user ref: `user-message:2026-09-14-approve-stage3-plan`
+- Session observability limit: Host does not expose root session ID or child runtime-resolution telemetry. Fresh Stage 3 root is operator-attested by user-message:2026-09-14-approve-stage3-plan; configured and loaded implementer role is GPT-5.6 Sol/high; runtime resolution remains unavailable; no fallback was used.
+- Transition receipt path: `docs/handoffs/evidence/customer-defect-trends-recovery/s3/transition-receipt.json`
 - Integration branch: `codex/cdt-recovery`
-- Kept worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s2/qa-skills`
-- Next stage: **Stage 3**, fresh root session required
-- Next milestone (verbatim): "Each pilot ticket opens the restored six-step investigation layout with evidence-backed introducing-source, code and affected-artifact relationships or a specific unresolved reason."
-- Protected foreign work: `.scratch/customer-defect-enhancements/`, `.scratch/customer-defect-trends-ui-fix-plan.md`, `docs/handoffs/evidence/qpo-clarification/`, `docs/handoffs/evidence/customer-defect-trends/followup-close/`, `knowledge/sources/cqt-feature-qa/jira/`, and the nine frozen planning-input copies left untracked in the Stage 2 worktree.
-- Predecessor Stage 1 remains closed: QA merge `f8da5cdbb6ae41bd65738c0c86e38ee9948810e4` (PR #869).
+- Kept worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s3/qa-skills`
+- Next stage: **Stage 4**, fresh root session required
+- Next milestone (verbatim): "The six pilot dossiers distinguish historical applicable tests and actual executions from later, unrelated or unavailable evidence, with auditable coverage cells."
+- Protected foreign work: `.scratch/customer-defect-enhancements/`, `.scratch/customer-defect-trends-ui-fix-plan.md`, `docs/handoffs/evidence/qpo-clarification/`, `docs/handoffs/evidence/customer-defect-trends/followup-close/`, `knowledge/sources/cqt-feature-qa/jira/`, `docs/design/customer-defect-trends/recovery-reference/`, and the nine frozen planning-input copies left untracked in the Stage 3 worktree.
+- Predecessor Stage 2 remains closed: QA merge `f1bc23487c5956fce18049765ce1e9dd3fea1946` (PR #870).
 
 ## Branch + PR
 
-- Branch: `codex/cdt-recovery-s2`
-- PR/ref: [PR #870](https://github.com/xuyin_mstr/qa-skills/pull/870)
+- Branch: `codex/cdt-recovery-s3`
+- PR/ref: [PR #871](https://github.com/xuyin_mstr/qa-skills/pull/871)
 - Integration target: `codex/cdt-recovery` only. Default branch `main` was not merged.
 
 ## Evidence receipts
 
-Primary evidence root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/closure-2026-09-14-checkpoints`.
+Primary evidence root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3`.
 
 | Evidence | Artifact path | SHA-256 | Producing command/review | Result | Acceptance ref |
 |---|---|---|---|---|---|
-| A2.1 | `automated/A2.1/2026-09-14T10-19-09-505Z/report.json` | `ea9eed59f4e8bfefbdced04b57f9ad1bac2789afcd23100826ceb74f85e2e95f` | contract argv Playwright origins + origin-observations | 14/14; 0 skips | `user-message:2026-09-14-accept-stage2-checkpoints` |
-| A2.2 | `automated/A2.2/2026-09-14T10-19-09-558Z/report.json` | `6407a972868c040275839da58d22144c2c59f9a35262dd055539612726a25b6d` | Chromium regression + release-switch-race | 57/57; 0 skips | same |
-| A2.3 | `automated/A2.3/2026-09-14T10-19-09-585Z/report.json` | `008db15bbbf8b9e78ab885cd783c36d81cde97b36652db7585dd8032241c4076` | focused vitest plus `tools/cdt-recovery/test` | 485/485; 0 skips | same |
-| A2.4 | `automated/A2.4/2026-09-14T10-19-09-532Z/report.json` | `d6755edf9be437a3ed8e196335fe467e99bc5a91089ec9b31b235cecf9a33afe` | `npx vitest run skills/customer-defect-trends/scripts/test` | 1420/1420; 0 skips | same |
-| E2.1 | `E2.1-final/browser-capture.json` | `710ea3a6b236aaf06cd7591a1930621e6e859eb0489ef5c4ce947aa74df6b6d2` | live capture at `http://127.0.0.1:4320/` | 4/4 journeys; 53 hashed artifacts; live mode | same |
-| E2.1 inspection | `visual-inspection.json` | `aae359d6dfe6a6744df079078a0891c59e17fe3a3290d9517cf78fa09207cd99` | agent inspection of 8 PNGs | Close, local scrolling, settled case view | same |
-| Closure gate | `gate-result.json` | `14d83e66f2b297f124d173c01a8639c9292c946ed744587d582957ef99dad047` | exact Stage 2 `closureGateHook.argv` | `cdt-stage-gate-result/v1` `ready`; empty issues | same |
-| Accepted evidence | packet `62173412…` | `925568a2075f805ce828531e9b5d7970d9829421cc05178abdd94f4a9b51adc9` | `createClosureEvidenceDigest` v1 | matches gate `evidenceSha256` | same |
-| npm test | `npm-test-result.json` | `d4f558aa75bd965126557bbb86e2dd4294f1cc6dfec7c231dcb7f0f42f18889e` | four-gate `npm test` in recovered isolated checkout | 27,369 passed; 21 pre-existing skips | same |
+| A3.1 | `automated/A3.1/2026-09-14T23-33-02-987Z/report.json` | `4c8e9e123179818879f50fd6844a686fdc47f9b56ea1e89c9823c54053a70cc4` | contract argv vitest case-packet/projection/HTTP readers | 9/9; 0 skips | `user-message:2026-09-15-accept-stage3-e3.1` |
+| A3.2 | `automated/A3.2/2026-09-14T23-33-02-987Z/report.json` | `021db4e58cdb3f6b85d0bcc2c1d4bd0cfdcc492a428429b4ca0c799983dea1c8` | focused investigation/runtime vitest | 67/67; 0 skips | same |
+| A3.3 | `automated/A3.3/2026-09-14T23-40-00-000Z/report.json` | `82f7cb3cfbf14e68057a579f5bcb45f0e8e6e20e6b2ad274245cca6ac7d74585` | Playwright investigation.spec desktop+mobile | 40/40; 0 skips | same |
+| A3.4 | `automated/A3.4/2026-09-14T23-40-00-000Z/report.json` | `489222d2bc00203cab42de771abc7d73de5a35d3a57b8a88e539e0f076ad4c54` | `npx vitest run skills/customer-defect-trends/scripts/test` plus cdt-recovery tests | 1871/1871; 0 skips | same |
+| E3.1 | `e3.1-capture/browser-capture.json` | `2a25ae3f72fa57ad1d2384ede74aa0cb06203958aa772a604054ca61e896d307` | candidate-isolated capture at `http://127.0.0.1:59187/` | 4/4 journeys; live `:4320` unavailable | same |
+| E3.1 six-case | `e3.1-capture/six-case-receipts.json` | `792751195326f15f3faf4cce2ed8065cdf14059061c495ca80177c8c96b3c22c` | pilots BCIN-6936, BCIN-6968, BCDA-9507, BCDA-8065, BCFR-4871, BCED-4942 | hashed dossier receipts | same |
+| Closure gate | `gate-result.json` | `ca339d8d5aac7526ea0cb1c480376cfee9d16f2e2750b16564931118d1411a2c` | exact Stage 3 `closureGateHook.argv` | `cdt-stage-gate-result/v1` `ready`; empty issues | same |
+| Accepted evidence | packet `a6ca239b…` | `aee910645a5fa0cbd186f6a01dc05ef01c4ce320248ed8f8f3f546ea7e15b391` | `createClosureEvidenceDigest` v1 | matches gate `evidenceSha256` | same |
 
-Observed live E2.1 facts are dated, not product constants: Statistics population 942; report-build 25.12 cohort 67 = 9 known + 58 unknown, 10 reviewed; Feature 25.11 = 19 and 25.12 = 31; Investigation states dossier not collected.
+E3.1 is candidate-isolated because the live instance on `:4320` was unavailable. User acceptance `user-message:2026-09-15-accept-stage3-e3.1` binds that capture. Same-case queue re-click loads `loadSelectedCase` so a current-case read failure keeps the stale identity visible.
 
 ## Merge receipt
 
 | Source branch | Target branch | PR/ref | Merge SHA | Verified by |
 |---|---|---|---|---|
-| `codex/cdt-recovery-s2` | `codex/cdt-recovery` | [PR #870](https://github.com/xuyin_mstr/qa-skills/pull/870) | `f1bc23487c5956fce18049765ce1e9dd3fea1946` | `gh pr view 870`; `git fetch origin codex/cdt-recovery`; `git merge-base --is-ancestor` against `origin/codex/cdt-recovery`; candidate tree `7997aba7d13b931529d6735f810a870070952f49`; candidate commit `e29bf2d567122c607e35b9de0ee193bdbd9311fd`; not an ancestor of `origin/main` |
+| `codex/cdt-recovery-s3` | `codex/cdt-recovery` | [PR #871](https://github.com/xuyin_mstr/qa-skills/pull/871) | `f82cb4206c240b7f3f3b9397441db07cd8604f4b` | `gh pr view 871`; `git fetch origin codex/cdt-recovery`; `git merge-base --is-ancestor` against `origin/codex/cdt-recovery`; candidate tree `8feb39d7ca038e53664bb43dcc91d574b57acf84`; candidate commit `f961ba7839de7b691e368d1637b23df6e76b7f1a`; not an ancestor of `origin/main` |
 
-Pre-merge checkpoint: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage2/s2/closure-2026-09-14-checkpoints/checkpoint-9260d0b22803a742533a0bac038c272dd649066715b3c27dd936812fc66f3efe.json` (file SHA-256 equals the filename hash). Not in the stage PR.
+Pre-merge checkpoint: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-14-stage3/s3/closure-checkpoints/checkpoint-25aedd5ae416016da1765d700b6fe7881e0e3c8e506282d288c899e4e4cfa212.json` (file SHA-256 equals the filename hash). Not in the stage PR.
 
-Accepted candidate: commit `e29bf2d567122c607e35b9de0ee193bdbd9311fd`, tree `7997aba7d13b931529d6735f810a870070952f49`.
+Accepted candidate: commit `f961ba7839de7b691e368d1637b23df6e76b7f1a`, tree `8feb39d7ca038e53664bb43dcc91d574b57acf84`.
 
 ## Environment & ports
 
 - Mutable captures remain below the primary checkout `output/` tree. Do not recrawl. Do not write `CURRENT.json`.
-- Last live serve: `http://127.0.0.1:4320/` from the Stage 2 worktree against publication `2026-09-08T08-05-54-444Z`, review revision 0.
-- Kept Stage 2 worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s2/qa-skills` on `codex/cdt-recovery-s2`.
-- Nine frozen planning-input copies and `.scratch/customer-defect-enhancements/` prototypes remain uncommitted in that worktree.
+- Last candidate serve: `http://127.0.0.1:59187/` from the Stage 3 worktree (live `:4320` unavailable).
+- Kept Stage 3 worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s3/qa-skills` on `codex/cdt-recovery-s3`.
+- Integration worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery/qa-skills` on `codex/cdt-recovery`.
+- Nine frozen planning-input copies and `.scratch/customer-defect-enhancements/` prototypes remain uncommitted in the Stage 3 worktree.
 
 ## Done (with evidence)
 
-- [x] S2.1–S2.5 landed and reviewed.
-- [x] A2.1–A2.4 and E2.1 accepted at digest `925568a2…`.
-- [x] Packet `62173412…` gated `ready` with matching seven boundary fields.
-- [x] PR #870 merged once into `codex/cdt-recovery`; worktree kept; `main` untouched.
+- [x] S3.1–S3.5 landed and reviewed.
+- [x] A3.1–A3.4 and E3.1 accepted at digest `aee91064…`.
+- [x] Packet `a6ca239b…` gated `ready` with matching seven boundary fields.
+- [x] PR #871 merged once into `codex/cdt-recovery`; worktree kept; `main` untouched.
 
 ## Remaining (ordered)
 
-1. [ ] Fresh root session: read this handoff, the Stage 2 transition receipt, and the external terminal attestation.
-2. [ ] Create `codex/cdt-recovery-s3` from current `codex/cdt-recovery` and execute only the approved Stage 3 packet.
+1. [ ] Fresh root session: read this handoff, the Stage 3 transition receipt, and the external terminal attestation.
+2. [ ] Create `codex/cdt-recovery-s4` from current `codex/cdt-recovery` and execute only the approved Stage 4 packet.
 
 ## Deviations
 
-- The former E2.1 failure was an old Stage 1 listener; serving the Stage 2 candidate against the existing primary publication resolved it.
-- Full-repository `npm test` required fetching a missing historical commit and disabling automatic Git maintenance for that isolated process; no assertions were weakened.
-- Extra `origin-scopes.png` is an intermediate loading-state capture, not a settled final view.
+- Live E3.1 on `:4320` was unavailable; the accepted capture is candidate-isolated on `:59187`.
+- Same-case queue reselection must call `loadSelectedCase`; Playwright helpers use `.first()` when dual stale-identity markers render.
+- Unowned `navigation/state.test.mjs` and `fixtures/manifest.json` local edits were left unstaged.
+- VERSION/CHANGELOG/TODOS were not bumped (unowned for this stage).
 
 ## Awaiting human confirmation
 
-- none for Stage 2. Stage 3 requires a fresh root session.
+- none for Stage 3. Stage 4 requires a fresh root session.
 
 ## Transition repair
 
-- If terminal publication verification is absent or fails, treat the state as `transition-repair`, verify merge SHA `f1bc23487c5956fce18049765ce1e9dd3fea1946` on `origin/codex/cdt-recovery`, and repair only the exact handoff/receipt publication. Never merge Stage 2 a second time. Never merge `main`.
+- If terminal publication verification is absent or fails, treat the state as `transition-repair`, verify merge SHA `f82cb4206c240b7f3f3b9397441db07cd8604f4b` on `origin/codex/cdt-recovery`, and repair only the exact handoff/receipt publication. Never merge Stage 3 a second time. Never merge `main`.
 
 ## Gotchas & landmines
 
-- Never start Stage 3 in the Stage 2 closure session.
-- Do not recapture A/E unless Stage 3 manifests change.
+- Never start Stage 4 in the Stage 3 closure session.
+- Do not recapture A/E unless Stage 4 manifests change.
 - Preserve protected foreign QPO/CQT work and the nine untracked planning-input copies.
-- Do not call HEAD provenance a Stage 2 commit; product tree is `7997aba7…` from `e29bf2d56…`.
-- Pushing a later Stage 2 fix must use `HEAD:refs/heads/codex/cdt-recovery-s2`; never push the feature branch onto `codex/cdt-recovery` directly.
+- Do not call HEAD provenance a Stage 3 commit; product tree is `8feb39d7…` from `f961ba783…`.
+- Pushing a later Stage 3 fix must use `HEAD:refs/heads/codex/cdt-recovery-s3`; never push the feature branch onto `codex/cdt-recovery` directly.
+- Production `CURRENT.json` must not be rewritten.
 
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/cdt-recovery-s2/qa-skills && git fetch origin codex/cdt-recovery && git merge-base --is-ancestor f1bc23487c5956fce18049765ce1e9dd3fea1946 origin/codex/cdt-recovery && git show origin/codex/cdt-recovery:docs/handoffs/evidence/customer-defect-trends-recovery/s2/transition-receipt.json | python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["status"], r["merge"]["sha"])'
+cd /Users/xuyin/.codex/worktrees/cdt-recovery-s3/qa-skills && git fetch origin codex/cdt-recovery && git merge-base --is-ancestor f82cb4206c240b7f3f3b9397441db07cd8604f4b origin/codex/cdt-recovery && git show origin/codex/cdt-recovery:docs/handoffs/evidence/customer-defect-trends-recovery/s3/transition-receipt.json | python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["status"], r["merge"]["sha"])'
 ```
