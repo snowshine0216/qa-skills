@@ -9,6 +9,10 @@ import { issueUrl } from './url.mjs'
 
 const named = (value) => (value && typeof value === 'object' ? value.name ?? value.key : value) ?? null
 
+const noProgressCommentOf = (value) => (
+  value && typeof value === 'object' ? Object.freeze({ ...value }) : null
+)
+
 const assigneeOf = (row) => {
   const assignee = row.currentAssignee
   if (!assignee?.accountId) return null
@@ -47,6 +51,7 @@ export const buildTriageRow = (row, jiraBaseUrl) => Object.freeze({
   assignmentPolicy: assignmentPolicyOf(row),
   latestComment: latestCommentOf(row),
   lastUpdate: Object.freeze({ at: row.updatedAt ?? null }),
+  noProgressComment: noProgressCommentOf(row.noProgressComment),
   proposal: proposalCopy(row),
   recentState: recentStateOf(row),
   sourceRevision: row.sourceRevision ?? row.updatedAt ?? null,

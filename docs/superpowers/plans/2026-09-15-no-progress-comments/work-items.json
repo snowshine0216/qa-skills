@@ -1,0 +1,692 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "pathIndex": [
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/jira-source.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/operations/ingest.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/operations/ingestProgress.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/deploy/refresh-hour.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/view/triage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/view/row.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/static/render-live.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/source/noProgressCandidates.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/lifecycle/noProgressComment.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/test/source/noProgressCandidates.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/test/lifecycle/noProgressComment.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/test/view/triage.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/test/deploy/hourProjection.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/test/browser/fixtures.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "output/customer-defect-triage/no-progress-comments/runs/2026-09-15/reports/source-verification.json",
+      "status": "proposed"
+    },
+    {
+      "path": "output/customer-defect-triage/no-progress-comments/runs/2026-09-15/reports/classifier-verification.json",
+      "status": "proposed"
+    },
+    {
+      "path": "output/playwright/customer-defect-triage/no-progress-comments/desktop.png",
+      "status": "proposed"
+    },
+    {
+      "path": "output/playwright/customer-defect-triage/no-progress-comments/mobile.png",
+      "status": "proposed"
+    },
+    {
+      "path": "output/playwright/customer-defect-triage/no-progress-comments/incomplete.png",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/view/summary.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/test/view/summary.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/test/operations/ingest.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/customer-defect-triage/scripts/lib/deploy/hourProjection.mjs",
+      "status": "existing"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S1.1",
+      "stage": "S1",
+      "requirementIds": [
+        "R1",
+        "R3",
+        "R4"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/jira-source.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/operations/ingest.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/deploy/refresh-hour.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/view/summary.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildOpenScopeJql",
+          "buildStaleScopeJql",
+          "fetchCompleteIssues",
+          "fetchStaleIssues",
+          "ingestJira",
+          "createDefaultIngest",
+          "captureFetch",
+          "sourceWriteOf",
+          "buildIngestSummarySnapshot",
+          "buildSummaryViewModel"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-triage/scripts/lib/jira-source.mjs",
+            "status": "existing"
+          },
+          "observation": "Stale JQL filters issue updated <= -14d; normal open scope includes release/escalation clause. fetchCompleteIssues already supports additional JQL, key union and full hydration.",
+          "provenance": "Read at baseline 909f85dce7d8ec2aad328dd4612d6008683cfbba; lines 60-146."
+        }
+      ],
+      "expectedBehavior": "For the live hourly opt-in source path, search broad customer candidates with statusCategory != Done independent of release/escalation/updated, preserve legacy scope key sets, and hydrate each distinct key once. A failed page/comment fetch prevents successful replacement of the last complete projection.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-triage/scripts/test/source/noProgressCandidates.test.mjs",
+          "status": "proposed"
+        },
+        "name": "includes a recently updated customer candidate outside live scope and hydrates each union key once",
+        "input": "Mock open/changed/stale/candidate paginated searches with one duplicate and candidate BCIN-9373 updated one day ago, last comment 15 days ago, scheduled release; fixed asOf 2026-09-15T01:00:06.602Z. Include a candidate-only Unscheduled issue plus a legacy stale-only row; compare original cursor, fingerprints, decisions, summary and ownership inputs before/after broad union.",
+        "assertion": "Combined result includes BCIN-9373 with noProgressCandidate true, legacyFetched false and legacyStale false; hydration call count is one per unique issue. Candidate-only rows leave original cursor, eligibleFingerprints, decisions, summary counts and ownership inputs unchanged; legacy stale-only rows retain summary participation.",
+        "expected": "Before implementation the broad candidate entry is absent; expected included key BCIN-9373 is missing. Establish this RED using the existing source seam before adding the new helper.",
+        "runnerCommand": "npx vitest run skills/customer-defect-triage/scripts/test/source/noProgressCandidates.test.mjs",
+        "greenExpected": "BCIN-9373 included exactly once, original membership flags retained, each union key hydrated once; no updated cutoff or release clause in candidate JQL. Candidate-only source records cannot enter operational decisions; original source summaries and cursor remain byte-equivalent."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/source/noProgressCandidates.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/jira-source.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/operations/ingest.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/deploy/refresh-hour.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/test/source/noProgressCandidates.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/view/summary.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/test/view/summary.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/test/operations/ingest.test.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildNoProgressCandidateJql (new)",
+          "fetchLiveCandidateUnion (new)",
+          "fetchCompleteIssues",
+          "ingestJira",
+          "createDefaultIngest",
+          "captureFetch",
+          "sourceWriteOf",
+          "buildIngestSummarySnapshot",
+          "buildSummaryViewModel",
+          "buildProjection"
+        ],
+        "callers": [
+          "refresh-hour main opts into combined source fetch; createDefaultIngest injects it; ingestJira preserves per-key scope provenance"
+        ],
+        "consumers": [
+          "tagIngestProgress legacy stale flag",
+          "hourRow sourceMembership",
+          "buildTriageViewModel liveViewMember",
+          "buildProjection captured bundle map",
+          "eligibleFingerprints and decisions admit only legacyFetched OR legacyStale members",
+          "sourceWriteOf cursor and buildIngestSummarySnapshot use original source members including legacy stale-only rows",
+          "buildSummaryViewModel filters original source members before uniqueGenerations",
+          "buildProjection applies ownership to original source members before merging read-only candidates with eligible=false, needsAttention=false and no assignment action",
+          "Operational notification and assignment consumers receive only original source member decisions"
+        ]
+      },
+      "contract": {
+        "schema": "no-progress-source-membership/v1",
+        "fields": [
+          {
+            "name": "legacyFetched",
+            "semanticIdentity": "no-progress-source.original-open-changed-membership",
+            "definition": "Issue key belongs to original open/changed/additional-key fetch before broad comment-age expansion.",
+            "consumers": [
+              "ingestJira liveViewMember derivation"
+            ]
+          },
+          {
+            "name": "legacyStale",
+            "semanticIdentity": "no-progress-source.original-updated-stale-membership",
+            "definition": "Issue key belongs to the existing updated<=-14d stale search; unchanged historical meaning.",
+            "consumers": [
+              "tagIngestProgress stale14d",
+              "ingestJira liveViewMember derivation"
+            ]
+          },
+          {
+            "name": "noProgressCandidate",
+            "semanticIdentity": "no-progress-source.broad-comment-candidate-membership",
+            "definition": "Issue key belongs to customer-defect candidate query with statusCategory != Done in configured projects, independent of release/escalation/updated cutoff; includes issues with no comments.",
+            "consumers": [
+              "noProgressComment classification"
+            ]
+          },
+          {
+            "name": "liveViewMember",
+            "semanticIdentity": "no-progress-source.preserved-live-view-membership",
+            "definition": "Original fetched or stale membership AND NOT ((legacy noProgress14Days OR stale14d) AND not escalated AND not unscheduled); never include a broad-only key.",
+            "consumers": [
+              "buildTriageViewModel live view selection"
+            ]
+          },
+          {
+            "name": "operationalMember",
+            "semanticIdentity": "no-progress-source.original-operational-membership",
+            "definition": "Derived legacyFetched OR legacyStale; use for cursor, decisions, summaries, ownership and all downstream operational side effects, independently of liveViewMember.",
+            "consumers": [
+              "sourceWriteOf",
+              "eligibleFingerprints",
+              "decisions",
+              "buildIngestSummarySnapshot",
+              "buildSummaryViewModel",
+              "buildProjection ownership inputs"
+            ]
+          }
+        ],
+        "identity": "Join and deduplicate by hydrated issue key within a single asOf fetch; preserve existing sourceRevision and source record digest domain. Count distinct hydrated keys and calls in evidence.",
+        "states": [
+          "complete",
+          "fetch-failed"
+        ],
+        "unknowns": "Any uncompleted search/comment page fails the refresh; no partial successful projection. No hard cap silently omits keys.",
+        "compatibility": "Opt-in live hourly path; legacy source APIs and stale14d semantics unchanged. Capture legacy membership before broad union. Existing pruning policy is not changed."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-triage/scripts/test/source/noProgressCandidates.test.mjs",
+          "npx vitest run skills/customer-defect-triage/scripts/test/operations/ingest.test.mjs skills/customer-defect-triage/scripts/test/view/summary.test.mjs"
+        ],
+        "expectedTests": [
+          "includes a recently updated customer candidate outside live scope and hydrates each union key once"
+        ],
+        "evidence": [
+          {
+            "path": "output/customer-defect-triage/no-progress-comments/runs/2026-09-15/reports/source-verification.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Disable only the opt-in combined fetch and revert its adapters; retain old source records and last complete projection. Do not delete history or run refresh during planning.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.2",
+      "stage": "S1",
+      "requirementIds": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/operations/ingestProgress.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/deploy/refresh-hour.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/view/triage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/deploy/hourProjection.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "tagIngestProgress",
+          "lastMeaningfulProgressAtForIngest",
+          "latestCommentOf",
+          "hourRow",
+          "isNoProgressRow",
+          "buildTriageViewModel",
+          "buildProjection",
+          "shouldReuseHourProjection",
+          "resolveHourProjection"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-triage/scripts/lib/view/triage.mjs",
+            "status": "existing"
+          },
+          "observation": "Tab and metric select noProgress14Days OR stale14d. Parent live probe found 26 selected vs 30 old-comment unresolved rows within the 80-row snapshot.",
+          "provenance": "909f85dce7d8ec2aad328dd4612d6008683cfbba; snapshot freshness 2026-09-15T01:00:06.602Z; missing BCVE-10124, BCIN-9373, BCIN-9539, BCDA-10197."
+        }
+      ],
+      "expectedBehavior": "Only recognized eligible noProgressComment/v1 DTOs enter the tab and matching metric. Check customer facts and statusCategory != done, then complete comment inventory. Nonempty inventory uses latest comment.created across every author; confirmed empty inventory uses issue.created. Both clocks require exact elapsed >=14 days at the same injected asOf. Young commentless issues and old issues with recent comments are excluded. Missing/incomplete inventories are unknown, never empty. Do not require valid issue.created when a valid nonempty comment clock suffices. Legacy lifecycle fields and live membership remain unchanged.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-triage/scripts/test/lifecycle/noProgressComment.test.mjs",
+          "status": "proposed"
+        },
+        "name": "includes an open customer issue at exactly fourteen days despite newer non-comment progress",
+        "input": "asOf 2026-09-15T01:00:06.602Z; customer issue latest comment 2026-09-01T01:00:06.602Z, assignee/status edit yesterday and legacy flags false. Add confirmed-empty customer issue created at that boundary, one created one millisecond later, and one created today. Add Done/noncustomer empty cases; missing/incomplete inventory; empty inventory with missing/invalid/future issue.created; old-created issue with recent comment; valid nonempty old comment with invalid issue.created. Add first recent comment to the old empty issue. Also complete-empty candidate fetch with prior nonempty projection, old empty projection without envelope and mixed DTO/asOf.",
+        "assertion": "At exactly14 elapsed days, old-comment DTO is eligible/stale-comment with basis=latest-comment and basisAt=lastCommentAt; empty-old DTO is eligible/no-comments with basis=issue-created, basisAt=issue.created, lastCommentAt=null and ageDays=14. Boundary-1ms and fresh-created empty cases are ineligible/recent-creation. Invalid-created empty cases are unknown/invalid-created-time with basisAt=null and ageDays=null; unknown inventories excluded. Old issue with recent comment excluded; valid old nonempty comment clock ignores invalid issue.created. First recent comment removes old empty row and matching count. Legacy flags unchanged. Complete-empty fetch produces new zero-row complete projection; old empty refresh-needed; mixed DTO/asOf incomplete; only no-ingest resume reuses.",
+        "expected": "Before production change existing view excludes the issue (actual [] instead of the expected issue key); wire RED first through the current view boundary.",
+        "runnerCommand": "npx vitest run skills/customer-defect-triage/scripts/test/lifecycle/noProgressComment.test.mjs skills/customer-defect-triage/scripts/test/view/triage.test.mjs skills/customer-defect-triage/scripts/test/deploy/hourProjection.test.mjs",
+        "greenExpected": "Both latest-comment and issue-created branches include exact14 days and exclude boundary-1ms; included empty issue ageDays=14 and lastCommentAt=null. Young empty, Done/noncustomer, unknown and old-created/recent-comment issues excluded. Invalid issue.created does not invalidate a sufficient nonempty comment clock. First recent comment removes formerly old-empty row/count. Metric agrees with tab; legacy flags unchanged; complete-empty/legacy-empty/mixed-asOf results correct."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/lifecycle/noProgressComment.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/operations/ingestProgress.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/deploy/refresh-hour.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/view/triage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/test/lifecycle/noProgressComment.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/test/view/triage.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/test/deploy/hourProjection.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/deploy/hourProjection.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "classifyNoProgressComment (new)",
+          "tagIngestProgress",
+          "hourRow",
+          "isNoProgressRow",
+          "viewRowsOf",
+          "buildTriageViewModel",
+          "buildProjection",
+          "shouldReuseHourProjection",
+          "resolveHourProjection"
+        ],
+        "callers": [
+          "ingestJira with complete hydrated fields/comments and injected asOf",
+          "buildProjection"
+        ],
+        "consumers": [
+          "No progress view selector and metric",
+          "buildTriageRow",
+          "renderLive noProgressEvidence warning"
+        ]
+      },
+      "contract": {
+        "schema": "no-progress-comment/v1",
+        "fields": [
+          {
+            "name": "schemaVersion",
+            "semanticIdentity": "no-progress-comment.schema-version",
+            "definition": "Literal no-progress-comment/v1; only this recognized version is eligible for selection.",
+            "consumers": [
+              "isNoProgressRow DTO version guard"
+            ]
+          },
+          {
+            "name": "state",
+            "semanticIdentity": "no-progress-comment.classification-state",
+            "definition": "eligible, ineligible or unknown; check customer and statusCategory != done then complete inventory. Choose latest comment.created for nonempty inventory or issue.created for confirmed empty inventory; eligibility requires >=14 exact elapsed days for either branch.",
+            "consumers": [
+              "isNoProgressRow",
+              "noProgressEvidence incomplete count"
+            ]
+          },
+          {
+            "name": "reason",
+            "semanticIdentity": "no-progress-comment.classification-reason",
+            "definition": "stale-comment for eligible aged latest comment; no-comments for eligible complete empty list with creation age >=14 days; recent-comment; recent-creation for younger empty issue; not-customer; not-open; incomplete-evidence; invalid-comment-time; invalid-created-time for missing/invalid/future issue.created only in empty branch; invalid-clock.",
+            "consumers": [
+              "noProgressEvidence warning",
+              "classifier verification report"
+            ]
+          },
+          {
+            "name": "lastCommentAt",
+            "semanticIdentity": "no-progress-comment.latest-created-time",
+            "definition": "ISO maximum comment.created across every author in complete valid nonempty inventory; null for confirmed empty inventory or unavailable comment clock. Editing comments does not reset it; never substitute issue creation here.",
+            "consumers": [
+              "buildTriageRow",
+              "renderRow Last comment timestamp"
+            ]
+          },
+          {
+            "name": "ageDays",
+            "semanticIdentity": "no-progress-comment.selected-basis-elapsed-complete-days",
+            "definition": "Floor((asOf-basisAt)/86400000) for valid nonfuture selected clock; null for unknown/invalid basis. Empty inventory uses issue.created, nonempty uses latest comment.created. Eligibility uses exact elapsed milliseconds >=14 days for either basis, not the rounded display value.",
+            "consumers": [
+              "renderRow No progress days"
+            ]
+          },
+          {
+            "name": "asOf",
+            "semanticIdentity": "no-progress-comment.snapshot-evaluation-time",
+            "definition": "Injected hourly snapshot freshness used for every issue and both latest-comment and issue-created clocks in that projection.",
+            "consumers": [
+              "buildTriageViewModel evidence status",
+              "renderLive snapshot explanation"
+            ]
+          },
+          {
+            "name": "noProgressEvidence",
+            "semanticIdentity": "no-progress-comment.projection-completeness-envelope",
+            "definition": "Projection-level schemaVersion=no-progress-evidence/v1, status complete|incomplete|refresh-needed, incompleteCount nonnegative integer, asOf ISO|null. buildProjection writes complete even for successful zero rows; unknown/mismatched DTOs make incomplete. Missing envelope is refresh-needed including old empty projections. asOf equals projection freshness.",
+            "consumers": [
+              "buildTriageViewModel validates and forwards envelope",
+              "renderLive warning and snapshot explanation",
+              "resolveHourProjection distinguishes completed-empty from no-ingest resume"
+            ]
+          },
+          {
+            "name": "ingestCompleted",
+            "semanticIdentity": "no-progress-comment.completed-ingest-receipt",
+            "definition": "Explicit true only when current fetch completed all scope and hydration pages, including complete zero rows; false for no-ingest/resume. Failure never qualifies. Pass as explicit dependency to hour projection resolver; do not infer from capture-map size.",
+            "consumers": [
+              "shouldReuseHourProjection",
+              "resolveHourProjection"
+            ]
+          },
+          {
+            "name": "basis",
+            "semanticIdentity": "no-progress-comment.selected-age-basis",
+            "definition": "latest-comment for valid complete nonempty comment clock; issue-created for valid issue.created with confirmed empty comments; null when no valid clock is established. Never choose creation fallback for nonempty comments.",
+            "consumers": [
+              "classifyNoProgressComment threshold branch",
+              "renderRow selects Last comment or Created label"
+            ]
+          },
+          {
+            "name": "basisAt",
+            "semanticIdentity": "no-progress-comment.selected-age-basis-time",
+            "definition": "Normalized ISO lastCommentAt for latest-comment basis or issue.created for issue-created basis; null for missing/invalid/future selected clock or unavailable evidence. Same injected asOf applies to both.",
+            "consumers": [
+              "classifyNoProgressComment exact14-day comparison and ageDays",
+              "renderRow real creation timestamp for commentless rows"
+            ]
+          }
+        ],
+        "identity": "Join by issueKey and existing sourceRevision; no digest or lifecycle event schema changes. DTO and source membership are additive projection facts, not durable lifecycle events.",
+        "states": [
+          "eligible",
+          "ineligible",
+          "unknown"
+        ],
+        "unknowns": "Missing customer/open facts, absent/failed/partial comments inventory, invalid/future selected comment timestamp or invalid asOf => unknown and excluded. Empty inventory with missing/invalid/future issue.created => unknown/invalid-created-time and basis/basisAt/ageDays null. Never normalize missing inventory to empty. Never validate issue.created when a valid nonempty comment clock is sufficient. No old stale-flag fallback. Expose incomplete count and refresh-needed for missing/unrecognized DTO.",
+        "compatibility": "Keep meaningful-progress noProgress14Days/lastMeaningfulProgressAt/stale14d unchanged. Old projections support legacy live view but no-progress shows refresh-needed. Fresh complete DTO projection required before rollout. Metric and tab use identical eligible predicate."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/customer-defect-triage/scripts/test/lifecycle/noProgressComment.test.mjs skills/customer-defect-triage/scripts/test/view/triage.test.mjs skills/customer-defect-triage/scripts/test/deploy/hourProjection.test.mjs",
+          "npm test"
+        ],
+        "expectedTests": [
+          "includes an open customer issue at exactly fourteen days despite newer non-comment progress"
+        ],
+        "evidence": [
+          {
+            "path": "output/customer-defect-triage/no-progress-comments/runs/2026-09-15/reports/classifier-verification.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert DTO producer/selector together and restart serve-live explicitly bound to retained prior projection file and compatible code; latest-run discovery alone may select the new artifact again. Retain all source history.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.1"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.3",
+      "stage": "S1",
+      "requirementIds": [
+        "R2",
+        "R4",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/view/row.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/static/render-live.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildTriageRow",
+          "renderRow",
+          "renderLive"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/customer-defect-triage/static/render-live.mjs",
+            "status": "existing"
+          },
+          "observation": "Existing eight-column board includes only lastUpdate.at in Last update; no comment-age reason is rendered.",
+          "provenance": "Read render-live.mjs:108 at 909f85dce7d8ec2aad328dd4612d6008683cfbba; row.mjs drops progress fields."
+        }
+      ],
+      "expectedBehavior": "Metric opens view=no-progress; old-comment rows show No progress: N days and real Last comment timestamp. Eligible old commentless rows show No comments yet \u00b7 Created N days ago plus real creation timestamp from basisAt; young empty issues excluded. Preserve eight columns, issue Last update, existing navigation label and live view. Explain: Customer issues not Done whose latest comment is at least 14 days old, or with no comments and created at least 14 days ago. Unknown/legacy evidence visibly incomplete or refresh-needed.",
+      "redTest": {
+        "path": {
+          "path": "skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs",
+          "status": "existing"
+        },
+        "name": "no-progress tab explains last-comment age and preserves the live view",
+        "input": "Sanitized fixture: old-comment eligible row with recent issue update; confirmed-empty customer issue created exactly14 days ago; empty issue created one millisecond later and one today; Done/noncustomer/unknown cases; old issue with recent comment. Later snapshot adds first recent comment to the old empty row. Click metric, filter, reload, return live at 1440x900 and 390x844.",
+        "assertion": "Old-comment row shows No progress: 14 days and Last comment timestamp. Empty-old row shows No comments yet \u00b7 Created 14 days ago plus actual issue creation timestamp; lastCommentAt remains null. Young empty and other excluded cases absent. First recent comment removes old-empty row and decrements matching metric. Eight headings, warning and exact two-branch explanation visible; live view unchanged and filter survives reload.",
+        "expected": "Before implementation browser cannot find No progress: 14 days within Last update cell; existing selector also omits false-legacy-flag eligible row.",
+        "runnerCommand": "npx playwright test skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs --project=chromium --workers=1",
+        "greenExpected": "Named browser suite passes at both viewports with screenshots; view=no-progress request correct; eligible old-comment and old-empty displays use their real basis timestamps; young empty excluded and first recent comment removes old-empty row/count."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/customer-defect-triage/scripts/lib/view/row.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/static/render-live.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/customer-defect-triage/scripts/test/browser/fixtures.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildTriageRow",
+          "renderRow",
+          "renderLive"
+        ],
+        "callers": [
+          "buildTriageViewModel maps selected rows to buildTriageRow",
+          "renderLive -> renderBoard -> renderRows -> renderRow passes active view",
+          "metric link triggers existing query navigation"
+        ],
+        "consumers": [
+          "Browser customer-defect-triage no-progress board",
+          "human screenshot review"
+        ]
+      },
+      "contract": {
+        "schema": "no-progress-comment-presentation/v1",
+        "fields": [
+          {
+            "name": "noProgressComment",
+            "semanticIdentity": "no-progress-presentation.forwarded-dto",
+            "definition": "Read-only no-progress-comment/v1 DTO. stale-comment renders elapsed days and lastCommentAt. no-comments renders No comments yet \u00b7 Created N days ago with ageDays from issue-created basis and real basisAt creation timestamp; lastCommentAt remains null. No renderer recomputation.",
+            "consumers": [
+              "renderRow comment-age explanation only when active view is No progress \u226514 days"
+            ]
+          },
+          {
+            "name": "noProgressEvidence",
+            "semanticIdentity": "no-progress-presentation.completeness-status",
+            "definition": "Read-only projection/view envelope schemaVersion=no-progress-evidence/v1, status complete|incomplete|refresh-needed, incompleteCount nonnegative integer, asOf ISO|null; consume S1.2 semantics exactly, including complete-empty and old-empty distinction.",
+            "consumers": [
+              "renderLive warning and snapshot explanation"
+            ]
+          }
+        ],
+        "identity": "Rendered row remains keyed by issueKey; href and assignment identity remain unchanged. Active query view gates extra presentation.",
+        "states": [
+          "complete",
+          "incomplete",
+          "refresh-needed"
+        ],
+        "unknowns": "Show readable incomplete/refresh-needed warning without classifying unknown rows as no progress; preserve other view access.",
+        "compatibility": "Existing Last update time and eight columns stay intact. Additional explanation is only in no-progress view. Consume S1.2 DTO exactly; never derive age from update time."
+      },
+      "verification": {
+        "commands": [
+          "npx playwright test skills/customer-defect-triage/scripts/test/browser/customer-defect-triage.spec.mjs --project=chromium --workers=1"
+        ],
+        "expectedTests": [
+          "no-progress tab explains last-comment age and preserves the live view"
+        ],
+        "evidence": [
+          {
+            "path": "output/playwright/customer-defect-triage/no-progress-comments/desktop.png",
+            "status": "proposed"
+          },
+          {
+            "path": "output/playwright/customer-defect-triage/no-progress-comments/mobile.png",
+            "status": "proposed"
+          },
+          {
+            "path": "output/playwright/customer-defect-triage/no-progress-comments/incomplete.png",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Revert presentation additions and forwarded row DTO while retaining source/classifier evidence; if rolling back full feature, restore compatible code/projection together.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S1.2"
+        }
+      ],
+      "openDecisions": []
+    }
+  ]
+}

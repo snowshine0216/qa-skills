@@ -10,8 +10,8 @@ import { createAssignmentCommand, repairAssignmentComment } from '../assignment/
 import { appendOutcome } from '../assignment/outcomes.mjs'
 import { loadLiveEligibleRoster } from '../owner/liveRoster.mjs'
 import {
-  assignedRow, invalidAssignBody, journalEventOf, liveRevisionOf, mentionNamesOf,
-  prepareAssignRow, projectionsOf, refreshRowFromIssue, requestOf,
+  assignedRow, assignableSnapshotRow, invalidAssignBody, journalEventOf, liveRevisionOf,
+  mentionNamesOf, prepareAssignRow, projectionsOf, refreshRowFromIssue, requestOf,
 } from './assignment-request.mjs'
 import { appendAssignmentJournal, withAssignmentJournal } from './assignment-journal.mjs'
 import { mapAssignmentStatus } from './mutations.mjs'
@@ -130,7 +130,7 @@ export const createJiraAssignmentAdapter = (deps) => {
       if (invalidAssignBody(body)) return { status: 400, body: { error: 'invalid' } }
       const snapshot = await deps.getSnapshot()
       const rows = Array.isArray(snapshot?.rows) ? snapshot.rows : []
-      const row = rows.find((item) => item.issueKey === issueKey)
+      const row = assignableSnapshotRow(rows, issueKey)
       if (!row) return { status: 404, body: { error: 'not_found' } }
       const prepared = prepareAssignRow(row, body, await readIssue(deps, issueKey))
       const result = await createCommand(

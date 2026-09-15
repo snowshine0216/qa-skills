@@ -61,8 +61,20 @@ export async function readLatestSummaryArchive(hoursRoot) {
   }
 }
 
-export function shouldReuseHourProjection({ captured }) {
-  return (captured?.size ?? 0) === 0
+export function shouldReuseHourProjection({ ingestCompleted } = {}) {
+  return ingestCompleted !== true
+}
+
+export function captureFetch(fn, captured, receipt) {
+  return async (...args) => {
+    const out = await fn(...args)
+    if (receipt) receipt.ingestCompleted = true
+    for (const bundle of out.issues ?? []) {
+      const key = bundle.issue?.key
+      if (key) captured.set(key, bundle)
+    }
+    return out
+  }
 }
 
 export function missingLiveBundleKeys({ ingested, captured }) {
@@ -79,9 +91,14 @@ async function readProjectionIfPresent(path) {
   return JSON.parse(await readFile(path, 'utf8'))
 }
 
-export async function resolveHourProjection({ hoursRoot, captured, ingested, buildProjection }) {
-  if (shouldReuseHourProjection({ captured })) {
+export async function resolveHourProjection({
+  hoursRoot, captured, ingested, buildProjection, ingestCompleted,
+}) {
+  if (shouldReuseHourProjection({ ingestCompleted })) {
     const projectionPath = await latestHourProjectionFile(hoursRoot)
+    if (!projectionPath) {
+      throw new Error('cannot reuse hour projection: no prior hour file')
+    }
     return {
       projectionPath,
       projection: await readProjectionIfPresent(projectionPath),

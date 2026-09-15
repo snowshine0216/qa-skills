@@ -1,4 +1,5 @@
 import { deriveRecentAssignment } from '../lifecycle/recentAssignment.mjs'
+import { isOperationalMember } from '../source/sourceMembership.mjs'
 import { needsAttention, rowHumanLookedIn } from './attention.mjs'
 import { AI_PROPOSED, ESCALATED, MOVED_OUT, NEEDS_REVIEW, NOT_ACTIVE } from './constants.mjs'
 import { processorsOf } from './processed.mjs'
@@ -40,6 +41,13 @@ export const assignmentPolicyOf = (row) => {
       allowed: false,
       code: 'moved_out_of_scope',
       reason: 'Moved out of the source projects — assignment is unavailable',
+    })
+  }
+  if (!isOperationalMember(row)) {
+    return Object.freeze({
+      allowed: false,
+      code: 'not_operational_member',
+      reason: 'Assignment is unavailable for presentation-only candidates',
     })
   }
   if (membershipLabel(row) === NOT_ACTIVE && !needsAttention(row)) {

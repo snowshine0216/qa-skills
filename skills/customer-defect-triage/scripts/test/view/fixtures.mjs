@@ -77,11 +77,24 @@ export const acceptedRow = () => sourceRow({
   lastMeaningfulProgressAt: '2026-08-02T00:00:00.000Z',
 })
 
+export const eligibleNoProgressComment = (overrides = {}) => ({
+  schemaVersion: 'no-progress-comment/v1',
+  state: 'eligible',
+  reason: 'stale-comment',
+  lastCommentAt: '2026-07-20T00:00:00.000Z',
+  basis: 'latest-comment',
+  basisAt: '2026-07-20T00:00:00.000Z',
+  ageDays: 25,
+  asOf: NOW,
+  ...overrides,
+})
+
 export const noProgressRow = () => sourceRow({
   issueKey: 'BCVE-2',
   project: { key: 'BCVE' },
   noProgress14Days: true,
   lastMeaningfulProgressAt: '2026-07-20T00:00:00.000Z',
+  noProgressComment: eligibleNoProgressComment(),
   priority: { id: '4', name: 'Low' },
 })
 

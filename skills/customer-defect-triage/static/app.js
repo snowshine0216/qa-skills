@@ -95,7 +95,7 @@ const navigate = (search) => {
 
 const setDraft = (issueKey, patch) => {
   state.drafts = { ...state.drafts, [issueKey]: { ...state.drafts[issueKey], ...patch } }
-  paintMain()
+  if (!document.getElementById('assign-dialog')?.open) paintMain()
 }
 
 const openAssign = (issueKey) => {

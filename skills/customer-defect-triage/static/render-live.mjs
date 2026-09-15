@@ -2,6 +2,7 @@ import { assignControls, comparisonCopy, formatWhen } from './state.mjs'
 import { assignDialogHtml, assignmentReasonHtml } from './render-assign-modal.mjs'
 import { renderFilters } from './render-filters.mjs'
 import { latestStatusDialogHtml, latestStatusHtml } from './render-latest-status.mjs'
+import { activeLiveView, liveRowHtml, noProgressBannersHtml } from './render-no-progress.mjs'
 import { escape } from './render-shell.mjs'
 
 const COLUMNS = [
@@ -78,7 +79,7 @@ const proposalHtml = (proposal) => {
   return proposal?.why ? `${copy}<p class="proposal-why">${escape(proposal.why)}</p>` : copy
 }
 
-export const renderRow = (row, roster, operator, draft) => {
+export const renderRow = (row, roster, operator, draft, view) => {
   const assignee = row.currentAssignee
   const names = row.identityNames
   return `<article class="issue-row" data-issue="${escape(row.issueKey)}">
@@ -105,7 +106,7 @@ export const renderRow = (row, roster, operator, draft) => {
       ${provenanceHtml(row)}
     `, `data-account="${escape(assignee?.accountId ?? '')}"`)}
     ${cell('comment', 'Latest comment', commentHtml(row.latestComment))}
-    ${cell('update', 'Last update', `<time datetime="${escape(row.lastUpdate?.at ?? '')}" title="${escape(row.lastUpdate?.at ?? '')}">${escape(formatWhen(row.lastUpdate?.at))}</time>`)}
+    ${cell('update', 'Last update', liveRowHtml(row, view))}
     ${cell('proposal', 'AI proposal', proposalHtml(row.proposal))}
     ${cell('action', 'Action', actionHtml(row, roster, operator, draft))}
   </article>`
@@ -137,20 +138,23 @@ const renderMetricStrip = (triage) => cardsOf(triage).map((card) => `
     </article>
   `).join('')
 
-const renderRows = (rows, roster, operator, drafts) =>
-  (rows ?? []).map((row) => renderRow(row, roster, operator, drafts?.[row.issueKey])).join('')
+const renderRows = (rows, roster, operator, drafts, view) =>
+  (rows ?? []).map((row) => renderRow(row, roster, operator, drafts?.[row.issueKey], view)).join('')
 
-const renderBoard = (triage, operator, drafts) => {
+const renderBoard = (triage, operator, drafts, view) => {
   const attention = triage.attentionRows ?? []
   const other = triage.otherRows ?? []
-  if (!attention.length) return renderRows(triage.rows, triage.roster, operator, drafts) || emptyBoard
+  if (!attention.length) return renderRows(triage.rows, triage.roster, operator, drafts, view) || emptyBoard
   return `<h2 class="board-section">Needs AI or human schedule</h2>
-    ${renderRows(attention, triage.roster, operator, drafts)}
+    ${renderRows(attention, triage.roster, operator, drafts, view)}
     <h2 class="board-section">Other tickets</h2>
-    ${renderRows(other, triage.roster, operator, drafts)}`
+    ${renderRows(other, triage.roster, operator, drafts, view)}`
 }
 
-export const renderLive = ({ triage, layout, filters, operator, operators, drafts }) => `
+export const renderLive = ({ triage, layout, filters, operator, operators, drafts }) => {
+  const view = activeLiveView({ filters, triage })
+  return `
+  ${noProgressBannersHtml({ filters, triage })}
   <section class="summaries" aria-label="Active triage summaries">
     ${renderMetricStrip(triage)}
   </section>
@@ -166,7 +170,7 @@ export const renderLive = ({ triage, layout, filters, operator, operators, draft
     <div class="grid-header" data-grid-header>
       ${COLUMNS.map(([, label]) => `<span>${escape(label)}</span>`).join('')}
     </div>
-    ${renderBoard(triage, operator, drafts)}
+    ${renderBoard(triage, operator, drafts, view)}
   </div>
   ${latestStatusDialogHtml()}
   ${assignDialogHtml({
@@ -175,3 +179,4 @@ export const renderLive = ({ triage, layout, filters, operator, operators, draft
     actorId: operator?.accountId ?? '',
   })}
 `
+}

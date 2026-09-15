@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { getJiraConfig } from '../../../../../lib/env.mjs'
 import commentAuthorPolicy from '../../../config/comment-author-policy.json' with { type: 'json' }
 import sourceDefaults from '../../../config/jira-source.json' with { type: 'json' }
-import { fetchCompleteIssues, fetchStaleIssues } from '../jira-source.mjs'
-import { buildIngestSummarySnapshot } from '../view/summary.mjs'
+import { fetchLiveCandidateUnion } from '../source/noProgressCandidates.mjs'
+import { staleKeysFrom, withSourceMembership } from '../source/sourceMembership.mjs'
 import { buildCommentRows } from '../owner/commentRows.mjs'
 import { deriveProcessedBy } from '../owner/processedBy.mjs'
 import { decideProposal } from '../proposal/decision.mjs'
@@ -16,7 +16,9 @@ import { normalizeSourceRecordV2 } from '../source-record.mjs'
 import { EXACT_SOURCE_PROJECTS, requireAllowedSourceScope } from '../source-scope.mjs'
 import { writeSourceRecord } from '../source-store.mjs'
 import { rosterPolicyFrom } from '../stage4/roster.mjs'
+import { ingestResultOf } from './ingestResult.mjs'
 import { tagIngestProgress } from './ingestProgress.mjs'
+import { withNoProgressComment } from '../lifecycle/noProgressComment.mjs'
 import { issueKeyOf, pruneSourceRecords, unionIssuesByKey } from './pruneSourceRecords.mjs'
 
 export const DEFAULT_ROSTER_APPROVAL_PATH = join(
@@ -80,16 +82,6 @@ export const decideIngestEligibility = ({ membership, processedBy }) => {
   }
 }
 
-const latestWatermark = (revisions, now) => {
-  const valid = revisions.filter((value) => Number.isFinite(Date.parse(value)))
-  return valid.length === 0 ? now : valid.reduce((latest, revision) =>
-    Date.parse(revision) >= Date.parse(latest) ? revision : latest)
-}
-
-const sourceWriteOf = (rows, now) => rows.some((row) => row.path == null)
-  ? { durable: false }
-  : { durable: true, cursor: { watermark: latestWatermark(rows.map((row) => row.sourceRevision), now) } }
-
 const persistOne = async (sourceDir, bundle, sourceConfig, writeRecord) => {
   const record = normalizeSourceRecordV2({
     ...bundle, catalog: sourceConfig.requiredFields, policy: sourceConfig,
@@ -114,12 +106,6 @@ const decideOne = ({ bundle, record, write, sourceConfig, rosterPolicy, now, der
   }
 }
 
-const decisionRow = (row) => ({
-  issueKey: row.issueKey,
-  issueFingerprint: row.fingerprint,
-  disposition: row.decision.disposition,
-})
-
 export async function ingestJira({
   state, input = {}, fetchCompleteIssues: fetchIssues, fetchStaleIssues: fetchStale,
   writeSourceRecord: writeRecord = writeSourceRecord,
@@ -136,26 +122,34 @@ export async function ingestJira({
   const staleFetched = typeof fetchStale === 'function'
     ? await fetchStale(jiraConfig, activeConfig, { days: 14, asOf: at })
     : { issues: [] }
-  const staleKeys = new Set((staleFetched.issues ?? []).map(issueKeyOf).filter(Boolean))
+  const fetchedKeys = new Set((fetched.issues ?? []).map(issueKeyOf).filter(Boolean))
+  const separateStaleKeys = new Set((staleFetched.issues ?? []).map(issueKeyOf).filter(Boolean))
+  const staleKeys = staleKeysFrom({
+    sourceMembership: fetched.sourceMembership,
+    staleIssues: staleFetched.issues,
+    issueKeyOf,
+  })
   const sourceDir = join(outputDir ?? state.outputDir, 'runtime', 'source')
   const staged = unionIssuesByKey(fetched.issues, staleFetched.issues)
   const rows = await Promise.all(staged.map(async (bundle) => {
     const persisted = await persistOne(sourceDir, bundle, activeConfig, writeRecord)
-    return tagIngestProgress(
+    const tagged = tagIngestProgress(
       decideOne({ bundle, ...persisted, sourceConfig: activeConfig, rosterPolicy, now: at, derive, buildRows }),
       { projects, record: persisted.record, bundle, staleKeys, now: at },
     )
+    return withSourceMembership(withNoProgressComment(tagged, {
+      bundle, sourceConfig: activeConfig, asOf: at,
+    }), {
+      fetchedMembership: fetched.sourceMembership,
+      bundleMembership: bundle.sourceMembership,
+      fetchedKeys,
+      staleKeys: separateStaleKeys,
+    })
   }))
   await pruneSourceRecords({
     sourceDir, snapshotKeys: staged.map(issueKeyOf).filter(Boolean), readdir, unlink,
   })
-  return {
-    sourceWrite: sourceWriteOf(rows, at),
-    issues: rows,
-    eligibleFingerprints: rows.filter((row) => row.eligible).map((row) => row.fingerprint),
-    decisions: rows.filter((row) => !row.eligible).map(decisionRow),
-    summarySnapshot: buildIngestSummarySnapshot({ issues: rows, now: at }),
-  }
+  return ingestResultOf(rows, at)
 }
 
 const loadRosterPolicy = async (runtime) => {
@@ -176,8 +170,8 @@ export const createDefaultIngest = (runtime = {}) => async ({ state, input }) =>
   return ingestJira({
     state,
     input: { ...input, projects },
-    fetchCompleteIssues: runtime.fetchCompleteIssues ?? fetchCompleteIssues,
-    fetchStaleIssues: runtime.fetchStaleIssues ?? (runtime.fetchCompleteIssues ? undefined : fetchStaleIssues),
+    fetchCompleteIssues: runtime.fetchCompleteIssues ?? fetchLiveCandidateUnion,
+    fetchStaleIssues: runtime.fetchStaleIssues,
     writeSourceRecord: runtime.writeSourceRecord ?? writeSourceRecord,
     sourceConfig: runtime.sourceConfig ?? { ...sourceDefaults, projects },
     jiraConfig: runtime.jiraConfig ?? (runtime.fetchCompleteIssues ? {} : getJiraConfig()),
