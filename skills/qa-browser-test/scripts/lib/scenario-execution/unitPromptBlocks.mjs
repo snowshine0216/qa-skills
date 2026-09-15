@@ -142,4 +142,30 @@ never invent or describe an id. Also replace evidence/finding/snippet with the c
 observation. A stale record is a control record and is not written into durable knowledge.`
 }
 
-// Pure: the result-reporting contract (statuses, screenshot location, JSON summary shape).
+export function selectPriorProductAssertions({ assertions, fixtureFamily }) {
+  if (!Array.isArray(assertions) || !fixtureFamily) return []
+  return assertions.filter((row) =>
+    row?.failure_kind === 'product_assertion' && row.fixture_family === fixtureFamily,
+  )
+}
+
+function unitFixtureFamily(scenario = {}, opts = {}) {
+  return scenario.fixture_family ?? scenario.v3?.fixture_family ?? scenario.v3?.fixture ?? opts.fixtureFamily
+}
+
+export function renderRecoveryBudgetBlock(scenario, opts = {}) {
+  const fixtureFamily = unitFixtureFamily(scenario, opts)
+  const prior = selectPriorProductAssertions({
+    assertions: opts.priorProductAssertions,
+    fixtureFamily,
+  })
+  if (prior.length === 0) return ''
+  const priorIds = prior.map((row) => row.unit_id).filter(Boolean).join(', ')
+  return `
+## Recovery Budget
+
+A \`product_assertion\` is already admitted for this fixture family (prior units: ${priorIds}).
+You may perform at most **1** Pause+Resume / re-add recovery attempt (\`max_pause_resume_attempts\` 1).
+After that one attempt, record the check as **fail** with the same \`product_assertion\` code and stop.
+`
+}
