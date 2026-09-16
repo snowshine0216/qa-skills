@@ -356,13 +356,6 @@
       "physicalHome": "skills/qa-browser-test/scripts/lib/object-provisioning/advisoryClaims.mjs"
     },
     {
-      "file": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs",
-      "line": 10,
-      "name": "redactEvidenceObject",
-      "importedFrom": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs",
-      "physicalHome": "lib/redaction.mjs"
-    },
-    {
       "file": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
       "line": 36,
       "name": "isCapabilityAnnotationLine",
