@@ -56,7 +56,7 @@ import {
 import { computeRewriteRequestId, sortUnitIdsInShardOrder } from '../pipeline/progressPlanningStage.mjs'
 import { countRewriteRoundsFor, findActiveRewriteEvent, rewriteRequestFromEvent } from '../unit-commit/rewriteRequestEvents.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
-import { harvestStagedUsage } from '../run-reporting/usageHarvest.mjs'
+import { harvestReviewerUsage } from '../run-reporting/usageHarvest.mjs'
 const LEGACY_REVIEW_RESULT_FILENAME = 'review_result.md'
 const REVIEWS_DIRNAME = 'reviews'
 const TARGET_FAMILY_DIRNAME = 'test-plan'
@@ -77,7 +77,6 @@ const REVIEW_ORIGIN = 'review'
 function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
 }
-
 /**
  * Pure: the on-disk path a v1 run's root review dispatch/resume/final-report
  * snapshot logic should target — `join(runDir, 'review_result.md')`. Centralizes
@@ -93,7 +92,6 @@ export function legacyReviewResultFile(runDir) {
 function reviewsDir(runDir) {
   return join(runDir, REVIEWS_DIRNAME, TARGET_FAMILY_DIRNAME)
 }
-
 function reviewStagingDir(runDir) {
   return join(runDir, STAGING_DIRNAME, REVIEWS_DIRNAME, TARGET_FAMILY_DIRNAME)
 }
@@ -106,7 +104,6 @@ export function reviewResultSummaryFile(runDir) {
 function canonicalReviewResultFile(runDir, targetId) {
   return join(reviewsDir(runDir), `${targetId}.json`)
 }
-
 function stagedReviewResultFile(runDir, targetId) {
   return join(reviewStagingDir(runDir), `${targetId}.json`)
 }
@@ -155,15 +152,6 @@ function targetsMatch(a, b) {
   return !!a && !!b && a.kind === b.kind && a.shard_id === b.shard_id
 }
 
-async function harvestReviewStagingUsage(runDir, targetId, stagingPath) {
-  await harvestStagedUsage({
-    runDir,
-    label: `test-plan-review-${targetId}`,
-    agentName: 'qa-test-reviewer',
-    stagedPath: stagingPath,
-  })
-}
-
 // I/O: read + interpret whatever is currently canonical/staged for one target
 // against `built` (the freshly computed prompt + expected input_hashes for its
 // CURRENT content). Never mutates progress; only ever reads/writes under
@@ -201,7 +189,7 @@ async function settleTarget(runDir, targetId, expectedTarget, built, validateCon
 
   if (!hashesMatch(validated.result.input_hashes, built.inputHashes)) return { decision: 'pending' }
 
-  await harvestReviewStagingUsage(runDir, targetId, stagingPath)
+  await harvestReviewerUsage({ runDir, targetId, stagedPath: stagingPath })
 
   if (validated.result.verdict === 'PASS') {
     await writeFileAtomic(canonicalPath, canonicalLeanJson(validated.result))

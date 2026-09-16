@@ -73,3 +73,11 @@ export async function harvestStagedUsage({ runDir, label, agentName, stagedPath 
     return emptyResult()
   }
 }
+
+export function harvestPlannerShardUsage({ runDir, shardId, stagedPath } = {}) {
+  return harvestStagedUsage({ runDir, label: `test-plan-shard-${shardId}`, agentName: 'qa-test-planner', stagedPath })
+}
+
+export function harvestReviewerUsage({ runDir, targetId, stagedPath } = {}) {
+  return harvestStagedUsage({ runDir, label: `test-plan-review-${targetId}`, agentName: 'qa-test-reviewer', stagedPath })
+}
