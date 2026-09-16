@@ -1,9 +1,9 @@
 # Handoff — qa-browser-test object manifest & same-run continuation
 
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
-- Machine transition state: `handoff-committed`
-- Human handoff Status: `closed`
-- Updated: `2026-09-16T08:18:51Z`
+- Machine transition state: `stage-planned`
+- Human handoff Status: `awaiting-operator-decisions`
+- Updated: `2026-09-16T09:20:00Z`
 
 ## Goal
 
@@ -13,45 +13,40 @@ silently and the first run had to be invalidated; (2) continuing a run for a sec
 (Save / Save As) forces a new run dir, shared mutable fixtures contaminate lanes, and the reports
 are unreadable. Authoritative plan:
 `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` (APPROVED by operator 2026-09-16,
-F7 secret-guard descoped). Five stages; **Stage 1 and Stage 2 are closed.** Do not start Stage 3 in
-the session that closed Stage 2.
+F7 secret-guard descoped). Five stages; **Stage 1 and Stage 2 are closed. Stage 3 is planned, not
+implemented.** No Stage 3 code exists on any branch.
 
 ## Stage status
 
 - Plan/revision: `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md@017c3d915862dd603c64f98374f1f500e4ca42f62c3868f5f93250848f35fe18`
-- Closed packet: `docs/plans/qbt-object-manifest-continuation/s2-work-items.json@b0cd87533f5069e066f77c61424427b2f97742770b5e97dc7391c40b2a4529be` (revision 2)
-- Active or just closed: **Stage 2 — Exclusive fixtures for mutating units** (closed)
-- Work-item IDs: `S2.1, S2.2, S2.3, S2.4, S2.5`
-- Requirement IDs: `R1, R2, R3, R4, R5, R6`
+- Active packet: `docs/plans/qbt-object-manifest-continuation/s3-work-items.json@12fcea53fae19f7fa3ae86f71e8995a5cc71f53541e522f35fe6b84af0b1fe7f` (revision 2)
+- Readiness review: `docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md@411da6c54e1fe71d1ea204d8b62bc71cd01d2bfe016355e3f0a718e001bb83b8`
+- Active stage: **Stage 3 — Same-run continuation with scope segments** (planned; implementation blocked on OD-1 / OD-2 / OD-5)
+- Work-item IDs: `S3.1, S3.2, S3.3, S3.4` (plan's S3.2 split into S3.2 / S3.3 / S3.4; plan text to be amended at stage close, see review §"Plan-text amendments")
+- Requirement IDs: `R1, R2, R3, R4, R5, R6, R7`
 - Root session ID: `none` (`operator-attested`)
 - Session identity assurance: `operator-attested`
-- Transition receipt path: `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json`
-- Integration branch: `fix/qbt-object-manifest-continuation` (head `6a7e3b61f` = merge of PR #879)
+- Previous transition receipt: `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json`
+- Integration branch: `fix/qbt-object-manifest-continuation` (head `b8a62bed7`, contains merge `6a7e3b61f` of PR #879)
+- Work branch: `fix/qbt-object-manifest-continuation-s3` (from `b8a62bed7`; docs only so far)
 - Kept worktree: `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`
-- Next stage: `Stage 3 — Same-run continuation with scope segments` (not started)
-- Next milestone (verbatim): "`--continue <KEY> --scenario <expr>` on a completed run appends a segment to `execution_scope.json`, leaves prior results untouched, re-opens the manifest gate only for aliases new to the union, provisions only new clones, and regenerates `final_report.md` / `reverification_report.md` over the union; a differing `plan_sha256` or `env_build_identity` refuses with a named reason."
+- Milestone (verbatim): "`--continue <KEY> --scenario <expr>` on a completed run appends a segment to `execution_scope.json`, leaves prior results untouched, re-opens the manifest gate only for aliases new to the union, provisions only new clones, and regenerates `final_report.md` / `reverification_report.md` over the union; a differing `plan_sha256` or `env_build_identity` refuses with a named reason."
 - Protected foreign work: `codex/cdt-recovery-*` worktrees, `fix/qbt-9446-followups` (09-11 plan), `output/qa-browser-test/BCIN-9446/**` historical evidence — read-only. Untracked `docs/handoffs/evidence/qbt-object-manifest/s1/stage-done-a-rows.txt` pre-exists; leave it alone.
 
 ## Branch + PR
 
-- Branch: `fix/qbt-object-manifest-continuation-s2` (merged)
-- PR/ref: https://github.com/xuyin_mstr/qa-skills/pull/879 (MERGED into `fix/qbt-object-manifest-continuation`)
+- Branch: `fix/qbt-object-manifest-continuation-s3` (packet + review committed; no PR yet)
+- PR/ref: none — the Stage 3 PR targets `fix/qbt-object-manifest-continuation`, never `main`, and merges S3.1–S3.4 as ONE pull request (review XS-19)
 
 ## Evidence receipts
 
 | Evidence | Artifact path | SHA-256 | Producing command/review | Result | Acceptance ref |
 |---|---|---|---|---|---|
-| Packet readiness | `docs/plans/qbt-object-manifest-continuation/s2-work-items.json` | `b0cd87533f5069e066f77c61424427b2f97742770b5e97dc7391c40b2a4529be` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s2-work-items.json --root .` | `ready: true`, `issues: []` | `user-message:confirm and /stage-done` |
-| A1 this-turn | accessMode + parseQaPlan | — | `npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs skills/qa-browser-test/scripts/test/test-plan/parseQaPlan.test.mjs` | 2 files / 24 passed, exit 0 | same |
-| A2 this-turn | exclusiveCloneFreeze | — | `npx vitest run skills/qa-browser-test/scripts/test/coverage-contract/exclusiveCloneFreeze.test.mjs` | 1 passed, exit 0 | same |
-| A3 this-turn | manifestSchemaCompat | — | same + `git diff --stat -- skills/qa-browser-test/scripts/lib/coverage-contract` | 11 passed; empty coverage-contract diff | same |
-| A4 this-turn | object-provisioning + Stage 2.7/4.5 | — | `npx vitest run skills/qa-browser-test/scripts/test/object-provisioning skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs` | 44 files / 679 passed, exit 0 | same |
-| A5 this-turn | clone recipe + unit-commit | — | `npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/cloneRecipe.test.mjs skills/qa-browser-test/scripts/test/unit-commit skills/qa-browser-test/scripts/test/object-provisioning/objectCreatorBuilder.test.mjs` | 33 files / 588 passed, exit 0 | same |
-| A6 this-turn | progressScaffold pin | — | `npx vitest run skills/qa-browser-test/scripts/test/test-plan/progressScaffold.test.mjs` | 33 passed, exit 0 | same |
-| E1 | `docs/handoffs/evidence/qbt-object-manifest/s2/diversity-before-after.md`, `s2/test_objects_manifest.md` | `01ffe8f39e869a064707b6cf680539dac87b00d13e86ff8004c11725f102f5f0`, `16c0eda8729e16d90864912bf9cd5317e99312dceeb21be40025e8f9702a0cfd` | S1 vs S2.3 render | 26→59 rows, 0 warnings, 33 clones, `RPT_NormalObjectPrompt__x36` / `clone_from_inventory` | same |
-| E2 | `s2/objects_aggregate_after_clones.json`, `s2/freeze-after-clones.json` | `2191e1f6bd9d9cbec29bb528aff01b5a509ef6cf8f179fd4a678694593d66ef9`, `964a6a593006be7a2068cd518f1c3df2c719515bd1afea7a7f3a74d1a929d1bb` | `applyExclusiveClones` + `buildManifest` | 33 `source: 'clone'`; scenario-36 → `RPT_NormalObjectPrompt__x36`; 5 groups; 162 units | same |
-| Evidence tree | five S2 evidence files (canonical JSON map of path→sha256) | `a350ddd66dbfc04938a2bbc90e4ecbea5dafd3438cb3459221146d148aa6a94b` | sha256(canonical `{path:fileSha256}`) | bound through gate/checkpoint/receipt | same |
-| Pre-merge checkpoint | `/Users/xuyin/Documents/Repository/qa-skills/output/qbt-object-manifest-continuation/s2/pre-merge-checkpoint.json` | `13bbc7218bd422b95e04a7204efcb6b8ec372181cc134002fc43746101d471a5` | write/hash/readback before merge | external; not committed | same |
+| Packet structure | `docs/plans/qbt-object-manifest-continuation/s3-work-items.json` | `12fcea53fae19f7fa3ae86f71e8995a5cc71f53541e522f35fe6b84af0b1fe7f` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s3-work-items.json --root .` | `ready: false` solely because of 3 `OPEN_MATERIAL_DECISION` (OD-1, OD-2, OD-5); 0 other issues; `reviewItems: []` | pending operator |
+| Cold implementer review | `s3-readiness-review.md` §CI | as above | independent subagent on checkout `b8a62bed7` | CI-1 blocker + 5 important + 8 minor; every finding dispositioned in rev 2 | pending operator |
+| Cross-stage contract review | `s3-readiness-review.md` §XS | as above | independent subagent on `b8a62bed7` + S1/S2 packets | 6 material + 14 non-material; every finding dispositioned in rev 2 | pending operator |
+
+No code, no test, no run artifact was produced for Stage 3 in this session.
 
 ## Merge receipt
 
@@ -63,31 +58,40 @@ the session that closed Stage 2.
 ## Environment & ports
 
 - Node ≥ 22.13 via nvm (host has v25.8.1); vitest 4.
-- `createStrategyTestRepoFixture` `cp -Rpc` still fails on this host in the whole-skill suite (accepted in Stage 1). Stage 2 A6 is the progressScaffold pin (exit 0 this turn), not that umbrella.
+- `createStrategyTestRepoFixture` `cp -Rpc` still fails on this host in the whole-skill suite (accepted in Stage 1).
 
 ## Done (with evidence)
 
 - [x] Stage 1 S1.1–S1.5 merged — PR #877, merge `1de8eeaa8`
 - [x] Stage 2 S2.1–S2.5 merged — PR #879, merge `6a7e3b61f`
-- [x] A1–A6 re-run this turn, all exit 0
-- [x] E1/E2 captured and operator-confirmed (`user-message:confirm and /stage-done`)
-- [x] Packet gate `ready: true`, issues `[]`
-- [x] Pre-merge checkpoint hashed and read back
-- [x] Transition receipt `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json`
-
-## Remaining (ordered)
-
-1. [ ] Fresh session: create `fix/qbt-object-manifest-continuation-s3` from integration `6a7e3b61f` and execute Stage 3 of the parent plan (packet for S3.1–S3.2 is not yet written).
-
-## Deviations
-
-- Plan's literal Stage 2 text superseded by packet rev 2 (operator-approved OD-1/OD-2).
-- F8 serializer two-line Fixture follow-up remains outside Stage 2.
-- Whole-skill `cp -Rpc` environment failures remain; they are not Stage 2 A6.
+- [x] Branch `fix/qbt-object-manifest-continuation-s3` created from `b8a62bed7`
+- [x] Stage 3 packet rev 2 (S3.1–S3.4, R1–R7, 11 shared contracts, 96-path index) — checker clean apart from the three material decisions
+- [x] Cold implementer + cross-stage reviews run and folded in (`s3-readiness-review.md`)
 
 ## Awaiting human confirmation
 
-- none
+Three material decisions block implementation. Recommendations are recorded in the packet and the
+review; the packet is written to the recommendations.
+
+- **OD-1 (S3.2)** — defer clones owned by out-of-scope scenarios at Stage 2.7 (`out_of_scope` / `EXECUTION_SCOPE_DEFERRED`) so Stage 5 provisions only the frozen scope's clones, un-deferring the delta on `--continue`. Recommendation: **defer**.
+- **OD-5 (S3.3)** — the bound strategy-test run is `finalized` after `knowledge_save`, and every Stage 5/6 dispatcher refuses a non-active binding. Recommendation: **fresh strategy-test run per segment** under `<runDir>/strategy-test/segment-<kk>/`, rebind `run.json`, reopen `knowledge_save`.
+- **OD-2 (S3.3)** — park `run.finalized_at` to `null` while a continuation is live (previous stamp kept in `continuations[k].superseded_finalized_at`). Recommendation: **null it**.
+
+Non-material (adopted unless overridden): OD-3 refuse v3 runs; OD-4 do not regenerate `improvement_suggestions.md` / re-run `github_issues`.
+
+## Remaining (ordered)
+
+1. [ ] Operator decides OD-1, OD-2, OD-5 (reply "confirm" to adopt all three recommendations, or name the alternative).
+2. [ ] Orchestrator sets `material: false` on the decided ODs (recording the decision text), re-runs the checker to `ready: true`, commits rev 3.
+3. [ ] Implement S3.1 → S3.2 → S3.3 → S3.4 with one `implementer` subagent per item, TDD per each item's `redTest`; orchestrator never writes code.
+4. [ ] Run each item's `verification.commands`; capture E1 evidence (`QBT_S3_EVIDENCE_DIR=docs/handoffs/evidence/qbt-object-manifest/s3`).
+5. [ ] Apply the plan-text amendments listed in `s3-readiness-review.md` at stage close; `/stage-done` → PR to `fix/qbt-object-manifest-continuation`.
+
+## Deviations
+
+- Plan's Stage 3 index lists two work items; the packet has four (S3.2 split), mirroring the S2 precedent. Plan text is amended at stage close, not now.
+- Plan says the continuation entry lives in `stageDispatch.mjs` / `executionStage.mjs`; the packet makes `continue` a `LAZY_VERBS` direct verb served by `lib/continuation/*.mjs` (rationale in S3.3 evidence: direct verbs run before `loadState` / `stopBeforeHandler`, so `isCompletedShortCircuit` never intercepts them).
+- OD-5 is new relative to the plan's "Decisions likely to change" table (the strategy-test run lifecycle was not anticipated there).
 
 ## Transition repair
 
@@ -95,31 +99,29 @@ the session that closed Stage 2.
 
 ## Gotchas & landmines
 
-- Next PR target remains `fix/qbt-object-manifest-continuation`, never `main`.
-- Do not edit `coverage-contract/manifestBuilder.mjs`, `fixtureGroups.mjs`, `manifestFreeze.mjs`, `scheduler.mjs`.
-- Stage 2.7 still never writes `test_objects_decisions.json`.
-- Do not start Stage 3 in the Stage 2 closure session.
+- PR target remains `fix/qbt-object-manifest-continuation`, never `main`.
+- Do not edit `coverage-contract/manifestBuilder.mjs`, `fixtureGroups.mjs`, `manifestFreeze.mjs`, `scheduler.mjs` — the frozen manifest already carries every clone binding; scope-awareness lives in provisioning (Stage 5), not minting (Stage 2.7).
+- Stage 2.7 still never writes `test_objects_decisions.json`; on a continuation gate block the rebuilt manifest and carried decisions go to `continuation/pending/` (XS-3), never the run root.
+- `run.sh` must NOT export `SCENARIO_FILTER` in continue mode (CI-2) or `loadTracedStageState` throws the frozen-conflict error at Stage 1.
+- `testObjectManifestMd.mjs` is 196 lines; its parser moves to `testObjectDecisionsMd.mjs` (CI-5). `workflowState.mjs` is 301 lines; `reopenForContinuation` / `stageAttemptFor` live in `run-context/continuationState.mjs`.
+- Reopened stages must run at lifecycle attempt = segment index (CI-6) or events dedupe and logs/trace merge into `-r1`.
+- The S3.4 E2E may stub only the subagent, never `assertStrategyTestRunUsable` (CI-1 / XS-1).
 
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch fix/qbt-object-manifest-continuation && git pull --ff-only && git switch -c fix/qbt-object-manifest-continuation-s3
+cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch fix/qbt-object-manifest-continuation-s3 && node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s3-work-items.json --root .
 ```
 
-Then read Stage 3 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` in a **new** session. Do not continue here.
+## Fresh-session prompt (paste verbatim, after deciding OD-1 / OD-2 / OD-5)
 
-## Fresh-session prompt (paste verbatim)
-
-> Stage 2 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is closed (PR #879,
-> merge `6a7e3b61f3124eaefcaea16c2e352edde95b5f50`). Read
-> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` and
-> `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json`. Worktree
-> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`, integration branch
-> `fix/qbt-object-manifest-continuation`. Create `fix/qbt-object-manifest-continuation-s3` from
-> that integration head and execute Stage 3 (same-run continuation with scope segments). Milestone:
-> `--continue <KEY> --scenario <expr>` on a completed run appends a segment to
-> `execution_scope.json`, leaves prior results untouched, re-opens the manifest gate only for
-> aliases new to the union, provisions only new clones, and regenerates `final_report.md` /
-> `reverification_report.md` over the union; a differing `plan_sha256` or `env_build_identity`
-> refuses with a named reason. PR target is `fix/qbt-object-manifest-continuation`, never `main`.
-> Do not touch other worktrees or `output/qa-browser-test/BCIN-9446/**`.
+> Stage 3 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is planned, not
+> implemented. Read `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`,
+> `docs/plans/qbt-object-manifest-continuation/s3-work-items.json` (rev 2) and
+> `docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md`. Operator decisions:
+> OD-1 <defer | whole-plan>, OD-2 <null | keep>, OD-5 <fresh-run-per-segment | reopen | refuse>.
+> Worktree `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`, branch
+> `fix/qbt-object-manifest-continuation-s3`. Record the decisions in the packet (material: false),
+> get `check-readiness.mjs` to `ready: true`, then implement S3.1 → S3.4 with one `implementer`
+> subagent per item, TDD from each `redTest`. PR target is `fix/qbt-object-manifest-continuation`,
+> never `main`. Do not touch other worktrees or `output/qa-browser-test/BCIN-9446/**`.
