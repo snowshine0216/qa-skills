@@ -101,6 +101,18 @@ const ACCEPTED = Object.freeze({
   // single swallow, same reason, new file.)
   'run-reporting/orchestratorUsage.mjs:RETURN_NULL': 1,
 
+  // sidecarBeside wraps sidecarPathFor: an unsafe label throws rather than
+  // naming a path. The null is the measurement — "there is no usage sidecar
+  // beside this output" — so resolvePromotedOutput still returns the output
+  // without inventing a sidecar path or zeros (A5).
+  'run-reporting/promotedOutputResolver.mjs:RETURN_NULL': 1,
+
+  // usageHarvest's readJsonObject / readStagedSidecar: missing or unreadable
+  // staged sidecar JSON is the same measurement as "no Usage". The null is the
+  // measurement, not a forgotten swallow — harvest then returns emptyResult()
+  // and writes nothing (A5: never invent zeros).
+  'run-reporting/usageHarvest.mjs:RETURN_NULL': 2,
+
   // readSidecarDigest: unreadable qa_execution_contract.json is the same
   // measurement as missing — the null is the measurement, not a forgotten
   // swallow. Mode-off already skips the sidecar; an unreadable file must not
