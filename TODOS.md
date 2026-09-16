@@ -7,6 +7,11 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — jira-cli HTML evidence comments (v0.18.0.4)
+
+- [ ] **Allowlist figure `layout` and status `style`.** Garbage values are escaped but Jira can drop the node.
+- [ ] **Keep `panelHtml` composition-only.** It interpolates `innerHtml`; the JSON evidence path always passes escaped markup today.
+
 ## Followups — QBT BCIN-9446 improvement fixes (v0.18.0.2)
 
 - [ ] **Skip `producer_expected_absent` on the live v3 path.** Partition lives in v2 `selectExecutionBatch` only; `runV3Execution` / `selectV3Runnable` still launch paired consumption after an expected-absent authoring pass.
