@@ -37,7 +37,7 @@ and verified (packet rev 3); not yet merged / stage-done.**
 ## Branch + PR
 
 - Branch: `fix/qbt-object-manifest-continuation-s4`
-- PR/ref: none yet — target is `fix/qbt-object-manifest-continuation`, never `main`
+- PR/ref: https://github.com/xuyin_mstr/qa-skills/pull/883 — target `fix/qbt-object-manifest-continuation`, never `main`
 
 ## Evidence receipts
 
@@ -58,7 +58,7 @@ and verified (packet rev 3); not yet merged / stage-done.**
 | `fix/qbt-object-manifest-continuation-s1` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/877 | `1de8eeaa821f271488ce2d63cbc20cac5c32e91d` | `gh pr view 877` MERGED (Stage 1) |
 | `fix/qbt-object-manifest-continuation-s2` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/879 | `6a7e3b61f3124eaefcaea16c2e352edde95b5f50` | `git merge-base --is-ancestor` on integration |
 | `fix/qbt-object-manifest-continuation-s3` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/882 | `18e36514a442658ff9105e25670548df36dc6d18` | `git merge-base --is-ancestor 18e36514a fcc301bfb` → ancestor |
-| `fix/qbt-object-manifest-continuation-s4` | `fix/qbt-object-manifest-continuation` | not-yet-merged | none | pending |
+| `fix/qbt-object-manifest-continuation-s4` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/883 | not-yet-merged | pending merge |
 
 ## Environment & ports
 
@@ -76,6 +76,7 @@ and verified (packet rev 3); not yet merged / stage-done.**
 - [x] S4.2 implemented — `sourceIsInvalidated` / continue / runStage refuse `source_invalidated` — 11 files / 51 tests; second command 61 files / 760 tests
 - [x] Plan-text amendments from `s4-readiness-review.md` applied
 - [x] E1/E2 evidence captured under `docs/handoffs/evidence/qbt-object-manifest/s4/`
+- [x] PR #883 opened into `fix/qbt-object-manifest-continuation`
 
 ## Decisions
 
@@ -94,7 +95,7 @@ Stage 4 — **confirmed 2026-09-16** (user: "confirm and implement"):
 
 ## Remaining (ordered)
 
-1. [ ] Open PR `fix/qbt-object-manifest-continuation-s4` → `fix/qbt-object-manifest-continuation` (never `main`).
+1. [x] Open PR `fix/qbt-object-manifest-continuation-s4` → `fix/qbt-object-manifest-continuation` — https://github.com/xuyin_mstr/qa-skills/pull/883
 2. [ ] Merge, then `/stage-done` with S4 evidence receipts.
 3. [ ] Stage 5 — readable, object-resolving reports.
 
@@ -124,14 +125,14 @@ Stage 4 — **confirmed 2026-09-16** (user: "confirm and implement"):
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git push -u origin HEAD && gh pr create --base fix/qbt-object-manifest-continuation --head fix/qbt-object-manifest-continuation-s4
+cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && gh pr view 883
 ```
 
 ## Fresh-session prompt (paste verbatim)
 
-> Stage 4 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is implemented and
-> verified on `fix/qbt-object-manifest-continuation-s4`. Read
+> Stage 4 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is implemented,
+> verified, and opened as https://github.com/xuyin_mstr/qa-skills/pull/883 into
+> `fix/qbt-object-manifest-continuation`. Read
 > `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`. Worktree
-> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`. Open (or finish) the PR into
-> `fix/qbt-object-manifest-continuation`, never `main`. After merge, `/stage-done`. Do not touch
-> other worktrees or `output/qa-browser-test/BCIN-9446/**`.
+> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`. After merge, `/stage-done`.
+> Do not touch other worktrees or `output/qa-browser-test/BCIN-9446/**`.
