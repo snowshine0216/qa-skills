@@ -3,6 +3,7 @@
 // (testObjectDecisions.mjs) is the only caller that touches disk.
 import { TEST_OBJECTS_DECISION_INVALID } from './testObjectManifestMd.mjs'
 import { testObjectManifestDigest } from './testObjectManifest.mjs'
+import { resolveCloneRoute } from './cloneRecipe.mjs'
 
 export const TEST_OBJECTS_DECISIONS_STALE = 'TEST_OBJECTS_DECISIONS_STALE'
 export const TEST_OBJECTS_UNRESOLVED = 'TEST_OBJECTS_UNRESOLVED'
@@ -23,6 +24,9 @@ function hasReuseMarkers(entry) {
 
 /** Pure: the decision implied by an entry's current reuse / operator stamps. */
 export function impliedDecisionOf(entry) {
+  if (entry?.source === 'clone') {
+    return entry.clone_route === 'independent' ? 'create_new' : 'clone_from_inventory'
+  }
   if (hasReuseMarkers(entry)) return 'reuse_inventory'
   if (entry?.source === 'operator' && entry.created === true) return 'operator_provided'
   return 'create_new'
@@ -99,11 +103,38 @@ export function decisionStamp(entry, decision, row, decidedAt) {
   return null
 }
 
-function applyEntries(entries, byAlias, rowsByAlias, decidedAt) {
+/** Pure: clone-row stamp before decisionStamp (CI-11). Unknown tokens stay null. */
+export function applyCloneDecision(entry, decision, decidedAt, aggregate) {
+  const token = decision?.decision
+  if (token === 'operator_provided') {
+    return {
+      ...entry, created: true, status: 'created', source: 'clone',
+      reused_from_inventory: false, object_id: decision.object_id,
+      folder_path: decision.folder_path, clone_route: 'operator_provided',
+      decision_source: 'operator',
+      operator_decision: { decision: token, decided_at: decidedAt },
+    }
+  }
+  if (token !== 'create_new' && token !== 'clone_from_inventory') return null
+  const routed = resolveCloneRoute({ entry, aggregate, decision: token })
+  const independent = token === 'create_new'
+  return {
+    ...entry,
+    clone_route: routed.route,
+    creation_steps: routed.creationSteps,
+    depends_on: independent ? [] : (entry.depends_on ?? [entry.clone_of]),
+    ...(independent ? {} : { source_object_id: routed.sourceObjectId }),
+  }
+}
+
+function applyEntries(entries, byAlias, rowsByAlias, decidedAt, aggregate, clonePass) {
   const pairs = entries.map((entry) => {
+    if ((entry?.source === 'clone') !== clonePass) return { entry, change: null, alias: null }
     const decision = byAlias.get(entry.name)
     if (!decision) return { entry, change: null, alias: null }
-    const stamped = decisionStamp(entry, decision, rowsByAlias.get(entry.name), decidedAt)
+    const stamped = entry.source === 'clone'
+      ? applyCloneDecision(entry, decision, decidedAt, aggregate)
+      : decisionStamp(entry, decision, rowsByAlias.get(entry.name), decidedAt)
     if (!stamped) return { entry, change: null, alias: entry.name }
     return {
       entry: stamped,
@@ -133,27 +164,28 @@ function assertPreconditions(decisions, manifest) {
   }
 }
 
-/**
- * Pure: apply operator (or default) decisions onto a copy of the aggregate.
- * Missing aliases become ignored change records; unresolved / stale / wrong
- * schema throw with a `.code`.
- */
-export function applyTestObjectDecisions({ aggregate, decisions, manifest }) {
-  assertPreconditions(decisions, manifest)
-  const byAlias = new Map((decisions.decisions ?? []).map((item) => [item.alias, item]))
-  const rowsByAlias = new Map((manifest.rows ?? []).map((row) => [row.alias, row]))
-  const applied = ENTRY_COLLECTIONS.reduce((acc, key) => {
+function applyPass(aggregate, byAlias, rowsByAlias, decidedAt, clonePass) {
+  return ENTRY_COLLECTIONS.reduce((acc, key) => {
     if (!Array.isArray(aggregate[key])) return acc
-    const next = applyEntries(aggregate[key], byAlias, rowsByAlias, decisions.decided_at)
+    const next = applyEntries(aggregate[key], byAlias, rowsByAlias, decidedAt, acc.aggregate, clonePass)
     return {
       aggregate: { ...acc.aggregate, [key]: next.entries },
       changes: [...acc.changes, ...next.changes],
       used: [...acc.used, ...next.used],
     }
   }, { aggregate, changes: [], used: [] })
-  const used = new Set(applied.used)
+}
+
+/** Pure: apply decisions onto a copy; base rows first, clone rows second (CI-12). */
+export function applyTestObjectDecisions({ aggregate, decisions, manifest }) {
+  assertPreconditions(decisions, manifest)
+  const byAlias = new Map((decisions.decisions ?? []).map((item) => [item.alias, item]))
+  const rowsByAlias = new Map((manifest.rows ?? []).map((row) => [row.alias, row]))
+  const bases = applyPass(aggregate, byAlias, rowsByAlias, decisions.decided_at, false)
+  const clones = applyPass(bases.aggregate, byAlias, rowsByAlias, decisions.decided_at, true)
+  const used = new Set([...bases.used, ...clones.used])
   const ignored = (decisions.decisions ?? [])
     .filter((item) => !used.has(item.alias))
     .map((item) => ({ alias: item.alias, from: null, to: item.decision, ignored: 'no_entry' }))
-  return { aggregate: applied.aggregate, changes: [...applied.changes, ...ignored] }
+  return { aggregate: clones.aggregate, changes: [...bases.changes, ...clones.changes, ...ignored] }
 }

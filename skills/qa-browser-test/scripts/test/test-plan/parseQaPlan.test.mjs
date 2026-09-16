@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
+
+const BCIN9446_FIXTURE = new URL('../fixtures/bcin9446-shared-fixture/', import.meta.url)
+const comparableScenario = ({ id, title, priority, category, subcategory, iterates, steps }) => (
+  { id, title, priority, category, subcategory, iterates, steps }
+)
 
 const MINIMAL_PLAN = `BCIN-1234 Feature QA Plan
 - Category A
@@ -235,5 +241,79 @@ describe('parseQaPlan — Common Setup', () => {
 
   it('defaults commonSetup to [] for empty input', () => {
     expect(parseQaPlan('').commonSetup).toEqual([])
+  })
+})
+
+describe('parseQaPlan — Fixture isolation declaration', () => {
+  const scenarioPlan = (...leaves) => [
+    'Plan',
+    '- Category',
+    '    - Sub',
+    '        - Isolation scenario <P1>',
+    ...leaves.map((leaf) => `            ${leaf}`),
+  ].join('\n')
+
+  it('parses `Fixture isolation:` as a leading declaration and keeps it out of steps', () => {
+    const { scenarios } = parseQaPlan(scenarioPlan(
+      '- Applies to: Library-Report/authoring',
+      '- Fixture isolation: shared',
+      '- Open the report',
+      '    - grid renders',
+    ))
+    expect(scenarios[0].fixture_isolation).toBe('shared')
+    expect(scenarios[0].steps.map((step) => step.action)).toEqual(['Open the report'])
+    expect(scenarios[0].steps.some((step) => /Fixture isolation/i.test(step.action))).toBe(false)
+  })
+
+  it('drops a Fixture isolation line that appears after the first step and folds it into fixture_isolation', () => {
+    const { scenarios } = parseQaPlan(scenarioPlan(
+      '- Applies to: Library-Report/authoring',
+      '- Open the report',
+      '    - grid renders',
+      '- Fixture isolation: exclusive',
+    ))
+    expect(scenarios[0].fixture_isolation).toBe('exclusive')
+    expect(scenarios[0].steps.map((step) => step.action)).toEqual(['Open the report'])
+    expect(scenarios[0].steps.some((step) => /Fixture isolation/i.test(`${step.action} ${step.expected}`))).toBe(false)
+  })
+
+  it('throws FIXTURE_ISOLATION_CONFLICT for two different Fixture isolation values on one scenario', () => {
+    let error
+    try {
+      parseQaPlan(scenarioPlan(
+        '- Fixture isolation: shared',
+        '- Open the report',
+        '    - grid renders',
+        '- Fixture isolation: exclusive',
+      ))
+    } catch (caught) {
+      error = caught
+    }
+    expect(error).toBeInstanceOf(Error)
+    expect(error.code).toBe('FIXTURE_ISOLATION_CONFLICT')
+    expect(error.message).toContain('scenario-01')
+  })
+
+  it('plans without a Fixture isolation line parse to fixture_isolation null and otherwise unchanged output', () => {
+    const minimal = parseQaPlan(MINIMAL_PLAN).scenarios[0]
+    expect(minimal.fixture_isolation).toBeNull()
+    expect(minimal.id).toBe('scenario-01')
+    expect(minimal.title).toBe('Test scenario one')
+    expect(minimal.steps).toHaveLength(2)
+
+    const sanitized = readFileSync(new URL('qa_plan_input.sanitized.md', BCIN9446_FIXTURE), 'utf8')
+    const committed = JSON.parse(readFileSync(new URL('scenarios.json', BCIN9446_FIXTURE), 'utf8'))
+    const parsed = parseQaPlan(sanitized).scenarios
+    expect(parsed).toHaveLength(committed.length)
+    expect(parsed.every((scenario) => scenario.fixture_isolation === null)).toBe(true)
+    expect(parsed.map(comparableScenario)).toEqual(committed.map(comparableScenario))
+
+    expect(parseQaPlan(scenarioPlan('- Fixture isolation: Exclusive', '- Step', '    - ok')).scenarios[0].fixture_isolation).toBe('exclusive')
+    expect(parseQaPlan(scenarioPlan('- Fixture isolation: SHARED', '- Step', '    - ok')).scenarios[0].fixture_isolation).toBe('shared')
+
+    const invalid = parseQaPlan(scenarioPlan('- Fixture isolation: sometimes', '- Real step', '    - ok')).scenarios[0]
+    expect(invalid.fixture_isolation).toBeNull()
+    expect(invalid.steps.map((step) => step.action)).toContain('Fixture isolation: sometimes')
+    expect(invalid.steps.map((step) => step.action)).toContain('Real step')
   })
 })

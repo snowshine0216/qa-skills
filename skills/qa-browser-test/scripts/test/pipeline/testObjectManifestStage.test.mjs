@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runTestObjectManifest } from '../../lib/pipeline/testObjectManifestStage.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
-import { installObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
+import { installObjectsManifest, readObjectsManifest, replaceObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
+import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 
 const FIXTURE_DIR = new URL('../fixtures/bcin9446-shared-fixture/', import.meta.url)
 const readFixture = (name) => JSON.parse(readFileSync(new URL(name, FIXTURE_DIR), 'utf8'))
@@ -22,6 +23,10 @@ const QA_PLAN = ['QA Plan — BCIN-9446', '- Reports', '    - Prompted report',
   ...Array.from({ length: 36 }, (_, i) => (i === 35
     ? scenarioBlock(36, 'Edit a filter then Save', 'Stays saved after reopen')
     : scenarioBlock(i + 1, 'Open the report', 'Grid renders'))),
+].join('\n') + '\n'
+
+const READ_ONLY_PLAN = ['QA Plan — BCIN-9446', '- Reports', '    - Prompted report',
+  ...Array.from({ length: 36 }, (_, i) => scenarioBlock(i + 1, 'Open the report', 'Grid renders')),
 ].join('\n') + '\n'
 
 const withCompleted = (task, keys) => ({
@@ -38,12 +43,26 @@ function stateFor(runDir, task) {
   return { taskPath: join(runDir, 'task.json'), runPath: join(runDir, 'run.json'), task, run: defaultRun('BCIN-9446') }
 }
 
-async function prepareRunDir(runDir) {
+async function prepareRunDir(runDir, plan = QA_PLAN) {
   mkdirSync(join(runDir, 'context'), { recursive: true })
   await installObjectsManifest(runDir, readFixture('objects_aggregate.json'), { expectedFormat: 'missing' })
   writeFileSync(join(runDir, 'context', 'inventory_reuse_manifest.json'), JSON.stringify(readFixture('inventory_reuse_manifest.json')))
-  writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), QA_PLAN)
+  writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), plan)
 }
+
+const cloneMintEvents = async (runDir) =>
+  (await readEvents(runDir)).filter((event) => event.kind === 'exclusive_clones_minted')
+
+const withPendingManifest = (state) => ({
+  ...state,
+  task: {
+    ...state.task,
+    stages: {
+      ...state.task.stages,
+      test_objects_manifest: { ...state.task.stages.test_objects_manifest, status: 'pending' },
+    },
+  },
+})
 
 describe('runTestObjectManifest', () => {
   let runDir
@@ -63,14 +82,14 @@ describe('runTestObjectManifest', () => {
     expect(existsSync(join(runDir, 'test_objects_decisions.json'))).toBe(false)
 
     const manifest = JSON.parse(readFileSync(jsonPath, 'utf8'))
-    expect(manifest.rows).toHaveLength(26)
+    expect(manifest.rows).toHaveLength(27)
     expect(manifest.run_id).toBe('BCIN-9446')
     expect(readFileSync(mdPath, 'utf8')).toContain('RPT_NormalObjectPrompt')
 
     const stage = result.task.stages.test_objects_manifest
     expect(stage.status).toBe('completed')
     // finishStage spreads stageDetails into the stage entry itself.
-    expect(stage).toMatchObject({ rows: 26, unresolved: 0 })
+    expect(stage).toMatchObject({ rows: 27, unresolved: 0 })
     expect(typeof stage.mutating).toBe('number')
 
     const mtimes = [statSync(jsonPath).mtimeMs, statSync(mdPath).mtimeMs]
@@ -119,5 +138,63 @@ describe('runTestObjectManifest', () => {
 
     expect(result).toBe(state)
     expect(existsSync(join(runDir, 'test_objects_manifest.json'))).toBe(false)
+  })
+
+  it('runTestObjectManifest applies exclusive clones to the objects store once, records exclusive_clones_minted, and is idempotent on re-run', async () => {
+    await prepareRunDir(runDir)
+    const task = withCompleted(defaultTask('BCIN-9446', 'plan.md', null, {}), PREPARED)
+
+    const result = await runTestObjectManifest(stateFor(runDir, task), { runDir })
+
+    const stored = await readObjectsManifest(runDir)
+    const clones = stored.strategy_objects.filter((entry) => entry.source === 'clone')
+    expect(clones.map((entry) => entry.name)).toEqual(['RPT_NormalObjectPrompt__x36'])
+    const manifest = JSON.parse(readFileSync(join(runDir, 'test_objects_manifest.json'), 'utf8'))
+    expect(manifest.rows).toHaveLength(27)
+    const minted = await cloneMintEvents(runDir)
+    expect(minted).toHaveLength(1)
+    expect(minted[0]).toMatchObject({
+      kind: 'exclusive_clones_minted',
+      stage: 'test_objects_manifest',
+      attempt: 1,
+      minted: ['RPT_NormalObjectPrompt__x36'],
+    })
+    expect(minted[0].id).toMatch(/^[0-9a-f]{64}$/)
+    expect(minted[0].rewritten_bindings).toBeGreaterThan(0)
+
+    const snapshot = JSON.stringify(stored)
+    await runTestObjectManifest(withPendingManifest(result), { runDir })
+    expect(JSON.stringify(await readObjectsManifest(runDir))).toBe(snapshot)
+    expect(await cloneMintEvents(runDir)).toHaveLength(1)
+  })
+
+  it('runTestObjectManifest leaves an aggregate without mutating binders byte-identical and records no event', async () => {
+    await prepareRunDir(runDir, READ_ONLY_PLAN)
+    const before = JSON.stringify(await readObjectsManifest(runDir))
+    const task = withCompleted(defaultTask('BCIN-9446', 'plan.md', null, {}), PREPARED)
+
+    await runTestObjectManifest(stateFor(runDir, task), { runDir })
+
+    expect(JSON.stringify(await readObjectsManifest(runDir))).toBe(before)
+    expect(await cloneMintEvents(runDir)).toEqual([])
+  })
+
+  it('runTestObjectManifest skips clone application on a legacy objects_to_create.json with CLONE_APPLY_SKIPPED_LEGACY_LAYOUT', async () => {
+    mkdirSync(join(runDir, 'context'), { recursive: true })
+    await replaceObjectsManifest(runDir, readFixture('objects_aggregate.json'))
+    writeFileSync(join(runDir, 'context', 'inventory_reuse_manifest.json'), JSON.stringify(readFixture('inventory_reuse_manifest.json')))
+    writeFileSync(join(runDir, 'context', 'qa_plan_input.md'), QA_PLAN)
+    const task = withCompleted(defaultTask('BCIN-9446', 'plan.md', null, {}), PREPARED)
+
+    const result = await runTestObjectManifest(stateFor(runDir, task), { runDir })
+
+    expect(result.task.stages.test_objects_manifest.status).toBe('completed')
+    const manifest = JSON.parse(readFileSync(join(runDir, 'test_objects_manifest.json'), 'utf8'))
+    expect(manifest.warnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'CLONE_APPLY_SKIPPED_LEGACY_LAYOUT' }),
+    ]))
+    expect(manifest.rows.filter((row) => row.kind === 'clone')).toEqual([])
+    expect((await readObjectsManifest(runDir)).strategy_objects.some((entry) => entry.source === 'clone')).toBe(false)
+    expect(await cloneMintEvents(runDir)).toEqual([])
   })
 })

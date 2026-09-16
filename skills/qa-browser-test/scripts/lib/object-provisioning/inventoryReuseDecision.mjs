@@ -9,6 +9,7 @@ const selectedByIdentity = (manifest) => new Map(
 )
 
 const reuseEntry = (entry, selected) => {
+  if (entry?.source === 'clone') return entry
   const inventory = selected.get(identity(entry))
   if (!inventory) return { ...entry }
   return {
@@ -38,6 +39,7 @@ export function reconcileInventoryReuseManifest(aggregate, manifest) {
     .map((row) => [identity(row), row]))
   const entries = [...(aggregate?.standalone_files ?? []), ...(aggregate?.strategy_objects ?? [])]
   const selected = new Map(entries.flatMap((entry) => {
+    if (entry?.source === 'clone') return []
     const key = identity(entry)
     const candidate = candidates.get(key)
     if (!candidate || (!candidate.reuse_eligible && entry.reused_from_inventory !== true)) return []

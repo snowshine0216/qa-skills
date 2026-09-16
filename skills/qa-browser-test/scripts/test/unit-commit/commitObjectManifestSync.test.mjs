@@ -2,6 +2,7 @@
 // writes. Extracted from commitUnitLocked, where the flat/matrix and components/no-components
 // branches were two conditional spreads inside a call argument.
 import { describe, it, expect } from 'vitest'
+import { mergeCloneCommitFields } from '../../lib/object-provisioning/cloneRecipe.mjs'
 import { buildObjectEntryFields } from '../../lib/unit-commit/commitObjectManifestSync.mjs'
 
 const READY = { component_id: 'c1', status: 'ready', verification: { status: 'ready' } }
@@ -63,5 +64,56 @@ describe('buildObjectEntryFields — matrix (sub-object-v1) page pass-through', 
     const fields = build({ result, hasComponents: true })
     expect(fields.components).toEqual([READY])
     expect(fields.objects).toEqual([{ id: 'o1', status: 'created' }])
+  })
+})
+
+describe('mergeCloneCommitFields — object_id fold and clone completeness override', () => {
+  const cloneEntry = { name: 'RPT_NormalObjectPrompt__x36', source: 'clone' }
+  const readyOid = {
+    component_id: 'object_id',
+    status: 'ready',
+    verification: {
+      component_id: 'object_id',
+      verified_field: 'object_id',
+      observed_value: 'ABCDEF0123456789ABCDEF0123456789',
+      verified_at: '2026-09-16T00:00:00Z',
+      status: 'ready',
+      evidence_ref: 'objects/RPT_NormalObjectPrompt__x36/screenshots/001-object_id.png',
+    },
+  }
+  const readyTitle = {
+    component_id: 'title',
+    status: 'ready',
+    verification: {
+      component_id: 'title',
+      verified_field: 'title',
+      observed_value: 'RPT_NormalObjectPrompt__x36',
+      verified_at: '2026-09-16T00:00:00Z',
+      status: 'ready',
+      evidence_ref: 'objects/RPT_NormalObjectPrompt__x36/screenshots/001-title.png',
+    },
+  }
+
+  it('folds a ready object_id and overrides missing clone components to partial with CLONE_COMPONENT_MISSING', () => {
+    const folded = mergeCloneCommitFields({
+      entry: cloneEntry,
+      result: { status: 'created', components: [readyTitle, readyOid] },
+      fields: build({ result: { status: 'created', components: [readyTitle, readyOid] }, hasComponents: true }),
+    })
+    expect(folded.object_id).toBe('ABCDEF0123456789ABCDEF0123456789')
+    expect(folded.status).toBe('created')
+
+    const titleOnly = mergeCloneCommitFields({
+      entry: cloneEntry,
+      result: { status: 'created', components: [readyTitle] },
+      fields: build({
+        objectStatus: 'created',
+        result: { status: 'created', components: [readyTitle] },
+        hasComponents: true,
+      }),
+    })
+    expect(titleOnly.status).toBe('partial')
+    expect(titleOnly.errors).toEqual([{ code: 'CLONE_COMPONENT_MISSING', component_id: 'object_id' }])
+    expect(titleOnly.object_id).toBeUndefined()
   })
 })

@@ -10,7 +10,7 @@ import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { stampDispatchAttempt } from '../dispatch-control/dispatchRequestIdentity.mjs'
 import { screenshotHopPaths } from '../unit-commit/screenshotHop.mjs'
 import { SESSION_OWNER_DIR } from '../browser-session/sessionOwnerDir.mjs'
-// Shared retry scope for both single-object and matrix-page prompts.
+import { cloneSection } from './cloneRecipe.mjs'
 function retryScopeLists(obj) {
   if (!hasFailedComponent(obj)) return null
   const components = obj.components
@@ -70,7 +70,7 @@ ${buildCreatorBootstrap({ runDir, headless, credentials: opts.credentials, sessi
 **Name:** ${obj.name}
 **Type:** ${obj.object_type}
 **Target Location:** ${obj.target_location}
-${componentRetryScopeSection(obj)}
+${cloneSection(obj)}${componentRetryScopeSection(obj)}
 ## Creation Steps
 
 ${obj.creation_steps}

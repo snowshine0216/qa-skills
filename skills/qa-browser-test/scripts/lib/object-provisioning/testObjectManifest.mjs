@@ -8,17 +8,24 @@
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
 import { deriveAccessMode } from './accessMode.mjs'
 import {
+  applyCloneCounts,
+  buildDiversity,
   collectAliases,
   collectBoundUnits,
   evidenceStatusFor,
+  isolationFields,
+  KNOWN_KINDS,
   matchInventoryCandidates,
   projectCurrent,
   projectTarget,
+  rowKind,
 } from './testObjectManifestRows.mjs'
 
-export { collectBoundUnits, matchInventoryCandidates }
+export { collectBoundUnits, KNOWN_KINDS, matchInventoryCandidates }
 
-export const KNOWN_DECISIONS = Object.freeze(['reuse_inventory', 'create_new', 'operator_provided', 'unresolved'])
+export const KNOWN_DECISIONS = Object.freeze([
+  'reuse_inventory', 'create_new', 'operator_provided', 'unresolved', 'clone_from_inventory',
+])
 
 const SHARED_MUTATION_THRESHOLD = 3
 
@@ -28,13 +35,34 @@ const distinct = (values) => [...new Set(values)]
 /**
  * Pure: 'reuse_inventory' when the entry is already reused from inventory;
  * 'unresolved' for a missing alias or a non-reused entry that has at least one
- * inventory candidate; otherwise 'create_new'.
+ * inventory candidate; otherwise 'create_new'. Clone rows follow the base
+ * row: clone_from_inventory when that default is reuse_inventory or
+ * operator_provided, else create_new.
  */
-export function defaultDecisionFor({ kind, entry, candidates }) {
+export function defaultDecisionFor({ kind, entry, candidates, baseDecision }) {
+  if (kind === 'clone') {
+    return baseDecision === 'reuse_inventory' || baseDecision === 'operator_provided'
+      ? 'clone_from_inventory' : 'create_new'
+  }
   if (entry?.reused_from_inventory === true) return 'reuse_inventory'
   if (kind === 'missing') return 'unresolved'
   if ((candidates ?? []).length > 0) return 'unresolved'
   return 'create_new'
+}
+
+function cloneDefaultDecision({ entry, entriesByAlias, inventoryManifest }) {
+  const baseOwned = entriesByAlias.get(entry?.clone_of)
+  const baseCandidates = matchInventoryCandidates(inventoryManifest, {
+    alias: entry?.clone_of, object_type: baseOwned?.entry?.object_type,
+  })
+  return defaultDecisionFor({
+    kind: 'clone',
+    entry,
+    candidates: [],
+    baseDecision: defaultDecisionFor({
+      kind: rowKind(baseOwned), entry: baseOwned?.entry, candidates: baseCandidates,
+    }),
+  })
 }
 
 const scenarioIndex = (scenarios) => new Map((Array.isArray(scenarios) ? scenarios : [])
@@ -51,20 +79,25 @@ const rowWarnings = ({ alias, kind, access, mutatingCount }) => [
     : []),
 ]
 
-const buildRow = ({ alias, owned, aggregate, inventoryManifest, scenariosById }) => {
-  const kind = owned?.kind ?? 'missing'
+const buildRow = ({ alias, owned, aggregate, inventoryManifest, scenariosById, entriesByAlias }) => {
+  const kind = rowKind(owned)
   const entry = owned?.entry ?? null
   const boundUnits = collectBoundUnits(aggregate, alias)
   const mutatingCount = mutatingScenarioIds(boundUnits, scenariosById).length
   const access = mutatingCount > 0 ? 'mutate' : 'read'
-  const candidates = matchInventoryCandidates(inventoryManifest, { alias, object_type: entry?.object_type })
-  const defaultDecision = defaultDecisionFor({ kind, entry, candidates })
+  const candidates = kind === 'clone' ? [] : matchInventoryCandidates(inventoryManifest, {
+    alias, object_type: entry?.object_type,
+  })
+  const defaultDecision = kind === 'clone'
+    ? cloneDefaultDecision({ entry, entriesByAlias, inventoryManifest })
+    : defaultDecisionFor({ kind, entry, candidates })
   return {
     alias,
     kind,
+    ...(kind === 'clone' ? { source: 'clone', clone_of: entry.clone_of, clone_owner: entry.clone_owner } : {}),
     object_type: entry?.object_type ?? null,
     access,
-    isolation: 'shared',
+    ...isolationFields({ kind, entry, scenariosById }),
     bound_units: boundUnits,
     bound_scenario_count: distinct(boundUnits.map((unit) => unit.source_scenario_id)).length,
     mutating_scenario_count: mutatingCount,
@@ -99,9 +132,9 @@ const accessWarnings = (scenarios) => (Array.isArray(scenarios) && scenarios.len
 export function buildTestObjectManifest({ aggregate, inventoryManifest, scenarios, runId, generatedAt }) {
   const { aliases, entriesByAlias, duplicateWarnings } = collectAliases(aggregate)
   const scenariosById = scenarioIndex(scenarios)
-  const rows = aliases.map((alias) => buildRow({
-    alias, owned: entriesByAlias.get(alias), aggregate, inventoryManifest, scenariosById,
-  }))
+  const rows = applyCloneCounts(aliases.map((alias) => buildRow({
+    alias, owned: entriesByAlias.get(alias), aggregate, inventoryManifest, scenariosById, entriesByAlias,
+  })))
   return {
     schema_version: 1,
     run_id: runId ?? null,
@@ -114,6 +147,7 @@ export function buildTestObjectManifest({ aggregate, inventoryManifest, scenario
     rows,
     warnings: [...accessWarnings(scenarios), ...duplicateWarnings, ...rows.flatMap((row) => row.warnings)],
     summary: summarize(rows),
+    diversity: buildDiversity({ rows, scenariosById }),
   }
 }
 

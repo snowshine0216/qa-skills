@@ -6,10 +6,13 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   KNOWN_DECISIONS,
+  KNOWN_KINDS,
   buildTestObjectManifest,
   defaultDecisionFor,
   testObjectManifestDigest,
 } from '../../lib/object-provisioning/testObjectManifest.mjs'
+import { applyExclusiveClones } from '../../lib/object-provisioning/exclusiveCloneApply.mjs'
+import { buildCloneCreationSteps } from '../../lib/object-provisioning/cloneSteps.mjs'
 import { entryIdentity } from '../../lib/object-provisioning/inventoryReuseDecision.mjs'
 
 const FIXTURE_DIR = new URL('../fixtures/bcin9446-shared-fixture/', import.meta.url)
@@ -24,9 +27,23 @@ const fixtureInputs = () => ({
 })
 
 const OID = '0C8EF0EE9F4988A505BC08B2A2E1D2DD'
+const CLONE_BASES = new Set([
+  'RPT_NormalObjectPrompt', 'RPT_TemplatePrompt', 'RPT_SqlView',
+  'RPT_FlatGrid', 'RPT_Static', 'RPT_NotInUserLibrary',
+])
 const saveScenario = (id) => ({ id, title: 'save', steps: [{ action: 'Edit then Save', expected: 'stays saved' }] })
 const readScenario = (id) => ({ id, title: 'read', steps: [{ action: 'Open the report', expected: 'grid renders' }] })
 const rowFor = (manifest, alias) => manifest.rows.find((row) => row.alias === alias)
+
+const appliedFixtureInputs = () => {
+  const inputs = fixtureInputs()
+  const { aggregate } = applyExclusiveClones({
+    aggregate: inputs.aggregate,
+    scenarios: inputs.scenarios,
+    buildCreationSteps: buildCloneCreationSteps,
+  })
+  return { ...inputs, aggregate }
+}
 
 describe('buildTestObjectManifest', () => {
   it('builds one row per alias from the bcin9446 shared fixture with RPT_NormalObjectPrompt marked mutate and warned', () => {
@@ -163,11 +180,93 @@ describe('buildTestObjectManifest', () => {
     expect(first).toBe(second)
     expect(later).not.toBe(first)
   })
+
+  it('builds clone rows and a diversity section over the exclusive-clone-applied bcin9446 aggregate with zero shared-mutable warnings', () => {
+    const applied = appliedFixtureInputs()
+    const manifest = buildTestObjectManifest(applied)
+    const clones = manifest.rows.filter((row) => row.kind === 'clone')
+
+    expect(manifest.rows).toHaveLength(59)
+    expect(clones).toHaveLength(33)
+    for (const clone of clones) {
+      expect(clone).toMatchObject({
+        kind: 'clone',
+        source: 'clone',
+        isolation: 'exclusive',
+        isolation_source: 'derived',
+        candidates: [],
+        decision: 'clone_from_inventory',
+      })
+      expect(CLONE_BASES.has(clone.clone_of)).toBe(true)
+    }
+
+    const prompt = rowFor(manifest, 'RPT_NormalObjectPrompt')
+    expect(prompt).toMatchObject({
+      isolation: 'shared',
+      isolation_source: null,
+      clone_count: 22,
+      access: 'read',
+    })
+    expect(prompt.bound_units.map((unit) => unit.source_scenario_id)).not.toContain('scenario-36')
+
+    expect(rowFor(manifest, 'RPT_NormalObjectPrompt__x36').clone_owner)
+      .toEqual({ scenario_id: 'scenario-36', surface: null })
+    expect(manifest.warnings.filter((warning) => warning.code === 'SHARED_MUTABLE_FIXTURE')).toHaveLength(0)
+    expect(manifest.diversity.clone_count).toBe(33)
+    expect(manifest.diversity.bases.find((base) => base.alias === 'RPT_NormalObjectPrompt')).toEqual({
+      alias: 'RPT_NormalObjectPrompt',
+      clone_count: 22,
+      shared_reader_count: 20,
+      forced_shared_mutators: 0,
+    })
+    expect(KNOWN_DECISIONS).toContain('clone_from_inventory')
+    expect(KNOWN_KINDS).toContain('clone')
+    expect(rowFor(manifest, 'RPT_SqlView')).toMatchObject({ bound_scenario_count: 0, access: 'read' })
+
+    const unapplied = buildTestObjectManifest(fixtureInputs())
+    expect(unapplied.rows).toHaveLength(26)
+    expect(unapplied.warnings.filter((warning) => warning.code === 'SHARED_MUTABLE_FIXTURE')).toHaveLength(2)
+    expect(unapplied.diversity.clone_count).toBe(0)
+    expect(unapplied.summary).toEqual({
+      rows: 26, reuse_inventory: 26, create_new: 0, unresolved: 0, mutating: unapplied.summary.mutating,
+    })
+  })
+
+  it('keeps SHARED_MUTABLE_FIXTURE (threshold 3) for a base bound by four mutating scenarios declared shared and mints nothing for them', () => {
+    const bindings = ['s1', 's2', 's3', 's4'].map((id) => ({ fixture_name: 'RPT_Hot', source_scenario_id: id }))
+    const aggregate = {
+      strategy_objects: [{ name: 'RPT_Hot', object_type: 'report', reused_from_inventory: true, object_id: OID, status: 'created' }],
+      standalone_files: [],
+      iteration_fixture_bindings: bindings,
+    }
+    const scenarios = ['s1', 's2', 's3', 's4'].map((id) => ({
+      id, fixture_isolation: 'shared', steps: [{ action: 'Edit then Save', expected: 'stays saved' }],
+    }))
+    const { aggregate: applied, changes } = applyExclusiveClones({
+      aggregate, scenarios, buildCreationSteps: buildCloneCreationSteps,
+    })
+    expect(changes.minted).toEqual([])
+    expect(applied.strategy_objects.some((entry) => entry.source === 'clone')).toBe(false)
+
+    const withFour = buildTestObjectManifest({
+      aggregate: applied, inventoryManifest: null, scenarios, runId: 'r', generatedAt: 't',
+    })
+    expect(withFour.warnings).toEqual([expect.objectContaining({ code: 'SHARED_MUTABLE_FIXTURE', alias: 'RPT_Hot' })])
+
+    const withThree = buildTestObjectManifest({
+      aggregate: { ...aggregate, iteration_fixture_bindings: bindings.slice(0, 3) },
+      inventoryManifest: null,
+      scenarios: scenarios.slice(0, 3),
+      runId: 'r',
+      generatedAt: 't',
+    })
+    expect(withThree.warnings.filter((warning) => warning.code === 'SHARED_MUTABLE_FIXTURE')).toEqual([])
+  })
 })
 
 describe('defaultDecisionFor and shared constants', () => {
   it('exports the Stage 1 decision vocabulary', () => {
-    expect(KNOWN_DECISIONS).toEqual(['reuse_inventory', 'create_new', 'operator_provided', 'unresolved'])
+    expect(KNOWN_DECISIONS).toEqual(['reuse_inventory', 'create_new', 'operator_provided', 'unresolved', 'clone_from_inventory'])
     expect(Object.isFrozen(KNOWN_DECISIONS)).toBe(true)
   })
 

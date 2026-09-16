@@ -1,0 +1,3584 @@
+{
+  "acceptance_fixture_bindings": [
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x01",
+      "source_scenario_id": "scenario-01"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-02"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-03"
+    },
+    {
+      "fixture_name": "RPT_FlatGrid",
+      "source_scenario_id": "scenario-04"
+    },
+    {
+      "fixture_name": "RPT_FlatGrid",
+      "source_scenario_id": "scenario-05"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x06",
+      "source_scenario_id": "scenario-06"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x07",
+      "source_scenario_id": "scenario-07"
+    },
+    {
+      "fixture_name": "RPT_FlatGrid__x08",
+      "source_scenario_id": "scenario-08"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-09"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-10"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-11"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-12"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-13"
+    },
+    {
+      "fixture_name": "RPT_Subtotaled",
+      "source_scenario_id": "scenario-14"
+    },
+    {
+      "fixture_name": "RPT_WithPageBy",
+      "source_scenario_id": "scenario-15"
+    },
+    {
+      "fixture_name": "RPT_OutlineCompact",
+      "source_scenario_id": "scenario-16"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-17"
+    },
+    {
+      "fixture_name": "RPT_DisplayForms",
+      "source_scenario_id": "scenario-18"
+    },
+    {
+      "fixture_name": "RPT_AdvancedSort",
+      "source_scenario_id": "scenario-19"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-20"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-21"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-22"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-23"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-24"
+    },
+    {
+      "fixture_name": "RPT_NormalElementPrompt",
+      "source_scenario_id": "scenario-25"
+    },
+    {
+      "fixture_name": "RPT_TemplatePrompt",
+      "source_scenario_id": "scenario-26"
+    },
+    {
+      "fixture_name": "RPT_Static",
+      "source_scenario_id": "scenario-27"
+    },
+    {
+      "fixture_name": "RPT_AttrQualPrompt",
+      "source_scenario_id": "scenario-28"
+    },
+    {
+      "fixture_name": "RPT_MetricQualPrompt",
+      "source_scenario_id": "scenario-29"
+    },
+    {
+      "fixture_name": "RPT_HierarchyAttrPrompt",
+      "source_scenario_id": "scenario-30"
+    },
+    {
+      "fixture_name": "RPT_ValuePrompt",
+      "source_scenario_id": "scenario-31"
+    },
+    {
+      "fixture_name": "RPT_LevelPrompt",
+      "source_scenario_id": "scenario-32"
+    },
+    {
+      "fixture_name": "RPT_NestedPrompt",
+      "source_scenario_id": "scenario-33"
+    },
+    {
+      "fixture_name": "RPT_TemplatePrompt__x34",
+      "source_scenario_id": "scenario-34"
+    },
+    {
+      "fixture_name": "RPT_Static__x35",
+      "source_scenario_id": "scenario-35"
+    },
+    {
+      "fixture_name": "RPT_NotInUserLibrary__x39",
+      "source_scenario_id": "scenario-39"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x41",
+      "source_scenario_id": "scenario-41"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x42",
+      "source_scenario_id": "scenario-42"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x43",
+      "source_scenario_id": "scenario-43"
+    },
+    {
+      "fixture_name": "RPT_OptionalPrompt",
+      "source_scenario_id": "scenario-44"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x45",
+      "source_scenario_id": "scenario-45"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x46",
+      "source_scenario_id": "scenario-46"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x47",
+      "source_scenario_id": "scenario-47"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x48",
+      "source_scenario_id": "scenario-48"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x49",
+      "source_scenario_id": "scenario-49"
+    },
+    {
+      "fixture_name": "RPT_SqlView__x50",
+      "source_scenario_id": "scenario-50"
+    },
+    {
+      "fixture_name": "RPT_SqlView__x51",
+      "source_scenario_id": "scenario-51"
+    },
+    {
+      "fixture_name": "RPT_SqlView__x52",
+      "source_scenario_id": "scenario-52"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-53"
+    },
+    {
+      "fixture_name": "RPT_Drillable",
+      "source_scenario_id": "scenario-54"
+    },
+    {
+      "fixture_name": "RPT_Linked",
+      "source_scenario_id": "scenario-55"
+    },
+    {
+      "fixture_name": "DSH_DossierShortcut",
+      "source_scenario_id": "scenario-56"
+    },
+    {
+      "fixture_name": "RPT_Subset",
+      "source_scenario_id": "scenario-57"
+    },
+    {
+      "fixture_name": "RPT_Mdx",
+      "source_scenario_id": "scenario-58"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-59"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x60",
+      "source_scenario_id": "scenario-60"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x61",
+      "source_scenario_id": "scenario-61"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x62",
+      "source_scenario_id": "scenario-62"
+    },
+    {
+      "fixture_name": "RPT_FlatGrid",
+      "source_scenario_id": "scenario-63"
+    },
+    {
+      "fixture_name": "DSH_DossierShortcut",
+      "source_scenario_id": "scenario-63",
+      "surface": "Library-Dashboard"
+    },
+    {
+      "fixture_name": "RPT_TemplatePrompt__x64",
+      "source_scenario_id": "scenario-64"
+    },
+    {
+      "fixture_name": "RPT_TemplatePrompt__x67",
+      "source_scenario_id": "scenario-67"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x68",
+      "source_scenario_id": "scenario-68"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-69"
+    },
+    {
+      "fixture_name": "RPT_FlatGrid__x70",
+      "source_scenario_id": "scenario-70"
+    },
+    {
+      "fixture_name": "RPT_FlatGrid",
+      "source_scenario_id": "scenario-71"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x72",
+      "source_scenario_id": "scenario-72"
+    },
+    {
+      "fixture_name": "RPT_FlatGrid",
+      "source_scenario_id": "scenario-73"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-75"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x76",
+      "source_scenario_id": "scenario-76"
+    },
+    {
+      "fixture_name": "RPT_Drillable",
+      "source_scenario_id": "scenario-77"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-78"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-79"
+    },
+    {
+      "fixture_name": "RPT_TemplatePrompt__x80",
+      "source_scenario_id": "scenario-80"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt__x81",
+      "source_scenario_id": "scenario-81"
+    },
+    {
+      "fixture_name": "DSH_DossierShortcut",
+      "source_scenario_id": "scenario-82"
+    },
+    {
+      "fixture_name": "RPT_FlatGrid",
+      "source_scenario_id": "scenario-83"
+    },
+    {
+      "fixture_name": "RPT_NormalObjectPrompt",
+      "source_scenario_id": "scenario-84"
+    }
+  ],
+  "environment_prerequisites": [
+    {
+      "created": false,
+      "kind": "account",
+      "name": "USR_Author",
+      "remediation": "Use the Library default credential slot (QA_LIBRARY_DEFAULT_USER / QA_LIBRARY_DEFAULT_PASS) on ENV_Library2610.",
+      "scenarios": [
+        "[happy-path] Edit with current selections keeps prompt answers",
+        "[interruption] Discard of Edit with current selections leaves the shortcut untouched",
+        "[error-recovery] Session timeout during Edit with current selections returns to Library home after login",
+        "Report Edit control shows a dropdown whose only item is Edit with current selections",
+        "Edit without data remains absent from the report Edit dropdown",
+        "URL append /edit opens a new Report Editor instance on the saved base definition",
+        "click Edit without dropdown opens a new Report Editor instance on the saved base definition",
+        "Ordinary Edit still uses the saved base load",
+        "[negative] Seamless editing after instance create marks answers loaded and unpauses data retrieval",
+        "View filters remain visible after Edit with current selections",
+        "keep only/exclude remain visible after Edit with current selections",
+        "add attributes remain visible after Edit with current selections",
+        "sort remains visible after Edit with current selections",
+        "Show totals remain visible after Edit with current selections",
+        "Page-by selections remain visible after Edit with current selections",
+        "Outline compact expand and collapse survive Edit with current selections",
+        "Undo and redo are cleared after Edit with current selections",
+        "Display attribute forms remain after Edit with current selections",
+        "Advanced Sort on Columns against criteria remains after Edit with current selections",
+        "View filter updates remain after Edit with current selections",
+        "Move to columns or move to rows remains after Edit with current selections",
+        "Number format remains after Edit with current selections",
+        "Remove action remains after Edit with current selections",
+        "Object prompt answers remain visible after Edit with current selections",
+        "Element prompt answers remain visible after Edit with current selections",
+        "Template prompt remains visible after execute and continue-edit",
+        "Static report does not invent a prompt cycle on Edit with current selections",
+        "Attribute Qualification prompt answers remain visible after Edit with current selections",
+        "Metric Qualification prompt answers remain visible after Edit with current selections",
+        "Attribute in a Hierarchy prompt answers remain visible after Edit with current selections",
+        "Value prompt answers remain visible after Edit with current selections",
+        "Level prompt answers remain visible after Edit with current selections",
+        "Nested required prompt answers remain visible after Edit with current selections",
+        "Save a report that already has a template prompt after execute and continue-edit keeps the template prompt",
+        "[negative] Save without a template prompt still replaces the template prompt with the executed grid",
+        "Save keeps the named editor manipulation on the same in-library report",
+        "Save and View re-executes consumption with the named editor manipulation",
+        "Save as a new report keeps the named manipulation on the copy and leaves the original untouched",
+        "Save as a new report from a report not in My Library leaves the original without a personal shortcut",
+        "Save As existing name with overwrite confirmed replaces the target and leaves the original untouched",
+        "Plain-edit save does not run shortcut cleanup",
+        "Save via Pause detaches then cleans the current user shortcut",
+        "Save keeps the report prompted and uses current answers as default",
+        "Save makes an optional prompt required",
+        "Incomplete prompt-save flags re-prompt on the next consumption run",
+        "Save with Set as template keeps the saved definition as a template",
+        "Save as a new report with Set as template leaves the original shortcut untouched",
+        "Save with certify report certifies the original shortcut",
+        "Save as a new report with certify report leaves the original shortcut untouched",
+        "SQL view Save and View keeps the updated view filter",
+        "SQL view Save as a new report keeps the derived metric on the copy",
+        "SQL view Save As existing name with overwrite confirmed replaces the target",
+        "Detach from consumption omits attach and keeps the live editor instance",
+        "Drilled report has no Edit control",
+        "Linked report can still Edit with current selections",
+        "Dossier menu still has both Edit with current selections and Edit without data",
+        "Subset report carries consumption state through Edit with current selections",
+        "Mdx report carries consumption state through Edit with current selections",
+        "Discard keeps in-memory prompt answers and manipulations",
+        "Closing authoring with x without save leaves the shortcut untouched",
+        "Other user shortcut is not rewritten after save-over",
+        "isSeamlessEditing true versus false mutation",
+        "Report menu versus dossier full edit menu mutation",
+        "keep versus replace template prompt on save mutation",
+        "[ANALOG-GATE] BCED-6448 template or prompt state remains on a second seamless entry",
+        "[ANALOG-GATE] BCED-6531 ordinary Edit does not empty the page or 404",
+        "[ANALOG-GATE] BCED-6429 repeated consumption-edit-consumption does not return a server error",
+        "Old client that omits detach keeps pre-feature behavior",
+        "Empty seamless history stays empty when detach is omitted",
+        "Save-over cleanup modifies only the current user shortcut",
+        "No new translated catalog strings ship with the report menu change",
+        "Edit with current selections does not create a new instance or re-execute",
+        "Covering trc_1a456f40",
+        "Covering trc_2b2e091b",
+        "Covering trc_30876ef6",
+        "Covering trc_6776404c",
+        "Covering trc_6b8c81e9",
+        "Covering trc_73d2e46f",
+        "Covering trc_c1941fcf",
+        "Covering trc_c4b082ef",
+        "Covering trc_ee5b5633"
+      ],
+      "when_to_use": "Sign in to Library web as a report author who can run, edit, Save, Save and View, Save as a new report, Save As existing name with overwrite confirm, and discard a report shortcut."
+    },
+    {
+      "created": false,
+      "kind": "account",
+      "name": "USR_OtherConsumer",
+      "remediation": "Provision a second Library consumer who already has the same report shortcut before the author save-over. The env pool currently exposes only the library default user slot.",
+      "scenarios": [
+        "Save as a new report keeps the named manipulation on the copy and leaves the original untouched",
+        "Other user shortcut is not rewritten after save-over",
+        "Save-over cleanup modifies only the current user shortcut"
+      ],
+      "when_to_use": "Second Library user who already has the same report on a shortcut so other-user shortcut state stays unmodified after author save-over."
+    },
+    {
+      "created": false,
+      "kind": "environment",
+      "name": "ENV_Library2610",
+      "remediation": "Confirm the operator-selected Library host is 26.10 and that merged-PR state is recorded before execution.",
+      "scenarios": [
+        "[happy-path] Edit with current selections keeps prompt answers",
+        "[interruption] Discard of Edit with current selections leaves the shortcut untouched",
+        "[error-recovery] Session timeout during Edit with current selections returns to Library home after login",
+        "Report Edit control shows a dropdown whose only item is Edit with current selections",
+        "Edit without data remains absent from the report Edit dropdown",
+        "URL append /edit opens a new Report Editor instance on the saved base definition",
+        "click Edit without dropdown opens a new Report Editor instance on the saved base definition",
+        "Ordinary Edit still uses the saved base load",
+        "[negative] Seamless editing after instance create marks answers loaded and unpauses data retrieval",
+        "View filters remain visible after Edit with current selections",
+        "keep only/exclude remain visible after Edit with current selections",
+        "add attributes remain visible after Edit with current selections",
+        "sort remains visible after Edit with current selections",
+        "Show totals remain visible after Edit with current selections",
+        "Page-by selections remain visible after Edit with current selections",
+        "Outline compact expand and collapse survive Edit with current selections",
+        "Undo and redo are cleared after Edit with current selections",
+        "Display attribute forms remain after Edit with current selections",
+        "Advanced Sort on Columns against criteria remains after Edit with current selections",
+        "View filter updates remain after Edit with current selections",
+        "Move to columns or move to rows remains after Edit with current selections",
+        "Number format remains after Edit with current selections",
+        "Remove action remains after Edit with current selections",
+        "Object prompt answers remain visible after Edit with current selections",
+        "Element prompt answers remain visible after Edit with current selections",
+        "Template prompt remains visible after execute and continue-edit",
+        "Static report does not invent a prompt cycle on Edit with current selections",
+        "Attribute Qualification prompt answers remain visible after Edit with current selections",
+        "Metric Qualification prompt answers remain visible after Edit with current selections",
+        "Attribute in a Hierarchy prompt answers remain visible after Edit with current selections",
+        "Value prompt answers remain visible after Edit with current selections",
+        "Level prompt answers remain visible after Edit with current selections",
+        "Nested required prompt answers remain visible after Edit with current selections",
+        "Save a report that already has a template prompt after execute and continue-edit keeps the template prompt",
+        "[negative] Save without a template prompt still replaces the template prompt with the executed grid",
+        "Save keeps the named editor manipulation on the same in-library report",
+        "Save and View re-executes consumption with the named editor manipulation",
+        "Save as a new report keeps the named manipulation on the copy and leaves the original untouched",
+        "Save as a new report from a report not in My Library leaves the original without a personal shortcut",
+        "Save As existing name with overwrite confirmed replaces the target and leaves the original untouched",
+        "Plain-edit save does not run shortcut cleanup",
+        "Save via Pause detaches then cleans the current user shortcut",
+        "Save keeps the report prompted and uses current answers as default",
+        "Save makes an optional prompt required",
+        "Incomplete prompt-save flags re-prompt on the next consumption run",
+        "Save with Set as template keeps the saved definition as a template",
+        "Save as a new report with Set as template leaves the original shortcut untouched",
+        "Save with certify report certifies the original shortcut",
+        "Save as a new report with certify report leaves the original shortcut untouched",
+        "SQL view Save and View keeps the updated view filter",
+        "SQL view Save as a new report keeps the derived metric on the copy",
+        "SQL view Save As existing name with overwrite confirmed replaces the target",
+        "Detach from consumption omits attach and keeps the live editor instance",
+        "Drilled report has no Edit control",
+        "Linked report can still Edit with current selections",
+        "Dossier menu still has both Edit with current selections and Edit without data",
+        "Subset report carries consumption state through Edit with current selections",
+        "Mdx report carries consumption state through Edit with current selections",
+        "Discard keeps in-memory prompt answers and manipulations",
+        "Closing authoring with x without save leaves the shortcut untouched",
+        "Other user shortcut is not rewritten after save-over",
+        "isSeamlessEditing true versus false mutation",
+        "Report menu versus dossier full edit menu mutation",
+        "keep versus replace template prompt on save mutation",
+        "[ANALOG-GATE] BCED-6448 template or prompt state remains on a second seamless entry",
+        "[ANALOG-GATE] BCED-6531 ordinary Edit does not empty the page or 404",
+        "[ANALOG-GATE] BCED-6429 repeated consumption-edit-consumption does not return a server error",
+        "Save-over cleanup modifies only the current user shortcut",
+        "No new translated catalog strings ship with the report menu change",
+        "Edit with current selections does not create a new instance or re-execute",
+        "Covering trc_1a456f40",
+        "Covering trc_2b2e091b",
+        "Covering trc_30876ef6",
+        "Covering trc_6776404c",
+        "Covering trc_6b8c81e9",
+        "Covering trc_73d2e46f",
+        "Covering trc_c1941fcf",
+        "Covering trc_c4b082ef",
+        "Covering trc_ee5b5633",
+        "Library UI success is not a substitute for unmerged I-Server cleanup",
+        "Go/no-go remains bound to BCIN-9446 26.10 and unmerged I-Server cleanup",
+        "26.10 Library web is the supported version boundary"
+      ],
+      "when_to_use": "library.example.test Library host selected by the operator; 26.10 Library web with merged-PR state verified at execution time."
+    },
+    {
+      "created": false,
+      "kind": "environment",
+      "name": "ENV_OldClient",
+      "remediation": "Provision a Library web client that never sends detach 231.",
+      "scenarios": [
+        "Old client that omits detach keeps pre-feature behavior",
+        "Empty seamless history stays empty when detach is omitted"
+      ],
+      "when_to_use": "Library web client that never sends detach 231 so pre-feature iServer behavior and empty seamless history remain observable."
+    }
+  ],
+  "seed_metadata": {},
+  "source_plan_sha256": "96c0885c0f6db64b670eaa62ce13b2cea0047b5318a10a2efca9ff2cae3c9250",
+  "typed_index": {
+    "dashboard": [],
+    "document": [],
+    "personal_view": [],
+    "user": []
+  },
+  "strategy_objects": [
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "persisted-consumption-state",
+          "values": [
+            "Prompt answers",
+            "View filters",
+            "keep only/exclude",
+            "add attributes",
+            "sort",
+            "Show totals",
+            "Page-by selections",
+            "view filter updates",
+            "display attribute forms",
+            "Advanced Sort on Columns",
+            "move to columns or rows",
+            "number format",
+            "remove action",
+            "undo/redo cleared"
+          ]
+        },
+        {
+          "dimension": "settings-persistence",
+          "values": [
+            "changed setting persisted across reopen",
+            "default setting"
+          ]
+        },
+        {
+          "dimension": "save-outcome",
+          "values": [
+            "save-over",
+            "discard",
+            "Save As new report",
+            "save-over via Pause",
+            "Save and View reattach",
+            "save-over Set as template",
+            "Save As Set as template",
+            "save-over certify report",
+            "Save As certify report",
+            "save-over SQL view",
+            "Save As SQL view",
+            "close authoring with x",
+            "Save",
+            "Save and View",
+            "Save as a new report",
+            "Save As existing name overwrite confirmed"
+          ]
+        },
+        {
+          "dimension": "shortcut-type",
+          "values": [
+            "report shortcut"
+          ]
+        },
+        {
+          "dimension": "report-type",
+          "values": [
+            "normal report"
+          ]
+        },
+        {
+          "dimension": "structure-permutation",
+          "values": [
+            "flat grid"
+          ]
+        },
+        {
+          "dimension": "edit-entry-path",
+          "values": [
+            "URL append /edit",
+            "click Edit without dropdown",
+            "non-seamless editor open",
+            "Edit with current selections"
+          ]
+        },
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "object prompt"
+          ]
+        },
+        {
+          "dimension": "shortcut-owner",
+          "values": [
+            "current user shortcut",
+            "other user shortcut"
+          ]
+        },
+        {
+          "dimension": "detach-attach-flag",
+          "values": [
+            "attach omitted",
+            "attach 1"
+          ]
+        },
+        {
+          "dimension": "prompt-save-flags",
+          "values": [
+            "Keep this report prompted and use current answers as default",
+            "Keep this report prompted and discard current answers",
+            "optional prompt made required"
+          ]
+        },
+        {
+          "dimension": "editor-manipulation",
+          "values": [
+            "add report filter",
+            "modify report filter",
+            "create derived metric",
+            "update prompt answer",
+            "update prompt in report filter",
+            "update prompt in drop zones",
+            "update view filter",
+            "update report limits",
+            "update theme"
+          ]
+        },
+        {
+          "dimension": "library-placement",
+          "values": [
+            "in My Library"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_NormalObjectPrompt (0C8EF0EE9F4988A505BC08B2A2E1D2DD) in Shared Reports/BCIN-9446, cloned from normal report, object prompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt",
+      "object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0C8EF0EE9F4988A505BC08B2A2E1D2DD/",
+        "operator_notes": "Save As copy of normal report, object prompt into Shared Reports/BCIN-9446 under logical name RPT_NormalObjectPrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_NormalObjectPrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_NormalObjectPrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_NormalObjectPrompt (0C8EF0EE9F4988A505BC08B2A2E1D2DD) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "[happy-path] Edit with current selections keeps prompt answers",
+        "[interruption] Discard of Edit with current selections leaves the shortcut untouched",
+        "[error-recovery] Session timeout during Edit with current selections returns to Library home after login",
+        "URL append /edit opens a new Report Editor instance on the saved base definition",
+        "click Edit without dropdown opens a new Report Editor instance on the saved base definition",
+        "[negative] Seamless editing after instance create marks answers loaded and unpauses data retrieval",
+        "View filters remain visible after Edit with current selections",
+        "keep only/exclude remain visible after Edit with current selections",
+        "add attributes remain visible after Edit with current selections",
+        "sort remains visible after Edit with current selections",
+        "Undo and redo are cleared after Edit with current selections",
+        "View filter updates remain after Edit with current selections",
+        "Move to columns or move to rows remains after Edit with current selections",
+        "Number format remains after Edit with current selections",
+        "Remove action remains after Edit with current selections",
+        "Object prompt answers remain visible after Edit with current selections",
+        "Save keeps the named editor manipulation on the same in-library report",
+        "Save and View re-executes consumption with the named editor manipulation",
+        "Save as a new report keeps the named manipulation on the copy and leaves the original untouched",
+        "Save As existing name with overwrite confirmed replaces the target and leaves the original untouched",
+        "Plain-edit save does not run shortcut cleanup",
+        "Save via Pause detaches then cleans the current user shortcut",
+        "Save keeps the report prompted and uses current answers as default",
+        "Incomplete prompt-save flags re-prompt on the next consumption run",
+        "Save with Set as template keeps the saved definition as a template",
+        "Save as a new report with Set as template leaves the original shortcut untouched",
+        "Save with certify report certifies the original shortcut",
+        "Save as a new report with certify report leaves the original shortcut untouched",
+        "Detach from consumption omits attach and keeps the live editor instance",
+        "Discard keeps in-memory prompt answers and manipulations",
+        "Closing authoring with x without save leaves the shortcut untouched",
+        "Other user shortcut is not rewritten after save-over",
+        "isSeamlessEditing true versus false mutation",
+        "[ANALOG-GATE] BCED-6531 ordinary Edit does not empty the page or 404",
+        "[ANALOG-GATE] BCED-6429 repeated consumption-edit-consumption does not return a server error",
+        "Save-over cleanup modifies only the current user shortcut",
+        "Edit with current selections does not create a new instance or re-execute",
+        "Covering trc_1a456f40",
+        "Covering trc_30876ef6",
+        "Covering trc_6776404c",
+        "Covering trc_73d2e46f",
+        "Covering trc_ee5b5633"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ],
+      "when_to_use": "CS-2 consume-then-edit persist of object-prompt answers plus view filter, keep-only or exclude, added attribute, sort, totals, and page-by on a normal report shortcut."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "element prompt"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_NormalElementPrompt (61AAD41909469AD01590CBAC71ACD863) in Shared Reports/BCIN-9446, cloned from RPT_PromptFilter_001. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_NormalElementPrompt",
+      "object_id": "61AAD41909469AD01590CBAC71ACD863",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "61AAD41909469AD01590CBAC71ACD863",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/61AAD41909469AD01590CBAC71ACD863/",
+        "operator_notes": "Save As copy of RPT_PromptFilter_001 into Shared Reports/BCIN-9446 under logical name RPT_NormalElementPrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_NormalElementPrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_NormalElementPrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_NormalElementPrompt (61AAD41909469AD01590CBAC71ACD863) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Element prompt answers remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "attribute-element-prompt"
+      ],
+      "when_to_use": "CS-2 consume-then-edit persist of element-prompt answers with the same persist-list controls as the object-prompted grid."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "template prompt"
+          ]
+        },
+        {
+          "dimension": "template-prompt-save-as",
+          "values": [
+            "skip SetTemplate"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_TemplatePrompt (21FCCB813F4CB7B39544BFA73751219D) in Shared Reports/BCIN-9446, cloned from TemplatePrompt2. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_TemplatePrompt",
+      "object_id": "21FCCB813F4CB7B39544BFA73751219D",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "template-prompt"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "21FCCB813F4CB7B39544BFA73751219D",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/21FCCB813F4CB7B39544BFA73751219D/",
+        "operator_notes": "Save As copy of TemplatePrompt2 into Shared Reports/BCIN-9446 under logical name RPT_TemplatePrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source. Always choose Template 2 when answering the template prompt; other choices cause an error.",
+        "physical_name": "RPT_TemplatePrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_TemplatePrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_TemplatePrompt (21FCCB813F4CB7B39544BFA73751219D) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Template prompt remains visible after execute and continue-edit",
+        "Save a report that already has a template prompt after execute and continue-edit keeps the template prompt",
+        "keep versus replace template prompt on save mutation",
+        "[ANALOG-GATE] BCED-6448 template or prompt state remains on a second seamless entry",
+        "Covering trc_6b8c81e9"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "template-prompt"
+      ],
+      "when_to_use": "Reuse TemplatePrompt2 for CS-4 execute, continue-edit, and save while an existing template prompt must remain."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "no prompt"
+          ]
+        },
+        {
+          "dimension": "template-prompt-save-as",
+          "values": [
+            "SetTemplate from grid"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_Static (A1EB82778E4A99FAD05BFA9484ED4C8C) in Shared Reports/BCIN-9446, cloned from report with Prompt, do not prompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_Static",
+      "object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "static"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/A1EB82778E4A99FAD05BFA9484ED4C8C/",
+        "operator_notes": "Save As copy of report with Prompt, do not prompt into Shared Reports/BCIN-9446 under logical name RPT_Static. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source. Save-As copy of report with Prompt, do not prompt. Distinct from RPT_OptionalPrompt.",
+        "physical_name": "RPT_Static",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_Static",
+      "remediation": "Operator-confirmed Save As copy RPT_Static (A1EB82778E4A99FAD05BFA9484ED4C8C) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Static report does not invent a prompt cycle on Edit with current selections",
+        "[negative] Save without a template prompt still replaces the template prompt with the executed grid",
+        "keep versus replace template prompt on save mutation"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "static"
+      ],
+      "when_to_use": "Reuse report with Prompt, do not prompt for Control report with no prompt so seamless edit cannot invent a prompt cycle, and the SetTemplate-from-grid arm when a template prompt is absent."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "attribute qualification prompt"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_AttrQualPrompt (503AAEE5494AC5DB83178F81CE2E3B2B) in Shared Reports/BCIN-9446, cloned from QA-AttrQual-Prompt-Report. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_AttrQualPrompt",
+      "object_id": "503AAEE5494AC5DB83178F81CE2E3B2B",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "report-filter"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "503AAEE5494AC5DB83178F81CE2E3B2B",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/503AAEE5494AC5DB83178F81CE2E3B2B/",
+        "operator_notes": "Save As copy of QA-AttrQual-Prompt-Report into Shared Reports/BCIN-9446 under logical name RPT_AttrQualPrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_AttrQualPrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_AttrQualPrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_AttrQualPrompt (503AAEE5494AC5DB83178F81CE2E3B2B) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Attribute Qualification prompt answers remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "attribute-qualification-prompt",
+        "report-filter"
+      ],
+      "when_to_use": "Reuse QA-AttrQual-Prompt-Report for CS-2 consume-then-edit persist of required Attribute Qualification prompt answers."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "metric qualification prompt"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_MetricQualPrompt (37982670B54F3C551EC4099B3065675A) in Shared Reports/BCIN-9446, cloned from RPT_MetricQualPrompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_MetricQualPrompt",
+      "object_id": "37982670B54F3C551EC4099B3065675A",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "37982670B54F3C551EC4099B3065675A",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/37982670B54F3C551EC4099B3065675A/",
+        "operator_notes": "Save As copy of RPT_MetricQualPrompt into Shared Reports/BCIN-9446 under logical name RPT_MetricQualPrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_MetricQualPrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_MetricQualPrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_MetricQualPrompt (37982670B54F3C551EC4099B3065675A) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Metric Qualification prompt answers remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "metric-qualification-prompt",
+        "report-filter"
+      ],
+      "when_to_use": "CS-2 consume-then-edit persist of required Metric Qualification prompt answers."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "attribute in a hierarchy prompt"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_HierarchyAttrPrompt (33C395813644C11CE74FF4A5BA1DFD22) in Shared Reports/BCIN-9446, cloned from DE332568 - Hierarchy Prompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_HierarchyAttrPrompt",
+      "object_id": "33C395813644C11CE74FF4A5BA1DFD22",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "hierarchy-prompt",
+          "report-filter"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "33C395813644C11CE74FF4A5BA1DFD22",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/33C395813644C11CE74FF4A5BA1DFD22/",
+        "operator_notes": "Save As copy of DE332568 - Hierarchy Prompt into Shared Reports/BCIN-9446 under logical name RPT_HierarchyAttrPrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_HierarchyAttrPrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_HierarchyAttrPrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_HierarchyAttrPrompt (33C395813644C11CE74FF4A5BA1DFD22) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Attribute in a Hierarchy prompt answers remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "hierarchy-prompt",
+        "report-filter"
+      ],
+      "when_to_use": "Reuse DE332568 - Hierarchy Prompt for CS-2 consume-then-edit persist of required Attribute in a Hierarchy prompt answers."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "value prompt"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_ValuePrompt (746E89B1AA4387768E724AAF0BD7067D) in Shared Reports/BCIN-9446, cloned from RPT_ValuePromptDate. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_ValuePrompt",
+      "object_id": "746E89B1AA4387768E724AAF0BD7067D",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "value-prompt",
+          "date",
+          "report-filter"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "746E89B1AA4387768E724AAF0BD7067D",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/746E89B1AA4387768E724AAF0BD7067D/",
+        "operator_notes": "Save As copy of RPT_ValuePromptDate into Shared Reports/BCIN-9446 under logical name RPT_ValuePrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_ValuePrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_ValuePrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_ValuePrompt (746E89B1AA4387768E724AAF0BD7067D) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Value prompt answers remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "value-prompt",
+        "date",
+        "report-filter"
+      ],
+      "when_to_use": "Reuse RPT_ValuePromptDate for CS-2 consume-then-edit persist of required Value prompt answers."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "level prompt"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_LevelPrompt (66FF5696ED406B7DAC1B2EA6114489E5) in Shared Reports/BCIN-9446, cloned from RPT_LevelPrompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_LevelPrompt",
+      "object_id": "66FF5696ED406B7DAC1B2EA6114489E5",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "66FF5696ED406B7DAC1B2EA6114489E5",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/66FF5696ED406B7DAC1B2EA6114489E5/",
+        "operator_notes": "Save As copy of RPT_LevelPrompt into Shared Reports/BCIN-9446 under logical name RPT_LevelPrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_LevelPrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_LevelPrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_LevelPrompt (66FF5696ED406B7DAC1B2EA6114489E5) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Level prompt answers remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "level-prompt"
+      ],
+      "when_to_use": "CS-2 consume-then-edit persist of required Level prompt answers."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "nested prompt"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_NestedPrompt (991074AEDB4BF5BF56278A8D73CFBC9F) in Shared Reports/BCIN-9446, cloned from RPT_NestedPrompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_NestedPrompt",
+      "object_id": "991074AEDB4BF5BF56278A8D73CFBC9F",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "991074AEDB4BF5BF56278A8D73CFBC9F",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/991074AEDB4BF5BF56278A8D73CFBC9F/",
+        "operator_notes": "Save As copy of RPT_NestedPrompt into Shared Reports/BCIN-9446 under logical name RPT_NestedPrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_NestedPrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_NestedPrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_NestedPrompt (991074AEDB4BF5BF56278A8D73CFBC9F) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Nested required prompt answers remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "nested-prompt",
+        "report-filter"
+      ],
+      "when_to_use": "CS-2 consume-then-edit persist of required nested prompt answers."
+    },
+    {
+      "aliases": [
+        "RPT_Static"
+      ],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "optional prompt"
+          ]
+        },
+        {
+          "dimension": "prompt-save-flags",
+          "values": [
+            "optional prompt made required"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_OptionalPrompt (489A5FD74B405EDBA4410F9337523A82) in Shared Reports/BCIN-9446, cloned from report with Prompt, do not prompt. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [
+          "operator-confirmed-save-as:2026-09-10",
+          "plan:optional-to-required-conversion-unproven"
+        ],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_OptionalPrompt",
+      "object_id": "489A5FD74B405EDBA4410F9337523A82",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "static"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "489A5FD74B405EDBA4410F9337523A82",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/489A5FD74B405EDBA4410F9337523A82/",
+        "operator_notes": "Save As copy of report with Prompt, do not prompt into Shared Reports/BCIN-9446 under logical name RPT_OptionalPrompt. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source. Second Save-As copy of the same source as RPT_Static, now a distinct oid.",
+        "physical_name": "RPT_OptionalPrompt",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_OptionalPrompt",
+      "remediation": "Operator-confirmed Save As copy RPT_OptionalPrompt (489A5FD74B405EDBA4410F9337523A82) is a second clone of the static unprompted report. Verify a conversion/setup path that genuinely contains an optional prompt before executing optional-to-required; do not treat static reuse as that proof.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Save makes an optional prompt required"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "optional-prompt"
+      ],
+      "when_to_use": "Alias of RPT_Static. Verify a conversion/setup path with an optional prompt before executing the optional-to-required scenario; this static report cannot prove that transition."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "persisted-consumption-state",
+          "values": [
+            "display attribute forms"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_DisplayForms (615F290E9549F4F73EEF0990736E4069) in Shared Reports/BCIN-9446, cloned from Revenue per Customer. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_DisplayForms",
+      "object_id": "615F290E9549F4F73EEF0990736E4069",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "display-attribute-forms"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "615F290E9549F4F73EEF0990736E4069",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/615F290E9549F4F73EEF0990736E4069/",
+        "operator_notes": "Save As copy of Revenue per Customer into Shared Reports/BCIN-9446 under logical name RPT_DisplayForms. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_DisplayForms",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_DisplayForms",
+      "remediation": "Operator-confirmed Save As copy RPT_DisplayForms (615F290E9549F4F73EEF0990736E4069) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Display attribute forms remain after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "display-attribute-forms"
+      ],
+      "when_to_use": "Reuse Revenue per Customer for Display attribute forms persist after Edit with current selections."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "persisted-consumption-state",
+          "values": [
+            "Advanced Sort on Columns"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_AdvancedSort (1AAD754F45451CB53588C49497024E57) in Shared Reports/BCIN-9446, cloned from advanced sort. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_AdvancedSort",
+      "object_id": "1AAD754F45451CB53588C49497024E57",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "advanced-sort"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "1AAD754F45451CB53588C49497024E57",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1AAD754F45451CB53588C49497024E57/",
+        "operator_notes": "Save As copy of advanced sort into Shared Reports/BCIN-9446 under logical name RPT_AdvancedSort. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_AdvancedSort",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_AdvancedSort",
+      "remediation": "Operator-confirmed Save As copy RPT_AdvancedSort (1AAD754F45451CB53588C49497024E57) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Advanced Sort on Columns against criteria remains after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "advanced-sort"
+      ],
+      "when_to_use": "Reuse advanced sort for Advanced Sort on Columns against criteria persist after Edit with current selections."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "report-type",
+          "values": [
+            "subset report"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_Subset (1CB565EC3B4B672C86D37D9C155FF978) in Shared Reports/BCIN-9446, cloned from subset report. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_Subset",
+      "object_id": "1CB565EC3B4B672C86D37D9C155FF978",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "1CB565EC3B4B672C86D37D9C155FF978",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1CB565EC3B4B672C86D37D9C155FF978/",
+        "operator_notes": "Save As copy of subset report into Shared Reports/BCIN-9446 under logical name RPT_Subset. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_Subset",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_Subset",
+      "remediation": "Operator-confirmed Save As copy RPT_Subset (1CB565EC3B4B672C86D37D9C155FF978) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Subset report carries consumption state through Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "subset"
+      ],
+      "when_to_use": "Subset report-type persist of consumption state through Edit with current selections."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "report-type",
+          "values": [
+            "mdx report"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_Mdx (F6B9B548454B49C1303B419F38328844) in Shared Reports/BCIN-9446, cloned from sapQueryReportCreatedFromLibrary. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_Mdx",
+      "object_id": "F6B9B548454B49C1303B419F38328844",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "mdx"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "F6B9B548454B49C1303B419F38328844",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F6B9B548454B49C1303B419F38328844/",
+        "operator_notes": "Save As copy of sapQueryReportCreatedFromLibrary into Shared Reports/BCIN-9446 under logical name RPT_Mdx. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_Mdx",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_Mdx",
+      "remediation": "Operator-confirmed Save As copy RPT_Mdx (F6B9B548454B49C1303B419F38328844) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Mdx report carries consumption state through Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "mdx"
+      ],
+      "when_to_use": "Reuse sapQueryReportCreatedFromLibrary for MDX report-type persist of consumption state through Edit with current selections."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "edit-entry-path",
+          "values": [
+            "Edit with current selections",
+            "Edit without data",
+            "non-seamless editor open",
+            "old client omits detach"
+          ]
+        },
+        {
+          "dimension": "shortcut-type",
+          "values": [
+            "report shortcut"
+          ]
+        },
+        {
+          "dimension": "settings-persistence",
+          "values": [
+            "default setting"
+          ]
+        },
+        {
+          "dimension": "save-outcome",
+          "values": [
+            "plain-edit save"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_FlatGrid (8737134C9949032C8EEDDB9BB4D7DAC3) in Shared Reports/BCIN-9446, cloned from Advanced multi-key grid. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_FlatGrid",
+      "object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/8737134C9949032C8EEDDB9BB4D7DAC3/",
+        "operator_notes": "Save As copy of Advanced multi-key grid into Shared Reports/BCIN-9446 under logical name RPT_FlatGrid. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source. Source physically named RPT_AdvancedMultiKeyGrid (searched Advanced multi-key grid in BCIN-8337).",
+        "physical_name": "RPT_FlatGrid",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_FlatGrid",
+      "remediation": "Operator-confirmed Save As copy RPT_FlatGrid (8737134C9949032C8EEDDB9BB4D7DAC3) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Report Edit control shows a dropdown whose only item is Edit with current selections",
+        "Edit without data remains absent from the report Edit dropdown",
+        "Ordinary Edit still uses the saved base load",
+        "Report menu versus dossier full edit menu mutation",
+        "Old client that omits detach keeps pre-feature behavior",
+        "Empty seamless history stays empty when detach is omitted",
+        "No new translated catalog strings ship with the report menu change",
+        "Covering trc_c4b082ef"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "normal"
+      ],
+      "when_to_use": "Baseline Library report shortcut with a flat grid and no page-by for generic CS-1 Edit-menu, ordinary Edit, and plain-edit save journeys."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "persisted-consumption-state",
+          "values": [
+            "Page-by selections"
+          ]
+        },
+        {
+          "dimension": "structure-permutation",
+          "values": [
+            "with-page-by"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_WithPageBy (3E372AC6B14B4DAB163480B0540ED877) in Shared Reports/BCIN-9446, cloned from RPT_BCIN8337_WithPageByStructure. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_WithPageBy",
+      "object_id": "3E372AC6B14B4DAB163480B0540ED877",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "3E372AC6B14B4DAB163480B0540ED877",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3E372AC6B14B4DAB163480B0540ED877/",
+        "operator_notes": "Save As copy of RPT_BCIN8337_WithPageByStructure into Shared Reports/BCIN-9446 under logical name RPT_WithPageBy. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_WithPageBy",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_WithPageBy",
+      "remediation": "Operator-confirmed Save As copy RPT_WithPageBy (3E372AC6B14B4DAB163480B0540ED877) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Page-by selections remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "page-by"
+      ],
+      "when_to_use": "With-page-by persist so the active page remains after Edit with current selections."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "persisted-consumption-state",
+          "values": [
+            "Show totals"
+          ]
+        },
+        {
+          "dimension": "structure-permutation",
+          "values": [
+            "subtotaled"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_Subtotaled (12D8AE64174181B0FD11D58EE9BE5ED1) in Shared Reports/BCIN-9446, cloned from subtotal. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_Subtotaled",
+      "object_id": "12D8AE64174181B0FD11D58EE9BE5ED1",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "subtotal"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "12D8AE64174181B0FD11D58EE9BE5ED1",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/12D8AE64174181B0FD11D58EE9BE5ED1/",
+        "operator_notes": "Save As copy of subtotal into Shared Reports/BCIN-9446 under logical name RPT_Subtotaled. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_Subtotaled",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_Subtotaled",
+      "remediation": "Operator-confirmed Save As copy RPT_Subtotaled (12D8AE64174181B0FD11D58EE9BE5ED1) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Show totals remain visible after Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "subtotal"
+      ],
+      "when_to_use": "Reuse subtotal for Show totals remain-visible persist after Edit with current selections."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "render-mode",
+          "values": [
+            "outline compact"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_OutlineCompact (FCBD96B30844E405562E828F2CE05B9E) in Shared Reports/BCIN-9446, cloned from normalReportOutlineMode. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_OutlineCompact",
+      "object_id": "FCBD96B30844E405562E828F2CE05B9E",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "FCBD96B30844E405562E828F2CE05B9E",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FCBD96B30844E405562E828F2CE05B9E/",
+        "operator_notes": "Save As copy of normalReportOutlineMode into Shared Reports/BCIN-9446 under logical name RPT_OutlineCompact. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_OutlineCompact",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_OutlineCompact",
+      "remediation": "Operator-confirmed Save As copy RPT_OutlineCompact (FCBD96B30844E405562E828F2CE05B9E) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Outline compact expand and collapse survive Edit with current selections"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "outline-compact"
+      ],
+      "when_to_use": "Outline compact expand or collapse state across seamless entry."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "persisted-consumption-state",
+          "values": [
+            "drill"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_Drillable (BEA2D0166A4C7817760CB7807D03A5B9) in Shared Reports/BCIN-9446, cloned from 0 -- Lifetime Value Dataset. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_Drillable",
+      "object_id": "BEA2D0166A4C7817760CB7807D03A5B9",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "drillable"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "BEA2D0166A4C7817760CB7807D03A5B9",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BEA2D0166A4C7817760CB7807D03A5B9/",
+        "operator_notes": "Save As copy of 0 -- Lifetime Value Dataset into Shared Reports/BCIN-9446 under logical name RPT_Drillable. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_Drillable",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_Drillable",
+      "remediation": "Operator-confirmed Save As copy RPT_Drillable (BEA2D0166A4C7817760CB7807D03A5B9) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Drilled report has no Edit control",
+        "Covering trc_2b2e091b"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "drillable"
+      ],
+      "when_to_use": "Reuse 0 -- Lifetime Value Dataset for Drilled consumption context where the Edit control must remain absent."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "persisted-consumption-state",
+          "values": [
+            "link"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_Linked (42FD9688464550C1306482AE0CA715DE) in Shared Reports/BCIN-9446, cloned from tutorial_linkReportTest-link-to-sql-view. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_Linked",
+      "object_id": "42FD9688464550C1306482AE0CA715DE",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "report-link"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "42FD9688464550C1306482AE0CA715DE",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/42FD9688464550C1306482AE0CA715DE/",
+        "operator_notes": "Save As copy of tutorial_linkReportTest-link-to-sql-view into Shared Reports/BCIN-9446 under logical name RPT_Linked. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_Linked",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_Linked",
+      "remediation": "Operator-confirmed Save As copy RPT_Linked (42FD9688464550C1306482AE0CA715DE) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Linked report can still Edit with current selections",
+        "Covering trc_2b2e091b"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "report-link"
+      ],
+      "when_to_use": "Reuse tutorial_linkReportTest-link-to-sql-view for Linked report as a new consumption context that can still seamless-edit."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "shortcut-type",
+          "values": [
+            "dossier shortcut"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy DSH_DossierShortcut (855CDC15634ABCA9D68801AAE39F0F6E) in Shared Reports/BCIN-9446, cloned from Dashboard-Dossier modern-grid viz. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "DSH_DossierShortcut",
+      "object_id": "855CDC15634ABCA9D68801AAE39F0F6E",
+      "object_type": "dashboard",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "855CDC15634ABCA9D68801AAE39F0F6E",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/855CDC15634ABCA9D68801AAE39F0F6E/",
+        "operator_notes": "Save As copy of Dashboard-Dossier modern-grid viz into Shared Reports/BCIN-9446 under logical name DSH_DossierShortcut. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source. Source physically named BCIN8337-Dashboard-ModernGridViz. Folder oid 9D5155BC was not used.",
+        "physical_name": "DSH_DossierShortcut",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "DSH_DossierShortcut",
+      "remediation": "Operator-confirmed Save As copy DSH_DossierShortcut (855CDC15634ABCA9D68801AAE39F0F6E) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Dossier menu still has both Edit with current selections and Edit without data",
+        "Report menu versus dossier full edit menu mutation",
+        "Covering trc_c1941fcf"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "dossier"
+      ],
+      "when_to_use": "CS-3 dossier shortcut so the dossier Edit menu still shows both Edit with current selections and Edit without data."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "report-type",
+          "values": [
+            "SQL view"
+          ]
+        },
+        {
+          "dimension": "editor-manipulation",
+          "values": [
+            "update view filter",
+            "create derived metric",
+            "update theme"
+          ]
+        },
+        {
+          "dimension": "save-outcome",
+          "values": [
+            "Save and View",
+            "Save as a new report",
+            "Save As existing name overwrite confirmed"
+          ]
+        },
+        {
+          "dimension": "library-placement",
+          "values": [
+            "in My Library"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_SqlView (8740B5910B45629C437930AD42414324) in Shared Reports/BCIN-9446, cloned from viewFilterWithPrompt-sqlview. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_SqlView",
+      "object_id": "8740B5910B45629C437930AD42414324",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "sqlview"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "8740B5910B45629C437930AD42414324",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/8740B5910B45629C437930AD42414324/",
+        "operator_notes": "Save As copy of viewFilterWithPrompt-sqlview into Shared Reports/BCIN-9446 under logical name RPT_SqlView. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_SqlView",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_SqlView",
+      "remediation": "Operator-confirmed Save As copy RPT_SqlView (8740B5910B45629C437930AD42414324) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "SQL view Save and View keeps the updated view filter",
+        "SQL view Save as a new report keeps the derived metric on the copy",
+        "SQL view Save As existing name with overwrite confirmed replaces the target"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "sqlview"
+      ],
+      "when_to_use": "Reuse viewFilterWithPrompt-sqlview for SQL-view Save and View, Save as a new report, and overwrite-confirm after Edit with current selections."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "save-outcome",
+          "values": [
+            "Save As existing name overwrite confirmed"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_OverwriteTarget (6B1CA811104D225DADE4F0B1D8C40C7E) in Shared Reports/BCIN-9446, cloned from RPT_OverwriteTarget. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_OverwriteTarget",
+      "object_id": "6B1CA811104D225DADE4F0B1D8C40C7E",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "6B1CA811104D225DADE4F0B1D8C40C7E",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6B1CA811104D225DADE4F0B1D8C40C7E/",
+        "operator_notes": "Save As copy of RPT_OverwriteTarget into Shared Reports/BCIN-9446 under logical name RPT_OverwriteTarget. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_OverwriteTarget",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_OverwriteTarget",
+      "remediation": "Operator-confirmed Save As copy RPT_OverwriteTarget (6B1CA811104D225DADE4F0B1D8C40C7E) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Save As existing name with overwrite confirmed replaces the target and leaves the original untouched"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "overwrite-target"
+      ],
+      "when_to_use": "Existing-name overwrite target for Save As confirm overwrite from RPT_NormalObjectPrompt."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "report-type",
+          "values": [
+            "SQL view"
+          ]
+        },
+        {
+          "dimension": "save-outcome",
+          "values": [
+            "Save As existing name overwrite confirmed"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_SqlViewOverwriteTarget (DA5977F57E43003D0E33FC8260D5E934) in Shared Reports/BCIN-9446, cloned from Prompt report for sales-sqlview. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_SqlViewOverwriteTarget",
+      "object_id": "DA5977F57E43003D0E33FC8260D5E934",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [
+          "sqlview"
+        ],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "DA5977F57E43003D0E33FC8260D5E934",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/DA5977F57E43003D0E33FC8260D5E934/",
+        "operator_notes": "Save As copy of Prompt report for sales-sqlview into Shared Reports/BCIN-9446 under logical name RPT_SqlViewOverwriteTarget. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_SqlViewOverwriteTarget",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_SqlViewOverwriteTarget",
+      "remediation": "Operator-confirmed Save As copy RPT_SqlViewOverwriteTarget (DA5977F57E43003D0E33FC8260D5E934) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "SQL view Save As existing name with overwrite confirmed replaces the target"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "sqlview"
+      ],
+      "when_to_use": "Reuse Prompt report for sales-sqlview for Existing SQL-view name used as the overwrite target for SQL-view Save As confirm overwrite."
+    },
+    {
+      "aliases": [],
+      "covers_iterates": [
+        {
+          "dimension": "prompt-kind",
+          "values": [
+            "object prompt"
+          ]
+        },
+        {
+          "dimension": "editor-manipulation",
+          "values": [
+            "update prompt answer"
+          ]
+        },
+        {
+          "dimension": "save-outcome",
+          "values": [
+            "Save as a new report"
+          ]
+        },
+        {
+          "dimension": "library-placement",
+          "values": [
+            "not in My Library"
+          ]
+        }
+      ],
+      "created": true,
+      "creation_profile": "admin-shared",
+      "creation_steps": "Reuse operator-confirmed Save As copy RPT_NotInUserLibrary (F9D238CF954AFB28C9909C9E0DA02B92) in Shared Reports/BCIN-9446, cloned from Test Report - my reports. Search the logical name / this oid. Do not create a blank object. Do not File > Save onto the source. Do not skip because unresolved.",
+      "env_info": {},
+      "feasibility": {
+        "creation_route": "reuse",
+        "evidence_refs": [],
+        "execution_route": "browser",
+        "status": "unverified"
+      },
+      "folder_path": "Shared Reports/BCIN-9446",
+      "kind": "strategy_object",
+      "name": "RPT_NotInUserLibrary",
+      "object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
+      "object_type": "report",
+      "operator_confirmed_reuse": {
+        "capabilities": [],
+        "folder_path": "Shared Reports/BCIN-9446",
+        "object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
+        "open_url": "https://library.example.test/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F9D238CF954AFB28C9909C9E0DA02B92/",
+        "operator_notes": "Save As copy of Test Report - my reports into Shared Reports/BCIN-9446 under logical name RPT_NotInUserLibrary. Executor must open this oid / search the logical name. Never skip because unresolved. Never File > Save onto the source.",
+        "physical_name": "RPT_NotInUserLibrary",
+        "source": "operator-confirmed-save-as",
+        "verification": {
+          "confirmed_on": "2026-09-10",
+          "folder_verified": true,
+          "live_verified": true,
+          "source": "operator"
+        }
+      },
+      "physical_base": "RPT_NotInUserLibrary",
+      "remediation": "Operator-confirmed Save As copy RPT_NotInUserLibrary (F9D238CF954AFB28C9909C9E0DA02B92) in Shared Reports/BCIN-9446. Do not overwrite the source object.",
+      "reused_from_inventory": true,
+      "scenarios": [
+        "Save as a new report from a report not in My Library leaves the original without a personal shortcut"
+      ],
+      "source": "seed",
+      "status": "created",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "verified_capabilities": [
+        "not-in-user-library"
+      ],
+      "when_to_use": "Reuse Test Report - my reports for Shared object-prompted grid that is not in USR_Author My Library; the single not-in-library Save as a new report case."
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x01",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-01",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x01.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x01) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-01",
+      "scenarios": [
+        "scenario-01"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x01",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x06",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-06",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x06.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x06) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-06",
+      "scenarios": [
+        "scenario-06"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x06",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x07",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-07",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x07.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x07) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-07",
+      "scenarios": [
+        "scenario-07"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x07",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x36",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-36",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x36.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x36) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-36",
+      "scenarios": [
+        "scenario-36"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x36",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x37",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-37",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x37.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x37) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-37",
+      "scenarios": [
+        "scenario-37"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x37",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x38",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-38",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x38.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x38) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-38",
+      "scenarios": [
+        "scenario-38"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x38",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x40",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-40",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x40.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x40) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-40",
+      "scenarios": [
+        "scenario-40"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x40",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x41",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-41",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x41.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x41) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-41",
+      "scenarios": [
+        "scenario-41"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x41",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x42",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-42",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x42.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x42) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-42",
+      "scenarios": [
+        "scenario-42"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x42",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x43",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-43",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x43.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x43) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-43",
+      "scenarios": [
+        "scenario-43"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x43",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x45",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-45",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x45.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x45) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-45",
+      "scenarios": [
+        "scenario-45"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x45",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x46",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-46",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x46.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x46) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-46",
+      "scenarios": [
+        "scenario-46"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x46",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x47",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-47",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x47.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x47) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-47",
+      "scenarios": [
+        "scenario-47"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x47",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x48",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-48",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x48.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x48) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-48",
+      "scenarios": [
+        "scenario-48"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x48",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x49",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-49",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x49.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x49) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-49",
+      "scenarios": [
+        "scenario-49"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x49",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x60",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-60",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x60.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x60) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-60",
+      "scenarios": [
+        "scenario-60"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x60",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x61",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-61",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x61.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x61) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-61",
+      "scenarios": [
+        "scenario-61"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x61",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x62",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-62",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x62.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x62) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-62",
+      "scenarios": [
+        "scenario-62"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x62",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x68",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-68",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x68.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x68) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-68",
+      "scenarios": [
+        "scenario-68"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x68",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x72",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-72",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x72.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x72) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-72",
+      "scenarios": [
+        "scenario-72"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x72",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x76",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-76",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x76.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x76) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-76",
+      "scenarios": [
+        "scenario-76"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x76",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NormalObjectPrompt__x81",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NormalObjectPrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-81",
+        "surface": null
+      },
+      "source_object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 0C8EF0EE9F4988A505BC08B2A2E1D2DD.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NormalObjectPrompt__x81.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NormalObjectPrompt__x81) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NormalObjectPrompt for scenario-81",
+      "scenarios": [
+        "scenario-81"
+      ],
+      "depends_on": [
+        "RPT_NormalObjectPrompt"
+      ],
+      "physical_base": "RPT_NormalObjectPrompt__x81",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "object-prompt",
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_TemplatePrompt__x34",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_TemplatePrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-34",
+        "surface": null
+      },
+      "source_object_id": "21FCCB813F4CB7B39544BFA73751219D",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 21FCCB813F4CB7B39544BFA73751219D.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_TemplatePrompt__x34.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_TemplatePrompt__x34) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_TemplatePrompt for scenario-34",
+      "scenarios": [
+        "scenario-34"
+      ],
+      "depends_on": [
+        "RPT_TemplatePrompt"
+      ],
+      "physical_base": "RPT_TemplatePrompt__x34",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "template-prompt"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_TemplatePrompt__x64",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_TemplatePrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-64",
+        "surface": null
+      },
+      "source_object_id": "21FCCB813F4CB7B39544BFA73751219D",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 21FCCB813F4CB7B39544BFA73751219D.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_TemplatePrompt__x64.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_TemplatePrompt__x64) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_TemplatePrompt for scenario-64",
+      "scenarios": [
+        "scenario-64"
+      ],
+      "depends_on": [
+        "RPT_TemplatePrompt"
+      ],
+      "physical_base": "RPT_TemplatePrompt__x64",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "template-prompt"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_TemplatePrompt__x67",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_TemplatePrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-67",
+        "surface": null
+      },
+      "source_object_id": "21FCCB813F4CB7B39544BFA73751219D",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 21FCCB813F4CB7B39544BFA73751219D.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_TemplatePrompt__x67.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_TemplatePrompt__x67) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_TemplatePrompt for scenario-67",
+      "scenarios": [
+        "scenario-67"
+      ],
+      "depends_on": [
+        "RPT_TemplatePrompt"
+      ],
+      "physical_base": "RPT_TemplatePrompt__x67",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "template-prompt"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_TemplatePrompt__x80",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_TemplatePrompt",
+      "clone_owner": {
+        "scenario_id": "scenario-80",
+        "surface": null
+      },
+      "source_object_id": "21FCCB813F4CB7B39544BFA73751219D",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 21FCCB813F4CB7B39544BFA73751219D.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_TemplatePrompt__x80.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_TemplatePrompt__x80) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_TemplatePrompt for scenario-80",
+      "scenarios": [
+        "scenario-80"
+      ],
+      "depends_on": [
+        "RPT_TemplatePrompt"
+      ],
+      "physical_base": "RPT_TemplatePrompt__x80",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "template-prompt"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_Static__x35",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_Static",
+      "clone_owner": {
+        "scenario_id": "scenario-35",
+        "surface": null
+      },
+      "source_object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid A1EB82778E4A99FAD05BFA9484ED4C8C.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_Static__x35.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_Static__x35) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_Static for scenario-35",
+      "scenarios": [
+        "scenario-35"
+      ],
+      "depends_on": [
+        "RPT_Static"
+      ],
+      "physical_base": "RPT_Static__x35",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "static"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_FlatGrid__x08",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_FlatGrid",
+      "clone_owner": {
+        "scenario_id": "scenario-08",
+        "surface": null
+      },
+      "source_object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 8737134C9949032C8EEDDB9BB4D7DAC3.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_FlatGrid__x08.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_FlatGrid__x08) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_FlatGrid for scenario-08",
+      "scenarios": [
+        "scenario-08"
+      ],
+      "depends_on": [
+        "RPT_FlatGrid"
+      ],
+      "physical_base": "RPT_FlatGrid__x08",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_FlatGrid__x70",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_FlatGrid",
+      "clone_owner": {
+        "scenario_id": "scenario-70",
+        "surface": null
+      },
+      "source_object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 8737134C9949032C8EEDDB9BB4D7DAC3.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_FlatGrid__x70.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_FlatGrid__x70) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_FlatGrid for scenario-70",
+      "scenarios": [
+        "scenario-70"
+      ],
+      "depends_on": [
+        "RPT_FlatGrid"
+      ],
+      "physical_base": "RPT_FlatGrid__x70",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "normal"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_SqlView__x50",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_SqlView",
+      "clone_owner": {
+        "scenario_id": "scenario-50",
+        "surface": null
+      },
+      "source_object_id": "8740B5910B45629C437930AD42414324",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 8740B5910B45629C437930AD42414324.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_SqlView__x50.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_SqlView__x50) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_SqlView for scenario-50",
+      "scenarios": [
+        "scenario-50"
+      ],
+      "depends_on": [
+        "RPT_SqlView"
+      ],
+      "physical_base": "RPT_SqlView__x50",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "sqlview"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_SqlView__x51",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_SqlView",
+      "clone_owner": {
+        "scenario_id": "scenario-51",
+        "surface": null
+      },
+      "source_object_id": "8740B5910B45629C437930AD42414324",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 8740B5910B45629C437930AD42414324.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_SqlView__x51.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_SqlView__x51) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_SqlView for scenario-51",
+      "scenarios": [
+        "scenario-51"
+      ],
+      "depends_on": [
+        "RPT_SqlView"
+      ],
+      "physical_base": "RPT_SqlView__x51",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "sqlview"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_SqlView__x52",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_SqlView",
+      "clone_owner": {
+        "scenario_id": "scenario-52",
+        "surface": null
+      },
+      "source_object_id": "8740B5910B45629C437930AD42414324",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid 8740B5910B45629C437930AD42414324.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_SqlView__x52.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_SqlView__x52) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_SqlView for scenario-52",
+      "scenarios": [
+        "scenario-52"
+      ],
+      "depends_on": [
+        "RPT_SqlView"
+      ],
+      "physical_base": "RPT_SqlView__x52",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "sqlview"
+      ]
+    },
+    {
+      "kind": "strategy_object",
+      "name": "RPT_NotInUserLibrary__x39",
+      "object_type": "report",
+      "source": "clone",
+      "clone_of": "RPT_NotInUserLibrary",
+      "clone_owner": {
+        "scenario_id": "scenario-39",
+        "surface": null
+      },
+      "source_object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "target_location": "/Shared Reports/BCIN-9446/",
+      "creation_profile": "admin-shared",
+      "creation_steps": "Open the source object by oid F9D238CF954AFB28C9909C9E0DA02B92.\nFile → Save As into Shared Reports/BCIN-9446 with name exactly RPT_NotInUserLibrary__x39.\nSave.\nOpen the saved copy.\nRead the 32-hex oid from the URL.\nReport components title (observed_value = RPT_NotInUserLibrary__x39) and object_id (observed_value = oid).",
+      "when_to_use": "Exclusive Save-As copy of RPT_NotInUserLibrary for scenario-39",
+      "scenarios": [
+        "scenario-39"
+      ],
+      "depends_on": [
+        "RPT_NotInUserLibrary"
+      ],
+      "physical_base": "RPT_NotInUserLibrary__x39",
+      "aliases": [],
+      "covers_iterates": [],
+      "status": "pending",
+      "created": false,
+      "reused_from_inventory": false,
+      "env_info": {},
+      "verified_capabilities": [
+        "not-in-user-library"
+      ]
+    }
+  ],
+  "standalone_files": [],
+  "iteration_fixture_bindings": [
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "add report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "modify report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "create derived metric"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "update prompt answer"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "update prompt in report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "update prompt in drop zones"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "update view filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "update report limits"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x36",
+      "source_scenario_id": "scenario-36",
+      "value": "update theme"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "update prompt answer"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "update prompt in drop zones"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "add report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "modify report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "create derived metric"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "update prompt in report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "update view filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "update report limits"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x37",
+      "source_scenario_id": "scenario-37",
+      "value": "update theme"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "add report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "modify report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "create derived metric"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "update prompt answer"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "update prompt in report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "update prompt in drop zones"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "update view filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "update report limits"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x38",
+      "source_scenario_id": "scenario-38",
+      "value": "update theme"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "add report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "modify report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "create derived metric"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "update prompt answer"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "update prompt in report filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "update prompt in drop zones"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "update view filter"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "update report limits"
+    },
+    {
+      "dimension": "editor-manipulation",
+      "fixture_name": "RPT_NormalObjectPrompt__x40",
+      "source_scenario_id": "scenario-40",
+      "value": "update theme"
+    }
+  ]
+}
