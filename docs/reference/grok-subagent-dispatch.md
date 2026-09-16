@@ -43,7 +43,7 @@ For every request in `manifest.requests`:
 6. Re-run the script with its documented `--resume`, `--post`, or
    `--llm-output` option only after all required outputs exist.
 
-**Serial-lane exception.** The numbered protocol in
+**Serial-lane exception.** The protocol in
 `skills/qa-browser-test/SKILL.md` is the source of truth. Same three rules:
 
 1. Call `mark-dispatched` before spawning so `object_start`/`scenario_start`

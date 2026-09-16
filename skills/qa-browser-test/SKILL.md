@@ -246,18 +246,7 @@ qa-browser-test run migration does not move it.
 Each stage emits `SPAWN_MANIFEST: <path>` and exits 0; the calling agent dispatches it and re-enters. For Codex, use the [native manifest-dispatch contract](../../docs/reference/codex-subagent-dispatch.md). For Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.
 For every Stage 5/6 spawn, follow the [Parent Runtime Termination Adapter](reference/cli-flags.md#parent-runtime-termination-adapter); it is the single contract for post-spawn binding, stalled-child termination, and the global launch fence.
 
-For each spawn point: read the manifest. `entry.dispatch.agentName` set → `runSubagent({ agentName, prompt: entry.dispatch.args.task })`; otherwise spawn a general-purpose Agent with `entry.dispatch.args.task` verbatim. Verify `entry.dispatch.args.output_file` exists after each subagent (retry guard: max 3 attempts). Call `--resume <RUN_ID>`. Repeat until no more `SPAWN_MANIFEST:` signals.
-
-### Serial-lane spawn protocol
-
-Serial lanes book one unit at a time. Stay in the dispatch cycle until the next unit is manifested:
-
-1. Call `mark-dispatched` before spawning so `object_start` / `scenario_start` book the real work start.
-2. Spawn the child.
-3. On serial lanes, re-enter `--resume` immediately after each child returns so the parent can book the next unit.
-4. `parent_idle_after_spawn` in events means the parent violated that contract.
-
-Parallel manifests still dispatch independent requests concurrently, then `--resume` once every required output exists.
+For each spawn point: read the manifest. `entry.dispatch.agentName` set → `runSubagent({ agentName, prompt: entry.dispatch.args.task })`; otherwise spawn a general-purpose Agent with `entry.dispatch.args.task` verbatim. Verify `entry.dispatch.args.output_file` exists after each subagent (retry guard: max 3 attempts). Call `--resume <RUN_ID>`. Repeat until no more `SPAWN_MANIFEST:` signals. Serial lanes book one unit at a time: call `mark-dispatched` before spawn so `object_start`/`scenario_start` book the real work start, spawn the child, then on serial lanes re-enter `--resume` immediately so the parent can book the next unit. `parent_idle_after_spawn` in events means the parent violated that contract. Parallel manifests still dispatch independent requests concurrently, then `--resume` once every required output exists.
 
 ### MANDATORY: Manifest forwarding contract
 
