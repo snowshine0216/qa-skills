@@ -1,15 +1,15 @@
 # Stage 3 readiness review — same-run continuation with scope segments
 
 Packet: `s3-work-items.json` (revision 1 reviewed 2026-09-16; revision 2 incorporates every
-disposition below). Checker: `check-readiness.mjs` on rev 2 reports **0 structural issues** and
-**3 open material decisions** (OD-1, OD-2, OD-5) that block implementation until the operator
-decides; the packet is written to the recommendations. The cold implementer review was produced by
+disposition below; revision 3 records the operator's approval). Checker: `check-readiness.mjs` on
+rev 3 reports **`ready: true`, 0 issues** — OD-1, OD-2 and OD-5 were approved by the operator on
+2026-09-16 (`confirm`; recommendations adopted verbatim). The cold implementer review was produced by
 an independent subagent given only the packet, the plan and the source checkout at `b8a62bed7`
 (S2 merged); the cross-stage contract review was produced by a second independent subagent against
 the same checkout plus the S1/S2 packets and reviews; every finding below was re-verified against
 the source by the orchestrator before its disposition was written.
 
-## Material decisions (awaiting operator)
+## Material decisions (approved by operator 2026-09-16)
 
 | Id | Item | Question | Recommendation |
 |---|---|---|---|

@@ -1,9 +1,9 @@
 # Handoff — qa-browser-test object manifest & same-run continuation
 
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
-- Machine transition state: `stage-planned`
-- Human handoff Status: `awaiting-operator-decisions`
-- Updated: `2026-09-16T09:20:00Z`
+- Machine transition state: `stage-ready`
+- Human handoff Status: `ready-to-implement`
+- Updated: `2026-09-16T09:22:32Z`
 
 ## Goal
 
@@ -19,9 +19,9 @@ implemented.** No Stage 3 code exists on any branch.
 ## Stage status
 
 - Plan/revision: `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md@017c3d915862dd603c64f98374f1f500e4ca42f62c3868f5f93250848f35fe18`
-- Active packet: `docs/plans/qbt-object-manifest-continuation/s3-work-items.json@12fcea53fae19f7fa3ae86f71e8995a5cc71f53541e522f35fe6b84af0b1fe7f` (revision 2)
-- Readiness review: `docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md@411da6c54e1fe71d1ea204d8b62bc71cd01d2bfe016355e3f0a718e001bb83b8`
-- Active stage: **Stage 3 — Same-run continuation with scope segments** (planned; implementation blocked on OD-1 / OD-2 / OD-5)
+- Active packet: `docs/plans/qbt-object-manifest-continuation/s3-work-items.json@eafb58f89d765fbfdd9b190d03e64fbc145122cf64581a19909e667e460f1337` (revision 3)
+- Readiness review: `docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md@2c36908412843ed23cbe2e117a14e80de034541a3f3a19cd35e1e45a2583f72a`
+- Active stage: **Stage 3 — Same-run continuation with scope segments** (planned and approved; implementation not started)
 - Work-item IDs: `S3.1, S3.2, S3.3, S3.4` (plan's S3.2 split into S3.2 / S3.3 / S3.4; plan text to be amended at stage close, see review §"Plan-text amendments")
 - Requirement IDs: `R1, R2, R3, R4, R5, R6, R7`
 - Root session ID: `none` (`operator-attested`)
@@ -42,9 +42,9 @@ implemented.** No Stage 3 code exists on any branch.
 
 | Evidence | Artifact path | SHA-256 | Producing command/review | Result | Acceptance ref |
 |---|---|---|---|---|---|
-| Packet structure | `docs/plans/qbt-object-manifest-continuation/s3-work-items.json` | `12fcea53fae19f7fa3ae86f71e8995a5cc71f53541e522f35fe6b84af0b1fe7f` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s3-work-items.json --root .` | `ready: false` solely because of 3 `OPEN_MATERIAL_DECISION` (OD-1, OD-2, OD-5); 0 other issues; `reviewItems: []` | pending operator |
-| Cold implementer review | `s3-readiness-review.md` §CI | as above | independent subagent on checkout `b8a62bed7` | CI-1 blocker + 5 important + 8 minor; every finding dispositioned in rev 2 | pending operator |
-| Cross-stage contract review | `s3-readiness-review.md` §XS | as above | independent subagent on `b8a62bed7` + S1/S2 packets | 6 material + 14 non-material; every finding dispositioned in rev 2 | pending operator |
+| Packet readiness | `docs/plans/qbt-object-manifest-continuation/s3-work-items.json` | `eafb58f89d765fbfdd9b190d03e64fbc145122cf64581a19909e667e460f1337` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s3-work-items.json --root .` | `ready: true`, `issues: []`, `reviewItems: []` (rev 3) | `user-message:confirm` 2026-09-16 |
+| Cold implementer review | `s3-readiness-review.md` §CI | as above | independent subagent on checkout `b8a62bed7` | CI-1 blocker + 5 important + 8 minor; every finding dispositioned in rev 2 | `user-message:confirm` |
+| Cross-stage contract review | `s3-readiness-review.md` §XS | as above | independent subagent on `b8a62bed7` + S1/S2 packets | 6 material + 14 non-material; every finding dispositioned in rev 2 | `user-message:confirm` |
 
 No code, no test, no run artifact was produced for Stage 3 in this session.
 
@@ -67,25 +67,24 @@ No code, no test, no run artifact was produced for Stage 3 in this session.
 - [x] Branch `fix/qbt-object-manifest-continuation-s3` created from `b8a62bed7`
 - [x] Stage 3 packet rev 2 (S3.1–S3.4, R1–R7, 11 shared contracts, 96-path index) — checker clean apart from the three material decisions
 - [x] Cold implementer + cross-stage reviews run and folded in (`s3-readiness-review.md`)
+- [x] OD-1 / OD-2 / OD-5 approved by operator (`confirm`), recorded in packet rev 3; checker `ready: true`
+
+## Decisions (approved by operator 2026-09-16, `confirm`)
+
+- **OD-1 (S3.2)** — **defer**: Stage 2.7 stamps clones owned by out-of-scope scenarios `out_of_scope` / `EXECUTION_SCOPE_DEFERRED`; Stage 5 provisions only the frozen scope's clones; `--continue` un-defers the delta.
+- **OD-5 (S3.3)** — **fresh strategy-test run per segment** under `<runDir>/strategy-test/segment-<kk>/`; `run.json` rebound; `knowledge_save` reopened.
+- **OD-2 (S3.3)** — **null** `run.finalized_at` while a continuation is live (prior stamp in `continuations[k].superseded_finalized_at`).
+- Non-material, adopted: OD-3 refuse v3 runs; OD-4 do not regenerate `improvement_suggestions.md` / re-run `github_issues`.
 
 ## Awaiting human confirmation
 
-Three material decisions block implementation. Recommendations are recorded in the packet and the
-review; the packet is written to the recommendations.
-
-- **OD-1 (S3.2)** — defer clones owned by out-of-scope scenarios at Stage 2.7 (`out_of_scope` / `EXECUTION_SCOPE_DEFERRED`) so Stage 5 provisions only the frozen scope's clones, un-deferring the delta on `--continue`. Recommendation: **defer**.
-- **OD-5 (S3.3)** — the bound strategy-test run is `finalized` after `knowledge_save`, and every Stage 5/6 dispatcher refuses a non-active binding. Recommendation: **fresh strategy-test run per segment** under `<runDir>/strategy-test/segment-<kk>/`, rebind `run.json`, reopen `knowledge_save`.
-- **OD-2 (S3.3)** — park `run.finalized_at` to `null` while a continuation is live (previous stamp kept in `continuations[k].superseded_finalized_at`). Recommendation: **null it**.
-
-Non-material (adopted unless overridden): OD-3 refuse v3 runs; OD-4 do not regenerate `improvement_suggestions.md` / re-run `github_issues`.
+- none
 
 ## Remaining (ordered)
 
-1. [ ] Operator decides OD-1, OD-2, OD-5 (reply "confirm" to adopt all three recommendations, or name the alternative).
-2. [ ] Orchestrator sets `material: false` on the decided ODs (recording the decision text), re-runs the checker to `ready: true`, commits rev 3.
-3. [ ] Implement S3.1 → S3.2 → S3.3 → S3.4 with one `implementer` subagent per item, TDD per each item's `redTest`; orchestrator never writes code.
-4. [ ] Run each item's `verification.commands`; capture E1 evidence (`QBT_S3_EVIDENCE_DIR=docs/handoffs/evidence/qbt-object-manifest/s3`).
-5. [ ] Apply the plan-text amendments listed in `s3-readiness-review.md` at stage close; `/stage-done` → PR to `fix/qbt-object-manifest-continuation`.
+1. [ ] Fresh session: implement S3.1 → S3.2 → S3.3 → S3.4 with one `implementer` subagent per item, TDD per each item's `redTest`; orchestrator never writes code.
+2. [ ] Run each item's `verification.commands`; capture E1 evidence (`QBT_S3_EVIDENCE_DIR=docs/handoffs/evidence/qbt-object-manifest/s3`).
+3. [ ] Apply the plan-text amendments listed in `s3-readiness-review.md` at stage close; `/stage-done` → PR to `fix/qbt-object-manifest-continuation`.
 
 ## Deviations
 
@@ -113,15 +112,14 @@ Non-material (adopted unless overridden): OD-3 refuse v3 runs; OD-4 do not regen
 cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch fix/qbt-object-manifest-continuation-s3 && node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s3-work-items.json --root .
 ```
 
-## Fresh-session prompt (paste verbatim, after deciding OD-1 / OD-2 / OD-5)
+## Fresh-session prompt (paste verbatim)
 
-> Stage 3 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is planned, not
-> implemented. Read `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`,
-> `docs/plans/qbt-object-manifest-continuation/s3-work-items.json` (rev 2) and
-> `docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md`. Operator decisions:
-> OD-1 <defer | whole-plan>, OD-2 <null | keep>, OD-5 <fresh-run-per-segment | reopen | refuse>.
-> Worktree `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`, branch
-> `fix/qbt-object-manifest-continuation-s3`. Record the decisions in the packet (material: false),
-> get `check-readiness.mjs` to `ready: true`, then implement S3.1 → S3.4 with one `implementer`
-> subagent per item, TDD from each `redTest`. PR target is `fix/qbt-object-manifest-continuation`,
+> Stage 3 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is planned and
+> approved (packet rev 3, `check-readiness.mjs` `ready: true`), not implemented. Read
+> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`,
+> `docs/plans/qbt-object-manifest-continuation/s3-work-items.json` and
+> `docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md`. Worktree
+> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`, branch
+> `fix/qbt-object-manifest-continuation-s3`. Implement S3.1 → S3.2 → S3.3 → S3.4 with one
+> `implementer` subagent per item, TDD from each `redTest`; the orchestrator writes no code. PR target is `fix/qbt-object-manifest-continuation`,
 > never `main`. Do not touch other worktrees or `output/qa-browser-test/BCIN-9446/**`.
