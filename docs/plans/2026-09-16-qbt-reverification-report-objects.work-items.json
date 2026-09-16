@@ -1,0 +1,522 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "plan": "docs/plans/2026-09-16-qbt-reverification-report-objects.md",
+  "baseRevision": "65c2ac8c5",
+  "requirements": {
+    "R1": "Every fail/blocked dossier lists all of its own test objects (title, object id, folder, open URL, role) under Setup / Preconditions.",
+    "R2": "Header and every dossier Env line show live URL, user and password verbatim; reverification_data.json / reverification_report.md carry no [REDACTED*] tokens.",
+    "R3": "The run-level objects table is generated from structured data; Save As copies / Overwrite targets appear with a provenance label.",
+    "R4": "All other persisted artifacts keep today's redaction; lib/redaction.mjs is unchanged.",
+    "R5": "Ratchet holds: reproReportBuilder.mjs <= 337 lines, runReproReport <= 66 lines, new modules <= 200 lines."
+  },
+  "pathIndex": [
+    {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/coverage-contract/executionContractV3.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsManifest.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/defect-detection/defectFingerprint.mjs", "status": "existing"},
+    {"path": "lib/redaction.mjs", "status": "existing"},
+    {"path": "lib/env.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioOutputContract.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/scenario-execution/executorResultContract.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/coverage-contract/producerIdentity.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-reporting/scenarioResultShape.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-reporting/postCompletionStages.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/run.sh", "status": "existing"},
+    {"path": "skills/qa-browser-test/templates/reverification_report.md", "status": "existing"},
+    {"path": ".claude/agents/qa-repro-reporter.agent.md", "status": "existing"},
+    {"path": ".codex/agents/qa-repro-reporter.toml", "status": "existing"},
+    {"path": ".github/agents/qa-repro-reporter.agent.md", "status": "existing"},
+    {"path": "scripts/generate-codex-agents.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/SKILL.md", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/skillMdContent.test.mjs", "status": "existing"},
+    {"path": "test-support/qbt-ratchet/baseline.json", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-reporting/unitFixtureResolver.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/run-reporting/unitFixtureResolver.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-reporting/objectRecordEnrichment.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/run-reporting/objectRecordEnrichment.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproEnvSummary.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproEnvSummary.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-reporting/derivedObjects.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/run-reporting/derivedObjects.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproReportTemplate.test.mjs", "status": "proposed"},
+    {"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_data.json", "status": "proposed"},
+    {"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_report.md", "status": "proposed"},
+    {"path": "output/qa-browser-test/plan-evidence/2026-09-16-reverification-objects/s3.1-rendered-executor-prompt.txt", "status": "proposed"}
+  ],
+  "workItems": [
+    {
+      "id": "S1.1",
+      "stage": "S1",
+      "requirementIds": ["R1", "R3", "R5"],
+      "currentOwner": {
+        "paths": [{"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}],
+        "functions": ["buildV3ParsedScenarios"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"},
+        "observation": "buildV3ParsedScenarios (lines 186-203) returns {title, priority, steps} per unit and never sets `uses`. Candidate run 20260914T121556Z-409eed87 is coverage_contract_version 2 (not 3): runReproReport takes the readProgress branch; sharded test_progress has **Fixture:** but no **Uses:** so parseTestProgress yields uses: [] and fixture: 'RPT_…'; buildJoinRecord reads only uses. Sidecar: all 25 scenarios have uses: []. The same run's coverage_execution_manifest.json has 58 checks each carrying unit_id + fixture_name; execution_units use `id` not `unit_id`.",
+        "provenance": "65c2ac8c5; probe of reverification_data.json, coverage_execution_manifest.json, and test_progress/shards/library-01.md on 2026-09-16 continue session."
+      }],
+      "expectedBehavior": "fixtureNamesForUnit returns ordered de-duplicated non-empty fixture names from (1) checks[].fixture_name where check.unit_id === unitId, else (2) checks whose check_id is in the execution unit's check_ids, else (3) fixture_groups matching (surface, mode) only when that set shares exactly one fixture name; else []. buildV3ParsedScenarios sets uses from that list. v2 parsedById overlays the same list when parsed.uses is empty. Non-empty markdown Uses are kept.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/run-reporting/unitFixtureResolver.test.mjs", "status": "proposed"},
+        "name": "fixtureNamesForUnit returns the de-duplicated fixture_name list for a v3 unit and buildV3ParsedScenarios exposes it as uses",
+        "input": "Minimal v3 manifest: coverage_contract_version 3, execution_units [{unit_id:'scenario-01--Library-Report--authoring', surface:'Library-Report', mode:'authoring', source_scenario_id:'scenario-01'}] plus campaigns so buildV3ExecutionView keeps the frozen units, checks with two entries for that unit_id both fixture_name 'RPT_S36_AddRF', fixture_groups [].",
+        "assertion": "fixtureNamesForUnit({manifest, unitId}) deep-equals ['RPT_S36_AddRF']; buildV3ParsedScenarios(manifest).get(unitId).uses deep-equals ['RPT_S36_AddRF'].",
+        "expected": "Module import fails (unitFixtureResolver.mjs absent) and, once stubbed, buildV3ParsedScenarios(...).get(unitId).uses is undefined.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/unitFixtureResolver.test.mjs",
+        "greenExpected": "Named test passes; checks [] + one fixture_groups row matching the unit's (surface, mode) yields ['RPT_X']; neither yields []; two fixture_groups rows with the same (surface, mode) and different fixtures yield []; withManifestUses on a v2 parsed unit {id, uses:[]} plus a manifest whose checks bind that id fills uses; a parsed unit with non-empty uses is unchanged."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/unitFixtureResolver.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}
+        ],
+        "functions": ["fixtureNamesForUnit", "withManifestUses", "buildV3ParsedScenarios", "runReproReport"],
+        "callers": ["buildV3ParsedScenarios (v3 uses)", "runReproReport v2 parsedById Map via withManifestUses"],
+        "consumers": ["buildJoinRecord.uses via resolveUses", "reverification_data.json scenarios[].uses", "qa-repro-reporter dossier Objects table (S4.1)"]
+      },
+      "contract": {
+        "schema": "reverification-sidecar/v1 (scenarios[].uses input tokens)",
+        "fields": [{
+          "name": "uses",
+          "semanticIdentity": "reverification.unit.fixture-names",
+          "definition": "Logical fixture names the unit's manifest checks bind to, in check order, de-duplicated.",
+          "consumers": ["resolveUses -> sidecar scenarios[].uses", "qa-repro-reporter"]
+        }],
+        "identity": "Join (1) check.unit_id === unitId; join (2) check.check_id in (execution unit unit.unit_id ?? unit.id).check_ids; join (3) fixture_groups (surface, mode) only when that set names exactly one fixture.",
+        "states": ["resolved-from-checks", "resolved-from-fixture-groups", "empty"],
+        "unknowns": "Missing checks/fixture_groups/unit are []; ambiguous multi-fixture (surface, mode) groups are []; never throws.",
+        "compatibility": "v1/v2 parsed units with non-empty uses keep them; v2 units with empty uses (candidate: Fixture: present, Uses: absent) receive manifest fixture names. v3 always sets uses from the resolver."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/unitFixtureResolver.test.mjs",
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs",
+          "npm run ratchet:qbt"
+        ],
+        "expectedTests": ["fixtureNamesForUnit returns the de-duplicated fixture_name list for a v3 unit and buildV3ParsedScenarios exposes it as uses"],
+        "evidence": [{"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_data.json", "status": "proposed"}]
+      },
+      "rollback": "Delete unitFixtureResolver.mjs + its test and restore the buildV3ParsedScenarios return literal and the v2 parsedById Map line from git; sidecar reverts to uses: [] for v3 and for v2 units with empty Uses.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.2",
+      "stage": "S1",
+      "requirementIds": ["R1", "R3", "R5"],
+      "currentOwner": {
+        "paths": [{"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}],
+        "functions": ["resolveUses", "runReproReport"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"},
+        "observation": "resolveUses (lines 70-85) reads so.object_id / so.target_location from the objects manifest entry. Candidate run shards objects_to_create/shards/strategy_objects-01.json carry no object_id or open_url; the oid lives in objects/RPT_S36_AddRF/result.json {object_id:'CE96279168440DB5893D4AA70911AEEA', open_url:'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/CE96279168440DB5893D4AA70911AEEA/edit', folder_path:'Shared Reports/BCIN-9446', source_oid:'3F1269F1174613C42C4853BE491D0F98'} which the shard references as result_path.",
+        "provenance": "65c2ac8c5; probe of objects_to_create/shards and objects/*/result.json on 2026-09-16."
+      }],
+      "expectedBehavior": "Resolved uses entries carry object_id, open_url, folder_path, source_oid, project_id (32-hex parsed from open_url /app/<project>/<object>), role (= when_to_use or null) and identity_source 'object_result'; when result_path is missing/unreadable the entry passes through with identity_source 'manifest_only' and no throw.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/run-reporting/objectRecordEnrichment.test.mjs", "status": "proposed"},
+        "name": "enrichObjectsManifest follows result_path so resolveUses yields object_id, open_url and project_id",
+        "input": "Temp runDir with objects/RPT_S36_AddRF/result.json (object_id, open_url, folder_path, source_oid as observed) and an objects manifest {strategy_objects:[{name:'RPT_S36_AddRF', object_type:'report', target_location:'/Shared Reports/BCIN-9446/', when_to_use:'Exclusive File > Save clone', result_path:'objects/RPT_S36_AddRF/result.json'}], standalone_files:[]}.",
+        "assertion": "resolveUses(['RPT_S36_AddRF'], await enrichObjectsManifest({runDir, objects}))[0] has object_id 'CE96279168440DB5893D4AA70911AEEA', project_id 'B7CA92F04B9FAE8D941C3E9B7E0CD754', open_url ending '/edit', role 'Exclusive File > Save clone', identity_source 'object_result'.",
+        "expected": "Module import fails (objectRecordEnrichment.mjs absent); with a stub returning objects unchanged, object_id is undefined.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/objectRecordEnrichment.test.mjs",
+        "greenExpected": "Assertions pass; a second test with a result_path pointing at a missing file yields identity_source 'manifest_only', object_id undefined, and no rejection."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/objectRecordEnrichment.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}
+        ],
+        "functions": ["mergeObjectRecord", "enrichObjectsManifest", "resolveUses", "runReproReport"],
+        "callers": ["runReproReport line 320: const objects = await enrichObjectsManifest({ runDir, objects: (await readObjectsManifest(runDir)) ?? EMPTY })", "resolveUses copies open_url, folder_path, source_oid, project_id, role, identity_source from the enriched entry"],
+        "consumers": ["resolveUses -> buildJoinRecord.uses", "buildSidecar (project_id for environment, S2.1)", "qa-repro-reporter Objects tables (S4.1)"]
+      },
+      "contract": {
+        "schema": "reverification-sidecar/v1 (scenarios[].uses[] resolved entry)",
+        "fields": [
+          {"name": "object_id", "semanticIdentity": "mstr.object.oid", "definition": "32-hex MicroStrategy object id of the created fixture, from objects/<name>/result.json.", "consumers": ["qa-repro-reporter Objects table 'Object id' column", "S3.2 sibling matching"]},
+          {"name": "open_url", "semanticIdentity": "mstr.object.open-url", "definition": "Library URL that opens the object (authoring /edit or consumption), verbatim from the creator result.", "consumers": ["qa-repro-reporter 'Open' link"]},
+          {"name": "folder_path", "semanticIdentity": "mstr.object.folder", "definition": "Human folder path as reported by the creator (no leading/trailing slash normalisation).", "consumers": ["qa-repro-reporter 'Folder' column"]},
+          {"name": "source_oid", "semanticIdentity": "mstr.object.clone-source-oid", "definition": "oid of the Tutorial object the fixture was cloned from; rendered as the 'Do not touch' row.", "consumers": ["qa-repro-reporter 'Do not touch' row"]},
+          {"name": "project_id", "semanticIdentity": "mstr.project.id", "definition": "32-hex project id parsed from open_url path segment after /app/.", "consumers": ["buildSidecar environment.project_id (S2.1)", "qa-repro-reporter header Project"]},
+          {"name": "role", "semanticIdentity": "reverification.object.role", "definition": "The manifest entry's when_to_use text verbatim; null when absent. Never synthesised.", "consumers": ["qa-repro-reporter 'Role' column"]},
+          {"name": "identity_source", "semanticIdentity": "reverification.object.identity-source", "definition": "'object_result' when oid fields came from result_path JSON, 'manifest_only' otherwise.", "consumers": ["qa-repro-reporter renders 'oid not recorded' for manifest_only"]}
+        ],
+        "identity": "Join strategy_objects[].name === uses token (exact, as today); result_path resolved relative to runDir.",
+        "states": ["object_result", "manifest_only"],
+        "unknowns": "Missing/unparseable result_path JSON -> manifest_only; open_url without /app/<32hex>/ -> project_id null.",
+        "compatibility": "Additive fields only; existing sidecar consumers ignore unknown keys."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/objectRecordEnrichment.test.mjs",
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs",
+          "npm run ratchet:qbt"
+        ],
+        "expectedTests": ["enrichObjectsManifest follows result_path so resolveUses yields object_id, open_url and project_id"],
+        "evidence": [{"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_data.json", "status": "proposed"}]
+      },
+      "rollback": "Delete objectRecordEnrichment.mjs + test and restore runReproReport line 320; sidecar reverts to manifest-only fields.",
+      "dependencies": [{"type": "work-item", "itemId": "S1.1"}],
+      "openDecisions": []
+    },
+    {
+      "id": "S2.1",
+      "stage": "S2",
+      "requirementIds": ["R2", "R5"],
+      "currentOwner": {
+        "paths": [{"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}],
+        "functions": ["envSummary", "runReproReport"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"},
+        "observation": "envSummary (lines 264-270) returns {url, user} from context/environment.json envs.library.urls.default and users[first].user; pass_env ('QA_LIBRARY_DEFAULT_PASS' on the candidate run) is never read. run.sh --repro-report (lines 234-257) does not source the env exports, so process.env alone is insufficient on the backfill path; lib/env.mjs mergeConfig(process.env, loadDotenv()) resolves .env from the main worktree root.",
+        "provenance": "65c2ac8c5; read of reproReportBuilder.mjs, run.sh, lib/env.mjs and context/environment.json on 2026-09-16."
+      }],
+      "expectedBehavior": "Sidecar environment = {url, user, pass_env, password, project_id}; password is config[pass_env] or null when unresolvable; project_id is the first enriched object's project_id or null.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproEnvSummary.test.mjs", "status": "proposed"},
+        "name": "summarizeEnv resolves the password through the injected config and reports null when the pass_env is unset",
+        "input": "envJson {envs:{library:{urls:{default:'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary'}, users:{default:{user:'mstr1', pass_env:'QA_LIBRARY_DEFAULT_PASS'}}}}}; config {QA_LIBRARY_DEFAULT_PASS:'pw-fixture'} and then {}.",
+        "assertion": "First call deep-equals {url, user:'mstr1', pass_env:'QA_LIBRARY_DEFAULT_PASS', password:'pw-fixture', project_id:null}; second call has password null.",
+        "expected": "Module import fails (reproEnvSummary.mjs absent).",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproEnvSummary.test.mjs",
+        "greenExpected": "Both assertions pass; envSummary no longer exists in reproReportBuilder.mjs and runReproReport passes mergeConfig(process.env, loadDotenv()) as config."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproEnvSummary.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}
+        ],
+        "functions": ["summarizeEnv", "runReproReport", "buildSidecar"],
+        "callers": ["runReproReport (replaces envSummary call)", "buildSidecar sets environment.project_id from first enriched object"],
+        "consumers": ["reverification_data.json environment", "buildJoinRecord.env (per-dossier Env line)", "qa-repro-reporter header and dossier Env lines (S4.1)"]
+      },
+      "contract": {
+        "schema": "reverification-sidecar/v1 (environment)",
+        "fields": [
+          {"name": "url", "semanticIdentity": "env.library.url", "definition": "envs.library.urls.default verbatim, unredacted.", "consumers": ["qa-repro-reporter Env lines"]},
+          {"name": "user", "semanticIdentity": "env.library.user", "definition": "envs.library.users[first].user.", "consumers": ["qa-repro-reporter Env lines"]},
+          {"name": "pass_env", "semanticIdentity": "env.library.pass-env-name", "definition": "Name of the env var holding the password, for the not-set notice.", "consumers": ["qa-repro-reporter not-set notice"]},
+          {"name": "password", "semanticIdentity": "env.library.password", "definition": "Plain-text password resolved from config[pass_env]; null when unresolvable. Never an empty string.", "consumers": ["qa-repro-reporter Env lines"]},
+          {"name": "project_id", "semanticIdentity": "mstr.project.id", "definition": "Same identity as S1.2 uses[].project_id; first non-null across enriched objects.", "consumers": ["qa-repro-reporter header Project"]}
+        ],
+        "identity": "One environment per run; per-dossier env is the same object.",
+        "states": ["password-resolved", "password-null"],
+        "unknowns": "Missing users -> user '' and password null; missing pass_env -> password null.",
+        "compatibility": "Additive; old sidecars without password render the not-set notice."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproEnvSummary.test.mjs",
+          "npm run ratchet:qbt"
+        ],
+        "expectedTests": ["summarizeEnv resolves the password through the injected config and reports null when the pass_env is unset"],
+        "evidence": [{"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_data.json", "status": "proposed"}]
+      },
+      "rollback": "Delete reproEnvSummary.mjs + test, restore envSummary from git; password field disappears.",
+      "dependencies": [{"type": "work-item", "itemId": "S1.2"}],
+      "openDecisions": []
+    },
+    {
+      "id": "S2.2",
+      "stage": "S2",
+      "requirementIds": ["R2", "R4", "R5"],
+      "currentOwner": {
+        "paths": [{"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}],
+        "functions": ["buildSidecar"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs", "status": "existing"},
+        "observation": "Test 'buildSidecar › redacts authToken=... in observations and the env URL host' (line 343) asserts the sidecar contains '[REDACTED_HOST]' and not 'labs.microstrategy.com'; buildSidecar line 172 returns redactEvidenceObject(sidecar) imported from defectFingerprint.mjs (facade over lib/redaction.mjs, recorded in test-support/qbt-ratchet/baseline.json facadeRoutedImports).",
+        "provenance": "65c2ac8c5; vitest suite green at that revision."
+      }],
+      "expectedBehavior": "buildSidecar returns the joined object unredacted: host, password, observation text verbatim. lib/redaction.mjs and its other callers are unchanged.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs", "status": "existing"},
+        "name": "buildSidecar carries the env host, password and observation text verbatim (no redaction)",
+        "input": "Same fixture as the existing redaction test with env {url:'https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary', user:'mstr1', password:'pw-fixture'} and observations ['leak ?authToken=SECRET123&x=1'].",
+        "assertion": "JSON.stringify(sidecar) contains 'labs.microstrategy.com' and 'SECRET123', does not contain '[REDACTED'; sidecar.environment.password === 'pw-fixture'.",
+        "expected": "Fails: sidecar contains '[REDACTED_HOST]' and 'authToken=[REDACTED]'.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs",
+        "greenExpected": "Passes; the old redaction test is replaced (not kept alongside); no test in lib/ or defect-detection/ changes."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs", "status": "existing"}
+        ],
+        "functions": ["buildSidecar"],
+        "callers": ["runReproReport"],
+        "consumers": ["reverification_data.json", "qa-repro-reporter"]
+      },
+      "contract": {
+        "schema": "reverification-sidecar/v1 (redaction policy)",
+        "fields": [{
+          "name": "*",
+          "semanticIdentity": "reverification.sidecar.unredacted",
+          "definition": "All string fields are verbatim source text; no [REDACTED*] substitution is applied at any depth.",
+          "consumers": ["qa-repro-reporter (rule: never emit [REDACTED_HOST]/[REDACTED])"]
+        }],
+        "identity": "n/a",
+        "states": ["unredacted"],
+        "unknowns": "n/a",
+        "compatibility": "Only reverification artifacts change; defect stores, check_journal.json, staleReport, GitHub filing keep redactEvidence."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs",
+          "npm run ratchet:qbt"
+        ],
+        "expectedTests": ["buildSidecar carries the env host, password and observation text verbatim (no redaction)"],
+        "evidence": [{"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_data.json", "status": "proposed"}]
+      },
+      "rollback": "Re-add the redactEvidenceObject wrap and import; restore the previous test body from git.",
+      "dependencies": [{"type": "work-item", "itemId": "S2.1"}],
+      "openDecisions": []
+    },
+    {
+      "id": "S3.1",
+      "stage": "S3",
+      "requirementIds": ["R3"],
+      "currentOwner": {
+        "paths": [{"path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioOutputContract.mjs", "status": "existing"}],
+        "functions": ["executorInstanceStateContractProse", "resultShapeJson"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": {"path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioOutputContract.mjs", "status": "existing"},
+        "observation": "executorInstanceStateContractProse requires instance_state {savedOid, lastUpdated?, viewFilterChips} when the executor saved; resultShapeJson shows the same three keys. digestInstanceState in producerIdentity.mjs (lines 18-25) canonicalises only viewFilterChips, promptAnswers, instanceId|savedOid, so additional keys do not change the producer digest. 0 of 58 result.json files in the candidate run carry instance_state (contract landed in f377612f8 after that run).",
+        "provenance": "f377612f8; test 'executor prompt requires instance_state.savedOid and chips; digest non-null from that shape' green."
+      }],
+      "expectedBehavior": "Prompt text and shape example also require savedName (exact saved title) and saveKind in {save, save_as, overwrite}; digest unchanged for the same savedOid/chips.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/scenario-execution/executorResultContract.test.mjs", "status": "existing"},
+        "name": "executor prompt requires instance_state.savedName and saveKind beside savedOid",
+        "input": "Build the executor prompt the same way the existing S3.2 / A9 test does.",
+        "assertion": "Prompt contains 'savedName' and 'saveKind' and the literal 'save|save_as|overwrite'; digestInstanceState({savedOid:'X', viewFilterChips:[], savedName:'n', saveKind:'save_as'}) === digestInstanceState({savedOid:'X', viewFilterChips:[]}).",
+        "expected": "Fails on the first three contains-assertions; the digest equality already holds.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/executorResultContract.test.mjs",
+        "greenExpected": "All assertions pass; existing A8/A9 tests unchanged and green."
+      },
+      "greenChange": {
+        "files": [{"path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioOutputContract.mjs", "status": "existing"}],
+        "functions": ["executorInstanceStateContractProse", "resultShapeJson"],
+        "callers": ["scenarioOutputBlock -> screenshotLocation.mjs -> buildScenarioPrompt"],
+        "consumers": ["scenario executors writing result.json", "derivedObjects.mjs 'recorded' tier (S3.2)", "producerIdentity.digestInstanceState (unchanged behaviour)"]
+      },
+      "contract": {
+        "schema": "scenario-result/instance_state (executor contract)",
+        "fields": [
+          {"name": "savedOid", "semanticIdentity": "mstr.object.oid", "definition": "Concrete oid returned by instances/save or saveAs (existing).", "consumers": ["producerIdentity digest", "derivedObjects recorded tier"]},
+          {"name": "savedName", "semanticIdentity": "mstr.object.title", "definition": "Exact object title after the save, as typed in Save As or shown in the editor title.", "consumers": ["derivedObjects recorded tier -> Objects table Title"]},
+          {"name": "saveKind", "semanticIdentity": "reverification.save-kind", "definition": "One of save | save_as | overwrite describing which commit produced savedOid.", "consumers": ["derivedObjects recorded tier -> kind"]}
+        ],
+        "identity": "savedOid is the identity; savedName is display only.",
+        "states": ["present-when-saved", "absent-when-not-saved"],
+        "unknowns": "Absent instance_state on a saving unit is a contract violation the executor owns; the report degrades to the inferred tier.",
+        "compatibility": "Additive prompt keys; older result.json files lacking them are read by the inferred tier."
+      },
+      "verification": {
+        "commands": ["npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/executorResultContract.test.mjs"],
+        "expectedTests": ["executor prompt requires instance_state.savedName and saveKind beside savedOid"],
+        "evidence": [{"path": "output/qa-browser-test/plan-evidence/2026-09-16-reverification-objects/s3.1-rendered-executor-prompt.txt", "status": "proposed"}]
+      },
+      "rollback": "Revert the two prose/shape edits; the new test is removed with them.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S3.2",
+      "stage": "S3",
+      "requirementIds": ["R1", "R3", "R5"],
+      "currentOwner": {
+        "paths": [{"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}],
+        "functions": ["buildJoinRecord", "buildSidecar"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"},
+        "observation": "buildJoinRecord (lines 130-154) emits no field for objects the unit itself created. Candidate run: scenario-10 consumption check_journal.json [0].evidence.observed has copyOid 'A7825FC4E9426ADFC0FD138BB6CF66CB' and copyName 'S38_AddRF_USA_20260915T0112'; scenario-10 authoring result.json verification[4].observed reads 'name S38_AddRF_USA_20260915T0112; ... POST /api/model/reports/9F0722F8F744D7F31260D2B574772613/instances/saveAs => 201'; no result.json carries instance_state.",
+        "provenance": "65c2ac8c5; probe of scenarios/scenario-10--*/ artifacts on 2026-09-16."
+      }],
+      "expectedBehavior": "Each sidecar scenario carries derived_objects[]: recorded (instance_state) first, then operator (run-root derived_objects.json), then inferred (regex over check_results evidence and verification observed). A consumption unit inherits its authoring sibling's entries. Empty array when nothing is found; never fabricated.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/run-reporting/derivedObjects.test.mjs", "status": "proposed"},
+        "name": "derivedObjectsForUnit yields recorded, operator and inferred entries with provenance and inherits the authoring sibling's copy on the consumption unit",
+        "input": "(a) result with instance_state {savedOid:'AAAA...', savedName:'S38_X', saveKind:'save_as'}; (b) operatorPins {'S38_Y': {object_id:'BBBB...'}}; (c) result with check_results[0].evidence.observed {copyOid:'A7825FC4E9426ADFC0FD138BB6CF66CB', copyName:'S38_AddRF_USA_20260915T0112'} and no instance_state; (d) consumption unit 'scenario-10--Library-Report--consumption' with siblingResults containing (c) under 'scenario-10--Library-Report--authoring'.",
+        "assertion": "(a) -> [{name:'S38_X', object_id:'AAAA...', kind:'save_as', provenance:'recorded'}]; (b) -> provenance 'operator'; (c) -> [{name:'S38_AddRF_USA_20260915T0112', object_id:'A7825FC4E9426ADFC0FD138BB6CF66CB', provenance:'inferred'}]; (d) -> same entry as (c); a result with none -> [].",
+        "expected": "Module import fails (derivedObjects.mjs absent).",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/derivedObjects.test.mjs",
+        "greenExpected": "All five cases pass and buildJoinRecord output includes derived_objects (asserted in reproReportBuilder.test.mjs)."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/derivedObjects.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/reproReportBuilder.mjs", "status": "existing"}
+        ],
+        "functions": ["derivedObjectsForUnit", "extractInferredObjects", "buildJoinRecord", "buildSidecar", "runReproReport"],
+        "callers": ["buildSidecar passes resultsById (all units, for sibling lookup) and operatorPins read once in runReproReport via readJsonSafe(join(runDir,'derived_objects.json'), {})"],
+        "consumers": ["reverification_data.json scenarios[].derived_objects", "qa-repro-reporter Objects tables and run-level table (S4.1)"]
+      },
+      "contract": {
+        "schema": "reverification-sidecar/v1 (scenarios[].derived_objects[])",
+        "fields": [
+          {"name": "name", "semanticIdentity": "mstr.object.title", "definition": "Saved title; from savedName, the operator key, or the inferred *Name key.", "consumers": ["qa-repro-reporter Title column"]},
+          {"name": "object_id", "semanticIdentity": "mstr.object.oid", "definition": "32-hex oid of the derived object.", "consumers": ["qa-repro-reporter Object id column"]},
+          {"name": "kind", "semanticIdentity": "reverification.save-kind", "definition": "save | save_as | overwrite | null when not determinable.", "consumers": ["qa-repro-reporter Role column"]},
+          {"name": "source_object_id", "semanticIdentity": "mstr.object.clone-source-oid", "definition": "oid of the object the derived one was saved from, when known.", "consumers": ["qa-repro-reporter 'Do not touch' row"]},
+          {"name": "open_url", "semanticIdentity": "mstr.object.open-url", "definition": "Composed as <env.url>/app/<project_id>/<object_id> when project_id is known; else null.", "consumers": ["qa-repro-reporter Open link"]},
+          {"name": "provenance", "semanticIdentity": "reverification.object.provenance", "definition": "recorded | operator | inferred — how the entry was obtained.", "consumers": ["qa-repro-reporter '(inferred from evidence)' suffix"]}
+        ],
+        "identity": "De-duplicate on object_id; recorded beats operator beats inferred for the same oid.",
+        "states": ["recorded", "operator", "inferred", "empty"],
+        "unknowns": "No 32-hex oid found -> entry dropped (a name without an oid is not a test object the reader can open).",
+        "compatibility": "Additive field; absent on sidecars built before this item."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/derivedObjects.test.mjs",
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs",
+          "npm run ratchet:qbt"
+        ],
+        "expectedTests": ["derivedObjectsForUnit yields recorded, operator and inferred entries with provenance and inherits the authoring sibling's copy on the consumption unit"],
+        "evidence": [{"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_data.json", "status": "proposed"}]
+      },
+      "rollback": "Delete derivedObjects.mjs + test; remove the derived_objects key from buildJoinRecord and the operatorPins read from runReproReport.",
+      "dependencies": [
+        {"type": "work-item", "itemId": "S1.2"},
+        {"type": "work-item", "itemId": "S3.1"}
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S4.1",
+      "stage": "S4",
+      "requirementIds": ["R1", "R2", "R3"],
+      "currentOwner": {
+        "paths": [
+          {"path": "skills/qa-browser-test/templates/reverification_report.md", "status": "existing"},
+          {"path": ".claude/agents/qa-repro-reporter.agent.md", "status": "existing"},
+          {"path": "skills/qa-browser-test/SKILL.md", "status": "existing"}
+        ],
+        "functions": ["buildReproManifest"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": {"path": "skills/qa-browser-test/templates/reverification_report.md", "status": "existing"},
+        "observation": "Template header reads '**Environment:** <library URL, redacted> · **User:** <user>'; dossier has one '**Object under test:**' line; agent file says 'All text is already secret-redacted'. SKILL.md line 217 labels the sidecar '(redacted)'. .claude and .github agent files are byte-identical (diff -q empty); .codex toml is generated by scripts/generate-codex-agents.mjs.",
+        "provenance": "65c2ac8c5; file reads on 2026-09-16."
+      }],
+      "expectedBehavior": "Template and agent render: header with URL · User · Password · Project; a generated run-level Test objects table; per-dossier 'Objects for this scenario' table built from uses[] + derived_objects[] with Role, Title, Object id, Folder, Open and a 'Do not touch' row for source_oid; '(inferred from evidence)' suffix for provenance inferred; not-set notice when password is null; no 'redacted' wording anywhere.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproReportTemplate.test.mjs", "status": "proposed"},
+        "name": "reverification template and reporter agent describe per-dossier object tables and an unredacted env line",
+        "input": "Read skills/qa-browser-test/templates/reverification_report.md and .claude/agents/qa-repro-reporter.agent.md.",
+        "assertion": "Both contain 'Objects for this scenario' and '**Password:**'; neither contains 'redact' (case-insensitive); the agent file contains 'inferred from evidence' and 'derived_objects'.",
+        "expected": "Fails: 'Objects for this scenario' and '**Password:**' absent; 'redacted' present in both.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportTemplate.test.mjs",
+        "greenExpected": "Passes; node scripts/generate-codex-agents.mjs --check reports no stale file; skillMdContent.test.mjs stays green."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/templates/reverification_report.md", "status": "existing"},
+          {"path": ".claude/agents/qa-repro-reporter.agent.md", "status": "existing"},
+          {"path": ".codex/agents/qa-repro-reporter.toml", "status": "existing"},
+          {"path": ".github/agents/qa-repro-reporter.agent.md", "status": "existing"},
+          {"path": "skills/qa-browser-test/SKILL.md", "status": "existing"}
+        ],
+        "functions": ["(prose only) buildReproManifest task text unchanged"],
+        "callers": ["buildReproManifest references templatePath; dispatch of qa-repro-reporter"],
+        "consumers": ["qa-repro-reporter agent at Stage 8.6", "operators reading reverification_report.md"]
+      },
+      "contract": {
+        "schema": "reverification-report/markdown-v2",
+        "fields": [
+          {"name": "Environment line", "semanticIdentity": "report.env-line", "definition": "'**Environment:** <url> · **User:** <user> · **Password:** <password|not-set notice> · **Project:** <project_id>' in header and per-dossier.", "consumers": ["operators"]},
+          {"name": "Objects for this scenario", "semanticIdentity": "report.dossier-objects-table", "definition": "Table | Role | Title (search Reports tab) | Object id | Folder | Open | from uses[] then derived_objects[]; provenance inferred appends '(inferred from evidence)'; source_oid renders as a 'Do not touch' row.", "consumers": ["operators"]},
+          {"name": "Test objects (all scenarios)", "semanticIdentity": "report.run-objects-table", "definition": "Same columns plus Scn, union over all dossiers, generated not hand-typed.", "consumers": ["operators"]}
+        ],
+        "identity": "Rows keyed by object_id.",
+        "states": ["complete", "oid-not-recorded", "no-derived-objects"],
+        "unknowns": "identity_source manifest_only -> 'oid not recorded'; empty derived_objects -> sentence 'No Save As copy / overwrite target was recorded for this scenario'.",
+        "compatibility": "Agent must tolerate sidecars lacking password/derived_objects (older runs) by rendering the not-set notice / the no-derived sentence."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportTemplate.test.mjs",
+          "node scripts/generate-codex-agents.mjs --check",
+          "npx vitest run skills/qa-browser-test/scripts/test/skillMdContent.test.mjs"
+        ],
+        "expectedTests": ["reverification template and reporter agent describe per-dossier object tables and an unredacted env line"],
+        "evidence": [{"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_report.md", "status": "proposed"}]
+      },
+      "rollback": "git checkout the five prose files and delete the template test.",
+      "dependencies": [
+        {"type": "work-item", "itemId": "S2.2"},
+        {"type": "work-item", "itemId": "S3.2"}
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S5.1",
+      "stage": "S5",
+      "requirementIds": ["R1", "R2", "R3", "R4", "R5"],
+      "currentOwner": {
+        "paths": [{"path": "skills/qa-browser-test/scripts/run.sh", "status": "existing"}],
+        "functions": ["--repro-report (run.sh lines 234-257) -> runStage.mjs repro_report -> postCompletionStages.runReproReport"]
+      },
+      "currentBehaviorEvidence": [{
+        "source": {"path": "skills/qa-browser-test/scripts/run.sh", "status": "existing"},
+        "observation": "--repro-report <ISSUE_KEY> resolves latest_run_dir, deletes reverification_report.md, and runs the repro_report stage read-only. Candidate report today: 25 dossiers with uses [] and '[REDACTED_HOST]' on every Env line; the top table of 47 rows was hand-assembled.",
+        "provenance": "65c2ac8c5; read of run.sh and the candidate report on 2026-09-16."
+      }],
+      "expectedBehavior": "Regenerated sidecar for 20260914T121556Z-409eed87: 25 scenarios, every uses[] non-empty with 32-hex object_id and open_url, environment.password non-null, no '[REDACTED' substring anywhere, scenarios 10-27 each with >= 1 derived_objects entry (provenance inferred). Regenerated report has the per-dossier Objects table and unredacted Env lines.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs", "status": "existing"},
+        "name": "runReproReport writes an unredacted sidecar whose scenarios carry resolved uses and derived_objects",
+        "input": "Temp run dir mirroring the candidate layout: task.json (one fail unit), coverage_execution_manifest.json v3 with one check (fixture_name RPT_S36_AddRF), objects_to_create shards with result_path, objects/RPT_S36_AddRF/result.json with oid/open_url, context/environment.json with pass_env, scenarios/<unit>/result.json with check_results evidence {copyOid, copyName}; config injected with the pass_env set.",
+        "assertion": "Written reverification_data.json parses to scenarios[0].uses[0].object_id === 'CE96279168440DB5893D4AA70911AEEA', scenarios[0].derived_objects[0].provenance === 'inferred', environment.password === 'pw-fixture', and the raw file text has no '[REDACTED'.",
+        "expected": "Fails today on uses[0] undefined and '[REDACTED_HOST]' present.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs",
+        "greenExpected": "Passes; then the manual gate `bash skills/qa-browser-test/scripts/run.sh --repro-report BCIN-9446` regenerates the live artifacts matching expectedBehavior."
+      },
+      "greenChange": {
+        "files": [{"path": "skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs", "status": "existing"}],
+        "functions": ["runReproReport (no further production change; integration test only)"],
+        "callers": ["run.sh --repro-report", "postCompletionStages.runReproReport"],
+        "consumers": ["operator reading the regenerated candidate report"]
+      },
+      "contract": {
+        "schema": "reverification-sidecar/v1 (integration)",
+        "fields": [{
+          "name": "scenarios[]",
+          "semanticIdentity": "reverification.sidecar.scenario",
+          "definition": "Join record as produced by S1-S3 end to end.",
+          "consumers": ["qa-repro-reporter"]
+        }],
+        "identity": "run_id + scenario_id",
+        "states": ["regenerated"],
+        "unknowns": "If .env lacks QA_LIBRARY_DEFAULT_PASS the live gate shows the not-set notice; that is a reported state, not a failure.",
+        "compatibility": "Read-only over a settled run; no scenario re-executes."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/run-reporting/reproReportBuilder.test.mjs",
+          "npm test",
+          "bash skills/qa-browser-test/scripts/run.sh --repro-report BCIN-9446"
+        ],
+        "expectedTests": ["runReproReport writes an unredacted sidecar whose scenarios carry resolved uses and derived_objects"],
+        "evidence": [
+          {"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_data.json", "status": "proposed"},
+          {"path": "output/qa-browser-test/BCIN-9446/runs/20260914T121556Z-409eed87/reverification_report.md", "status": "proposed"}
+        ]
+      },
+      "rollback": "The previous candidate report is overwritten by --repro-report; keep a copy as reverification_report.md.pre-plan before running the gate.",
+      "dependencies": [{"type": "work-item", "itemId": "S4.1"}],
+      "openDecisions": []
+    }
+  ]
+}

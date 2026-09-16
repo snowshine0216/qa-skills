@@ -9,9 +9,18 @@ the agent writes this prose. Covers every **failed and blocked** scenario only.
 ```markdown
 # QA Re-verification Report — <runId>
 
-**Environment:** <library URL, redacted> · **User:** <user>
+**Environment:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>
 **Counts:** N failed · M blocked
 **Legend:** ✅ pass · ❌ fail · 🚫 blocked · ⚠️ mixed
+
+## Test objects (all scenarios)
+
+Union of every dossier's `uses[]` then `derived_objects[]` (sidecar arrays only).
+
+| Scn | Role | Title (search Reports tab) | Object id | Folder | Open |
+|---|---|---|---|---|---|
+| 01 | Exclusive File > Save clone | `RPT_S36_AddRF` | `<object_id>` | Shared Reports/BCIN-9446 | [open](<open_url>) |
+| 10 | save_as | `S38_AddRF_USA_20260915T0112` (inferred from evidence) | `<object_id>` | Shared Reports/BCIN-9446 | [open](<open_url>) |
 
 ## Defect Clusters (re-verify once per cluster)
 
@@ -25,8 +34,19 @@ the agent writes this prose. Covers every **failed and blocked** scenario only.
 **Priority:** P1 · **Status:** ❌ FAIL (2/5) · **Cluster:** C3 · **Codes:** OPERATION_ABSENT, UI_CONTROL_ABSENT
 
 **Setup / Preconditions**
-- **Env:** <url> · **User:** <user>
-- **Object under test:** `<name>` → `<object_type>`, id `<object_id>` (`<target_location>`)
+- **Env:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>
+- **Objects for this scenario** (this dossier's `uses[]` then `derived_objects[]`)
+
+| Role | Title (search Reports tab) | Object id | Folder | Open |
+|---|---|---|---|---|
+| Exclusive File > Save clone | `RPT_S36_AddRF` | `<object_id>` | Shared Reports/BCIN-9446 | [open](<open_url>) |
+| Do not touch | clone source | `<source_oid>` | | |
+| save_as | `S38_AddRF_USA_20260915T0112` (inferred from evidence) | `<object_id>` | Shared Reports/BCIN-9446 | [open](<open_url>) |
+
+When `derived_objects` is empty: No Save As copy / overwrite target was recorded for this scenario
+When `identity_source` is `manifest_only`: Object id cell is `oid not recorded`
+When `password` is `null`: Password slot is `(password env <pass_env> not set)`
+
 - **Knowledge needed:** <knowledge_required>
 
 **Reproduce**
@@ -57,6 +77,9 @@ the agent writes this prose. Covers every **failed and blocked** scenario only.
 
 | Section | Source | Rule |
 |---|---|---|
+| Header / Env | sidecar `environment` (`url`, `user`, `password`, `project_id`) | `**Environment:** <url> · **User:** <user> · **Password:** <password> · **Project:** <project_id>` in the header and every dossier Env line — verbatim live URL, user, password, and project id from the sidecar. `password === null` or missing → `(password env <pass_env> not set)`. |
+| Test objects (all scenarios) | union of every dossier's `uses[]` then `derived_objects[]` | Table `\| Scn \| Role \| Title (search Reports tab) \| Object id \| Folder \| Open \|`. Generate from those arrays. |
+| Objects for this scenario | this dossier's `uses[]` then `derived_objects[]` | Same columns minus Scn. `identity_source` `manifest_only` → Object id `oid not recorded`. `source_oid` present → a `Do not touch` row. `provenance: inferred` → append ` (inferred from evidence)` to the title. Empty `derived_objects` → `No Save As copy / overwrite target was recorded for this scenario`. |
 | Reproduce markers | sidecar `steps[].marker` | ❌/🚫 verbatim; `neutral` renders ✅. **Never** from `[x]`/`[!]`/`[~]` checkboxes — those disagree with `result.json`. |
 | Where it broke | sidecar `where_broke[]` | One row per failing/blocked step only. Empty `errors[]` → "No structured error recorded" + list `observations`. |
 | Evidence | sidecar `evidence` | Inline markdown images, run-relative paths so the viewer renders them. `evidence.key` shots tagged **KEY**; gallery = `evidence.galleryDir`. |

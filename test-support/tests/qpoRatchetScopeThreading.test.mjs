@@ -108,7 +108,7 @@ describe('deriveFacadeFindings honours the scope', () => {
 
     // Pinned current counts under the qbt scope — update if the
     // qa-browser-test tree's facade routing legitimately changes.
-    expect(qbtFindings.facadeRoutedImports.length).toBe(4)
+    expect(qbtFindings.facadeRoutedImports.length).toBe(3)
     expect(qbtFindings.unresolvableChains.length).toBe(0)
   })
 })

@@ -1,3 +1,14 @@
+## [0.18.0.3] - 2026-09-16
+
+### Added
+
+- **Stage 8.6 fail/blocked dossiers list their own test objects** (title, oid, folder, open URL, role) plus Save As / Overwrite targets with recorded, operator, or inferred provenance.
+- **Reverification sidecar and report carry live Library URL, user, password, and project id.** Other artifacts keep today's masking; do not paste those two files into Jira/GitHub/Teams.
+
+### Changed
+
+- **Run-level objects table is generated from sidecar `uses[]` and `derived_objects[]`**, not hand-typed from `.staging/`. Consumption units inherit a passing authoring sibling's derived objects.
+
 ## [0.18.0.2] - 2026-09-16
 
 ### Added

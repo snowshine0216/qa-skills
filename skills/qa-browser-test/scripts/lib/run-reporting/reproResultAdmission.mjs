@@ -7,9 +7,21 @@ import {
   readUnitScenarioResults, synthesizeMissingResults,
 } from './finalReportScenarios.mjs'
 
+export function authoringSiblingIds(selectedIds) {
+  const ids = Array.isArray(selectedIds) ? selectedIds : []
+  const selected = new Set(ids)
+  return [...new Set(
+    ids
+      .filter((id) => typeof id === 'string' && id.includes('--consumption'))
+      .map((id) => id.replace('--consumption', '--authoring'))
+      .filter((id) => !selected.has(id)),
+  )]
+}
+
 export async function admitReproScenarioResults({ runDir, taskScenarios, selectedScenarios }) {
+  const selectedIds = selectedScenarios.map((scenario) => scenario.id)
   const admittedResults = await readUnitScenarioResults(runDir, {
-    unitIds: selectedScenarios.map((scenario) => scenario.id),
+    unitIds: [...selectedIds, ...authoringSiblingIds(selectedIds)],
   })
   const admittedIds = new Set(admittedResults.map((result) => result.scenario_id))
   const rejectedScenarios = selectedScenarios.filter((scenario) => (
