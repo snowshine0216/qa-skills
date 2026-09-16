@@ -16,6 +16,7 @@ import {
 } from './terminationFence.mjs'
 import { observeOutput } from './outputObservation.mjs'
 import { advanceDispatchPool } from './advanceDispatchPool.mjs'
+import { persistPreparedPoolWait, poolWaitClock } from '../coverage-contract/schedulerWaitPersist.mjs'
 import { resolveStall } from './stallResolution.mjs'
 import {
   appendCommitPending, pendingTerminalRecords, transitionCoordinate,
@@ -164,10 +165,11 @@ export async function advancePreparedPool(input) {
     ? resolveLaneCount(mergeConfig(process.env, loadDotenv()))
     : 1
   const existing = await existingTerminationStates(runDir, liveRequests, observedAt)
-  const context = { requests: liveRequests, events, observations, laneLimit: laneLimit ?? configuredLimit }
+  const context = { requests: liveRequests, events, observations, laneLimit: laneLimit ?? configuredLimit, ...poolWaitClock(events, observedAt) }
   const preliminary = advanceDispatchPool({ ...context, terminations: existing })
   const terminations = await terminationStates(runDir, liveRequests, preliminary, observedAt)
   const decision = advanceDispatchPool({ ...context, terminations: { ...terminations, ...existing } })
+  await persistPreparedPoolWait(runDir, decision.wait, observedAt)
   await commitValid(input, liveRequests, decision.commits)
   await closeStalled(input, liveRequests, [...decision.retries, ...decision.exhausted])
   await commitExhausted(input, liveRequests, decision.exhausted)

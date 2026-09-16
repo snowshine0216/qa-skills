@@ -11,7 +11,8 @@
  * If timestamps are in order (or either is null), pass values through unchanged
  * and set timing_anomaly: false.
  *
- * @param {{ startedAt: string|null, completedAt: string|null, priorStartedAt?: string|null }} opts
+ * @param {{ startedAt: string|null, completedAt: string|null, priorStartedAt?: string|null,
+ *   admittedCompletedAt?: string|null, objectStartAt?: string|null, objectEndAt?: string|null }} opts
  * @returns {{ started_at: string|null, completed_at: string|null, timing_anomaly: boolean }}
  */
 const parsed = (value) => {
@@ -33,6 +34,35 @@ const outcome = ({ start, end, source, anomaly = false, detail = null }) => ({
   timing_anomaly_detail: detail,
 })
 
+function bookedAfterStart(startedAt, objectStartAt) {
+  const startMs = parsed(startedAt)
+  const objectStartMs = parsed(objectStartAt)
+  return startMs !== null && objectStartMs !== null && objectStartMs > startMs
+}
+
+function invertedVsObjectEvents({ startedAt, completedAt, objectStartAt, objectEndAt }) {
+  const startMs = parsed(startedAt)
+  const endMs = parsed(completedAt)
+  const eventStart = parsed(objectStartAt)
+  const eventEnd = parsed(objectEndAt)
+  if ([startMs, endMs, eventStart, eventEnd].some((value) => value === null)) return false
+  return (startMs <= endMs) !== (eventStart <= eventEnd)
+}
+
+function labelKnownObjectClocks({
+  startedAt, completedAt, admittedCompletedAt, objectStartAt, objectEndAt,
+}) {
+  if (bookedAfterStart(startedAt, objectStartAt)) {
+    return outcome({ start: startedAt, end: completedAt, source: 'dispatch_booked_after_start' })
+  }
+  const admitStamped = admittedCompletedAt != null && completedAt === admittedCompletedAt
+  const inverted = invertedVsObjectEvents({ startedAt, completedAt, objectStartAt, objectEndAt })
+  if (admitStamped || inverted) {
+    return outcome({ start: startedAt, end: completedAt, source: 'orchestrator_admit' })
+  }
+  return null
+}
+
 function executorProblem(startedAt, completedAt) {
   if (!startedAt || !completedAt) {
     return { missing: true, invalid: false, detail: 'executor timestamps are missing; used the orchestrator dispatch/commit envelope' }
@@ -47,9 +77,23 @@ function executorProblem(startedAt, completedAt) {
   }
 }
 
-export function normalizeTiming({
+const MISSING_EXECUTOR_CLOCKS = 'contract_violation_missing_executor_clocks'
+
+function missingExecutorClockViolation(startedAt, completedAt) {
+  const problem = executorProblem(startedAt, completedAt)
+  return problem.missing || problem.invalid ? MISSING_EXECUTOR_CLOCKS : null
+}
+
+function withMissingClockContract(startedAt, completedAt, result) {
+  return { ...result, timing_contract_violation: missingExecutorClockViolation(startedAt, completedAt) }
+}
+
+function resolveNormalizedTiming({
   startedAt, completedAt, priorStartedAt, orchestratorStartedAt, orchestratorCompletedAt,
+  admittedCompletedAt = null, objectStartAt = null, objectEndAt = null,
 }) {
+  const known = labelKnownObjectClocks({ startedAt, completedAt, admittedCompletedAt, objectStartAt, objectEndAt })
+  if (known) return known
   if (validSpan(startedAt, completedAt)) {
     return outcome({ start: startedAt, end: completedAt, source: 'executor_span' })
   }
@@ -92,6 +136,10 @@ export function normalizeTiming({
     anomaly: true,
     detail: 'executor timestamps are inverted and no valid orchestrator envelope exists',
   })
+}
+
+export function normalizeTiming(opts) {
+  return withMissingClockContract(opts.startedAt, opts.completedAt, resolveNormalizedTiming(opts))
 }
 
 /** Returns priorStartedAt if it is a valid timestamp <= endDate; otherwise returns completedAt. */

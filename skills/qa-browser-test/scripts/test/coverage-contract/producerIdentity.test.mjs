@@ -52,4 +52,19 @@ describe('digestInstanceState', () => {
     expect(digestInstanceState({ viewFilterChips: ['Electronics', 'Cameras'] }))
       .toBe(digestInstanceState({ viewFilterChips: ['Cameras', 'Electronics'] }))
   })
+
+  it('treats savedOid as instanceId when instanceId is absent', () => {
+    const chips = { viewFilterChips: ['Electronics'] }
+    const fromSavedOid = digestInstanceState({ ...chips, savedOid: 'inst-w5' })
+    const fromInstanceId = digestInstanceState({ ...chips, instanceId: 'inst-w5' })
+    expect(fromSavedOid).toBe(fromInstanceId)
+    expect(fromSavedOid).not.toBe(digestInstanceState(chips))
+
+    const identity = buildProducerIdentity({
+      fixtureOid: 'oid:library-report-11',
+      instanceState: { savedOid: 'inst-w5', viewFilterChips: ['Electronics'] },
+    })
+    expect(identity.instanceStateDigest).toBe(fromInstanceId)
+    expect(identity.instanceStateDigest).not.toBeNull()
+  })
 })

@@ -42,6 +42,26 @@ describe('isConsumeCompatible — retained_live_instance', () => {
     expect(result.compatible).toBe(true)
     expect(result.recovery).toBeNull()
   })
+
+  it('matches retained live instance by savedOid when instanceId is absent', () => {
+    const result = isConsumeCompatible({
+      producer: producer({ instanceId: undefined, savedOid: 'saved-A' }),
+      consumer: { requirement: 'retained_live_instance', accountUsername: 'ai-admin-5' },
+      observed: { savedOid: 'saved-A', viewFilterChips: ['Cameras'] },
+    })
+    expect(result.compatible).toBe(true)
+    expect(result.reason).toBe('retained_live_match')
+  })
+
+  it('rejects retained live match when savedOid differs', () => {
+    const result = isConsumeCompatible({
+      producer: producer({ instanceId: undefined, savedOid: 'saved-A' }),
+      consumer: { requirement: 'retained_live_instance', accountUsername: 'ai-admin-5' },
+      observed: { savedOid: 'saved-B', viewFilterChips: ['Electronics'] },
+    })
+    expect(result.compatible).toBe(false)
+    expect(result.reason).toBe('wrong_instance')
+  })
 })
 
 describe('isConsumeCompatible — fresh_instance leftover filters', () => {

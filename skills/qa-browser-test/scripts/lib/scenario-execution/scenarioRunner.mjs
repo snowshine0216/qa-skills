@@ -17,9 +17,10 @@ import { readFileSync } from 'node:fs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { interpolateSlotRefs } from '../environment/envParser.mjs'
 import { scenarioContainerDir, unitResultPath, unitUsagePath, attemptResultPath, attemptDir, attemptScratchDir } from '../unit-commit/unitContainer.mjs'
-import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock, provenAbsenceCitationBlock } from './unitPromptBlocks.mjs'
+import { transientErrorsBlock, executionInstructionsBlock, findingsCaptureBlock, staleCorrectionBlock, execBriefingBlock, provenAbsenceCitationBlock, renderRecoveryBudgetBlock } from './unitPromptBlocks.mjs'
 import { outputAndScreenshotBlocks } from './screenshotLocation.mjs'
 import { renderKnownGapsBlock } from './knownProductGaps.mjs'
+import { classifyExpectedAbsent, renderExpectedAbsentBlock } from './expectedAbsent.mjs'
 import { renderC3ReadLoopBlock, renderC2ProbesBlock, renderInvariantAssertionsBlock } from './executorProbes.mjs'
 import { deriveSessionName, unitSessionName, assertPromptSessionMatches } from '../browser-session/sessionName.mjs'
 import { buildSessionBootstrapBlock, BROWSER_UNIT_REQUIRED_ENV } from '../browser-session/sessionBootstrap.mjs'
@@ -292,7 +293,7 @@ ${renderEnvBlock(envInfo)}${buildSessionBootstrapBlock({ headless, sessionName, 
 
 ${buildPlaywrightSkillRef(envInfo, headless, credentials)}
 ${execBriefingSection}
-${appendScenarioSpecificBlocks(renderScenarioSection(scenario, envInfo, outputDir, generation), scenario)}${provenAbsenceCitationBlock(opts.provenAbsenceProjection)}
+${appendScenarioSpecificBlocks(renderScenarioSection(scenario, envInfo, outputDir, generation), scenario)}${provenAbsenceCitationBlock(opts.provenAbsenceProjection)}${renderRecoveryBudgetBlock(scenario, opts)}${renderExpectedAbsentBlock(classifyExpectedAbsent(scenario))}
 ${renderKnownGapsBlock(scenario)}
 ${renderProbeSections({ c3Enabled, c2Probes, boundInvariants })}${transientErrorsBlock()}
 

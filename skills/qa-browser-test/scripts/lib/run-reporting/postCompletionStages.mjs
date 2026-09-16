@@ -9,7 +9,14 @@ import { spawnSignal } from '../pipeline/spawnSignal.mjs'
 import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendSpawnEvent } from '../unit-commit/eventsLogger.mjs'
 import { hasPostCompletionOutput } from './postCompletionLifecycle.mjs'
+import { maybeWriteDerivedRunUsage } from './derivedRunUsage.mjs'
 import { resolveStageAttempt } from '../trace/stageAttempt.mjs'
+
+async function rewriteWhenOutputReady(runDir, stage) {
+  if (!(await hasPostCompletionOutput(runDir, stage))) return false
+  await maybeWriteDerivedRunUsage(runDir)
+  return true
+}
 
 // Spawning post-completion stages use the same pause/resume contract as tracked
 // stages. The first invocation writes a manifest and throws SpawnSignal; a later
@@ -20,7 +27,7 @@ export async function runSuggestionGeneration(state, opts) {
   const runId = state.run.run_id
   const strategyTestRunDir = state.run.strategy_test_run_dir
   if (!strategyTestRunDir) throw new Error('runSuggestionGeneration: run.strategy_test_run_dir is missing — Stage 1 must complete first')
-  if (await hasPostCompletionOutput(opts.runDir, 'suggestion_generation')) return state
+  if (await rewriteWhenOutputReady(opts.runDir, 'suggestion_generation')) return state
   const { manifestPath } = await (await import('../run-reporting/suggestionAgent.mjs')).runSuggestionGeneration({ runId, runDir: opts.runDir, strategyTestRunDir })
   const attempt = await resolveStageAttempt(opts.runDir, 'suggestion_generation')
   await appendSpawnEvent(opts.runDir, {
@@ -33,7 +40,7 @@ export async function runSuggestionGeneration(state, opts) {
 
 export async function runReproReport(state, opts) {
   const runId = state.run.run_id
-  if (await hasPostCompletionOutput(opts.runDir, 'repro_report')) return state
+  if (await rewriteWhenOutputReady(opts.runDir, 'repro_report')) return state
   const { manifestPath } = await (await import('../run-reporting/reproReportBuilder.mjs')).runReproReport({ runId, runDir: opts.runDir })
   // NO manifest is a legitimate outcome, not a missing one: reproReportBuilder
   // writes nothing when the run has no failed or blocked scenario to re-verify.
@@ -50,11 +57,12 @@ export async function runReproReport(state, opts) {
 }
 
 export async function runGithubIssues(state, opts) {
-  if (await hasPostCompletionOutput(opts.runDir, 'github_issues')) return state
+  if (await rewriteWhenOutputReady(opts.runDir, 'github_issues')) return state
   const runId = state.run.run_id
   await (await import('../defect-detection/githubIssuesStage.mjs')).runGithubIssuesStage({
     runId,
     runDir: opts.runDir,
   })
+  await maybeWriteDerivedRunUsage(opts.runDir)
   return state
 }

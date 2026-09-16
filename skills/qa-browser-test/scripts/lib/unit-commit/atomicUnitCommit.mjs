@@ -16,6 +16,7 @@ import { mirrorObjectStatus, mirrorFindingsSyncedFiles } from './commitObjectMan
 import { commitFindings } from './commitFindingsPhase.mjs'
 import { appendUnitEndEvent } from './commitUnitEvents.mjs'
 import { buildUnitMeta } from './unitMetaBuilder.mjs'
+import { objectEventClocks, resolveUnitDispatchStartedAt } from './objectEventClocks.mjs'
 import { traceUnitCommit } from '../trace/unitTrace.mjs'
 import { readEvents } from './eventsLogger.mjs'
 import { assertAttemptOwnsLatestStart } from './unitLifecycleOwnership.mjs'
@@ -33,15 +34,7 @@ const unitContainerDir = (runDir, kind, unitId) => kind === 'object'
   ? objectContainerDir(runDir, unitId)
   : scenarioContainerDir(runDir, unitId)
 
-/** Pure: the dispatch timestamp for this exact unit generation. */
-export function resolveUnitDispatchStartedAt(events, { kind, unitId, attempt }) {
-  const eventKind = kind === 'object' ? 'object_start' : 'scenario_start'
-  const matching = (Array.isArray(events) ? events : []).filter((event) => (
-    event?.kind === eventKind && event.id === unitId && event.attempt === attempt
-    && Number.isFinite(Date.parse(String(event.timestamp ?? '')))
-  ))
-  return matching[matching.length - 1]?.timestamp ?? null
-}
+export { resolveUnitDispatchStartedAt }
 
 /** Pure: executor completion wins when parseable; otherwise use the observed output instant. */
 export function resolveAuthoritativeCompletedAt(result, admittedCompletedAt) {
@@ -107,10 +100,11 @@ async function normalizeCommittedResult({ runDir, kind, result, containerDir, di
   }
   return normalized
 }
-async function buildCommittedMeta({ runDir, containerDir, kind, unitId, attempt, agentName, agentRuntime, fallbackUsed, result, findings, screenshotsCount, completedAt }) {
+async function buildCommittedMeta({ runDir, containerDir, kind, unitId, attempt, agentName, agentRuntime, fallbackUsed, result, findings, screenshotsCount, completedAt, admittedCompletedAt }) {
   const priorMeta = await readJson(unitMetaPath(containerDir), null)
   const sameAttempt = priorMeta?.attempt === attempt
-  const observedDispatchStart = resolveUnitDispatchStartedAt(await readEvents(runDir), { kind, unitId, attempt })
+  const events = await readEvents(runDir)
+  const observedDispatchStart = resolveUnitDispatchStartedAt(events, { kind, unitId, attempt })
   const dispatchStartedAt = sameAttempt
     ? (priorMeta.orchestrator_started_at ?? observedDispatchStart)
     : observedDispatchStart
@@ -120,7 +114,8 @@ async function buildCommittedMeta({ runDir, containerDir, kind, unitId, attempt,
   return buildUnitMeta({
     kind, unitId, agentName, agentRuntime, fallbackUsed, attempt, result,
     priorMeta, findings, screenshotsCount, writtenAt: commitEndedAt,
-    dispatchStartedAt, commitEndedAt,
+    dispatchStartedAt, commitEndedAt, admittedCompletedAt,
+    ...objectEventClocks(events, { kind, unitId, attempt }),
   })
 }
 
@@ -184,6 +179,7 @@ async function commitUnitLocked({ runDir, kind, unitId, agentName, agentRuntime,
   const meta = await buildCommittedMeta({
     runDir, containerDir, kind, unitId, attempt, agentName, agentRuntime, fallbackUsed,
     result: finalResult, findings, screenshotsCount, completedAt: authoritativeCompletedAt,
+    admittedCompletedAt,
   })
   await writeJsonAtomic(unitMetaPath(containerDir), meta)
   await writeUsageSidecars({ runDir, kind, unitId, usagePath: meta.usage_path })

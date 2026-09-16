@@ -123,4 +123,60 @@ Evidence: an earlier run Stage-5 object unit 'Derived-attribute grid' (report 52
 
 ---
 
+## GAP-2607-REPORT-MAX-ROWS
+
+| Field | Value |
+|---|---|
+| **Widget** | FILTER > Report Limits > Max rows |
+| **Operation** | set Max rows as a hard cap |
+| **Scenarios** | 05 / 14 / 23 (BCIN-9446) |
+
+**Summary:** FILTER > Report Limits > Max rows control is **absent / unusable as a hard cap**. Report Limits is a metric-qualification drop zone; Report Properties Governing Results Set Row Limit is not a substitute.
+
+**Confirm hint:** Open FILTER > Report Limits and confirm there is no named Max rows control; Report Properties Advanced Properties search for 'Max rows' returning 0 rows confirms the gap.
+
+**If confirmed:** `check_kind: expected_absent`, result `status: pass`, `errors[].code: "UI_CONTROL_ABSENT"` recorded as **expected**, `detail: "GAP-2607-REPORT-MAX-ROWS"`.
+
+**If the control now exists:** fail with `GAP_UNEXPECTEDLY_PRESENT`.
+
+**Max-rows consumption oracle:** baseline rows must be **> limit** before asserting ≤ limit; a grid already ≤ limit is **`inconclusive`**, never pass. Skip paired consumption with `producer_expected_absent`.
+
+---
+
+## GAP-2607-PROMPT-YEAR-RIGHTCLICK-FILTER
+
+| Field | Value |
+|---|---|
+| **Widget** | Prompt Year |
+| **Operation** | right-click filter |
+| **Scenarios** | 08 / 17 / 26 (BCIN-9446) |
+
+**Summary:** Prompt Year exposes **no right-click Filter** action — the filter operation is absent on that prompt control.
+
+**Confirm hint:** Right-click the Prompt Year control and inspect the context menu; if no Filter action appears, the gap is confirmed.
+
+**If confirmed:** `check_kind: expected_absent`, result `status: pass`, `errors[].code: "UI_CONTROL_ABSENT"` recorded as **expected**, `detail: "GAP-2607-PROMPT-YEAR-RIGHTCLICK-FILTER"`.
+
+**If the control now exists:** fail with `GAP_UNEXPECTEDLY_PRESENT`. Skip paired consumption with `producer_expected_absent`.
+
+---
+
+## GAP-2607-OBJECT-PROMPT-CART-AVAILABLE
+
+| Field | Value |
+|---|---|
+| **Widget** | object-prompt cart Available list |
+| **Operation** | choose from Available list |
+| **Scenarios** | 04 / 13 / 22 (BCIN-9446) |
+
+**Summary:** The object-prompt cart does **not** expose an Available list/control — the Available inventory surface is absent.
+
+**Confirm hint:** Open the object-prompt cart and inspect the Available list/control; if Available is absent, the gap is confirmed.
+
+**If confirmed:** `check_kind: expected_absent`, result `status: pass`, `errors[].code: "UI_CONTROL_ABSENT"` recorded as **expected**, `detail: "GAP-2607-OBJECT-PROMPT-CART-AVAILABLE"`.
+
+**If the control now exists:** fail with `GAP_UNEXPECTEDLY_PRESENT`. Skip paired consumption with `producer_expected_absent`.
+
+---
+
 *Last updated: 2026-06-09 based on BCED-4819 run (72 scenarios, Library 26.07).*

@@ -34,13 +34,28 @@ For every request in `manifest.requests`:
    is monotonic (`true` outranks unknown, which outranks `false`), so rewriting
    a manifest after dispatch cannot downgrade the gate. Exit verification uses
    this durable call evidence and never reinterprets a mutable manifest.
-4. Run independent requests concurrently, then wait for all of them.
+4. Run independent requests concurrently, then wait for all of them
+   (parallel manifests).
 5. If `request.dispatch.args.output_file` is present and the task expects a
    response handoff, write the response exactly there. If the task tells the
    subagent to create its own artifact, verify that artifact instead; do not
    overwrite it with a chat response.
 6. Re-run the script with its documented `--resume`, `--post`, or
    `--llm-output` option only after all required outputs exist.
+
+**Serial-lane exception.** The protocol in
+`skills/qa-browser-test/SKILL.md` is the source of truth. Same three rules:
+
+1. Call `mark-dispatched` before spawning so `object_start`/`scenario_start`
+   book the real work start.
+2. On serial lanes, re-enter `--resume` immediately after each child returns
+   so the parent can book the next unit.
+3. `parent_idle_after_spawn` in events means the parent violated that
+   contract.
+
+Keep step 4's concurrent-independent-requests path for parallel manifests.
+Step 6 still applies after a parallel batch: `--resume` once all required
+outputs exist.
 
 Model: if the parent session model is `grok-4.5` or `grok-4.6`, pass that slug
 as `model`. Otherwise omit `model`. Never pass `haiku`, `sonnet`, `opus`,

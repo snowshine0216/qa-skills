@@ -158,7 +158,7 @@ ${costReportEntry}
 
 ## Cost-tracking inputs
 
-Copy the Cost Summary from the already-written snapshot. Do not recompute totals and do not dispatch another LLM to update a cost footer.
+The Cost Summary files are a pre-summarizer snapshot; re-aggregate after the summarizer. Do not recompute totals and do not dispatch another LLM to update a cost footer.
 
 - \`${qbtCostJson}\` — admitted QBT cost snapshot
 - \`${qbtCostMd}\` — already-written cost snapshot markdown to copy
@@ -215,7 +215,7 @@ ${VERIFICATION_SECTION_SPEC}
 
 > Token counts are estimated from prompt + response character length (≈4 chars/token, Anthropic's published rule-of-thumb). USD cost is a back-of-envelope estimate using public per-model rates; treat all numbers as ±30%. Cache columns (cache_read, cache_creation) read 0 because they are not estimable from text — leave them blank or 0 in the table.
 
-(Copy totals and the per-phase table from the already-written snapshot. Preserve columns: Stage | Attempt | Duration | Input tok | Output tok | Cache read | Cache creation | Total | **USD est.** | Source.)
+(Use the pre-summarizer snapshot for totals and the per-phase table; operators re-aggregate after the summarizer. Preserve columns: Stage | Attempt | Duration | Input tok | Output tok | Cache read | Cache creation | Total | **USD est.** | Source.)
 
 ## Admission-filtered per-scenario raw input (use as ground truth)
 

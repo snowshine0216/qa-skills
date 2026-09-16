@@ -19,7 +19,7 @@ export function digestInstanceState(state) {
   const canonical = JSON.stringify({
     viewFilterChips: normalizeChips(state?.viewFilterChips ?? state?.filterChips),
     promptAnswers: normalizePromptAnswers(state?.promptAnswers),
-    instanceId: state?.instanceId ?? null,
+    instanceId: state?.instanceId ?? state?.savedOid ?? null,
   })
   return createHash('sha256').update(canonical).digest('hex')
 }

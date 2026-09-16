@@ -7,7 +7,7 @@
 import { join } from 'node:path'
 import { writeJson } from '../../../../../lib/json-io.mjs'
 import { redactCredentialFields } from '../../../../../lib/credentialExposure.mjs'
-import { finishStageWithEvent, saveState } from '../run-context/workflowState.mjs'
+import { beginStageWithEvent, finishStageWithEvent, saveState } from '../run-context/workflowState.mjs'
 
 /**
  * Pure: which profile this run treats as its default. The precedence is
@@ -36,7 +36,8 @@ export function buildProfilesSnapshot(manifest, runDefault) {
  */
 export async function skipProfileCollection(state, opts) {
   const { task, run } = state
-  const { task: t, run: r } = await finishStageWithEvent(task, run, 'profile_collection', {
+  const started = await beginStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
+  const { task: t, run: r } = await finishStageWithEvent(started.task, started.run, 'profile_collection', {
     runDir: opts.runDir,
     status: 'skipped',
     skipped_reason: 'no strategy objects require profiles',
@@ -55,7 +56,10 @@ export async function autoCompleteProfileCollection(state, opts, manifest, regis
   const { task, run } = state
   const runDefault = resolveRunDefaultProfile(manifest, registry, opts.cliDefault)
   await writeJson(join(opts.runDir, 'profiles_snapshot.json'), buildProfilesSnapshot(manifest, runDefault))
-  const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
+  const started = await beginStageWithEvent(task, run, 'profile_collection', { runDir: opts.runDir })
+  const { task: completedTask, run: completedRun } = await finishStageWithEvent(
+    started.task, started.run, 'profile_collection', { runDir: opts.runDir },
+  )
   await saveState({ ...state, task: completedTask, run: completedRun })
   return { ...state, task: completedTask, run: completedRun }
 }

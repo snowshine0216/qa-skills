@@ -42,6 +42,7 @@ import { buildShardContext } from '../test-plan/shardContext.mjs'
 import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { readObjectsManifest } from '../object-provisioning/objectsRepository.mjs'
 import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
+import { harvestPlannerShardUsage } from '../run-reporting/usageHarvest.mjs'
 
 // Global constraint: "three planner attempts" (rewrite requests) / mirrors
 // stageLimits.mjs's MAX_SPAWN_ATTEMPTS for the base wave — kept a local
@@ -51,7 +52,6 @@ const MAX_PLANNER_ATTEMPTS = 3
 function spawnSignal(manifestPath) {
   return Object.assign(new Error('spawn'), { type: 'SpawnSignal', manifestPath })
 }
-
 // Duplicates progressStore.mjs's private shardCheckoutPath formula — that
 // function is not exported (checkout/promote own the staging boundary), and
 // this module must be able to PEEK at a shard's staging file without ever
@@ -200,7 +200,7 @@ async function settleStagedShard(runDir, shardId, allowedUnitIds, canonicalText)
   if (!existsSync(stagingPath)) return { promoted: false }
   const stagedText = await readFile(stagingPath, 'utf8')
   if (stagedText === canonicalText) return { promoted: false }
-
+  await harvestPlannerShardUsage({ runDir, shardId, stagedPath: stagingPath })
   const checkout = { stagingPath, shardId, expectedSha256: sha256Bytes(canonicalText), allowedUnitIds, actor: 'planner' }
   try {
     await promoteProgressShard(runDir, checkout)

@@ -36,13 +36,19 @@ const records = () => {
 }
 const folded = () => foldLlmRecords(records())
 
-const dispatch = async ({ stage = 'dependency_classification', attempt = 1, output = null } = {}) => {
+const dispatch = async ({
+  stage = 'dependency_classification',
+  attempt = 1,
+  output = null,
+  agentName = 'qa-dep-classifier',
+  label = 'dep-classifier',
+} = {}) => {
   const manifestPath = join(runDir, `spawn_manifest_${stage}.json`)
   writeFileSync(manifestPath, JSON.stringify({
     requests: [{
       openclaw: {
-        agentName: 'qa-dep-classifier',
-        args: { label: 'dep-classifier', task: 'classify it', output_file: output ?? OUTPUT() },
+        agentName,
+        args: { label, task: 'classify it', output_file: output ?? OUTPUT() },
       },
     }],
   }), 'utf8')
@@ -182,5 +188,43 @@ describe('closeOpenLlmCalls', () => {
 
   it('never throws on a run directory that does not exist', async () => {
     await expect(closeOpenLlmCalls(join('/nonexistent', 'run'), { stage: 'init' })).resolves.toBeUndefined()
+  })
+
+  it('llmSweep closes promoted planner call as completed', async () => {
+    const staging = join(runDir, '.staging', 'test_progress', 'library-01.md')
+    const canonical = join(runDir, 'test_progress', 'shards', 'library-01.md')
+    mkdirSync(join(runDir, 'test_progress', 'shards'), { recursive: true })
+    writeFileSync(canonical, '<!-- unit: scenario-01--Library-Dashboard--view -->\n### scenario-01--Library-Dashboard--view — Login\n', 'utf8')
+    await dispatch({
+      stage: 'test_plan',
+      output: staging,
+      agentName: 'qa-test-planner',
+      label: 'test-plan-shard-library-01',
+    })
+
+    await closeOpenLlmCalls(runDir, { stage: 'test_plan' })
+
+    const [call] = folded()
+    expect(call.lifecycle).toBe('completed')
+    expect(call.output_path).toBe(canonical)
+  })
+
+  it('llmSweep closes promoted review call as completed', async () => {
+    const staging = join(runDir, '.staging', 'reviews', 'test-plan', 'library-01.json')
+    const canonical = join(runDir, 'reviews', 'test-plan', 'library-01.json')
+    mkdirSync(join(runDir, 'reviews', 'test-plan'), { recursive: true })
+    writeFileSync(canonical, '{"verdict":"PASS"}', 'utf8')
+    await dispatch({
+      stage: 'review',
+      output: staging,
+      agentName: 'qa-test-reviewer',
+      label: 'test-plan-review-library-01',
+    })
+
+    await closeOpenLlmCalls(runDir, { stage: 'review' })
+
+    const [call] = folded()
+    expect(call.lifecycle).toBe('completed')
+    expect(call.output_path).toBe(canonical)
   })
 })

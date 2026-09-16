@@ -23,7 +23,7 @@ import { nowIso } from '../../../../../lib/json-io.mjs'
 import { appendTrace, TRACE_FILENAME } from '../../../../../lib/run-trace/writer.mjs'
 import { buildLlmCompletion, classifyTokens, foldLlmRecords } from '../../../../../lib/run-trace/llm.mjs'
 import { resolveRuntimeAgentModel } from '../../../../../lib/run-trace/agentRegistry.mjs'
-import { classifierArchivedOutputPath } from '../object-provisioning/classifierPromotion.mjs'
+import { resolvePromotedOutput } from '../run-reporting/promotedOutputResolver.mjs'
 
 const NEVER_LANDED = 'the stage ended and the dispatched output never landed at'
 const runPath = (runDir, path) => (isAbsolute(path) ? path : resolve(runDir, path))
@@ -60,14 +60,22 @@ async function readIfPresent(path) {
 async function resolvedOutputOf(runDir, call) {
   const directPath = runPath(runDir, call.output_path)
   const direct = await readIfPresent(directPath)
-  if (direct !== null || call.stage !== 'dependency_classification') {
-    return { output: direct, outputPath: directPath }
+  if (direct !== null) return { output: direct, outputPath: directPath }
+
+  const resolved = resolvePromotedOutput({
+    runDir,
+    outputFile: directPath,
+    label: String(call.call_id || '').split('::')[2] || undefined,
+    agentName: call.agent_name,
+    stage: call.stage,
+  })
+  if (resolved.state !== 'promoted' || !resolved.outputFile) {
+    return { output: null, outputPath: directPath }
   }
-  const archivePath = classifierArchivedOutputPath(runDir)
-  const archived = await readIfPresent(archivePath)
-  return archived === null
-    ? { output: null, outputPath: call.output_path }
-    : { output: archived, outputPath: archivePath }
+  const promoted = await readIfPresent(resolved.outputFile)
+  return promoted === null
+    ? { output: null, outputPath: directPath }
+    : { output: promoted, outputPath: resolved.outputFile }
 }
 
 async function closeOne(runDir, call, stageFailed) {

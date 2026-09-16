@@ -1,8 +1,8 @@
 // skills/qa-browser-test/scripts/lib/run-reporting/finalReportStage.mjs
 // Slice 6 (Task 11) of the runStage.mjs decomposition (see
 // docs/2026-07-27-qa-browser-test-runstage-decomposition/). Relocated verbatim
-// from runStage.mjs: the final_report stage driver, runFinalReport, plus its
-// private helper maybeWriteDerivedRunUsage.
+// from runStage.mjs: the final_report stage driver, runFinalReport. Derived
+// usage snapshots live in derivedRunUsage.mjs and are rewritten after resume.
 //
 // runFinalReport has since been decomposed into the five collaborators imported
 // below. This file is now the driver alone: it owns the guard ORDER and the
@@ -13,10 +13,9 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { finishStageWithEvent } from '../run-context/workflowState.mjs'
-import { readJson, writeJson } from '../../../../../lib/json-io.mjs'
+import { readJson } from '../../../../../lib/json-io.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
-import { aggregateRunUsage } from './runUsageAggregator.mjs'
-import { writeRunCostSnapshot } from './costSnapshotIo.mjs'
+import { maybeWriteDerivedRunUsage } from './derivedRunUsage.mjs'
 import { formatFindingsSummary } from '../unit-commit/findingsSummary.mjs'
 import { writeFindingsSummaryArtifact } from './findingsSummaryArtifact.mjs'
 import { closeOnceIfNeeded } from '../browser-session/sharedSession.mjs'
@@ -30,13 +29,6 @@ import { runCandidateTriage } from '../defect-detection/candidateTriageRun.mjs'
 import { C3_LIFETIME_ALLOWLIST } from '../defect-detection/lifetimeAllowlist.mjs'
 import { resolveStageAttempt } from '../trace/stageAttempt.mjs'
 import { assertV3ManifestIntegrity } from '../coverage-contract/v3ManifestIntegrity.mjs'
-
-async function maybeWriteDerivedRunUsage(runDir) {
-  if (process.env.QA_BROWSER_DISABLE_RUN_USAGE_AGGREGATE === '1') return
-  const { canonical } = await aggregateRunUsage({ runDir })
-  await writeJson(join(runDir, 'run_usage.json'), canonical)
-  await writeRunCostSnapshot(runDir)
-}
 
 // THE C3 DETECTION CHAIN'S ONE PRODUCTION CALL SITE.
 //
@@ -122,6 +114,7 @@ export async function runFinalReport(state, opts) {
     await writeReconciledFindingsSummary(opts.runDir)
     await recordReportArtifacts(opts.runDir)
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', { runDir: opts.runDir })
+    await maybeWriteDerivedRunUsage(opts.runDir)
     return await closeOnceIfNeeded({ ...state, task: completedTask, run: completedRun }, opts)
   }
 

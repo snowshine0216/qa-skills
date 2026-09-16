@@ -21,6 +21,7 @@ const DEFAULT_RUNTIME = 'claude'
 export function buildUnitMeta({
   kind, unitId, agentName, agentRuntime, fallbackUsed, attempt,
   result, priorMeta, findings, screenshotsCount, writtenAt, dispatchStartedAt, commitEndedAt,
+  admittedCompletedAt, objectStartAt, objectEndAt,
 }) {
   const isObject = kind === 'object'
   const { resultPath, usagePath } = unitRelativePaths(kind, unitId)
@@ -30,6 +31,9 @@ export function buildUnitMeta({
     priorStartedAt: priorMeta?.started_at ?? null,
     orchestratorStartedAt: dispatchStartedAt ?? null,
     orchestratorCompletedAt: commitEndedAt ?? null,
+    admittedCompletedAt: admittedCompletedAt ?? null,
+    objectStartAt: objectStartAt ?? null,
+    objectEndAt: objectEndAt ?? null,
   })
 
   return {
@@ -45,6 +49,7 @@ export function buildUnitMeta({
     timing_source: timing.timing_source,
     timing_anomaly: timing.timing_anomaly,
     timing_anomaly_detail: timing.timing_anomaly_detail,
+    timing_contract_violation: timing.timing_contract_violation,
     findings_before: findings.findingsBefore,
     findings_after: findings.findingsAfter,
     findings_captured: findings.findingsCaptured,

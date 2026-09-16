@@ -427,7 +427,7 @@ describe('dispatchBatch — idempotent: second call books zero more', () => {
   beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'idem-')) })
   afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
 
-  it('reports already_dispatched, appends no new events, and never re-invokes lane auth', async () => {
+  it('reports already_dispatched, books no further start/spawn, and never re-invokes lane auth', async () => {
     setup(runDir)
     process.env.QA_BROWSER_LANES = '2'
     process.env.QA_LANE_1_USER = 'alice'; process.env.QA_LANE_1_PASS = 'alice-pw'
@@ -437,15 +437,17 @@ describe('dispatchBatch — idempotent: second call books zero more', () => {
     const ensureAuth = vi.fn(async () => authedLanes([[1, 's1', 'alice', 'authed'], [2, 's2', 'bob', 'authed']]))
     const first = await dispatchBatch({ runDir, ensureAuth })
     expect(first.dispatched.slice().sort()).toEqual(['scenario-01', 'scenario-02'])
-    const before = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
+    const beforeEvents = readEvents(runDir)
 
     const second = await dispatchBatch({ runDir, ensureAuth })
     expect(second.dispatched).toEqual([])
     expect(second.already_dispatched.slice().sort()).toEqual(['scenario-01', 'scenario-02'])
     expect(second.manifest_path).toBeNull()
 
-    const after = readFileSync(join(runDir, 'events.jsonl'), 'utf8')
-    expect(after).toBe(before)
+    const afterEvents = readEvents(runDir)
+    expect(afterEvents.slice(0, beforeEvents.length)).toEqual(beforeEvents)
+    expect(afterEvents.slice(beforeEvents.length).every((event) => event.kind === 'scheduler_wait')).toBe(true)
+    expect(startAndSpawnCounts(runDir)).toEqual({ starts: 2, spawns: 2 })
     expect(ensureAuth).toHaveBeenCalledTimes(1) // not called again on the idempotent replay
   })
 })

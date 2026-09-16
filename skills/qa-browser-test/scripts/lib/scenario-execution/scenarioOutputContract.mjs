@@ -99,6 +99,18 @@ export const verificationShapeExample = (prefix) => `  "verification": [{"step":
  */
 export const checkResultsShapeExample = (prefix) => `  "check_results": [{"check_id":"check_d72c3edb","status":"pass","evidence":"observed behavior","screenshots":["${cite(prefix, '002-check.png')}"]}],`
 
+/** Pure: executor clocks and runtime are required on every result.json. */
+export const executorClockContractProse = () => `
+\`started_at\`, \`completed_at\`, and \`agent_runtime\` are REQUIRED on every result.
+\`started_at\` and \`completed_at\` are ISO-8601 instants of the work you actually did — not the orchestrator dispatch/commit envelope.
+\`agent_runtime\` is the runtime that executed this unit (named agent or \`general-purpose\`).`
+
+/** Pure: saved-instance identity the producer digest reads from result.json. */
+export const executorInstanceStateContractProse = () => `
+\`instance_state\` is REQUIRED when you saved: \`{ savedOid, lastUpdated?, viewFilterChips }\`.
+\`savedOid\` is the concrete object id from instances/save or saveAs — not the logical fixture name.
+\`viewFilterChips\` is the chip list on that instance. Do not put chips only on \`observations\`; observations stay a string array.`
+
 /**
  * Pure: the fenced result.json SHAPE, every screenshot in it already prefixed.
  *
@@ -113,8 +125,9 @@ export const resultShapeJson = (scenarioId, prefix, defectCandidates = false) =>
   "scenario_id": "${scenarioId}",
   "status": "pass|fail|blocked",
   "failure_kind": "product_assertion|fixture|reset|auth|environment|build_health|null",
+  "started_at": "<ISO-8601>", "completed_at": "<ISO-8601>", "agent_runtime": "<named-agent|general-purpose>",
   "steps_total": <number>, "steps_pass": <number>,
-  "knowledge_required": "what you needed to know", "observations": ["observation"],
+  "knowledge_required": "what you needed to know", "observations": ["observation"], "instance_state": {"savedOid":"<oid>","lastUpdated":"<ISO-8601>?","viewFilterChips":["<chip>"]},
 ${defectCandidates ? `${defectCandidateShapeExample().replace(/\n\s*/g, ' ')}\n` : ''}${verificationShapeExample(prefix)}
 ${checkResultsShapeExample(prefix)}
   "errors": [{"component":"step-3","code":"OPERATION_ABSENT","detail":"exact symptom","message":"what failed","screenshot":"${cite(prefix, '003-error.png')}","captured_at":"<ISO-8601>"}]
@@ -137,7 +150,7 @@ ${errorCodes.map(c => `  - \`${c}\``).join('\n')}
 
 Put the specific human detail (widget name, operation name, exact symptom) in the \`detail\` field, NOT in \`code\`.
 ${verificationContractProse()}
-${defectCandidates ? `\n${defectCandidateContractProse()}\n` : ''}${citedScreenshotProse(prefix)}
+${defectCandidates ? `\n${defectCandidateContractProse()}\n` : ''}${citedScreenshotProse(prefix)}${executorClockContractProse()}${executorInstanceStateContractProse()}
 For every FAIL or BLOCKED result, \`failure_kind\` is REQUIRED so the scheduler can
 propagate the failure correctly. Use \`auth\`, \`environment\`, or \`build_health\` for run-wide
 infrastructure blocks; \`fixture\` or \`reset\` for scoped setup failures; and
