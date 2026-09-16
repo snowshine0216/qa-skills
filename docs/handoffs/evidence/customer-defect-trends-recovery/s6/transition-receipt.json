@@ -1,0 +1,53 @@
+{
+  "schema": "cdt-stage-transition-receipt/v2",
+  "stageId": "6",
+  "status": "handoff-committed",
+  "humanStatus": "closed",
+  "evidenceSha256": "3cd6b3a10f2934df1faa6b7720796a2a32a83e4b0993f7defaa333d0cdfc0b4c",
+  "personalInstallationDigest": "6a854a6ca9640ce423a0871de3f37d020eece0ece7a0c5be45826ba85708e202",
+  "rootSessionId": null,
+  "sessionIdentityAssurance": "operator-attested",
+  "freshSessionUserRef": "user-message:2026-09-16-continue-handoff-plan-stage6-then-stop",
+  "sessionObservabilityLimit": "Host does not expose root session ID or child runtime-resolution telemetry. Fresh Stage 6 root is operator-attested by user-message:2026-09-16-continue-handoff-plan-stage6-then-stop and the plan/decision approval by user-message:2026-09-16-accept-the-proposed-decisions; configured and loaded implementer role is GPT-5.6 Sol/high per contract modelPolicy; runtime resolution remains unavailable; no fallback was used.",
+  "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+  "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/transition-receipt.json",
+  "workstreamHandoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+  "planSha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
+  "packetSha256": "42eda4b24383e4b3da9c4411887c4065036275a98427a176a9f8bb1ac65c411b",
+  "contractSha256": "d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083",
+  "implementationPlanDigest": "eaef9b5f05f78c824f00c5b9895564c20452297596a349aace9a07ba0e5b4266",
+  "approvalRef": "user-message:2026-09-16-confirm-and-stage-done",
+  "preMergeCheckpoint": {
+    "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/closure-checkpoints/checkpoint-f576dbafacf574edc170f4f5f7410efa8af0bd248847e145613623e7f0df2759.json",
+    "sha256": "f576dbafacf574edc170f4f5f7410efa8af0bd248847e145613623e7f0df2759"
+  },
+  "merge": {
+    "sha": "a89f8d52ef39b6c8599fb540103b27ed8b144ec5",
+    "source": "codex/cdt-recovery-s6",
+    "target": "codex/cdt-recovery",
+    "prNumber": 881,
+    "url": "https://github.com/xuyin_mstr/qa-skills/pull/881"
+  },
+  "handoff": {
+    "path": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+    "contentSha256": "cdffa6951ca163bf800f3b5cbb1e3046ded0b404248a9da3ac54b00b985cc453",
+    "workstreamPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+    "mergeSha": "a89f8d52ef39b6c8599fb540103b27ed8b144ec5",
+    "committedIdentityFrom": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/closure-checkpoints/terminal-attestation.json"
+  },
+  "terminalMetadata": {
+    "allowedPaths": [
+      "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+      "docs/handoffs/evidence/customer-defect-trends-recovery/s6/transition-receipt.json"
+    ],
+    "publicationProof": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/closure-checkpoints/terminal-attestation.json",
+    "purpose": "Post-publication commit/tree and remote reachability are external to avoid self-reference"
+  },
+  "keptWorktree": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+  "nextStage": {
+    "id": "7",
+    "requiresFreshRootSession": true,
+    "started": false
+  },
+  "nextStageAllowed": false
+}
