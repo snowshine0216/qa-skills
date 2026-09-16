@@ -6,6 +6,12 @@ import {
   assertVisibleText, fillAssignDialog, finishJourney, openView, prepareCaptureDir, recordOperator,
   writeAccessibility,
 } from './journeys.mjs'
+import {
+  EMPTY_OLD_KEY, NO_PROGRESS_EXPLANATION, OLD_COMMENT_KEY,
+} from './no-progress-fixtures.mjs'
+import {
+  assertNoProgressCopy, captureNoProgressEvidence, clickNoProgressMetric,
+} from './no-progress-journey.mjs'
 
 let harness
 
@@ -52,7 +58,7 @@ test('triage-medium', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 1000 })
   await openView(page, harness.url)
   await expect(page.locator('[data-layout="medium"]')).toBeVisible()
-  await expect(row(page, 'BCDA-1').getByText('BCDA-1')).toBeVisible()
+  await expect(row(page, 'BCDA-1').locator('.issue-key')).toHaveText('BCDA-1')
   await expect(row(page, 'BCDA-1').getByText('Open', { exact: true })).toBeVisible()
   await expect(row(page, 'BCDA-1').locator('[data-field="assignee"]')).toBeVisible()
   await expect(row(page, 'BCDA-1').locator('[data-field="comment"]')).toBeVisible()
@@ -70,7 +76,7 @@ test('triage-mobile', async ({ page }) => {
   for (const label of ['Issue / company', 'Key / project', 'Priority / status', 'Current assignee', 'Latest comment', 'Last update', 'AI proposal', 'Action']) {
     await expect(card.getByText(label, { exact: true })).toBeVisible()
   }
-  await expect(card.getByText('BCDA-1')).toBeVisible()
+  await expect(card.locator('.issue-key')).toHaveText('BCDA-1')
   await expect(card.getByText('No comments yet')).toBeVisible()
   await assertNoClip(page)
   await finishJourney(page, 'triage-mobile')
@@ -81,9 +87,9 @@ test('summary', async ({ page }) => {
   await openView(page, harness.url, '/?view=summary')
   await expect(page.getByRole('heading', { name: 'Customer Defect Triage' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'End-of-day summary' })).toBeVisible()
-  await expect(page.getByText(/Q[1-4]/)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'QE processing' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'AI proposal' })).toBeVisible()
+  await expect(page.getByText(/Q[1-4]/).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'QE processing' }).nth(1)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AI proposal' }).first()).toBeVisible()
   await expect(page.getByText('Carried forward since prior summary')).toBeVisible()
   await expect(page.getByText('Tickets assigned')).toBeVisible()
   await expect(page.getByText('null', { exact: true })).toHaveCount(0)
@@ -218,4 +224,51 @@ test('processed-non-triage', async ({ page }) => {
   await expect(issue.locator('[data-assignment-policy="not_active_triage"]')).toBeVisible()
   await expect(issue.getByText(/ordinary assignment is unavailable/i)).toBeVisible()
   await finishJourney(page, 'processed-non-triage')
+})
+
+test('no-progress tab explains last-comment age and preserves the live view', async ({ page }) => {
+  test.setTimeout(120_000)
+  harness.use('no-progress-comments')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openView(page, harness.url)
+  await expect(page.getByText(NO_PROGRESS_EXPLANATION, { exact: true })).toHaveCount(0)
+  await clickNoProgressMetric(page)
+  await expect(page).toHaveURL(/view=no-progress/)
+  await assertNoProgressCopy(page, { columns: 'desktop' })
+  await assertNoClip(page)
+  await captureNoProgressEvidence(page, 'desktop.png')
+
+  await page.locator('form.filters select[name="project"]').selectOption('BCIN')
+  await expect(page).toHaveURL(/project=BCIN/)
+  await expect(row(page, OLD_COMMENT_KEY)).toBeVisible()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.locator('form.filters select[name="project"]')).toHaveValue('BCIN')
+  await expect(row(page, OLD_COMMENT_KEY)).toBeVisible()
+  await page.locator('nav.views a[data-view-link="live"]').click()
+  await expect(row(page, 'BCDA-1')).toBeVisible()
+  await expect(row(page, EMPTY_OLD_KEY)).toHaveCount(0)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  harness.use('no-progress-comments')
+  await openView(page, harness.url, '/?view=no-progress')
+  await assertNoProgressCopy(page, { columns: 'mobile' })
+  await assertNoClip(page)
+  await captureNoProgressEvidence(page, 'mobile.png')
+
+  harness.use('incomplete')
+  await openView(page, harness.url, '/?view=no-progress')
+  await expect(page.locator('[data-no-progress-evidence]')).toBeVisible()
+  await expect(page.locator('[data-no-progress-evidence]')).toContainText(/incomplete/i)
+  await expect(page.locator('[data-no-progress-evidence]')).not.toContainText('4')
+  await captureNoProgressEvidence(page, 'incomplete.png')
+  await page.locator('nav.views a[data-view-link="live"]').click()
+  await expect(row(page, 'BCDA-1')).toBeVisible()
+  await page.locator('nav.views a[data-view-link="summary"]').click()
+  await expect(page.getByRole('heading', { name: 'End-of-day summary' })).toBeVisible()
+
+  harness.use('no-progress-commented')
+  await openView(page, harness.url, '/?view=no-progress')
+  await expect(page.locator('[data-summary="No progress ≥14 days"] .count')).toHaveText('2')
+  await expect(row(page, EMPTY_OLD_KEY)).toHaveCount(0)
+  await expect(row(page, OLD_COMMENT_KEY)).toBeVisible()
 })

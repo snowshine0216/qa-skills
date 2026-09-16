@@ -26,10 +26,11 @@ describe('refresh-hour live seven ingest', () => {
   })
 
   it('marks hour inTriage from eligibility or escalation so summary cards count live rows', () => {
-    expect(source).toContain(
+    const hourRowSource = readFileSync(join(deployDir, '../scripts/lib/deploy/hourRow.mjs'), 'utf8')
+    expect(hourRowSource).toContain(
       'inTriage: ingested.eligible === true || ingested.membership?.escalated === true',
     )
-    expect(source).not.toContain('inTriage: ingested.membership?.inTriage === true')
+    expect(hourRowSource).not.toContain('inTriage: ingested.membership?.inTriage === true')
   })
 
   it('imports skill modules relative to this worktree', () => {
@@ -43,6 +44,7 @@ describe('refresh-hour live seven ingest', () => {
   it('reuses the latest hour when mid-hour ingest leaves captured empty', () => {
     expect(source).toContain('resolveHourProjection')
     expect(source).toContain('reused')
+    expect(source).toContain('ingestCompleted')
   })
 
   it('carries summaryArchive from the latest hour instead of a pinned run', () => {
@@ -88,6 +90,13 @@ describe('refresh-hour live seven ingest', () => {
     expect(source).toContain('mergeConfig')
     expect(source).toMatch(/env:\s*mergeConfig\(process\.env,\s*loadDotenv\(\)\)/)
     expect(source).toContain('getJiraConfig()')
+  })
+
+  it('opts hourly ingest into combined fetch without wrapping fetchStaleIssues', () => {
+    expect(source).toContain('fetchLiveCandidateUnion')
+    expect(source).toContain('captureFetch(fetchLiveCandidateUnion, captured, ingestReceipt)')
+    expect(source).not.toMatch(/fetchStaleIssues:\s*captureFetch/)
+    expect(source).not.toContain('fetchStaleIssues')
   })
 })
 

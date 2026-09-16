@@ -165,6 +165,20 @@ describe('jira assignment adapter', () => {
     expect(jira.calls.setAssignee).toEqual([])
   })
 
+  it('returns not_found for a candidate-only row that is present in the snapshot', async () => {
+    const { adapter, getSnapshot, jira } = await memoryAdapter(snapshotOf({
+      row: { issueKey: 'BCIN-9373', operationalMember: false },
+    }))
+    const before = getSnapshot()
+    expect(await adapter.assign({ issueKey: 'BCIN-9373', body: validBody() })).toEqual({
+      status: 404, body: { error: 'not_found' },
+    })
+    expect(jira.calls.setAssignee).toEqual([])
+    expect(jira.calls.addComment).toEqual([])
+    expect(getSnapshot()).toBe(before)
+    expect(getSnapshot().rows).toEqual(before.rows)
+  })
+
   it('sets the assignee once then posts one mention comment', async () => {
     const { adapter, getSnapshot, jira } = await memoryAdapter(snapshotOf())
     const result = await adapter.assign({ issueKey: ISSUE_KEY, body: validBody() })

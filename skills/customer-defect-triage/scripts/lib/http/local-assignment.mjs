@@ -1,3 +1,5 @@
+import { assignableSnapshotRow } from './assignment-request.mjs'
+
 const operatorsOf = (snapshot) => {
   const directory = snapshot?.operators
   if (Array.isArray(directory)) return directory
@@ -52,7 +54,7 @@ export const createLocalAssignmentAdapter = ({ getSnapshot, setSnapshot }) => Ob
     if (invalidAssignBody(body)) return { status: 400, body: { error: 'invalid' } }
     const snapshot = await getSnapshot()
     const rows = Array.isArray(snapshot?.rows) ? snapshot.rows : []
-    if (!rows.some((row) => row.issueKey === issueKey)) {
+    if (!assignableSnapshotRow(rows, issueKey)) {
       return { status: 404, body: { error: 'not_found' } }
     }
     const next = {

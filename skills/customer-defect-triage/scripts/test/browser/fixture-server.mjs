@@ -1,5 +1,9 @@
 import { createTriageServer } from '../../lib/http/server.mjs'
 import { applyAssignment, liveSnapshot, pendingSnapshot } from './fixtures.mjs'
+import {
+  noProgressCommentedSnapshot, noProgressCommentsSnapshot, noProgressIncompleteSnapshot,
+  noProgressRefreshNeededSnapshot,
+} from './no-progress-fixtures.mjs'
 
 const createAssignHold = () => {
   let resolve = () => {}
@@ -59,6 +63,10 @@ export const startFixtureServer = async () => {
     },
     use(name) {
       if (name === 'pending') snapshot = pendingSnapshot()
+      else if (name === 'no-progress-comments') snapshot = noProgressCommentsSnapshot()
+      else if (name === 'incomplete') snapshot = noProgressIncompleteSnapshot()
+      else if (name === 'refresh-needed') snapshot = noProgressRefreshNeededSnapshot()
+      else if (name === 'no-progress-commented') snapshot = noProgressCommentedSnapshot()
       else snapshot = liveSnapshot()
       assignMode = name === 'stale' ? 'stale' : name === 'pending-write' ? 'pending' : 'complete'
     },

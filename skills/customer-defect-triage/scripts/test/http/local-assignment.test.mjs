@@ -87,6 +87,22 @@ describe('local assignment adapter', () => {
     })
   })
 
+  it('returns not_found for a candidate-only row that is present in the snapshot', async () => {
+    const initial = snapshotOf({
+      rows: [issueRow({ issueKey: 'BCIN-9373', operationalMember: false })],
+    })
+    const frozenRows = initial.rows
+    const { adapter, getSnapshot } = memoryAdapter(initial)
+    expect(await adapter.assign({ issueKey: 'BCIN-9373', body: validBody() })).toEqual({
+      status: 404, body: { error: 'not_found' },
+    })
+    expect(getSnapshot()).toBe(initial)
+    expect(getSnapshot().rows).toBe(frozenRows)
+    expect(getSnapshot().rows).toEqual([
+      issueRow({ issueKey: 'BCIN-9373', operationalMember: false }),
+    ])
+  })
+
   it('updates the assignee immutably and records the completed command', async () => {
     const initial = snapshotOf()
     const frozenRows = initial.rows

@@ -4,11 +4,12 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { journalQuery } from '../../../static/api.js'
 import { assignDialogHtml } from '../../../static/render-assign-modal.mjs'
+import { formatFreshness } from '../../../static/format-freshness.mjs'
 import { renderLive } from '../../../static/render-live.mjs'
 import { renderShell } from '../../../static/render-shell.mjs'
 import { renderSummary } from '../../../static/render-summary.mjs'
 import {
-  assignBody, assignControls, mutationAnnouncement, parseView, successAnnouncement,
+  assignBody, assignControls, formatWhen, mutationAnnouncement, parseView, successAnnouncement,
   toSearch,
 } from '../../../static/state.mjs'
 
@@ -720,5 +721,148 @@ describe('page assignment and journal state', () => {
     )
     expect(theme).toContain('--display: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;')
     expect(theme).not.toContain('Avenir Next Condensed')
+  })
+})
+
+const NO_PROGRESS_LABEL = 'No progress ≥14 days'
+const EXPLANATION = 'Customer issues not Done whose latest comment is at least 14 days old, or with no comments and created at least 14 days ago.'
+const AS_OF = '2026-09-15T01:00:06.602Z'
+const LAST_COMMENT_AT = '2026-09-01T01:00:06.602Z'
+const CREATED_AT = '2026-09-01T01:00:06.602Z'
+const UPDATED_AT = '2026-09-14T18:22:00.000Z'
+
+const stalePresentation = {
+  issueKey: 'BCIN-9373',
+  jiraUrl: 'https://example.test/BCIN-9373',
+  lastUpdate: { at: UPDATED_AT },
+  noProgressComment: {
+    schemaVersion: 'no-progress-comment/v1',
+    state: 'eligible',
+    reason: 'stale-comment',
+    lastCommentAt: LAST_COMMENT_AT,
+    basis: 'latest-comment',
+    basisAt: LAST_COMMENT_AT,
+    ageDays: 14,
+    asOf: AS_OF,
+  },
+}
+
+const emptyPresentation = {
+  issueKey: 'BCDA-EMPTY14',
+  jiraUrl: 'https://example.test/BCDA-EMPTY14',
+  lastUpdate: { at: UPDATED_AT },
+  noProgressComment: {
+    schemaVersion: 'no-progress-comment/v1',
+    state: 'eligible',
+    reason: 'no-comments',
+    lastCommentAt: null,
+    basis: 'issue-created',
+    basisAt: CREATED_AT,
+    ageDays: 14,
+    asOf: AS_OF,
+  },
+}
+
+const evidenceOf = (status, incompleteCount = 0) => ({
+  schemaVersion: 'no-progress-evidence/v1',
+  status,
+  incompleteCount,
+  asOf: AS_OF,
+})
+
+const noProgressPage = ({ rows = [stalePresentation, emptyPresentation], evidence, view = 'no-progress' } = {}) =>
+  renderLive({
+    triage: {
+      view: view === 'no-progress' ? NO_PROGRESS_LABEL : 'Live triage',
+      summaries: {},
+      processingAggregate: {},
+      roster: [],
+      rows,
+      freshness: AS_OF,
+      noProgressEvidence: evidence ?? evidenceOf('complete'),
+    },
+    layout: 'desktop',
+    operator: null,
+    drafts: {},
+    filters: { ...liveFilters, view },
+  })
+
+const updateCell = (html, issueKey) => {
+  const article = html.match(new RegExp(`data-issue="${issueKey}"[\\s\\S]*?</article>`))?.[0] ?? ''
+  return article.match(/data-field="update"[\s\S]*?<\/div>/)?.[0] ?? ''
+}
+
+describe('no-progress last-update presentation', () => {
+  it('explains stale-comment age from the DTO without using issue updatedAt as the comment clock', () => {
+    const html = noProgressPage({ rows: [stalePresentation] })
+    const cell = updateCell(html, 'BCIN-9373')
+    expect(cell).toContain('No progress: 14 days')
+    expect(cell).toContain('Last comment:')
+    expect(cell).toContain(formatWhen(LAST_COMMENT_AT))
+    expect(cell).toContain(`datetime="${UPDATED_AT}"`)
+    expect(cell).toContain(`datetime="${LAST_COMMENT_AT}"`)
+    expect(cell).toContain(formatWhen(UPDATED_AT))
+    expect(UPDATED_AT).not.toBe(LAST_COMMENT_AT)
+    expect(html).toContain('Issue / company')
+    expect(html).toContain('Key / project')
+    expect(html).toContain('Priority / status')
+    expect(html).toContain('Current assignee')
+    expect(html).toContain('Latest comment')
+    expect(html).toContain('Last update')
+    expect(html).toContain('AI proposal')
+    expect(html).toContain('Action')
+    expect(html).toContain(EXPLANATION)
+    expect(html).toContain(formatFreshness(AS_OF))
+  })
+
+  it('explains no-comments rows with creation age and the real basisAt timestamp', () => {
+    const html = noProgressPage({ rows: [emptyPresentation] })
+    const cell = updateCell(html, 'BCDA-EMPTY14')
+    expect(cell).toContain('No comments yet · Created 14 days ago')
+    expect(cell).toContain(formatWhen(CREATED_AT))
+    expect(cell).toContain(`datetime="${CREATED_AT}"`)
+    expect(cell).not.toContain('Last comment:')
+    expect(cell).toContain(`datetime="${UPDATED_AT}"`)
+  })
+
+  it('does not add the no-progress explanation or extra last-update copy on live', () => {
+    const html = noProgressPage({ view: 'live' })
+    expect(html).not.toContain(EXPLANATION)
+    expect(html).not.toContain('No progress: 14 days')
+    expect(html).not.toContain('No comments yet · Created 14 days ago')
+    expect(html).not.toContain('data-no-progress-evidence')
+    expect(updateCell(html, 'BCIN-9373')).toContain(`datetime="${UPDATED_AT}"`)
+  })
+
+  it('warns when no-progress evidence is incomplete without treating incompleteCount as a complete zero', () => {
+    const html = noProgressPage({
+      rows: [],
+      evidence: evidenceOf('incomplete', 4),
+    })
+    const banner = html.match(/data-no-progress-evidence[\s\S]*?<\/p>/)?.[0]
+      ?? html.match(/data-no-progress-evidence[\s\S]*?<\/aside>/)?.[0]
+      ?? ''
+    expect(banner).toMatch(/incomplete/i)
+    expect(banner).not.toContain('4')
+    expect(html).toMatch(/data-status="incomplete"/)
+    expect(html).toContain(EXPLANATION)
+  })
+
+  it('warns when no-progress evidence needs a refresh', () => {
+    const html = noProgressPage({
+      evidence: {
+        schemaVersion: 'no-progress-evidence/v1',
+        status: 'refresh-needed',
+        incompleteCount: 8,
+        asOf: null,
+      },
+    })
+    const banner = html.match(/data-no-progress-evidence[\s\S]*?<\/p>/)?.[0]
+      ?? html.match(/data-no-progress-evidence[\s\S]*?<\/aside>/)?.[0]
+      ?? ''
+    expect(banner).toMatch(/unavailable|refresh/i)
+    expect(banner).not.toContain('8')
+    expect(html).toMatch(/data-status="refresh-needed"/)
+    expect(html).toContain(formatFreshness(AS_OF))
   })
 })

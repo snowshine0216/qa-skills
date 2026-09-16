@@ -152,6 +152,25 @@ table { width: 100%; border-collapse: collapse; }
 th, td { border-bottom: 1px solid var(--rule); padding: 0.4rem; text-align: left; }
 .empty { color: var(--muted); padding: 1rem 0; }
 
+.no-progress-note {
+  margin: 0.75rem 0 0;
+  padding: 0.7rem;
+  background: var(--panel);
+  border: 1px solid var(--amber);
+}
+
+.no-progress-note[data-status="incomplete"],
+.no-progress-note[data-status="refresh-needed"] {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+
+[data-field="update"] .no-progress-age,
+[data-field="update"] .no-progress-empty {
+  display: block;
+  margin-top: 0.35rem;
+}
+
 button.text-link {
   padding: 0;
   color: var(--cyan);

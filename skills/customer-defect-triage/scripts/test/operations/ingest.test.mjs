@@ -295,8 +295,18 @@ describe('ingestJira', () => {
     const stale = ingested.issues.find((row) => row.issueKey === 'BCIN-9182')
     const live = ingested.issues.find((row) => row.issueKey === 'BCVE-9108')
 
-    expect(stale).toMatchObject({ noProgress14Days: true, stale14d: true })
-    expect(live).toMatchObject({ noProgress14Days: false, stale14d: true })
+    expect(stale).toMatchObject({
+      noProgress14Days: true,
+      stale14d: true,
+      sourceMembership: { legacyFetched: false, legacyStale: true, noProgressCandidate: false },
+      operationalMember: true,
+    })
+    expect(live).toMatchObject({
+      noProgress14Days: false,
+      stale14d: true,
+      sourceMembership: { legacyFetched: true, legacyStale: true, noProgressCandidate: false },
+      operationalMember: true,
+    })
     expect(ingested.issues).toHaveLength(2)
   })
 
@@ -558,6 +568,15 @@ describe('ingestJira', () => {
     })
     expect(ingested.issues[0].lastMeaningfulProgressAt).toBe(progressAt)
     expect(ingested.issues[0].noProgress14Days).toBe(true)
+    expect(ingested.issues[0].noProgressComment).toMatchObject({
+      schemaVersion: 'no-progress-comment/v1',
+      state: 'eligible',
+      reason: 'stale-comment',
+      lastCommentAt: progressAt,
+      basis: 'latest-comment',
+      basisAt: progressAt,
+      asOf: NOW,
+    })
   })
 
   it('includes a live QAC unscheduled customer defect', async () => {
