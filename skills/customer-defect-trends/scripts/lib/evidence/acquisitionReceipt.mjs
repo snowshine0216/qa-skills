@@ -7,6 +7,7 @@ const KINDS = Object.freeze([
   'jira-issue', 'jira-comments', 'github-search', 'github-pr', 'github-files',
   'lineage', 'fix-containment', 'product-manifest', 'feature-pr-inventory',
   'confluence-page', 'portal-plan', 'planner-plan', 'xmind-attachment', 'execution-source',
+  'coverage-instrumentation', 'exposure-source',
 ])
 const STATES = Object.freeze([
   'captured', 'not-found-in-scope', 'permission-denied', 'unreachable', 'truncated',

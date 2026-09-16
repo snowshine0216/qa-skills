@@ -21,6 +21,7 @@ import { attachTestEvidenceEvents, ensureTestEvidenceStyles } from './test-evide
 import { renderFindings } from './render-findings.mjs'
 import { renderHealth } from './render-health.mjs'
 import { renderMetrics } from './render-metrics.mjs'
+import { renderComparisons } from './metrics/comparisons.mjs'
 import { renderPrevention } from './render-prevention.mjs'
 import { renderRank } from './render-rank.mjs'
 import { renderRca } from './render-rca.mjs'
@@ -59,6 +60,7 @@ const viewMain = () => {
   if (state.view === 'changes') {
     return renderMetrics(projection.analytics?.metrics, {
       cohort: projection.features, featureRelease: state.featureRelease,
+      inventoryFacts: projection.analytics?.inventoryFacts,
     }) + renderFeatureDetails(projection.features, state)
   }
   if (state.view === 'origins') {
@@ -73,7 +75,7 @@ const viewMain = () => {
     renderRank('customer', 'Customer', projection.rankings.customer, state),
   ].join('') + renderRelease(
     'calendar', 'Calendar-shaped Defect Release', projection.releases.calendar, state,
-  ) + renderRca(projection.rca, state.split)
+  ) + renderRca(projection.rca, state.split) + renderComparisons(projection.analytics?.findings, state)
 }
 
 const viewDrawer = () => (state.view === 'investigation' ? '' : renderDrawer(state.drawer)

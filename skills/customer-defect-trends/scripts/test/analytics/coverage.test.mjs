@@ -253,3 +253,38 @@ describe('partitionCoverage QNT-08', () => {
     expect(preCutoffChecks).toEqual(beforePre)
   })
 })
+
+describe('independent requirement census', () => {
+  it('independent requirement census keeps A2 G1 U2 denominator five', () => {
+    const requirementCensus = Object.freeze({ ids: Object.freeze(['q1', 'q2', 'q3', 'q4', 'q5']) })
+    const requirementCells = freezeCells([
+      cell('q1', 'covered'),
+      cell('q2', 'covered'),
+      cell('q3', 'gap'),
+    ])
+    const partitioned = partitionCoverage({
+      ...METRIC_CONTEXT,
+      requirementCensus,
+      requirementCells,
+    })
+    expect(partitioned.behavioral.Q).toBe(5)
+    expect(partitioned.behavioral.A).toBe(2)
+    expect(partitioned.behavioral.G).toBe(1)
+    expect(partitioned.behavioral.U).toBe(2)
+    expect(partitioned.behavioral.confirmedShare).toBe(2 / 5)
+    expect(partitioned.behavioral.resolvedShare).toBe(3 / 5)
+    expect(partitioned.behavioral.conditionalShare).toBe(2 / 3)
+    const rows = byMetricId(partitioned.metrics)
+    expect(rows['behavioral-plan-coverage'].value).toBe(2 / 5)
+    expect(rows['behavioral-plan-coverage'].denominator.ids).toEqual(['q1', 'q2', 'q3', 'q4', 'q5'])
+    expect(rows['behavioral-plan-coverage'].denominator.count).toBe(5)
+    expect(rows['behavioral-plan-coverage'].status).toBe('computed')
+
+    const empty = partitionCoverage({ ...METRIC_CONTEXT, requirementCensus: { ids: [] }, requirementCells: [] })
+    expect(empty.behavioral.Q).toBe(0)
+    expect(empty.behavioral.confirmedShare).toBeNull()
+    expect(empty.behavioral.resolvedShare).toBeNull()
+    expect(empty.behavioral.conditionalShare).toBeNull()
+    expect(byMetricId(empty.metrics)['behavioral-plan-coverage'].value).toBeNull()
+  })
+})

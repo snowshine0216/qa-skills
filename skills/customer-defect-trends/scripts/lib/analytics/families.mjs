@@ -60,6 +60,16 @@ const familyIdOf = (members) => {
   return uniqueSorted(pool)[0]
 }
 
+const mergeCdaProof = (members) => {
+  const proofs = members.map((row) => row.cdaProof).filter(Boolean)
+  const proven = proofs.find((proof) => (
+    proof.status === 'proven'
+    && proof.claim === 'introduction'
+    && proof.applicable !== false
+  ))
+  return proven ?? proofs[0] ?? null
+}
+
 const buildFamily = (members) => ({
   familyId: familyIdOf(members),
   aliases: uniqueSorted([
@@ -73,6 +83,7 @@ const buildFamily = (members) => ({
   },
   linkedChangeIds: uniqueSorted(members.flatMap((row) => row.linkedChangeIds ?? [])),
   surfaces: uniqueSorted(members.flatMap((row) => row.surfaces ?? [])),
+  cdaProof: mergeCdaProof(members),
 })
 
 export function joinDefectFamilies(findings) {

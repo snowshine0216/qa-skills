@@ -27,12 +27,22 @@ const gapUnit = (metricId) => {
   return SHARE_MARKERS.some((marker) => String(metricId).includes(marker)) ? 'share' : null
 }
 
-const firstByMetricId = (metrics) => {
-  const byId = new Map()
-  for (const metric of metrics ?? []) {
-    if (metric?.metricId && !byId.has(metric.metricId)) byId.set(metric.metricId, metric)
-  }
-  return byId
+function sameCanonical(left, right) {
+  return left.status === right.status
+    && Object.is(left.value, right.value)
+    && (left.reason ?? null) === (right.reason ?? null)
+}
+
+function indexCanonicalMetrics(metrics) {
+  return (metrics ?? []).reduce((state, metric) => {
+    if (!metric?.metricId) return state
+    const current = state.byId.get(metric.metricId)
+    if (current == null) {
+      return { byId: new Map(state.byId).set(metric.metricId, metric), conflicts: state.conflicts }
+    }
+    if (sameCanonical(current, metric)) return state
+    return { byId: state.byId, conflicts: new Set(state.conflicts).add(metric.metricId) }
+  }, { byId: new Map(), conflicts: new Set() })
 }
 
 const gapRecord = (metricId, context) => withholdMetric({
@@ -42,9 +52,19 @@ const gapRecord = (metricId, context) => withholdMetric({
   reason: GAP_REASONS[metricId] ?? 'no-denominator',
 })
 
+const conflictRecord = (metricId, context) => withholdMetric({
+  ...context,
+  metricId,
+  unit: gapUnit(metricId),
+  reason: 'duplicate-canonical-metric',
+})
+
 export function completeMetricSet(metrics, context = {}) {
-  const existing = firstByMetricId(metrics)
-  return METRIC_IDS.map((metricId) => existing.get(metricId) ?? gapRecord(metricId, context))
+  const indexed = indexCanonicalMetrics(metrics)
+  return METRIC_IDS.map((metricId) => {
+    if (indexed.conflicts.has(metricId)) return conflictRecord(metricId, context)
+    return indexed.byId.get(metricId) ?? gapRecord(metricId, context)
+  })
 }
 
 const idsOf = (part) => (Array.isArray(part?.ids) ? part.ids : null)

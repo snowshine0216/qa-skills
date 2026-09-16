@@ -1,0 +1,773 @@
+{
+  "schemaVersion": "cdt-stage5-contract-amendment-proposal/v1",
+  "status": "applied",
+  "baseRevision": 13,
+  "baseContractSha256": "760bbb93107b6b1be808c98a49f7515e71c4e5e10dea779af44c35e06b803ed1",
+  "stageId": "5",
+  "replacementStage": {
+    "milestone": "All 24 metric IDs have tested production presentation and real source-attempt dispositions, and eligible release/surface comparisons reconcile to their exact populations.",
+    "branch": "codex/cdt-recovery-s5",
+    "handoffPath": "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+    "transitionReceiptPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s5/transition-receipt.json",
+    "dependencies": [
+      "4"
+    ],
+    "workItems": [
+      "S5.1",
+      "S5.2",
+      "S5.3",
+      "S5.4",
+      "S5.5"
+    ],
+    "ownedChanges": [
+      {
+        "path": "skills/customer-defect-trends/scripts/acquire-metric-evidence.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/acquisitionReadiness.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/assemble.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/compatibility.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/compute.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/contrasts.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/deliveryChurn.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/eligibility.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/evidenceInput.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/executionMetrics.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/families.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/findings.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/hypothesisInputs.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/inputContract.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/outcomeCore.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/outcomeRecords.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/outcomes.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/reconciliation.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/schema.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/summarize.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/analytics/uncertainty.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/delivery/diff.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/http/metrics.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/projection/releaseBundle.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/ingestBundle.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisition.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionBudget.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionConfig.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/acquisitionReadiness.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/compute.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/eligibility.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/evidenceInput.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/executionMetrics.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/findings.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/inputContract.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/outcomes.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/ratios.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/metrics-capture.spec.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage5-capture-helpers.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/api.js",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/app.js",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/manager-events.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/metrics.css",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/metrics/comparisons.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/metrics/detail-state.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/metrics/presentation.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/render-members.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/render-metrics.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "skills/customer-defect-trends/static/state.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/capture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage5Capture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage5Fulfillment.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage5Identity.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/lib/evidence/stage5Journeys.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/scripts/prepare-stage5-capture.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/stage5Capture.test.mjs",
+        "disposition": "proposed"
+      },
+      {
+        "path": "tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs",
+        "disposition": "proposed"
+      }
+    ],
+    "automated": [
+      {
+        "id": "A5.1",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/analytics",
+          "skills/customer-defect-trends/scripts/test/delivery/churn.test.mjs",
+          "skills/customer-defect-trends/scripts/test/delivery/diff.test.mjs",
+          "skills/customer-defect-trends/scripts/test/evidence/acquisitionReceipt.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "mixed product window and duplicate identities cannot certify metric scope",
+          "retained evidence maps to calculator fields without inventing an independent census",
+          "metric readiness preserves limiting source attempts and original receipt digests",
+          "instrumentation and exposure receipts preserve canonical v1 history",
+          "infrastructure denominator includes actual blocked attempts while detection uses applicable completed attempts",
+          "canonical delivered churn cannot be replaced by a captured PR proxy",
+          "accepted introducing label without valid CDA receipt contributes no proven family",
+          "unknown factor outcome or scope never becomes a nonescape control",
+          "late change share withholds without complete ancestry and applicable cutoff",
+          "exact binomial simultaneous bounds retain multiplicity and unbounded ratios",
+          "comparison rows reconcile four cells and exclude purposive pilot controls",
+          "canonical overlap members produce union five without mixed scope pooling",
+          "independent requirement census keeps A2 G1 U2 denominator five",
+          "inference ineligibility preserves a computed descriptive table"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 14
+        }
+      },
+      {
+        "id": "A5.2",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs",
+          "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+          "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+          "skills/customer-defect-trends/scripts/test/http/metrics.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "persisted source evidence publishes all 24 canonical metrics with exact source dispositions",
+          "pinned metric detail and manager summary retain identical readiness scope and member hashes",
+          "comparison projection preserves exact cells exclusions and interval endpoint kinds",
+          "legacy metric readiness remains unknown and current publication failure retains prior version"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 4
+        }
+      },
+      {
+        "id": "A5.3",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs",
+          "skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "late metric response cannot replace the selected release drawer",
+          "24 metric presentation separates canonical delivery and acquisition readiness"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 2
+        }
+      },
+      {
+        "id": "A5.4",
+        "argv": [
+          "npx",
+          "playwright",
+          "test",
+          "--config",
+          "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+          "metrics.spec.mjs",
+          "--reporter=list"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "renders-all-24-metric-dispositions",
+          "drawer-members-reconcile-to-persisted-bundle",
+          "release-switch-invalidates-old-metric-detail",
+          "mobile-metric-reasons-remain-readable",
+          "comparison-members-and-uncertainty-reconcile-with-selected-scope"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 5
+        },
+        "environment": {
+          "CDT_RECOVERY_BROWSER_OUTPUT": "/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s5/metrics"
+        }
+      },
+      {
+        "id": "A5.5",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "tools/cdt-recovery/test/evidence/stage5Capture.test.mjs",
+          "tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs",
+          "tools/cdt-recovery/test/evidence/gateClosure.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "Stage5 fulfillment rejects missing metric source attempt and mismatched population",
+          "Stage5 capture rejects expected identity as observation and fixture as live",
+          "Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 3
+        }
+      },
+      {
+        "id": "A5.6",
+        "argv": [
+          "npx",
+          "playwright",
+          "test",
+          "--config",
+          "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+          "origins.spec.mjs",
+          "investigation.spec.mjs",
+          "applicability.spec.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "Statistics survives navigation",
+          "earlier bucket to matrix to ticket",
+          "independent release controls",
+          "URL round trip",
+          "mobile and keyboard",
+          "source-only observation is visible",
+          "six nodes are present and ordered for every ticket",
+          "customer key opens a dossier without familyId",
+          "source ticket kind is retained",
+          "fix record is not automatically introducing code",
+          "same source capture supports separate complaint judgments",
+          "PR link alone leaves artifact applicability unresolved",
+          "unknown after bounded search differs from never searched",
+          "node detail and browser back retain case selection and queue position",
+          "case versions are pinned across publication",
+          "current case read failure retains explicit stale identity",
+          "superseded case response cannot overwrite selected ticket",
+          "direct investigation reload resolves queue and selected case without origin filters",
+          "investigation mobile preserves queue dossier support action order without page overflow",
+          "case tests and Released changes open the same pinned auditable matrix",
+          "later attempts stay visible without historical coverage",
+          "missing history shows bounded receipt and next source"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 22
+        },
+        "environment": {
+          "CDT_RECOVERY_BROWSER_OUTPUT": "/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s5/regression"
+        }
+      },
+      {
+        "id": "A5.7",
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "mixed product window and duplicate identities cannot certify metric scope",
+          "retained evidence maps to calculator fields without inventing an independent census",
+          "metric readiness preserves limiting source attempts and original receipt digests",
+          "instrumentation and exposure receipts preserve canonical v1 history",
+          "infrastructure denominator includes actual blocked attempts while detection uses applicable completed attempts",
+          "canonical delivered churn cannot be replaced by a captured PR proxy",
+          "accepted introducing label without valid CDA receipt contributes no proven family",
+          "unknown factor outcome or scope never becomes a nonescape control",
+          "late change share withholds without complete ancestry and applicable cutoff",
+          "exact binomial simultaneous bounds retain multiplicity and unbounded ratios",
+          "comparison rows reconcile four cells and exclude purposive pilot controls",
+          "canonical overlap members produce union five without mixed scope pooling",
+          "independent requirement census keeps A2 G1 U2 denominator five",
+          "inference ineligibility preserves a computed descriptive table",
+          "persisted source evidence publishes all 24 canonical metrics with exact source dispositions",
+          "pinned metric detail and manager summary retain identical readiness scope and member hashes",
+          "comparison projection preserves exact cells exclusions and interval endpoint kinds",
+          "legacy metric readiness remains unknown and current publication failure retains prior version",
+          "late metric response cannot replace the selected release drawer",
+          "24 metric presentation separates canonical delivery and acquisition readiness",
+          "Stage5 fulfillment rejects missing metric source attempt and mismatched population",
+          "Stage5 capture rejects expected identity as observation and fixture as live",
+          "supplemental metric reads charge actual bounded attempts and preserve typed missing sources",
+          "Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts",
+          "metric acquisition CLI reads exact manifest through existing adapters and never publishes"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 25
+        },
+        "environment": {
+          "CLARIFICATION_RECALL_CORPUS_GATE": "1",
+          "GIT_CONFIG_COUNT": "1",
+          "GIT_CONFIG_KEY_0": "maintenance.auto",
+          "GIT_CONFIG_VALUE_0": "false"
+        },
+        "skipPolicy": {
+          "path": "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json",
+          "sha256": "19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992",
+          "approvalRef": null,
+          "remainingCount": 20,
+          "status": "proposed-reuse-awaiting-Stage5-approval",
+          "passCriterion": "npm exit0; every Stage5 mandatory title discovered/passed and unskipped; remaining skip must exactly match prior20 file/fullName/source digest/guard; no other skipped test allowed."
+        }
+      },
+      {
+        "id": "A5.8",
+        "argv": [
+          "npx",
+          "vitest",
+          "run",
+          "skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs"
+        ],
+        "cwd": ".",
+        "expectedTests": [
+          "supplemental metric reads charge actual bounded attempts and preserve typed missing sources",
+          "metric acquisition CLI reads exact manifest through existing adapters and never publishes"
+        ],
+        "assertions": {
+          "exitCode": 0,
+          "minimumTests": 2
+        }
+      }
+    ],
+    "visual": [
+      {
+        "id": "E5.1",
+        "urlState": "http://127.0.0.1:4320/statistics",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "actions": [
+          "select25.12 then25.11 then25.08 with drawer open",
+          "open each metric status/readiness class",
+          "open numerator and denominator members beyond16",
+          "repeat at390x844"
+        ],
+        "expectedVisibleClaims": [
+          "24 unique metric IDs per release",
+          "independent computation and acquisition statuses",
+          "exact full members scope and source reasons",
+          "no stale drawer after release switch"
+        ],
+        "artifactKinds": [
+          "html",
+          "png-desktop",
+          "png-mobile",
+          "fulfillment-receipt"
+        ]
+      },
+      {
+        "id": "E5.2",
+        "urlState": "http://127.0.0.1:4320/statistics",
+        "viewport": {
+          "width": 1440,
+          "height": 1000
+        },
+        "actions": [
+          "select release/surface comparison",
+          "open four cell populations and exclusions",
+          "inspect eligible hermetic and real noneligible data separately",
+          "repeat at390x844"
+        ],
+        "expectedVisibleClaims": [
+          "exact cells reconcile eligible IDs",
+          "unknown and immature members excluded explicitly",
+          "multilabel surfaces disclose overlap",
+          "method family alpha and unbounded labels preserved",
+          "candidate evidence is not relabelled live"
+        ],
+        "artifactKinds": [
+          "html",
+          "png-desktop",
+          "png-mobile",
+          "comparison-members"
+        ]
+      }
+    ],
+    "mandatorySourceAttempts": [
+      "diff and predecessor inventory",
+      "requirement inventory",
+      "execution attempts",
+      "coverage instrumentation or typed unavailability",
+      "exposure or typed unavailability"
+    ],
+    "decisionRefs": [],
+    "rollback": "Revert stage code while retaining versioned definitions, captures and prior bundle pointers."
+  },
+  "supplementalVerification": [
+    {
+      "argv": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "cwd": ".",
+      "expectedExitCode": 0
+    }
+  ],
+  "reason": "Exact Stage5 code/test/capture ownership and discovered-or-proposed test titles; preserve all other stages, milestone, branch and integration target. A5.8 is runtime acquisition test because contract requires each automated row to have at least one test; whitespace remains supplemental.",
+  "requiredApprovals": [
+    "Stage5 implementation-plan",
+    "D5-STATS",
+    "D5-BUDGET first bounded discovery pass only",
+    "D5-SKIPS exact retained census"
+  ],
+  "protectedPriorReceiptPolicy": "No Stage4 receipt, source capture or transition hash rewritten.",
+  "captureBindings": {
+    "argv": [
+      "node",
+      "tools/cdt-recovery/scripts/capture.mjs",
+      "--stage",
+      "5",
+      "--url",
+      "http://127.0.0.1:4320/statistics",
+      "--mode",
+      "live",
+      "--output-root",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/live-capture",
+      "--identity",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/capture-identity.json"
+    ],
+    "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+    "prepareArgv": [
+      "node",
+      "tools/cdt-recovery/scripts/prepare-stage5-capture.mjs",
+      "--source-manifest",
+      "docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json",
+      "--fulfillment",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/fulfillment-receipt.json",
+      "--output",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/capture-identity.json"
+    ],
+    "journeys": {
+      "S5-METRIC-FULFILLMENT": {
+        "evidenceId": "E5.1",
+        "assertions": "All24 IDs x3 releases source dispositions and exact member hashes; actual observed asset/API pins; mobile/readability capture."
+      },
+      "S5-COMPARISON-POPULATIONS": {
+        "evidenceId": "E5.2",
+        "assertions": "Selected release/surface eligible four-cell/excluded populations match exact persisted scope; metadata and real limitations visible."
+      }
+    },
+    "projects": [
+      "recovery-desktop",
+      "recovery-mobile"
+    ],
+    "requiredJourneyIds": [
+      "S5-METRIC-FULFILLMENT@recovery-desktop",
+      "S5-COMPARISON-POPULATIONS@recovery-desktop",
+      "S5-METRIC-FULFILLMENT@recovery-mobile",
+      "S5-COMPARISON-POPULATIONS@recovery-mobile"
+    ],
+    "identityRule": "Prepare expected complete asset graph and source/bundle references from retained bytes independently; observed identity from actual responses/assets only. Failed4320 captured separately. Candidate-isolated must name actual URL and retains unresolved real-instance-acceptance."
+  },
+  "sourceAttemptProposal": {
+    "path": "docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json",
+    "sha256": "5f47d6dc72c25616f35db86fab990d106c092367a7c69cd7ecf49248596f1609"
+  },
+  "appliedRevision": 14,
+  "appliedContractSha256": "196c28ccce50a07bbed045c281536a4515d2d8635125829fff21e4206999a842",
+  "approvalRef": "user-message:2026-09-16-approve-and-implement-stage5",
+  "appliedAt": "2026-09-15T22:08:24.765Z",
+  "supplements": [
+    {
+      "id": "stage5-ownership-amendment-r15",
+      "status": "applied",
+      "baseRevision": 14,
+      "baseContractSha256": "196c28ccce50a07bbed045c281536a4515d2d8635125829fff21e4206999a842",
+      "appliedRevision": 15,
+      "appliedContractSha256": "27e0980c8ad133bb2755befcf0abcc32dc7ec6aada0c857f140b88eef464ce36",
+      "approvalRef": "user-message:2026-09-16-continue-handoff-make-stage-done-successful",
+      "appliedAt": "2026-09-16T02:37:06.110Z",
+      "addedOwnedChanges": [
+        "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs",
+        "skills/customer-defect-trends/scripts/lib/analytics/ratios.mjs",
+        "skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs",
+        "skills/customer-defect-trends/scripts/test/http/server.test.mjs",
+        "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionLocal.mjs",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionOutput.mjs",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionReceipts.mjs",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionRemote.mjs",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionSelect.mjs",
+        "skills/customer-defect-trends/scripts/test/runtime/metricAcquisitionHarness.mjs",
+        "skills/customer-defect-trends/scripts/lib/evidence/inlineReviewedHtml.mjs",
+        "skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs",
+        "tools/cdt-recovery/scripts/lib/evidence/stage5FulfillmentFixture.mjs",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s5/S5-parent-verification.json"
+      ],
+      "addedMetadataOnlyChanges": [
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s5/S5-parent-verification.json"
+      ],
+      "verificationChanges": {
+        "A5.1": {
+          "argvAppended": [
+            "skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs"
+          ],
+          "expectedTestsAppended": [
+            "lists stylesheet hrefs in document order",
+            "lists css url() targets without rewriting them",
+            "encodes woff2 bytes as a font data URI",
+            "rewrites mapped font urls and leaves other urls unchanged",
+            "inlines known stylesheets and leaves unknown links",
+            "inlines CSS and embeds a mapped font as a data URI",
+            "leaves an unresolved stylesheet link in place"
+          ]
+        },
+        "A5.7": {
+          "expectedTestsAppended": [
+            "lists stylesheet hrefs in document order",
+            "lists css url() targets without rewriting them",
+            "encodes woff2 bytes as a font data URI",
+            "rewrites mapped font urls and leaves other urls unchanged",
+            "inlines known stylesheets and leaves unknown links",
+            "inlines CSS and embeds a mapped font as a data URI",
+            "leaves an unresolved stylesheet link in place"
+          ]
+        }
+      },
+      "coldReview": {
+        "reviewerId": "r15_cold_ownership_review",
+        "verdict": "safe-to-own"
+      },
+      "reason": "Stage 5 implementation split metricAcquisition into bounded modules, added the reviewed-HTML inliner used by the E5 capture helper, added the fulfillment fixture used by gate tests, and updated analytics consumers/tests; these files are required for the owned code to parse and pass but were outside the r14 frozen owned set."
+    }
+  ]
+}

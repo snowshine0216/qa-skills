@@ -23,10 +23,10 @@ const isOutcomeEligible = (change) => (
   !isRework(change) && (change.outcome === 'escape' || change.role !== 'unknown')
 )
 
-const isProven = (family, introducingIds) => {
+const isProven = (family) => {
   const proof = family.cdaProof
-  if (proof?.status === 'proven' && proof?.claim === 'introduction') return true
-  return (family.linkedChangeIds ?? []).some((id) => introducingIds.has(id))
+  if (proof?.status !== 'proven' || proof?.claim !== 'introduction') return false
+  return proof.applicable !== false
 }
 
 function scopedCustomerFamilies(families, cutoffAt) {
@@ -65,7 +65,7 @@ function firstEscapeDays(changes, customerFamilies, nSet) {
 function outcomeScope(input) {
   const asOf = input.asOf ?? input.window?.asOf
   const windowDays = input.windowDays ?? input.window?.days
-  const window = input.window ?? { days: windowDays, asOf, mature: true }
+  const window = input.window ?? { days: windowDays, asOf }
   const census = input.census ?? {}
   const changes = Array.isArray(census.changes) ? census.changes : []
   const split = splitCensusForWindow({ census, windowDays, asOf })

@@ -150,4 +150,48 @@ describe('closure dispatch binding', () => {
     expect(validatePacketArtifact({ receipt: value.receipts, expected, readArtifact: () => value.bytes }))
       .toMatchObject({ valid: true, packetDigest: value.packet.packetDigest, issues: [] })
   })
+
+  test('Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts', async () => {
+    const { evaluateClosure } = await loadGate()
+    const { stage5FulfillmentArtifact, unattemptedFulfillmentArtifact } = await import('../../scripts/lib/evidence/stage5FulfillmentFixture.mjs')
+    const bundle = stage5FulfillmentArtifact()
+    const value = await closureFixture()
+    value.stage = { ...value.stage, id: '5', automated: [], visual: [{ id: 'E5.1' }, { id: 'E5.2' }] }
+    const visual = (sha256) => ({ evidenceId: 'x', mode: 'live', sourceMode: 'live', artifacts: [{ path: bundle.path, sha256, kind: 'fulfillment' }] })
+    const visuals = (sha256) => [{ ...visual(sha256), evidenceId: 'E5.1' }, { ...visual(sha256), evidenceId: 'E5.2' }]
+    value.receipts = { ...value.receipts, testRuns: [], visualArtifacts: visuals(bundle.sha256) }
+    const readOf = (map) => (path) => path === value.receipts.packetArtifact.path ? value.bytes : map.get(path)?.bytes
+    const valid = { valid: true, issues: [] }
+    const validators = {
+      validateContract: () => valid, assessReadiness: () => valid, verifyRepositoryBindings: () => value.repository,
+      validatePacketArtifact: () => valid, validateOwnershipEvidence: () => ({ ...valid, ownership: { digest: hash('3') } }),
+      adaptBrowserCapture: () => valid, validateReceipts: () => valid, validateModelPolicy: () => valid,
+      validateTopology: () => valid, validateDispatchBindings: () => valid,
+      validatePersonalInstallationReceipt: () => ({ valid: true, digest: hash('9'), issues: [] }),
+      validateApproval: (input) => ({ valid: input.evidenceValid === true, issues: input.evidenceValid ? [] : [{ code: 'APPROVAL_EVIDENCE_INVALID' }] }),
+    }
+    const run = (receipts, reader, extra = {}) => evaluateClosure({
+      ...value, ...extra, receipts, sourceOutcome: valid, readArtifact: reader,
+      readRepositoryBytes: () => Buffer.from('repository'), repositoryRoot: '.',
+      collectCurrentInventory: async () => ({ digest: hash('2') }),
+      readRepositoryState: async () => ({ actual: {} }), readModelState: async () => modelState, readText: async () => '',
+      validators: extra.validators ?? validators,
+    })
+    const codesOf = (outcomes) => outcomes.flatMap((row) => row.issues ?? []).map((row) => row.code)
+    const accepted = await run(value.receipts, readOf(bundle.artifacts))
+    expect(codesOf(accepted)).not.toContain('MISSING_STAGE5_FULFILLMENT')
+    expect(accepted.some((row) => row.valid === false)).toBe(false)
+    const missing = await run({ ...value.receipts, visualArtifacts: [
+      { evidenceId: 'E5.1', mode: 'live', sourceMode: 'live', artifacts: [{ path: 's5/e51.png', sha256: hash('p'), kind: 'png' }] },
+      { evidenceId: 'E5.2', mode: 'live', sourceMode: 'live', artifacts: [{ path: 's5/e52.png', sha256: hash('p'), kind: 'png' }] },
+    ] }, readOf(bundle.artifacts))
+    expect(codesOf(missing)).toContain('MISSING_STAGE5_FULFILLMENT')
+    const tampered = await run(value.receipts, (path) => path === bundle.path ? Buffer.from('{"tampered":true}\n') : readOf(bundle.artifacts)(path))
+    expect(codesOf(tampered)).toContain('TAMPERED_SOURCE_DIGEST')
+    const unattempted = unattemptedFulfillmentArtifact(bundle)
+    expect(codesOf(await run({ ...value.receipts, visualArtifacts: visuals(unattempted.sha256) }, readOf(unattempted.artifacts)))).toContain('MANDATORY_NOT_ATTEMPTED')
+    const stage0 = await closureFixture()
+    const prior = await run(stage0.receipts, () => stage0.bytes, { ...stage0, validators: { ...validators, validateApproval: () => valid, verifyRepositoryBindings: () => stage0.repository } })
+    expect(codesOf(prior)).not.toContain('MISSING_STAGE5_FULFILLMENT')
+  })
 })

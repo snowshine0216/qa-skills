@@ -1,0 +1,124 @@
+{
+  "schemaVersion": "cdt-stage5-parent-verification/v1",
+  "stageId": "5",
+  "stageAccepted": false,
+  "committed": false,
+  "branch": "codex/cdt-recovery-s5",
+  "head": "b7edd0db2435bdb69081882e24219f6774d3f513",
+  "packetDigest": "8ce96954f38b4efeb89959707d2f9cb58ce0a9294204b06ba63eead670f0fb7d",
+  "skipPolicySha256": "19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992",
+  "productionCurrentJsonMtime": "2026-09-08T16:08:04",
+  "productionCurrentJsonUnchanged": true,
+  "automated": {
+    "A5_1": {
+      "result": "pass",
+      "tests": 252,
+      "files": 39
+    },
+    "A5_2": {
+      "result": "pass",
+      "tests": 21,
+      "files": 4
+    },
+    "A5_3": {
+      "result": "pass",
+      "tests": 9,
+      "files": 2
+    },
+    "A5_4": {
+      "result": "pass",
+      "tests": 10,
+      "skips": 0,
+      "projects": [
+        "recovery-desktop",
+        "recovery-mobile"
+      ]
+    },
+    "A5_5": {
+      "result": "pass",
+      "tests": 10,
+      "files": 4,
+      "requiredTitles": 5
+    },
+    "A5_6": {
+      "result": "pass",
+      "tests": 44,
+      "skips": 0
+    },
+    "A5_7": {
+      "result": "pass",
+      "command": "CLARIFICATION_RECALL_CORPUS_GATE=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=maintenance.auto GIT_CONFIG_VALUE_0=false npm test",
+      "exit": 0,
+      "vitest": {
+        "filesPassed": 2593,
+        "filesSkipped": 2,
+        "testsPassed": 27566,
+        "testsSkipped": 20,
+        "totalTests": 27588
+      },
+      "gates": [
+        "JavaScript (vitest)",
+        "Isolation gate",
+        "Bash (bats)",
+        "Bash (cleanup-strays)"
+      ],
+      "skipCensus": "20 skipped tests; remainingCount 20; skip-policy file/guard SHA unchanged"
+    },
+    "A5_8": {
+      "result": "pass",
+      "dryRunExit": 0,
+      "liveFirstPassExit": 0,
+      "remoteTransport": 4,
+      "declaredRequests": 6
+    }
+  },
+  "acquisition": {
+    "dryRunRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/first-pass-dry-run",
+    "firstPassRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/first-pass",
+    "receiptsSha256": "911d7f1d16ca8e627fa65907490e7f12fd411a3cd68e832479e63dcce40baa99",
+    "sourceIndexSha256": "24e5d632db6c5b0367eef490ec4bb0e019c055c6325d05115d151d0ddab4a30d",
+    "evidenceInputSha256": "a969c9a9ba411755543d392491a1f6eaf2a3a6b1865fc47cdc85ac217cb7758f",
+    "cliCheckpointSha256": "40d5da9a254050cb92c8b0da72884b056513d53869726a9110b1a6e00d33a058",
+    "parentCheckpointPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/discovery-checkpoint.json",
+    "parentCheckpointSha256": "c717c76761b442d82f2531cb9cb853f6e6967f3a922407dce88e3c5ea88be69f",
+    "receiptCount": 42,
+    "captured": 40,
+    "identityUnresolvedBodies": 2,
+    "independentQAdmission": false,
+    "publishedCurrentJson": false
+  },
+  "capture": {
+    "live": {
+      "url": "http://127.0.0.1:4320/statistics",
+      "exit": 3,
+      "code": "LIVE_INSTANCE_UNAVAILABLE",
+      "realInstanceAcceptance": false,
+      "receiptSha256": "01fad0efa146819333b976f0a58c0db087e4baebb5d35cc0f773f491979b4376"
+    },
+    "isolated": {
+      "url": "http://127.0.0.1:56959/",
+      "mode": "candidate-isolated",
+      "exit": 0,
+      "realInstanceAcceptance": false,
+      "receiptSha256": "abd600f15722dc424578cb38f5428f4f230ecaec97d52ebdcaa684ac4a0db808",
+      "journeys": 4
+    }
+  },
+  "eyeball": {
+    "E5_1": {
+      "status": "pending-human",
+      "label": "candidate-isolated only",
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/eyeball/metric-review.html"
+    },
+    "E5_2": {
+      "status": "pending-human",
+      "label": "candidate-isolated only",
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/eyeball/comparison-review.html"
+    }
+  },
+  "rp5": "CP5-SOURCES-1 written. Artifact registry, instrumentation store, and exposure feed remain not-attempted. No automatic follow-up fetch.",
+  "gitDiffCheck": {
+    "command": "git diff --check",
+    "exit": 0
+  }
+}

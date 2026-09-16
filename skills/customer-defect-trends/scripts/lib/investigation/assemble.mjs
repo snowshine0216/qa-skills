@@ -9,12 +9,19 @@ import { buildSourceObservation } from './observations.mjs'
 
 const asOutcomeFlag = (value) => value === true || value === 'escape'
 
+const knownFactor = (value) => value === true || value === false
+const knownOutcomeFlag = (value) => (
+  value === true || value === false || value === 'escape' || value === 'no-known-escape'
+)
+
 export function eligibleContrastRows(eligibility) {
-  return (eligibility?.eligible ?? []).map((row) => ({
-    id: row.id,
-    factor: row.factor === true,
-    outcome: asOutcomeFlag(row.outcome),
-  }))
+  return (eligibility?.eligible ?? [])
+    .filter((row) => knownFactor(row.factor) && knownOutcomeFlag(row.outcome))
+    .map((row) => ({
+      id: row.id,
+      factor: row.factor === true,
+      outcome: asOutcomeFlag(row.outcome),
+    }))
 }
 
 export function resolveContrastInput(input, timing = {}) {

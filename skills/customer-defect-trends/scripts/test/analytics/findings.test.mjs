@@ -157,3 +157,32 @@ describe('counterexamples and input isolation', () => {
     expect(JSON.stringify(rows)).toBe(before)
   })
 })
+
+describe('inference eligibility axis', () => {
+  it('inference ineligibility preserves a computed descriptive table', () => {
+    const rows = freezeContrastRows([
+      { id: 'n11', factor: true, outcome: true },
+      { id: 'n10', factor: true, outcome: false },
+      { id: 'n01', factor: false, outcome: true },
+      { id: 'n00', factor: false, outcome: false },
+    ])
+    const finding = describeTwoByTwo({ rows })
+    expect(finding.table.status).toBe('computed')
+    expect(finding.table.n11).toBe(1)
+    expect(finding.table.n10).toBe(1)
+    expect(finding.table.n01).toBe(1)
+    expect(finding.table.n00).toBe(1)
+    expect(finding.table.status).not.toBe('not-evaluable')
+    expect(['computed', 'withheld', 'not-estimable', 'deferred', 'uncertified']).toContain(finding.table.status)
+    expect(finding.comparison.uncertainty.eligibility).toEqual({
+      status: 'not-evaluable',
+      reason: 'inference-not-eligible',
+    })
+    expect(finding.uncertainty.eligibility).toEqual({
+      status: 'not-evaluable',
+      reason: 'inference-not-eligible',
+    })
+    expect(finding.uncertainty.method).toBe('none-exact-census')
+    expect(finding.status).toBeUndefined()
+  })
+})

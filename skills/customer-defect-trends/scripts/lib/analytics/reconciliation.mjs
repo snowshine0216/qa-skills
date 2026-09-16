@@ -1,4 +1,9 @@
-const idsOf = (part) => Array.isArray(part?.ids) ? [...part.ids].sort() : []
+const listed = (value) => (Array.isArray(value) ? [...value] : [])
+
+const idsOf = (part, packedIds) => {
+  if (Array.isArray(part?.ids)) return [...part.ids].sort()
+  return listed(packedIds).sort()
+}
 
 const receiptChurn = (receipts) => receipts.reduce((total, receipt) => {
   if (receipt?.capture?.status !== 'captured') return total
@@ -12,20 +17,23 @@ const receiptChurn = (receipts) => receipts.reduce((total, receipt) => {
   }
 }, { additions: 0, deletions: 0, churn: 0, receiptCount: 0 })
 
-const metricRows = (metrics) => [...(metrics ?? [])]
-  .map((metric) => ({
-    metricId: metric.metricId,
-    status: metric.status,
-    value: metric.value,
-    unit: metric.unit,
-    reason: metric.reason,
-    measurementKind: metric.measurementKind ?? null,
-    numeratorIds: idsOf(metric.numerator),
-    denominatorIds: idsOf(metric.denominator),
-  }))
+const metricRows = (metrics, memberships) => [...(metrics ?? [])]
+  .map((metric) => {
+    const packed = memberships?.[metric.metricId]
+    return {
+      metricId: metric.metricId,
+      status: metric.status,
+      value: metric.value,
+      unit: metric.unit,
+      reason: metric.reason,
+      measurementKind: metric.measurementKind ?? null,
+      numeratorIds: idsOf(metric.numerator, packed?.numeratorIds),
+      denominatorIds: idsOf(metric.denominator, packed?.denominatorIds),
+    }
+  })
   .sort((left, right) => left.metricId.localeCompare(right.metricId))
 
-export function buildMetricReconciliation({ release, metrics, prEvidence } = {}) {
+export function buildMetricReconciliation({ release, metrics, prEvidence, memberships } = {}) {
   return {
     schemaVersion: 'customer-defect-trends-metric-reconciliation/v1',
     release: release ?? null,
@@ -38,6 +46,6 @@ export function buildMetricReconciliation({ release, metrics, prEvidence } = {})
       role: receipt.role?.role ?? 'unknown',
       predecessorStatus: receipt.predecessor?.status ?? 'unknown',
     })).sort((left, right) => left.pr.localeCompare(right.pr)),
-    metrics: metricRows(metrics),
+    metrics: metricRows(metrics, memberships),
   }
 }

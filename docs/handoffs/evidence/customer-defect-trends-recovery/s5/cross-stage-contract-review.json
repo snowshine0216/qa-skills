@@ -1,0 +1,371 @@
+{
+  "reviewType": "cross-stage",
+  "reviewerId": "stage5_sources_independent_cross_stage",
+  "planSha256": "1b13e3f5648c73637c0cb67cf7619eb982dde1cdef240c89b9b8a8aa8f640979",
+  "workItemIds": [
+    "S5.1",
+    "S5.2",
+    "S5.3",
+    "S5.4",
+    "S5.5"
+  ],
+  "findings": [
+    {
+      "issueId": "S5-XC-01",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S5.1"
+      ],
+      "decision": "Stage4 requirement and receipt identity boundaries are preserved by the proposed adapter; continue using compound scope/requirement/attempt references and existing coverageScopes without pooled Q.",
+      "evidence": [
+        "S5.1 contract.identity and verification case retained evidence maps to calculator fields without inventing an independent census explicitly preserve Stage4 compound references and incompatible coverage scopes.",
+        "docs/plans/customer-defect-trends-recovery/stage4-data-contract.md: Independent requirement producer, Compound identities, Analytics adapter.",
+        "skills/customer-defect-trends/scripts/lib/evidence/requirementInventory.mjs: readRequirementInventory rejects test-plan census and requires census authority for complete.",
+        "skills/customer-defect-trends/scripts/lib/evidence/coverageAnalytics.mjs: buildCoverageAnalyticsInput returns coverage=null for zero/multiple scopes; executedChecksFor joins original attemptRef and excludes nonapplicable/noncompleted checks.",
+        "skills/customer-defect-trends/scripts/lib/evidence/acquisitionReceipt.mjs: receiptMaterial/receiptDigest own canonical original receipt identity; proposed new kinds are additive, original bytes remain unchanged."
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S5-XC-02",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S5.2",
+        "S5.3",
+        "S5.4"
+      ],
+      "decision": "Resolved at plan level: S5.2 retains existing five metric statuses and defines comparison.uncertainty.eligibility with eligible/not-evaluable and separate inference-not-eligible reason. A computed descriptive table is preserved. Planned implementation/tests remain unexecuted.",
+      "evidence": [
+        "stage5/implementation-plan.json S5.2 contract.schema customer-defect-trends-metric/v3 and contract.states adds inference-not-eligible.",
+        "skills/customer-defect-trends/scripts/lib/analytics/schema.mjs METRIC_STATUSES permits computed,withheld,not-estimable,deferred,uncertified.",
+        "quantitative-implementation.md section5 Uncertainty implementation requires exact descriptive tables with inference-not-eligible reason when inference cannot be defended.",
+        "S5.3 comparison DTO and S5.4 cards/drawer consume status and inference metadata separately; explicit field placement prevents consumers withholding a valid descriptive result."
+      ],
+      "materiality": true,
+      "authority": "parent plan owner",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "Stage5 planning revision2 canonical 1e7d7d9559c2a8f85d145543ae9c1a8a2a72a3378ae356c5ac3c4904ba71ac44",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json"
+          ],
+          "tests": [
+            "Planned, not executed: exact binomial simultaneous bounds retain multiplicity and unbounded ratios",
+            "Planned, not executed: comparison projection preserves exact cells exclusions and interval endpoint kinds"
+          ],
+          "planningVerification": "Read S5.2 contract.states and inferenceAxis; only existing metric statuses remain."
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S5-XC-03",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S5.3"
+      ],
+      "decision": "Additive metric and comparison metadata has a named persistence/API/UI path and maintains Stage6 claim boundaries; source observations remain distinct from comparative associations and proof status must not imply accepted source equals proof.",
+      "evidence": [
+        "S5.3 buildReleaseBundleCandidate -> projectReleaseBundle -> pinned createMetricsHandlers and manager summary; readiness,scopeDigest,membershipRefs,comparison and exclusions have explicit consumers.",
+        "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs projectQuantitative currently exposes sourceObservations separately and findingFields drops most association detail; S5.3 expressly owns that projection extension.",
+        "quantitative-implementation.md section6 reserves three-claim findings envelope and prevention lifecycle for Stage6; S5.3 compatibility preserves Stage2 observations/Stage4 testEvidence and does not claim Stage6 completion.",
+        "S5.3 verification includes packed21-member source-to-disk-to-pinned-detail roundtrip and stale context rejection; source/public digest domains stay distinct."
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S5-XC-04",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S5.4"
+      ],
+      "decision": "Runner routing is compatible with proposed test paths. New Stage5 titles remain proposed and must be discovered during RED; existing regression discovery was executed successfully.",
+      "evidence": [
+        "vitest.config.js excludes **/scripts/test/browser/recovery/*.spec.mjs while ordinary .test.mjs paths are included.",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs testDir is recovery, testMatch *.spec.mjs and projects are recovery-desktop1440x1000/recovery-mobile390x844.",
+        "Executed npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs investigation.spec.mjs applicability.spec.mjs --list; exit0,44 tests in3 files,22 per viewport.",
+        "S5.4 owns proposed metrics.spec.mjs plus ordinary render-metrics.test.mjs/metric-state.test.mjs and request-generation state modules; generation binds selected release/bundle and close invalidation."
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S5-XC-05",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S5.5"
+      ],
+      "decision": "Resolved at plan level: S5.5 explicitly owns closureOutcomes.mjs and gateClosure.test.mjs. Actual check->evaluateClosure->closureValidationOutcomes->closureEvidence calls validateStage5Fulfillment on the same digest-bound artifact in effective E5.1/E5.2 after lineage selection; outcome participates in evidenceValid and approval. Gate RED and valid Stage4 control are specified; code/tests remain unexecuted.",
+      "evidence": [
+        "S5.5 greenChange files own capture.mjs,stage5Capture,stage5Fulfillment,stage5Identity,prepare-stage5-capture and runtime acquisition; no check.mjs/closureOutcomes/gate adapter ownership or caller function is declared.",
+        "tools/cdt-recovery/scripts/check.mjs runCheck -> evaluateClosure -> tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs closureValidationOutcomes.",
+        "closureValidationOutcomes currently checks generic receipt/browser/approval/lineage outcomes; no Stage5 fulfillment artifact is loaded or validated.",
+        "tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs adaptBrowserCapture checks generic capture identity/artifact paths and modes, not72 metric source-attempt/population reconciliation.",
+        "S5.5 verification cases name validateStage5Fulfillment unit rejection and capture identity rejection; no actual closure-hook missing/tampered fulfillment case exists in the planned test bindings."
+      ],
+      "materiality": true,
+      "authority": "parent plan owner",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "Stage5 planning revision2 canonical 1e7d7d9559c2a8f85d145543ae9c1a8a2a72a3378ae356c5ac3c4904ba71ac44",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/contract-amendment.json"
+          ],
+          "tests": [
+            "Planned, not executed: Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts",
+            "Planned, not executed: existing Stage4 gate control remains unchanged"
+          ],
+          "planningVerification": "S5.5 contract.closureConsumer includes root-confined read/hash, complete72 row validation and typed gate rejection. Ownership union includes closureOutcomes.mjs and gateClosure.test.mjs."
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S5-XC-06",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S5.5"
+      ],
+      "decision": "First-pass acquisition boundary is now concrete and compatible with existing adapters; authorization remains D5-BUDGET. Three known Confluence history/body queries nominal6/hard12 requests with180s/15s bounds/concurrency1/one transient retry, no continuation or redirect; later source authorities remain research prerequisites and do not certify closure.",
+      "evidence": [
+        "stage5/readiness.json D5-BUDGET is open-material; quantitative-implementation.md requires exact releases/cases/canonicalPRs/fields/provider/queries/page and measured cost bounds before provider reads.",
+        "source-inventory-audit.json clarificationEliminationAddendum supplies retained Confluence page5466423374,6619136038,6564085774 and nominal6-request history/body first pass; Q requires independently admitted requirement table.",
+        "r13 source audit has28 not-attempted rows and2 incomplete planner rows; no complete independentQ or artifact-backed release census; later26.09 original attempts excluded from25.11.",
+        "S5.5 runtime acquisition test explicitly preserves0requests/not-attempted for absent adapter and rejects QA-title-as-Q; frozen all-actual-attempt denominator needs no new decision.",
+        "Revision2 source-attempt-proposal uses actual source.id and cutoff.at/cutoff.kind selectors; read-only verification mapped BCDA-6766 to1 case and BCIN-9122 to2 cases. Complaint cutoff explicitly only limits source availability, never pre-release validation.",
+        "lib/confluence/version-content.mjs listPageVersions accepts budget.maxPages/maxRequests and provider-default page size; proposal uses1/1 and null pageSize. Exact-body method accepts version/fetchImpl/signal and rejects resolved-version mismatch.",
+        "lib/confluence/http.mjs defaults maxRetries2/maxRedirects5. Proposal therefore requires injected charged fetch boundary that blocks third transport attempt/redirect before I/O and measures actual calls separately from method counts; planned subprocess test exercises these paths."
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S5-XC-07",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S5.1",
+        "S5.2",
+        "S5.3",
+        "S5.4",
+        "S5.5"
+      ],
+      "decision": "Closure hook path and integration order are now explicit; dispatch must still freeze an amended ownership/verification contract, final packet digest and independently reconciled reviews before code. Null packet digest is a preparation blocker, not wildcard. D5-STATS and D5-SKIPS are already surfaced decisions and require authority reconciliation rather than silent implementation.",
+      "evidence": [
+        "stage5/implementation-plan.json closureGateHook argv uses absolute primary-output s5/closure-receipt.json and evidence-root, kept worktree cwd, stage5, expected ready/emptyissues; packetSha256=null explicitly blocked.",
+        "proposedOwnershipAmendment is union of exact file owners; active execution-contract.json revision13 has not yet been amended for those paths/checks.",
+        "stage5/readiness.json reports open D5-STATS,D5-BUDGET,D5-SKIPS; no unaccounted reviewItems.",
+        "Stage5 branch codex/cdt-recovery-s5 integrates only codex/cdt-recovery; Stage6 requires next fresh session and receives versioned source/definition/member evidence."
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S5-XC-08",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S5.1",
+        "S5.2",
+        "S5.3",
+        "S5.4",
+        "S5.5"
+      ],
+      "decision": "Cross-stage check: the r15 paths lie inside pathCatalog roots skills/customer-defect-trends/ and tools/cdt-recovery/, do not overlap protectedForeignPaths or any successor stage's ownedChanges, and add no Stage 6 scope. 1 path(s) are also owned by a closed predecessor stage (same precedent as the 12 Stage 4 overlaps already in r14); Stage 5 owns their current hunks. A5.1 argv and A5.1/A5.7 expected titles grow by the seven inlineReviewedHtml tests; no other verification row changes.",
+      "evidence": [
+        "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/lib/analytics/ratios.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/test/http/server.test.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionLocal.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionOutput.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionReceipts.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionRemote.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionSelect.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/test/runtime/metricAcquisitionHarness.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/lib/evidence/inlineReviewedHtml.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "tools/cdt-recovery/scripts/lib/evidence/stage5FulfillmentFixture.mjs: within pathCatalog root; not in protectedForeignPaths; not owned by stages 6-7",
+        "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs: also owned by closed stage 4",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s5/S5-parent-verification.json: metadata-only evidence projection owned by Stage 5"
+      ],
+      "materiality": true,
+      "authority": "user-message:2026-09-16-continue-handoff-make-stage-done-successful",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-continue-handoff-make-stage-done-successful",
+          "files": [
+            "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs",
+            "skills/customer-defect-trends/scripts/lib/analytics/ratios.mjs",
+            "skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs",
+            "skills/customer-defect-trends/scripts/test/http/server.test.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionLocal.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionOutput.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionReceipts.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionRemote.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionSelect.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/metricAcquisitionHarness.mjs",
+            "skills/customer-defect-trends/scripts/lib/evidence/inlineReviewedHtml.mjs",
+            "skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/stage5FulfillmentFixture.mjs",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s5/S5-parent-verification.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json"
+          ],
+          "tests": [
+            "npx vitest run skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs skills/customer-defect-trends/scripts/test/http/server.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    }
+  ],
+  "reviewScope": "Independent cross-stage planning review; source-audit author did not author plan. Read-only repository/source review and Playwright --list discovery; no implementation or provider access.",
+  "readinessSnapshot": {
+    "ready": false,
+    "semanticReviewRequired": true,
+    "issues": [
+      {
+        "itemId": "S5.2",
+        "code": "OPEN_MATERIAL_DECISION",
+        "field": "openDecisions[0].material",
+        "message": "Approve proposed exact-binomial simultaneous risk bounds: global alpha .05, two arms per single comparison (per-arm .025), eight arms for four confirmatory hypotheses (per-arm .00625); only justified predeclared independent Bernoulli designs infer, other tables descriptive with explicit inference-not-eligible."
+      },
+      {
+        "itemId": "S5.5",
+        "code": "OPEN_MATERIAL_DECISION",
+        "field": "openDecisions[0].material",
+        "message": "Approve only source-attempt-proposal.json first bounded discovery pass: exact retained source/run files plus3 known Confluence history/body candidates,6 nominal requests,12 hard cap including one retry each,180seconds,concurrency1,no continuation/redirect. After checkpoint any new artifact/instrumentation/exposure source requires an exact observed locator/scope/budget proposal; this does not finish mandatory acquisition."
+      },
+      {
+        "itemId": "S5.5",
+        "code": "OPEN_MATERIAL_DECISION",
+        "field": "openDecisions[1].material",
+        "message": "Approve Stage5 reuse of exactly the20 Stage4 unrelated hash-bound skipped test rows only when file/fullName/source digest and guard reason remain unchanged; all Stage5 mandatory tests execute with zero skips and npm test exits0."
+      }
+    ],
+    "reviewItems": []
+  },
+  "conclusion": "User approved D5-STATS, D5-BUDGET and D5-SKIPS. Technical planning findings remain resolved; product RED/GREEN is not claimed. Ownership amendment r15 (user-message:2026-09-16-continue-handoff-make-stage-done-successful) adds the load-bearing Stage 5 paths; product RED/GREEN is not claimed by this binding.",
+  "verifiedRunnerDiscovery": {
+    "command": "npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs investigation.spec.mjs applicability.spec.mjs --list",
+    "exitCode": 0,
+    "testCount": 44,
+    "fileCount": 3
+  },
+  "deltaReview": {
+    "revision": 2,
+    "canonicalPlanDigest": "1e7d7d9559c2a8f85d145543ae9c1a8a2a72a3378ae356c5ac3c4904ba71ac44",
+    "sourceManifestSha256": "7fabeb826c5afb50e91d9d39efc4bba4e3e3b78fbf4bbe3f9d82dfd2c9e1acd1",
+    "sourceCutoffMappings": [
+      {
+        "pageId": "5466423374",
+        "sourceKey": "BCDA-6766",
+        "cases": [
+          {
+            "caseKey": "BCDA-8065",
+            "cutoffAt": "2026-01-22T17:00:04.009Z",
+            "cutoffKind": "complaint"
+          }
+        ]
+      },
+      {
+        "pageId": "6619136038",
+        "sourceKey": "BCIN-9122",
+        "cases": [
+          {
+            "caseKey": "BCIN-6936",
+            "cutoffAt": "2026-01-15T05:43:22.518Z",
+            "cutoffKind": "complaint"
+          },
+          {
+            "caseKey": "BCIN-6968",
+            "cutoffAt": "2026-01-20T03:43:36.723Z",
+            "cutoffKind": "complaint"
+          }
+        ]
+      },
+      {
+        "pageId": "6564085774",
+        "sourceKey": "BCIN-9122",
+        "cases": [
+          {
+            "caseKey": "BCIN-6936",
+            "cutoffAt": "2026-01-15T05:43:22.518Z",
+            "cutoffKind": "complaint"
+          },
+          {
+            "caseKey": "BCIN-6968",
+            "cutoffAt": "2026-01-20T03:43:36.723Z",
+            "cutoffKind": "complaint"
+          }
+        ]
+      }
+    ],
+    "ownerUnionVerified": {
+      "count": 76,
+      "exact": true
+    },
+    "adapterChecks": "Existing listPageVersions/getPageVersionContent fetchImpl and signal seams and history1/1 budget inspected; transport wrapper required to reduce library default retries/redirects. No provider calls; no implementation tests executed.",
+    "closureChecks": "Absolute primary-output hook and stage-only closureConsumer declaration inspected. Fulfillment artifact must be in effective digest-bound E5.1/E5.2 evidence, not an unbound receipt field.",
+    "remainingUserDecisions": [
+      {
+        "id": "D5-STATS",
+        "workItemId": "S5.2",
+        "owner": "user / accepted quantitative contract authority",
+        "material": true,
+        "status": "open",
+        "question": "Approve proposed exact-binomial simultaneous risk bounds: global alpha .05, two arms per single comparison (per-arm .025), eight arms for four confirmatory hypotheses (per-arm .00625); only justified predeclared independent Bernoulli designs infer, other tables descriptive with explicit inference-not-eligible."
+      },
+      {
+        "id": "D5-BUDGET",
+        "workItemId": "S5.5",
+        "owner": "parent / user source-scope authority",
+        "material": true,
+        "status": "open",
+        "question": "Approve only source-attempt-proposal.json first bounded discovery pass: exact retained source/run files plus3 known Confluence history/body candidates,6 nominal requests,12 hard cap including one retry each,180seconds,concurrency1,no continuation/redirect. After checkpoint any new artifact/instrumentation/exposure source requires an exact observed locator/scope/budget proposal; this does not finish mandatory acquisition."
+      },
+      {
+        "id": "D5-SKIPS",
+        "workItemId": "S5.5",
+        "owner": "user / root regression authority",
+        "material": true,
+        "status": "open",
+        "question": "Approve Stage5 reuse of exactly the20 Stage4 unrelated hash-bound skipped test rows only when file/fullName/source digest and guard reason remain unchanged; all Stage5 mandatory tests execute with zero skips and npm test exits0."
+      }
+    ],
+    "claimLimit": "Resolved means the planning contradiction has a concrete ownership/contract/RED resolution. It does not claim implemented behavior, executed planned tests, source acquisition success or approval.",
+    "finalLocalReplayAmendment": {
+      "sourceProposalSha256": "5f47d6dc72c25616f35db86fab990d106c092367a7c69cd7ecf49248596f1609",
+      "localReplayCount": 36,
+      "maxFiles": 36,
+      "cutoffManifestInAllowlist": true,
+      "cutoffManifestSha256": "7fabeb826c5afb50e91d9d39efc4bba4e3e3b78fbf4bbe3f9d82dfd2c9e1acd1",
+      "assessment": "Exact cutoff manifest is now within strict local read allowlist and36-file cap; no unbounded extra read required."
+    }
+  },
+  "verifiedFacts": {
+    "remainingUserDecisions": []
+  }
+}

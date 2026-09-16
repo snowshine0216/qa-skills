@@ -6,9 +6,39 @@ import { recommendDecision } from '../prevention/recommend.mjs'
 import { listQueue } from '../prevention/trial.mjs'
 import { projectSourceObservations } from './sourceObservations.mjs'
 
+const listed = (value) => (Array.isArray(value) ? value.map((row) => (
+  row != null && typeof row === 'object' ? { ...row } : row
+)) : [])
+
+const copyCell = (cell) => (
+  cell == null ? cell : { ...cell, ids: Array.isArray(cell.ids) ? [...cell.ids] : cell.ids }
+)
+
+const copyCells = (cells) => (
+  cells == null ? null : {
+    n11: copyCell(cells.n11), n10: copyCell(cells.n10),
+    n01: copyCell(cells.n01), n00: copyCell(cells.n00),
+  }
+)
+
+const comparisonOf = (row = {}) => {
+  const comparison = row.comparison ?? {}
+  const missingness = comparison.missingness ?? row.missingness ?? null
+  return {
+    ...comparison,
+    cells: copyCells(comparison.cells),
+    exclusions: listed(comparison.exclusions ?? row.exclusions),
+    missingness: missingness == null ? null : { ...missingness, ids: [...(missingness.ids ?? [])] },
+    scopeDigest: comparison.scopeDigest ?? row.scopeDigest ?? null,
+    eligibility: comparison.eligibility ?? comparison.uncertainty?.eligibility ?? null,
+    uncertainty: comparison.uncertainty ?? row.uncertainty ?? null,
+  }
+}
+
 const findingFields = (row = {}) => {
   const table = row.table ?? {}
   const effectSizes = row.effectSizes ?? {}
+  const comparison = comparisonOf(row)
   return {
     familyId: row.familyId ?? null,
     hypothesisId: row.hypothesisId ?? row.hypothesis?.hypothesisId ?? row.hypothesis?.id ?? null,
@@ -17,7 +47,10 @@ const findingFields = (row = {}) => {
     nEligible: row.nEligible ?? 0,
     riskDifference: effectSizes.riskDifference ?? table.riskDifference ?? null,
     riskRatio: effectSizes.riskRatio ?? table.riskRatio ?? null,
-    uncertainty: row.uncertainty ?? null,
+    uncertainty: comparison.uncertainty ?? row.uncertainty ?? null,
+    comparison,
+    exclusions: comparison.exclusions,
+    cells: comparison.cells,
   }
 }
 
