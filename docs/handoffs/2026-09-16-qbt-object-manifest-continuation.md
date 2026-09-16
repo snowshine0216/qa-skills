@@ -1,9 +1,9 @@
 # Handoff — qa-browser-test object manifest & same-run continuation
 
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
-- Machine transition state: `active`
-- Human handoff Status: `open`
-- Updated: `2026-09-16T03:45:00Z`
+- Machine transition state: `handoff-committed`
+- Human handoff Status: `closed`
+- Updated: `2026-09-16T05:13:25Z`
 
 ## Goal
 
@@ -13,82 +13,82 @@ silently and the first run had to be invalidated; (2) continuing a run for a sec
 (Save / Save As) forces a new run dir, shared mutable fixtures contaminate lanes, and the reports
 are unreadable. Authoritative plan:
 `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` (APPROVED by operator 2026-09-16,
-F7 secret-guard descoped). Five stages; **Stage 1** is in progress.
+F7 secret-guard descoped). Five stages; **Stage 1 is closed**.
 
 ## Stage status
 
 - Plan/revision: `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md@97b21afb6f3fb1b75e0f4959956a39c105621bd9dfa721afff9a087943124362`
-- Approved packet: `docs/plans/qbt-object-manifest-continuation/s1-work-items.json@5e20a012bf1757141a5e45cdccb519a7b63e039495794ece7c398448334defae` (revision 2; `check-readiness.mjs` clean: 0 issues, 0 review items)
-- Readiness review: `docs/plans/qbt-object-manifest-continuation/s1-readiness-review.md@17a82a68936ae2623b912c008bf3f2ea30cebbf6ec72ff5ea61adb2b6e1c8546` (17 cold-implementer + 15 cross-stage findings; 0 open-material after rev 2)
-- Active or just closed: **Stage 1 — Human-reviewable test-object manifest gate** (active; S1.1, S1.2 done; S1.3–S1.5 remaining)
+- Approved packet: `docs/plans/qbt-object-manifest-continuation/s1-work-items.json@5e20a012bf1757141a5e45cdccb519a7b63e039495794ece7c398448334defae` (revision 2)
+- Active or just closed: **Stage 1 — Human-reviewable test-object manifest gate** (closed)
 - Work-item IDs: `S1.1, S1.2, S1.3, S1.4, S1.5`
-- Requirement IDs: `R1, R2, R3, R4, R5` (packet `requirements` block)
-- Root session ID: Cursor conversation `0a0bf8a6-a5fd-4989-baf0-9e75761deb62`
+- Requirement IDs: `R1, R2, R3, R4, R5`
+- Root session ID: `none` (`operator-attested`; originating conversation `0a0bf8a6-a5fd-4989-baf0-9e75761deb62` is recorded only in `sessionObservabilityLimit`)
 - Session identity assurance: `operator-attested`
-- Transition receipt path: `none` (stage not closed)
-- Integration branch: `fix/qbt-object-manifest-continuation` (from `origin/main` `c1a8ef91d`)
-- Kept worktree: `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills` (branch `fix/qbt-object-manifest-continuation-s1`, HEAD `fbfadce20`, deps installed)
-- Next stage: `Stage 2 — Exclusive fixtures for mutating units` (only after Stage 1 is closed with `/stage-done`)
-- Next milestone (verbatim, Stage 1): "A run stopped with `--objects-manifest-only` contains `test_objects_manifest.md` listing every fixture alias with its bound scenarios, access mode, inventory candidates, and a `decision`; a run without the flag cannot pass Stage 4.5 (even with `--skip-confirm`) while any row is `unresolved` or the decisions are stale, but an already-approved run is never re-gated; Stage 5 applies `test_objects_decisions.json` exactly once per decisions digest (`create_new` really clears every reuse marker) and stamps `inventory_reuse_manifest.json` rows it changed with `decision_source: 'operator'`; a run with no decisions file is byte-identical to today."
+- Transition receipt path: `docs/handoffs/receipts/qbt-object-manifest-continuation-s1.json`
+- Integration branch: `fix/qbt-object-manifest-continuation`
+- Kept worktree: `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`
+- Next stage: `Stage 2 — Exclusive fixtures for mutating units`
+- Next milestone (verbatim): "Freezing the 44cca384 plan yields one clone alias and one `fixture_group` per mutating unit (no `fixture_name` shared by two Save checks), `objects_to_create` carries the clone entries with `clone_of`, the `**Fixture:**` line in every unit fragment names the clone, and the manifest `.md` shows a diversity section; `buildManifestLegacy` output is byte-identical to today."
 - Protected foreign work: `codex/cdt-recovery-*` worktrees, `fix/qbt-9446-followups` (09-11 plan), `output/qa-browser-test/BCIN-9446/**` historical evidence — read-only, do not stack on or modify.
 
 ## Branch + PR
 
-- Branch: `fix/qbt-object-manifest-continuation-s1` (3 commits ahead of `fix/qbt-object-manifest-continuation`; not pushed)
-- PR/ref: `none`
+- Branch: `fix/qbt-object-manifest-continuation-s1` (merged)
+- PR/ref: https://github.com/xuyin_mstr/qa-skills/pull/877
 
 ## Evidence receipts
 
 | Evidence | Artifact path | SHA-256 | Producing command/review | Result | Acceptance ref |
 |---|---|---|---|---|---|
-| Packet readiness | `docs/plans/qbt-object-manifest-continuation/s1-work-items.json` | `5e20a012…defae` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s1-work-items.json --root .` | `ready: true, 0 issues` | operator "approve others" 2026-09-16 (plan); packet rev 2 is planner-resolved |
-| Fixture | `skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/{objects_aggregate,inventory_reuse_manifest,scenarios}.json` | `f606a71e…d402` / `686f8eb5…1a88` / `172a1d07…5d64` | sanitized from `output/qa-browser-test/BCIN-9446/runs/20260914T013659Z-44cca384` (see fixture README) | hosts/users redacted; `rg microstrategy` = 0 hits | commit `5e5cc4e26` |
-| A1 (S1.1) | `skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs`, `accessMode.test.mjs` | in commit `855bcfb57` | `npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs` | `3 files / 17 tests passed` (implementer 6578d4ef); RED was `Cannot find module …testObjectManifest.mjs` | pending `/stage-done` |
-| A2 (S1.2) | `skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs` | in commit `fbfadce20` | `npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs` | `1 file / 8 tests passed`; RED was `Cannot find module …testObjectManifestMd.mjs` | pending `/stage-done` |
-| Dir regression | `skills/qa-browser-test/scripts/test/object-provisioning/**` | — | `npx vitest run skills/qa-browser-test/scripts/test/object-provisioning` | `36 files / 635 tests passed` (re-run by orchestrator 2026-09-16 11:38 +08) | — |
-| A3–A6, E1, E2 | see plan Stage 1 tables | — | — | `open` (S1.3–S1.5 not implemented) | — |
+| Packet readiness | `docs/plans/qbt-object-manifest-continuation/s1-work-items.json` | `5e20a012bf1757141a5e45cdccb519a7b63e039495794ece7c398448334defae` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s1-work-items.json --root .` | `ready: true`, exit 0, `issues: []` | operator "approve others" 2026-09-16; gate re-run after evidence commit 2026-09-16T05:06Z |
+| A1 (S1.1) | packet A1 three-file runner | in `855bcfb57` | `npx vitest run …testObjectManifest.test.mjs …accessMode.test.mjs …inventoryReuseDispatch.test.mjs` | 3 files / 17 tests, exit 0 (this-turn 2026-09-16T05:01Z) | `user-message:confirm and /stage-done` |
+| A2 (S1.2) | `testObjectManifestMd.test.mjs` | in `fbfadce20` | packet A2 command | 1 file / 8 tests, exit 0 | `user-message:confirm and /stage-done` |
+| A3 (S1.3) | twelve-file runner | in `ab9e1b5df` | packet S1.3 `verification.commands[0]` | 12 files / 184 tests, exit 0 | `user-message:confirm and /stage-done` |
+| A4 (S1.4) | four-file runner | in `6d02ad2f8` | packet A4 command | 4 files / 50 tests, exit 0 | `user-message:confirm and /stage-done` |
+| A5 (S1.5) | two-file runner | in `d4b73d3f0` | packet A5 command | 2 files / 8 tests, exit 0 | `user-message:confirm and /stage-done` |
+| A6 annotation fallout | BCIN-8194 gate + test | in `58f621ef9` | `npx vitest run …verifyBcin8194AnnotationExitGate.test.mjs` | 1 file / 29 tests, exit 0 | `user-message:confirm and /stage-done` |
+| A6 whole skill suite | `skills/qa-browser-test` | wiring log + `/tmp/qbt-s1-a6-stagedone.txt` | `npx vitest run skills/qa-browser-test` | exit 1: 6 `cp -Rpc` failures in `createStrategyTestRepoFixture`; 418 files passed | `user-message:confirm and /stage-done` (environment split accepted) |
+| E1 | `docs/handoffs/evidence/qbt-object-manifest/s1/test_objects_manifest.md` | `47f4d198cb4b852128a436e57531ecee68ccbf35a899ccc7f74cd2a66968d7e9` | render of sanitized 44cca384 fixture | 26 rows; `RPT_NormalObjectPrompt` mutate / 22 mutating; Decision column | `user-message:confirm and /stage-done` |
+| E2 | `docs/handoffs/evidence/qbt-object-manifest/s1/spawn_manifest_test_objects.json` | `57cfe1398fe417e35b3a4d2800d22af9c8ba0d2f2d68aa4315e50143c3d2754e` | Stage 4.5 SpawnSignal | `type: test_objects_decision`, unresolved `RPT_NormalObjectPrompt` | `user-message:confirm and /stage-done` |
+| Evidence tree | five packet artifacts under `docs/handoffs/evidence/qbt-object-manifest/s1/` | `b0a8c5d3be32f9adb4fce9bf02e49f60e1c15ad7cf916af5f0a6845e6b844c88` | sorted path+file SHA-256 | frozen through gate and merge | `user-message:confirm and /stage-done` |
+| Pre-merge checkpoint | `/Users/xuyin/Documents/Repository/qa-skills/output/qbt-object-manifest-continuation/s1/pre-merge-checkpoint.json` | `9bfb86a5e3d646fdacac89725e8ae37c5928324589381681a328e47765a6e091` | external; not committed | write/hash/readback matched | — |
 
 ## Merge receipt
 
 | Source branch | Target branch | PR/ref | Merge SHA | Verified by |
 |---|---|---|---|---|
-| `not-yet-merged` | `fix/qbt-object-manifest-continuation` | `none` | `none` | pending |
+| `fix/qbt-object-manifest-continuation-s1` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/877 | `1de8eeaa821f271488ce2d63cbc20cac5c32e91d` | `git merge-base --is-ancestor 1de8eeaa821f271488ce2d63cbc20cac5c32e91d origin/fix/qbt-object-manifest-continuation`; `gh pr view 877` state `MERGED` |
 
 ## Environment & ports
 
-- Node ≥ 22.13 via nvm; `npm ci` already done in the kept worktree; vitest **4.1.10** (missing-module RED text is `Error: Cannot find module '<spec>' imported from <file>`).
-- No browser, credentials or network needed for Stage 1; all proof is unit/integration tests over the sanitized fixture. Do not run live BCIN-9446 scenarios.
-- Never write campaign state under the worktree's `output/`; the only production data root is `/Users/xuyin/Documents/Repository/qa-skills/output/`.
+- Node ≥ 22.13 via nvm; vitest 4.1.10.
+- No live BCIN-9446 browser run. Campaign data root remains `/Users/xuyin/Documents/Repository/qa-skills/output/`.
+- `createStrategyTestRepoFixture` `cp -Rpc` still fails on this host; accepted as out of Stage 1 scope.
 
 ## Done (with evidence)
 
-- [x] Plan approved and F7 descoped; open questions resolved with chosen defaults — plan §"Assumptions" (commit `5e5cc4e26`)
-- [x] Stage 1 packet rev 2 written, checker clean, two independent readiness reviews dispositioned — receipts "Packet readiness", `s1-readiness-review.md`
-- [x] Plan Stage 1 section reconciled with packet (S1.1–S1.5, A1–A6, E1–E2) — commit `5e5cc4e26`
-- [x] Integration branch + s1 worktree created from `origin/main c1a8ef91d` — `git worktree list`
-- [x] S1.1 `buildTestObjectManifest` / `deriveAccessMode` / `testObjectManifestDigest` / `KNOWN_DECISIONS` / `entryIdentity` export — A1, commit `855bcfb57`
-- [x] S1.2 `renderTestObjectManifestMd` / `parseTestObjectDecisions` / `decisionsDifferFromDefaults` — A2, commit `fbfadce20`
+- [x] Stage 1 S1.1–S1.5 implemented and merged — PR #877, merge `1de8eeaa8`
+- [x] A1–A5 this-turn receipts exit 0
+- [x] E1/E2 captured and operator-accepted
+- [x] Packet gate `check-readiness.mjs` ready / exit 0
+- [x] External pre-merge checkpoint hashed and read back
+- [x] Stage PR merged to `fix/qbt-object-manifest-continuation` (not `main`)
 
 ## Remaining (ordered)
 
-1. [ ] **S1.3** Stage 2.7 wiring + `--objects-manifest-only` (packet S1.3; 12-file runner command; SKILL.md must stay ≤ 620 lines by moving `## Cost Tracking` to `reference/cost-tracking.md`; bash test must **resume a prepared run dir** — see Gotchas). Commit `feat(qbt): S1.3 Stage 2.7 test_objects_manifest wiring + --objects-manifest-only`.
-2. [ ] **S1.4** Stage 4.5 decisions gate (`lib/pipeline/testObjectDecisionsGate.mjs`: pure `evaluateDecisionsGate` + `runTestObjectDecisionsGate` called first in `runUserPlanApprovalStage`; never changes stage status; writes top-level `block_code`; `saveState` before throwing `SpawnSignal`; skipped when approval completed/skipped). Commit `feat(qbt): S1.4 test-object decisions gate at Stage 4.5`.
-3. [ ] **S1.5** Stage 5 `applyTestObjectDecisions` once per decisions digest (`create_new` clears `reused_from_inventory`, `feasibility.creation_route`, `operator_confirmed_reuse`, rewrites `creation_steps`; `source` enum gains `operator`; `expectedUsageKeys` treats created `operator` entries as not dispatched; template enum updated). Commit `feat(qbt): S1.5 Stage 5 applies test-object decisions once`.
-4. [ ] Run A6 `npx vitest run skills/qa-browser-test` and `npm test`; fix fallout.
-5. [ ] Capture eyeball evidence E1/E2 into `docs/handoffs/evidence/qbt-object-manifest/s1/` (render the fixture manifest with a one-off script under /tmp; copy the spawn manifest from the A4 temp run) and record SHA-256s here.
-6. [ ] Refresh this handoff, then `/stage-done` Stage 1 → PR from `-s1` into `fix/qbt-object-manifest-continuation` (never auto-merge; never target `main` directly).
-7. [ ] Stage 2 packet (`s2-work-items.json`) + readiness reviews before any Stage 2 code.
+1. [ ] Fresh session: Stage 2 packet (`docs/plans/qbt-object-manifest-continuation/s2-work-items.json`) + readiness reviews before any Stage 2 code.
+2. [ ] Create branch `fix/qbt-object-manifest-continuation-s2` from integration `1de8eeaa8` (after this handoff commit is on integration).
 
 ## Deviations
 
-- Implementer of S1.1/S1.2 added `testObjectManifestRows.mjs` (112 lines) to keep `testObjectManifest.mjs` under 200 lines; its helpers are re-exported from `testObjectManifest.mjs` so the packet export list holds.
-- Fixture fact: `RPT_TemplatePrompt` also has 4 distinct mutating scenarios, so the manifest carries **two** `SHARED_MUTABLE_FIXTURE` warnings; A1 asserts exactly one for `RPT_NormalObjectPrompt` (filter on code+alias), not one overall.
-- `parseTestObjectDecisions` additionally fails closed on duplicate table alias, non-32-hex `oid=` on any decision, and `schema_version !== 1`.
-- `evidence_status: 'live'` = any `components[]` entry with `verified_at` or `evidence_ref`.
+- `testObjectManifestRows.mjs` split to keep `testObjectManifest.mjs` under 200 lines.
+- Manifest has two `SHARED_MUTABLE_FIXTURE` warnings (Normal + Template); A1 filters to Normal.
+- A6 whole-suite exit 1 from `cp -Rpc` xattr/clonefile races; operator accepted.
+- Gate schema is `implementation-plan/v1-readiness` (`check-readiness.mjs`), not `cdt-stage-contract/v1`, per plan §"Stage closure gate hook".
 
 ## Awaiting human confirmation
 
-- none (operator approved the plan; packet rev 2 decisions are planner-level and recorded in `s1-readiness-review.md`).
+- none
 
 ## Transition repair
 
@@ -96,33 +96,29 @@ F7 secret-guard descoped). Five stages; **Stage 1** is in progress.
 
 ## Gotchas & landmines
 
-- **Untracked draft**: `skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs` (123 lines) was started by an S1.3 implementer that was aborted mid-run. It is uncommitted and unverified; read it, keep or rewrite, but do not assume it matches the packet.
-- **CI-1**: a fresh `run.sh` pauses at `dependency_classification`'s `SPAWN_MANIFEST` and exits 0, so `runShObjectsManifestOnly.test.mjs` must prepare a run dir (task.json with init/dependency_classification/profile_collection completed, `objects_to_create/` via `installObjectsManifest` from the fixture, `context/inventory_reuse_manifest.json`, `context/qa_plan_input.md`) and call `run.sh --resume <key> --objects-manifest-only`; the flag must skip the browser preflight exactly like `DRY_RUN` does (run.sh ~731-734). Model: `runShDryRun.test.mjs`.
-- **run.sh** rejects unknown `--*` options (exit 1, ~651-655); the flag needs a `case` arm + usage + `RUN_FLAG_NAMES`. Do not edit `cliFlagTable.mjs`.
-- **SKILL.md ratchet**: exactly 620/620 lines (`skillMdLineCount.test.mjs`); `## Screenshot Hygiene` is protected by `skillMdContent.test.mjs` (`manual Stage 6 mark` regex) — relocate `## Cost Tracking` (12 lines, unprotected) instead. New protocol paragraph `type: "test_objects_decision"` goes in the Stage 4.5 section.
-- **Ratchet tests to update for the 14th stage**: `workflowState.test.mjs` (10→11 stages; line ~346 `planIdx === profIdx+1`), `stageDispatchTable.test.mjs` ('thirteen'→'fourteen'), `stagePipeline.test.mjs`, `stageDeclaredIo.test.mjs`, `stageTraceDeclaredInputs.test.mjs` (`toHaveLength(13)`), `stageLegend.test.mjs`, `stageLegendDoc.test.mjs` (run `node skills/qa-browser-test/scripts/lib/docs/applyStageLegend.mjs`, then hand-edit "thirteen" prose in `reference/stage-legend.md` and the `S1-S10` comment in `stageLegendNotes.mjs`).
-- **Legacy resume**: `loadState` seeds new stage keys `pending`; Stage 2.7 must skip with `downstream_stage_started` when approval is completed/skipped or object_creation/execution ≠ pending, otherwise an approved legacy run would be re-gated (XS-5).
-- **Stage 5 re-enters on every resume** (SpawnSignal after dispatch) — apply decisions once per `decisions_sha256` guarded by an `events.jsonl` `test_object_decisions_applied` record (CI-2). `reuse_inventory` on an already-reused entry with the same oid must be a no-op and must not rewrite `source` (XS-1).
-- **Digest dialect**: only `sha256Bytes(canonicalLeanJson(..))` from `lib/canonical-json.mjs` via `testObjectManifestDigest`; `generated_at` is inside the digest on purpose.
-- Stage 2.7 **never** writes `test_objects_decisions.json`; precedence is JSON → edited `.md` (persist only if it differs from defaults) → defaults (packet `sharedContracts.decisionInput`).
-- `readObjectsManifest` for S1.3 must come from `objectsManifest.mjs` (returns `null` on `OBJECTS_MISSING`), not `objectsRepository.mjs` (throws).
-- `existing source enum` is `seed | audit_inferred | derived_from_plan | inventory` (template lines 74-80); add `operator`, never `'classifier'`.
+- Next PR target remains `fix/qbt-object-manifest-continuation`, never `main`.
+- Do not stack on `fix/qbt-9446-followups` or `codex/cdt-recovery-*`.
+- BCIN-8194 `passingEvidence()` STAGES must stay TRACE_PIPELINE order (14 entries).
+- Stage 2.7 never writes `test_objects_decisions.json`. Digest dialect remains `sha256Bytes(canonicalLeanJson(..))`.
+- `readObjectsManifest` from `objectsManifest.mjs` (null on `OBJECTS_MISSING`).
+- Source enum is `seed | audit_inferred | derived_from_plan | inventory | operator`.
 
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git status --short && git log --oneline -4 && node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s1-work-items.json --root . && npx vitest run skills/qa-browser-test/scripts/test/object-provisioning
+cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git fetch origin fix/qbt-object-manifest-continuation && git switch -c fix/qbt-object-manifest-continuation-s2 origin/fix/qbt-object-manifest-continuation
 ```
+
+Then write `docs/plans/qbt-object-manifest-continuation/s2-work-items.json` and run readiness reviews. Do not start Stage 2 code in the Stage 1 session.
 
 ## Fresh-session prompt (paste verbatim)
 
-> Continue Stage 1 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` in the kept
-> worktree `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills` (branch
-> `fix/qbt-object-manifest-continuation-s1`). Read
-> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` first, then the packet
-> `docs/plans/qbt-object-manifest-continuation/s1-work-items.json` (`sharedContracts` + S1.3, S1.4,
-> S1.5) and `s1-readiness-review.md`. S1.1 and S1.2 are committed. Implement S1.3 → S1.4 → S1.5 in
-> order, strict TDD, one implementer subagent per item, one commit per item with the messages in the
-> handoff's "Remaining" list; honour every Gotcha. Then run A6, capture E1/E2 evidence, refresh the
-> handoff and stop before `/stage-done` for my review. Do not push, do not merge, do not touch other
-> worktrees or `output/`.
+> Stage 1 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is closed (PR #877,
+> merge `1de8eeaa821f271488ce2d63cbc20cac5c32e91d`). Read
+> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` and
+> `docs/handoffs/receipts/qbt-object-manifest-continuation-s1.json`. Worktree
+> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`. Integration branch
+> `fix/qbt-object-manifest-continuation`. Create `fix/qbt-object-manifest-continuation-s2` from
+> that integration head, then write and review the Stage 2 packet
+> `docs/plans/qbt-object-manifest-continuation/s2-work-items.json` before any Stage 2 code.
+> Do not target `main`. Do not touch other worktrees or `output/qa-browser-test/BCIN-9446/**`.
