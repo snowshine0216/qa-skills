@@ -1,9 +1,9 @@
 # Handoff — qa-browser-test object manifest & same-run continuation
 
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
-- Machine transition state: `active`
-- Human handoff Status: `open`
-- Updated: `2026-09-16T13:41:11Z`
+- Machine transition state: `handoff-committed`
+- Human handoff Status: `closed`
+- Updated: `2026-09-16T21:20:12Z`
 
 ## Goal
 
@@ -13,43 +13,43 @@ silently and the first run had to be invalidated; (2) continuing a run for a sec
 (Save / Save As) forces a new run dir, shared mutable fixtures contaminate lanes, and the reports
 are unreadable. Authoritative plan:
 `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` (APPROVED by operator 2026-09-16,
-F7 secret-guard descoped). Five stages; **Stages 1–3 are closed. Stage 4 S4.1–S4.2 are implemented
-and verified (packet rev 3); not yet merged / stage-done.**
+F7 secret-guard descoped). Five stages; **Stages 1–4 are closed. Stage 5 is next.**
 
 ## Stage status
 
 - Plan/revision: `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md@48081bd46f586c857e11ae6870b5b266171fb7234a58874473f04c6a480693ff`
-- Approved packet: `docs/plans/qbt-object-manifest-continuation/s4-work-items.json@3b4af5ebce5416d29d6a724cfaf1cd8e600644d38d47f98c31421b91c7be2647` (revision 3)
+- Closed packet: `docs/plans/qbt-object-manifest-continuation/s4-work-items.json@3b4af5ebce5416d29d6a724cfaf1cd8e600644d38d47f98c31421b91c7be2647` (revision 3)
 - Readiness review: `docs/plans/qbt-object-manifest-continuation/s4-readiness-review.md@e92786ccb2b44c054b36e183f99e7050ac619c0b0c2fc081dd50b1fa8ee500ff`
-- Closed packet (previous stage): `docs/plans/qbt-object-manifest-continuation/s3-work-items.json@eafb58f89d765fbfdd9b190d03e64fbc145122cf64581a19909e667e460f1337` (revision 3)
-- Active: **Stage 4 — First-class run invalidation** (implemented; awaiting PR + `/stage-done`)
+- Just closed: **Stage 4 — First-class run invalidation**
 - Work-item IDs: `S4.1, S4.2`
 - Requirement IDs: `R1, R2, R3, R4, R5, R6`
 - Root session ID: `none` (`operator-attested`)
 - Session identity assurance: `operator-attested`
-- Transition receipt path: `docs/handoffs/receipts/qbt-object-manifest-continuation-s3.json` (S3 close; no S4 receipt yet)
-- Integration branch: `fix/qbt-object-manifest-continuation` (head `fcc301bfb`; contains merge `18e36514a` of PR #882)
-- Kept worktree: `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills` (branch `fix/qbt-object-manifest-continuation-s4`)
-- Next stage: Stage 5 after Stage 4 close
-- Next milestone (verbatim): "`--invalidate <KEY> --reason-file <path>` marks a run invalidated in `run.json` and `INVALIDATED.md` without moving it; `--resume`, `--continue`, and `--reuse-plan-from` refuse it with `source_invalidated`; `show-status` lists invalidated runs separately and recognises legacy hand-moved dirs (`invalidated-*`, `MOVED.md`, and minted runs renamed under `runs/`) and leaves migrated `legacy-*` runs active."
+- Transition receipt path: `docs/handoffs/receipts/qbt-object-manifest-continuation-s4.json`
+- Integration branch: `fix/qbt-object-manifest-continuation` (head `6a3cc3fb8`; contains merge `6a3cc3fb8` of PR #883)
+- Kept worktree: `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`
+- Next stage: **Stage 5 — Readable, object-resolving reports**
+- Next milestone (verbatim): "For a 44cca384-shaped run the final report renders the 35 selected units in full and the 127 excluded units as a per-family one-line summary; matrix rows carry scenario titles; both reports contain a native "Test objects" table resolved from manifest bindings (inventory-reused and cloned alike); `campaign_report.md` rolls up runs and segments under the key dir."
 - Protected foreign work: `codex/cdt-recovery-*` worktrees, `fix/qbt-9446-followups` (09-11 plan), `output/qa-browser-test/BCIN-9446/**` historical evidence — read-only. Untracked `docs/handoffs/evidence/qbt-object-manifest/s1/stage-done-a-rows.txt` pre-exists; leave it alone.
 
 ## Branch + PR
 
-- Branch: `fix/qbt-object-manifest-continuation-s4`
-- PR/ref: https://github.com/xuyin_mstr/qa-skills/pull/883 — target `fix/qbt-object-manifest-continuation`, never `main`
+- Branch: `fix/qbt-object-manifest-continuation-s4` (merged)
+- PR/ref: https://github.com/xuyin_mstr/qa-skills/pull/883 (MERGED into `fix/qbt-object-manifest-continuation`, never `main`)
 
 ## Evidence receipts
 
 | Evidence | Artifact path | SHA-256 | Producing command/review | Result | Acceptance ref |
 |---|---|---|---|---|---|
-| Packet rev 3 ready | `docs/plans/qbt-object-manifest-continuation/s4-work-items.json` | `3b4af5ebce5416d29d6a724cfaf1cd8e600644d38d47f98c31421b91c7be2647` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s4-work-items.json --root .` | `ready: true`, `issues: []` | operator `confirm` of OD-S4-3 / OD-S4-6 2026-09-16 |
-| S4.1 runner | `docs/handoffs/evidence/qbt-object-manifest/s4/vitest-stage4.txt` | `daf59ebde87d33301fb917a796ebd6555f753095eb1845e1a6b383caa513d79e` | S4.1 packet `runnerCommand` | 10 files / 126 tests pass; `bash -n skills/qa-browser-test/scripts/run.sh` clean | pending stage-done |
-| S4.2 runner + second command | same | same | S4.2 `verification.commands` (11-file runner 51/51; second command 61 files / 760 tests) | exit 0 | pending stage-done |
-| E1 INVALIDATED.md | `docs/handoffs/evidence/qbt-object-manifest/s4/INVALIDATED.md` | `89af86ff53892662e9a401297432cfcc730f8609af14a4b372e0ed2663ccb69c` | `QBT_S4_EVIDENCE_DIR=docs/handoffs/evidence/qbt-object-manifest/s4 npx vitest run …` | reason text, sha, do-not-resume sentence | pending eyeball |
-| E1 run.json | `docs/handoffs/evidence/qbt-object-manifest/s4/run.json` | `b03e72c4459f3ac6729b6a23249a835701339afb0651f169043861b250e67d17` | same | marker beside unchanged `finalized_at` `2026-09-16T09:00:00.000Z` | pending eyeball |
-| A4 show-status | `docs/handoffs/evidence/qbt-object-manifest/s4/show-status.txt` | `13afa50f0ec736643f46433daca370b853415ca1e21361ca1aa5eccf7d651a3d` | same | first-class + `strategy-test` renamed + `invalidated-review-*`; no `legacy-*` row | pending eyeball |
-| E2 refusals | `docs/handoffs/evidence/qbt-object-manifest/s4/refusals.txt` | `40c9d0d98bf321e49b525745c5885d60bf40bf820f32391b92e51010c84e09fb` | same | four lines: runStage RUN_REFUSED, `--check` RUN_REFUSED, CONTINUATION_REFUSED (marker), plan_reuse.json skipped_reason | pending eyeball |
+| S4.1 runner | `docs/handoffs/evidence/qbt-object-manifest/s4/vitest-stage4.txt` | `daf59ebde87d33301fb917a796ebd6555f753095eb1845e1a6b383caa513d79e` | S4.1 packet `runnerCommand` this turn | 10 files / 126 tests, exit 0; `bash -n skills/qa-browser-test/scripts/run.sh` clean | `user-message:confirm and /stage-done` |
+| S4.2 runner | same | same | S4.2 packet `runnerCommand` this turn | 11 files / 51 tests, exit 0 | `user-message:confirm and /stage-done` |
+| S4.2 second command | same | same | S4.2 `verification.commands[1]` this turn | 61 files / 760 tests, exit 0 | `user-message:confirm and /stage-done` |
+| E1 INVALIDATED.md | `docs/handoffs/evidence/qbt-object-manifest/s4/INVALIDATED.md` | `89af86ff53892662e9a401297432cfcc730f8609af14a4b372e0ed2663ccb69c` | A1 CLI capture (`QBT_S4_EVIDENCE_DIR`) | reason text, sha, do-not-resume sentence | `user-message:confirm and /stage-done` |
+| E1 run.json | `docs/handoffs/evidence/qbt-object-manifest/s4/run.json` | `b03e72c4459f3ac6729b6a23249a835701339afb0651f169043861b250e67d17` | same | marker beside unchanged `finalized_at` `2026-09-16T09:00:00.000Z` | `user-message:confirm and /stage-done` |
+| A4 show-status | `docs/handoffs/evidence/qbt-object-manifest/s4/show-status.txt` | `13afa50f0ec736643f46433daca370b853415ca1e21361ca1aa5eccf7d651a3d` | same | first-class + `strategy-test` renamed + `invalidated-review-*`; no `legacy-*` row | `user-message:confirm and /stage-done` |
+| E2 refusals | `docs/handoffs/evidence/qbt-object-manifest/s4/refusals.txt` | `40c9d0d98bf321e49b525745c5885d60bf40bf820f32391b92e51010c84e09fb` | same | four lines: runStage RUN_REFUSED, `--check` RUN_REFUSED, CONTINUATION_REFUSED (marker), plan_reuse.json skipped_reason | `user-message:confirm and /stage-done` |
+| Evidence tree | `docs/handoffs/evidence/qbt-object-manifest/s4/` | `a787a3dbe0375e43d4364f3d3aecdf67717493080e8a1e688435199487a62599` | sorted path+file SHA-256 | bound through gate/checkpoint/receipt | `user-message:confirm and /stage-done` |
+| Packet readiness | `docs/plans/qbt-object-manifest-continuation/s4-work-items.json` | `3b4af5ebce5416d29d6a724cfaf1cd8e600644d38d47f98c31421b91c7be2647` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s4-work-items.json --root .` | `ready: true`, `issues: []` | `user-message:confirm and /stage-done` |
 
 ## Merge receipt
 
@@ -58,7 +58,7 @@ and verified (packet rev 3); not yet merged / stage-done.**
 | `fix/qbt-object-manifest-continuation-s1` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/877 | `1de8eeaa821f271488ce2d63cbc20cac5c32e91d` | `gh pr view 877` MERGED (Stage 1) |
 | `fix/qbt-object-manifest-continuation-s2` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/879 | `6a7e3b61f3124eaefcaea16c2e352edde95b5f50` | `git merge-base --is-ancestor` on integration |
 | `fix/qbt-object-manifest-continuation-s3` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/882 | `18e36514a442658ff9105e25670548df36dc6d18` | `git merge-base --is-ancestor 18e36514a fcc301bfb` → ancestor |
-| `fix/qbt-object-manifest-continuation-s4` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/883 | not-yet-merged | pending merge |
+| `fix/qbt-object-manifest-continuation-s4` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/883 | `6a3cc3fb8beab97f9984ac1d0b62f232e2af2b93` | `git rev-parse HEAD` on integration after ff-pull equals merge SHA |
 
 ## Environment & ports
 
@@ -71,12 +71,11 @@ and verified (packet rev 3); not yet merged / stage-done.**
 - [x] Stage 1 S1.1–S1.5 merged — PR #877, merge `1de8eeaa8`
 - [x] Stage 2 S2.1–S2.5 merged — PR #879, merge `6a7e3b61f`
 - [x] Stage 3 S3.1–S3.4 merged — PR #882, merge `18e36514a`
-- [x] Operator `confirm` of OD-S4-3 (positive binding evidence) and OD-S4-6 (`invalidate --check` pre-flight) — packet rev 3, checker `ready: true`, `issues: []`
-- [x] S4.1 implemented — `--invalidate` verb, marker, `--check`, show-status, run.sh wiring — 10 files / 126 tests
-- [x] S4.2 implemented — `sourceIsInvalidated` / continue / runStage refuse `source_invalidated` — 11 files / 51 tests; second command 61 files / 760 tests
-- [x] Plan-text amendments from `s4-readiness-review.md` applied
+- [x] Stage 4 S4.1–S4.2 merged — PR #883, merge `6a3cc3fb8`
+- [x] Operator `confirm` of OD-S4-3 and OD-S4-6 — packet rev 3, checker `ready: true`, `issues: []`
+- [x] A-rows this turn all exit 0 (S4.1 10/126; S4.2 11/51; umbrella 61/760; `bash -n` ok)
 - [x] E1/E2 evidence captured under `docs/handoffs/evidence/qbt-object-manifest/s4/`
-- [x] PR #883 opened into `fix/qbt-object-manifest-continuation`
+- [x] Pre-merge checkpoint hashed and read back under the primary checkout output root
 
 ## Decisions
 
@@ -91,13 +90,12 @@ Stage 4 — **confirmed 2026-09-16** (user: "confirm and implement"):
 
 ## Awaiting human confirmation
 
-- none (material ODs confirmed). Eyeball E1/E2 and `/stage-done` after the PR merges.
+- none
 
 ## Remaining (ordered)
 
-1. [x] Open PR `fix/qbt-object-manifest-continuation-s4` → `fix/qbt-object-manifest-continuation` — https://github.com/xuyin_mstr/qa-skills/pull/883
-2. [ ] Merge, then `/stage-done` with S4 evidence receipts.
-3. [ ] Stage 5 — readable, object-resolving reports.
+1. [ ] Fresh session: create `fix/qbt-object-manifest-continuation-s5` from integration, write `s5-work-items.json` (S5.1–S5.3) and `s5-readiness-review.md`; do not implement until `check-readiness.mjs` `ready: true` and operator confirm.
+2. [ ] Stage 5 — readable, object-resolving reports (S5.1–S5.3).
 
 ## Deviations
 
@@ -125,14 +123,17 @@ Stage 4 — **confirmed 2026-09-16** (user: "confirm and implement"):
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && gh pr view 883
+cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch -c fix/qbt-object-manifest-continuation-s5
 ```
 
 ## Fresh-session prompt (paste verbatim)
 
-> Stage 4 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is implemented,
-> verified, and opened as https://github.com/xuyin_mstr/qa-skills/pull/883 into
-> `fix/qbt-object-manifest-continuation`. Read
-> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`. Worktree
-> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`. After merge, `/stage-done`.
-> Do not touch other worktrees or `output/qa-browser-test/BCIN-9446/**`.
+> Stage 4 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is closed (PR #883,
+> merge `6a3cc3fb8beab97f9984ac1d0b62f232e2af2b93`). Read
+> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` and the Stage 5 section of the
+> plan. Worktree `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`, create branch
+> `fix/qbt-object-manifest-continuation-s5` from `fix/qbt-object-manifest-continuation`. Write the
+> Stage 5 `implementation-plan/v1` packet (`s5-work-items.json`) and readiness review. Do not
+> implement until `check-readiness.mjs` reports `ready: true` and the operator confirms. PR target
+> is `fix/qbt-object-manifest-continuation`, never `main`. Do not touch other worktrees or
+> `output/qa-browser-test/BCIN-9446/**`.
