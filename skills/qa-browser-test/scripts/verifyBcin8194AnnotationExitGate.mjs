@@ -79,7 +79,7 @@ const annotationChecks = (evidence) => {
     check('fresh-run', freshRunPasses(evidence), 'selected run is physically confined and newer than the excluded baseline'),
     check('run-finalized', evidence.run?.status === 'finalized', `run status is ${evidence.run?.status ?? 'missing'}`),
     check('headline-accounting', positive(evidence.headline?.wall_clock_ms) && positive(evidence.headline?.llm_tokens_total), 'headline wall time and tokens are positive'),
-    check('phase-envelope', phases.length === PHASES.length && phases.every((row, index) => row?.stage === PHASES[index] && row.ran === true && TERMINAL.has(row.disposition)), '13 ordered terminal phases'),
+    check('phase-envelope', phases.length === PHASES.length && phases.every((row, index) => row?.stage === PHASES[index] && row.ran === true && TERMINAL.has(row.disposition)), `${PHASES.length} ordered terminal phases`),
     check('phase-timing', phases.every((row) => list(row?.attempts).length > 0 && list(row.attempts).every(timed)), 'every executed attempt has start/end/duration/source'),
     check('v3-stage-modes', modeIs(evidence, 'test_plan', 'deterministic_projection') && modeIs(evidence, 'review', 'deterministic_integrity_review') && modeIs(evidence, 'user_plan_approval', 'operator_gate_skipped') && modeIs(evidence, 'object_creation', 'inventory_reuse_skipped'), 'S4-S7 modes are explicit'),
     check('artifact-applicability', artifactChecksPass(evidence), 'artifact states and explanations are truthful'),

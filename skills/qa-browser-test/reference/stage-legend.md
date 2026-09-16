@@ -1,6 +1,6 @@
 # qa-browser-test stage legend
 
-The thirteen stages of qa-browser-test's pipeline, in the order run.sh dispatches them.
+The fourteen stages of qa-browser-test's pipeline, in the order run.sh dispatches them.
 
 This table is GENERATED from `scripts/lib/docs/stageLegendNotes.mjs` and
 `TRACE_PIPELINE` (`scripts/lib/run-context/stagePipeline.mjs`). Do not hand-edit the
@@ -19,13 +19,14 @@ its own reason for reading `not_run`: a stage nobody asked for is not an incompl
 | `init` | S1 | no | mints the run identity and writes the run's own state — task.json, run.json, context/environment.json — and captures the operator's verbatim request into run.json when one was passed. Every later stage resolves the run through what this stage wrote. |
 | `dependency_classification` | S2 | no | reads the QA plan and spawns qa-dep-classifier to name every file and object that must exist before execution can start. Its output is staged under .staging/objects-to-create/, not the run root. |
 | `profile_collection` | S3 | no | collects the browser/user profiles the run will drive. Declares no run-dir artifacts on purpose: it writes into the profile REGISTRY, which lives outside the run directory. |
-| `test_plan` | S4 | no | uses v1/v2 agent dispatch to turn the QA plan into browser-executable steps; v3 deterministic projection instead validates and freezes the execution contract, then projects scenario counts with 0 LLM calls expected. |
-| `review` | S5 | no | uses v1/v2 agent dispatch for qualitative plan review; v3 deterministic integrity review instead runs rollout and frozen-manifest gates with 0 LLM calls expected. |
-| `user_plan_approval` | S6 | no | pauses for a human to approve the plan, or records operator_gate_skipped with the accepted snapshot hash when --skip-confirm is active. A pause here is a normal state, not a stall. |
-| `object_creation` | S7 | no | uses agent_dispatch with creator-call records for inventory gaps; when inventory satisfies every object, records inventory_reuse_skipped instead. Created objects live in the environment rather than the run directory. |
-| `execution` | S8 | no | the run's expensive stage: dispatches one subagent per scenario unit into scenarios/<unit-id>/. Traced at unit grain, so a stage row here summarises dozens of calls and the per-unit rows carry the detail. |
-| `knowledge_save` | S9 | no | persists durable findings into the strategy-test tree that run.json's strategy_test_run_dir points at. A SKIPPED knowledge_save means the run captured nothing reusable, and the final report says so at the top. |
-| `final_report` | S10 | no | spawns qa-run-summarizer to write final_report.md — the one output whose absence this stage itself treats as failure — plus the run's cost report. Reaching this stage is what makes the run complete. |
+| `test_objects_manifest` | S4 | no | builds one human-reviewable row per fixture alias (bound scenarios, access mode, inventory candidates, decision) before any browser work. Optional outputs: a skip writes nothing when objects_to_create is absent or a downstream stage has already started. |
+| `test_plan` | S5 | no | uses v1/v2 agent dispatch to turn the QA plan into browser-executable steps; v3 deterministic projection instead validates and freezes the execution contract, then projects scenario counts with 0 LLM calls expected. |
+| `review` | S6 | no | uses v1/v2 agent dispatch for qualitative plan review; v3 deterministic integrity review instead runs rollout and frozen-manifest gates with 0 LLM calls expected. |
+| `user_plan_approval` | S7 | no | pauses for a human to approve the plan, or records operator_gate_skipped with the accepted snapshot hash when --skip-confirm is active. A pause here is a normal state, not a stall. |
+| `object_creation` | S8 | no | uses agent_dispatch with creator-call records for inventory gaps; when inventory satisfies every object, records inventory_reuse_skipped instead. Created objects live in the environment rather than the run directory. |
+| `execution` | S9 | no | the run's expensive stage: dispatches one subagent per scenario unit into scenarios/<unit-id>/. Traced at unit grain, so a stage row here summarises dozens of calls and the per-unit rows carry the detail. |
+| `knowledge_save` | S10 | no | persists durable findings into the strategy-test tree that run.json's strategy_test_run_dir points at. A SKIPPED knowledge_save means the run captured nothing reusable, and the final report says so at the top. |
+| `final_report` | S11 | no | spawns qa-run-summarizer to write final_report.md — the one output whose absence this stage itself treats as failure — plus the run's cost report. Reaching this stage is what makes the run complete. |
 | `repro_report` | PC1 | yes | post-completion: dispatched after final_report, and only when the run has failed or blocked scenarios to re-verify. not_run here means nobody asked for a re-verification dossier — never that the run is incomplete. |
 | `suggestion_generation` | PC2 | yes | post-completion: dispatched after final_report to write improvement_suggestions.md from the run's own cost report and lessons. not_run means the run ended without asking for suggestions. |
 | `github_issues` | PC3 | yes | post-completion: dispatched after final_report to file the run's triaged product defects. It brackets no lifecycle events, so it contributes no attempt rows in either channel even when it does run. |
@@ -36,7 +37,7 @@ its own reason for reading `not_run`: a stage nobody asked for is not an incompl
 
 A post-completion stage (`Post-completion: yes` above) is dispatched only after
 `final_report` has already made the run complete, so its absence is a stage nobody asked
-for rather than a run that stopped early. `not_run` on any of the other ten IS worth
+for rather than a run that stopped early. `not_run` on any of the other eleven IS worth
 investigating — a plan the operator never approved, a skipped knowledge_save, a run that
 ended before its report.
 

@@ -1,0 +1,1617 @@
+{
+  "schema_version": 1,
+  "run_id": "BCIN-9446",
+  "generated_at": "2026-09-16T00:00:00.000Z",
+  "source": {
+    "objects_sha256": "57d5bbdf2492487eded07b9b9e487e709b198d7961d8abe56ed8239735deac0d",
+    "inventory_reuse_sha256": "130bc381596478af39d5c3c44d0520a1a90fa67f8be87de28ac79bd9c57282ef",
+    "scenarios_sha256": "4d6eb3a890076a06ab37fc5f468f1ee941cd4c268b5d08837e89b1196940b496"
+  },
+  "rows": [
+    {
+      "alias": "DSH_DossierShortcut",
+      "kind": "strategy_object",
+      "object_type": "dashboard",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-56",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-63",
+          "surface": "Library-Dashboard",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-82",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 3,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "855CDC15634ABCA9D68801AAE39F0F6E",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "dossier"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "855CDC15634ABCA9D68801AAE39F0F6E",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "DSH_DossierShortcut",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_AdvancedSort",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-19",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "1AAD754F45451CB53588C49497024E57",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "advanced-sort"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "1AAD754F45451CB53588C49497024E57",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_AdvancedSort",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_AttrQualPrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-28",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "503AAEE5494AC5DB83178F81CE2E3B2B",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "attribute-qualification-prompt",
+            "report-filter"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "503AAEE5494AC5DB83178F81CE2E3B2B",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_AttrQualPrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_DisplayForms",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-18",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "615F290E9549F4F73EEF0990736E4069",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "display-attribute-forms"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "615F290E9549F4F73EEF0990736E4069",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_DisplayForms",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_Drillable",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-54",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-77",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 2,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "BEA2D0166A4C7817760CB7807D03A5B9",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "drillable"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "BEA2D0166A4C7817760CB7807D03A5B9",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_Drillable",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_FlatGrid",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "mutate",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-04",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-05",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-08",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-63",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-70",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-71",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-73",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-83",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 8,
+      "mutating_scenario_count": 2,
+      "candidates": [
+        {
+          "object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "normal"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_FlatGrid",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_HierarchyAttrPrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-30",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "33C395813644C11CE74FF4A5BA1DFD22",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "hierarchy-prompt",
+            "report-filter"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "33C395813644C11CE74FF4A5BA1DFD22",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_HierarchyAttrPrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_LevelPrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-32",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "66FF5696ED406B7DAC1B2EA6114489E5",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "level-prompt"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "66FF5696ED406B7DAC1B2EA6114489E5",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_LevelPrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_Linked",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-55",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "42FD9688464550C1306482AE0CA715DE",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "report-link"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "42FD9688464550C1306482AE0CA715DE",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_Linked",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_Mdx",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-58",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "F6B9B548454B49C1303B419F38328844",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "mdx"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "F6B9B548454B49C1303B419F38328844",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_Mdx",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_MetricQualPrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-29",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "37982670B54F3C551EC4099B3065675A",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "metric-qualification-prompt",
+            "report-filter"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "37982670B54F3C551EC4099B3065675A",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_MetricQualPrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_NestedPrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-33",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "991074AEDB4BF5BF56278A8D73CFBC9F",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "nested-prompt",
+            "report-filter"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "991074AEDB4BF5BF56278A8D73CFBC9F",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_NestedPrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_NormalElementPrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-25",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "61AAD41909469AD01590CBAC71ACD863",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "attribute-element-prompt"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "61AAD41909469AD01590CBAC71ACD863",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_NormalElementPrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_NormalObjectPrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "mutate",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "add report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "modify report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "create derived metric",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "update prompt answer",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "update prompt in report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "update prompt in drop zones",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "update view filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "update report limits",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-36",
+          "dimension": "editor-manipulation",
+          "value": "update theme",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "update prompt answer",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "update prompt in drop zones",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "add report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "modify report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "create derived metric",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "update prompt in report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "update view filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "update report limits",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-37",
+          "dimension": "editor-manipulation",
+          "value": "update theme",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "add report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "modify report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "create derived metric",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "update prompt answer",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "update prompt in report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "update prompt in drop zones",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "update view filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "update report limits",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-38",
+          "dimension": "editor-manipulation",
+          "value": "update theme",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "add report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "modify report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "create derived metric",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "update prompt answer",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "update prompt in report filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "update prompt in drop zones",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "update view filter",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "update report limits",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-40",
+          "dimension": "editor-manipulation",
+          "value": "update theme",
+          "binding_kind": "iteration"
+        },
+        {
+          "source_scenario_id": "scenario-01",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-02",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-03",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-06",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-07",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-09",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-10",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-11",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-12",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-13",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-17",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-20",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-21",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-22",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-23",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-24",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-41",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-42",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-43",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-45",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-46",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-47",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-48",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-49",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-53",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-59",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-60",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-61",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-62",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-68",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-69",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-72",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-75",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-76",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-78",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-79",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-81",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-84",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 42,
+      "mutating_scenario_count": 22,
+      "candidates": [
+        {
+          "object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "object-prompt",
+            "normal"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_NormalObjectPrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": [
+        {
+          "code": "SHARED_MUTABLE_FIXTURE",
+          "alias": "RPT_NormalObjectPrompt",
+          "detail": "22 distinct scenarios mutate this shared fixture"
+        }
+      ]
+    },
+    {
+      "alias": "RPT_NotInUserLibrary",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "mutate",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-39",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 1,
+      "candidates": [
+        {
+          "object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "not-in-user-library"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_NotInUserLibrary",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_OptionalPrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-44",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "489A5FD74B405EDBA4410F9337523A82",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "optional-prompt"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "489A5FD74B405EDBA4410F9337523A82",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_OptionalPrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_OutlineCompact",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-16",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "FCBD96B30844E405562E828F2CE05B9E",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "outline-compact"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "FCBD96B30844E405562E828F2CE05B9E",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_OutlineCompact",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_OverwriteTarget",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [],
+      "bound_scenario_count": 0,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "6B1CA811104D225DADE4F0B1D8C40C7E",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "overwrite-target"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "6B1CA811104D225DADE4F0B1D8C40C7E",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_OverwriteTarget",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_SqlView",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "mutate",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-50",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-51",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-52",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 3,
+      "mutating_scenario_count": 3,
+      "candidates": [
+        {
+          "object_id": "8740B5910B45629C437930AD42414324",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "sqlview"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "8740B5910B45629C437930AD42414324",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_SqlView",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_SqlViewOverwriteTarget",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [],
+      "bound_scenario_count": 0,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "DA5977F57E43003D0E33FC8260D5E934",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "sqlview"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "DA5977F57E43003D0E33FC8260D5E934",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_SqlViewOverwriteTarget",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_Static",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "mutate",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-27",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-35",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 2,
+      "mutating_scenario_count": 1,
+      "candidates": [
+        {
+          "object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "static"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_Static",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_Subset",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-57",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "1CB565EC3B4B672C86D37D9C155FF978",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "subset"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "1CB565EC3B4B672C86D37D9C155FF978",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_Subset",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_Subtotaled",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-14",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "12D8AE64174181B0FD11D58EE9BE5ED1",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "subtotal"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "12D8AE64174181B0FD11D58EE9BE5ED1",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_Subtotaled",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_TemplatePrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "mutate",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-26",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-34",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-64",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-67",
+          "binding_kind": "acceptance"
+        },
+        {
+          "source_scenario_id": "scenario-80",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 5,
+      "mutating_scenario_count": 4,
+      "candidates": [
+        {
+          "object_id": "21FCCB813F4CB7B39544BFA73751219D",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "template-prompt"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "21FCCB813F4CB7B39544BFA73751219D",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_TemplatePrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": [
+        {
+          "code": "SHARED_MUTABLE_FIXTURE",
+          "alias": "RPT_TemplatePrompt",
+          "detail": "4 distinct scenarios mutate this shared fixture"
+        }
+      ]
+    },
+    {
+      "alias": "RPT_ValuePrompt",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-31",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "746E89B1AA4387768E724AAF0BD7067D",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "value-prompt",
+            "date",
+            "report-filter"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "746E89B1AA4387768E724AAF0BD7067D",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_ValuePrompt",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    },
+    {
+      "alias": "RPT_WithPageBy",
+      "kind": "strategy_object",
+      "object_type": "report",
+      "access": "read",
+      "isolation": "shared",
+      "bound_units": [
+        {
+          "source_scenario_id": "scenario-15",
+          "binding_kind": "acceptance"
+        }
+      ],
+      "bound_scenario_count": 1,
+      "mutating_scenario_count": 0,
+      "candidates": [
+        {
+          "object_id": "3E372AC6B14B4DAB163480B0540ED877",
+          "folder_path": "Shared Reports/BCIN-9446",
+          "reuse_eligible": true,
+          "capability_evidence": [
+            "page-by"
+          ],
+          "decision": "reuse",
+          "decision_source": "required_aggregate"
+        }
+      ],
+      "current": {
+        "status": "created",
+        "object_id": "3E372AC6B14B4DAB163480B0540ED877",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "source": "seed",
+        "reused_from_inventory": true,
+        "creation_route": "reuse"
+      },
+      "target": {
+        "name": "RPT_WithPageBy",
+        "folder_path": "Shared Reports/BCIN-9446"
+      },
+      "evidence_status": "advisory",
+      "default_decision": "reuse_inventory",
+      "decision": "reuse_inventory",
+      "decision_source": "default",
+      "warnings": []
+    }
+  ],
+  "warnings": [
+    {
+      "code": "SHARED_MUTABLE_FIXTURE",
+      "alias": "RPT_NormalObjectPrompt",
+      "detail": "22 distinct scenarios mutate this shared fixture"
+    },
+    {
+      "code": "SHARED_MUTABLE_FIXTURE",
+      "alias": "RPT_TemplatePrompt",
+      "detail": "4 distinct scenarios mutate this shared fixture"
+    }
+  ],
+  "summary": {
+    "rows": 26,
+    "reuse_inventory": 26,
+    "create_new": 0,
+    "unresolved": 0,
+    "mutating": 6
+  }
+}

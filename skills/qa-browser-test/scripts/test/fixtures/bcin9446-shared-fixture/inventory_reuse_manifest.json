@@ -1,0 +1,898 @@
+{
+  "schema_version": 1,
+  "status": "valid",
+  "env_id": "library.example.test",
+  "store_path": "environments/ENV_Library2610/inventory",
+  "metadata_sha256": "af8493ff7d6c15350eaba9c3da95b80df42de7c92cc393f804b33525774f5c0d",
+  "candidates": [
+    {
+      "name": "RPT_NormalObjectPrompt",
+      "object_type": "report",
+      "object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "object-prompt",
+        "normal"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_NormalElementPrompt",
+      "object_type": "report",
+      "object_id": "61AAD41909469AD01590CBAC71ACD863",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "attribute-element-prompt"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_TemplatePrompt",
+      "object_type": "report",
+      "object_id": "21FCCB813F4CB7B39544BFA73751219D",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "template-prompt"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_Static",
+      "object_type": "report",
+      "object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "static"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_AttrQualPrompt",
+      "object_type": "report",
+      "object_id": "503AAEE5494AC5DB83178F81CE2E3B2B",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "attribute-qualification-prompt",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_MetricQualPrompt",
+      "object_type": "report",
+      "object_id": "37982670B54F3C551EC4099B3065675A",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "metric-qualification-prompt",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_HierarchyAttrPrompt",
+      "object_type": "report",
+      "object_id": "33C395813644C11CE74FF4A5BA1DFD22",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "hierarchy-prompt",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_ValuePrompt",
+      "object_type": "report",
+      "object_id": "746E89B1AA4387768E724AAF0BD7067D",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "value-prompt",
+        "date",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_LevelPrompt",
+      "object_type": "report",
+      "object_id": "66FF5696ED406B7DAC1B2EA6114489E5",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "level-prompt"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_NestedPrompt",
+      "object_type": "report",
+      "object_id": "991074AEDB4BF5BF56278A8D73CFBC9F",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "nested-prompt",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_OptionalPrompt",
+      "object_type": "report",
+      "object_id": "489A5FD74B405EDBA4410F9337523A82",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "optional-prompt"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_DisplayForms",
+      "object_type": "report",
+      "object_id": "615F290E9549F4F73EEF0990736E4069",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "display-attribute-forms"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_AdvancedSort",
+      "object_type": "report",
+      "object_id": "1AAD754F45451CB53588C49497024E57",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "advanced-sort"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_Subset",
+      "object_type": "report",
+      "object_id": "1CB565EC3B4B672C86D37D9C155FF978",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "subset"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_Mdx",
+      "object_type": "report",
+      "object_id": "F6B9B548454B49C1303B419F38328844",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "mdx"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_FlatGrid",
+      "object_type": "report",
+      "object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "normal"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_WithPageBy",
+      "object_type": "report",
+      "object_id": "3E372AC6B14B4DAB163480B0540ED877",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "page-by"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_Subtotaled",
+      "object_type": "report",
+      "object_id": "12D8AE64174181B0FD11D58EE9BE5ED1",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "subtotal"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_OutlineCompact",
+      "object_type": "report",
+      "object_id": "FCBD96B30844E405562E828F2CE05B9E",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "outline-compact"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_Drillable",
+      "object_type": "report",
+      "object_id": "BEA2D0166A4C7817760CB7807D03A5B9",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "drillable"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_Linked",
+      "object_type": "report",
+      "object_id": "42FD9688464550C1306482AE0CA715DE",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "report-link"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "DSH_DossierShortcut",
+      "object_type": "dashboard",
+      "object_id": "855CDC15634ABCA9D68801AAE39F0F6E",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "dossier"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_SqlView",
+      "object_type": "report",
+      "object_id": "8740B5910B45629C437930AD42414324",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "sqlview"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_OverwriteTarget",
+      "object_type": "report",
+      "object_id": "6B1CA811104D225DADE4F0B1D8C40C7E",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "overwrite-target"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_SqlViewOverwriteTarget",
+      "object_type": "report",
+      "object_id": "DA5977F57E43003D0E33FC8260D5E934",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "sqlview"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_NotInUserLibrary",
+      "object_type": "report",
+      "object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "not-in-user-library"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true
+    },
+    {
+      "name": "RPT_PromptFilter_001",
+      "object_type": "report",
+      "object_id": "/Shared Reports/BCIN-9123/",
+      "folder_path": "/Shared Reports/BCIN-9123/",
+      "capability_evidence": [
+        "object-identity",
+        "folder-breadcrumb",
+        "template-grid",
+        "qualification-attr-qual-prompt",
+        "qualification-hier-qual-prompt",
+        "qualification-object-prompt",
+        "qualification-value-prompt",
+        "qualification-attr-element-prompt",
+        "qualification-metric-qual-prompt",
+        "report-filter-and-join",
+        "report-grid",
+        "attribute-qualification-prompt",
+        "hierarchy-qualification-prompt",
+        "object-prompt",
+        "value-prompt",
+        "attribute-element-prompt",
+        "metric-qualification-prompt"
+      ],
+      "feature_evidence": null,
+      "plan_fixture": null,
+      "reuse_eligible": false
+    },
+    {
+      "name": "RPT_MixedPred_001",
+      "object_type": "report",
+      "object_id": "/Shared Reports/BCIN-9123/",
+      "folder_path": "/Shared Reports/BCIN-9123/",
+      "capability_evidence": [
+        "object-identity",
+        "folder-breadcrumb",
+        "template-grid",
+        "compound-and-or",
+        "call-center-form",
+        "country-form-expression",
+        "metric-qual-embedded-metric",
+        "custom-cost-gt-profit",
+        "report-qualification",
+        "filter-objects-prompt",
+        "brand-elements-prompt",
+        "metric-value-prompt",
+        "report-grid",
+        "metric-qualification-embedded-metric"
+      ],
+      "feature_evidence": null,
+      "plan_fixture": null,
+      "reuse_eligible": false
+    },
+    {
+      "name": "RPT_NestedFilter_001",
+      "object_type": "report",
+      "object_id": "/Shared Reports/BCIN-9123/",
+      "folder_path": "/Shared Reports/BCIN-9123/",
+      "capability_evidence": [
+        "object-identity",
+        "folder-breadcrumb",
+        "template-grid",
+        "nested-operator-group",
+        "nested-or-group",
+        "nested-child-attribute-qualification",
+        "nested-child-set-qualification",
+        "sibling-shortcut-filter",
+        "sibling-shortcut-report",
+        "nested-or-attribute-and-set",
+        "shortcut-to-filter",
+        "shortcut-to-report"
+      ],
+      "feature_evidence": null,
+      "plan_fixture": null,
+      "reuse_eligible": false
+    },
+    {
+      "name": "RPT_StandaloneFilter_001",
+      "object_type": "report",
+      "object_id": "063907868C474EF0696FBBB7B5DF6D4D",
+      "folder_path": "/Shared Reports/BCIN-9123/",
+      "capability_evidence": [
+        "object-identity",
+        "template-grid",
+        "shortcut-filter-qualification",
+        "shortcut-to-filter",
+        "attribute-on-rows",
+        "metric-on-columns"
+      ],
+      "feature_evidence": null,
+      "plan_fixture": null,
+      "reuse_eligible": false
+    }
+  ],
+  "selected": [
+    {
+      "name": "RPT_NormalObjectPrompt",
+      "object_type": "report",
+      "object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "object-prompt",
+        "normal"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_NormalElementPrompt",
+      "object_type": "report",
+      "object_id": "61AAD41909469AD01590CBAC71ACD863",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "attribute-element-prompt"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_TemplatePrompt",
+      "object_type": "report",
+      "object_id": "21FCCB813F4CB7B39544BFA73751219D",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "template-prompt"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_Static",
+      "object_type": "report",
+      "object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "static"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_AttrQualPrompt",
+      "object_type": "report",
+      "object_id": "503AAEE5494AC5DB83178F81CE2E3B2B",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "attribute-qualification-prompt",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_MetricQualPrompt",
+      "object_type": "report",
+      "object_id": "37982670B54F3C551EC4099B3065675A",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "metric-qualification-prompt",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_HierarchyAttrPrompt",
+      "object_type": "report",
+      "object_id": "33C395813644C11CE74FF4A5BA1DFD22",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "hierarchy-prompt",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_ValuePrompt",
+      "object_type": "report",
+      "object_id": "746E89B1AA4387768E724AAF0BD7067D",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "value-prompt",
+        "date",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_LevelPrompt",
+      "object_type": "report",
+      "object_id": "66FF5696ED406B7DAC1B2EA6114489E5",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "level-prompt"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_NestedPrompt",
+      "object_type": "report",
+      "object_id": "991074AEDB4BF5BF56278A8D73CFBC9F",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "nested-prompt",
+        "report-filter"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_OptionalPrompt",
+      "object_type": "report",
+      "object_id": "489A5FD74B405EDBA4410F9337523A82",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "optional-prompt"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_DisplayForms",
+      "object_type": "report",
+      "object_id": "615F290E9549F4F73EEF0990736E4069",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "display-attribute-forms"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_AdvancedSort",
+      "object_type": "report",
+      "object_id": "1AAD754F45451CB53588C49497024E57",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "advanced-sort"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_Subset",
+      "object_type": "report",
+      "object_id": "1CB565EC3B4B672C86D37D9C155FF978",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "subset"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_Mdx",
+      "object_type": "report",
+      "object_id": "F6B9B548454B49C1303B419F38328844",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "mdx"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_FlatGrid",
+      "object_type": "report",
+      "object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "normal"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_WithPageBy",
+      "object_type": "report",
+      "object_id": "3E372AC6B14B4DAB163480B0540ED877",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "page-by"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_Subtotaled",
+      "object_type": "report",
+      "object_id": "12D8AE64174181B0FD11D58EE9BE5ED1",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "subtotal"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_OutlineCompact",
+      "object_type": "report",
+      "object_id": "FCBD96B30844E405562E828F2CE05B9E",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "outline-compact"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_Drillable",
+      "object_type": "report",
+      "object_id": "BEA2D0166A4C7817760CB7807D03A5B9",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "drillable"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_Linked",
+      "object_type": "report",
+      "object_id": "42FD9688464550C1306482AE0CA715DE",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "report-link"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "DSH_DossierShortcut",
+      "object_type": "dashboard",
+      "object_id": "855CDC15634ABCA9D68801AAE39F0F6E",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "dossier"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_SqlView",
+      "object_type": "report",
+      "object_id": "8740B5910B45629C437930AD42414324",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "sqlview"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_OverwriteTarget",
+      "object_type": "report",
+      "object_id": "6B1CA811104D225DADE4F0B1D8C40C7E",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "overwrite-target"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_SqlViewOverwriteTarget",
+      "object_type": "report",
+      "object_id": "DA5977F57E43003D0E33FC8260D5E934",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "sqlview"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    },
+    {
+      "name": "RPT_NotInUserLibrary",
+      "object_type": "report",
+      "object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
+      "folder_path": "Shared Reports/BCIN-9446",
+      "capability_evidence": [
+        "not-in-user-library"
+      ],
+      "feature_evidence": "BCIN-9446",
+      "plan_fixture": null,
+      "reuse_eligible": true,
+      "decision": "reuse",
+      "decision_source": "required_aggregate"
+    }
+  ],
+  "rejected": [
+    {
+      "name": "RPT_PromptFilter_001",
+      "object_type": "report",
+      "object_id": "/Shared Reports/BCIN-9123/",
+      "folder_path": "/Shared Reports/BCIN-9123/",
+      "capability_evidence": [
+        "object-identity",
+        "folder-breadcrumb",
+        "template-grid",
+        "qualification-attr-qual-prompt",
+        "qualification-hier-qual-prompt",
+        "qualification-object-prompt",
+        "qualification-value-prompt",
+        "qualification-attr-element-prompt",
+        "qualification-metric-qual-prompt",
+        "report-filter-and-join",
+        "report-grid",
+        "attribute-qualification-prompt",
+        "hierarchy-qualification-prompt",
+        "object-prompt",
+        "value-prompt",
+        "attribute-element-prompt",
+        "metric-qualification-prompt"
+      ],
+      "feature_evidence": null,
+      "plan_fixture": null,
+      "reuse_eligible": false,
+      "decision": "not_reused",
+      "reason": "candidate is not a compatible required aggregate entry"
+    },
+    {
+      "name": "RPT_MixedPred_001",
+      "object_type": "report",
+      "object_id": "/Shared Reports/BCIN-9123/",
+      "folder_path": "/Shared Reports/BCIN-9123/",
+      "capability_evidence": [
+        "object-identity",
+        "folder-breadcrumb",
+        "template-grid",
+        "compound-and-or",
+        "call-center-form",
+        "country-form-expression",
+        "metric-qual-embedded-metric",
+        "custom-cost-gt-profit",
+        "report-qualification",
+        "filter-objects-prompt",
+        "brand-elements-prompt",
+        "metric-value-prompt",
+        "report-grid",
+        "metric-qualification-embedded-metric"
+      ],
+      "feature_evidence": null,
+      "plan_fixture": null,
+      "reuse_eligible": false,
+      "decision": "not_reused",
+      "reason": "candidate is not a compatible required aggregate entry"
+    },
+    {
+      "name": "RPT_NestedFilter_001",
+      "object_type": "report",
+      "object_id": "/Shared Reports/BCIN-9123/",
+      "folder_path": "/Shared Reports/BCIN-9123/",
+      "capability_evidence": [
+        "object-identity",
+        "folder-breadcrumb",
+        "template-grid",
+        "nested-operator-group",
+        "nested-or-group",
+        "nested-child-attribute-qualification",
+        "nested-child-set-qualification",
+        "sibling-shortcut-filter",
+        "sibling-shortcut-report",
+        "nested-or-attribute-and-set",
+        "shortcut-to-filter",
+        "shortcut-to-report"
+      ],
+      "feature_evidence": null,
+      "plan_fixture": null,
+      "reuse_eligible": false,
+      "decision": "not_reused",
+      "reason": "candidate is not a compatible required aggregate entry"
+    },
+    {
+      "name": "RPT_StandaloneFilter_001",
+      "object_type": "report",
+      "object_id": "063907868C474EF0696FBBB7B5DF6D4D",
+      "folder_path": "/Shared Reports/BCIN-9123/",
+      "capability_evidence": [
+        "object-identity",
+        "template-grid",
+        "shortcut-filter-qualification",
+        "shortcut-to-filter",
+        "attribute-on-rows",
+        "metric-on-columns"
+      ],
+      "feature_evidence": null,
+      "plan_fixture": null,
+      "reuse_eligible": false,
+      "decision": "not_reused",
+      "reason": "candidate is not a compatible required aggregate entry"
+    }
+  ],
+  "fallback": null
+}

@@ -65,8 +65,8 @@ describe('qa-browser-test target: drift guard against the real SKILL.md Pipeline
     expect(target.stages.map((stage) => stage.description)).toEqual(realRows.map((row) => row.description))
   })
 
-  it('has exactly 13 stages', () => {
-    expect(target.stages).toHaveLength(13)
+  it('has exactly 14 stages', () => {
+    expect(target.stages).toHaveLength(14)
   })
 
   it('every stage has a non-empty agents field extracted from its own Description text (never blank)', () => {

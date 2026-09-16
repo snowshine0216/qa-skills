@@ -34,7 +34,7 @@ const indexedPng = ({ palette, index = 0 }) => {
 }
 
 const STAGES = [
-  'init', 'dependency_classification', 'profile_collection', 'test_plan', 'review',
+  'init', 'dependency_classification', 'profile_collection', 'test_objects_manifest', 'test_plan', 'review',
   'user_plan_approval', 'object_creation', 'execution', 'knowledge_save', 'final_report',
   'repro_report', 'suggestion_generation', 'github_issues',
 ]
@@ -120,7 +120,7 @@ const passingEvidence = () => {
     { name: 'objects_audit_report.md', artifact_state: 'not_applicable', missing: false, applicability_reason: 'v2-only', activation_condition: 'v2 seed audit', impact: 'none for v3' },
     { name: 'objects_to_create.json', artifact_state: 'not_applicable', missing: false, applicability_reason: 'legacy monolith', activation_condition: 'legacy contract', impact: 'canonical v3 evidence is used' },
   )
-  phases[5].artifacts.out.push({
+  phases.find((row) => row.stage === 'user_plan_approval').artifacts.out.push({
     name: 'v3_user_feedback.md', artifact_state: 'skipped', missing: false,
     applicability_reason: '--skip-confirm', activation_condition: 'operator supplies revision feedback',
     impact: 'frozen snapshot was accepted without feedback',
@@ -205,7 +205,7 @@ describe('BCIN-8194 annotation exit gate', () => {
 
     expect(result).toMatchObject({
       feature: 'BCIN-8194', run_id: '20260803T010000Z-fresh', verdict: 'pass', failed_checks: 0,
-      metrics: { phases: 13, llm_calls: 5, scenarios_passed: 2, prompt_bytes: 2510 },
+      metrics: { phases: 14, llm_calls: 5, scenarios_passed: 2, prompt_bytes: 2510 },
     })
     expect(result.coverage.annotation_rows).toHaveLength(16)
     expect(result.coverage.improvement_recommendations).toHaveLength(4)

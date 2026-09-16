@@ -20,7 +20,7 @@
 // card here — the generated doc is markdown — so these are written as the text a
 // reader actually sees, and no stripping step stands between the two.
 //
-// Labels are SHORT (S1-S10, PC1-PC3) for the same reason qa-plan-orchestrator's
+// Labels are SHORT (S1-S11, PC1-PC3) for the same reason qa-plan-orchestrator's
 // are P0/P4a: the label shares a phase-ledger row with the stage id, and a label
 // that merely repeats a 24-character stage id costs a column and says nothing.
 // Frozen entry-deep, not just at the top level: the dashboard's skill registry
@@ -43,32 +43,36 @@ export const STAGE_LEGEND_NOTES = frozen({
     label: 'S3',
     note: 'collects the browser/user profiles the run will drive. Declares no run-dir artifacts on purpose: it writes into the profile REGISTRY, which lives outside the run directory.',
   },
-  test_plan: {
+  test_objects_manifest: {
     label: 'S4',
+    note: 'builds one human-reviewable row per fixture alias (bound scenarios, access mode, inventory candidates, decision) before any browser work. Optional outputs: a skip writes nothing when objects_to_create is absent or a downstream stage has already started.',
+  },
+  test_plan: {
+    label: 'S5',
     note: 'uses v1/v2 agent dispatch to turn the QA plan into browser-executable steps; v3 deterministic projection instead validates and freezes the execution contract, then projects scenario counts with 0 LLM calls expected.',
   },
   review: {
-    label: 'S5',
+    label: 'S6',
     note: 'uses v1/v2 agent dispatch for qualitative plan review; v3 deterministic integrity review instead runs rollout and frozen-manifest gates with 0 LLM calls expected.',
   },
   user_plan_approval: {
-    label: 'S6',
+    label: 'S7',
     note: 'pauses for a human to approve the plan, or records operator_gate_skipped with the accepted snapshot hash when --skip-confirm is active. A pause here is a normal state, not a stall.',
   },
   object_creation: {
-    label: 'S7',
+    label: 'S8',
     note: 'uses agent_dispatch with creator-call records for inventory gaps; when inventory satisfies every object, records inventory_reuse_skipped instead. Created objects live in the environment rather than the run directory.',
   },
   execution: {
-    label: 'S8',
+    label: 'S9',
     note: 'the run\'s expensive stage: dispatches one subagent per scenario unit into scenarios/<unit-id>/. Traced at unit grain, so a stage row here summarises dozens of calls and the per-unit rows carry the detail.',
   },
   knowledge_save: {
-    label: 'S9',
+    label: 'S10',
     note: 'persists durable findings into the strategy-test tree that run.json\'s strategy_test_run_dir points at. A SKIPPED knowledge_save means the run captured nothing reusable, and the final report says so at the top.',
   },
   final_report: {
-    label: 'S10',
+    label: 'S11',
     note: 'spawns qa-run-summarizer to write final_report.md — the one output whose absence this stage itself treats as failure — plus the run\'s cost report. Reaching this stage is what makes the run complete.',
   },
   repro_report: {

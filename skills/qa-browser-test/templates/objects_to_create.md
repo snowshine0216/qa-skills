@@ -78,6 +78,14 @@ Each entry: `{ component, code, message, screenshot, captured_at }`. The `screen
   the seed did not list it.
 - `derived_from_plan` — entry was synthesized from scratch by Stage 2 (no seed supplied).
   Stage 2 always emits this value; it is present in every from-scratch run.
+- `inventory` — entry is satisfied by an inventory object and must not be created
+  (`reused_from_inventory: true`).
+- `operator` — entry state was set by an operator test-object decision (`operator_provided`,
+  or `create_new` that replaced an inventory-sourced reuse).
+
+`operator_decision` is `{ decision, decided_at }` recorded when Stage 5 applies a test-object
+decision. `creation_steps_before_decision` preserves the original `creation_steps` when
+`create_new` prefixes a fresh-create instruction.
 
 ## typed_payload (optional)
 

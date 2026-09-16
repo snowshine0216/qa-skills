@@ -7,11 +7,12 @@ import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 
 describe('workflowState', () => {
   describe('STAGE_ORDER', () => {
-    it('has 10 stages in correct order with init first and final_report terminal', () => {
+    it('has 11 stages in correct order with init first and final_report terminal', () => {
       expect(STAGE_ORDER).toEqual([
         'init',
         'dependency_classification',
         'profile_collection',
+        'test_objects_manifest',
         'test_plan',
         'review',
         'user_plan_approval',
@@ -20,6 +21,11 @@ describe('workflowState', () => {
         'knowledge_save',
         'final_report',
       ])
+    })
+
+    it('STAGE_ORDER places test_objects_manifest between profile_collection and test_plan', () => {
+      expect(STAGE_ORDER.indexOf('test_objects_manifest')).toBe(STAGE_ORDER.indexOf('profile_collection') + 1)
+      expect(STAGE_ORDER.indexOf('test_plan')).toBe(STAGE_ORDER.indexOf('test_objects_manifest') + 1)
     })
 
     it('places knowledge_save immediately before final_report', () => {
@@ -54,6 +60,7 @@ describe('workflowState', () => {
         'object_creation',
         'profile_collection',
         'review',
+        'test_objects_manifest',
         'test_plan',
         'user_plan_approval',
       ])
@@ -343,7 +350,7 @@ describe('workflowState', () => {
       const planIdx = STAGE_ORDER.indexOf('test_plan')
       expect(depIdx).toBeGreaterThanOrEqual(0)
       expect(profIdx).toBe(depIdx + 1)
-      expect(planIdx).toBe(profIdx + 1)
+      expect(planIdx).toBe(profIdx + 2)
     })
 
     it('defaultTask initializes profile_collection as pending', () => {

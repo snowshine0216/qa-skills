@@ -33,7 +33,7 @@ import { assertUnitInManifest } from '../coverage-contract/manifestReconcile.mjs
 export const STAGE_ORDER = [
   'init',
   'dependency_classification',
-  'profile_collection',
+  'profile_collection', 'test_objects_manifest',
   'test_plan',
   'review',
   'user_plan_approval',
@@ -103,7 +103,7 @@ export function defaultTask(runId, qaPlanPath, envsOrEnvUrl, userOrFlags, maybeF
     stages: {
       init: defaultStage(),
       dependency_classification: defaultStage(),
-      profile_collection: defaultStage(),
+      profile_collection: defaultStage(), test_objects_manifest: defaultStage(),
       test_plan: defaultStage(),
       review: defaultStage(),
       user_plan_approval: defaultStage(),
