@@ -1,0 +1,427 @@
+{
+  "reviewType": "cross-stage",
+  "reviewerId": "stage6_independent_cross_stage",
+  "planSha256": "6605497d0edcaad0ed74171dce680eb73a7290ddaeee814e5d2dafef059056c4",
+  "reviewedAt": "2026-09-16",
+  "repository": {
+    "root": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+    "branch": "codex/cdt-recovery-s6",
+    "head": "bb3572308",
+    "planningArtifactsTracked": false
+  },
+  "inputs": {
+    "implementationPlanSha256": "6605497d0edcaad0ed74171dce680eb73a7290ddaeee814e5d2dafef059056c4",
+    "contractAmendmentSha256": "54b7f1174b8799791fe6982ae1ba1f8f3ae28c16d274390ecb833fda96b6e44f",
+    "proofSearchProposalSha256": "efd2902f7d31149c719a1c465f94a8a8055e2628be39d9f08c157321af24dffc",
+    "baseContractRevision": 15,
+    "baseContractSha256": "27e0980c8ad133bb2755befcf0abcc32dc7ec6aada0c857f140b88eef464ce36",
+    "quantitativeImplementationSha256": "0d0559b0dc909f9ab65ac306080ee455d9911784fddd6d097897f61127b30ffb",
+    "requirementsAndEvidenceSha256": "1f90f1e282fefe588554ade246d7162de45715ad9a0578365d49e1d4b43ab24b",
+    "skipPolicyProposalSha256": "19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992"
+  },
+  "workItemIds": [
+    "S6.1",
+    "S6.2",
+    "S6.3",
+    "S6.4",
+    "S6.5"
+  ],
+  "findings": [
+    {
+      "issueId": "S6-XC-01",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3",
+        "S6.4",
+        "S6.5"
+      ],
+      "decision": "Contract validity holds. Applying contract-amendment.json replacementStage over execution-contract.json stage \"6\" in memory and running validateContract returns valid:true with zero issues (both with revision left at 15 and bumped to 16). All 90 ownedChanges are unique, covered by pathCatalog, and every disposition matches the filesystem (existing paths exist, proposed paths absent; 0 mismatches). metadataOnlyChanges are 21 unique safe exact paths. Every automated row A6.1-A6.8 has non-empty expectedTests, assertions.exitCode 0 and minimumTests > 0, and minimumTests equals expectedTests.length for every row (4/6/5/6/3/1/5/4).",
+      "evidence": [
+        "tools/cdt-recovery/scripts/lib/contract/schema.mjs:181-199 validateContract composes topology/pathCatalog/automated/visual/metadataOnly checks; executed via node --input-type=module with stages['6'] = replacementStage -> {valid:true, issues:[]}",
+        "tools/cdt-recovery/scripts/lib/contract/schema.mjs:43-50 validateAutomated requires non-empty argv/expectedTests, exitCode 0, minimumTests > 0",
+        "tools/cdt-recovery/scripts/lib/contract/schema.mjs:15 metadataOnlyIssues requires unique safe exact paths",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:22-382 ownedChanges (90 rows, 90 unique paths; fs.existsSync matched disposition for all 90)",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:384-405 metadataOnlyChanges (21 unique paths)",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:407-600 automated rows A6.1-A6.8; minimumTests == expectedTests.length for each",
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json stages.6 (r15) currently owns two directory-only proposed paths and one placeholder A6.1/E6.1 row; base r15 also validates valid:true",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json proposedOwnershipAmendment (90 rows) is path- and status-identical to the amendment ownedChanges"
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "status": "resolved-at-planning"
+    },
+    {
+      "issueId": "S6-XC-02",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.5"
+      ],
+      "decision": "A6.8 is internally incoherent: its expectedTests include 'selected report-build observations use the pinned origin population', which lives in origin-observations.spec.mjs, but the argv names only origins.spec.mjs, investigation.spec.mjs, applicability.spec.mjs and metrics.spec.mjs. Playwright file filtering is substring-based and 'origin-observations.spec.mjs' does not contain 'origins.spec.mjs'; the executed --list discovers 54 tests in 4 files and none from origin-observations.spec.mjs, so that title can never be discovered or passed by the row. Predecessor regression rows A2.1, A3.3 and A4.10 explicitly list origin-observations.spec.mjs. The canonical index also diverges from the amendment here: S6.5 verification.expectedTests carries only 'six nodes are present and ordered for every ticket' from the regression set, not the other three A6.8 titles. Because S6.2 changes what renders under view=origins, the origin-observations regression is load-bearing and must stay. Fix before dispatch: add origin-observations.spec.mjs to the A6.8 argv in both contract-amendment.json and the index S6.5 verification.commands, and add the A6.8 titles to the index S6.5 expectedTests/testBindings (or remove the undiscoverable title and lower minimumTests coherently).",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:574-589 A6.8 argv lists origins.spec.mjs investigation.spec.mjs applicability.spec.mjs metrics.spec.mjs",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:590-595 A6.8 expectedTests includes 'selected report-build observations use the pinned origin population'",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/origin-observations.spec.mjs:20 test('selected report-build observations use the pinned origin population'",
+        "Executed: npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs investigation.spec.mjs applicability.spec.mjs metrics.spec.mjs --list -> exit 0, 'Total: 54 tests in 4 files', no origin-observations.spec.mjs entries",
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json stages.2.automated A2.1, stages.3.automated A3.3, stages.4.automated A4.10 argv each include 'origin-observations.spec.mjs'",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:2221 S6.5 regression command string equals the A6.8 argv; index S6.5 expectedTests (:2242) contains only 'six nodes are present and ordered for every ticket' and no other A6.8 title (rg count 0 for 'renders-all-24-metric-dispositions' and 'case tests and Released changes open the same pinned auditable matrix')",
+        "docs/plans/customer-defect-trends-recovery/stage6-plan.md:82 A6.8 pass criterion 'no regression of origins, C, applicability or metrics'"
+      ],
+      "materiality": true,
+      "authority": "parent plan owner",
+      "status": "open-material"
+    },
+    {
+      "issueId": "S6-XC-03",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3",
+        "S6.4",
+        "S6.5"
+      ],
+      "decision": "Predecessor receipts and hash-bound reference are preserved. No Stage 6 owned or metadata-only path lies under docs/design/customer-defect-trends/recovery-reference/** or docs/handoffs/evidence/**/s0..s5/**; recovery-reference/ is also listed in the index protectedForeignPaths. Exact-file overlaps with closed stages exist (Stage 2: 17, Stage 3: 12, Stage 4: 11, Stage 5: 24; Stage 0/1 via directory grants) and follow the same precedent accepted in S5-XC-08 (Stage 6 owns the current hunks; prior receipts are not rewritten). The only metadata-only overlaps are execution-contract.json and the shared handoff, which every stage shares. Semantics: S6.1 binds sourceObservations to 'same element semantics as the Stage 2 sourceObservations API field'; S6.2 keeps analytics.findings association-shaped and names the removed dossier precedence as the Stage 2 deferred decision; S6.3 consumes D5-STATS uncertainty ('never Wilson relabelled'), labels live tables exploratory because inspectedOutcomes is true, and forbids the six pilot cases as controls; S6.4 keeps NODE_IDS order and the data-proposed-action slot; S6.5 proofLineage states 'accepted source lineage is never counted as proof' and proven requires a CDA receipt digest. No reinterpretation of accepted lineage as CDA proof was found anywhere in the index, plan or amendment.",
+      "evidence": [
+        "In-memory overlap computation over execution-contract.json stages 0-5 ownedChanges vs amendment ownedChanges: protected overlaps [] ; recovery-reference and s0..s5 evidence overlaps []",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json protectedForeignPaths includes 'docs/design/customer-defect-trends/recovery-reference/'",
+        "docs/plans/customer-defect-trends-recovery/stage5/cross-stage-contract-review.json S5-XC-08 'same precedent as the 12 Stage 4 overlaps already in r14; Stage 5 owns their current hunks'",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:619 sourceObservations semanticIdentity cdt.stage2.sourceObservations 'Same element semantics as the Stage 2 sourceObservations API field'",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json S6.2 contract.compatibility: 'existing analytics.findings consumers continue to receive association-shaped rows ... removed dossier precedence ... is exactly the Stage 2 deferred decision now owned by Stage 6'",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:1326 uncertainty 'D5-STATS output ... never Wilson relabelled'; :1202 exploratory label whenever inspectedOutcomes is true; S6.3 contract.identity 'never the six purposive pilot cases as controls'",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:1562 S6.4 keeps NODE_IDS order and the data-proposed-action slot; skills/customer-defect-trends/static/investigation/state.mjs:6-8 NODE_IDS = customer, change, artifact, tests, investigation, action",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:2101 proofLineage 'proven without receipt is an issue; accepted source lineage is never counted as proof'",
+        "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md:159 'acceptance means the relationship was reviewed, not that introduction was experimentally proven'",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:670 protectedPriorReceiptPolicy 'No Stage 0-5 receipt, source capture, bundle pointer or transition hash rewritten.'"
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "status": "resolved-at-planning"
+    },
+    {
+      "issueId": "S6-XC-04",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.2"
+      ],
+      "decision": "The S6.2 current-behavior evidence and stage6-plan.md context state that classifyDriverClaim (and buildDriverDossier) have no production caller. That is inaccurate for classifyDriverClaim: investigation/assemble.mjs:claimsOf calls it for every input.investigation.ledgers row, assembleInvestigation persists the result as analytics investigation.claims, and assembleDriverAnalytics is invoked from analytics/compute.mjs. A persisted classification path therefore already exists whenever ledgers are supplied. S6.2's plan to classify dossiers 'through classifyDriverClaim on ingest' into caseMechanisms must reuse or explicitly supersede this existing investigation.claims path, otherwise two divergent claim classifications can coexist in one bundle. Correct the currentBehaviorEvidence and add a contract sentence binding caseMechanisms to (or superseding) investigation.claims before dispatch. No user decision is needed.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:822 'production callers outside tests: none (buildDriverDossier also has no production caller). Proof classification is therefore not persisted in any bundle today.'",
+        "docs/plans/customer-defect-trends-recovery/stage6-plan.md:9 'investigation/proof.mjs:classifyDriverClaim and investigation/dossier.mjs:buildDriverDossier have no production caller'",
+        "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs:7 import { classifyDriverClaim } from './proof.mjs'",
+        "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs:77-86 claimsOf maps input.investigation.ledgers through classifyDriverClaim",
+        "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs:94-104 assembleInvestigation returns claims: claimsOf(...) alongside dossiers and sourceObservation",
+        "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs:107-118 assembleDriverAnalytics -> assembleInvestigation",
+        "skills/customer-defect-trends/scripts/lib/analytics/compute.mjs:13 import { assembleDriverAnalytics }; :152 const driver = assembleDriverAnalytics(input, timing)",
+        "buildDriverDossier: rg over skills/customer-defect-trends/scripts/lib (excluding tests) finds only its definition at investigation/dossier.mjs:58, so that half of the statement is accurate"
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "status": "open-nonmaterial"
+    },
+    {
+      "issueId": "S6-XC-05",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.5"
+      ],
+      "decision": "The stage-gated closure consumer pattern is verified and the planned Stage 6 integration is feasible without altering Stage 0-5 behavior. evaluateStage5FulfillmentEvidence returns {valid:true, issues:[]} unless String(stage.id)==='5'; closureOutcomes.closureEvidence calls it once, includes fulfillment.valid in evidenceValid and lists the outcome in closureValidationOutcomes. A parallel evaluateStage6FulfillmentEvidence gated on String(stage.id)==='6' (returning valid:true otherwise) and merged into the same fulfillment outcome preserves every other stage's result. closureOutcomes.mjs, stage6Fulfillment.mjs and gateClosure.test.mjs are owned and the index closureConsumer names the owner, trigger, root-confined load and gate result. The gate hook argv (--stage --contract --receipt --evidence-root) exactly matches the flag set parsed by gateResult.mjs and consumed by check.mjs runGateHook/runCheck.",
+      "evidence": [
+        "tools/cdt-recovery/scripts/lib/evidence/stage5Fulfillment.mjs:139-140 export function evaluateStage5FulfillmentEvidence ... if (String(stage?.id) !== '5') return { valid: true, issues: [] }",
+        "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs:6 import { evaluateStage5FulfillmentEvidence }; :84 const fulfillment = evaluateStage5FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact }); :92-94 evidenceValid includes fulfillment.valid; :104 outcome list includes fulfillment",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:2132-2137 closureConsumer owner closureOutcomes.mjs:closureEvidence, trigger String(stage.id)==='6' only, root-confined read/hash then validateStage6Fulfillment, outcome in closureValidationOutcomes and evidenceValid",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:327-329,:346-350,:366-369 ownedChanges include closureOutcomes.mjs (existing), stage6Fulfillment.mjs (proposed), gateClosure.test.mjs (existing)",
+        "tools/cdt-recovery/test/evidence/gateClosure.test.mjs:154 existing 'Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts' is the precedent for the proposed Stage 6 title",
+        "tools/cdt-recovery/scripts/lib/evidence/gateResult.mjs:5-9 flags ['--stage','stage'], ['--contract','contract'], ['--receipt','receipts'], ['--receipts','receipts'], ['--evidence-root','evidenceRoot']",
+        "tools/cdt-recovery/scripts/check.mjs:175-195 runGateHook parses the same flags and runs runCheck with evidenceRoot; :197-200 CLI entry",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json closureGateHook.argv = node tools/cdt-recovery/scripts/check.mjs --stage 6 --contract docs/plans/customer-defect-trends-recovery/execution-contract.json --receipt <primary s6/closure-receipt.json> --evidence-root <primary s6>; expected planSha256 cd597d33... equals the approvedPlan digest; packetSha256/contractSha256 null by design"
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "status": "resolved-at-planning"
+    },
+    {
+      "issueId": "S6-XC-06",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.5"
+      ],
+      "decision": "Capture consumer is consistent at the argv level but a literal mirror of stage5Capture.mjs would reject the amendment URL. capture.mjs dispatches only stages 2-5 and parseCaptureArgv accepts the five flags (--stage --url --mode --output-root --identity) only for stages 2-5, so both must be extended for '6' (both files and parseCaptureArgv are owned by S6.5). However stage5Capture hard-codes a single live URL ('http://127.0.0.1:4320/statistics'), checks declaredUrls before probing, and isolatedLocalhost rejects any query string. Stage 6 must therefore define its own declaredUrls covering both amendment URLs ('?view=origins', '?view=investigation') and permit a candidate-isolated localhost URL carrying ?view=origins; validateRun also requires the primary journey's first document navigation to equal the requested URL exactly. The index captureEntry does not state this declaredUrls rule; add it so the implementer does not copy the Stage 5 single-URL guard. Served-destination check: static.mjs PAGE_FILES serve only '/' and '/overlay'; '/findings' resolves to a file without a typed extension and serveStatic returns false, so the old E6.1 urlState is not served; navigation VIEWS = statistics/origins/changes/investigation and app.js renders findingsHtml only under view==='origins', so 'http://127.0.0.1:4320/?view=origins' is a plausible served destination (the Stage 5 '/statistics' urlState was likewise unserved, confirming the D6-DEST correction is warranted). Runner configs verified: recovery playwright.config.mjs testDir=recovery, testMatch '*.spec.mjs', projects recovery-desktop 1440x1000 and recovery-mobile 390x844; vitest.config.js excludes '**/scripts/test/browser/recovery/*.spec.mjs'.",
+      "evidence": [
+        "tools/cdt-recovery/scripts/capture.mjs:173 const runStage = { 2: runStage2Capture, 3: runStage3Capture, 4: runStage4Capture, 5: runStage5Capture }[String(request.stage)]",
+        "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs:14 STAGE2_FLAGS = --stage --url --mode --output-root --identity; :44-46 accepted only for stage '2'|'3'|'4'|'5'; :48-49 other stages fall back to STAGE0_FLAGS (--stage --url) so '--stage 6 --mode ...' currently returns null -> INVALID_CAPTURE_INVOCATION",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:671-685 captureBindings.argv uses exactly those five flags with --url http://127.0.0.1:4320/?view=origins; :697-700 declaredUrls lists ?view=origins and ?view=investigation",
+        "tools/cdt-recovery/scripts/lib/evidence/stage5Capture.mjs:12 const LIVE_URL = 'http://127.0.0.1:4320/statistics'; :28-31 declaredUrls returns [LIVE_URL] in live mode; :59-60 UNDECLARED_BROWSER_URL check runs before the live probe; :20-25 isolatedLocalhost requires pathname '/' && !parsed.search",
+        "tools/cdt-recovery/scripts/capture.mjs:37 validateRequest requires stage.declaredUrls.includes(request.url); :71-72 PRIMARY_NAVIGATION_URL_MISMATCH unless primary.navigatedUrl sameUrl requestedUrl",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:2162-2214 captureEntry names argv/prepareArgv/declaredUrls/journeys/identityRule but no declaredUrls implementation rule; greenChange.functions includes runStage6Capture and parseCaptureArgv; callers include 'tools/cdt-recovery/scripts/capture.mjs stage map 6'",
+        "skills/customer-defect-trends/scripts/lib/http/static.mjs:32-35 PAGE_FILES { '/': 'index.html', '/overlay': 'overlay.html' }; :37-43 staticPathFor; :51-54 serveStatic returns false when no typed extension resolves ('/findings' -> not served)",
+        "skills/customer-defect-trends/static/navigation/state.mjs:1 VIEWS = ['statistics','origins','changes','investigation']; :80-81 unknown view -> invalid()",
+        "skills/customer-defect-trends/static/app.js:52-56 findingsHtml renders renderFindings + renderPrevention; :66-69 appended only when state.view === 'origins'",
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json stages.5.visual E5.1/E5.2 urlState http://127.0.0.1:4320/statistics (also not in PAGE_FILES); primary s5 live-capture/browser-capture.json recorded liveInstance unavailable, journeys []",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs:11-12 testDir: here, testMatch: '*.spec.mjs'; :17-20 projects recovery-desktop {1440x1000}, recovery-mobile {390x844}",
+        "vitest.config.js:24 exclude '**/scripts/test/browser/recovery/*.spec.mjs'"
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "status": "open-nonmaterial"
+    },
+    {
+      "issueId": "S6-XC-07",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3",
+        "S6.4",
+        "S6.5"
+      ],
+      "decision": "Requirement traceability is apt. R03, R04, R10, R11, R14 and R15 all list stage 6 in their stages column and each Stage 6 work item's requirementIds match its content: S6.1 (R03 proof status separated in caseMechanisms, R06 exact source->bundle->API traceability of the envelope, R14 observation survives empty contrasts); S6.2 (R03/R10 findings lead into dossiers with provenance, R11 links into existing C slots, R14 typed empty states); S6.3 (R03, R13 eligible comparisons with uncertainty and no causal interpretation, R14); S6.4 (R04 approval/authority gates and hermetic fixtures for absent authorization, R10 dossier->action edge, R11 slot unchanged); S6.5 (all six incl. R15 executed A checks, captured E, handoff, stop). Every coverage-map milestone claim in stage6-plan.md is backed by at least one automated row and E6.1, and the five A6.7 titles are exactly the five section-7 Playwright titles. Minor authority drift, non-blocking: section 6 asks to extend render-metrics.test.mjs whereas Stage 6 binds comparisons rendering to a new browser/metrics/comparisons.test.mjs; section 7's Stage 6 entry commands also list proof.test.mjs, cda.test.mjs and write.test.mjs, which are covered only by the supplemental npm test row.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/requirements-and-evidence.md:11 R03 stages 4, 6, 7; :12 R04 stages 6, 7; :18 R10 stages 3, 4, 6, 7; :19 R11 stages 0, 3, 4, 6, 7; :22 R14 stages 2, 6, 7; :23 R15 stages 0-7",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json workItems requirementIds: S6.1 [R03,R06,R14]; S6.2 [R03,R10,R11,R14]; S6.3 [R03,R13,R14]; S6.4 [R04,R10,R11]; S6.5 [R03,R04,R10,R11,R14,R15]",
+        "docs/plans/customer-defect-trends-recovery/stage6-plan.md:96-103 coverage map: claim 1 -> A6.1,A6.2,A6.3,A6.7,E6.1; claim 2 -> A6.2,A6.5,A6.6,A6.7,E6.1; claim 3 -> A6.4,A6.7,E6.1; claim 4 -> A6.4,A6.7,A6.8,E6.1; claim 5 -> A6.5,A6.6,S6.5 fulfillment receipt,E6.1",
+        "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md:222 Stage 6 adds recovery/findings-actions.spec.mjs with the five titles; docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:561-567 A6.7 expectedTests are those five titles",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:603-632 E6.1 actions and expectedVisibleClaims cover observation counts/scope/limits, distinct claim kinds, later-test-not-proof, separate action states, C order unchanged, synthetic labelling",
+        "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md:153 'Extend scripts/test/browser/render-findings.test.mjs ... and the existing scripts/test/browser/render-metrics.test.mjs'; :214-217 Stage 6 entry commands include proof.test.mjs, cda.test.mjs, write.test.mjs",
+        "Existing bound titles verified present: observations.test.mjs:5, projection/quantitative.test.mjs:19, analytics/hypothesisInputs.test.mjs:47, analytics/uncertainty.test.mjs:32, prevention/approval.test.mjs:15, recovery/investigation.spec.mjs:47, recovery/metrics.spec.mjs:157, recovery/applicability.spec.mjs:58"
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "status": "resolved-at-planning"
+    },
+    {
+      "issueId": "S6-XC-08",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.2",
+        "S6.4",
+        "S6.5"
+      ],
+      "decision": "Decision classification: D6-DEST is a genuine user decision because it amends an approved contract visual row (E6.1 urlState) and touches the D-NAV-01 approved four-destination navigation; the technical answer (origins destination) is already determined by the served surfaces. D6-PROOF is a genuine user decision (source-scope authority; precedent D5-BUDGET). D6-SKIPS is a genuine user decision (root regression authority; precedent D5-SKIPS); the referenced skip-policy-proposal.json digest 19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992 is verified by shasum. D6-LIVE-ACTION is already resolved by quantitative-implementation.md section 6 ('The read-only live pilot may finish with proposed actions ... Only separately authorized action scope permits external implementation or execution. Test approved/implemented/trial transitions using hermetic fixtures ... never present them as actual pilot achievements'); its alternative would itself require a separate authorization, so it is a confirmation rather than an open choice and the parent may downgrade it to non-material (recording the authority) to avoid an unnecessary dispatch blocker. D6-HYP is resolved by section 5 and D6-AUTH by the section 6 transition table, as the index states. The readiness checker reports exactly these four OPEN_MATERIAL_DECISION issues and no structural issues.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/stage6-plan.md:19-24 decisions table D6-DEST, D6-LIVE-ACTION, D6-PROOF, D6-SKIPS (material, user) and D6-HYP, D6-AUTH (non-material, resolved)",
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json decisionGates D-NAV-01 status approved, userDecisionRef user-message:2026-09-14-implement-stage2-plan; stages.6.visual E6.1 urlState http://127.0.0.1:4320/findings",
+        "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md:181 read-only live pilot may finish with proposed actions; only separately authorized action scope permits external implementation or execution; hermetic fixtures labelled synthetic",
+        "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md:116 outcome-informed factor choice labelled exploratory; do not reset inspectedOutcomes (resolves D6-HYP)",
+        "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md:174 Approved -> active trial requires execution authority (resolves D6-AUTH)",
+        "Executed: shasum -a 256 docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json -> 19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992",
+        "docs/plans/customer-defect-trends-recovery/stage5/cross-stage-contract-review.json remainingUserDecisions D5-BUDGET and D5-SKIPS precedent",
+        "Executed: node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs ... -> ready:false, four OPEN_MATERIAL_DECISION issues (S6.2 D6-DEST, S6.4 D6-LIVE-ACTION, S6.5 D6-PROOF, S6.5 D6-SKIPS), reviewItems []"
+      ],
+      "materiality": true,
+      "authority": "user (D6-DEST, D6-PROOF, D6-SKIPS); quantitative-implementation.md section 6 for D6-LIVE-ACTION",
+      "status": "open-material"
+    },
+    {
+      "issueId": "S6-XC-09",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.5"
+      ],
+      "decision": "The D6-PROOF proposal is not executable within its own budget as written. Its eight allowedRoots are directory roots totalling 4234 files on disk (the pinned snapshot root alone holds 3916 files / 44 MB across evidence, timing, records, assessments, cohorts and other subtrees), while budget.maxFiles is 2000 and hashPolicy hashes every file before use. A whole-root walk would exceed the ceiling and end as exit 3 (interrupted) or blocked, and the amendment binds proofSearchProposal.sha256 after user approval, so the manifest must be corrected before approval. Follow the Stage 5 precedent (exact 36-file local replay allowlist) by pinning exact files or per-root subpaths/globs (for the snapshot: analytics/, projections/, receipts/, population.json and only the six caseKeys' evidence/records), and state the expected file count so maxFiles is a real bound rather than a guaranteed failure.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json:20-61 allowedRoots are eight directory roots with 'node:fs readFile only'; :63 hashPolicy 'Every file is SHA-256 hashed before use'; :67-71 budget maxFiles 2000, maxBytes 536870912, elapsedMsCeiling 600000",
+        "Filesystem survey (read-only find -type f | wc -l): stage3 acquisition 10; runs/acq-2026-09-14-s3 44; stage4 family-receipts 30; family-receipts-r13 31; runs/2026-09-15-stage4-historical 1; stage5 registry 5; stage5 fulfillment 197; snapshots/2026-09-08T08-05-54-444Z 3916 (evidence 962, timing 942, records 942, assessments 942, cohorts 107, analytics 9, receipts 2, projections 2); total 4234 > 2000",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json S6.5 proofSearchEntry.exit '3 interrupted with partial checkpoint'; contract.mandatoryAttempts 'not-attempted blocks closure'",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:726-729 proofSearchProposal.sha256 null, 'bound by the parent after user approval of D6-PROOF'",
+        "docs/plans/customer-defect-trends-recovery/stage5/cross-stage-contract-review.json finalLocalReplayAmendment localReplayCount 36, maxFiles 36, 'no unbounded extra read required'"
+      ],
+      "materiality": true,
+      "authority": "parent plan owner (manifest correction) then user (D6-PROOF approval)",
+      "status": "open-material"
+    },
+    {
+      "issueId": "S6-XC-10",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3"
+      ],
+      "decision": "Semantic-identity continuity: cdt.stage5.uncertainty in the Stage 6 index matches the Stage 5 index identity for the same concept. cdt.stage5.comparisonCells (S6.3 field 'cells') has no Stage 5 counterpart; Stage 5 names the four-cell/member concept cdt.stage5.comparison, so Stage 6 should either reuse cdt.stage5.comparison or name the field cdt.stage6.hypothesisTable.cells and reference the Stage 5 identity in its definition. cdt.stage2.sourceObservations (S6.1/S6.2) is unanchored: the Stage 5 index defines no stage2 identity and no Stage 2 index with semanticIdentity strings exists (stage2-plan.md defines the field prose only), so Stage 6 is the first definition of that identity and must record it as such rather than as a reuse. Non-blocking naming hygiene; no runtime impact.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:1326 'uncertainty' semanticIdentity cdt.stage5.uncertainty; docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json:1000 'uncertainty' semanticIdentity cdt.stage5.uncertainty (match)",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:1308 'cells' semanticIdentity cdt.stage5.comparisonCells 'identical semantics to Stage 5 comparison cells'",
+        "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json:1409 'comparison' semanticIdentity cdt.stage5.comparison 'Exact eligible/excluded member sets, four cells/counts/effects ...'; rg finds no 'comparisonCells' in the Stage 5 index or amendment",
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json:619 and :972 semanticIdentity cdt.stage2.sourceObservations; rg over docs/plans/customer-defect-trends-recovery finds no other 'cdt.stage2.' identity; docs/plans/customer-defect-trends-recovery/stage2-plan.md:93 defines sourceObservations elements without an identity string"
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "status": "open-nonmaterial"
+    },
+    {
+      "issueId": "S6-XC-11",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3",
+        "S6.4",
+        "S6.5"
+      ],
+      "decision": "Ownership grant is wider than the declared change set. stage6-plan.md states 'Files touched: exact greenChange.files union in the canonical index (90 code/test/capture paths)', but the greenChange.files union is 64 paths (63 owned plus proof-search-proposal.json, which is metadata-only), and 27 owned paths appear in no work item's greenChange (including Stage 5 closure/capture modules stage5Capture.mjs and stage5Fulfillment.mjs, analytics/eligibility.mjs, analytics/findings.mjs, analytics/uncertainty.mjs, investigation/cda.mjs, investigation/proof.mjs, prevention/approval.mjs, static/investigation/state.mjs, vitest.config.js). Stage 5 planning verified an exact owner union (76/76). Granting write ownership over Stage 5 validators and uncertainty.mjs without a declared change weakens predecessor preservation. Either trim these to read-only touchpoints (not ownedChanges) or add explicit greenChange justification per path, and correct the plan sentence. A6.3/A6.4 argv also execute unowned test files (investigation/hypotheses.test.mjs, http/prevention.test.mjs); that is acceptable because they are only run, not edited.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/stage6-plan.md:69 'Files touched: exact greenChange.files union in the canonical index (90 code/test/capture paths in proposedOwnershipAmendment)'",
+        "In-memory computation: union of workItems[*].greenChange.files[*].path = 64; owned-not-in-greenChange = 27 paths listed above; greenChange-not-owned = ['docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json'] (present in metadataOnlyChanges :387)",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:335-341 stage5Capture.mjs and stage5Fulfillment.mjs owned as 'existing' with no Stage 6 greenChange",
+        "docs/plans/customer-defect-trends-recovery/stage5/cross-stage-contract-review.json deltaReview.ownerUnionVerified { count: 76, exact: true }",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:465 A6.3 argv includes skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs; :492 A6.4 argv includes skills/customer-defect-trends/scripts/test/http/prevention.test.mjs; both exist on disk and are not in ownedChanges"
+      ],
+      "materiality": false,
+      "authority": "parent plan owner",
+      "status": "open-nonmaterial"
+    }
+  ],
+  "reviewScope": "Independent cross-stage planning review with no prior context. Read-only repository inspection (rg/Read/node -e/shasum), in-memory validateContract over the amended stage, Playwright --list discovery for the A6.8 argv, readiness checker execution and primary output-root file counts. No file other than this review was written; no npm test, vitest or Playwright execution beyond --list; no provider or network access; no implementation claimed.",
+  "readinessSnapshot": {
+    "ready": false,
+    "semanticReviewRequired": true,
+    "issues": [
+      {
+        "itemId": "S6.2",
+        "code": "OPEN_MATERIAL_DECISION",
+        "field": "openDecisions[0].material",
+        "message": "Findings render in the existing Customer origins destination (http://127.0.0.1:4320/?view=origins) composed with prevention, and link into C's existing action/investigation slots; the contract E6.1 urlState http://127.0.0.1:4320/findings (not a served route under the approved D-NAV-01 four-destination navigation) is amended to the origins URL. Alternative: add a fifth 'Findings' destination, which changes approved navigation."
+      },
+      {
+        "itemId": "S6.4",
+        "code": "OPEN_MATERIAL_DECISION",
+        "field": "openDecisions[1].material",
+        "message": "Stage 6 performs no live approval, implementation or trial: the read-only six-case pilot ends with proposed actions and an experiment recommendation, and the complete lifecycle is exercised only in hermetic fixtures labelled synthetic. Alternative: the user approves one real proposal during Stage 6, which requires a separately authorized action scope."
+      },
+      {
+        "itemId": "S6.5",
+        "code": "OPEN_MATERIAL_DECISION",
+        "field": "openDecisions[0].material",
+        "message": "Case proof search is bounded to retained hash-verified Stage 3/4/5 bytes with zero new remote reads in Stage 6; an unavailable-after-search disposition needs the user to accept the typed limitation at closure. Alternative: authorize a separately bounded Jira/GitHub read for BCIN-9122 fix artifacts before closure."
+      },
+      {
+        "itemId": "S6.5",
+        "code": "OPEN_MATERIAL_DECISION",
+        "field": "openDecisions[1].material",
+        "message": "Reuse only the Stage 4/5 approved exact 20 unrelated hash-bound skips (skip-policy-proposal.json SHA-256 19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992) for the Stage 6 npm test row, subject to unchanged digests; every Stage 6 mandatory title executes with zero skips. Alternative: execute the skipped corpus under its required environments."
+      }
+    ],
+    "reviewItems": [],
+    "command": "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+    "exitCode": 1
+  },
+  "conclusion": "validateContract accepts the amended stage 6 (valid:true, zero issues) and predecessor receipts, hash-bound reference, Stage 2 sourceObservations semantics, Stage 5 D5-STATS uncertainty and pinned readers, Stage 3/4 case packet and applicability contracts and the restored C NODE_IDS order are preserved; accepted lineage is nowhere reinterpreted as CDA proof. Two planning defects block dispatch and must be corrected by the parent before user approval: S6-XC-02 (A6.8 expects a title from origin-observations.spec.mjs that its argv cannot discover; index and amendment titles diverge) and S6-XC-09 (D6-PROOF allowlist roots hold 4234 files against a 2000-file budget, so the proposal cannot complete as written and its sha256 would be bound in that state). Four material decisions remain open by design (S6-XC-08); D6-LIVE-ACTION is already resolved by authority and may be downgraded. Non-material corrections: S6-XC-04 (classifyDriverClaim already has a production caller via assemble.mjs), S6-XC-06 (Stage 6 capture must define its own declaredUrls rather than mirror the Stage 5 single-URL guard), S6-XC-10 (comparisonCells / stage2 identity naming) and S6-XC-11 (27 owned paths without a declared change, including Stage 5 validators). No implemented behavior, executed planned test or approval is claimed by this review.",
+  "verifiedRunnerDiscovery": {
+    "command": "npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs investigation.spec.mjs applicability.spec.mjs metrics.spec.mjs --list",
+    "exitCode": 0,
+    "testCount": 54,
+    "fileCount": 4,
+    "perProject": 27,
+    "discoveredExpectedTitles": [
+      "six nodes are present and ordered for every ticket",
+      "renders-all-24-metric-dispositions",
+      "case tests and Released changes open the same pinned auditable matrix"
+    ],
+    "undiscoveredExpectedTitles": [
+      "selected report-build observations use the pinned origin population"
+    ],
+    "note": "origin-observations.spec.mjs is not matched by the A6.8 argv; findings-actions.spec.mjs does not exist yet and was not listed."
+  },
+  "verifiedFacts": {
+    "validateContract": {
+      "baseRevision15": {
+        "valid": true,
+        "issues": 0
+      },
+      "amendedStage6Revision16": {
+        "valid": true,
+        "issues": 0
+      },
+      "amendedStage6RevisionUnchanged": {
+        "valid": true,
+        "issues": 0
+      }
+    },
+    "ownedChanges": {
+      "count": 90,
+      "unique": true,
+      "dispositionMismatches": 0,
+      "uncoveredByPathCatalog": 0,
+      "identicalToIndexProposedOwnershipAmendment": true,
+      "greenChangeUnionPaths": 64,
+      "ownedWithoutGreenChange": 27
+    },
+    "metadataOnlyChanges": {
+      "count": 21,
+      "unique": true,
+      "safeExactPaths": true
+    },
+    "automatedRows": {
+      "A6.1": { "expectedTests": 4, "minimumTests": 4, "exitCode": 0 },
+      "A6.2": { "expectedTests": 6, "minimumTests": 6, "exitCode": 0 },
+      "A6.3": { "expectedTests": 5, "minimumTests": 5, "exitCode": 0 },
+      "A6.4": { "expectedTests": 6, "minimumTests": 6, "exitCode": 0 },
+      "A6.5": { "expectedTests": 3, "minimumTests": 3, "exitCode": 0 },
+      "A6.6": { "expectedTests": 1, "minimumTests": 1, "exitCode": 0 },
+      "A6.7": { "expectedTests": 5, "minimumTests": 5, "exitCode": 0 },
+      "A6.8": { "expectedTests": 4, "minimumTests": 4, "exitCode": 0, "undiscoverableTitles": 1 }
+    },
+    "predecessorOverlap": {
+      "exactFileOverlapByStage": { "2": 17, "3": 12, "4": 11, "5": 24 },
+      "directoryGrantOverlapByStage": { "0": 3, "1": 4, "7": 1 },
+      "protectedReferenceOrEvidenceOverlap": 0,
+      "metadataOnlyOverlapWithStages3to5": [
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+        "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md"
+      ]
+    },
+    "closureConsumer": {
+      "stage5GateLocation": "tools/cdt-recovery/scripts/lib/evidence/stage5Fulfillment.mjs:139-140",
+      "closureEvidenceCallSite": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs:84",
+      "gateFlagsMatchHook": true
+    },
+    "captureConsumer": {
+      "stageMap": "tools/cdt-recovery/scripts/capture.mjs:173 {2,3,4,5}",
+      "stage2FlagSet": ["--stage", "--url", "--mode", "--output-root", "--identity"],
+      "stage6CurrentlyParsed": false,
+      "stage5LiveUrl": "http://127.0.0.1:4320/statistics",
+      "amendmentLiveUrl": "http://127.0.0.1:4320/?view=origins",
+      "oldFindingsRouteServed": false,
+      "originsViewServed": true
+    },
+    "runnerConfigs": {
+      "playwrightProjects": ["recovery-desktop", "recovery-mobile"],
+      "playwrightTestMatch": "*.spec.mjs",
+      "vitestExcludesRecoverySpecs": true
+    },
+    "digests": {
+      "skipPolicyProposal": "19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992",
+      "quantitativeImplementation": "0d0559b0dc909f9ab65ac306080ee455d9911784fddd6d097897f61127b30ffb",
+      "requirementsAndEvidence": "1f90f1e282fefe588554ade246d7162de45715ad9a0578365d49e1d4b43ab24b",
+      "approvedPlan": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
+      "referenceManifest": "c947d78ef8674167106c303f8838a68219e4c79dc4482ea55f55533e228734c4",
+      "allMatchContract": true
+    },
+    "proofSearchRoots": {
+      "rootsDeclared": 8,
+      "rootsPresent": 8,
+      "filesOnDisk": 4234,
+      "budgetMaxFiles": 2000,
+      "exceedsBudget": true
+    },
+    "semanticIdentity": {
+      "matches": ["cdt.stage5.uncertainty"],
+      "mismatches": [
+        {
+          "stage6": "cdt.stage5.comparisonCells",
+          "stage5Counterpart": "cdt.stage5.comparison"
+        }
+      ],
+      "unanchored": ["cdt.stage2.sourceObservations"]
+    },
+    "remainingUserDecisions": [
+      { "id": "D6-DEST", "workItemId": "S6.2", "genuineUserDecision": true },
+      { "id": "D6-LIVE-ACTION", "workItemId": "S6.4", "genuineUserDecision": false, "resolvedBy": "quantitative-implementation.md:181" },
+      { "id": "D6-PROOF", "workItemId": "S6.5", "genuineUserDecision": true, "blockedBy": "S6-XC-09 manifest correction" },
+      { "id": "D6-SKIPS", "workItemId": "S6.5", "genuineUserDecision": true }
+    ],
+    "claimLimit": "Resolved-at-planning means the cross-stage contradiction has a concrete ownership/contract/RED resolution in the planning artifacts. It does not claim implemented behavior, executed planned tests, capture success, proof-search results or approval."
+  }
+}
