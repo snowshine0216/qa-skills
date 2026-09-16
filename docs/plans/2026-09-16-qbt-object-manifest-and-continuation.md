@@ -207,6 +207,8 @@ is the structural gate on the packet.
 
 ## Stages (required for multi-stage work)
 
+**Handoff path (all stages):** `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`.
+
 **Integration branch:** `fix/qbt-object-manifest-continuation` from `main`. Stage sub-branches
 `-s1` … `-s5`, each PR'd into the integration branch and closed with `/stage-done`. Do not stack on
 `fix/qbt-9446-followups` or `codex/cdt-recovery-*`.
