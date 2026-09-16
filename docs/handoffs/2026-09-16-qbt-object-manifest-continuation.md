@@ -3,7 +3,7 @@
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
 - Machine transition state: `active`
 - Human handoff Status: `open`
-- Updated: `2026-09-16T07:58:00Z`
+- Updated: `2026-09-16T08:03:00Z`
 
 ## Goal
 
@@ -35,8 +35,8 @@ unmerged** (S2.1–S2.5 on `fix/qbt-object-manifest-continuation-s2`).
 
 ## Branch + PR
 
-- Branch: `fix/qbt-object-manifest-continuation-s2` (local implementation commit pending push at handoff write; PR against `fix/qbt-object-manifest-continuation`, never `main`)
-- PR/ref: none at this handoff write (opened in the same session after push; refresh this row from `gh pr view`)
+- Branch: `fix/qbt-object-manifest-continuation-s2` (pushed; tracks `origin/fix/qbt-object-manifest-continuation-s2`; implementation `b221aac50`)
+- PR/ref: https://github.com/xuyin_mstr/qa-skills/pull/879 (base `fix/qbt-object-manifest-continuation`, never `main`)
 
 ## Evidence receipts
 
@@ -62,7 +62,7 @@ unmerged** (S2.1–S2.5 on `fix/qbt-object-manifest-continuation-s2`).
 | Source branch | Target branch | PR/ref | Merge SHA | Verified by |
 |---|---|---|---|---|
 | `fix/qbt-object-manifest-continuation-s1` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/877 | `1de8eeaa821f271488ce2d63cbc20cac5c32e91d` | `gh pr view 877` state `MERGED` (Stage 1) |
-| `fix/qbt-object-manifest-continuation-s2` | `fix/qbt-object-manifest-continuation` | none | `not-yet-merged` | pending `/stage-done` |
+| `fix/qbt-object-manifest-continuation-s2` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/879 | `not-yet-merged` | pending `/stage-done` |
 
 ## Environment & ports
 
@@ -86,9 +86,9 @@ unmerged** (S2.1–S2.5 on `fix/qbt-object-manifest-continuation-s2`).
 
 ## Remaining (ordered)
 
-1. [ ] Push `fix/qbt-object-manifest-continuation-s2` and open PR to `fix/qbt-object-manifest-continuation` (never `main`).
+1. [x] Push `fix/qbt-object-manifest-continuation-s2` and open PR to `fix/qbt-object-manifest-continuation` — https://github.com/xuyin_mstr/qa-skills/pull/879
 2. [ ] Operator eyeball E1 (`diversity-before-after.md`, `s2/test_objects_manifest.md`) and E2 (33 clone entries; scenario-36 freeze names `RPT_NormalObjectPrompt__x36`; groups 2→5).
-3. [ ] `/stage-done` with receipt `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json` (merges this PR into the integration branch). Do not start Stage 3 in the same root session.
+3. [ ] `/stage-done` with receipt `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json` (merges PR #879 into the integration branch). Do not start Stage 3 in the same root session.
 
 ## Deviations
 
@@ -121,7 +121,7 @@ unmerged** (S2.1–S2.5 on `fix/qbt-object-manifest-continuation-s2`).
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch fix/qbt-object-manifest-continuation-s2 && gh pr view --head fix/qbt-object-manifest-continuation-s2
+cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch fix/qbt-object-manifest-continuation-s2 && gh pr view 879
 ```
 
 Then, after operator E1/E2 confirmation, `/stage-done` with receipt `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json`. Do not start Stage 3 in that session.
@@ -129,10 +129,11 @@ Then, after operator E1/E2 confirmation, `/stage-done` with receipt `docs/handof
 ## Fresh-session prompt (paste verbatim)
 
 > Stage 2 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is implemented on
-> `fix/qbt-object-manifest-continuation-s2` (S2.1–S2.5, A1–A6 green). Read
-> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` and eyeball
+> `fix/qbt-object-manifest-continuation-s2` (S2.1–S2.5, A1–A6 green). PR
+> https://github.com/xuyin_mstr/qa-skills/pull/879 targets `fix/qbt-object-manifest-continuation`.
+> Read `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` and eyeball
 > `docs/handoffs/evidence/qbt-object-manifest/s2/{diversity-before-after.md,test_objects_manifest.md,objects_aggregate_after_clones.json,freeze-after-clones.json}`.
 > Worktree `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`. After confirming E1/E2,
 > run `/stage-done` with receipt `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json`.
-> PR target is `fix/qbt-object-manifest-continuation`, never `main`. Do not start Stage 3. Do not
-> touch other worktrees or `output/qa-browser-test/BCIN-9446/**`.
+> Never merge to `main`. Do not start Stage 3. Do not touch other worktrees or
+> `output/qa-browser-test/BCIN-9446/**`.
