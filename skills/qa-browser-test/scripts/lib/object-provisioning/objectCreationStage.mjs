@@ -23,6 +23,7 @@ import { dispatchZeroFindingsPrompt } from './zeroFindingsPrompt.mjs'
 import { dispatchObjectCreationRequests } from './objectSpawnManifest.mjs'
 import { finishObjectCreation } from './objectStageCompletion.mjs'
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { objectCreationMode } from '../trace/stageExecutionMode.mjs'
 import { planObjectDispatch, resolveObjectLaneLimit } from './objectDispatchPlan.mjs'
 import { closeObjectSessions as closeObjectSessionsDefault } from '../browser-session/objectSessionAuth.mjs'
@@ -141,7 +142,7 @@ async function runStartedObjectCreation(state, opts) {
     const calls = [...dispatchable.standaloneFiles, ...dispatchable.strategyObjects]
       .map((item) => ({ object_name: item.name, attempt: generationFor(item.name, item.kind) }))
     const staged = await beginStageWithEvent(state.task, state.run, 'object_creation', {
-      runDir: opts.runDir, stageDetails: objectCreationMode({ creatorCalls: calls }),
+      runDir: opts.runDir, stageDetails: objectCreationMode({ creatorCalls: calls }), attempt: stageAttemptFor(state.task, 'object_creation'),
     })
     return dispatchObjectCreationRequests({ ...state, task: staged.task, run: staged.run }, opts, {
       ...dispatchable, generationFor,
@@ -173,7 +174,7 @@ async function runObjectCreationClaimed(state, opts) {
   if (stageStatus === 'completed' || stageStatus === 'skipped') return state
   const stageDetails = objectCreationMode()
   const started = await beginStageWithEvent(state.task, state.run, 'object_creation', {
-    runDir: opts.runDir, stageDetails,
+    runDir: opts.runDir, stageDetails, attempt: stageAttemptFor(state.task, 'object_creation'),
   })
   const startedState = { ...state, task: started.task, run: started.run }
   try {
@@ -181,7 +182,7 @@ async function runObjectCreationClaimed(state, opts) {
   } catch (error) {
     if (error?.type === 'SpawnSignal') throw error
     await finishStageWithEvent(started.task, started.run, 'object_creation', {
-      runDir: opts.runDir, stageDetails,
+      runDir: opts.runDir, stageDetails, attempt: stageAttemptFor(started.task, 'object_creation'),
     })
     throw error
   }

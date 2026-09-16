@@ -74,6 +74,8 @@ Optional:
   --resume <ISSUE_KEY>             Resume an interrupted run
   --resume-run-id <RUN_ID>         Name one run when --resume finds two unfinalized
                                    (--run-id above names the FEATURE, not the run)
+  --continue <ISSUE_KEY>           Continue a completed run with a new --scenario.
+                                   Mutually exclusive with --resume and --qa-plan.
   --scenario <selector>            Freeze execution to comma-separated IDs or priority:P0.
                                    Resumes inherit the scope and reject conflicting selectors.
   --status <RUN_ID>                Print run status and exit
@@ -176,6 +178,9 @@ Examples:
 
   # Resume failed run, single scenario, non-headless browser
   bash run.sh --resume BCIN-2681 --scenario scenario-05 --no-headless --debug
+
+  # Continue a completed run with an additional scenario
+  bash run.sh --continue BCIN-9446 --scenario scenario-36--Library-Report--consumption
 USAGE_EOF
 }
 
@@ -467,6 +472,7 @@ NO_HEADLESS=""
 SCENARIO_TIMEOUT="10"
 BATCH_SIZE="8"
 RESUME_KEY=""
+CONTINUE_KEY=""
 # Names one specific run directory. Only needed when a feature has TWO
 # unfinalized runs, where --resume alone cannot say which and refuses.
 RUN_ID_OVERRIDE=""
@@ -596,6 +602,15 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
+    --continue)
+      shift
+      CONTINUE_KEY="${1:-}"
+      if [[ -z "${CONTINUE_KEY}" ]]; then
+        printf 'Error: --continue requires an ISSUE_KEY\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --resume-run-id)
       shift
       RUN_ID_OVERRIDE="${1:-}"
@@ -665,6 +680,22 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+if [[ -n "${CONTINUE_KEY}" && -n "${RESUME_KEY}" ]]; then
+  printf 'Error: --continue cannot be combined with --resume\n\n' >&2
+  usage >&2
+  exit 1
+fi
+if [[ -n "${CONTINUE_KEY}" && -n "${QA_PLAN}" ]]; then
+  printf 'Error: --continue cannot be combined with --qa-plan\n\n' >&2
+  usage >&2
+  exit 1
+fi
+if [[ -n "${CONTINUE_KEY}" && -z "${SCENARIO_FILTER}" ]]; then
+  printf 'Error: --continue requires --scenario\n\n' >&2
+  usage >&2
+  exit 1
+fi
+
 # Handle resume mode — env args are still required so we can re-export passwords for subagents.
 if [[ -n "${RESUME_KEY}" ]]; then
   RUN_ID="${RESUME_KEY}"
@@ -673,6 +704,14 @@ if [[ -n "${RESUME_KEY}" ]]; then
   # can say which — its stderr carries the exact command.
   RUN_DIR="$(resolve_run_dir "${RUN_ID}" --resume ${RUN_ID_OVERRIDE:+--run-id "${RUN_ID_OVERRIDE}"})" || exit $?
   log_info "=== Resuming qa-browser-test: ${RUN_ID} (${RUN_DIR##*/}) ==="
+elif [[ -n "${CONTINUE_KEY}" ]]; then
+  RUN_ID="${CONTINUE_KEY}"
+  if [[ -n "${RUN_ID_OVERRIDE}" ]]; then
+    RUN_DIR="$(resolve_run_dir "${RUN_ID}" --run-id "${RUN_ID_OVERRIDE}")" || exit $?
+  else
+    RUN_DIR="$(latest_run_dir "${RUN_ID}")" || exit $?
+  fi
+  log_info "=== Continuing qa-browser-test: ${RUN_ID} (${RUN_DIR}) ==="
 else
   # Validate required args
   if [[ -z "${QA_PLAN}" ]]; then
@@ -761,7 +800,7 @@ export QA_PLAN
 export SCENARIO_TIMEOUT
 export BATCH_SIZE
 export QA_BROWSER_RUN_FLAGS="${RUN_FLAG_NAMES[*]}"
-if [[ -n "${SCENARIO_FILTER}" ]]; then
+if [[ -n "${SCENARIO_FILTER}" && -z "${CONTINUE_KEY}" ]]; then
   export SCENARIO_FILTER
   log_info "Scenario filter: ${SCENARIO_FILTER}"
 fi
@@ -826,6 +865,11 @@ if [[ -n "${PROFILES_DELETE}" ]]; then
   node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" profile_collection . --profiles-delete "${PROFILES_DELETE}" \
     ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"}
   exit 0
+fi
+
+if [[ -n "${CONTINUE_KEY}" ]]; then
+  log_info "--- Continue ---"
+  run_stage continue --scenario-filter "$SCENARIO_FILTER"
 fi
 
 log_info "--- Stage 1: Init ---"

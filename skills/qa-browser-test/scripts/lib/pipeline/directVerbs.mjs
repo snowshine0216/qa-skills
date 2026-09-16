@@ -104,6 +104,13 @@ const LAZY_VERBS = Object.freeze({
     const { runResetDependencyClassificationCli } = await import('../coverage-contract/v3AdminCli.mjs')
     await runResetDependencyClassificationCli(opts)
   },
+  // Same-run continuation: mutates task.json/run.json via collect/decide/apply,
+  // like reset-dependency-classification, and is a direct verb because it is
+  // served from opts alone before STAGE_HANDLERS and the completed-run short-circuit.
+  continue: async (opts) => {
+    const { runContinueCli } = await import('../continuation/continuationCli.mjs')
+    await runContinueCli(opts)
+  },
 })
 
 async function runtimeAdapterVerb(opts) {

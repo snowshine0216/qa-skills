@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   deriveExpectedUsageKeys,
   deriveScenarioCoverage,
+  deriveUnitCoverage,
   objectCreationSkipped,
 } from '../../lib/run-reporting/expectedUsageKeys.mjs'
 
@@ -63,5 +64,21 @@ describe('deriveExpectedUsageKeys', () => {
     })
     expect(dispatched.expectedKeys).toEqual(['object:A', 'object:B'])
     expect(dispatched.notApplicableKeys).toEqual([])
+  })
+})
+
+describe('deriveUnitCoverage', () => {
+  it('deriveUnitCoverage classifies out_of_scope entries as not applicable and an undeferred created clone as expected', () => {
+    const result = deriveUnitCoverage({
+      manifest: {
+        strategy_objects: [
+          { name: 'RPT_Deferred__x36', status: 'out_of_scope', source: 'clone' },
+          { name: 'RPT_Created__x37', status: 'created', created: true, source: 'clone' },
+        ],
+        standalone_files: [],
+      },
+    })
+    expect(result.notApplicableKeys).toEqual(['object:RPT_Deferred__x36'])
+    expect(result.expectedKeys).toEqual(['object:RPT_Created__x37'])
   })
 })

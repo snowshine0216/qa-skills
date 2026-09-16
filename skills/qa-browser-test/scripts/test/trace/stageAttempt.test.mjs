@@ -6,11 +6,17 @@
 // working perfectly.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnResilient } from '../../../../../test-support/spawnResilient.mjs'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stageAttemptFrom, resolveStageAttempt } from '../../lib/trace/stageAttempt.mjs'
+import { runKnowledgeSave } from '../../lib/pipeline/knowledgeSaveStage.mjs'
+import { defaultTask, saveState } from '../../lib/run-context/workflowState.mjs'
+import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
+import { REOPENED_STAGES } from '../../lib/run-context/continuationState.mjs'
+import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
+import { seedRunState } from '../../../../../lib/strategy-test/runStateStore.mjs'
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const CLI = join(SCRIPT_DIR, '..', '..', 'lib', 'trace', 'stageAttempt.mjs')
@@ -85,5 +91,45 @@ describe('resolveStageAttempt (I/O)', () => {
     const result = spawnResilient(process.execPath, [CLI, join(runDir, 'nope'), 'review'], { encoding: 'utf8', timeout: 20000 })
     expect(result.status).toBe(0)
     expect(result.stdout.trim()).toBe('1')
+  })
+})
+
+describe('reopened stage lifecycle attempts', () => {
+  let runDir
+
+  beforeEach(() => { runDir = mkdtempSync(join(tmpdir(), 'qbt-reopened-attempt-')) })
+  afterEach(() => { rmSync(runDir, { recursive: true, force: true }) })
+
+  it('reopened stages record start and end lifecycle events at the segment attempt and leave attempt-1 records untouched', async () => {
+    const boundDir = join(runDir, 'strategy-test', 'segment-02', 'KS')
+    mkdirSync(boundDir, { recursive: true })
+    await seedRunState(boundDir, { runId: 'KS' })
+    writeFileSync(join(runDir, 'events.jsonl'), [
+      JSON.stringify({ kind: 'start', stage: 'knowledge_save', attempt: 1, timestamp: '2026-09-16T00:00:00.000Z' }),
+      JSON.stringify({ kind: 'end', stage: 'knowledge_save', attempt: 1, timestamp: '2026-09-16T00:01:00.000Z' }),
+    ].join('\n') + '\n')
+
+    const base = defaultTask('KS', '/p.md', null, {})
+    const task = {
+      ...base,
+      continuation: { segment: 2, opened_at: '2026-09-16T18:00:00.000Z', reopened_stages: [...REOPENED_STAGES] },
+      stages: { ...base.stages, knowledge_save: { ...base.stages.knowledge_save, status: 'pending' } },
+    }
+    const run = { ...defaultRun('KS'), strategy_test_run_dir: boundDir }
+    const state = { taskPath: join(runDir, 'task.json'), runPath: join(runDir, 'run.json'), task, run }
+    await saveState(state)
+
+    await runKnowledgeSave(state, { runDir, spawnFinalize: () => ({ status: 0 }) })
+
+    const events = await readEvents(runDir)
+    const lifecycle = events.filter((event) => (
+      event.stage === 'knowledge_save' && (event.kind === 'start' || event.kind === 'end')
+    ))
+    expect(lifecycle.filter((event) => event.attempt === 1)).toHaveLength(2)
+    expect(lifecycle.filter((event) => event.attempt === 2 && event.kind === 'start')).toHaveLength(1)
+    expect(lifecycle.filter((event) => event.attempt === 2 && event.kind === 'end')).toHaveLength(1)
+    expect(lifecycle.filter((event) => event.attempt === 3)).toHaveLength(0)
+    expect(stageAttemptFrom(events, 'knowledge_save')).toBe(2)
+    expect(stageAttemptFrom(events, 'init')).toBe(1)
   })
 })

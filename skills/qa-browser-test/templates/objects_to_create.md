@@ -56,6 +56,22 @@ All items start with `status: "pending"`; Stage 5 updates status as subagents co
 - `created` — Object exists; no errors.
 - `partial` — Object container exists but one or more components failed (see `errors[]`).
 - `failed` — Object could not be created.
+- `blocked` — Dispatch is refused until an upstream dependency is unblocked.
+- `out_of_scope` — Terminal: Stage 5 will not dispatch this entry. Two producers share this status and are distinguished by `status_reason.code` (see below).
+
+## status_reason.code
+
+`status_reason` is `{ code, detail }` when present.
+
+| `status_reason.code` | Producer | Meaning |
+|---|---|---|
+| *(absent)* | v3 freshness reconcile (`reconcileObjectsToCreate`) | Plan/manifest crosswalk marked every referencing iteration binding unreachable; the object is descoped as stale. Status is `out_of_scope` with no `status_reason`. |
+| `EXECUTION_SCOPE_DEFERRED` | Stage 2.7 scope deferral (`deferOutOfScopeEntries`) | Exclusive clone whose `clone_owner.scenario_id` is outside the frozen execution scope. Status is `out_of_scope`, `created` is false. Continuation un-defers the delta back to `pending`. |
+
+## deferred_at / undeferred_by
+
+- `deferred_at` — ISO timestamp stamped when Stage 2.7 marks a clone `out_of_scope` with `EXECUTION_SCOPE_DEFERRED`.
+- `undeferred_by` — `{ segment, at }` stamped when a continuation returns that clone to `pending`; `status_reason` is dropped.
 
 ## errors[] shape
 
@@ -147,5 +163,5 @@ Object fields: `id` (the key — not `name`), `name`, `type` (`dashboard`/`datas
 (`DB1`); `dashboard`/`dataset`/`parameter` objects need not appear on any page.
 
 Matrix `status` enum: `planned` | `insert_verified` | `creation_recipe_unverified` |
-`product_gap` (distinct from the runtime `pending`/`in_progress`/`created`/`partial`/`failed`
-enum the pipeline writes during Stage 5).
+`product_gap` (distinct from the runtime `pending`/`in_progress`/`created`/`partial`/`failed`/
+`blocked`/`out_of_scope` enum the pipeline writes during Stage 5).

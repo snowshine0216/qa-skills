@@ -6,6 +6,7 @@
 // runnable, or dispatching the batch it selected.
 import { join } from 'node:path'
 import { saveState, finishStageWithEvent } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { appendProgressEvent, readEvents } from '../unit-commit/eventsLogger.mjs'
 import { scenarioContainerDir, unitResultPath } from '../unit-commit/unitContainer.mjs'
@@ -86,7 +87,9 @@ export async function completeExecutionWithNoSelection({
   const taskWithBlockedReasons = await persistBlockedReasons({ task, runDir, blocked, coverageManifest })
 
   const { task: completedTask, run: completedRun } =
-    await finishStageWithEvent(taskWithBlockedReasons, stagedRun, 'execution', { runDir })
+    await finishStageWithEvent(taskWithBlockedReasons, stagedRun, 'execution', {
+      runDir, attempt: stageAttemptFor(taskWithBlockedReasons, 'execution'),
+    })
   return { ...state, task: completedTask, run: completedRun }
 }
 

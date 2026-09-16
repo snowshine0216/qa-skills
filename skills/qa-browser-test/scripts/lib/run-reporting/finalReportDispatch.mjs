@@ -7,15 +7,21 @@
 import { join } from 'node:path'
 import { writeJson, nowIso } from '../../../../../lib/json-io.mjs'
 import { beginStageWithEvent, saveState } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { appendSpawnEvent } from '../unit-commit/eventsLogger.mjs'
 import { MAX_SPAWN_ATTEMPTS } from '../pipeline/stageLimits.mjs'
 import { spawnSignal } from '../pipeline/spawnSignal.mjs'
 
 // Pure: how many spawn attempts this run has already charged to the final_report stage.
 // Unlike the review stage, final_report has exactly one emitter, so this is a plain count
-// of its own dispatches.
-export function countFinalReportSpawns(events) {
-  return events.filter((e) => e.kind === 'spawn' && e.stage === 'final_report').length
+// of its own dispatches. `since` (ISO) keeps a continued run from charging segment-1
+// spawns against the reopened budget; omit it and the count is today's whole-run filter.
+export function countFinalReportSpawns(events, { since } = {}) {
+  return events.filter((e) => {
+    if (e.kind !== 'spawn' || e.stage !== 'final_report') return false
+    if (since == null) return true
+    return String(e.timestamp ?? '') >= since
+  }).length
 }
 
 // Pure: the retry guard. Only an ALREADY in-progress stage can be out of budget — a pending
@@ -39,7 +45,10 @@ export async function dispatchFinalReportSpawn(state, opts, prompt, attempt) {
   const manifestPath = join(opts.runDir, 'spawn_manifest_final_report.json')
   await writeJson(manifestPath, buildFinalReportManifest(opts.runDir, prompt))
 
-  const { task, run } = await beginStageWithEvent(state.task, state.run, 'final_report', { runDir: opts.runDir })
+  const { task, run } = await beginStageWithEvent(state.task, state.run, 'final_report', {
+    runDir: opts.runDir,
+    attempt: stageAttemptFor(state.task, 'final_report'),
+  })
   await appendSpawnEvent(opts.runDir, {
     stage: 'final_report', subagent: 'qa-run-summarizer',
     attempt,

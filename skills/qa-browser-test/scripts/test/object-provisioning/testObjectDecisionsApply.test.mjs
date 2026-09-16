@@ -103,3 +103,84 @@ describe('applyCloneDecision', () => {
     expect(applied.aggregate.strategy_objects.find((entry) => entry.name === base.name).object_id).toBe(OID)
   })
 })
+
+function decisionsFor(manifest, entries) {
+  return {
+    schema_version: 1,
+    manifest_sha256: testObjectManifestDigest(manifest),
+    decided_by: 'operator',
+    decided_at: DECIDED_AT,
+    decisions: entries,
+  }
+}
+
+describe('applyTestObjectDecisions scope and created guards', () => {
+  it('applyTestObjectDecisions never stamps a created or partial entry and records a divergent carried decision as a warning', () => {
+    const created = { ...cloneEntry(), created: true, status: 'created' }
+    const partial = { ...cloneEntry(), name: 'RPT_Partial__x36', created: false, status: 'partial' }
+    const aggregate = { strategy_objects: [created, partial], standalone_files: [] }
+    const manifest = {
+      rows: [
+        { alias: created.name, kind: 'clone' },
+        { alias: partial.name, kind: 'clone' },
+      ],
+    }
+    const result = applyTestObjectDecisions({
+      aggregate,
+      manifest,
+      decisions: decisionsFor(manifest, [
+        { alias: created.name, decision: 'create_new' },
+        { alias: partial.name, decision: 'operator_provided', object_id: OPERATOR_OID, folder_path: `${FOLDER}/Operator` },
+      ]),
+    })
+    expect(result.aggregate.strategy_objects[0]).toBe(created)
+    expect(result.aggregate.strategy_objects[1]).toBe(partial)
+    expect(result.changes.warnings).toEqual([
+      { code: 'DECISION_IGNORED_CREATED_ENTRY', alias: created.name, decision: 'create_new', implied: 'clone_from_inventory' },
+      { code: 'DECISION_IGNORED_CREATED_ENTRY', alias: partial.name, decision: 'operator_provided', implied: 'clone_from_inventory' },
+    ])
+  })
+
+  it('applyTestObjectDecisions leaves a created clone with a matching carried decision reference-equal', () => {
+    const created = { ...cloneEntry(), created: true, status: 'created' }
+    const aggregate = { strategy_objects: [created], standalone_files: [] }
+    const manifest = { rows: [{ alias: ALIAS, kind: 'clone' }] }
+    const result = applyTestObjectDecisions({
+      aggregate,
+      manifest,
+      decisions: decisionsFor(manifest, [{ alias: ALIAS, decision: 'clone_from_inventory' }]),
+    })
+    expect(result.aggregate.strategy_objects[0]).toBe(created)
+    expect(result.changes).toEqual([])
+    expect(result.changes.warnings).toEqual([])
+  })
+
+  it('applyTestObjectDecisions never flips an EXECUTION_SCOPE_DEFERRED entry back to pending', () => {
+    const deferred = {
+      ...cloneEntry(),
+      status: 'out_of_scope',
+      created: false,
+      status_reason: {
+        code: 'EXECUTION_SCOPE_DEFERRED',
+        detail: 'clone owner scenario-36 is outside the frozen execution scope',
+      },
+    }
+    const aggregate = { strategy_objects: [deferred], standalone_files: [] }
+    const manifest = { rows: [{ alias: ALIAS, kind: 'clone', scope: 'deferred', decision: 'unresolved' }] }
+    const createNew = applyTestObjectDecisions({
+      aggregate,
+      manifest,
+      decisions: decisionsFor(manifest, [{ alias: ALIAS, decision: 'create_new' }]),
+    })
+    expect(createNew.aggregate.strategy_objects[0]).toBe(deferred)
+    expect(createNew.aggregate.strategy_objects[0].status).toBe('out_of_scope')
+    expect(createNew.changes).toEqual([])
+
+    const unresolved = applyTestObjectDecisions({
+      aggregate,
+      manifest,
+      decisions: decisionsFor(manifest, [{ alias: ALIAS, decision: 'unresolved' }]),
+    })
+    expect(unresolved.aggregate.strategy_objects[0]).toBe(deferred)
+  })
+})
