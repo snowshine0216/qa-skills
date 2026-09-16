@@ -7,6 +7,10 @@ Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
+## Followups — GitHub issue tracker recipes (v0.18.0.5)
+
+- [ ] **Claim is still racy.** Two sessions can both `--add-assignee @me` on an unassigned child before either sees the other; sole-assignee is a check after the write, not a lock.
+
 ## Followups — jira-cli HTML evidence comments (v0.18.0.4)
 
 - [ ] **Allowlist figure `layout` and status `style`.** Garbage values are escaped but Jira can drop the node.

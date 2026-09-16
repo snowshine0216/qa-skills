@@ -1,3 +1,9 @@
+## [0.18.0.5] - 2026-09-16
+
+### Docs
+
+- **Engineering skills track work in GitHub Issues.** `docs/agents/issue-tracker.md` now uses `gh` (JSON reads, scoped wayfinder sub-issues/blockers, append-only map comments) instead of `.scratch/` markdown. Canonical triage labels exist on the repo.
+
 ## [0.18.0.4] - 2026-09-16
 
 ### Added
