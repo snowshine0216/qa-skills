@@ -7,7 +7,7 @@
 // for the other ten because nothing ever asked the other ten.
 //
 // The shape is #493's proof for qa-plan-orchestrator's fourteen phases, repeated
-// for qa-browser-test's thirteen stages: every stage the dispatcher can serve,
+// for qa-browser-test's fourteen stages: every stage the dispatcher can serve,
 // through the real beginStageTrace, against a temp run dir.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -38,12 +38,12 @@ describe('beginStageTrace — declared inputs, every stage', () => {
     return readTrace(runDir)
   }
 
-  it('declares at least one input for all thirteen stages, not one of thirteen', async () => {
+  it('declares at least one input for all fourteen stages, not one of fourteen', async () => {
     const records = await openEveryStage()
 
     const withInputs = STAGES.filter((stage) => inputRows(records, stage).length > 0)
     expect(withInputs).toEqual(STAGES)
-    expect(withInputs).toHaveLength(13)
+    expect(withInputs).toHaveLength(14)
   })
 
   it('gives every stage the two state files loadState reads', async () => {

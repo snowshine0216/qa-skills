@@ -75,6 +75,7 @@ const v3Outputs = (stage, runDir, activations = {}) => {
       ),
     ],
     test_plan: () => [optional(join(runDir, 'coverage_execution_manifest.json'))],
+    test_objects_manifest: () => OUTPUTS.test_objects_manifest(runDir),
     review: () => [],
     user_plan_approval: () => [feedback],
     object_creation: () => [optional(join(runDir, 'objects_to_create', 'manifest.json'))],
@@ -98,6 +99,7 @@ const v2Outputs = (stage, runDir) => {
       optional(join(runDir, 'coverage_execution_manifest.json')),
       optional(join(runDir, 'test_progress', 'manifest.json')),
     ],
+    test_objects_manifest: () => OUTPUTS.test_objects_manifest(runDir),
     review: () => [optional(reviewResultSummaryFile(runDir))],
     user_plan_approval: () => [optional(join(runDir, 'user_approval_result.json'))],
     object_creation: () => [optional(join(runDir, 'objects_to_create', 'manifest.json'))],
@@ -118,6 +120,10 @@ const OUTPUTS = {
     optional(join(runDir, 'objects_audit_report.md')), optional(classifierArchivedOutputPath(runDir)),
   ],
   profile_collection: (runDir) => [optional(join(runDir, 'profiles_snapshot.json'))],
+  test_objects_manifest: (runDir) => [
+    optional(join(runDir, 'test_objects_manifest.json')),
+    optional(join(runDir, 'test_objects_manifest.md')),
+  ],
   test_plan: (runDir) => [
     optional(join(runDir, 'coverage_execution_manifest.json')), optional(legacyPlannerOutputFile(runDir)),
     optional(join(runDir, 'test_progress', 'manifest.json')),

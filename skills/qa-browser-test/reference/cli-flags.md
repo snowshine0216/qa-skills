@@ -41,6 +41,13 @@ bash skills/qa-browser-test/scripts/run.sh \
   --qa-plan <path> --library-url <url> --library-user mstr1:123456 \
   --debug --dry-run
 
+# Test object manifest only (Stage 2.7 then exit; no browser preflight)
+bash skills/qa-browser-test/scripts/run.sh \
+  --qa-plan <path> --library-url <url> --library-user mstr1:123456 \
+  --objects-manifest-only
+# or resume a prepared run:
+bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681 --objects-manifest-only
+
 # Migrate a legacy run's monolithic artifacts to the canonical sharded layout (ADR 0027)
 bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-browser-test/BCIN-2681
 ```
@@ -75,6 +82,7 @@ bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-brows
 | `--resume <KEY>` | Resume an interrupted run | No |
 | `--debug` | Enable debug logging (`debug.md` in run dir) | No |
 | `--dry-run` | Run Stages 1–4 only; skip Stage 4.5 and execution | No |
+| `--objects-manifest-only` | Write Stage 2.7 `test_objects_manifest.{json,md}` and exit; works with a fresh run or `--resume`; implies no browser preflight (same as `--dry-run`) | No |
 | `--skip-confirm` | Skip Stage 4.5 user plan approval gate (for CI/automation) | No |
 | `--reconcile-progress` | Replay step-ticks against existing `scenario_result_*.json`; lifts `skipped` stages to `pending` | No |
 | `--status <RUN_ID>` | Print run status and exit | No |

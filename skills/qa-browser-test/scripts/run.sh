@@ -152,6 +152,7 @@ Batch orchestration:
 Debug:
   --debug                          Enable debug logging (writes debug.md to run dir)
   --dry-run                        Run Stages 1-5 only; skip execution
+  --objects-manifest-only          Write Stage 2.7 test object manifest and exit
   --skip-confirm                   Skip user review gate (for CI/automation)
 
 Breaking changes since v1:
@@ -471,6 +472,7 @@ RESUME_KEY=""
 RUN_ID_OVERRIDE=""
 DEBUG_FLAG=""
 DRY_RUN=""
+OBJECTS_MANIFEST_ONLY=""
 SKIP_CONFIRM=""
 SCENARIO_FILTER=""
 RUN_FLAG_NAMES=()
@@ -605,6 +607,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --debug) DEBUG_FLAG="true" ;;
     --dry-run) DRY_RUN="true" ;;
+    --objects-manifest-only) OBJECTS_MANIFEST_ONLY=1 ;;
     --skip-confirm) SKIP_CONFIRM="true" ;;
     --reconcile-progress) RECONCILE_PROGRESS="1" ;;
     --scenario)
@@ -728,7 +731,7 @@ if [[ -n "${BROWSER_PROXY}" ]]; then
   export QA_BROWSER_PROXY_SERVER="${BROWSER_PROXY}"
 fi
 export QA_BROWSER_PLAYWRIGHT_CONFIG="${RUN_DIR}/context/playwright.config.json"
-if [[ -z "${DRY_RUN}" ]]; then
+if [[ -z "${DRY_RUN}" && -z "${OBJECTS_MANIFEST_ONLY}" ]]; then
   node "${SCRIPT_DIR}/lib/browser-session/prepareBrowserConnectivityCli.mjs" \
     "${RUN_DIR}" "${QA_APP_URL}" "${QA_BROWSER_PROXY_SERVER:-}"
 fi
@@ -836,6 +839,14 @@ run_stage profile_collection \
   ${PROFILE_REGISTRY:+--profile-registry "${PROFILE_REGISTRY}"} \
   ${PROFILE_NAME:+--profile "${PROFILE_NAME}"} \
   ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"}
+
+log_info "--- Stage 2.7: Test Object Manifest ---"
+run_stage test_objects_manifest
+
+if [[ -n "${OBJECTS_MANIFEST_ONLY}" ]]; then
+  log_info "=== Test object manifest written: ${RUN_DIR}/test_objects_manifest.md ==="
+  exit 0
+fi
 
 log_info "--- Stage 3: Test Plan Creation ---"
 run_stage test_plan ${REUSE_PLAN_FROM:+--reuse-plan-from "${REUSE_PLAN_FROM}"}

@@ -101,6 +101,19 @@ describe('declaredStageIo', () => {
     ])
   })
 
+  it('declares what test_objects_manifest reads and its optional outputs', () => {
+    expect(ins(declaredStageIo('test_objects_manifest', RUN_DIR))).toEqual([
+      ...STATE_IN,
+      { direction: 'in', path: join(RUN_DIR, 'objects_to_create', 'manifest.json'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'context', 'inventory_reuse_manifest.json'), declared: false },
+      { direction: 'in', path: join(RUN_DIR, 'context', 'qa_plan_input.md'), declared: true },
+    ])
+    expect(outs(declaredStageIo('test_objects_manifest', RUN_DIR))).toEqual([
+      { direction: 'out', path: join(RUN_DIR, 'test_objects_manifest.json'), declared: false },
+      { direction: 'out', path: join(RUN_DIR, 'test_objects_manifest.md'), declared: false },
+    ])
+  })
+
   it('attributes canonical stage artifacts without promising conditional branches', () => {
     const expected = {
       dependency_classification: ['objects_audit_report.md', 'dependency_classifier_output.json'],

@@ -10,6 +10,7 @@
 
 import { loadState, saveState } from '../run-context/workflowState.mjs'
 import { runProfileCollection } from '../environment/profileCollectionStage.mjs'
+import { runTestObjectManifest } from './testObjectManifestStage.mjs'
 import { parseArgs } from './cliArgs.mjs'
 import { shouldRetrySkipped, liftSkippedToPending } from './resumePolicy.mjs'
 import { runInit } from './initStage.mjs'
@@ -36,6 +37,7 @@ export const STAGE_HANDLERS = {
   init: runInit,
   dependency_classification: runDependencyClassification,
   profile_collection: runProfileCollection,
+  test_objects_manifest: runTestObjectManifest,
   test_plan: runTestPlan,
   review: runReview,
   user_plan_approval: runUserPlanApprovalStage,
