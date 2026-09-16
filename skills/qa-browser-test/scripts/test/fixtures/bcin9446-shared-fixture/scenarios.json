@@ -1,0 +1,1718 @@
+[
+  {
+    "id": "scenario-01",
+    "title": "[happy-path] Edit with current selections keeps prompt answers",
+    "priority": "P0",
+    "category": "EndToEnd",
+    "subcategory": "Library-Report consumption to authoring",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5 on a normal object-prompted grid, open the Edit dropdown, choose Edit with current selections, confirm the editor retrieves data without re-prompting, then Save and reopen consumption",
+        "expected": "After Edit with current selections the editor retrieves data without re-prompting; ordinary Edit still uses the saved base load | Prompt answers, View filters, keep only/exclude, add attributes, sort, totals, and Page-by selections remain visible in the editor and the prompt dialog stays absent | After Save, the next consumption reopen of this report shortcut matches the saved definition with refreshed answers and no stale manipulations; the changed setting persisted across reopen on this normal report flat grid"
+      }
+    ]
+  },
+  {
+    "id": "scenario-02",
+    "title": "[interruption] Discard of Edit with current selections leaves the shortcut untouched",
+    "priority": "P0",
+    "category": "EndToEnd",
+    "subcategory": "Library-Report consumption to authoring",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "BCED-1804 analog: QA Summary unsaved-close fallback in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, change a filter or sort in the editor, then discard",
+        "expected": "In-memory answers and manipulations remain on the open editor | The original shortcut Delta XML and answers are not persisted from that discard"
+      }
+    ]
+  },
+  {
+    "id": "scenario-03",
+    "title": "[error-recovery] Session timeout during Edit with current selections returns to Library home after login",
+    "priority": "P1",
+    "category": "EndToEnd",
+    "subcategory": "Library-Report consumption to authoring",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, then let the session expire",
+        "expected": "The browser redirects to the login page | After re-login the session opens Library home, not the unsaved editor"
+      }
+    ]
+  },
+  {
+    "id": "scenario-04",
+    "title": "Report Edit control shows a dropdown whose only item is Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Report Edit entry",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1, expand the report shortcut Edit control",
+        "expected": "Report Edit control shows a dropdown whose only item is Edit with current selections and opens the editor with isSeamlessEditing true; dossier menu still has both items | The dropdown arrow is visible | Choosing Edit with current selections reuses the live instance with data retrieval and no prompt dialog"
+      }
+    ]
+  },
+  {
+    "id": "scenario-05",
+    "title": "Edit without data remains absent from the report Edit dropdown",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Report Edit entry",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1, expand the report shortcut Edit dropdown",
+        "expected": "Edit without data remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-06",
+    "title": "URL append /edit opens a new Report Editor instance on the saved base definition",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Report Edit entry",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, append /edit to the Library report URL without choosing Edit with current selections",
+        "expected": "A new Report Editor instance opens with the prompt or pause handshake | The saved base definition loads rather than consumption deltas, using the default setting | After Edit with current selections the editor retrieves data without re-prompting; ordinary Edit still uses the saved base load"
+      }
+    ]
+  },
+  {
+    "id": "scenario-07",
+    "title": "click Edit without dropdown opens a new Report Editor instance on the saved base definition",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Report Edit entry",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "[ANALOG-GATE] BCED-6531 closed high-severity analog from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-2, click the Edit control without expanding the dropdown",
+        "expected": "A new Report Editor instance opens with the prompt or pause handshake as a non-seamless editor open | Consumption deltas are not carried | After Edit with current selections the editor retrieves data without re-prompting; ordinary Edit still uses the saved base load | Ordinary Edit does not show an empty page or a 404"
+      }
+    ]
+  },
+  {
+    "id": "scenario-08",
+    "title": "Ordinary Edit still uses the saved base load",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Report Edit entry",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "[ANALOG-GATE] BCED-6531 closed high-severity analog from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-1, open the report editor by a non-seamless editor open path so ordinary Edit is used",
+        "expected": "After Edit with current selections the editor retrieves data without re-prompting; ordinary Edit still uses the saved base load and the default setting | Prompts are not marked loaded in advance and pause is not exited before the saved base load | Ordinary Edit does not show an empty page or a 404"
+      }
+    ]
+  },
+  {
+    "id": "scenario-09",
+    "title": "[negative] Seamless editing after instance create marks answers loaded and unpauses data retrieval",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Report Edit entry",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections and watch the editor become ready on the same running instance",
+        "expected": "if isSeamlessEditing after instance create: mark answers loaded and unpause data retrieval | The answers dialog does not appear and data retrieval is on"
+      }
+    ]
+  },
+  {
+    "id": "scenario-10",
+    "title": "View filters remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections",
+        "expected": "View filters remain visible in the editor | The prompt dialog stays absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-11",
+    "title": "keep only/exclude remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "[ANALOG-GATE] BCED-6521 leftover To Do from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections",
+        "expected": "keep only/exclude remain visible in the same order on the editor grid"
+      }
+    ]
+  },
+  {
+    "id": "scenario-12",
+    "title": "add attributes remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections",
+        "expected": "add attributes from consumption remain on the editor grid"
+      }
+    ]
+  },
+  {
+    "id": "scenario-13",
+    "title": "sort remains visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on a grid with at least two distinct sort values, choose Edit with current selections",
+        "expected": "sort remains visible and the row order matches consumption"
+      }
+    ]
+  },
+  {
+    "id": "scenario-14",
+    "title": "Show totals remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on a subtotaled grid with Show totals on, choose Edit with current selections",
+        "expected": "Show totals remain visible on the editor grid"
+      }
+    ]
+  },
+  {
+    "id": "scenario-15",
+    "title": "Page-by selections remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on a with-page-by grid, choose Edit with current selections",
+        "expected": "Page-by selections remain visible as the active page"
+      }
+    ]
+  },
+  {
+    "id": "scenario-16",
+    "title": "Outline compact expand and collapse survive Edit with current selections",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "[ANALOG-GATE] BCED-6528 leftover To Do from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-1 on an outline compact grid, enter or exit outline and expand or collapse rows, then choose Edit with current selections",
+        "expected": "The outline compact expand or collapse state that was visible in consumption is still the editor state"
+      }
+    ]
+  },
+  {
+    "id": "scenario-17",
+    "title": "Undo and redo are cleared after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, sort the grid in consumption until Undo is enabled, then choose Edit with current selections",
+        "expected": "Consumption Undo is enabled after the sort | After Edit with current selections the authoring Undo and Redo buttons are disabled | The consumption undo stack is not carried into the editor"
+      }
+    ]
+  },
+  {
+    "id": "scenario-18",
+    "title": "Display attribute forms remain after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1 on RPT_DisplayForms, change the displayed attribute forms in consumption, then choose Edit with current selections",
+        "expected": "The same attribute forms remain displayed on the editor grid"
+      }
+    ]
+  },
+  {
+    "id": "scenario-19",
+    "title": "Advanced Sort on Columns against criteria remains after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1 on RPT_AdvancedSort, apply Advanced Sort on Columns against the chosen criteria in consumption, then choose Edit with current selections",
+        "expected": "The advanced column sort and its criteria remain on the editor grid | Column order matches consumption"
+      }
+    ]
+  },
+  {
+    "id": "scenario-20",
+    "title": "View filter updates remain after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, update an existing view filter in consumption, then choose Edit with current selections",
+        "expected": "The updated view filter remains in the editor | The pre-update filter is not restored"
+      }
+    ]
+  },
+  {
+    "id": "scenario-21",
+    "title": "Move to columns or move to rows remains after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, move an object to columns or to rows in consumption, then choose Edit with current selections",
+        "expected": "The moved object remains on the destination axis in the editor"
+      }
+    ]
+  },
+  {
+    "id": "scenario-22",
+    "title": "Number format remains after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, change a metric number format in consumption, then choose Edit with current selections",
+        "expected": "The same number format remains on the editor grid"
+      }
+    ]
+  },
+  {
+    "id": "scenario-23",
+    "title": "Remove action remains after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Persist list in the report editor",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, remove an object from the grid in consumption, then choose Edit with current selections",
+        "expected": "The removed object stays absent from the editor grid"
+      }
+    ]
+  },
+  {
+    "id": "scenario-24",
+    "title": "Object prompt answers remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on an object-prompted report, choose Edit with current selections",
+        "expected": "The object prompt answers remain visible as Prompt answers | The prompt dialog remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-25",
+    "title": "Element prompt answers remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on an element-prompted report, choose Edit with current selections",
+        "expected": "The element prompt answers remain visible | The prompt dialog remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-26",
+    "title": "Template prompt remains visible after execute and continue-edit",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-4, continue editing after execute",
+        "expected": "The existing template prompt remains visible | The prompt is not replaced by the executed first-grid template while still editing"
+      }
+    ]
+  },
+  {
+    "id": "scenario-27",
+    "title": "Static report does not invent a prompt cycle on Edit with current selections",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1 on an unprompted report, choose Edit with current selections",
+        "expected": "No prompt dialog appears because this path has no prompt | The editor reuses the instance and retrieves data"
+      }
+    ]
+  },
+  {
+    "id": "scenario-28",
+    "title": "Attribute Qualification prompt answers remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on RPT_AttrQualPrompt, answer the required Attribute Qualification prompt, then choose Edit with current selections",
+        "expected": "The Attribute Qualification answers remain visible as Prompt answers | The prompt dialog remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-29",
+    "title": "Metric Qualification prompt answers remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on RPT_MetricQualPrompt, answer the required Metric Qualification prompt, then choose Edit with current selections",
+        "expected": "The Metric Qualification answers remain visible as Prompt answers | The prompt dialog remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-30",
+    "title": "Attribute in a Hierarchy prompt answers remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on RPT_HierarchyAttrPrompt, answer the required Attribute in a Hierarchy prompt, then choose Edit with current selections",
+        "expected": "The Attribute in a Hierarchy answers remain visible as Prompt answers | The prompt dialog remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-31",
+    "title": "Value prompt answers remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on RPT_ValuePrompt, answer the required Value prompt, then choose Edit with current selections",
+        "expected": "The Value prompt answers remain visible as Prompt answers | The prompt dialog remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-32",
+    "title": "Level prompt answers remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on RPT_LevelPrompt, answer the required Level prompt, then choose Edit with current selections",
+        "expected": "The Level prompt answers remain visible as Prompt answers | The prompt dialog remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-33",
+    "title": "Nested required prompt answers remain visible after Edit with current selections",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Prompt kinds",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on RPT_NestedPrompt, answer the required nested prompts, then choose Edit with current selections",
+        "expected": "Nested prompt answers remain visible as Prompt answers | The prompt dialog remains absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-34",
+    "title": "Save a report that already has a template prompt after execute and continue-edit keeps the template prompt",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Template Prompt",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-4, save with save-with-prompt flags set",
+        "expected": "keep existing template prompt after save | save without those flags still replaces the template prompt with the executed grid"
+      }
+    ]
+  },
+  {
+    "id": "scenario-35",
+    "title": "[negative] Save without a template prompt still replaces the template prompt with the executed grid",
+    "priority": "P2",
+    "category": "Core Functional Flows",
+    "subcategory": "Template Prompt",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-4 using a report with template prompt absent, or with save-with-prompt flags off, save the report",
+        "expected": "save does replace template with executed grid when the report has no prompt | template prompt present vs absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-36",
+    "title": "Save keeps the named editor manipulation on the same in-library report",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [
+      {
+        "dimension": "editor-manipulation",
+        "values": [
+          "add report filter",
+          "modify report filter",
+          "create derived metric",
+          "update prompt answer",
+          "update prompt in report filter",
+          "update prompt in drop zones",
+          "update view filter",
+          "update report limits",
+          "update theme"
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5 on RPT_NormalObjectPrompt, choose Edit with current selections, apply exactly one declared manipulation, then Save (overwrite the same report and stay in the editor)",
+        "expected": "Add report filter: add report filter Country In list USA; after Save the editor stays in authoring; reopen consumption of this report shows Country In list USA and rows for other countries are absent | Modify report filter: change the existing report filter from Country In list USA to Country In list Canada; after Save, reopen consumption shows Canada only and USA rows are absent | Create derived metric: create derived metric DM_Profit equal to Revenue minus Cost and place it on the grid; after Save, reopen consumption shows column DM_Profit with that formula | Update prompt answer: change the object-prompt answer from the consumption default to Category Electronics; after Save with Keep this report prompted and use current answers as default, reopen consumption does not re-prompt and the grid uses Category Electronics | Update prompt in report filter: replace the prompt used as a report filter with prompt Year; after Save, reopen consumption shows Year as the report-filter prompt and the pre-edit prompt is absent from Report Filters | Update prompt in drop zones: replace the prompt on rows with prompt Region; after Save, reopen consumption shows Region on rows and the pre-edit row prompt is absent | Update view filter: change the view filter from Revenue greater than 1000 to Revenue greater than 5000; after Save, reopen consumption applies Revenue greater than 5000 and the pre-edit view filter is not restored | Update report limits: set report limits Max rows 10; after Save, reopen consumption returns at most 10 rows | Update theme: change the report theme from Default to Dark; after Save, reopen consumption shows theme Dark | My Library still opens this same report; stale consumption deltas from before Edit are not replayed"
+      }
+    ]
+  },
+  {
+    "id": "scenario-37",
+    "title": "Save and View re-executes consumption with the named editor manipulation",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [
+      {
+        "dimension": "editor-manipulation",
+        "values": [
+          "update prompt answer",
+          "update prompt in drop zones",
+          "add report filter",
+          "modify report filter",
+          "create derived metric",
+          "update prompt in report filter",
+          "update view filter",
+          "update report limits",
+          "update theme"
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5 on RPT_NormalObjectPrompt, choose Edit with current selections, apply exactly one declared manipulation, then Save and View",
+        "expected": "The client re-executes into consumption on this same report; the editor instance is not reused | Update prompt answer: Keep this report prompted and use current answers as default; the prompt dialog is absent on that run and the grid uses Category Electronics | Update prompt in drop zones: rows show prompt Region; the pre-edit row prompt is absent | Add report filter: Country In list USA is present and other-country rows are absent | Modify report filter: Country In list Canada applies and USA rows are absent | Create derived metric: column DM_Profit is visible with formula Revenue minus Cost | Update prompt in report filter: Report Filters shows prompt Year and the pre-edit prompt is absent | Update view filter: Revenue greater than 5000 applies | Update report limits: the grid shows at most 10 rows | Update theme: theme Dark is visible"
+      }
+    ]
+  },
+  {
+    "id": "scenario-38",
+    "title": "Save as a new report keeps the named manipulation on the copy and leaves the original untouched",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [
+      {
+        "dimension": "editor-manipulation",
+        "values": [
+          "add report filter",
+          "modify report filter",
+          "create derived metric",
+          "update prompt answer",
+          "update prompt in report filter",
+          "update prompt in drop zones",
+          "update view filter",
+          "update report limits",
+          "update theme"
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5 on RPT_NormalObjectPrompt, choose Edit with current selections, apply exactly one declared manipulation, then Save as a new report with a name that does not already exist",
+        "expected": "A second report exists under that new name | The new report consumption shows only that named manipulation (Country In list USA, or Country In list Canada, or column DM_Profit, or Category Electronics without re-prompt, or Year on Report Filters, or Region on rows, or Revenue greater than 5000, or at most 10 rows, or theme Dark) | Original RPT_NormalObjectPrompt consumption matches the pre-edit definition: the new filter, metric, prompt, limits, or theme is absent | The original My Library shortcut still opens RPT_NormalObjectPrompt | USR_OtherConsumer's shortcut on the original is unchanged"
+      }
+    ]
+  },
+  {
+    "id": "scenario-39",
+    "title": "Save as a new report from a report not in My Library leaves the original without a personal shortcut",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on RPT_NotInUserLibrary, do not click Add to Library, choose Edit with current selections, change the object-prompt answer to Category Electronics, then Save as a new report with a name that does not already exist",
+        "expected": "The new report consumption uses Category Electronics and does not re-prompt when Keep this report prompted and use current answers as default are set | Original RPT_NotInUserLibrary still has no USR_Author My Library shortcut | Original consumption still uses the pre-edit prompt answer"
+      }
+    ]
+  },
+  {
+    "id": "scenario-40",
+    "title": "Save As existing name with overwrite confirmed replaces the target and leaves the original untouched",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [
+      {
+        "dimension": "editor-manipulation",
+        "values": [
+          "add report filter",
+          "modify report filter",
+          "create derived metric",
+          "update prompt answer",
+          "update prompt in report filter",
+          "update prompt in drop zones",
+          "update view filter",
+          "update report limits",
+          "update theme"
+        ]
+      }
+    ],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5 on RPT_NormalObjectPrompt, choose Edit with current selections, apply exactly one declared manipulation, Save As using the exact name of RPT_OverwriteTarget, and confirm overwrite",
+        "expected": "The overwrite dialog is shown before confirm | After confirm, RPT_OverwriteTarget consumption shows only that named manipulation | Original RPT_NormalObjectPrompt consumption matches the pre-edit definition | The original My Library shortcut still opens RPT_NormalObjectPrompt, not RPT_OverwriteTarget | RPT_OverwriteTarget no longer shows its pre-overwrite definition"
+      }
+    ]
+  },
+  {
+    "id": "scenario-41",
+    "title": "Plain-edit save does not run shortcut cleanup",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Open the report editor without coming from consumption, create derived metric DM_Profit, then Save",
+        "expected": "Shortcut cleanup does not run on this plain-edit save | Existing shortcut Delta XML and prompt answers stay unchanged"
+      }
+    ]
+  },
+  {
+    "id": "scenario-42",
+    "title": "Save via Pause detaches then cleans the current user shortcut",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "BCED-1804 analog: QA Summary Pause fallback in context/supporting_issue_summary_BCED-1804_BCIN-9446.md; report Pause-then-save remains required",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, add report filter Country In list USA, Pause, then Save",
+        "expected": "Detach still happens on the live instance for Save via Pause | Reopen consumption of this in-library report shows Country In list USA, matching Save without Pause"
+      }
+    ]
+  },
+  {
+    "id": "scenario-43",
+    "title": "Save keeps the report prompted and uses current answers as default",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, change the object-prompt answer to Category Electronics, then Save with Keep this report prompted checked and use current answers as default selected",
+        "expected": "Shortcut prompt answers are overwritten with Category Electronics as the prompt default | The next consumption run does not re-prompt and the grid uses Category Electronics"
+      }
+    ]
+  },
+  {
+    "id": "scenario-44",
+    "title": "Save makes an optional prompt required",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "RPT_OptionalPrompt aliases RPT_Static. Before this scenario is executed, verify a conversion/setup path that genuinely contains an optional prompt; the supplied static report cannot attest to an optional-to-required transition.",
+        "expected": "Record the conversion/setup evidence before asserting any required-prompt behavior | Do not treat the static-report reuse as proof that an optional prompt became required"
+      }
+    ]
+  },
+  {
+    "id": "scenario-45",
+    "title": "Incomplete prompt-save flags re-prompt on the next consumption run",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, change the object-prompt answer to Category Electronics, then Save with Keep this report prompted checked and discard current answers selected",
+        "expected": "After this Save with current answers discarded, shortcut property 2 is removed | The next consumption run shows the prompt dialog again"
+      }
+    ]
+  },
+  {
+    "id": "scenario-46",
+    "title": "Save with Set as template keeps the saved definition as a template",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, update theme to Dark, then Save with Set as template",
+        "expected": "The original report is saved as a template | The next consumption reopen of this shortcut shows theme Dark on the saved template definition"
+      }
+    ]
+  },
+  {
+    "id": "scenario-47",
+    "title": "Save as a new report with Set as template leaves the original shortcut untouched",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, update theme to Dark, then Save as a new report with Set as template",
+        "expected": "The new report is saved as a template and consumption shows theme Dark | Original RPT_NormalObjectPrompt still uses theme Default"
+      }
+    ]
+  },
+  {
+    "id": "scenario-48",
+    "title": "Save with certify report certifies the original shortcut",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, update report limits to Max rows 10, then Save with certify report",
+        "expected": "The original report is certified | The next consumption reopen of this shortcut is certified and shows at most 10 rows"
+      }
+    ]
+  },
+  {
+    "id": "scenario-49",
+    "title": "Save as a new report with certify report leaves the original shortcut untouched",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections, update report limits to Max rows 10, then Save as a new report with certify report",
+        "expected": "The new report is certified and consumption shows at most 10 rows | Original RPT_NormalObjectPrompt is not certified and does not use Max rows 10"
+      }
+    ]
+  },
+  {
+    "id": "scenario-50",
+    "title": "SQL view Save and View keeps the updated view filter",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-6, choose Edit with current selections, change the view filter to Revenue greater than 5000, then Save and View",
+        "expected": "Consumption re-executes the same SQL-view report | Revenue greater than 5000 applies; the pre-edit view filter is not restored | The object remains a SQL view"
+      }
+    ]
+  },
+  {
+    "id": "scenario-51",
+    "title": "SQL view Save as a new report keeps the derived metric on the copy",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-6, choose Edit with current selections, create derived metric DM_Profit equal to Revenue minus Cost, then Save as a new report with a name that does not already exist",
+        "expected": "The new object is a SQL view whose consumption shows column DM_Profit | Original RPT_SqlView has no DM_Profit column"
+      }
+    ]
+  },
+  {
+    "id": "scenario-52",
+    "title": "SQL view Save As existing name with overwrite confirmed replaces the target",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-6, choose Edit with current selections, update theme to Dark, Save As using the exact name of RPT_SqlViewOverwriteTarget, and confirm overwrite",
+        "expected": "The overwrite dialog is shown before confirm | After confirm, RPT_SqlViewOverwriteTarget is a SQL view with theme Dark | Original RPT_SqlView still uses theme Default"
+      }
+    ]
+  },
+  {
+    "id": "scenario-53",
+    "title": "Detach from consumption omits attach and keeps the live editor instance",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Save outcomes",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-5, choose Edit with current selections",
+        "expected": "The handoff targets the live editor instance with attach omitted | Attach is omitted | The editor does not create a new instance"
+      }
+    ]
+  },
+  {
+    "id": "scenario-54",
+    "title": "Drilled report has no Edit control",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Drill, link, dossier menu, and report types",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1, drill into the report",
+        "expected": "The Edit control remains absent on the drilled report"
+      }
+    ]
+  },
+  {
+    "id": "scenario-55",
+    "title": "Linked report can still Edit with current selections",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Drill, link, dossier menu, and report types",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1, follow a link to another report",
+        "expected": "The linked report is a new consumption context | Edit with current selections still appears and can open the editor"
+      }
+    ]
+  },
+  {
+    "id": "scenario-56",
+    "title": "Dossier menu still has both Edit with current selections and Edit without data",
+    "priority": "P0",
+    "category": "Core Functional Flows",
+    "subcategory": "Drill, link, dossier menu, and report types",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-3, expand the dossier Edit control",
+        "expected": "Report Edit control shows a dropdown whose only item is Edit with current selections and opens the editor with isSeamlessEditing true; dossier menu still has both items | Both dossier edit-menu items remain visible on the dossier shortcut"
+      }
+    ]
+  },
+  {
+    "id": "scenario-57",
+    "title": "Subset report carries consumption state through Edit with current selections",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Drill, link, dossier menu, and report types",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on a subset report, choose Edit with current selections",
+        "expected": "Consumption prompt answers, filters, and grid manipulations remain visible"
+      }
+    ]
+  },
+  {
+    "id": "scenario-58",
+    "title": "Mdx report carries consumption state through Edit with current selections",
+    "priority": "P1",
+    "category": "Core Functional Flows",
+    "subcategory": "Drill, link, dossier menu, and report types",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on an MDX report, choose Edit with current selections",
+        "expected": "Consumption prompt answers, filters, and grid manipulations remain visible on this mdx report"
+      }
+    ]
+  },
+  {
+    "id": "scenario-59",
+    "title": "Discard keeps in-memory prompt answers and manipulations",
+    "priority": "P0",
+    "category": "Error Handling / Recovery",
+    "subcategory": "Discard and cleanup faults",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "BCED-1804 analog: QA Summary unsaved-close fallback in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections, change the grid, then discard",
+        "expected": "In-memory prompt answers and manipulations remain | Nothing is written to the shortcut"
+      }
+    ]
+  },
+  {
+    "id": "scenario-60",
+    "title": "Closing authoring with x without save leaves the shortcut untouched",
+    "priority": "P0",
+    "category": "Error Handling / Recovery",
+    "subcategory": "Discard and cleanup faults",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections, make no save, then click the authoring x control",
+        "expected": "The editor closes without persisting the authoring session | The original shortcut Delta XML and prompt answers stay unchanged | Consumption of the same shortcut matches the pre-edit shortcut"
+      }
+    ]
+  },
+  {
+    "id": "scenario-61",
+    "title": "Other user shortcut is not rewritten after save-over",
+    "priority": "P2",
+    "category": "Error Handling / Recovery",
+    "subcategory": "Discard and cleanup faults",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "After USR_Author save-over, sign in as the other consumer and open the same report shortcut",
+        "expected": "The other user shortcut Delta XML and prompt answers are unchanged | Those answers apply best-effort against the new definition"
+      }
+    ]
+  },
+  {
+    "id": "scenario-62",
+    "title": "isSeamlessEditing true versus false mutation",
+    "priority": "P0",
+    "category": "Regression / Known Risks",
+    "subcategory": "Mutation effectiveness",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Repeat Edit with current selections and ordinary Edit on the same prompted report",
+        "expected": "After Edit with current selections the editor retrieves data without re-prompting; ordinary Edit still uses the saved base load"
+      }
+    ]
+  },
+  {
+    "id": "scenario-63",
+    "title": "Report menu versus dossier full edit menu mutation",
+    "priority": "P0",
+    "category": "Regression / Known Risks",
+    "subcategory": "Mutation effectiveness",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Compare the report shortcut Edit dropdown with the dossier Edit dropdown",
+        "expected": "Report Edit control shows a dropdown whose only item is Edit with current selections and opens the editor with isSeamlessEditing true; dossier menu still has both items"
+      }
+    ]
+  },
+  {
+    "id": "scenario-64",
+    "title": "keep versus replace template prompt on save mutation",
+    "priority": "P0",
+    "category": "Regression / Known Risks",
+    "subcategory": "Template Prompt",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Save a template-prompt report with flags on, then save a flags-off or prompt-absent report",
+        "expected": "keep the existing template prompt after save | save without those flags still replaces the template prompt with the executed grid | template prompt present vs absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-65",
+    "title": "Library UI success is not a substitute for unmerged I-Server cleanup",
+    "priority": "P1",
+    "category": "Regression / Known Risks",
+    "subcategory": "Mutation effectiveness",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Treat a green Library save-over as incomplete until I-Server detach and save-cleanup from BCFR-6242 is merged",
+        "expected": "Client journeys that Save each documented outcome remain required | BCFR-6243, BCFR-6241, and the extra-false unit argument are additional, never substitutes | Remaining blocking [ANALOG-GATE] items BCED-6528, BCED-6521, BCED-6448, BCED-6531, and BCED-6429 stay open with this I-Server gate"
+      }
+    ]
+  },
+  {
+    "id": "scenario-66",
+    "title": "Go/no-go remains bound to BCIN-9446 26.10 and unmerged I-Server cleanup",
+    "priority": "P3",
+    "category": "Regression / Known Risks",
+    "subcategory": "Mutation effectiveness",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Before sign-off, record BCIN-9446 In Progress / 26.10 / due 2026-09-24 / Wei (Irene) Jiang, customer Golden Goose S.p.A. CS1040068 showstopper, BCIN-9777 In Progress with merged PR-1715 and PR-24769, BCFR-6240/6241 To Do with merged PR-13932, BCFR-6242/6243 To Do with no merged I-Server pull request, BCIN-9439 To Do, empty customer and internal defect inventory, and remaining blocking [ANALOG-GATE] items BCED-6528, BCED-6521, BCED-6448, BCED-6531, and BCED-6429 from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": "Residual unfilled Pendo, feature-flag, and deployment-type sections do not waive those gates | Do not ship while those analog re-verifications and the unmerged BCFR-6242 I-Server detach/save-cleanup remain open"
+      }
+    ]
+  },
+  {
+    "id": "scenario-67",
+    "title": "[ANALOG-GATE] BCED-6448 template or prompt state remains on a second seamless entry",
+    "priority": "P1",
+    "category": "Regression / Known Risks",
+    "subcategory": "BCED-1804 analog regressions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "[ANALOG-GATE] BCED-6448 leftover To Do from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-4, save after execute and continue-edit, reopen consumption, then choose Edit with current selections a second time",
+        "expected": "The template prompt remains visible on the second seamless entry | Prompt answers from the first save remain present and the prompt dialog stays absent"
+      }
+    ]
+  },
+  {
+    "id": "scenario-68",
+    "title": "[ANALOG-GATE] BCED-6531 ordinary Edit does not empty the page or 404",
+    "priority": "P0",
+    "category": "Regression / Known Risks",
+    "subcategory": "BCED-1804 analog regressions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "[ANALOG-GATE] BCED-6531 closed high-severity analog from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-2, click the Edit control without expanding the dropdown, or open the editor by another non-seamless path",
+        "expected": "The editor opens on the saved base definition as a non-seamless editor open | The page is not empty and no 404 is shown"
+      }
+    ]
+  },
+  {
+    "id": "scenario-69",
+    "title": "[ANALOG-GATE] BCED-6429 repeated consumption-edit-consumption does not return a server error",
+    "priority": "P0",
+    "category": "Regression / Known Risks",
+    "subcategory": "BCED-1804 analog regressions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "[ANALOG-GATE] BCED-6429 closed high-severity analog from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections, return to consumption, then repeat that round-trip three times",
+        "expected": "The editor and consumption grid stay on screen after each round-trip | No server-busy or HTTP 500 banner is shown"
+      }
+    ]
+  },
+  {
+    "id": "scenario-70",
+    "title": "Old client that omits detach keeps pre-feature behavior",
+    "priority": "P1",
+    "category": "Compatibility",
+    "subcategory": "Clients, empty history, and metadata",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Open and save a report from a client that never sends detach 231",
+        "expected": "Seamless history stays empty because the old client omits detach | iServer behavior matches pre-feature open and save"
+      }
+    ]
+  },
+  {
+    "id": "scenario-71",
+    "title": "Empty seamless history stays empty when detach is omitted",
+    "priority": "P2",
+    "category": "Compatibility",
+    "subcategory": "Clients, empty history, and metadata",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Use a client that omits detach 231",
+        "expected": "Empty seamless history remains empty when the old client omits detach | No seamless history entries are written"
+      }
+    ]
+  },
+  {
+    "id": "scenario-72",
+    "title": "Save-over cleanup modifies only the current user shortcut",
+    "priority": "P2",
+    "category": "Security",
+    "subcategory": "Shortcut ownership",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, save over the same report after Edit with current selections",
+        "expected": "Only the author's writable shortcut is modified | Another user's shortcut for the same report is left alone"
+      }
+    ]
+  },
+  {
+    "id": "scenario-73",
+    "title": "No new translated catalog strings ship with the report menu change",
+    "priority": "P3",
+    "category": "i18n",
+    "subcategory": "Unfilled locale contract",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "BCED-1804 analog: dashboard localized new Seamless Edit / Edit Without Data strings; this report change reuses the existing Edit with current selections label (context/supporting_issue_summary_BCED-1804_BCIN-9446.md)",
+        "expected": ""
+      },
+      {
+        "action": "Review the merged report Edit menu",
+        "expected": "The change reuses the existing Edit with current selections label | Localized menu labels are unconfirmed and are not asserted here"
+      }
+    ]
+  },
+  {
+    "id": "scenario-74",
+    "title": "No new accessibility contract is specified for the report Edit dropdown",
+    "priority": "P3",
+    "category": "Accessibility",
+    "subcategory": "Unfilled accessibility contract",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "analog-id exclusion: BCED-1804 Edit-menu Tab/Enter/Space/Arrows re-ask; no new numeric keyboard-budget or contrast oracles (context/supporting_issue_summary_BCED-1804_BCIN-9446.md)",
+        "expected": ""
+      },
+      {
+        "action": "Review frontend accessibility, contrast, and keyboard sections on the design page",
+        "expected": "Those sections are unfilled placeholders | Do not invent keyboard-budget or contrast oracles"
+      }
+    ]
+  },
+  {
+    "id": "scenario-75",
+    "title": "Edit with current selections does not create a new instance or re-execute",
+    "priority": "P1",
+    "category": "Performance / Resilience",
+    "subcategory": "In-memory switch",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "BCED-1804 analog: instance reuse / no extra job BCFR-5843, BCED-4384, BCFR-4566 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections",
+        "expected": "The grid stays on screen without a blank reload | The editor does not stall on a second execute from scratch | Duplicate Edit controls are not added"
+      }
+    ]
+  },
+  {
+    "id": "scenario-76",
+    "title": "Covering trc_1a456f40",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "After save-over with incomplete prompt-save flags, reopen the Library report shortcut in consumption.",
+        "expected": "Next-run prompt: appear Next-run prompt"
+      }
+    ]
+  },
+  {
+    "id": "scenario-77",
+    "title": "Covering trc_2b2e091b",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1, drill or follow a link, then choose Edit with current selections when that control is present.",
+        "expected": "Drill and link state: after drill -> there is not edit button in the drilled report. After link -> it goes to a linked report, so user can still click edit with current selections to do seamless edit Drill and link state"
+      }
+    ]
+  },
+  {
+    "id": "scenario-78",
+    "title": "Covering trc_30876ef6",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2 on a prompted report, choose Edit with current selections.",
+        "expected": "Prompt dialog: remain-absent Prompt dialog"
+      }
+    ]
+  },
+  {
+    "id": "scenario-79",
+    "title": "Covering trc_6776404c",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "there are two ways, is modify url to append with /edit 2. directly click the edit button (do not expand the dropdown)",
+        "expected": "Non-seamless edit: remain-visible Non-seamless edit"
+      }
+    ]
+  },
+  {
+    "id": "scenario-80",
+    "title": "Covering trc_6b8c81e9",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-4, edit, execute, further edit, and save a report that already has a template prompt.",
+        "expected": "Template prompt: remain-visible Template prompt"
+      }
+    ]
+  },
+  {
+    "id": "scenario-81",
+    "title": "Covering trc_73d2e46f",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, choose Edit with current selections and save over the original report shortcut.",
+        "expected": "Shortcut state: remain-visible Shortcut state; persistence: retain across save"
+      }
+    ]
+  },
+  {
+    "id": "scenario-82",
+    "title": "Covering trc_c1941fcf",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-3, open the Library dossier consumption Edit control.",
+        "expected": "Dossier edit menu: remain-visible Dossier edit menu"
+      }
+    ]
+  },
+  {
+    "id": "scenario-83",
+    "title": "Covering trc_c4b082ef",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-1, open the Library report consumption Edit control.",
+        "expected": "Edit with current selections: appear Edit with current selections"
+      }
+    ]
+  },
+  {
+    "id": "scenario-84",
+    "title": "Covering trc_ee5b5633",
+    "priority": "P3",
+    "category": "Clarification covering",
+    "subcategory": "Publication expected projection",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "From Common Setup CS-2, open the Edit dropdown and choose Edit with current selections.",
+        "expected": "Consumption selections: remain-visible Consumption selections"
+      }
+    ]
+  },
+  {
+    "id": "scenario-85",
+    "title": "Save and View reattach is out of scope for reports in 26.10",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Save and View reattach",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-1804 Save and View return path; BCFR-5843 job on Save and View from context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Confirm reports do not reuse the same instance after save",
+        "expected": "After save the client re-executes the report shortcut"
+      }
+    ]
+  },
+  {
+    "id": "scenario-86",
+    "title": "attach 1 is out of scope for reports in 26.10",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: attach 1",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-1804 dashboard reattach froSave and View",
+        "expected": "After Save and View the client re-executes the report shortcut; the Save and View UI path remains in scope under Save outcomes | Reports never send attach 1 in 26.10"
+      }
+    ]
+  },
+  {
+    "id": "scenario-87",
+    "title": "Workstation is not this feature",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Execution round and editInLibraryWeb versus editInMstrWeb",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Workstation",
+        "expected": ""
+      },
+      {
+        "action": "Unsupported execution unit: native desktop Report Editor is out of scope",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-1804 QA Summary Library Web only in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Do not execute native desktop Report Editor journeys",
+        "expected": "Design surfaces are Library consumption and Library Report Editor"
+      }
+    ]
+  },
+  {
+    "id": "scenario-88",
+    "title": "iOS is not this feature",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: iOS",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-1804 QA Summary Library Web only in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Do not execute iOS report seamless-edit",
+        "expected": "No mobile diffs or design exist"
+      }
+    ]
+  },
+  {
+    "id": "scenario-89",
+    "title": "Android is not this feature",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Android",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-1804 QA Summary Library Web only in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Do not execute Android report seamless-edit",
+        "expected": "No mobile diffs or design exist"
+      }
+    ]
+  },
+  {
+    "id": "scenario-90",
+    "title": "Developer is not this feature",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Developer",
+        "expected": ""
+      },
+      {
+        "action": "Do not execute Developer report-editor seamless-edit",
+        "expected": "This is not a parity port"
+      }
+    ]
+  },
+  {
+    "id": "scenario-91",
+    "title": "BI Web is not this feature",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: BI Web",
+        "expected": ""
+      },
+      {
+        "action": "Treat BI Web as contrast only",
+        "expected": "BI Web has no consumption mode, so prompt answers already persist in edit"
+      }
+    ]
+  },
+  {
+    "id": "scenario-92",
+    "title": "embedded-application host is not this feature",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Execution round and Embedding SDK",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: embedded-application host",
+        "expected": ""
+      },
+      {
+        "action": "Do not execute embedded-application host journeys",
+        "expected": "embedded-application host, i18n, and server-side feature-flag sections are unfilled"
+      }
+    ]
+  },
+  {
+    "id": "scenario-93",
+    "title": "History List is unnamed for this feature",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Operator overlay: History List",
+        "expected": ""
+      },
+      {
+        "action": "Do not invent History List seamless-edit paths",
+        "expected": "History List is unnamed in the design"
+      }
+    ]
+  },
+  {
+    "id": "scenario-94",
+    "title": "Pendo has no approved tracking events",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Pendo",
+        "expected": ""
+      },
+      {
+        "action": "Do not invent Pendo oracles",
+        "expected": "Frontend Pendo is an unfilled stub that only says the features should be reviewed"
+      }
+    ]
+  },
+  {
+    "id": "scenario-95",
+    "title": "No server-side feature flag or rollback runbook is specified",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: feature flag",
+        "expected": ""
+      },
+      {
+        "action": "Do not invent canary thresholds or rollback steps",
+        "expected": "Default ordinary Edit and client-driven detach are compatibility contracts, not a rollout runbook"
+      }
+    ]
+  },
+  {
+    "id": "scenario-96",
+    "title": "Incremental fetch is unconfirmed for Library Report seamless edit",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Operator overlay: incremental fetch",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-1804 QA Summary in-flight parallel-render fallback; BCED-6676, BCFR-5654 from context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Do not add incremental fetch on this report path",
+        "expected": "No design, pull request, or acceptance contract names incremental fetch on Library Report seamless edit"
+      }
+    ]
+  },
+  {
+    "id": "scenario-97",
+    "title": "Maximize is unconfirmed for this report editor",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Operator overlay: maximize",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-6493, BCED-6519 from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Do not assert maximize state across seamless edit",
+        "expected": "No report-editor maximize contract is named for this feature"
+      }
+    ]
+  },
+  {
+    "id": "scenario-98",
+    "title": "Info-window after seamless is unconfirmed for reports",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Operator overlay: info-window",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-6584, BCED-6585, BCFR-5585 from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Do not assert report info-window after seamless edit",
+        "expected": "Info-window leftovers are dashboard overlays"
+      }
+    ]
+  },
+  {
+    "id": "scenario-99",
+    "title": "BCED-1804 leftover To Do and high-severity dashboard analogs stay analog-id exclusions",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "analog-id exclusion: leftover To Do BCED-6522, BCED-6427; closed high-severity BCED-6533, BCED-6597, BCED-6596, BCED-6582, BCED-6524, BCED-6506, BCED-6497, BCED-6432, BCED-6426, BCED-6425 from context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Do not execute dashboard chrome flash, viz-as-filter highlight, bookmark white screen, calendar selector, compound-grid style, chapter filter panel, empty panel on page switch, or prompt-cancel loading as report contracts",
+        "expected": "BCED-6522 authoring chrome flash and BCED-6427 source-viz highlight have no report-editor contract | BCED-6533 is the empty-page duplicate family already gated by [ANALOG-GATE] BCED-6531 | Remaining high-severity dashboard overlays stay excluded by analog id, not unnamed drop"
+      }
+    ]
+  },
+  {
+    "id": "scenario-100",
+    "title": "Localized menu labels are unconfirmed",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Operator overlay: localized menu labels",
+        "expected": ""
+      },
+      {
+        "action": "Do not assert translated Edit menu strings",
+        "expected": "Frontend i18n is an unfilled template"
+      }
+    ]
+  },
+  {
+    "id": "scenario-101",
+    "title": "Data-type and object-type axes are not applicable",
+    "priority": "P3",
+    "category": "Out of Scope / Assumptions",
+    "subcategory": "Named coordinates and 26.10 exclusions",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: data-type",
+        "expected": ""
+      },
+      {
+        "action": "Seamless edit reuses instance state and does not branch on cell data types or derived-metric object types",
+        "expected": "Report types and prompt kinds are covered on their own dimensions"
+      }
+    ]
+  },
+  {
+    "id": "scenario-102",
+    "title": "Workstation remains out of scope",
+    "priority": "P3",
+    "category": "Platform",
+    "subcategory": "Workstation",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Workstation",
+        "expected": ""
+      },
+      {
+        "action": "analog-id exclusion: BCED-1804 QA Summary Library Web only in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
+        "expected": ""
+      },
+      {
+        "action": "Do not run Workstation or mobile clients for this feature",
+        "expected": "PR-24769 adds no Workstation branch"
+      }
+    ]
+  },
+  {
+    "id": "scenario-103",
+    "title": "26.10 Library web is the supported version boundary",
+    "priority": "P2",
+    "category": "Upgrade",
+    "subcategory": "26.10 Library web",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Execute on 26.10 Library web with merged PR-1715, PR-24769, and PR-13932",
+        "expected": "Do not treat unmerged BCFR-6242 commit c09707bed30a as product behavior"
+      }
+    ]
+  },
+  {
+    "id": "scenario-104",
+    "title": "Mobile view is not an in-scope delivery host",
+    "priority": "P3",
+    "category": "UI Responsive",
+    "subcategory": "Mobile View",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Mobile View",
+        "expected": ""
+      },
+      {
+        "action": "Do not invent responsive oracles",
+        "expected": "This report port stays Library web"
+      }
+    ]
+  },
+  {
+    "id": "scenario-105",
+    "title": "Tablet view is not an in-scope delivery host",
+    "priority": "P3",
+    "category": "UI Responsive",
+    "subcategory": "Tablet View",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Tablet View",
+        "expected": ""
+      },
+      {
+        "action": "Do not invent tablet layout oracles",
+        "expected": "No tablet design exists"
+      }
+    ]
+  },
+  {
+    "id": "scenario-106",
+    "title": "Analytics Tracking Verification has no approved events",
+    "priority": "P3",
+    "category": "Pendo",
+    "subcategory": "Analytics Tracking Verification",
+    "iterates": [],
+    "steps": [
+      {
+        "action": "Exclusion: Pendo",
+        "expected": ""
+      },
+      {
+        "action": "Do not assert tracking of prompt answers, recipients, or notes",
+        "expected": "No approved tracking events and no explicit no-tracking decision appear in Jira, Confluence, or merged pull requests"
+      }
+    ]
+  }
+]

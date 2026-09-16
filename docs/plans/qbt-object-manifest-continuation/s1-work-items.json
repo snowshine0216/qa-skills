@@ -1,0 +1,510 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "plan": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md",
+  "stage": "S1",
+  "revision": 2,
+  "revisionNote": "Revision 2 resolves cold-implementer findings CI-1..CI-17 and cross-stage findings XS-1..XS-15 recorded in s1-readiness-review.md.",
+  "requirements": {
+    "R1": "A human-reviewable test-object manifest (one row per fixture alias: bound scenarios, access mode, inventory candidates, decision) exists before any browser work and is what Stage 4.5 approval reviews.",
+    "R2": "Stage 4.5 fails closed while any manifest row's decision is unresolved (or decisions are stale), including under --skip-confirm, but never re-blocks a run whose approval is already completed/skipped.",
+    "R3": "Stage 5 executes operator decisions exactly once per decisions digest instead of recomputing inventory reuse; a create_new decision really produces a fresh object.",
+    "R4": "An operator can ask for only the manifest (--objects-manifest-only) without changing any other stage's behaviour.",
+    "R5": "Runs with no operator decisions file behave byte-for-byte as today for objects_to_create stamps, manifest freeze and approval."
+  },
+  "sharedContracts": {
+    "digest": "manifest_sha256 = sha256Bytes(canonicalLeanJson(manifest)) from lib/canonical-json.mjs, exposed once as testObjectManifestDigest(manifest) in testObjectManifest.mjs and imported by S1.2, S1.4, S1.5. generated_at is part of the manifest and therefore of the digest: regenerating the manifest invalidates prior decisions by design.",
+    "decisions": "KNOWN_DECISIONS = ['reuse_inventory','create_new','operator_provided','unresolved'] exported from testObjectManifest.mjs; Stage 2 extends this set (clone_from_inventory) without a schema_version bump. schema_version 1 is additive-only: readers reject only schema_version !== 1 and ignore unknown row fields.",
+    "sourceEnum": "objects_to_create entry.source enum is seed | audit_inferred | derived_from_plan | inventory (existing) plus operator (new, S1.5). templates/objects_to_create.md Source enum section lists all five.",
+    "decisionInput": "Precedence at Stage 4.5 and Stage 5: (1) test_objects_decisions.json if present is authoritative; (2) else test_objects_manifest.md is parsed and, when its decisions differ from manifest.rows[].decision, persisted as test_objects_decisions.json with decided_by 'operator'; (3) else manifest defaults apply and NO decisions file is written. Stage 2.7 never writes a decisions file."
+  },
+  "pathIndex": [
+    {"path": "lib/canonical-json.mjs", "status": "existing"},
+    {"path": "lib/json-io.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseDecision.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseManifest.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/classifierPromotion.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsManifest.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectPendingSelection.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/pipeline/userPlanApprovalStage.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/pipeline/v3ApprovalStage.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/pipeline/stageHandlerRun.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/pipeline/spawnSignal.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-context/stagePipeline.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/trace/stageDeclaredIo.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/trace/stageDeclaredOutputs.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/docs/stageLegend.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/docs/applyStageLegend.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/run-reporting/expectedUsageKeys.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/run.sh", "status": "existing"},
+    {"path": "skills/qa-browser-test/SKILL.md", "status": "existing"},
+    {"path": "skills/qa-browser-test/reference/cli-flags.md", "status": "existing"},
+    {"path": "skills/qa-browser-test/reference/stage-legend.md", "status": "existing"},
+    {"path": "skills/qa-browser-test/reference/cost-tracking.md", "status": "proposed"},
+    {"path": "skills/qa-browser-test/templates/objects_to_create.md", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/object-provisioning/classifierPromotion.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/pipeline/progressApprovalStage.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/pipeline/v3ApprovalStage.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/runStageUserPlanApproval.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/pipeline/stageDispatchTable.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/run-context/workflowState.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/run-context/stagePipeline.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/trace/stageDeclaredIo.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/trace/stageTraceDeclaredInputs.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/docs/stageLegend.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/docs/stageLegendDoc.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/skillMdContent.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/runShDryRun.test.mjs", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/objects_aggregate.json", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/inventory_reuse_manifest.json", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/scenarios.json", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/README.md", "status": "existing"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/accessMode.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisions.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs", "status": "proposed"},
+    {"path": "skills/qa-browser-test/scripts/test/runShObjectsManifestOnly.test.mjs", "status": "proposed"},
+    {"path": "docs/handoffs/evidence/qbt-object-manifest/s1/test_objects_manifest.md", "status": "proposed"},
+    {"path": "docs/handoffs/evidence/qbt-object-manifest/s1/test_objects_manifest.json", "status": "proposed"},
+    {"path": "docs/handoffs/evidence/qbt-object-manifest/s1/spawn_manifest_test_objects.json", "status": "proposed"},
+    {"path": "docs/handoffs/evidence/qbt-object-manifest/s1/stage5-decisions-applied.json", "status": "proposed"},
+    {"path": "docs/handoffs/evidence/qbt-object-manifest/s1/vitest-stage-wiring.txt", "status": "proposed"}
+  ],
+  "workItems": [
+    {
+      "id": "S1.1",
+      "stage": "S1",
+      "requirementIds": ["R1", "R5"],
+      "currentOwner": {
+        "paths": [
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseDecision.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/classifierPromotion.mjs", "status": "existing"},
+          {"path": "lib/canonical-json.mjs", "status": "existing"}
+        ],
+        "functions": ["reconcileInventoryReuseManifest", "applyInventoryReuse", "promoteClassifierOutput", "canonicalLeanJson", "sha256Bytes"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseDecision.mjs", "status": "existing"},
+          "observation": "Module-private `identity` (line 1) lower-cases `${object_type}:${name}`; reconcileInventoryReuseManifest (line 31) selects `decision: 'reuse'` when identity matches a required entry and the candidate is reuse_eligible (or the classifier stamped reused_from_inventory), rejecting the rest as 'not_reused'; applyInventoryReuse (line 22) stamps created:true, status:'created', source:'inventory', reused_from_inventory:true. Nothing renders these decisions for a human and no per-alias access notion exists.",
+          "provenance": "Read on branch fix/qbt-object-manifest-continuation-s1 (origin/main c1a8ef91d) 2026-09-16; confirmed by cold review CI-11 and cross-stage review XS-10/XS-11."
+        },
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/classifierPromotion.mjs", "status": "existing"},
+          "observation": "inventoryAwareAggregate (lines 105-111) reads context/inventory_reuse_manifest.json, reconciles, rewrites it and applies reuse at Stage 2 promotion — before any approval pause. Lines 72-74 forbid a second hash dialect for one provenance concept.",
+          "provenance": "Read on origin/main c1a8ef91d 2026-09-16; explore map fda8d97f §3; XS-7."
+        },
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/objects_aggregate.json", "status": "existing"},
+          "observation": "26 strategy_objects, all reused_from_inventory:true with source:'seed', feasibility.creation_route:'reuse', operator_confirmed_reuse and creation_steps that say 'Reuse operator-confirmed Save As copy … Do not create a blank object.'; 36 iteration + 78 acceptance bindings; 74 bindings name RPT_NormalObjectPrompt (object_id 0C8EF0EE9F4988A505BC08B2A2E1D2DD); 24 distinct bound aliases, RPT_OverwriteTarget and RPT_SqlViewOverwriteTarget unbound; the 4 ineligible inventory candidates match no aggregate identity and every plan_fixture is null.",
+          "provenance": "Node probes 2026-09-16 (CI-10, XS-10, XS-11) over the sanitized fixture captured from run 20260914T013659Z-44cca384."
+        }
+      ],
+      "expectedBehavior": "buildTestObjectManifest({ aggregate, inventoryManifest, scenarios, runId, generatedAt }) returns qbt-test-objects-manifest/v1 { schema_version: 1, run_id, generated_at, source: { objects_sha256, inventory_reuse_sha256, scenarios_sha256 }, rows[], warnings[], summary }. Rows: one per alias in the union of aggregate entry names and binding fixture_names, alias ascending. Row = { alias, kind ('strategy_object'|'standalone_file'|'missing'), object_type, access ('mutate'|'read'), isolation ('shared' — constant in Stage 1, reserved for Stage 2), bound_units[], bound_scenario_count (distinct source_scenario_id), mutating_scenario_count (distinct bound scenario ids whose steps match MUTATING_STEP_PATTERN), candidates[], current, target { name, folder_path }, evidence_status ('live' when entry.components[] has any verification, 'advisory' when object_id present without live evidence, 'none'), default_decision, decision (=== default_decision), decision_source 'default', warnings[] }. default_decision: 'reuse_inventory' when entry.reused_from_inventory === true; 'unresolved' when kind is 'missing', or when the entry is not reused and ≥1 inventory candidate matches by entryIdentity or plan_fixture === alias; else 'create_new'. Manifest warnings: SHARED_MUTABLE_FIXTURE for every row with access 'mutate' and mutating_scenario_count > 3; ACCESS_MODE_UNAVAILABLE once when scenarios is null/empty; MISSING_FIXTURE per missing row; DUPLICATE_ALIAS when two entries collide exactly or case-insensitively. summary = { rows, reuse_inventory, create_new, unresolved, mutating }. testObjectManifestDigest(manifest) = sha256Bytes(canonicalLeanJson(manifest)). entryIdentity(row) is exported from inventoryReuseDecision.mjs (the existing private `identity`, renamed export, internal callers unchanged). deriveAccessMode({ scenario }) in accessMode.mjs returns 'mutate' when MUTATING_STEP_PATTERN = /\\b(save(?:d|s)?(?:\\s+as)?|save-over|overwrit(?:e|es|ten)|renam(?:e|ed)|delet(?:e|ed)|certif(?:y|ied)|set as template|subscri(?:be|ption)|persist(?:s|ed)?\\s+(?:across|after)\\s+reopen|stays?\\s+saved)\\b/i matches any step.action or step.expected, else 'read'. Pure functions; inputs never mutated; deterministic.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs", "status": "proposed"},
+        "name": "builds one row per alias from the bcin9446 shared fixture with RPT_NormalObjectPrompt marked mutate and warned",
+        "input": "Read the three fixture files under skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/ and call buildTestObjectManifest({ aggregate, inventoryManifest, scenarios, runId: 'BCIN-9446', generatedAt: '2026-09-16T00:00:00.000Z' }).",
+        "assertion": "rows.length === 26 and no row has kind 'missing'; the row alias 'RPT_NormalObjectPrompt' has bound_units.length === 74, access === 'mutate', mutating_scenario_count >= 10, isolation === 'shared', decision === 'reuse_inventory', current.object_id === '0C8EF0EE9F4988A505BC08B2A2E1D2DD'; warnings contains exactly one entry with code 'SHARED_MUTABLE_FIXTURE' and alias 'RPT_NormalObjectPrompt'; summary equals { rows: 26, reuse_inventory: 26, create_new: 0, unresolved: 0, mutating: <n> } with n >= 1; calling twice returns deep-equal output; the inputs deep-equal their pre-call structuredClone copies; testObjectManifestDigest(manifest) is a 64-hex string equal across the two calls.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '../../lib/object-provisioning/testObjectManifest.mjs' imported from skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs",
+        "greenExpected": "All three files pass; the named test passes with rows.length 26, RPT_NormalObjectPrompt access 'mutate' and one SHARED_MUTABLE_FIXTURE warning, summary.unresolved 0; existing inventoryReuseDispatch tests remain green after the entryIdentity export."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/accessMode.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseDecision.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs", "status": "proposed"}
+        ],
+        "functions": ["buildTestObjectManifest", "testObjectManifestDigest", "KNOWN_DECISIONS", "defaultDecisionFor", "collectBoundUnits", "matchInventoryCandidates", "entryIdentity", "deriveAccessMode", "MUTATING_STEP_PATTERN"],
+        "callers": ["runTestObjectManifest (S1.3)", "evaluateDecisionsGate (S1.4) via testObjectManifestDigest", "applyTestObjectDecisions (S1.5) via testObjectManifestDigest and KNOWN_DECISIONS"],
+        "consumers": ["renderTestObjectManifestMd (S1.2)", "evaluateDecisionsGate (S1.4)", "applyTestObjectDecisions (S1.5)", "plan Stage 2 exclusivity minting (reads rows[].access and isolation)", "plan Stage 3 --continue delta detection (reads source.* digests)"]
+      },
+      "contract": {
+        "schema": "qbt-test-objects-manifest/v1",
+        "fields": [
+          {"name": "schema_version", "semanticIdentity": "qbt.test-objects-manifest.schema-version", "definition": "Literal 1; readers reject other values and ignore unknown row fields (additive policy).", "consumers": ["parseTestObjectDecisions (S1.2)", "evaluateDecisionsGate (S1.4)", "applyTestObjectDecisions (S1.5)"]},
+          {"name": "run_id", "semanticIdentity": "qbt.run.id", "definition": "The run key (task.run_id) the manifest belongs to.", "consumers": ["renderTestObjectManifestMd header (S1.2)"]},
+          {"name": "generated_at", "semanticIdentity": "qbt.test-objects-manifest.generated-at", "definition": "ISO timestamp passed as generatedAt; part of the digest so regeneration invalidates decisions.", "consumers": ["renderTestObjectManifestMd header (S1.2)", "testObjectManifestDigest (S1.1)"]},
+          {"name": "source", "semanticIdentity": "qbt.test-objects-manifest.source-digests", "definition": "{ objects_sha256, inventory_reuse_sha256, scenarios_sha256 } = sha256Bytes(canonicalLeanJson(input)) of each build input (null when the input was absent).", "consumers": ["renderTestObjectManifestMd header (S1.2)", "plan Stage 3 --continue delta detection (S3.2)"]},
+          {"name": "rows[].alias", "semanticIdentity": "qbt.fixture.alias", "definition": "The fixture name exactly as written in objects_to_create entries and *_fixture_bindings[].fixture_name; the row identity (case-sensitive).", "consumers": ["renderTestObjectManifestMd row key (S1.2)", "applyTestObjectDecisions join (S1.5)"]},
+          {"name": "rows[].kind", "semanticIdentity": "qbt.test-objects-manifest.row-kind", "definition": "'strategy_object' | 'standalone_file' | 'missing' (bound in a binding but absent from the aggregate).", "consumers": ["defaultDecisionFor (S1.1)", "renderTestObjectManifestMd (S1.2)"]},
+          {"name": "rows[].access", "semanticIdentity": "qbt.fixture.access-mode", "definition": "'mutate' when any bound scenario's step action/expected matches MUTATING_STEP_PATTERN; else 'read'.", "consumers": ["SHARED_MUTABLE_FIXTURE warning (S1.1)", "renderTestObjectManifestMd column (S1.2)", "plan Stage 2 exclusivity minting"]},
+          {"name": "rows[].isolation", "semanticIdentity": "qbt.fixture.isolation", "definition": "'shared' | 'exclusive'; constant 'shared' in Stage 1, minted 'exclusive' by plan Stage 2 for mutating rows.", "consumers": ["renderTestObjectManifestMd column (S1.2)", "plan Stage 2 clone minting"]},
+          {"name": "rows[].bound_units", "semanticIdentity": "qbt.fixture.bound-units", "definition": "Every iteration_fixture_bindings[] and acceptance_fixture_bindings[] entry whose fixture_name equals alias, projected to { source_scenario_id, dimension?, value?, surface?, binding_kind: 'iteration'|'acceptance' }.", "consumers": ["renderTestObjectManifestMd scenario column (S1.2)", "mutating_scenario_count (S1.1)"]},
+          {"name": "rows[].mutating_scenario_count", "semanticIdentity": "qbt.fixture.mutating-scenario-count", "definition": "Count of DISTINCT source_scenario_id among bound_units whose scenario derives access 'mutate'.", "consumers": ["SHARED_MUTABLE_FIXTURE threshold > 3 (S1.1)", "renderTestObjectManifestMd (S1.2)"]},
+          {"name": "rows[].candidates", "semanticIdentity": "qbt.inventory.candidates-for-alias", "definition": "Inventory manifest candidates whose entryIdentity equals the row's, or whose plan_fixture === alias; projected to { object_id, folder_path, reuse_eligible, capability_evidence, decision?, decision_source? }.", "consumers": ["defaultDecisionFor 'unresolved' rule (S1.1)", "renderTestObjectManifestMd (S1.2)", "applyTestObjectDecisions reuse_inventory oid fallback (S1.5)"]},
+          {"name": "rows[].decision", "semanticIdentity": "qbt.test-objects.decision", "definition": "A member of KNOWN_DECISIONS ('reuse_inventory' | 'create_new' | 'operator_provided' | 'unresolved'). In the manifest it equals default_decision; operators change it only through qbt-test-objects-decisions/v1.", "consumers": ["evaluateDecisionsGate (S1.4)", "applyTestObjectDecisions (S1.5)"]},
+          {"name": "rows[].current", "semanticIdentity": "qbt.test-objects.current-entry-state", "definition": "{ status, object_id, folder_path, source, reused_from_inventory, creation_route } copied from the aggregate entry (creation_route from entry.feasibility), or null for kind 'missing'.", "consumers": ["renderTestObjectManifestMd (S1.2)", "applyTestObjectDecisions no-op detection (S1.5)"]},
+          {"name": "rows[].target", "semanticIdentity": "qbt.test-objects.target-location", "definition": "{ name, folder_path } where the object is or will be; folder_path from entry.folder_path ?? entry.target_location.", "consumers": ["renderTestObjectManifestMd (S1.2)", "plan Stage 5 test-objects table"]},
+          {"name": "rows[].evidence_status", "semanticIdentity": "qbt.test-objects.evidence-status", "definition": "'live' | 'advisory' | 'none' as defined in expectedBehavior.", "consumers": ["renderTestObjectManifestMd (S1.2)"]},
+          {"name": "warnings", "semanticIdentity": "qbt.test-objects-manifest.warnings", "definition": "Array of { code: 'SHARED_MUTABLE_FIXTURE' | 'ACCESS_MODE_UNAVAILABLE' | 'MISSING_FIXTURE' | 'DUPLICATE_ALIAS', alias?, detail }.", "consumers": ["renderTestObjectManifestMd warnings section (S1.2)"]},
+          {"name": "summary", "semanticIdentity": "qbt.test-objects-manifest.summary", "definition": "{ rows, reuse_inventory, create_new, unresolved, mutating } integer counts over rows.", "consumers": ["renderTestObjectManifestMd header (S1.2)", "runTestObjectManifest stageDetails (S1.3)"]}
+        ],
+        "identity": "Row identity is alias (case-sensitive). Inventory candidates join on entryIdentity (lower-cased `${object_type}:${name}`) plus plan_fixture === alias. Bound units join on fixture_name === alias. Digest = sha256Bytes(canonicalLeanJson(manifest)) — one helper, one dialect (lib/canonical-json.mjs).",
+        "states": ["reuse_inventory", "create_new", "operator_provided", "unresolved"],
+        "unknowns": "inventoryManifest null or status !== 'valid' → candidates [] and inventory never yields 'unresolved'. scenarios null/empty → access 'read' everywhere plus one ACCESS_MODE_UNAVAILABLE warning. Bound alias absent from aggregate → kind 'missing', decision 'unresolved', MISSING_FIXTURE. Exact or case-insensitive alias collision → first wins, DUPLICATE_ALIAS warning.",
+        "compatibility": "Additive: no existing artifact changes shape. Runs without a manifest file are unaffected. inventoryReuseDecision.mjs gains only an export (entryIdentity); behaviour unchanged."
+      },
+      "verification": {
+        "commands": ["npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs"],
+        "expectedTests": [
+          "builds one row per alias from the bcin9446 shared fixture with RPT_NormalObjectPrompt marked mutate and warned",
+          "marks a required entry unresolved when an inventory candidate shares its identity but was not reused",
+          "marks a bound alias absent from the aggregate as kind missing and unresolved",
+          "treats an absent inventory manifest as no candidates and never unresolved from inventory",
+          "digest is stable across calls and changes when generated_at changes",
+          "deriveAccessMode returns mutate for Save, Save As, save-over, overwrite, rename, delete, certify and set-as-template steps and read for discard and without-saving steps"
+        ],
+        "evidence": [{"path": "docs/handoffs/evidence/qbt-object-manifest/s1/test_objects_manifest.json", "status": "proposed"}]
+      },
+      "rollback": "Delete the two new lib modules and their tests; revert the entryIdentity export in inventoryReuseDecision.mjs.",
+      "dependencies": [],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.2",
+      "stage": "S1",
+      "requirementIds": ["R1"],
+      "currentOwner": {
+        "paths": [{"path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseManifest.mjs", "status": "existing"}],
+        "functions": ["resolveAndWriteInventoryReuse"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseManifest.mjs", "status": "existing"},
+          "observation": "The only inventory-reuse artifact is JSON (context/inventory_reuse_manifest.json, lines 50-79); there is no markdown rendering and no parse-back of operator decisions anywhere under scripts/lib.",
+          "provenance": "rg for 'test_objects' and markdown-table helpers across skills/qa-browser-test/scripts/lib on origin/main c1a8ef91d 2026-09-16; explore map fda8d97f §7."
+        }
+      ],
+      "expectedBehavior": "renderTestObjectManifestMd(manifest) returns markdown: an H1 with run_id; a header block with generated_at, summary counts and the three source digests; a 'Warnings' section (or '(none)'); one table with columns Alias | Kind | Type | Access | Isolation | Scenarios | Current | Candidates | Decision | Note, one row per manifest row in alias order, Decision as the literal token in backticks, Scenarios as 'N scenarios (M mutating): id, id, …' truncated after 8 ids with '…'; a trailing 'How to decide' section listing KNOWN_DECISIONS and the Note syntax `oid=<32hex> folder=<path>`. parseTestObjectDecisions(markdownText, manifest, { decidedAt }) reads the Decision column (and oid=/folder= from Note) and returns qbt-test-objects-decisions/v1 { schema_version: 1, manifest_sha256: testObjectManifestDigest(manifest), decided_by: 'operator', decided_at, decisions: [{ alias, decision, object_id?, folder_path?, note? }] } with one entry per manifest row; throws Error code 'TEST_OBJECTS_DECISION_INVALID' naming the alias when a token is not in KNOWN_DECISIONS, when 'operator_provided' lacks oid=, when an alias in the table is not in the manifest, or when a manifest row is missing from the table. decisionsDifferFromDefaults(decisions, manifest) returns true when any alias's decision differs from manifest.rows[].decision. Round-trip: parse(render(m), m).decisions maps alias→decision identically to m.rows. All pure.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs", "status": "proposed"},
+        "name": "renders the manifest table and parses the decision column back to identical decisions",
+        "input": "Build a manifest via buildTestObjectManifest over the bcin9446 shared fixture, render it, then parse the rendered markdown against the same manifest.",
+        "assertion": "Rendered text contains '| Alias | Kind | Type | Access | Isolation | Scenarios | Current | Candidates | Decision | Note |' and a row starting with '| RPT_NormalObjectPrompt |' containing '`reuse_inventory`', 'mutate' and 'shared'; parsed.decisions.length === 26; for every row parsed decision equals manifest row decision; parsed.manifest_sha256 === testObjectManifestDigest(manifest); decisionsDifferFromDefaults(parsed, manifest) === false; after replacing that row's token with `create_new` in the markdown, parse yields decision 'create_new' for the alias and decisionsDifferFromDefaults === true.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '../../lib/object-provisioning/testObjectManifestMd.mjs' imported from skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs",
+        "greenExpected": "File passes; round-trip decisions deep-equal the manifest's alias→decision map for all 26 rows; invalid token, missing oid, unknown alias and missing row all throw code TEST_OBJECTS_DECISION_INVALID."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs", "status": "proposed"}
+        ],
+        "functions": ["renderTestObjectManifestMd", "parseTestObjectDecisions", "decisionsDifferFromDefaults", "renderRow", "parseDecisionRow"],
+        "callers": ["runTestObjectManifest (S1.3) writes the .md", "evaluateDecisionsGate (S1.4) parses an operator-edited .md when no decisions JSON exists"],
+        "consumers": ["operator reading test_objects_manifest.md", "test_objects_decisions.json read by applyTestObjectDecisions (S1.5)"]
+      },
+      "contract": {
+        "schema": "qbt-test-objects-decisions/v1",
+        "fields": [
+          {"name": "schema_version", "semanticIdentity": "qbt.test-objects-decisions.schema-version", "definition": "Literal 1; readers reject other values.", "consumers": ["evaluateDecisionsGate (S1.4)", "applyTestObjectDecisions (S1.5)"]},
+          {"name": "manifest_sha256", "semanticIdentity": "qbt.test-objects-manifest.digest", "definition": "testObjectManifestDigest(manifest) the decisions were made against; mismatch means the manifest was regenerated after deciding.", "consumers": ["evaluateDecisionsGate stale detection (S1.4)", "applyTestObjectDecisions refuses stale (S1.5)"]},
+          {"name": "decided_by", "semanticIdentity": "qbt.test-objects-decisions.author", "definition": "'operator' — the only value written in Stage 1 (Stage 2.7 never writes defaults).", "consumers": ["inventory_reuse_manifest.json decision_source stamping (S1.5)", "renderTestObjectManifestMd is not affected"]},
+          {"name": "decided_at", "semanticIdentity": "qbt.test-objects-decisions.decided-at", "definition": "ISO timestamp of the parse/persist.", "consumers": ["events.jsonl test_object_decisions_applied (S1.5)"]},
+          {"name": "decisions[].alias", "semanticIdentity": "qbt.fixture.alias", "definition": "The fixture name exactly as written in objects_to_create entries and *_fixture_bindings[].fixture_name; the row identity (case-sensitive).", "consumers": ["applyTestObjectDecisions join (S1.5)"]},
+          {"name": "decisions[].decision", "semanticIdentity": "qbt.test-objects.decision", "definition": "A member of KNOWN_DECISIONS ('reuse_inventory' | 'create_new' | 'operator_provided' | 'unresolved'). In the manifest it equals default_decision; operators change it only through qbt-test-objects-decisions/v1.", "consumers": ["evaluateDecisionsGate (S1.4)", "applyTestObjectDecisions (S1.5)"]},
+          {"name": "decisions[].object_id", "semanticIdentity": "strategy.object.id", "definition": "32-hex MicroStrategy object id; required for 'operator_provided', optional override for 'reuse_inventory' (must equal one candidate's object_id).", "consumers": ["applyTestObjectDecisions stamps entry.object_id (S1.5)"]},
+          {"name": "decisions[].folder_path", "semanticIdentity": "strategy.object.folder-path", "definition": "Folder path of the decided object.", "consumers": ["applyTestObjectDecisions stamps entry.folder_path (S1.5)"]}
+        ],
+        "identity": "Exactly one decisions[] entry per manifest row alias; join on alias string equality; digest per sharedContracts.digest.",
+        "states": ["reuse_inventory", "create_new", "operator_provided", "unresolved"],
+        "unknowns": "Unknown token, alias not in manifest, missing row, or operator_provided without oid → throw TEST_OBJECTS_DECISION_INVALID (fail closed). Markdown outside the table is ignored.",
+        "compatibility": "New artifact; absence means 'defaults apply' (sharedContracts.decisionInput)."
+      },
+      "verification": {
+        "commands": ["npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs"],
+        "expectedTests": [
+          "renders the manifest table and parses the decision column back to identical decisions",
+          "throws TEST_OBJECTS_DECISION_INVALID for an unknown decision token",
+          "throws TEST_OBJECTS_DECISION_INVALID when operator_provided has no oid note",
+          "throws TEST_OBJECTS_DECISION_INVALID when a manifest row is missing from the table",
+          "parses oid= and folder= notes into object_id and folder_path"
+        ],
+        "evidence": [{"path": "docs/handoffs/evidence/qbt-object-manifest/s1/test_objects_manifest.md", "status": "proposed"}]
+      },
+      "rollback": "Delete the module and test; S1.3 falls back to writing JSON only.",
+      "dependencies": [{"type": "work-item", "itemId": "S1.1"}],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.3",
+      "stage": "S1",
+      "requirementIds": ["R1", "R4", "R5"],
+      "currentOwner": {
+        "paths": [
+          {"path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/trace/stageDeclaredIo.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/trace/stageDeclaredOutputs.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/docs/applyStageLegend.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/run.sh", "status": "existing"}
+        ],
+        "functions": ["STAGE_ORDER", "defaultTask", "loadState", "STAGE_HANDLERS", "stageHandlerFor", "STAGE_INPUTS", "OUTPUTS", "v2Outputs", "v3Outputs", "STAGE_LEGEND_NOTES", "run_stage"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing"},
+          "observation": "STAGE_ORDER (lines 33-44) has 10 stages; defaultTask seeds the same keys; loadState (lines 246-247) deep-merges `{ ...baseline.stages, ...existingTask.stages }` so a new stage key is seeded 'pending' on legacy task.json resumes (CI-7).",
+          "provenance": "Read on origin/main c1a8ef91d 2026-09-16; workflowState.test.mjs:10 'has 10 stages in correct order…', :40 'creates a task with all stages pending…', :346 planIdx === profIdx+1, :457 legacy seeding."
+        },
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing"},
+          "observation": "STAGE_HANDLERS (lines 35-49) has thirteen keys. Ratchets: stageDispatchTable.test.mjs:13 'wires all thirteen stages to real functions'; stagePipeline.test.mjs (TRACE_PIPELINE equals handler keys); stageDeclaredIo.test.mjs (non-empty declared I/O per handler); stageTraceDeclaredInputs.test.mjs:45 toHaveLength(13); stageLegend.test.mjs (note per stage); stageLegendDoc.test.mjs (reference/stage-legend.md contains renderStageLegendBlock()); applyStageLegend.mjs regenerates the doc block but prose 'The thirteen stages' (stage-legend.md:3) and 'S1-S10' (stageLegendNotes.mjs:23) are hand-edited.",
+          "provenance": "Read on origin/main c1a8ef91d 2026-09-16; CI-6, XS-12."
+        },
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/run.sh", "status": "existing"},
+          "observation": "Stage sequence lines 828-873; --dry-run exits 0 after review (846-849) and is the only thing that skips the browser preflight (731-734); unknown --* options exit 1 (651-655); run-level flags are exported as QA_BROWSER_RUN_FLAGS (760) and never forwarded to runStage.mjs (800). A fresh run pauses at dependency_classification's SPAWN_MANIFEST (813) — runShDryRun.test.mjs:178 asserts opened === ['init','dependency_classification']. SKILL.md is exactly 620 lines (skillMdLineCount.test.mjs bound 200-620); '## Cost Tracking' (12 lines) matches no skillMdContent.test.mjs regex, while '## Screenshot Hygiene' does ('manual Stage 6 mark').",
+          "provenance": "sed/wc/rg on origin/main c1a8ef91d 2026-09-16; CI-1, CI-5, CI-8, XS-4, XS-13."
+        }
+      ],
+      "expectedBehavior": "Stage key 'test_objects_manifest' is inserted in STAGE_ORDER and defaultTask().stages immediately after 'profile_collection'; STAGE_HANDLERS.test_objects_manifest = runTestObjectManifest; STAGE_INPUTS declares objects_to_create/manifest.json (optional), context/inventory_reuse_manifest.json (optional) and context/qa_plan_input.md (declared); OUTPUTS, v2Outputs and v3Outputs declare test_objects_manifest.json and test_objects_manifest.md as OPTIONAL (the skip branch writes nothing); STAGE_LEGEND_NOTES gains the key (label 'S4', later labels shift by one; stageLegendNotes.mjs:23 comment updated), `node skills/qa-browser-test/scripts/lib/docs/applyStageLegend.mjs` regenerates reference/stage-legend.md and its prose 'The thirteen stages' becomes 'fourteen'. run.sh: new case arm `--objects-manifest-only` (sets OBJECTS_MANIFEST_ONLY=1, added to usage text and RUN_FLAG_NAMES) that, like DRY_RUN, skips the browser preflight; `run_stage test_objects_manifest` runs after profile_collection; when OBJECTS_MANIFEST_ONLY is set run.sh logs '=== Test object manifest written: <RUN_DIR>/test_objects_manifest.md ===' and exits 0 before test_plan. No cliFlagTable change. SKILL.md: '## Cost Tracking' body moves verbatim to reference/cost-tracking.md leaving a two-line pointer; the pipeline table gains row '2.7 | Test Object Manifest | one row per fixture alias …, see reference/cli-flags.md --objects-manifest-only | test_objects_manifest.{json,md}'; the Stage 4.5 protocol gains a **`type: \"test_objects_decision\"`** paragraph (≤ 5 lines: present the .md rows with unresolved decisions, collect one of KNOWN_DECISIONS per alias, write them by editing the Decision column or as <runDir>/test_objects_decisions.json, then --resume; --skip-confirm does not bypass); total ≤ 620 lines. reference/cli-flags.md documents --objects-manifest-only (works with a fresh run or --resume; exits after Stage 2.7; implies no browser preflight). runTestObjectManifest(state, opts): if task.stages.test_objects_manifest.status is completed/skipped → return state; if task.stages.user_plan_approval.status is completed/skipped OR object_creation/execution status !== 'pending' → finish 'skipped' with reason 'downstream_stage_started' (legacy resume, XS-5); read the aggregate via objectsManifest.readObjectsManifest (null → finish 'skipped', reason 'objects_to_create not found'); read context/inventory_reuse_manifest.json (absent → null); read context/qa_plan_input.md and parseQaPlan(text).scenarios (absent → []); build with generatedAt = new Date().toISOString(); write test_objects_manifest.json and .md via writeJsonAtomic/atomic text write; NEVER write test_objects_decisions.json; finish 'completed' with stageDetails { rows, unresolved, mutating }.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs", "status": "proposed"},
+        "name": "writes test_objects_manifest json and md from a canonical objects store and writes no decisions file",
+        "input": "Temp run dir with objects_to_create/ installed via objectsRepository.installObjectsManifest from the bcin9446 fixture aggregate, context/inventory_reuse_manifest.json copied from the fixture, context/qa_plan_input.md containing two scenarios (scenario-36 with a 'then Save' step, scenario-01 read-only), task from defaultTask with init/dependency_classification/profile_collection completed; call runTestObjectManifest(state, { runDir }).",
+        "assertion": "test_objects_manifest.json and test_objects_manifest.md exist; test_objects_decisions.json does NOT exist; JSON rows.length === 26; returned state.task.stages.test_objects_manifest.status === 'completed' with details rows 26; a second call returns the same state and file mtimes are unchanged.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '../../lib/pipeline/testObjectManifestStage.mjs' imported from skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs; workflowState.test.mjs new case 'STAGE_ORDER places test_objects_manifest between profile_collection and test_plan' fails with expected -1 to be 3.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs skills/qa-browser-test/scripts/test/run-context/workflowState.test.mjs skills/qa-browser-test/scripts/test/pipeline/stageDispatchTable.test.mjs skills/qa-browser-test/scripts/test/run-context/stagePipeline.test.mjs skills/qa-browser-test/scripts/test/trace/stageDeclaredIo.test.mjs skills/qa-browser-test/scripts/test/trace/stageTraceDeclaredInputs.test.mjs skills/qa-browser-test/scripts/test/docs/stageLegend.test.mjs skills/qa-browser-test/scripts/test/docs/stageLegendDoc.test.mjs skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs skills/qa-browser-test/scripts/test/skillMdContent.test.mjs skills/qa-browser-test/scripts/test/runShDryRun.test.mjs skills/qa-browser-test/scripts/test/runShObjectsManifestOnly.test.mjs",
+        "greenExpected": "All twelve files pass: STAGE_ORDER has 11 entries with test_objects_manifest at index 3; STAGE_HANDLERS has fourteen keys; stageTraceDeclaredInputs expects 14; legend doc matches; SKILL.md ≤ 620 lines with protected content intact; run.sh --objects-manifest-only on a prepared run exits 0 with test_objects_manifest.md present and no test_progress/ directory."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/trace/stageDeclaredIo.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/trace/stageDeclaredOutputs.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/docs/stageLegendNotes.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/reference/stage-legend.md", "status": "existing"},
+          {"path": "skills/qa-browser-test/reference/cost-tracking.md", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/run.sh", "status": "existing"},
+          {"path": "skills/qa-browser-test/SKILL.md", "status": "existing"},
+          {"path": "skills/qa-browser-test/reference/cli-flags.md", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/test/runShObjectsManifestOnly.test.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/test/run-context/workflowState.test.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/pipeline/stageDispatchTable.test.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/run-context/stagePipeline.test.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/trace/stageDeclaredIo.test.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/trace/stageTraceDeclaredInputs.test.mjs", "status": "existing"}
+        ],
+        "functions": ["runTestObjectManifest", "shouldSkipForDownstreamProgress", "STAGE_ORDER", "defaultTask", "STAGE_HANDLERS", "STAGE_INPUTS", "OUTPUTS", "v2Outputs", "v3Outputs", "STAGE_LEGEND_NOTES"],
+        "callers": ["run.sh run_stage test_objects_manifest", "runStageHandler via STAGE_HANDLERS", "TRACE_PIPELINE consumers (stagePipeline.mjs)"],
+        "consumers": ["operator reading test_objects_manifest.md after --objects-manifest-only", "evaluateDecisionsGate (S1.4)", "applyTestObjectDecisions (S1.5)", "run-trace dashboard via stageDeclaredOutputs", "orchestrator following the SKILL.md test_objects_decision protocol"]
+      },
+      "contract": {
+        "schema": "qbt-stage-key/test_objects_manifest",
+        "fields": [
+          {"name": "task.stages.test_objects_manifest", "semanticIdentity": "qbt.task.stage-record", "definition": "Standard stage record { status, started_at?, completed_at?, …stageDetails spread top-level } seeded 'pending' by defaultTask/loadState and finished by finishStageWithEvent.", "consumers": ["run.sh resume loop", "show-status", "stageIoForRun trace"]},
+          {"name": "test_objects_manifest.json", "semanticIdentity": "qbt.artifact.test-objects-manifest", "definition": "qbt-test-objects-manifest/v1 document at the run root; optional declared output.", "consumers": ["evaluateDecisionsGate (S1.4)", "applyTestObjectDecisions (S1.5)"]},
+          {"name": "test_objects_manifest.md", "semanticIdentity": "qbt.artifact.test-objects-manifest-md", "definition": "Human view rendered by renderTestObjectManifestMd; the operator may edit its Decision column; optional declared output.", "consumers": ["operator", "evaluateDecisionsGate parse fallback (S1.4)"]},
+          {"name": "--objects-manifest-only", "semanticIdentity": "qbt.cli.objects-manifest-only", "definition": "Valueless run.sh flag (case arm + usage + RUN_FLAG_NAMES); skips browser preflight like --dry-run and exits 0 right after run_stage test_objects_manifest.", "consumers": ["run.sh stage loop", "reference/cli-flags.md", "runShObjectsManifestOnly.test.mjs"]},
+          {"name": "SKILL.md test_objects_decision protocol", "semanticIdentity": "qbt.skill.protocol.test-objects-decision", "definition": "Stage 4.5 protocol paragraph telling the orchestrator how to handle spawn manifest type test_objects_decision.", "consumers": ["orchestrator dispatch switch", "S1.4 spawn manifest"]}
+        ],
+        "identity": "Stage key string 'test_objects_manifest' is the identity everywhere (STAGE_ORDER, task.stages, STAGE_HANDLERS, STAGE_INPUTS, OUTPUTS, STAGE_LEGEND_NOTES, run.sh).",
+        "states": ["pending", "in_progress", "completed", "skipped", "failed"],
+        "unknowns": "Missing objects store → 'skipped' (objects_to_create not found), nothing written. Downstream stage already started on a legacy resume → 'skipped' (downstream_stage_started), nothing written, so S1.4 sees no manifest and approval is untouched. Missing plan → scenarios [] and ACCESS_MODE_UNAVAILABLE; stage still completes.",
+        "compatibility": "Legacy runs are seeded on resume and skip when past approval. SKILL.md stays within 200-620 by relocating Cost Tracking to reference/cost-tracking.md."
+      },
+      "verification": {
+        "commands": ["npx vitest run skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs skills/qa-browser-test/scripts/test/run-context/workflowState.test.mjs skills/qa-browser-test/scripts/test/pipeline/stageDispatchTable.test.mjs skills/qa-browser-test/scripts/test/run-context/stagePipeline.test.mjs skills/qa-browser-test/scripts/test/trace/stageDeclaredIo.test.mjs skills/qa-browser-test/scripts/test/trace/stageTraceDeclaredInputs.test.mjs skills/qa-browser-test/scripts/test/docs/stageLegend.test.mjs skills/qa-browser-test/scripts/test/docs/stageLegendDoc.test.mjs skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs skills/qa-browser-test/scripts/test/skillMdContent.test.mjs skills/qa-browser-test/scripts/test/runShDryRun.test.mjs skills/qa-browser-test/scripts/test/runShObjectsManifestOnly.test.mjs"],
+        "expectedTests": [
+          "writes test_objects_manifest json and md from a canonical objects store and writes no decisions file",
+          "skips with a recorded reason when no objects store exists",
+          "skips with downstream_stage_started when user_plan_approval is already completed",
+          "is a no-op when the stage is already completed",
+          "STAGE_ORDER places test_objects_manifest between profile_collection and test_plan",
+          "has 11 stages in correct order with init first and final_report terminal",
+          "wires all fourteen stages to real functions",
+          "run.sh --objects-manifest-only on a prepared run exits 0 after writing test_objects_manifest.md and never creates test_progress"
+        ],
+        "evidence": [{"path": "docs/handoffs/evidence/qbt-object-manifest/s1/vitest-stage-wiring.txt", "status": "proposed"}]
+      },
+      "rollback": "Revert the wiring edits (STAGE_ORDER, defaultTask, STAGE_HANDLERS, declared IO/outputs, legend notes + regenerated doc, run.sh, SKILL.md incl. moving Cost Tracking back, cli-flags.md), delete testObjectManifestStage.mjs, reference/cost-tracking.md and the two new tests; existing tests return to their prior literal lists.",
+      "dependencies": [{"type": "work-item", "itemId": "S1.1"}, {"type": "work-item", "itemId": "S1.2"}],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.4",
+      "stage": "S1",
+      "requirementIds": ["R2"],
+      "currentOwner": {
+        "paths": [
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/userPlanApprovalStage.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/progressApprovalStage.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/v3ApprovalStage.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/stageHandlerRun.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/spawnSignal.mjs", "status": "existing"}
+        ],
+        "functions": ["runUserPlanApprovalStage", "runProgressApprovalStage", "runV3ApprovalStage", "runStageHandler", "SpawnSignal"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/pipeline/userPlanApprovalStage.mjs", "status": "existing"},
+          "observation": "runUserPlanApprovalStage (lines 29-37) routes to runV3ApprovalStage (v3) or runProgressApprovalStage; neither reads object-decision state. Both arms return early when the stage is completed/skipped (progressApprovalStage.mjs:716, v3ApprovalStage.mjs:97); skip_confirm / QA_BROWSER_SKIP_CONFIRM completes without a pause (v3ApprovalStage.mjs:98, progressApprovalStage.mjs:718); the v3 arm branches on originalStatus !== 'in_progress' (line 100/140) so a gate must not flip the stage status.",
+          "provenance": "Read on origin/main c1a8ef91d 2026-09-16; CI-4, XS-5; runStageUserPlanApproval.test.mjs documents pause/skip behaviour."
+        },
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/pipeline/stageHandlerRun.mjs", "status": "existing"},
+          "observation": "runStageHandler (lines 44-55) converts a thrown SpawnSignal into stdout 'SPAWN_MANIFEST: <path>' and outcome 'paused' WITHOUT saving state (lines 33-36); the arms saveState themselves before throwing (v3ApprovalStage.mjs:52-54). beginStage spreads stageDetails top-level on the stage record (workflowState.mjs:175-178).",
+          "provenance": "Read on origin/main c1a8ef91d 2026-09-16; CI-4."
+        }
+      ],
+      "expectedBehavior": "evaluateDecisionsGate({ manifest, decisionsJson, manifestMd }) is pure: manifest null → { gate: 'absent' }; decisions = decisionsJson ?? (manifestMd ? parsed via parseTestObjectDecisions : null); if parsed from md and !decisionsDifferFromDefaults → decisions = defaults from manifest.rows (persist: false); if parsed and differs → persist: true; decisions.manifest_sha256 !== testObjectManifestDigest(manifest) → { gate: 'blocked', code: 'TEST_OBJECTS_DECISIONS_STALE', unresolved: [] }; any decision 'unresolved' → { gate: 'blocked', code: 'TEST_OBJECTS_UNRESOLVED', unresolved: [aliases] }; else { gate: 'resolved', decisions, persist }. runTestObjectDecisionsGate({ state, runDir, saveState }) is the thin I/O wrapper: returns state untouched when task.stages.user_plan_approval.status is 'completed' or 'skipped' (never re-blocks an approved run, XS-5); reads test_objects_manifest.json (absent → return state), test_objects_decisions.json (absent → null), test_objects_manifest.md (absent → null); on persist: true writes test_objects_decisions.json (decided_by 'operator'); on 'blocked': writes spawn_manifest_test_objects.json { type: 'test_objects_decision', code, unresolved_aliases, manifest_md_path, manifest_json_path, decisions_path, iteration: task.user_plan_approval_iteration }, sets task.stages.user_plan_approval.block_code = code (top-level key, no status change, no beginStageWithEvent), calls saveState(state) with the same saveState import v3ApprovalStage.mjs uses, then throws SpawnSignal(manifestPath); on 'resolved'/'absent': deletes block_code if present (saveState only if it changed) and returns state. runUserPlanApprovalStage calls runTestObjectDecisionsGate first, before reading coverage_execution_manifest.json and before either arm, regardless of skip_confirm. stageDeclaredOutputs user_plan_approval gains optional spawn_manifest_test_objects.json and test_objects_decisions.json.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs", "status": "proposed"},
+        "name": "blocks user_plan_approval with TEST_OBJECTS_UNRESOLVED even under skip_confirm while a decision is unresolved",
+        "input": "Temp run dir with test_objects_manifest.json (built from the fixture, then row 'RPT_NormalObjectPrompt' decision and default_decision set to 'unresolved') and no decisions file or md; task from defaultTask with flags.skip_confirm true, stages.review completed, user_plan_approval pending; call runUserPlanApprovalStage(state, { runDir }).",
+        "assertion": "The call rejects with err where isSpawnSignal(err) is true and err.manifestPath ends with 'spawn_manifest_test_objects.json'; that file parses to { type: 'test_objects_decision', code: 'TEST_OBJECTS_UNRESOLVED', unresolved_aliases: ['RPT_NormalObjectPrompt'] }; re-read task.json has stages.user_plan_approval.block_code === 'TEST_OBJECTS_UNRESOLVED' and status still 'pending'.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '../../lib/pipeline/testObjectDecisionsGate.mjs' imported from skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs; the integration case alternatively fails because runUserPlanApprovalStage resolves (skip_confirm completes) instead of rejecting.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs skills/qa-browser-test/scripts/test/runStageUserPlanApproval.test.mjs skills/qa-browser-test/scripts/test/pipeline/progressApprovalStage.test.mjs skills/qa-browser-test/scripts/test/pipeline/v3ApprovalStage.test.mjs",
+        "greenExpected": "All four files pass: the unresolved case pauses with the test_objects_decision spawn manifest and block_code persisted; the resolved, absent and already-completed cases reach the existing approval behaviour with existing tests unchanged and green."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/pipeline/userPlanApprovalStage.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/trace/stageDeclaredOutputs.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs", "status": "proposed"}
+        ],
+        "functions": ["evaluateDecisionsGate", "runTestObjectDecisionsGate", "runUserPlanApprovalStage"],
+        "callers": ["runUserPlanApprovalStage (before both arms)", "STAGE_HANDLERS.user_plan_approval via runStageHandler"],
+        "consumers": ["run.sh SPAWN_MANIFEST pause", "orchestrator following SKILL.md test_objects_decision protocol (S1.3)", "stageDeclaredOutputs user_plan_approval optional outputs", "applyTestObjectDecisions (S1.5) reads the persisted decisions"]
+      },
+      "contract": {
+        "schema": "qbt-spawn-manifest/test_objects_decision",
+        "fields": [
+          {"name": "type", "semanticIdentity": "qbt.spawn-manifest.type", "definition": "Literal 'test_objects_decision'.", "consumers": ["orchestrator dispatch switch (SKILL.md Stage 4.5 protocol, S1.3)"]},
+          {"name": "code", "semanticIdentity": "qbt.test-objects.gate-code", "definition": "'TEST_OBJECTS_UNRESOLVED' | 'TEST_OBJECTS_DECISIONS_STALE'.", "consumers": ["orchestrator message to operator", "task.stages.user_plan_approval.block_code"]},
+          {"name": "unresolved_aliases", "semanticIdentity": "qbt.fixture.alias", "definition": "The fixture name exactly as written in objects_to_create entries and *_fixture_bindings[].fixture_name; the row identity (case-sensitive).", "consumers": ["orchestrator prompt to operator"]},
+          {"name": "manifest_md_path", "semanticIdentity": "qbt.artifact.test-objects-manifest-md", "definition": "Absolute path of test_objects_manifest.md the operator edits.", "consumers": ["orchestrator presents the file"]},
+          {"name": "decisions_path", "semanticIdentity": "qbt.artifact.test-objects-decisions", "definition": "Absolute path of test_objects_decisions.json the orchestrator may write directly.", "consumers": ["orchestrator", "gate re-evaluation on --resume"]},
+          {"name": "task.stages.user_plan_approval.block_code", "semanticIdentity": "qbt.task.approval-block-code", "definition": "Top-level key on the stage record holding the last gate code; deleted when the gate resolves; status is never changed by the gate.", "consumers": ["show-status", "run trace", "the gate itself on re-entry"]}
+        ],
+        "identity": "One spawn manifest per run root (overwritten on each blocked evaluation); iteration mirrors task.user_plan_approval_iteration.",
+        "states": ["absent", "resolved", "blocked"],
+        "unknowns": "Malformed decisions JSON or .md parse error → throw TEST_OBJECTS_DECISION_INVALID (stage 'failed', fail closed). Manifest present, decisions and .md both absent → defaults from manifest.rows evaluated, nothing persisted.",
+        "compatibility": "Runs without test_objects_manifest.json hit gate 'absent' and behave exactly as today; an already completed/skipped approval is never re-gated; skip_confirm cannot bypass an unresolved decision."
+      },
+      "verification": {
+        "commands": ["npx vitest run skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs skills/qa-browser-test/scripts/test/runStageUserPlanApproval.test.mjs skills/qa-browser-test/scripts/test/pipeline/progressApprovalStage.test.mjs skills/qa-browser-test/scripts/test/pipeline/v3ApprovalStage.test.mjs"],
+        "expectedTests": [
+          "blocks user_plan_approval with TEST_OBJECTS_UNRESOLVED even under skip_confirm while a decision is unresolved",
+          "blocks with TEST_OBJECTS_DECISIONS_STALE when decisions were made against a different manifest digest",
+          "parses an operator-edited manifest md that differs from defaults, persists decisions json and proceeds",
+          "does not persist a decisions file when the md equals the defaults",
+          "leaves approval untouched when no test_objects_manifest exists",
+          "never re-gates an approval that is already completed"
+        ],
+        "evidence": [{"path": "docs/handoffs/evidence/qbt-object-manifest/s1/spawn_manifest_test_objects.json", "status": "proposed"}]
+      },
+      "rollback": "Remove the gate call from runUserPlanApprovalStage and delete the gate module/test; declared outputs entries removed.",
+      "dependencies": [{"type": "work-item", "itemId": "S1.2"}, {"type": "work-item", "itemId": "S1.3"}],
+      "openDecisions": []
+    },
+    {
+      "id": "S1.5",
+      "stage": "S1",
+      "requirementIds": ["R3", "R5"],
+      "currentOwner": {
+        "paths": [
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectPendingSelection.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/expectedUsageKeys.mjs", "status": "existing"}
+        ],
+        "functions": ["runStartedObjectCreation", "isInventoryReuseOnly", "reusedFromInventory", "splitPendingItems", "updateObjectsManifest", "isConfirmedInventoryReuse"]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs", "status": "existing"},
+          "observation": "runStartedObjectCreation (lines 118-167) re-enters on every resume (Stage 5 pauses via SpawnSignal after dispatch, lines 141-146). reusedFromInventory (lines 31-33) is `item.reused_from_inventory === true || item.source === 'inventory' || item.feasibility?.creation_route === 'reuse'`; objectPendingSelection.mjs:62-63 treats an entry as pending when status is non-terminal and created !== true; objectCreatorBuilder.mjs:76 injects entry.creation_steps verbatim into the creator prompt. expectedUsageKeys.isConfirmedInventoryReuse requires source === 'inventory'.",
+          "provenance": "Read on origin/main c1a8ef91d 2026-09-16; CI-2, CI-3, XS-9."
+        },
+        {
+          "source": {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs", "status": "existing"},
+          "observation": "updateObjectsManifest(runDir, transform) (lines 216-218) is a locked read-transform-write under withCommitLock, distinct from Stage 5's .dispatch-advance.lock; applyProfileSnapshotMerge already writes through updateObjectStatus inside the same function, so a second locked update is safe. On a legacy monolith it throws OBJECTS_MIGRATION_REQUIRED.",
+          "provenance": "Read on origin/main c1a8ef91d 2026-09-16; CI-13."
+        }
+      ],
+      "expectedBehavior": "applyTestObjectDecisions({ aggregate, decisions, manifest }) is pure and returns { aggregate, changes[] }. Preconditions: decisions.schema_version === 1 else TEST_OBJECTS_DECISION_INVALID; decisions.manifest_sha256 === testObjectManifestDigest(manifest) else TEST_OBJECTS_DECISIONS_STALE; any 'unresolved' → TEST_OBJECTS_UNRESOLVED. Per decision joined on alias === entry.name (no entry → change { alias, from: null, to, ignored: 'no_entry' }): 'reuse_inventory' — if entry already has reused_from_inventory === true and object_id equals the decided/candidate oid → no-op (no change record; source is NOT rewritten, XS-1); otherwise stamp created:true, status:'created', source:'inventory', reused_from_inventory:true, object_id, folder_path, verified_capabilities from the candidate. 'create_new' — if the entry carries no reuse markers (reused_from_inventory !== true && source !== 'inventory' && feasibility?.creation_route !== 'reuse' && !operator_confirmed_reuse) → no-op; otherwise stamp reused_from_inventory:false, created:false, status:'pending', object_id:null, verified_capabilities:[], feasibility: { ...feasibility, creation_route: 'create' }, remove operator_confirmed_reuse, source: entry.source === 'inventory' ? 'operator' : entry.source, creation_steps_before_decision: entry.creation_steps, creation_steps: 'OPERATOR DECISION create_new: ignore any reuse instruction that follows and create this object fresh according to its spec. ' + entry.creation_steps, operator_decision: { decision, decided_at }. 'operator_provided' — stamp created:true, status:'created', source:'operator', reused_from_inventory:false, object_id and folder_path from the decision, verified_capabilities:[], operator_decision. changes[] = { alias, from: <decision implied by the entry before>, to } for every stamped entry. In runStartedObjectCreation, immediately after the first readObjectsManifest and before dispatchAggregateForClaim: loadTestObjectDecisions(runDir) reads test_objects_decisions.json + test_objects_manifest.json (either absent → skip everything, byte-identical to today); compute decisions_sha256 = sha256Bytes(canonicalLeanJson(decisions)); if events.jsonl already holds { kind: 'test_object_decisions_applied', decisions_sha256 } → skip apply (idempotent once per digest, CI-2); else run applyTestObjectDecisions through updateObjectsManifest(runDir, transform) only when changes.length > 0, append the event { kind, stage: 'object_creation', decisions_sha256, changes, timestamp } (appended even when changes is empty so the digest is remembered), and when decisions.decided_by === 'operator' rewrite context/inventory_reuse_manifest.json selected/rejected rows for changed aliases with decision_source 'operator'. expectedUsageKeys.isConfirmedInventoryReuse additionally treats source === 'operator' with created === true as not-dispatched (no missing sidecar report, XS-9). templates/objects_to_create.md Source enum lists seed | audit_inferred | derived_from_plan | inventory | operator and documents operator_decision / creation_steps_before_decision.",
+      "redTest": {
+        "path": {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs", "status": "proposed"},
+        "name": "create_new decision clears every reuse marker so the object becomes pending and dispatchable with a fresh-create instruction",
+        "input": "Aggregate from the bcin9446 fixture (RPT_NormalObjectPrompt: reused_from_inventory true, status created, source 'seed', feasibility.creation_route 'reuse', operator_confirmed_reuse present, creation_steps 'Reuse operator-confirmed…'); manifest from buildTestObjectManifest over the fixture; decisions { schema_version 1, manifest_sha256: testObjectManifestDigest(manifest), decided_by 'operator', decided_at, decisions: RPT_NormalObjectPrompt → 'create_new', every other alias → 'reuse_inventory' }.",
+        "assertion": "Returned entry RPT_NormalObjectPrompt has reused_from_inventory === false, created === false, status === 'pending', object_id === null, feasibility.creation_route === 'create', operator_confirmed_reuse === undefined, source === 'seed', creation_steps startsWith 'OPERATOR DECISION create_new', creation_steps_before_decision === original creation_steps; every other strategy_object deep-equals its input; changes deep-equals [{ alias: 'RPT_NormalObjectPrompt', from: 'reuse_inventory', to: 'create_new' }]; the input aggregate is unchanged; applying the same decisions to the returned aggregate yields changes [] and a deep-equal aggregate.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '../../lib/object-provisioning/testObjectDecisions.mjs' imported from skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs",
+        "greenExpected": "Both files pass; the create_new case yields exactly one change and a pending entry with all reuse markers cleared; the all-reuse_inventory case yields changes [] and an aggregate deep-equal to input; re-applying is a no-op; existing inventoryReuseDispatch tests remain green."
+      },
+      "greenChange": {
+        "files": [
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisions.mjs", "status": "proposed"},
+          {"path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/lib/run-reporting/expectedUsageKeys.mjs", "status": "existing"},
+          {"path": "skills/qa-browser-test/templates/objects_to_create.md", "status": "existing"},
+          {"path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs", "status": "proposed"}
+        ],
+        "functions": ["applyTestObjectDecisions", "decisionStamp", "impliedDecisionOf", "loadTestObjectDecisions", "applyDecisionsOnce", "runStartedObjectCreation", "isConfirmedInventoryReuse"],
+        "callers": ["runStartedObjectCreation after the first readObjectsManifest"],
+        "consumers": ["splitPendingItems / plannedPending dispatch of newly pending items", "objectCreatorBuilder creator prompt (creation_steps)", "isInventoryReuseOnly reuseOnly flag", "events.jsonl test_object_decisions_applied read by show-status, run trace and the idempotency check", "context/inventory_reuse_manifest.json decision_source", "expectedUsageKeys missing-sidecar report", "templates/objects_to_create.md"]
+      },
+      "contract": {
+        "schema": "qbt-objects-entry-stamps/v1",
+        "fields": [
+          {"name": "source", "semanticIdentity": "qbt.objects-entry.source", "definition": "Provenance enum of an objects_to_create entry: seed | audit_inferred | derived_from_plan | inventory (existing) | operator (new: entry state set by an operator decision).", "consumers": ["reusedFromInventory (objectCreationStage)", "isConfirmedInventoryReuse (expectedUsageKeys)", "templates/objects_to_create.md", "plan Stage 5 provenance table"]},
+          {"name": "reused_from_inventory", "semanticIdentity": "qbt.objects-entry.reused-from-inventory", "definition": "Boolean: entry is satisfied by an inventory object and must not be created.", "consumers": ["isInventoryReuseOnly", "applyInventoryReuse", "impliedDecisionOf"]},
+          {"name": "feasibility.creation_route", "semanticIdentity": "qbt.objects-entry.creation-route", "definition": "'reuse' | 'create'; 'reuse' is a reuse marker for reusedFromInventory; create_new sets 'create'.", "consumers": ["reusedFromInventory", "impliedDecisionOf"]},
+          {"name": "creation_steps", "semanticIdentity": "qbt.objects-entry.creation-steps", "definition": "Creator instruction text injected verbatim into the creator prompt; create_new prefixes it with the OPERATOR DECISION sentence and preserves the original in creation_steps_before_decision.", "consumers": ["objectCreatorBuilder prompt", "operator audit"]},
+          {"name": "operator_decision", "semanticIdentity": "qbt.objects-entry.operator-decision", "definition": "{ decision, decided_at } recorded on an entry stamped by applyTestObjectDecisions.", "consumers": ["impliedDecisionOf no-op detection", "plan Stage 5 test-objects table"]},
+          {"name": "status", "semanticIdentity": "qbt.objects-entry.status", "definition": "Existing status enum ('pending' | 'created' | …); 'pending' after create_new, 'created' after reuse_inventory/operator_provided.", "consumers": ["splitPendingItems", "anyItemTerminal"]},
+          {"name": "events.jsonl test_object_decisions_applied", "semanticIdentity": "qbt.event.test-object-decisions-applied", "definition": "{ kind, stage: 'object_creation', decisions_sha256, changes: [{ alias, from, to, ignored? }], timestamp } appended once per distinct decisions digest; presence skips re-application.", "consumers": ["applyDecisionsOnce idempotency", "show-status", "run trace"]}
+        ],
+        "identity": "Join decisions to entries on alias === entry.name; idempotency key is decisions_sha256 = sha256Bytes(canonicalLeanJson(decisions)) (same dialect as the manifest digest).",
+        "states": ["pending", "created"],
+        "unknowns": "Decision alias with no entry → change record with ignored 'no_entry' (S1.4 already blocks unresolved/missing). Stale digest → TEST_OBJECTS_DECISIONS_STALE before any write. Malformed decisions → TEST_OBJECTS_DECISION_INVALID. Legacy monolith objects_to_create.json with an operator decisions file → OBJECTS_MIGRATION_REQUIRED from updateObjectsManifest (fail closed).",
+        "compatibility": "No decisions file (or no manifest) → no call, no event, objects_to_create bytes unchanged from today. 'operator' is additive; reusedFromInventory treats it as non-inventory; expectedUsageKeys treats created operator entries as not dispatched."
+      },
+      "verification": {
+        "commands": ["npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs"],
+        "expectedTests": [
+          "create_new decision clears every reuse marker so the object becomes pending and dispatchable with a fresh-create instruction",
+          "reuse_inventory on an already reused entry with the same oid is a no-op and does not rewrite source",
+          "operator_provided decision stamps source operator with the given oid and folder",
+          "all-reuse_inventory decisions over the fixture produce no changes and an aggregate deep-equal to the input",
+          "stale decisions digest throws TEST_OBJECTS_DECISIONS_STALE before any change",
+          "applyDecisionsOnce skips when events already hold the decisions digest"
+        ],
+        "evidence": [{"path": "docs/handoffs/evidence/qbt-object-manifest/s1/stage5-decisions-applied.json", "status": "proposed"}]
+      },
+      "rollback": "Remove the decisions load/apply block from runStartedObjectCreation, revert expectedUsageKeys and the template enum text, delete testObjectDecisions.mjs + test.",
+      "dependencies": [{"type": "work-item", "itemId": "S1.1"}, {"type": "work-item", "itemId": "S1.2"}, {"type": "work-item", "itemId": "S1.3"}, {"type": "work-item", "itemId": "S1.4"}],
+      "openDecisions": []
+    }
+  ]
+}
