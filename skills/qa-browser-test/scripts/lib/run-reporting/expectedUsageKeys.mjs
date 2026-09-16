@@ -9,6 +9,7 @@ const standaloneKey = (name) => `standalone:${name}`
 const normalized = (value) => String(value ?? '').trim().toLowerCase()
 
 export function isConfirmedInventoryReuse(entry, selected = []) {
+  if (entry?.source === 'operator' && entry.created === true) return true
   if (entry?.reused_from_inventory !== true) return false
   if (entry.created !== true || entry.source !== 'inventory') return false
   if (typeof entry.object_id !== 'string' || entry.object_id.trim() === '') return false
