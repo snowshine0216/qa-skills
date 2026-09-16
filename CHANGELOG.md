@@ -1,4 +1,15 @@
+## [0.18.0.4] - 2026-09-16
+
+### Added
+
+- **jira-cli HTML evidence comments.** Saying "post to jira" now follows a fixed recipe: Atlassian HTML (mentions by accountId, verdict panel, tables, uploaded screenshots), not Markdown or `jira issue comment add`. `build-comment-payload.sh` builds the fragment; `references/rich-comment.md` is the cookbook.
+
+### Changed
+
+- **jira-cli posting path is HTML-first for evidence.** ADF via `build-adf.sh` stays on issue descriptions. Screenshot upload is phase 1 only (embed in the comment; do not also attach).
+
 ## [0.18.0.3] - 2026-09-16
+
 
 ### Added
 

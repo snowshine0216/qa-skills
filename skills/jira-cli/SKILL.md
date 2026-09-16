@@ -1,6 +1,6 @@
 ---
 name: jira-cli
-description: CLI wrapper for Jira operations — create, view, edit, transition, search issues with ADF support.
+description: CLI wrapper for Jira operations — create, view, edit, transition, search; post to Jira with HTML evidence comments (mentions, panels, tables, uploaded screenshots).
 version: 1.0.0
 command: bash skills/jira-cli/scripts/jira-run.sh
 ---
@@ -19,7 +19,7 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # Jira CLI
 
-Use this skill for normal Jira CLI workflows and for Jira REST publish paths that need structured ADF payloads.
+Use this skill for normal Jira CLI workflows, ADF **descriptions**, and HTML **evidence comments**.
 
 ## When to Use
 
@@ -27,12 +27,26 @@ Use this skill for normal Jira CLI workflows and for Jira REST publish paths tha
 - Run JQL with workspace-aware credentials
 - Traverse StrategyAgile feature hierarchy and discover child-linked PRs
 - Update an issue `description` with Atlassian Document Format
-- Add a comment that contains explicit Jira user mentions
-- Manually test Jira publish flows against a sandbox issue before wiring them into automation
+- Post to Jira / comment on the ticket / add a Jira comment with mentions, panels, tables, and screenshots
+
+## When the user says "post to jira"
+
+This is the default posting path for "post it to jira", "comment on the ticket", and "add a Jira comment". Done when the issue shows one HTML evidence comment — mentions, verdict panel, tables, embedded screenshots — not a plain-text `jira issue comment add`.
+
+1. **Preamble.** Run the preamble block above if it has not run this turn. Done when `/tmp/.qa-skills-tel-jira-cli` exists for this turn and any `UPGRADE_AVAILABLE` line has been handled.
+2. **Cookbook.** Read [references/rich-comment.md](references/rich-comment.md) before composing the body. Done when the HTML primitives, two-phase media rule, and `contentFormat: html` post shape are in context.
+3. **Mentions.** Resolve each person from the issue's existing comments or `bash skills/jira-cli/scripts/resolve-jira-user.sh`. Use only returned `accountId` values; never invent an id. Done when every mention span has a real id, or unresolved people are plain `[@Name]` text (not a mention span).
+4. **Screenshots (phase 1 only).** For each local file, Atlassian `uploadAttachmentToJiraIssue` with `filePath` only. Run the returned upload command. Keep `fileId` + `collection`. Done when every screenshot has those two ids and phase 2 was not invoked.
+5. **Build.** Write JSON (`to`, `cc`, `opening`, `verdict`, `contextParagraphs`, `tables`, `screenshots`) and run `bash skills/jira-cli/scripts/build-comment-payload.sh <input.json> [output.html]`. Done when the output is an HTML fragment (no `<html>`/`<body>`) with mention spans and any `data-width-type="percentage"` figures.
+6. **Post.** Atlassian MCP `addOrEditJiraIssueComment` with `contentFormat: html` and `commentBody` set to that fragment. Omit `inlineFileId` when figures are already in the body. Done when the comment appears on the issue.
+7. **HTML for evidence.** Descriptions may still use ADF via `build-adf.sh`. Evidence/results comments use the HTML path above. Done when this comment was not posted with `jira issue comment add` (plain text drops mentions, media, and panels).
+8. **Redact.** Keep secrets, customer-cloud passwords, webhook URLs, tokens, and local filesystem paths out of the JSON. The builder rejects a denylist of home/temp paths and common `password=`/`token=`/`webhook.office.com`/`hooks.slack.com` substrings; it is not a full secret scanner. The agent still must not put secrets, customer-cloud passwords, or local paths in the JSON. Done when the posted fragment has none of them.
 
 ## Layout
 
-- `scripts/`: user-facing entrypoints, templates, docs, and `scripts/lib/` shared helpers
+- `scripts/`: user-facing entrypoints; domain helpers in `scripts/lib/` including `scripts/lib/comment/` for HTML evidence comments
+- `references/rich-comment.md`: HTML evidence-comment cookbook (mentions, panels, tables, screenshot upload)
+- `references/strategyagile.md`: StrategyAgile hierarchy and JQL search notes
 - `tests/`: focused unit and integration checks for the skill helpers and entrypoints
 
 ## Prerequisites
@@ -42,7 +56,7 @@ Use this skill for normal Jira CLI workflows and for Jira REST publish paths tha
    - `JIRA_ENV_FILE` env var (explicit path)
    - **Skill folder** (same dir as SKILL.md) — recommended; `cp .env.example .env` there
    - Repo root `.env`
-3. Make sure `jq`, `curl`, and `node` are available for publish/playground scripts
+3. Make sure `jq`, `curl`, and `node` are available for publish scripts
 4. For live publish commands, use a sandbox issue and provide `JIRA_USER_EMAIL` if your local Jira config does not include `login`
 
 ## Script Entry Points
@@ -54,12 +68,15 @@ bash skills/jira-cli/scripts/jira-run.sh issue view ABC-1 --plain
 bash skills/jira-cli/scripts/search-jira.sh --jql "status = 'In Progress'" --plain
 ```
 
-### ADF + mentions helpers
+### ADF descriptions vs HTML comments
 
 ```bash
 bash skills/jira-cli/scripts/build-adf.sh input.md output.json
 bash skills/jira-cli/scripts/resolve-jira-user.sh alice@example.com
+bash skills/jira-cli/scripts/build-comment-payload.sh input.json [output.html]
 ```
+
+`build-adf.sh` is for **descriptions**. Evidence comments always use `build-comment-payload.sh` + `contentFormat: html`.
 
 ## Recommended Workflow
 
@@ -68,13 +85,12 @@ bash skills/jira-cli/scripts/resolve-jira-user.sh alice@example.com
    [references/strategyagile.md](references/strategyagile.md): children use
    `parent = <feature>`, Jira Cloud searches use `/rest/api/3/search/jql`, and
    counts use `approximate-count`.
-3. Convert markdown to ADF with `scripts/build-adf.sh` when the description content is richer than plain text.
+3. Convert markdown to ADF with `scripts/build-adf.sh` when the **description** is richer than plain text.
 4. Resolve mention candidates with `scripts/resolve-jira-user.sh`; it prefers exact matches, supports safe direct accountId bypass, and returns explicit candidate lists when the result is ambiguous.
-5. Build the final comment payload with `scripts/build-comment-payload.sh`.
-6. Preview the final description/comment payloads with `scripts/jira-publish-playground.sh`.
-7. **By default, `--update-description` merges new content with existing description** (safe, non-destructive).
-8. Use `--overwrite` flag only when you need to replace the description entirely (destructive).
-9. Add `--post` only when writing to a sandbox issue is intended.
+5. For evidence comments, follow **When the user says "post to jira"** (HTML fragment via `build-comment-payload.sh`).
+6. **By default, `--update-description` merges new content with existing description** (safe, non-destructive).
+7. Use `--overwrite` flag only when you need to replace the description entirely (destructive).
+8. Add `--post` only when writing to a sandbox issue is intended.
 
 ## Common Jira CLI Commands
 
@@ -89,6 +105,8 @@ bash <skill-path>/scripts/jira-run.sh issue move ISSUE-123 "In Progress"
 bash <skill-path>/scripts/jira-run.sh issue comment add ISSUE-123 "Plain-text comment"
 bash <skill-path>/scripts/jira-run.sh sprint list --current
 ```
+
+`issue comment add` is plain text only. Evidence comments use the HTML path above.
 
 ## Notes
 

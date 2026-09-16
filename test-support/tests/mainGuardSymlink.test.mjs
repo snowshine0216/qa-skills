@@ -100,6 +100,7 @@ const ENTRY_POINTS = [
   // silent exit 0 would look like eight successful no-op stages. Now on
   // lib/isMainModule.mjs like the rest, and listed here so it stays that way.
   { path: 'skills/qa-browser-test/scripts/lib/pipeline/runStage.mjs' },
+  { path: 'skills/jira-cli/scripts/build-comment-payload.mjs' },
 ];
 
 let linkRoot;
