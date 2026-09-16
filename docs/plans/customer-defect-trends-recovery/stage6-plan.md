@@ -1,6 +1,6 @@
 # Plan: Customer Defect Trends recovery — Stage 6
 
-Status: **approved and dispatched (planning revision 2, contract revision 16).** Approval reference `user-message:2026-09-16-accept-the-proposed-decisions` accepted D6-DEST, D6-PROOF and D6-SKIPS; the r15 → r16 amendment is applied to the execution contract; `startStage` built dispatch packet `244bb5a1…3abee` (`docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json`). This document and the [canonical work-item index](stage6/implementation-plan.json) are the approved plan, not a fulfillment receipt; fulfillment is claimed only by `check.mjs --stage 6`.
+Status: **approved and dispatched (planning revision 2, contract revision 16).** Approval reference `user-message:2026-09-16-accept-the-proposed-decisions` accepted D6-DEST, D6-PROOF and D6-SKIPS; the r15 → r16 amendment is applied to the execution contract; `startStage` built dispatch packet `244bb5a1…3abee` (`docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json`). Implementation has not started: the planning session stopped on the user's instruction (`user-message:2026-09-16-stop-implement-is-another-session`) and a fresh session executes S6.1 → S6.5 from the packet and `implementer-brief.md`. This document and the [canonical work-item index](stage6/implementation-plan.json) are the approved plan, not a fulfillment receipt; fulfillment is claimed only by `check.mjs --stage 6`.
 
 ## Context (required)
 

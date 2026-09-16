@@ -3,13 +3,13 @@
 - Handoff path: `docs/handoffs/2026-09-12-customer-defect-trends-recovery.md`
 - Machine transition state: `active`
 - Human handoff Status: `open`
-- Updated: `2026-09-16T06:40:00.000Z`
+- Updated: `2026-09-16T06:30:00.000Z`
 
 ## Goal
 
 Plan and then execute **Stage 6 only**. Milestone (verbatim): "Supported findings lead into case investigations and reviewed action proposals, with proof, action application and later effectiveness kept distinct."
 
-Current state: **Stage 6 approved and dispatched; implementation starting.** `user-message:2026-09-16-accept-the-proposed-decisions` accepted the planning revision 2 plan and decisions D6-DEST, D6-PROOF, D6-SKIPS; the r16 contract amendment is applied; `startStage` allowed and built dispatch packet `244bb5a1…3abee`. No RED/GREEN receipt exists yet; nothing below claims Stage 6 product work.
+Current state: **Stage 6 approved and dispatched; implementation not started — it belongs to a fresh session.** `user-message:2026-09-16-accept-the-proposed-decisions` accepted the planning revision 2 plan and decisions D6-DEST, D6-PROOF, D6-SKIPS; the r16 contract amendment is applied; `startStage` allowed and built dispatch packet `244bb5a1…3abee`. The planning session stopped here on `user-message:2026-09-16-stop-implement-is-another-session`. No product file is modified, no RED test is authored, no `S6.n-red-green.json` receipt exists; nothing below claims Stage 6 product work.
 
 Authoritative plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md` SHA-256 `cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db`. Active execution contract: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision 16 SHA-256 `d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083` (r15 base `27e0980c…ce36`). Focused Stage 6 plan: `docs/plans/customer-defect-trends-recovery/stage6-plan.md`. Canonical index: `docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json`. Preserve Statistics, Customer origins, independent Feature inventories, restored investigation C, and all protected QPO/CQT work. Do not merge `main`. Do not start Stage 7.
 
@@ -19,13 +19,13 @@ Authoritative plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md` S
 - Plan approval: `user-message:2026-09-16-accept-the-proposed-decisions` (recorded in index `stageBinding.approvalRef`, `readiness.json`, both review files, amendment, packet `planApproval`)
 - Dispatch packet: `docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json`, `packetDigest` `244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee`, raw SHA-256 `294627c13763d70d443726d575bc1465b48c91a5215cc173ace75342ca31afd2`; `implementationPlanSha256` (canonical) `eaef9b5f05f78c824f00c5b9895564c20452297596a349aace9a07ba0e5b4266`; 73 owned paths, 21 metadata-only
 - Readiness (`check-readiness.mjs`): `ready:true`, zero issues; `docs/plans/customer-defect-trends-recovery/stage6/readiness.json`
-- Active: **Stage 6 — Deliver findings, causal dossiers and preventive-action tracking** (implementation, S6.1 next)
+- Active: **Stage 6 — Deliver findings, causal dossiers and preventive-action tracking** (dispatched; S6.1 is the first work item for the implementation session)
 - Work-item IDs: `S6.1`, `S6.2`, `S6.3`, `S6.4`, `S6.5`
 - Requirement IDs: `R03`, `R04`, `R10`, `R11`, `R14`, `R15`
 - Root session ID: `null`
 - Session identity assurance: `operator-attested`
-- Fresh-session reference: `user-message:2026-09-16-continue-handoff-plan-stage6-then-stop` (this session; user asked to finish the plan, refresh the handoff and stop for review)
-- Session observability limit: Host does not expose root session ID or child runtime-resolution telemetry. This Stage 6 root is a fresh session distinct from the Stage 5 closure session; configured/loaded implementer identity is GPT-5.6 Sol/high per contract `modelPolicy`; runtime resolution unavailable; no fallback used.
+- Fresh-session reference: `user-message:2026-09-16-continue-handoff-plan-stage6-then-stop` (planning session, closed by `user-message:2026-09-16-stop-implement-is-another-session`). The implementation session must record its own fresh-session user reference here and in its receipts; the packet's `freshSessionUserRef` stays the planning reference.
+- Session observability limit: Host does not expose root session ID or child runtime-resolution telemetry. This Stage 6 root is a fresh session distinct from the Stage 5 closure session; configured/loaded implementer identity is GPT-5.6 Sol/high per contract `modelPolicy`; runtime resolution unavailable; no fallback used. One S6.1 implementer was spawned by the planning session and interrupted on the user's instruction before any production edit; its single untracked RED test draft was deleted so the implementation session authors RED itself.
 - Transition receipt path: `docs/handoffs/evidence/customer-defect-trends-recovery/s6/transition-receipt.json` (not yet written)
 - Integration branch: `codex/cdt-recovery`
 - Kept worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills` (fresh, created from `codex/cdt-recovery` at `bb3572308`; `node_modules` symlinked from the Stage 5 worktree)
@@ -95,13 +95,14 @@ Reviewers did not re-run against revision 2; the parent normalised their reviewe
 - [x] `stage6-plan.md`, `stage6/implementation-plan.json`, `stage6/contract-amendment.json`, `stage6/proof-search-proposal.json` written; readiness checker shows only the four intended material decisions; amended contract validates.
 - [x] Independent cold-implementer and cross-stage reviews recorded against index r1 and reconciled into r2 (see Review reconciliation).
 - [x] User accepted plan and D6-DEST/D6-PROOF/D6-SKIPS (`user-message:2026-09-16-accept-the-proposed-decisions`); r16 amendment applied and validated; readiness `ready:true`; dispatch packet built via `startStage` (`allowed:true`) and archived in-repo and under the s6 evidence root.
+- [x] Shared implementer brief written at `<s6 evidence root>/dispatch/implementer-brief.md` (owned-path rule, RED→GREEN procedure, exact `S6.n-red-green.json` receipt shape mirroring Stage 5, report format). Work-item packets at `<s6 evidence root>/dispatch/S6.n-work-item.json`.
 
 ## Remaining (ordered)
 
 1. [x] User review and approval (`user-message:2026-09-16-accept-the-proposed-decisions`).
 2. [x] r16 amendment applied, validated, rehashed.
 3. [x] Dispatch packet built via `startStage`; `closureGateHook.expected.contractSha256` frozen, `packetSha256` stays `null` in the plan (packet binds the plan digest, as in Stage 5).
-4. [ ] Spawn implementers per work item in order S6.1 → S6.2 → S6.3 (S6.3 may run parallel to S6.2) → S6.4 → S6.5; RED before GREEN; record `S6.n-red-green.json` receipts.
+4. [ ] **Implementation session (fresh root):** record its fresh-session user reference, then spawn implementers (GPT-5.6 Sol/high per `modelPolicy`) per work item in order S6.1 → S6.2 → S6.3 (S6.3 may run parallel to S6.2) → S6.4 → S6.5, each given `implementer-brief.md` plus its `S6.n-work-item.json`; RED before GREEN; receipts at `docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.n-red-green.json`; parent verifies each receipt's command itself before the next item.
 5. [ ] S6.5: bounded proof search (dry-run then real), capture `--stage 6` (live attempt first), fulfillment, closure gate `ready`, user acceptance, `/stage-done` into `codex/cdt-recovery` only.
 
 ## Deviations
@@ -117,6 +118,7 @@ Reviewers did not re-run against revision 2; the parent normalised their reviewe
 
 - None for dispatch: plan, D6-DEST (`?view=origins`), D6-PROOF (first read-only pass, zero remote reads) and D6-SKIPS (reuse the 20-row census) were accepted by `user-message:2026-09-16-accept-the-proposed-decisions`.
 - Later: E6.1 visual acceptance and `/stage-done` closure require a fresh user message.
+- Start of implementation: the user must open the implementation session (this planning session was told to stop; `user-message:2026-09-16-stop-implement-is-another-session`).
 
 ## Transition repair
 
@@ -134,5 +136,6 @@ Reviewers did not re-run against revision 2; the parent normalised their reviewe
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills && shasum -a 256 docs/plans/customer-defect-trends-recovery/execution-contract.json docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json && python3 -c 'import json; p=json.load(open("docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json")); print(json.dumps(p["workItems"][0]["redTest"], indent=1))'
+# Implementation session: verify the frozen binding, confirm a clean product tree, then start S6.1.
+cd /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills && git status --short | grep -v '^?? \(\.scratch\|docs/plans/\)' ; shasum -a 256 docs/plans/customer-defect-trends-recovery/execution-contract.json docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json && python3 -c 'import json; d=json.load(open("docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json")); print(d["packetDigest"], d["implementationPlanSha256"], len(d["ownedPaths"]))' && cat /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/dispatch/implementer-brief.md | head -20
 ```
