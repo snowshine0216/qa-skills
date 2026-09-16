@@ -1,0 +1,1599 @@
+{
+  "schemaVersion": "implementation-plan/v1",
+  "plan": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md",
+  "stage": "S2",
+  "revision": 2,
+  "revisionNote": "Revision 2 resolves cold-implementer findings CI-1..CI-28, cross-stage findings XS-1..XS-7 and orchestrator finding OR-1 recorded in s2-readiness-review.md. OD-1 and OD-2 remain material and open for operator approval; OD-3/OD-4 carry recommendations. Deviations from the plan's literal Stage 2 text: (OD-1) clones are minted at Stage 2.7 by rewriting objects_to_create bindings, not inside the freeze; (OD-2) the operator override is a plan-level `Fixture isolation:` declaration, not a `Requires fixture capabilities:` token. All counts were computed on 2026-09-16 by running the current builders over the sanitized bcin9446 fixture plus the 44cca384 plan text.",
+  "requirements": {
+    "R1": "After Stage 2.7, no fixture alias is bound to checks of two different scenarios when at least one of those scenarios mutates it: every binding whose scenario derives 'mutate' (and is not declared shared) names a clone alias owned by exactly one (scenario, surface); the authoring and consumption units of that scenario share the clone (409eed87 shape, serialized by requires_artifact).",
+    "R2": "The clones are visible and decidable at Stage 4.5: test_objects_manifest.{json,md} carries one row per clone alias (clone_of, isolation 'exclusive', owner scenario, default decision), a 'Fixture diversity' section, and zero SHARED_MUTABLE_FIXTURE warnings on the bcin9446 corpus.",
+    "R3": "The frozen coverage_execution_manifest consumes the rewritten bindings unchanged: checks[].fixture_name is the clone alias, one fixture_group per clone-bound (surface, mode, clone) triple, execution_units and expected_counts byte-identical to today, and buildManifestLegacy's pinned fixture hash unchanged.",
+    "R4": "Stage 5 provisions each clone by browser Save As from the base's resolved object id into the base's folder, titled exactly the clone alias, and live-verifies title + oid; the verified oid lands on the clone entry's object_id. Inventory reuse never selects a clone alias.",
+    "R5": "Runs with no mutating binding (or with every mutator declared `Fixture isolation: shared`) produce byte-identical objects_to_create, test_objects_manifest.json (modulo generated_at) and frozen manifest to Stage 1's output.",
+    "R6": "An operator can force a scenario shared or exclusive from the plan with one `Fixture isolation: shared|exclusive` leading declaration; a scenario declaring both fails closed at parse time."
+  },
+  "sharedContracts": {
+    "cloneAlias": "cloneAlias({ baseAlias, scenarioId, surface }) = `${baseAlias}__x${NN}` where NN is the scenario id's digits (scenario-36 → RPT_NormalObjectPrompt__x36). Only when the SAME scenario binds the SAME base on more than one surface via surface-scoped bindings does the alias gain a surface slug: `${baseAlias}__x${NN}-${surfaceSlug}` (surfaceSlug = surface lower-cased, [^a-z0-9]+ → '-'). Alias charset [A-Za-z0-9_-]; the clone's physical title equals the alias exactly. Exported once from exclusiveClones.mjs; every other module imports it (S2.2 mints, S2.3 renders, S2.4 titles the Save As, S2.5 asserts the fragment line).",
+    "isolation": "deriveIsolation({ scenario }) in accessMode.mjs returns { isolation: 'exclusive'|'shared', source: 'declared'|'derived' }: scenario.fixture_isolation (from the plan declaration, S2.1) wins when present; otherwise 'exclusive' iff deriveAccessMode({ scenario }) === 'mutate'. The (scenario, surface) pair is the isolation unit — never the check or the unit — so authoring+consumption share one clone.",
+    "cloneEntry": "objects_to_create strategy_objects[] clone entry (qbt-objects-clone-entry/v1 fields, additive to the existing entry shape): { kind:'strategy_object', name:<cloneAlias>, object_type:<base.object_type>, source:'clone', clone_of:<base.name>, clone_owner:{ scenario_id, surface|null }, source_object_id:<base.object_id|null at mint time>, folder_path:<base.folder_path>, target_location:<base.target_location>, creation_profile:<base.creation_profile>, creation_steps:<buildCloneCreationSteps({ alias, base, sourceObjectId: base.object_id ?? null, folderPath: base.folder_path })>, when_to_use:'Exclusive Save-As copy of <base> for <scenario_id>', scenarios:[scenario_id], depends_on:[base.name], physical_base:<alias>, aliases:[], covers_iterates:[], status:'pending', created:false, reused_from_inventory:false, env_info:<base.env_info>, verified_capabilities:<base.verified_capabilities> }. Base entries are never modified by minting. templates/objects_to_create.md Source enum gains 'clone' (sixth value after S1's 'operator'). buildCloneCreationSteps and REQUIRED_CLONE_COMPONENTS live in cloneSteps.mjs (S2.2) so that S2.3 depends on S2.2 only; applyExclusiveClones receives it as buildCreationSteps({ alias, base, sourceObjectId, folderPath }) → string.",
+    "bindingRewrite": "applyExclusiveClones rewrites ONLY fixture_name in iteration_fixture_bindings[] and acceptance_fixture_bindings[] entries whose (source_scenario_id, surface) is a clone owner and whose fixture_name is that owner's base; array order and every other field are preserved. Idempotent: an entry whose fixture_name is already a clone alias present in strategy_objects is untouched, and an existing clone entry (by name) is preserved verbatim (status included). A binding whose fixture_name resolves to an entry with source 'clone' is never treated as a base: it is counted under changes.reused (array of aliases) and nothing is minted for it, so re-application cannot produce X__x36__x36.",
+    "cloneDecisions": "KNOWN_DECISIONS gains 'clone_from_inventory' (no schema_version bump, as S1 sharedContracts.decisions promised). Clone rows default to 'clone_from_inventory' when the base row's default decision is reuse_inventory or operator_provided, else 'create_new'. Valid clone-row tokens: clone_from_inventory | create_new | operator_provided | unresolved; 'reuse_inventory' on a clone row throws TEST_OBJECTS_DECISION_INVALID (a previously-mutated clone in inventory is exactly the contention being removed). Clone rows have candidates: [] regardless of inventory contents. Base rows keep the S1 vocabulary; 'clone_from_inventory' on a base row is invalid. Clone rows have kind 'clone' (KNOWN_KINDS extended: strategy_object | standalone_file | missing | clone) and source 'clone'; parseTestObjectDecisions keys row-kind validation on manifest.rows[alias].kind, never on a markdown cell. SHARED_MUTATION_THRESHOLD stays 3 (S1 code and plan line 128): after minting, a base warns only when more than 3 forced-shared (declared) mutating scenarios still bind it.",
+    "cloneRoute": "Clones are always provisioned by Save As. At mint (S2.2) every clone entry carries depends_on:[base.name]; objectDispatchPlan.mjs blocks it with DEPENDENCY_UNMET until the base entry is created:true or status 'created' (inventory-reused bases already are, so their clones dispatch in the first wave; a create_new base is created first and its clones follow on the stage's next re-entry). Route resolution is an ALWAYS-RUN Stage 5 step, independent of whether test_objects_decisions.json exists: objectCreationStage.runStartedObjectCreation calls applyDecisionsOnce (existing) and then resolveCloneRoutesOnce(runDir, aggregate) which maps every source 'clone' entry through resolveCloneRoute({ entry, aggregate }) in a second pass over the base-stamped aggregate and persists via updateObjectsManifest only when some entry changed (idempotent). resolveCloneRoute reads the base entry: sourceObjectId = base.object_id when it is 32-hex, else null — buildCloneCreationSteps then opens the source by its exact name inside base.folder_path instead of by oid. Only an operator decision create_new on a clone row switches to route 'independent' (the clone is created from the base's own creation_steps under the clone's name; depends_on is cleared). entry.clone_route records 'save_as' | 'independent'. The creator emits components[] including component_id 'object_id' (verified_field 'object_id', observed_value = 32-hex oid read from the opened clone's URL) and component_id 'title' (observed_value = alias); buildObjectEntryFields folds a ready 'object_id' component's observed_value onto entry.object_id. operator_provided on a clone row keeps source 'clone', stamps object_id/folder_path, status 'created', created true, clone_route 'operator_provided', decision_source 'operator'.",
+    "byteStability": "manifestBuilder.mjs, fixtureGroups.mjs, manifestFreeze.mjs and scheduler.mjs are NOT edited in Stage 2. R3 is proven by feeding the rewritten aggregate through the existing buildManifest; the pinned frozen_manifest_legacy.json hash test (manifestSchemaCompat.test.mjs) must stay green untouched. Callers of parseQaPlan (readPlanScenarios in testObjectManifestStage.mjs, testPlanBuilder, manifestGuardSeams, planner seeding) see one new field and one new coded throw (FIXTURE_ISOLATION_CONFLICT); Stage 2.7 is the first stage to parse a plan, so it fails closed with that error and later stages never see a conflicting plan.",
+    "fixtureInputs": "The bcin9446 fixture gains two committed inputs so every RED test runs from a fresh clone: skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/qa_plan_input.sanitized.md (the 44cca384 context/qa_plan_input.md with the single lab host token tec-l-1183620 replaced by library.example.test; supplied by the orchestrator at S2.1 start because the source lives outside the repo) and skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/regenerate.mjs (node script: parseQaPlan(sanitized plan).scenarios projected to { id, title, priority, category, subcategory, iterates, matrix, requires_capabilities, fixture_isolation, steps[{action, expected}] } → scenarios.json, then asserts rg -c 'tec-l-|labs\\.microstrategy|microstrategy\\.com' over the fixture dir is 0). README.md documents both and names qa_plan_input.md (not qa_plan_final.md) as the source. skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/render-manifest.mjs (S2.3) applies clones, builds and renders the manifest to stdout for evidence."
+  },
+  "pathIndex": [
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/accessMode.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsLayout.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsRepository.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsManifest.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestRows.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisions.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectPendingSelection.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/componentReadiness.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseDecision.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/exclusiveClones.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/exclusiveCloneApply.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/cloneRecipe.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitObjectManifestSync.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/reconciler.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/planGrammar.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/leadingDeclarations.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/progressScaffold.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/shardContext.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestBuilder.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/fixtureGroups.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/coverage-contract/coverageValidator.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/scenario-execution/scenarioRunner.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-plan-orchestrator/scripts/lib/reviewContracts/fixtureCompatibilityContract.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/fixture-capabilities.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/templates/objects_to_create.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/SKILL.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/reference/fixture-isolation.md",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/objects_aggregate.json",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/inventory_reuse_manifest.json",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/scenarios.json",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/README.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/coverage-contract-v2/frozen_manifest_legacy.json",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/depClassifierBuilder.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/objectsLayout.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/exclusiveClones.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/exclusiveCloneApply.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/cloneRecipe.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/objectCreatorBuilder.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/coverage-contract/exclusiveCloneFreeze.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/coverage-contract/manifestSchemaCompat.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/unit-commit/commitObjectManifestSync.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/test-plan/parseQaPlan.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/test-plan/progressScaffold.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s1/test_objects_manifest.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s2/diversity-before-after.md",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s2/test_objects_manifest.md",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s2/objects_aggregate_after_clones.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s2/freeze-after-clones.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s2/vitest-stage2.txt",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectDispatchPlan.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/qa_plan_input.sanitized.md",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/regenerate.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/render-manifest.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/object-provisioning/cloneSteps.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/cloneSteps.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisionsApply.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/object-provisioning/objectDispatchPlan.test.mjs",
+      "status": "existing"
+    }
+  ],
+  "workItems": [
+    {
+      "id": "S2.1",
+      "stage": "S2",
+      "requirementIds": [
+        "R1",
+        "R5",
+        "R6"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/accessMode.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/leadingDeclarations.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "deriveAccessMode",
+          "MUTATING_STEP_PATTERN",
+          "parseQaPlan",
+          "parseLeadingDeclarations",
+          "buildDepClassifierPrompt"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/accessMode.mjs",
+            "status": "existing"
+          },
+          "observation": "Exports only MUTATING_STEP_PATTERN (line 10) and deriveAccessMode({ scenario }) → 'mutate'|'read' (lines 16-19; the file is 20 lines). There is no isolation concept and no way for a plan to declare one; testObjectManifest.mjs line 67 hard-codes rows[].isolation = 'shared'.",
+          "provenance": "Read on fix/qbt-object-manifest-continuation-s2 (branch head = S1 merge 1de8eeaa) 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+            "status": "existing"
+          },
+          "observation": "Scenario leading declarations are Applies to / Iterates / Requires fixture capabilities / Risk refs (leadingDeclarations.mjs lines 30-40); liftLeadingDeclarations stops at the first non-declaration line (lines 49-56), parseSteps drops only capability annotations at level 3 (parseQaPlan.mjs line 107) and late Requires lines are folded back as strayRequires (lines 302-308). An unknown line such as `Fixture isolation: exclusive` therefore becomes a step whose action text is that line. requires_capabilities is [{ token, op, value? }] (lines 302-319). parseQaPlan never throws today; its callers are readPlanScenarios (testObjectManifestStage.mjs lines 36-41, catches only ENOENT), testPlanBuilder, manifestGuardSeams and qa-test-planner seeding.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-plan-orchestrator/scripts/lib/reviewContracts/fixtureCompatibilityContract.mjs",
+            "status": "existing"
+          },
+          "observation": "Lines 69-89: every scenario Requires token is checked with satisfiesRequirements against each referenced fixture's Provides; an unmet token yields 'requires fixture capabilities (…) unsatisfied by every referenced fixture'. So the plan's proposed `isolated-clone` capability token would be flagged by plan review unless QPO grammar changes, which the plan puts out of scope. This is why S2.1 uses a dedicated declaration (OD-2).",
+          "provenance": "rg 'requires_capabilities|provides|unsatisfied' on the same checkout 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/scenarios.json",
+            "status": "existing"
+          },
+          "observation": "106 scenarios with keys id/title/priority/category/subcategory/iterates/steps[{action,expected}] but NO matrix and NO requires_capabilities, so the fixture cannot drive buildManifest (buildScenarioUnits needs matrix, manifestBuilder.mjs line 65). Projecting the 44cca384 qa_plan_input.md through parseQaPlan reproduces the fixture's ids, titles, priorities, categories, iterates and every step byte-for-byte (0 diffs). The only lab-host string in that plan text is one `tec-l-1183620` in the preamble table (rg over the file); scenario fields carry none, so a sanitized copy of the plan can be committed beside the fixture (sharedContracts.fixtureInputs). README.md currently names qa_plan_final.md as the source; the run's context dir has qa_plan_input.md. Parsed matrix surfaces: Library-Report/{authoring,consumption}, Library-Dashboard/consumption; 0 scenarios carry requires_capabilities.",
+          "provenance": "node projection over /Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9446/runs/20260914T013659Z-44cca384/context/qa_plan_input.md (read-only) 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/accessMode.mjs",
+            "status": "existing"
+          },
+          "observation": "deriveAccessMode over the 106 parsed scenarios yields 37 'mutate': 01,06,07,08,34-43,45-52,60-62,64-68,70,72,76,80,81,85,86. Of these, 65/66/85/86 have no fixture binding at all (nothing to clone) and none binds the same base on two surfaces.",
+          "provenance": "Same node session 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "(a) accessMode.mjs additionally exports ISOLATION_MODES = ['exclusive','shared'] and deriveIsolation({ scenario }) per sharedContracts.isolation; a scenario with fixture_isolation 'shared' and mutating steps returns { isolation:'shared', source:'declared' }; one with fixture_isolation null and a Save step returns { isolation:'exclusive', source:'derived' }; a read-only scenario returns { isolation:'shared', source:'derived' }. (b) planGrammar.mjs exports FIXTURE_ISOLATION_RE (/^Fixture isolation:\\s*(exclusive|shared)\\s*$/i) and parseFixtureIsolationLine(leaf) → 'exclusive'|'shared'|null; leadingDeclarations.mjs recognises it as a leading declaration (any order with Applies to / Iterates / Requires / Risk refs); parseSteps additionally drops level-3 lines matching FIXTURE_ISOLATION_RE and parseQaPlan folds them back exactly like strayRequires, so the line never reaches steps[] wherever it sits in the scenario block. parseQaPlan emits scenario.fixture_isolation: 'exclusive'|'shared'|null on every scenario (null when absent). At the scenario push (parseQaPlan.mjs ~line 311, where the id is known) two different values throw Error with code 'FIXTURE_ISOLATION_CONFLICT' and message naming the scenario id; identical repeats are accepted. Existing plans (no declaration) parse to byte-identical scenarios apart from the added null field — including the 44cca384 plan. (c) BINDING_RULE in depClassifierBuilder.mjs (shared by the from-scratch Rules list and the audit Constraints list) gains one sentence, so both prompts carry it: 'Bind by base alias only; never emit per-scenario copies or aliases containing `__x` — Stage 2.7 mints exclusive clones for mutating scenarios automatically.' (d) The orchestrator commits qa_plan_input.sanitized.md and the implementer writes regenerate.mjs per sharedContracts.fixtureInputs; scenarios.json is regenerated by running it; README.md documents the source file (qa_plan_input.md), the redaction (tec-l-1183620 → library.example.test) and the sanitization assertion. (e) A fixture-level test asserts deriveAccessMode over scenarios.json yields exactly the 37 ids above.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs",
+          "status": "existing"
+        },
+        "name": "deriveIsolation honours a declared fixture_isolation and otherwise follows deriveAccessMode",
+        "input": "Three literal scenarios: { fixture_isolation:'shared', steps:[{ action:'Save the report', expected:'saved' }] }, { fixture_isolation:null, steps:[{ action:'Click Save As', expected:'new report saved' }] }, { fixture_isolation:null, steps:[{ action:'Open the report', expected:'grid renders' }] }; plus the regenerated bcin9446 scenarios.json.",
+        "assertion": "deriveIsolation returns { isolation:'shared', source:'declared' }, { isolation:'exclusive', source:'derived' }, { isolation:'shared', source:'derived' } respectively; ISOLATION_MODES deep-equals ['exclusive','shared']; over the fixture, scenarios with deriveAccessMode === 'mutate' map to exactly the 37 ids listed in currentBehaviorEvidence and every fixture scenario has fixture_isolation === null and an Array matrix of length ≥ 1.",
+        "expected": "Vitest 4 fails with: TypeError: deriveIsolation is not a function (a missing named export from a Vite-transformed ESM module fails at call time, not at link time).",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs skills/qa-browser-test/scripts/test/test-plan/parseQaPlan.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/depClassifierBuilder.test.mjs",
+        "greenExpected": "Both files pass. parseQaPlan.test.mjs additionally proves: a scenario block with `Fixture isolation: shared` between Applies to and the first step yields fixture_isolation 'shared' and steps without that line; conflicting declarations throw FIXTURE_ISOLATION_CONFLICT; a plan without the declaration yields fixture_isolation null on every scenario and otherwise identical output to the pre-change snapshot."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/accessMode.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/planGrammar.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/leadingDeclarations.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/parseQaPlan.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/depClassifierBuilder.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/scenarios.json",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/README.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/test-plan/parseQaPlan.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/depClassifierBuilder.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/qa_plan_input.sanitized.md",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/regenerate.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "deriveIsolation",
+          "ISOLATION_MODES",
+          "FIXTURE_ISOLATION_RE",
+          "parseFixtureIsolationLine",
+          "parseLeadingDeclarations",
+          "parseSteps",
+          "parseQaPlan",
+          "BINDING_RULE"
+        ],
+        "callers": [
+          "planExclusiveClones (S2.2) decides owners via deriveIsolation",
+          "buildTestObjectManifest (S2.3) reports isolation source per row",
+          "depClassifier subagent reads the new prompt sentence"
+        ],
+        "consumers": [
+          "scenario.fixture_isolation read by deriveIsolation only; parseQaPlan callers (readPlanScenarios, testPlanBuilder, manifestGuardSeams, planner seeding) receive one extra null field and, only at Stage 2.7, the FIXTURE_ISOLATION_CONFLICT throw"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-plan-scenario fixture_isolation (additive field) + accessMode isolation result",
+        "fields": [
+          {
+            "name": "scenario.fixture_isolation",
+            "semanticIdentity": "qbt.scenario.fixture-isolation",
+            "definition": "'exclusive' | 'shared' | null from the `Fixture isolation:` leading declaration; null when absent.",
+            "consumers": [
+              "deriveIsolation (S2.1)",
+              "planExclusiveClones (S2.2)"
+            ]
+          },
+          {
+            "name": "isolation",
+            "semanticIdentity": "qbt.fixture.isolation",
+            "definition": "'exclusive' means the (scenario, surface) pair gets its own clone of every base it binds; 'shared' means it binds the base itself.",
+            "consumers": [
+              "planExclusiveClones (S2.2)",
+              "test_objects_manifest rows[].isolation (S2.3)"
+            ]
+          },
+          {
+            "name": "source",
+            "semanticIdentity": "qbt.fixture.isolation-source",
+            "definition": "'declared' when fixture_isolation was set in the plan, 'derived' when inferred from deriveAccessMode.",
+            "consumers": [
+              "test_objects_manifest rows[].isolation_source (S2.3)",
+              "diversity section (S2.3)"
+            ]
+          }
+        ],
+        "identity": "Per scenario; surface does not affect isolation, only alias minting.",
+        "states": [
+          "exclusive",
+          "shared"
+        ],
+        "unknowns": "Any Fixture isolation value other than exclusive|shared (case-insensitive) is NOT a declaration: the line falls through as a step exactly as today (lenient grammar, mirrors malformed Iterates). Conflicting values throw FIXTURE_ISOLATION_CONFLICT from parseQaPlan; readPlanScenarios lets it propagate so Stage 2.7 fails closed with the coded error.",
+        "compatibility": "Additive. Plans without the declaration parse identically plus fixture_isolation: null. qa-plan-orchestrator is untouched; the declaration is a QBT-side annotation the operator adds by hand (plan Assumptions: QPO grammar is a follow-up)."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/accessMode.test.mjs skills/qa-browser-test/scripts/test/test-plan/parseQaPlan.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/depClassifierBuilder.test.mjs",
+          "node skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/regenerate.mjs"
+        ],
+        "expectedTests": [
+          "deriveIsolation honours a declared fixture_isolation and otherwise follows deriveAccessMode",
+          "deriveAccessMode over the bcin9446 fixture marks exactly the 37 known mutating scenarios",
+          "parses `Fixture isolation:` as a leading declaration and keeps it out of steps",
+          "drops a Fixture isolation line that appears after the first step and folds it into fixture_isolation",
+          "throws FIXTURE_ISOLATION_CONFLICT for two different Fixture isolation values on one scenario",
+          "plans without a Fixture isolation line parse to fixture_isolation null and otherwise unchanged output",
+          "classifier prompt tells the classifier to bind by base alias and never mint __x aliases"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/vitest-stage2.txt",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/scenarios.json",
+            "status": "existing"
+          }
+        ]
+      },
+      "rollback": "Revert the five modules and the fixture regeneration; nothing downstream reads fixture_isolation yet.",
+      "dependencies": [],
+      "openDecisions": [
+        {
+          "id": "OD-2",
+          "owner": "operator (xuyin)",
+          "material": true,
+          "question": "Override channel: plan-level `Fixture isolation: shared|exclusive` declaration (this packet) vs the plan's `Requires fixture capabilities: isolated-clone` token.",
+          "recommendation": "Declaration. The capability token would be flagged by qa-plan-orchestrator's fixtureCompatibilityContract as unsatisfied by every fixture (evidence above) and QPO grammar is out of scope. Reversal cost is low: the declaration parser is one regex plus one leading-declaration branch."
+        }
+      ]
+    },
+    {
+      "id": "S2.2",
+      "stage": "S2",
+      "requirementIds": [
+        "R1",
+        "R3",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestBuilder.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/fixtureGroups.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsLayout.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildManifest",
+          "buildManifestBody",
+          "buildManifestLegacy",
+          "buildSecondaryGroups",
+          "fixtureForUnit",
+          "partitionObjectsAggregate",
+          "assembleObjectsAggregate"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestBuilder.mjs",
+            "status": "existing"
+          },
+          "observation": "buildManifestBody (line 149) reads objectsToCreate.iteration_fixture_bindings verbatim and resolves each unit's fixture from (source_scenario_id, dimension, value, surface); buildManifest (line 217) adds acceptance checks from acceptance_fixture_bindings. Nothing mints aliases. buildManifestLegacy (line 254) is a frozen re-export pinned to test/fixtures/coverage-contract-v2/frozen_manifest_legacy.json by manifestSchemaCompat.test.mjs.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/objects_aggregate.json",
+            "status": "existing"
+          },
+          "observation": "Bindings are 36 iteration_fixture_bindings { dimension, fixture_name, source_scenario_id, value } and 78 acceptance_fixture_bindings { fixture_name, source_scenario_id }; every binding has surface null except one read-only acceptance binding (scenario-63 → DSH_DossierShortcut, surface 'Library-Dashboard'). buildManifest({ parsedPlan, objectsToCreate }) over the 44cca384 plan reproduces the frozen run exactly: 162 execution_units, 245 checks, 2 fixture_groups (both Library-Report/consumption: fixture null with 1 required + 50 conditional, fixture RPT_NormalObjectPrompt with 1 required + 3 conditional), 25 distinct checks[].fixture_name values, 57 units with ≥1 mutating check. Five base fixtures are bound to checks of >1 scenario where ≥1 scenario mutates: RPT_NormalObjectPrompt (42 scenarios), RPT_FlatGrid (8), RPT_TemplatePrompt (5), RPT_Static (2), RPT_SqlView (3); RPT_NotInUserLibrary is bound only to mutating scenario-39.",
+          "provenance": "node session over the fixture + 44cca384 plan 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/coverage-contract/manifestBuilder.mjs",
+            "status": "existing"
+          },
+          "observation": "Simulation: rewriting fixture_name on the 65 bindings (36 iteration + 29 acceptance) whose source_scenario_id derives 'mutate' — i.e. rewriting fixture_name to `${base}__x${NN}` on every binding whose source_scenario_id derives 'mutate', then calling the UNCHANGED buildManifest, gives execution_units and expected_counts JSON-identical to before, still 245 checks, 0 fixtures bound to >1 scenario with a mutator, 33 clone aliases carrying 85 checks (40 iteration + 45 acceptance) on 53 units, 56 distinct fixture_name values (25 + 33 − 2: RPT_SqlView and RPT_NotInUserLibrary have only mutating binders so their base alias leaves checks[] entirely), and 5 fixture_groups: the two existing ones minus RPT_NormalObjectPrompt's 3 conditional checks, plus one group per clone that has a consumption secondary unit (…__x36, __x37, __x38, __x40), each with 1 required (its own canary) and 0 conditional checks. Clone pairs per base: NormalObjectPrompt 22, TemplatePrompt 4, SqlView 3, FlatGrid 2, Static 1, NotInUserLibrary 1.",
+          "provenance": "Same node session 2026-09-16; the S1 evidence manifest already reports SHARED_MUTABLE_FIXTURE for NormalObjectPrompt (22) and TemplatePrompt (4), matching these counts."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectsLayout.mjs",
+            "status": "existing"
+          },
+          "observation": "partitionObjectsAggregate declares strategy_objects, standalone_files and iteration_fixture_bindings as chunked collections (objectsLayout.mjs line 30) and carries acceptance_fixture_bindings as unsharded metadata; entries are opaque objects so extra fields (clone_of, clone_owner, source_object_id, clone_route, depends_on, physical_base) round-trip through partition/assemble untouched. No existing entry has clone_of or source_object_id (rg finds none under scripts/lib). Fixture base entries carry kind, physical_base, aliases, remediation and operator_confirmed_reuse; physical_base is the alias-collapse key, so a clone must set physical_base to its own alias.",
+          "provenance": "Read + rg 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "New pure module exclusiveClones.mjs exports cloneAlias (sharedContracts.cloneAlias), surfaceSlug, and planExclusiveClones({ scenarios, aggregate }) → { clones: [{ alias, base, scenario_id, surface, isolation_source }], bases: [{ alias, clone_count, shared_reader_count, forced_shared_mutators }], warnings: [] }. Owners are every (scenario_id, surface) pair from bindings whose scenario's deriveIsolation is 'exclusive'; a binding whose fixture_name is absent from the aggregate (S1 'missing' row) is skipped with warning code CLONE_BASE_MISSING; a scenario that is mutating but declared shared contributes to bases[].forced_shared_mutators. clones[] is sorted by base alias order of first appearance in strategy_objects then numeric scenario id then surface; deterministic for identical input. New pure module cloneSteps.mjs exports REQUIRED_CLONE_COMPONENTS = ['object_id','title'] and buildCloneCreationSteps({ alias, base, sourceObjectId, folderPath }) → markdown steps: open the source by oid (or by exact name inside folderPath when sourceObjectId is null), File → Save As into folderPath with name exactly alias, Save, open the saved copy, read the 32-hex oid from the URL, and report components 'title' (observed_value = alias) and 'object_id' (observed_value = oid). New pure module exclusiveCloneApply.mjs exports buildCloneEntry({ base, clone, creationSteps }) (sharedContracts.cloneEntry) and applyExclusiveClones({ aggregate, scenarios, buildCreationSteps }) → { aggregate, plan, changes: { minted: [alias], reused: [alias], rewritten_bindings: n } } per sharedContracts.bindingRewrite; base entries are reference-equal in the output; a second application over its own output returns changes { minted: [], reused: <33 aliases>, rewritten_bindings: 0 } (clone-named bindings are never bases — sharedContracts.bindingRewrite) and a JSON-identical aggregate; an aggregate with no exclusive owners returns the input aggregate reference-equal. Owners tolerate surface-scoped bindings: a scenario with a surface-null binding on one base and a surface-scoped binding on another base yields two plain __xNN aliases (no slug); only same-base-different-surface yields slugged aliases. Freeze proof: buildManifest over the applied fixture aggregate matches the simulation numbers above and buildManifestLegacy's pinned hash test stays untouched and green. objectsLayout.test.mjs proves a clone entry survives partition→assemble with all clone fields. templates/objects_to_create.md gains 'clone' in the Source enum and a 'Clone entries' section listing the sharedContracts.cloneEntry fields.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/coverage-contract/exclusiveCloneFreeze.test.mjs",
+          "status": "proposed"
+        },
+        "name": "applying exclusive clones to the bcin9446 aggregate leaves units untouched and removes every shared mutated fixture from the frozen manifest",
+        "input": "scenarios.json (regenerated, S2.1) and objects_aggregate.json from bcin9446-shared-fixture; applyExclusiveClones with buildCreationSteps stubbed to () => 'stub'; buildManifest({ parsedPlan: { scenarios }, objectsToCreate }) before and after.",
+        "assertion": "after.execution_units deep-equals before.execution_units; after.expected_counts deep-equals before.expected_counts; after.checks.length === 245; the set of clone aliases appearing in after.checks[].fixture_name has size 33 and every member matches /__x\\d{2}$/; for every fixture_name in after.checks, the set of source_scenario_id it is bound to has size 1 OR none of those scenarios derives 'mutate'; distinct after.checks[].fixture_name count === 56; after.fixture_groups.length === 5 and the four groups whose fixture matches /__x/ each have requiredCheckIds.length === 1 and conditionalCheckIds.length === 0 with fixture in ['RPT_NormalObjectPrompt__x36','RPT_NormalObjectPrompt__x37','RPT_NormalObjectPrompt__x38','RPT_NormalObjectPrompt__x40']; plan.clones.length === 33 with per-base counts { RPT_NormalObjectPrompt: 22, RPT_TemplatePrompt: 4, RPT_SqlView: 3, RPT_FlatGrid: 2, RPT_Static: 1, RPT_NotInUserLibrary: 1 }; every clone entry in applied.strategy_objects has source 'clone', clone_of equal to its base, name === cloneAlias({ baseAlias: clone_of, scenarioId: clone_owner.scenario_id, surface: clone_owner.surface }) status 'pending', depends_on deep-equal [clone_of], physical_base === name and aliases deep-equal []; applied.strategy_objects.length === original + 33.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '<abs>/skills/qa-browser-test/scripts/lib/object-provisioning/exclusiveCloneApply.mjs' imported from <abs>/skills/qa-browser-test/scripts/test/coverage-contract/exclusiveCloneFreeze.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/exclusiveClones.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/cloneSteps.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/exclusiveCloneApply.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/exclusiveCloneFreeze.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/manifestSchemaCompat.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/objectsLayout.test.mjs",
+        "greenExpected": "exclusiveCloneFreeze passes with the exact counts; manifestSchemaCompat passes without any edit to it or to the pinned fixture (git diff --stat on manifestBuilder.mjs, fixtureGroups.mjs, manifestSchemaCompat.test.mjs and frozen_manifest_legacy.json is empty)."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/exclusiveClones.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/cloneSteps.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/exclusiveCloneApply.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/templates/objects_to_create.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/exclusiveClones.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/exclusiveCloneApply.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/coverage-contract/exclusiveCloneFreeze.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/objectsLayout.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/cloneSteps.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/README.md",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "cloneAlias",
+          "surfaceSlug",
+          "planExclusiveClones",
+          "collectOwners",
+          "buildCloneCreationSteps",
+          "REQUIRED_CLONE_COMPONENTS",
+          "buildCloneEntry",
+          "applyExclusiveClones",
+          "rewriteBindings"
+        ],
+        "callers": [
+          "runTestObjectManifest (S2.3) computes applyExclusiveClones on the read aggregate and re-applies it inside updateObjectsManifest",
+          "buildTestObjectManifest (S2.3) receives plan.clones/bases for rows and the diversity section"
+        ],
+        "consumers": [
+          "buildManifest / buildSecondaryGroups read the rewritten bindings unchanged (R3)",
+          "objectCreationStage dispatches clone entries like any strategy_object (S2.4)",
+          "resolveUses (Stage 5 plan item S5.2) will map clone alias → base via clone_of"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-objects-clone-entry/v1 (fields additive on strategy_objects[] entries) + exclusive clone plan (internal, not persisted)",
+        "fields": [
+          {
+            "name": "name",
+            "semanticIdentity": "qbt.fixture.alias",
+            "definition": "cloneAlias(...) — also the clone's physical title and the value every rewritten binding carries.",
+            "consumers": [
+              "buildManifest checks[].fixture_name",
+              "objectCreatorBuilder title (S2.4)",
+              "progressScaffold Fixture line (S2.5)"
+            ]
+          },
+          {
+            "name": "source",
+            "semanticIdentity": "qbt.objects.source",
+            "definition": "Literal 'clone'; sixth Source enum value.",
+            "consumers": [
+              "testObjectManifest rows (S2.3)",
+              "templates/objects_to_create.md"
+            ]
+          },
+          {
+            "name": "clone_of",
+            "semanticIdentity": "qbt.fixture.clone-of",
+            "definition": "Base entry name (alias) the clone is a Save-As copy of.",
+            "consumers": [
+              "cloneRoute resolution (S2.4)",
+              "manifest rows (S2.3)",
+              "S5.2 resolveUses"
+            ]
+          },
+          {
+            "name": "clone_owner",
+            "semanticIdentity": "qbt.fixture.clone-owner",
+            "definition": "{ scenario_id, surface|null } — the one (scenario, surface) whose bindings were rewritten to this alias.",
+            "consumers": [
+              "manifest rows scenarios cell (S2.3)",
+              "exclusiveCloneFreeze assertions"
+            ]
+          },
+          {
+            "name": "source_object_id",
+            "semanticIdentity": "strategy.object.id",
+            "definition": "Base object id at mint time or null; re-resolved from the base entry at Stage 5 dispatch (sharedContracts.cloneRoute).",
+            "consumers": [
+              "buildCloneCreationSteps (S2.4)"
+            ]
+          },
+          {
+            "name": "status / created / reused_from_inventory",
+            "semanticIdentity": "qbt.objects.entry-status",
+            "definition": "'pending' / false / false at mint; Stage 5 owns transitions exactly as for any strategy_object.",
+            "consumers": [
+              "isPendingObject",
+              "reconciler"
+            ]
+          },
+          {
+            "name": "depends_on",
+            "semanticIdentity": "qbt.objects.depends-on",
+            "definition": "[base.name] — existing objectDispatchPlan.mjs dependency gate (DEPENDENCY_UNMET until the base is created); makes Stage 5 order base-before-clone without new scheduling code.",
+            "consumers": [
+              "planObjectDispatch → dependencyState (existing)",
+              "resolveCloneRoute (S2.4)"
+            ]
+          },
+          {
+            "name": "physical_base / aliases",
+            "semanticIdentity": "qbt.fixture.physical-base",
+            "definition": "physical_base = the clone alias itself, aliases = [] so no alias-collapse folds the clone onto its base.",
+            "consumers": [
+              "qa-plan-orchestrator alias collapse (read-only)",
+              "S5.2 resolveUses"
+            ]
+          }
+        ],
+        "identity": "strategy_objects[].name (alias) — the same identity every other entry uses; qualifiedObjectKey unchanged.",
+        "states": [
+          "pending",
+          "created",
+          "partial",
+          "failed",
+          "blocked",
+          "out_of_scope"
+        ],
+        "unknowns": "Binding whose base alias is not in the aggregate: skipped, CLONE_BASE_MISSING warning, binding left as-is (S1 'missing' row still reports it). Multi-surface same-base owner: surface-slugged alias per surface (contract cloneAlias); the corpus has zero such cases and the unit test constructs one. Group wording: buildSecondaryGroups keys on iteration bindings only (fixtureGroups.mjs lines 18-27), so 'one group per iteration-bound (surface, mode, clone) triple' — acceptance-only clones get no group, by design.",
+        "compatibility": "Aggregates with no exclusive owner are returned reference-equal — R5. Existing readers ignore unknown entry fields (objectsLayout is field-agnostic; S1 manifest readers ignore unknown row fields)."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/exclusiveClones.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/cloneSteps.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/exclusiveCloneApply.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/exclusiveCloneFreeze.test.mjs skills/qa-browser-test/scripts/test/coverage-contract/manifestSchemaCompat.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/objectsLayout.test.mjs",
+          "git diff --stat -- skills/qa-browser-test/scripts/lib/coverage-contract skills/qa-browser-test/scripts/test/fixtures/coverage-contract-v2 | tail -1"
+        ],
+        "expectedTests": [
+          "cloneAlias is base__xNN and gains a surface slug only for multi-surface same-base owners",
+          "buildCloneCreationSteps opens by oid when known and by exact name in the base folder when not, and names both required components",
+          "planExclusiveClones over the bcin9446 fixture yields 33 clones with the known per-base counts and no warnings",
+          "planExclusiveClones gives plain __xNN aliases for a scenario whose surface-null and surface-scoped bindings hit different bases",
+          "planExclusiveClones skips a binding whose base is absent with CLONE_BASE_MISSING",
+          "planExclusiveClones counts a mutating scenario declared shared under forced_shared_mutators and mints nothing for it",
+          "applyExclusiveClones appends 33 clone entries, rewrites 65 bindings (36 iteration + 29 acceptance) and leaves base entries reference-equal",
+          "applyExclusiveClones is idempotent over its own output and returns the input reference-equal when there are no owners",
+          "applying exclusive clones to the bcin9446 aggregate leaves units untouched and removes every shared mutated fixture from the frozen manifest",
+          "a clone entry round-trips partition→assemble with clone_of, clone_owner and source_object_id intact"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/objects_aggregate_after_clones.json",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/freeze-after-clones.json",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Delete the two modules and three tests; revert the template. No persisted artifact changes until S2.3 wires the call.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.1"
+        }
+      ],
+      "openDecisions": [
+        {
+          "id": "OD-1",
+          "owner": "operator (xuyin)",
+          "material": true,
+          "question": "Mint clones at Stage 2.7 by rewriting objects_to_create bindings (this packet) vs inside the freeze as the plan's S2.2 text says.",
+          "recommendation": "Stage 2.7. The manifest Stage 4.5 approves must show the clone rows, and the freeze runs after approval; minting at 2.7 also means manifestBuilder/fixtureGroups need zero edits, so A3 holds trivially. Consequence to accept: the plan's 'one fixture_group per mutating unit' becomes 'one group per clone-bound (surface, mode, clone)', and the 3 RPT_NormalObjectPrompt consumption checks that were conditional today become required canaries of their own clone groups (5 groups instead of 2; +3 required checks)."
+        },
+        {
+          "id": "OD-3",
+          "owner": "operator (xuyin)",
+          "material": false,
+          "question": "Clone a base whose only binder is a single mutating scenario (RPT_NotInUserLibrary ← scenario-39; 1 of the 33 clones)?",
+          "recommendation": "Yes. Contention is not the only cost: an inventory-reused base that gets mutated is no longer the object the inventory describes. Cloning keeps every reuse_inventory base pristine across runs. Saying no would drop the count to 32 and add a special case."
+        }
+      ]
+    },
+    {
+      "id": "S2.3",
+      "stage": "S2",
+      "requirementIds": [
+        "R2",
+        "R5"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestRows.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "runTestObjectManifest",
+          "writeManifestArtifacts",
+          "buildTestObjectManifest",
+          "defaultDecisionFor",
+          "KNOWN_DECISIONS",
+          "renderTestObjectManifestMd",
+          "parseTestObjectDecisions",
+          "evaluateDecisionsGate"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs",
+            "status": "existing"
+          },
+          "observation": "runTestObjectManifest (line 49) reads the aggregate via readObjectsManifest (objectsManifest.mjs, tolerates a legacy objects_to_create.json), inventory_reuse_manifest.json and parseQaPlan scenarios, calls buildTestObjectManifest, and writes test_objects_manifest.{json,md} (lines 45-46). It never writes the aggregate. objectsRepository.mjs exposes updateObjectsManifest(runDir, transform) (line 216) as the lock-acquiring wrapper; updateObjectsManifestLocked (line 169) must only be called inside withCommitLock (comment lines 160-168) and both throw OBJECTS_MIGRATION_REQUIRED on a legacy layout (lines 178-184). The handler returns early when the stage is terminal (line 50). The stage constant is 'test_objects_manifest' (line 13). appendEvent (unit-commit/eventsLogger.mjs lines 14-18) keys idempotency on kind/stage/attempt/id.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs",
+            "status": "existing"
+          },
+          "observation": "Rows hard-code isolation 'shared' (line 67); SHARED_MUTABLE_FIXTURE fires when mutatingCount > SHARED_MUTATION_THRESHOLD = 3 (lines 22, 49); the pinned test uses 4 mutators (testObjectManifest.test.mjs lines 125-137). KNOWN_DECISIONS = ['reuse_inventory','create_new','operator_provided','unresolved'] and testObjectManifest.test.mjs line 170 pins exactly those four. Rows have kind ∈ strategy_object | standalone_file | missing (testObjectManifestRows.mjs line 9) and no source field. The S1 evidence render shows 26 rows, all isolation 'shared', with SHARED_MUTABLE_FIXTURE for RPT_NormalObjectPrompt (22) and RPT_TemplatePrompt (4) — not RPT_SqlView (3); the six mutated bases all default to reuse_inventory with a 32-hex object_id.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs",
+            "status": "existing"
+          },
+          "observation": "Table columns already include Isolation (line 42). parseTestObjectDecisions validates tokens against KNOWN_DECISIONS only; there is no per-row-kind validation and no diversity section.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/SKILL.md",
+            "status": "existing"
+          },
+          "observation": "Line 44 is the Stage 2.7 row and line 402 enumerates the four decision tokens in the test_objects_decision protocol; SKILL.md is 614 lines against skillMdLineCount.test.mjs's ceiling of 620 and skillMdContent.test.mjs pins neither line, so both edits are in place and Stage 2 detail goes to a reference file linked from the 2.7 row.",
+          "provenance": "wc -l + test read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs",
+            "status": "existing"
+          },
+          "observation": "The stage test seeds qa_plan_input.md with a synthetic 36-scenario plan in which only scenario-36 mutates (lines 20-25), so a run of the handler over its fixture mints exactly 1 clone, not 33; the 33-count belongs to the pure tests over the bcin9446 fixture.",
+          "provenance": "Read 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "runTestObjectManifest, after the existing skip checks: reads the aggregate; if the store is a legacy objects_to_create.json (updateObjectsManifest would throw OBJECTS_MIGRATION_REQUIRED) it skips clone application and the manifest carries warning { code: 'CLONE_APPLY_SKIPPED_LEGACY_LAYOUT' }; otherwise it computes { plan, changes } = applyExclusiveClones({ aggregate, scenarios, buildCreationSteps: buildCloneCreationSteps }) on the read aggregate and, only when changes.minted or changes.rewritten_bindings is non-zero, calls updateObjectsManifest(runDir, current => applyExclusiveClones({ aggregate: current, scenarios, buildCreationSteps }).aggregate) (lock acquired by the wrapper, mirrors applyDecisionsOnce) and appends via appendEvent { kind: 'exclusive_clones_minted', stage: 'test_objects_manifest', attempt: 1, id: <objects_sha256 after apply>, minted, rewritten_bindings, timestamp }; when there are no owners it performs no aggregate write and no event (R5). It then builds the manifest over the (re-read) aggregate. buildTestObjectManifest({ aggregate, inventoryManifest, scenarios, runId, generatedAt }) now: derives rows[].isolation via deriveIsolation over bound scenarios ('exclusive' for clone rows, 'shared' for base rows) and rows[].isolation_source ('declared'|'derived' for clone rows, null for base rows); emits clone rows with kind 'clone', source 'clone', clone_of, clone_owner, candidates: [], current from the entry (null object_id at 2.7), and decision per sharedContracts.cloneDecisions; base rows gain clone_count and their access is re-derived from the scenarios still bound to them (RPT_SqlView and RPT_NotInUserLibrary flip to 'read' with 0 scenarios — visible to the operator); SHARED_MUTABLE_FIXTURE keeps threshold 3 and therefore fires only for a base with more than 3 forced-shared mutating binders; manifest gains diversity: { clone_count, mutating_scenario_count, bases: [{ alias, clone_count, shared_reader_count, forced_shared_mutators }] }. KNOWN_DECISIONS gains 'clone_from_inventory' (update the pin at testObjectManifest.test.mjs line 170) and KNOWN_KINDS gains 'clone'. renderTestObjectManifestMd renders a '## Fixture diversity' section (summary line + table Base | Mutating scenarios | Clones minted | Shared readers | Forced shared) between Warnings and the main table, renders clone rows with Kind 'clone', Isolation 'exclusive' and Scenarios '1 scenario (1 mutating): <id>'; parseTestObjectDecisions(markdown, manifest) validates per row using manifest.rows[alias].kind: 'reuse_inventory' on a clone row and 'clone_from_inventory' on a non-clone row throw TEST_OBJECTS_DECISION_INVALID; the round-trip property (parse(render(m), m) equals m's alias→decision map) holds over the 26 + 33 = 59 rows. evaluateDecisionsGate already imports KNOWN_DECISIONS (testObjectDecisionsGate.mjs lines 8, 37) so it needs no code change; its test gains a clone-row default case. New reference/fixture-isolation.md documents the declaration, alias scheme, clone decisions, depends_on ordering and the Save-As recipe; SKILL.md line 44 (2.7 row) and line 402 (decision tokens) are edited in place (≤ 620 lines). New fixture script render-manifest.mjs (sharedContracts.fixtureInputs) prints the rendered manifest for evidence.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs",
+          "status": "existing"
+        },
+        "name": "builds clone rows and a diversity section over the exclusive-clone-applied bcin9446 aggregate with zero shared-mutable warnings",
+        "input": "applyExclusiveClones over the fixture aggregate + regenerated scenarios.json, then buildTestObjectManifest with the fixture inventory manifest.",
+        "assertion": "manifest.rows.length === 59; rows.filter(r => r.kind === 'clone').length === 33 and each has source 'clone', isolation 'exclusive', isolation_source 'derived', candidates deep-equal [], clone_of in the six base aliases, decision 'clone_from_inventory'; the row for RPT_NormalObjectPrompt has isolation 'shared', isolation_source null, clone_count 22, access 'read', and its scenarios list excludes scenario-36; row RPT_NormalObjectPrompt__x36 has clone_owner { scenario_id:'scenario-36', surface:null }; manifest.warnings.filter(w => w.code === 'SHARED_MUTABLE_FIXTURE').length === 0; manifest.diversity.clone_count === 33 and diversity.bases.find(b => b.alias === 'RPT_NormalObjectPrompt') deep-equals { alias:'RPT_NormalObjectPrompt', clone_count: 22, shared_reader_count: 20, forced_shared_mutators: 0 }; KNOWN_DECISIONS includes 'clone_from_inventory' and KNOWN_KINDS includes 'clone'; the row for RPT_SqlView has 0 scenarios and access 'read'; building over the UNAPPLIED aggregate still yields the S1 result (26 rows, two SHARED_MUTABLE_FIXTURE warnings, diversity.clone_count 0).",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '<abs>/skills/qa-browser-test/scripts/lib/object-provisioning/exclusiveCloneApply.mjs' imported from <abs>/skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs (if S2.2 has landed: AssertionError: expected 26 to be 59).",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs skills/qa-browser-test/scripts/test/skillMdContent.test.mjs",
+        "greenExpected": "All three files pass; the stage test additionally proves that the aggregate on disk gained exactly 1 clone entry (RPT_NormalObjectPrompt__x36, from its synthetic one-mutator plan) after runTestObjectManifest with an exclusive_clones_minted event, that re-running after resetting stages.test_objects_manifest to pending mints nothing and leaves the aggregate JSON-identical with no second event, that an aggregate without mutating binders is not rewritten (bytes unchanged, no event), and that a legacy objects_to_create.json run yields the CLONE_APPLY_SKIPPED_LEGACY_LAYOUT warning without throwing."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectManifestStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifest.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestRows.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectManifestMd.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/testObjectDecisionsGate.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/reference/fixture-isolation.md",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/SKILL.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifest.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectManifestMd.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/render-manifest.mjs",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "runTestObjectManifest",
+          "applyClonesToStore",
+          "buildTestObjectManifest",
+          "buildCloneRow",
+          "defaultDecisionFor",
+          "buildDiversity",
+          "KNOWN_KINDS",
+          "renderDiversitySection",
+          "renderTestObjectManifestMd",
+          "parseDecisionRow",
+          "validateDecisionForRow"
+        ],
+        "callers": [
+          "stageDispatch → runTestObjectManifest (unchanged wiring)",
+          "--objects-manifest-only path (S1.3) now also applies clones before exiting"
+        ],
+        "consumers": [
+          "operator reviewing test_objects_manifest.md at Stage 4.5",
+          "evaluateDecisionsGate / applyTestObjectDecisions read clone rows and 'clone_from_inventory'",
+          "Stage 3 freeze reads the rewritten aggregate (R3)",
+          "objectCreationStage reads clone entries (S2.4)"
+        ]
+      },
+      "contract": {
+        "schema": "qbt-test-objects-manifest/v1 (additive; schema_version stays 1) + qbt-test-objects-decisions/v1 vocabulary extension",
+        "fields": [
+          {
+            "name": "rows[].isolation",
+            "semanticIdentity": "qbt.fixture.isolation",
+            "definition": "'exclusive' for clone rows; 'shared' for base rows (a base is by definition what shared readers bind).",
+            "consumers": [
+              "renderTestObjectManifestMd",
+              "S5.2 resolveUses"
+            ]
+          },
+          {
+            "name": "rows[].isolation_source",
+            "semanticIdentity": "qbt.fixture.isolation-source",
+            "definition": "'declared'|'derived' from deriveIsolation of the owner scenario (clone rows); null for base rows.",
+            "consumers": [
+              "renderTestObjectManifestMd diversity table"
+            ]
+          },
+          {
+            "name": "rows[].kind / source / clone_of / clone_owner",
+            "semanticIdentity": "qbt.fixture.clone-of",
+            "definition": "kind 'clone' and source 'clone' for clone rows (KNOWN_KINDS gains 'clone'); clone_of / clone_owner mirror the clone entry (S2.2 contract).",
+            "consumers": [
+              "renderTestObjectManifestMd",
+              "parseTestObjectDecisions row-kind validation (keyed on manifest.rows, not markdown)"
+            ]
+          },
+          {
+            "name": "rows[].clone_count",
+            "semanticIdentity": "qbt.fixture.clone-count",
+            "definition": "Base rows: number of clone rows whose clone_of is this alias; 0 otherwise.",
+            "consumers": [
+              "diversity section"
+            ]
+          },
+          {
+            "name": "rows[].decision",
+            "semanticIdentity": "qbt.test-objects.decision",
+            "definition": "Extended vocabulary per sharedContracts.cloneDecisions; clone rows never 'reuse_inventory', base rows never 'clone_from_inventory'.",
+            "consumers": [
+              "evaluateDecisionsGate (S1.4)",
+              "applyTestObjectDecisions (S1.5 + S2.4)"
+            ]
+          },
+          {
+            "name": "diversity",
+            "semanticIdentity": "qbt.test-objects.diversity",
+            "definition": "{ clone_count, mutating_scenario_count, bases: [{ alias, clone_count, shared_reader_count, forced_shared_mutators }] } computed from rows; part of the digest like every other manifest field.",
+            "consumers": [
+              "renderDiversitySection",
+              "E1 evidence"
+            ]
+          },
+          {
+            "name": "warnings[] SHARED_MUTABLE_FIXTURE",
+            "semanticIdentity": "qbt.test-objects.warning",
+            "definition": "Unchanged threshold (mutatingCount > 3); after minting only forced-shared (declared) mutators count, so it fires on the bcin9446 corpus 0 times.",
+            "consumers": [
+              "operator",
+              "E1 evidence"
+            ]
+          }
+        ],
+        "identity": "Row alias (clone aliases are distinct from base aliases by construction: bases never contain '__x' — S2.1's classifier sentence and a DUPLICATE_ALIAS warning cover a collision).",
+        "states": [
+          "reuse_inventory",
+          "create_new",
+          "operator_provided",
+          "unresolved",
+          "clone_from_inventory"
+        ],
+        "unknowns": "Manifest readers of schema_version 1 ignore unknown row fields (S1 contract) so S1-era decision files remain parseable; a decisions file lacking clone rows is 'missing row' → TEST_OBJECTS_DECISION_INVALID exactly as S1 specified for any missing row. Legacy-layout store: clone application skipped with CLONE_APPLY_SKIPPED_LEGACY_LAYOUT, manifest built over the unmodified aggregate (R5 shape).",
+        "compatibility": "No mutating binders → rows and warnings identical to S1 output and diversity.clone_count 0 (R5; the digest changes only because diversity is a new field — recorded as an accepted one-time digest shift, no decisions files exist for in-flight runs on this branch). Because objects_sha256 and the manifest digest change whenever clones are added, a Stage 3 `--continue` that introduces a new mutating scenario always re-opens the 4.5 objects gate for the delta (consistent with the plan's continuation decision)."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs skills/qa-browser-test/scripts/test/skillMdContent.test.mjs",
+          "node skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/render-manifest.mjs > docs/handoffs/evidence/qbt-object-manifest/s2/test_objects_manifest.md"
+        ],
+        "expectedTests": [
+          "builds clone rows and a diversity section over the exclusive-clone-applied bcin9446 aggregate with zero shared-mutable warnings",
+          "keeps SHARED_MUTABLE_FIXTURE (threshold 3) for a base bound by four mutating scenarios declared shared and mints nothing for them",
+          "renders the Fixture diversity section and clone rows and round-trips 59 decisions",
+          "throws TEST_OBJECTS_DECISION_INVALID for reuse_inventory on a clone row and clone_from_inventory on a base row",
+          "runTestObjectManifest applies exclusive clones to the objects store once, records exclusive_clones_minted, and is idempotent on re-run",
+          "runTestObjectManifest leaves an aggregate without mutating binders byte-identical and records no event",
+          "runTestObjectManifest skips clone application on a legacy objects_to_create.json with CLONE_APPLY_SKIPPED_LEGACY_LAYOUT",
+          "decisions gate stays green when clone rows carry their default decision"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/test_objects_manifest.md",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/diversity-before-after.md",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Remove the applyExclusiveClones call from runTestObjectManifest and revert the manifest/md modules; the S2.2 modules stay inert. Runs already rewritten keep their clone entries (they are valid strategy_objects) — delete the run dir or re-run 2.7 from a fresh run to clear.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        }
+      ],
+      "openDecisions": []
+    },
+    {
+      "id": "S2.4",
+      "stage": "S2",
+      "requirementIds": [
+        "R4"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitObjectManifestSync.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseDecision.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectDispatchPlan.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/componentReadiness.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "buildObjectCreatorPrompt",
+          "buildObjectCreatorRequest",
+          "applyTestObjectDecisions",
+          "impliedDecisionOf",
+          "decisionStamp",
+          "buildObjectEntryFields",
+          "mirrorObjectStatus",
+          "applyInventoryReuse",
+          "planObjectDispatch",
+          "runStartedObjectCreation",
+          "deriveObjectStatus"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
+            "status": "existing"
+          },
+          "observation": "buildObjectCreatorPrompt (line 53) renders Name/Type/Target Location, then obj.creation_steps verbatim (line 76), then the components[] contract (lines 120-140) where each component carries component_id, verified_field, observed_value, verified_at, status, evidence_ref. Nothing tells a creator to Save As from an existing oid or to report the new oid as a component.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitObjectManifestSync.mjs",
+            "status": "existing"
+          },
+          "observation": "buildObjectEntryFields (line 31) folds status, errors, result_path, last_attempt_at, attempts, components[] and page objects[] onto the entry — never object_id, so a created object's oid is not persisted from the creator result (advisoryClaims.mjs treats an un-backed object_id as advisory).",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/componentReadiness.mjs",
+            "status": "existing"
+          },
+          "observation": "validateComponentRecord (line 58) requires component_id, verified_field, ISO verified_at and a valid status; observed_value is free text. So a component { component_id:'object_id', verified_field:'object_id', observed_value:'<32hex>' } is already a valid live-evidence record.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
+            "status": "existing"
+          },
+          "observation": "The Save-As mechanics buildCloneCreationSteps must encode come from the read-only operator recipe output/qa-browser-test/BCIN-9446/save-as-20260910/RECIPE.md (outside the repo, never edited or copied): open the base by oid (Library URL …/app/<project>/<oid>), File → Save As, choose the target folder, enter the new name, Save, then read the new oid from the resulting URL. objectCreatorBuilder.mjs has no section for such a recipe today.",
+          "provenance": "Read 2026-09-16 (read-only, outside the worktree)."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectDispatchPlan.mjs",
+            "status": "existing"
+          },
+          "observation": "dependenciesOf(item) (lines 4-9) reads item.depends_on (string or array) plus item.parent; dependencyState (lines 32-40) blocks any item whose dependency name is not in createdIds with reason DEPENDENCY_UNMET. objectCreationStage.mjs plannedPending (lines 71-99) computes createdIds from entries with created === true or status 'created' (inventory-reused bases qualify) and re-plans on every stage re-entry (runStartedObjectCreation, line 119), so a clone with depends_on:[base] is dispatched automatically once its base exists. No clone entry sets depends_on today because no clone entries exist.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs",
+            "status": "existing"
+          },
+          "observation": "impliedDecisionOf(entry) (line 25) returns 'reuse_inventory' when reuse markers exist, 'operator_provided' for source 'operator' + created, else 'create_new' — so a minted clone entry (source 'clone', no markers) is implied 'create_new', which would make the manifest default 'clone_from_inventory' read as an operator change. decisionStamp (line 95) dispatches only reuse_inventory / create_new / operator_provided; there is no clone branch. testObjectDecisions.mjs only re-exports these and owns the once-per-digest I/O (applyDecisionsOnce, line 54).",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseDecision.mjs",
+            "status": "existing"
+          },
+          "observation": "applyInventoryReuse(aggregate, manifest) (line 26) maps every strategy_objects entry through reuseEntry(entry, selected) keyed by entryIdentity type:name; a guard that skips entries with source 'clone' fits inside reuseEntry.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisions.mjs",
+            "status": "existing"
+          },
+          "observation": "applyDecisionsOnce (lines 54-58) returns the aggregate unchanged when test_objects_decisions.json is absent, and Stage 2.7/4.5 never write that file when the operator accepts defaults (S1 decisionInput precedence; testObjectDecisionsGate.mjs lines 50-53). Any clone-route logic placed only inside applyTestObjectDecisions would therefore never run on the default path.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/componentReadiness.mjs",
+            "status": "existing"
+          },
+          "observation": "deriveObjectStatus (lines 108-126) derives status from the components PRESENT in the result; a creator that reports only { title: ready } derives 'created'. There is no required-components concept anywhere (componentReadiness.mjs, objectsManifest.resolveEntryFields, commit validator), so clone completeness must be enforced explicitly. At commit the wrapper shape is { component_id, status, verification: {...} } (objectsManifest.mjs lines 99-102), so any reader must unwrap c.verification ?? c.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs",
+            "status": "existing"
+          },
+          "observation": "stampCreateNew returns null when the entry has no reuse markers (line 64) and stampOperatorProvided sets source 'operator'; decisionStamp returns null for unknown tokens so an unhandled clone_from_inventory would be silently ignored today. applyEntries maps entries independently in one pass (no ordering), so a clone reading its base's stamped object_id needs a second pass.",
+          "provenance": "Read 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "New pure module cloneRecipe.mjs exports resolveCloneRoute({ entry, aggregate }) → { route:'save_as', sourceObjectId: <32-hex | null>, creationSteps } for decision clone_from_inventory (sourceObjectId null when the base has no object_id yet → buildCloneCreationSteps opens the source by exact name in base.folder_path), { route:'independent', creationSteps: base.creation_steps, depends_on: [] } for an operator decision create_new on the clone row; resolveCloneRoutes({ aggregate, decisions }) → { aggregate, changed } applying resolveCloneRoute to every source 'clone' entry in a second pass over the base-stamped aggregate, refreshing clone_route / source_object_id / creation_steps / depends_on and returning the input reference-equal when nothing changed; cloneIdentityFromResult({ result }) → { object_id } when result.components has a ready component with component_id 'object_id' whose (c.verification ?? c).observed_value matches /^[0-9A-F]{32}$/i, else null; cloneCompleteness({ entry, result }) → null for non-clone entries, else { status:'partial', errors:[{ code:'CLONE_COMPONENT_MISSING', component_id }] } for each REQUIRED_CLONE_COMPONENTS id lacking a ready component; cloneSection(obj) → the '## Clone of <base>' prompt section (source oid or by-name instruction, folder, required components). objectCreationStage.runStartedObjectCreation calls resolveCloneRoutesOnce(runDir, aggregate) right after applyDecisionsOnce: it runs resolveCloneRoutes and persists via updateObjectsManifest only when changed (always-run, decisions file or not — CI-3). testObjectDecisionsApply.mjs: impliedDecisionOf returns 'clone_from_inventory' for source 'clone' entries (or 'create_new' when clone_route === 'independent'); applyCloneDecision(entry, decision, decidedAt) runs before decisionStamp for clone rows: clone_from_inventory / create_new set clone_route and refresh steps via resolveCloneRoute; operator_provided keeps source 'clone', stamps object_id/folder_path, status 'created', created true, clone_route 'operator_provided', decision_source 'operator'; applyTestObjectDecisions applies base rows first and clone rows in a second pass. buildObjectCreatorPrompt renders cloneSection(obj) for entries with clone_of and keeps every non-clone prompt byte-identical (objectCreatorBuilder.mjs is 362 lines; the section lives in cloneRecipe.mjs). mirrorObjectStatus's transform looks up the entry by unitId and merges cloneIdentityFromResult(result) (object_id) and cloneCompleteness({ entry, result }) (status/errors override) into the fields buildObjectEntryFields produced. inventoryReuseDecision.mjs: reuseEntry returns the entry unchanged when entry.source === 'clone' and reconcileInventoryReuseManifest's entry filter (lines 40-46) skips clone entries; inventory reuse runs at Stage 2.5 before clones exist, so the real exposure is buildInventorySeedBlock listing a previous run's clones to the classifier — covered by S2.1's BINDING_RULE sentence.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/object-provisioning/cloneRecipe.test.mjs",
+          "status": "proposed"
+        },
+        "name": "builds Save-As creation steps for a clone and folds the verified oid component back onto the entry",
+        "input": "Base entry { name:'RPT_NormalObjectPrompt', object_id:'0C8EF0EE9F4988A505BC08B2A2E1D2DD', folder_path:'Shared Reports/BCIN-9446', creation_steps:'BASE STEPS' }; clone entry from buildCloneEntry for scenario-36; a creator result { status:'created', components:[{ component_id:'title', status:'ready', verification:{ component_id:'title', verified_field:'title', observed_value:'RPT_NormalObjectPrompt__x36', verified_at:'2026-09-16T00:00:00Z', status:'ready', evidence_ref:'objects/RPT_NormalObjectPrompt__x36/screenshots/001-title.png' } }, { component_id:'object_id', status:'ready', verification:{ …verified_field:'object_id', observed_value:'ABCDEF0123456789ABCDEF0123456789'… } }] }.",
+        "assertion": "buildCloneCreationSteps (cloneSteps.mjs, S2.2) output contains '0C8EF0EE9F4988A505BC08B2A2E1D2DD', 'Save As', 'Shared Reports/BCIN-9446', 'RPT_NormalObjectPrompt__x36' and both 'object_id' and 'title'; resolveCloneRoute with decision clone_from_inventory returns route 'save_as' and sourceObjectId '0C8EF0EE9F4988A505BC08B2A2E1D2DD'; with the base's object_id removed it returns route 'save_as', sourceObjectId null and creationSteps containing 'RPT_NormalObjectPrompt' and 'Shared Reports/BCIN-9446' as the open-by-name instruction; with decision create_new it returns { route:'independent', creationSteps:'BASE STEPS', depends_on: [] }; resolveCloneRoutes over an aggregate whose clone already carries the resolved route returns the input reference-equal with changed === false; cloneIdentityFromResult(result) deep-equals { object_id:'ABCDEF0123456789ABCDEF0123456789' } for the wrapper-shaped components above and returns null when that component's status is 'failed' or the value is not 32 hex; cloneCompleteness({ entry: cloneEntry, result: { components: [title only] } }) deep-equals { status:'partial', errors:[{ code:'CLONE_COMPONENT_MISSING', component_id:'object_id' }] } and returns null for a non-clone entry; impliedDecisionOf(cloneEntry) === 'clone_from_inventory' and impliedDecisionOf({ ...cloneEntry, clone_route:'independent' }) === 'create_new'; planObjectDispatch({ pending:[cloneEntry], createdIds:[], laneLimit: 1 }) blocks the clone with DEPENDENCY_UNMET and with createdIds:['RPT_NormalObjectPrompt'] launches it; buildObjectCreatorPrompt for the clone entry contains '## Clone of RPT_NormalObjectPrompt' and for a non-clone fixture entry equals the pre-change snapshot string.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '<abs>/skills/qa-browser-test/scripts/lib/object-provisioning/cloneRecipe.mjs' imported from <abs>/skills/qa-browser-test/scripts/test/object-provisioning/cloneRecipe.test.mjs",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/cloneRecipe.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisionsApply.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/objectCreatorBuilder.test.mjs skills/qa-browser-test/scripts/test/unit-commit skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/objectDispatchPlan.test.mjs",
+        "greenExpected": "All files in the runner command pass; existing objectCreatorBuilder byte-identity tests for non-clone prompts stay green; testObjectDecisionsApply.test.mjs (new) proves impliedDecisionOf and applyCloneDecision; commitObjectManifestSync.test.mjs proves the object_id fold and the CLONE_COMPONENT_MISSING override; inventoryReuseDispatch.test.mjs proves reuseEntry leaves a clone untouched."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/cloneRecipe.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreationStage.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/objectCreatorBuilder.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/testObjectDecisionsApply.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/commitObjectManifestSync.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/object-provisioning/inventoryReuseDecision.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/cloneRecipe.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisionsApply.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/objectCreatorBuilder.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/unit-commit/commitObjectManifestSync.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "resolveCloneRoute",
+          "resolveCloneRoutes",
+          "resolveCloneRoutesOnce",
+          "cloneIdentityFromResult",
+          "cloneCompleteness",
+          "cloneSection",
+          "buildObjectCreatorPrompt",
+          "impliedDecisionOf",
+          "applyCloneDecision",
+          "applyTestObjectDecisions",
+          "mirrorObjectStatus",
+          "reuseEntry",
+          "reconcileInventoryReuseManifest"
+        ],
+        "callers": [
+          "runStartedObjectCreation → applyDecisionsOnce → resolveCloneRoutesOnce (new, always runs)",
+          "runObjectCreation → buildObjectCreatorRequest renders cloneSection",
+          "reconciler → mirrorObjectStatus merges the oid fold and completeness override"
+        ],
+        "consumers": [
+          "object creator subagent following the Save-As steps",
+          "entry.object_id read by Stage 5 plan item S5.2 resolveUses and by the manifest 'current' cell on re-render",
+          "executor resolves the fixture by exact title = alias in folder_path (scenarioRunner **Fixture:** line, unchanged)"
+        ]
+      },
+      "contract": {
+        "schema": "clone creator result components (existing component record schema) + clone entry Stage 5 fields",
+        "fields": [
+          {
+            "name": "components[] component_id 'object_id'",
+            "semanticIdentity": "strategy.object.id",
+            "definition": "verified_field 'object_id', observed_value = 32-hex oid read from the opened clone's URL; ready ⇒ folded onto entry.object_id.",
+            "consumers": [
+              "cloneIdentityFromResult → buildObjectEntryFields"
+            ]
+          },
+          {
+            "name": "components[] component_id 'title'",
+            "semanticIdentity": "strategy.object.title",
+            "definition": "observed_value must equal the alias; a mismatch is reported by the creator as status 'failed' and the entry derives partial/failed via deriveStatusFromComponents (existing).",
+            "consumers": [
+              "componentReadiness",
+              "retry scope"
+            ]
+          },
+          {
+            "name": "entry.clone_route",
+            "semanticIdentity": "qbt.fixture.clone-route",
+            "definition": "'save_as' | 'independent' chosen at Stage 5 decision application; recorded for reports.",
+            "consumers": [
+              "objectCreatorBuilder",
+              "S5.2 reports"
+            ]
+          },
+          {
+            "name": "entry.source_object_id",
+            "semanticIdentity": "strategy.object.id",
+            "definition": "Refreshed from the base entry when route is save_as.",
+            "consumers": [
+              "buildCloneCreationSteps"
+            ]
+          },
+          {
+            "name": "entry.depends_on",
+            "semanticIdentity": "qbt.objects.depends-on",
+            "definition": "[base.name] from mint; cleared by an operator create_new decision on the clone row.",
+            "consumers": [
+              "planObjectDispatch dependencyState (existing)"
+            ]
+          }
+        ],
+        "identity": "Entry name (alias); component_id strings 'object_id' and 'title' are reserved for clone entries.",
+        "states": [
+          "pending",
+          "created",
+          "partial",
+          "failed",
+          "blocked"
+        ],
+        "unknowns": "Missing or non-hex object_id component ⇒ cloneCompleteness overrides the entry to 'partial' with CLONE_COMPONENT_MISSING (fail closed, retryable under the existing component-scoped retry budget because the failed/missing component is named). A base that ends 'failed'/'blocked' leaves its clones DEPENDENCY_UNMET; the stage reports them blocked exactly as any dependent object today (runStageBlockedPersistence).",
+        "compatibility": "Non-clone prompts and non-clone entry folding are byte-identical (objectCreatorBuilder tests pin this); inventory reuse for base aliases is unchanged."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/object-provisioning/cloneRecipe.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisionsApply.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/objectCreatorBuilder.test.mjs skills/qa-browser-test/scripts/test/unit-commit skills/qa-browser-test/scripts/test/object-provisioning/testObjectDecisions.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/inventoryReuseDispatch.test.mjs skills/qa-browser-test/scripts/test/object-provisioning/objectDispatchPlan.test.mjs"
+        ],
+        "expectedTests": [
+          "builds Save-As creation steps for a clone and folds the verified oid component back onto the entry",
+          "resolveCloneRoute opens by name when the base has no oid, goes independent only on create_new, and depends_on defers dispatch until the base is created",
+          "resolveCloneRoutes is idempotent and runs on the default no-decisions path via resolveCloneRoutesOnce",
+          "cloneCompleteness marks a clone lacking a ready object_id component partial with CLONE_COMPONENT_MISSING",
+          "clone creator prompt renders the Clone of section and non-clone prompts are byte-identical",
+          "impliedDecisionOf treats an untouched clone row as clone_from_inventory; applyCloneDecision refreshes route/steps/source_object_id, and operator_provided on a clone keeps source clone and marks it created",
+          "applyInventoryReuse and reconcileInventoryReuseManifest leave a source clone entry unchanged even when inventory lists its alias"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/vitest-stage2.txt",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Delete cloneRecipe.mjs and revert the five edited modules; clone entries then dispatch with their minted creation_steps text (by-oid when the base had an oid at 2.7) and no oid fold or completeness override (degraded, not broken).",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.3"
+        }
+      ],
+      "openDecisions": [
+        {
+          "id": "OD-4",
+          "owner": "operator (xuyin)",
+          "material": false,
+          "question": "Clone objects accumulate in Shared Reports/<KEY> across runs (33 per 9446 run) and the next run's inventory scan will list them.",
+          "recommendation": "Accept for Stage 2: inventory reuse is blocked for clone aliases (this item) so they are inert; deletion/cleanup is a Stage 4 (invalidation) or inventory follow-up, not Stage 2 scope."
+        }
+      ]
+    },
+    {
+      "id": "S2.5",
+      "stage": "S2",
+      "requirementIds": [
+        "R2",
+        "R3"
+      ],
+      "currentOwner": {
+        "paths": [
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/progressScaffold.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/shardContext.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/progress-tracking/parseTestProgress.mjs",
+            "status": "existing"
+          }
+        ],
+        "functions": [
+          "renderUnitScaffold",
+          "formatFixtureLine",
+          "buildShardPrompt"
+        ]
+      },
+      "currentBehaviorEvidence": [
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/progressScaffold.mjs",
+            "status": "existing"
+          },
+          "observation": "formatFixtureLine(unitId, checks) (line 37) renders the distinct checks[].fixture_name values bound to the unit on the same line as `**Fixture:**` (line 103); coverageValidator.mjs independently recomputes the same line from the manifest, so a clone alias in checks[].fixture_name flows to both without code change. shardContext.mjs reuses renderUnitScaffold.",
+          "provenance": "Read 2026-09-16."
+        },
+        {
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/progressScaffold.mjs",
+            "status": "existing"
+          },
+          "observation": "F8 re-characterised: in run 44cca384's test_progress fragments the fixture value sits on the line AFTER `**Fixture:**` (a later serializer rewrote the fragment), not blank; parseTestProgress (scripts/lib/progress-tracking/parseTestProgress.mjs line 240) still reads it. The plan's 'render from manifest' fix is therefore already the scaffold's behaviour; what Stage 2 must prove is that the CLONE alias reaches the line and that the line is single-line at render time. The two-line serializer is a follow-up outside Stage 2 (progressMdWriter expects single-line status updates).",
+          "provenance": "diff of fragments between runs 3bf060bd and 44cca384 (read-only) 2026-09-16."
+        }
+      ],
+      "expectedBehavior": "progressScaffold.test.mjs gains a case that builds the manifest over the clone-applied fixture (S2.2 test helper) and asserts renderUnitScaffold for the scenario-36 authoring unit yields exactly one line matching /^\\*\\*Fixture:\\*\\* RPT_NormalObjectPrompt__x36$/m, the scenario-36 consumption unit yields the same alias, a read-only unit (scenario-02) still yields `**Fixture:** RPT_NormalObjectPrompt`, and no rendered fragment for a bound unit contains `**Fixture:** (none)` or an empty fixture line. Evidence: diversity-before-after.md is written from the S1 evidence manifest (before: 26 rows, SHARED_MUTABLE_FIXTURE ×2, 22 mutating scenarios on one alias) and the S2.3 evidence manifest (after: 59 rows, 0 warnings, diversity table); vitest-stage2.txt captures the full Stage 2 command list output. No production code change is expected in this item; if the RED case fails for a reason other than a missing helper, the fix goes in formatFixtureLine only.",
+      "redTest": {
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/test-plan/progressScaffold.test.mjs",
+          "status": "existing"
+        },
+        "name": "pins the exclusive clone alias on a single Fixture line for both units of a mutating scenario (characterization pin)",
+        "input": "Manifest from buildManifest over the clone-applied bcin9446 aggregate; units for scenario-36 (authoring, consumption) and scenario-02 (consumption).",
+        "assertion": "Rendered scaffold for each scenario-36 unit has exactly one line equal to '**Fixture:** RPT_NormalObjectPrompt__x36'; scenario-02 renders '**Fixture:** RPT_NormalObjectPrompt'; across all 162 units, every unit with ≥1 bound check renders a non-empty single-line fixture value and never '(none)'.",
+        "expected": "Vitest 4 fails with: Error: Cannot find module '<abs>/skills/qa-browser-test/scripts/lib/object-provisioning/exclusiveCloneApply.mjs' imported from <abs>/skills/qa-browser-test/scripts/test/test-plan/progressScaffold.test.mjs (until S2.2 lands). After S2.2 the case is expected to pass immediately: it is a characterization pin of R3's fragment consequence, not a behaviour change.",
+        "runnerCommand": "npx vitest run skills/qa-browser-test/scripts/test/test-plan/progressScaffold.test.mjs",
+        "greenExpected": "File passes; no diff under scripts/lib/test-plan unless formatFixtureLine needed a fix."
+      },
+      "greenChange": {
+        "files": [
+          {
+            "path": "skills/qa-browser-test/scripts/test/test-plan/progressScaffold.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/diversity-before-after.md",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/vitest-stage2.txt",
+            "status": "proposed"
+          }
+        ],
+        "functions": [
+          "formatFixtureLine (only if the RED case exposes a defect)"
+        ],
+        "callers": [
+          "testPlanBuilder v2 prompt",
+          "progressLayout renderScaffold",
+          "shardContext"
+        ],
+        "consumers": [
+          "executor **Fixture:** line (scenarioRunner line 160)",
+          "coverageValidator structural gate",
+          "operator reading E1 evidence"
+        ]
+      },
+      "contract": {
+        "schema": "test_progress unit fragment `**Fixture:**` line (existing)",
+        "fields": [
+          {
+            "name": "**Fixture:** value",
+            "semanticIdentity": "qbt.fixture.alias",
+            "definition": "Distinct checks[].fixture_name values of the unit, comma-joined, on the same line as the label; a clone alias appears verbatim.",
+            "consumers": [
+              "parseTestProgress",
+              "scenarioRunner",
+              "coverageValidator"
+            ]
+          }
+        ],
+        "identity": "Per execution unit.",
+        "states": [
+          "bound (≥1 check with fixture_name)",
+          "unbound ((none))"
+        ],
+        "unknowns": "Units with no bound check render '(none)' exactly as today.",
+        "compatibility": "Unchanged renderer contract; only proof added."
+      },
+      "verification": {
+        "commands": [
+          "npx vitest run skills/qa-browser-test/scripts/test/test-plan/progressScaffold.test.mjs",
+          "npx vitest run skills/qa-browser-test 2>&1 | tee docs/handoffs/evidence/qbt-object-manifest/s2/vitest-stage2.txt | tail -5"
+        ],
+        "expectedTests": [
+          "pins the exclusive clone alias on a single Fixture line for both units of a mutating scenario (characterization pin)"
+        ],
+        "evidence": [
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/diversity-before-after.md",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s2/vitest-stage2.txt",
+            "status": "proposed"
+          }
+        ]
+      },
+      "rollback": "Delete the added test case and evidence files.",
+      "dependencies": [
+        {
+          "type": "work-item",
+          "itemId": "S2.2"
+        },
+        {
+          "type": "work-item",
+          "itemId": "S2.3"
+        }
+      ],
+      "openDecisions": []
+    }
+  ]
+}
