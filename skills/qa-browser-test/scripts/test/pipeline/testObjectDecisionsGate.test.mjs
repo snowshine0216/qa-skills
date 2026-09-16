@@ -15,6 +15,8 @@ import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { buildTestObjectManifest } from '../../lib/object-provisioning/testObjectManifest.mjs'
 import { renderTestObjectManifestMd } from '../../lib/object-provisioning/testObjectManifestMd.mjs'
+import { applyExclusiveClones } from '../../lib/object-provisioning/exclusiveCloneApply.mjs'
+import { buildCloneCreationSteps } from '../../lib/object-provisioning/cloneSteps.mjs'
 
 const FIXTURE_DIR = new URL('../fixtures/bcin9446-shared-fixture/', import.meta.url)
 const ALIAS = 'RPT_NormalObjectPrompt'
@@ -163,5 +165,27 @@ describe('test-object decisions gate at user_plan_approval', () => {
     expect(existsSync(spawnPath(runDir))).toBe(false)
     expect(readTask(runDir).stages.user_plan_approval.status).toBe('completed')
     expect(readTask(runDir).stages.user_plan_approval.block_code).toBeUndefined()
+  })
+
+  it('decisions gate stays green when clone rows carry their default decision', () => {
+    const scenarios = readFixture('scenarios.json')
+    const manifest = buildTestObjectManifest({
+      aggregate: applyExclusiveClones({
+        aggregate: readFixture('objects_aggregate.json'),
+        scenarios,
+        buildCreationSteps: buildCloneCreationSteps,
+      }).aggregate,
+      inventoryManifest: readFixture('inventory_reuse_manifest.json'),
+      scenarios,
+      runId: 'BCIN-9446',
+      generatedAt: '2026-09-16T00:00:00.000Z',
+    })
+    const clones = manifest.rows.filter((row) => row.kind === 'clone')
+    expect(clones).toHaveLength(33)
+    expect(clones.every((row) => row.decision === 'clone_from_inventory')).toBe(true)
+    expect(evaluateDecisionsGate({ manifest })).toMatchObject({ gate: 'resolved' })
+    expect(evaluateDecisionsGate({
+      manifest, manifestMd: renderTestObjectManifestMd(manifest),
+    })).toMatchObject({ gate: 'resolved', persist: false })
   })
 })

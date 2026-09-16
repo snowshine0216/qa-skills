@@ -41,7 +41,7 @@ Start with the [QA planning-to-browser-testing lifecycle guide](../../docs/qa-pl
 | 1 | Init | Validate inputs, create output dir, run `strategy-test-run begin` | `task.json`, `run.json`, `context/` |
 | 2 | Dependency Classification | `qa-dep-classifier` writes (or audits + enriches) `objects_to_create.json` — see `templates/objects_to_create.md` | `objects_to_create.json` + optional `objects_audit_report.md` |
 | 2.5 | Profile Collection | Orchestrator collects missing/conflicting profile fields | `profiles_snapshot.json` |
-| 2.7 | Test Object Manifest | one row per fixture alias (bound scenarios, access, inventory candidates, decision); `--objects-manifest-only` writes it and exits, see [reference/cli-flags.md](reference/cli-flags.md) `--objects-manifest-only` | `test_objects_manifest.{json,md}` |
+| 2.7 | Test Object Manifest | one row per fixture alias (bound scenarios, access, inventory candidates, decision); exclusive clones for mutating binders, see [reference/fixture-isolation.md](reference/fixture-isolation.md); `--objects-manifest-only` writes it and exits, see [reference/cli-flags.md](reference/cli-flags.md) `--objects-manifest-only` | `test_objects_manifest.{json,md}` |
 | 3 | Test Plan Creation | v2 plans: orchestrator generates + freezes `coverage_execution_manifest.json` (`coverage_contract_version: 2`) first; `qa-test-planner` fills the canonical `test_progress/` store shard-by-shard in resumable waves (v1: monolithic `test_progress.md`) — see `templates/test_progress.md`, **Coverage Contract v2**, and **Canonical Run Artifacts & Migration** below. Opt-in `--reuse-plan-from <runDir>` copies frozen Stage 3/4 artifacts only when a complete fingerprint matches; invalidated runs are ineligible. | `coverage_execution_manifest.json` (v2 only), `test_progress/` (v2) / `test_progress.md` (v1) |
 | 4 | Review | `qa-test-reviewer` validates the plan against rubrics. v2: a non-waivable deterministic structural gate (manifest ⇄ projection) runs first, then per-target reviews (header + every shard, content-hash-bound, per-shard rewrite rounds); only qualitative findings reach the review-exhaustion three-choice flow — see **Coverage Contract v2** | `reviews/test-plan/` (v2) / `review_result.md` (v1) |
 | 4.5 | User Plan Approval | Pauses for human review against an immutable snapshot digest; supports `--skip-confirm` | `user_approval_result.json` |
@@ -399,7 +399,7 @@ Stage 4.5 emits `spawn_manifest_user_approval.json` and exits. Read `type` from 
 **`type: "user_plan_revision"`** — Stages were reset; call `--resume` immediately (no user
 prompt). Pipeline reruns Stages 3–4 then re-presents the approval gate.
 
-**`type: "test_objects_decision"`**: present `test_objects_manifest.md` rows whose Decision is still `unresolved`. Collect one of `reuse_inventory` / `create_new` / `operator_provided` / `unresolved` per alias; write them by editing the Decision column or as `<runDir>/test_objects_decisions.json`, then `--resume`. `--skip-confirm` does not bypass this gate.
+**`type: "test_objects_decision"`**: present `test_objects_manifest.md` rows whose Decision is still `unresolved`. Collect one of `reuse_inventory` / `create_new` / `operator_provided` / `clone_from_inventory` / `unresolved` per alias; write them by editing the Decision column or as `<runDir>/test_objects_decisions.json`, then `--resume`. `--skip-confirm` does not bypass this gate.
 
 **`--skip-confirm`**: Stage 4.5 auto-completes with no user prompt. Each feedback cycle is
 recorded in `events.jsonl` and `task.user_plan_approval_iteration`.

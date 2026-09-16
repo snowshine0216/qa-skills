@@ -25,7 +25,8 @@ const scenariosCell = (row) => {
   const ids = distinct((row.bound_units ?? []).map((unit) => unit.source_scenario_id))
   const shown = ids.slice(0, SCENARIO_ID_LIMIT).join(', ')
   const tail = ids.length > SCENARIO_ID_LIMIT ? ', …' : ''
-  return `${ids.length} scenarios (${row.mutating_scenario_count ?? 0} mutating)${ids.length ? `: ${shown}${tail}` : ''}`
+  const noun = ids.length === 1 && row.kind === 'clone' ? 'scenario' : 'scenarios'
+  return `${ids.length} ${noun} (${row.mutating_scenario_count ?? 0} mutating)${ids.length ? `: ${shown}${tail}` : ''}`
 }
 
 const currentCell = (current) => (current
@@ -51,6 +52,22 @@ const renderWarnings = (warnings) => (warnings?.length
 const renderSummary = (summary) => ['rows', 'reuse_inventory', 'create_new', 'unresolved', 'mutating']
   .map((key) => `${key}: ${summary?.[key] ?? 0}`).join(' · ')
 
+const DIVERSITY_COLUMNS = Object.freeze(['Base', 'Mutating scenarios', 'Clones minted', 'Shared readers', 'Forced shared'])
+
+/** Pure: Fixture diversity summary + per-base counts between Warnings and the table. */
+export function renderDiversitySection(diversity) {
+  const cell = (base) => tableLine([
+    base.alias, String((base.clone_count ?? 0) + (base.forced_shared_mutators ?? 0)),
+    String(base.clone_count ?? 0), String(base.shared_reader_count ?? 0), String(base.forced_shared_mutators ?? 0),
+  ])
+  return [
+    '## Fixture diversity', '',
+    `${diversity?.clone_count ?? 0} clones minted · ${diversity?.mutating_scenario_count ?? 0} mutating scenarios`,
+    '', tableLine(DIVERSITY_COLUMNS), `|${DIVERSITY_COLUMNS.map(() => '---').join('|')}|`,
+    ...(diversity?.bases ?? []).map(cell),
+  ].join('\n')
+}
+
 /** Pure: the operator-facing markdown for a qbt-test-objects-manifest/v1 document. */
 export function renderTestObjectManifestMd(manifest) {
   return [
@@ -65,6 +82,8 @@ export function renderTestObjectManifestMd(manifest) {
     '## Warnings',
     '',
     renderWarnings(manifest.warnings),
+    '',
+    renderDiversitySection(manifest.diversity),
     '',
     '## Test objects',
     '',
@@ -120,6 +139,17 @@ export function parseDecisionRow(cells, columns) {
   return { alias, decision, ...noted }
 }
 
+const CLONE_DECISIONS = Object.freeze(['clone_from_inventory', 'create_new', 'operator_provided', 'unresolved'])
+const BASE_DECISIONS = Object.freeze(['reuse_inventory', 'create_new', 'operator_provided', 'unresolved'])
+
+/** Pure: clone rows reject reuse_inventory; base rows reject clone_from_inventory. */
+export function validateDecisionForRow({ alias, decision, kind }) {
+  const allowed = kind === 'clone' ? CLONE_DECISIONS : BASE_DECISIONS
+  if (!allowed.includes(decision)) {
+    throw decisionError(`${alias}: decision '${decision}' is not valid for kind '${kind}'`)
+  }
+}
+
 const assertManifest = (manifest) => {
   if (manifest?.schema_version !== 1 || !Array.isArray(manifest.rows)) {
     throw decisionError('manifest is not a qbt-test-objects-manifest/v1 document (schema_version 1 with rows[])')
@@ -140,12 +170,15 @@ const indexParsedRows = (parsedRows, knownAliases) => parsedRows.reduce((index, 
 export function parseTestObjectDecisions(markdownText, manifest, { decidedAt } = {}) {
   assertManifest(manifest)
   const aliases = manifest.rows.map((row) => row.alias)
+  const byAlias = new Map(manifest.rows.map((row) => [row.alias, row]))
   const table = extractTable(String(markdownText ?? ''))
   if (!table) throw decisionError(`test objects table not found; expected rows for ${aliases.join(', ')}`)
   const parsed = indexParsedRows(table.rows.map((cells) => parseDecisionRow(cells, table.columns)), new Set(aliases))
   const decisions = aliases.map((alias) => {
     if (!parsed.has(alias)) throw decisionError(`${alias}: manifest row is missing from the table`)
-    return parsed.get(alias)
+    const entry = parsed.get(alias)
+    validateDecisionForRow({ alias, decision: entry.decision, kind: byAlias.get(alias)?.kind })
+    return entry
   })
   return {
     schema_version: 1,

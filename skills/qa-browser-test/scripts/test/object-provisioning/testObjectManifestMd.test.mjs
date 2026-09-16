@@ -10,6 +10,8 @@ import {
   renderTestObjectManifestMd,
 } from '../../lib/object-provisioning/testObjectManifestMd.mjs'
 import { KNOWN_DECISIONS, buildTestObjectManifest, testObjectManifestDigest } from '../../lib/object-provisioning/testObjectManifest.mjs'
+import { applyExclusiveClones } from '../../lib/object-provisioning/exclusiveCloneApply.mjs'
+import { buildCloneCreationSteps } from '../../lib/object-provisioning/cloneSteps.mjs'
 
 const FIXTURE_DIR = new URL('../fixtures/bcin9446-shared-fixture/', import.meta.url)
 const readFixture = (name) => JSON.parse(readFileSync(new URL(name, FIXTURE_DIR), 'utf8'))
@@ -24,6 +26,20 @@ const fixtureManifest = () => buildTestObjectManifest({
   runId: 'BCIN-9446',
   generatedAt: '2026-09-16T00:00:00.000Z',
 })
+
+const appliedFixtureManifest = () => {
+  const aggregate = readFixture('objects_aggregate.json')
+  const scenarios = readFixture('scenarios.json')
+  return buildTestObjectManifest({
+    aggregate: applyExclusiveClones({
+      aggregate, scenarios, buildCreationSteps: buildCloneCreationSteps,
+    }).aggregate,
+    inventoryManifest: readFixture('inventory_reuse_manifest.json'),
+    scenarios,
+    runId: 'BCIN-9446',
+    generatedAt: '2026-09-16T00:00:00.000Z',
+  })
+}
 
 const smallManifest = () => buildTestObjectManifest({
   aggregate: {
@@ -147,5 +163,47 @@ describe('renderTestObjectManifestMd / parseTestObjectDecisions', () => {
     const flipped = { decisions: [{ alias: 'RPT_A', decision: 'create_new' }, { alias: 'RPT_B', decision: 'create_new' }] }
     expect(decisionsDifferFromDefaults(same, manifest)).toBe(false)
     expect(decisionsDifferFromDefaults(flipped, manifest)).toBe(true)
+  })
+
+  it('renders the Fixture diversity section and clone rows and round-trips 59 decisions', () => {
+    const manifest = appliedFixtureManifest()
+    const markdown = renderTestObjectManifestMd(manifest)
+    expect(markdown).toContain('## Fixture diversity')
+    expect(markdown).toMatch(/## Warnings[\s\S]*## Fixture diversity[\s\S]*## Test objects/)
+    expect(markdown).toContain('| Base | Mutating scenarios | Clones minted | Shared readers | Forced shared |')
+    const cloneLine = rowLine(markdown, 'RPT_NormalObjectPrompt__x36')
+    expect(cloneLine).toContain('| clone |')
+    expect(cloneLine).toContain('| exclusive |')
+    expect(cloneLine).toContain('1 scenario (1 mutating): scenario-36')
+    expect(cloneLine).toContain('`clone_from_inventory`')
+
+    const parsed = parseTestObjectDecisions(markdown, manifest)
+    expect(parsed.decisions).toHaveLength(59)
+    expect(Object.fromEntries(parsed.decisions.map((entry) => [entry.alias, entry.decision])))
+      .toEqual(Object.fromEntries(manifest.rows.map((row) => [row.alias, row.decision])))
+  })
+
+  it('throws TEST_OBJECTS_DECISION_INVALID for reuse_inventory on a clone row and clone_from_inventory on a base row', () => {
+    const manifest = {
+      schema_version: 1,
+      rows: [
+        { alias: 'RPT_A', kind: 'strategy_object', decision: 'reuse_inventory' },
+        { alias: 'RPT_A__x01', kind: 'clone', decision: 'clone_from_inventory' },
+      ],
+    }
+    const markdown = [
+      HEADER,
+      `|${['Alias', 'Kind', 'Type', 'Access', 'Isolation', 'Scenarios', 'Current', 'Candidates', 'Decision', 'Note'].map(() => '---').join('|')}|`,
+      '| RPT_A | strategy_object | report | read | shared | 0 scenarios (0 mutating) | — | none | `reuse_inventory` | |',
+      '| RPT_A__x01 | clone | report | mutate | exclusive | 1 scenario (1 mutating): scenario-01 | — | none | `clone_from_inventory` | |',
+    ].join('\n')
+    expectInvalid(() => parseTestObjectDecisions(
+      replaceRow(markdown, 'RPT_A__x01', (line) => swapDecision(line, 'reuse_inventory')),
+      manifest,
+    ), 'RPT_A__x01')
+    expectInvalid(() => parseTestObjectDecisions(
+      replaceRow(markdown, 'RPT_A', (line) => swapDecision(line, 'clone_from_inventory')),
+      manifest,
+    ), 'RPT_A')
   })
 })

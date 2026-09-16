@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { applyExclusiveClones } from '../../lib/object-provisioning/exclusiveCloneApply.mjs'
+import { buildManifest } from '../../lib/coverage-contract/manifestBuilder.mjs'
 import { buildProgressHeader, renderUnitScaffold } from '../../lib/test-plan/progressScaffold.mjs'
 import { validateUnitBlock } from '../../lib/progress-tracking/progressFragment.mjs'
 
@@ -295,5 +297,87 @@ describe('renderUnitScaffold — acceptance checks (Task 8)', () => {
     }
     const text = renderUnitScaffold(manifest.execution_units[0], manifest)
     expect(text).toContain('- [ ] `chk-legacy` metric-data-type = Date (fixture: QA-MetricType-Report)')
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────────
+// S2.5 characterization pin — clone alias reaches a single **Fixture:** line
+// after S2.2 binding rewrite. Renderer is unchanged; this pins R3's fragment
+// consequence on the clone-applied bcin9446 freeze.
+// ─────────────────────────────────────────────────────────────────────────────
+const BCIN9446_FIXTURE_DIR = new URL('../fixtures/bcin9446-shared-fixture/', import.meta.url)
+const CLONE_ALIAS_X36 = 'RPT_NormalObjectPrompt__x36'
+const SHARED_ALIAS_NORMAL = 'RPT_NormalObjectPrompt'
+
+function readBcin9446Fixture(name) {
+  return JSON.parse(readFileSync(new URL(name, BCIN9446_FIXTURE_DIR), 'utf8'))
+}
+
+function cloneAppliedFreeze() {
+  const scenarios = readBcin9446Fixture('scenarios.json')
+  const aggregate = readBcin9446Fixture('objects_aggregate.json')
+  const { aggregate: applied } = applyExclusiveClones({
+    aggregate,
+    scenarios,
+    buildCreationSteps: () => 'stub',
+  })
+  return buildManifest({ parsedPlan: { scenarios }, objectsToCreate: applied })
+}
+
+function findBrowserUnit(manifest, { scenarioId, mode }) {
+  const expectedId = `${scenarioId}--Library-Report--${mode}`
+  return manifest.execution_units.find((unit) => unit.id === expectedId)
+    ?? manifest.execution_units.find((unit) => (
+      unit.source_scenario_id === scenarioId && unit.mode === mode && unit.kind === 'browser'
+    ))
+}
+
+function fixtureLinesOf(text) {
+  return text.split('\n').filter((line) => line.startsWith('**Fixture:**'))
+}
+
+function unitHasTruthyFixture({ unit, checks }) {
+  return (checks || []).some((check) => check.unit_id === unit.id && check.fixture_name)
+}
+
+describe('renderUnitScaffold — exclusive clone fixture line (S2.5)', () => {
+  it('pins the exclusive clone alias on a single Fixture line for both units of a mutating scenario (characterization pin)', () => {
+    const after = cloneAppliedFreeze()
+    if (after.execution_units.length === 162) expect(after.execution_units).toHaveLength(162)
+
+    const authoring = findBrowserUnit(after, { scenarioId: 'scenario-36', mode: 'authoring' })
+    const consumption = findBrowserUnit(after, { scenarioId: 'scenario-36', mode: 'consumption' })
+    const reader = findBrowserUnit(after, { scenarioId: 'scenario-02', mode: 'consumption' })
+    expect(authoring).toBeTruthy()
+    expect(consumption).toBeTruthy()
+    expect(reader).toBeTruthy()
+
+    const authoringText = renderUnitScaffold(authoring, after)
+    const consumptionText = renderUnitScaffold(consumption, after)
+    const readerText = renderUnitScaffold(reader, after)
+    const cloneLine = `**Fixture:** ${CLONE_ALIAS_X36}`
+    expect(authoringText.match(/^\*\*Fixture:\*\* RPT_NormalObjectPrompt__x36$/mg)).toHaveLength(1)
+    expect(fixtureLinesOf(authoringText)).toEqual([cloneLine])
+    expect(consumptionText.match(/^\*\*Fixture:\*\* RPT_NormalObjectPrompt__x36$/mg)).toHaveLength(1)
+    expect(fixtureLinesOf(consumptionText)).toEqual([cloneLine])
+    expect(fixtureLinesOf(readerText)).toEqual([`**Fixture:** ${SHARED_ALIAS_NORMAL}`])
+
+    const readerAuthoring = findBrowserUnit(after, { scenarioId: 'scenario-02', mode: 'authoring' })
+    if (readerAuthoring && unitHasTruthyFixture({ unit: readerAuthoring, checks: after.checks })) {
+      expect(fixtureLinesOf(renderUnitScaffold(readerAuthoring, after)))
+        .toEqual([`**Fixture:** ${SHARED_ALIAS_NORMAL}`])
+    }
+
+    for (const unit of after.execution_units) {
+      const lines = fixtureLinesOf(renderUnitScaffold(unit, after))
+      expect(lines).toHaveLength(1)
+      if (unitHasTruthyFixture({ unit, checks: after.checks })) {
+        expect(lines[0]).not.toBe('**Fixture:** (none)')
+        expect(lines[0]).toMatch(/^\*\*Fixture:\*\* \S/)
+        expect(lines[0]).not.toMatch(/^\*\*Fixture:\*\*\s*$/)
+      } else {
+        expect(lines[0]).toBe('**Fixture:** (none)')
+      }
+    }
   })
 })

@@ -6,6 +6,18 @@
     "category": "EndToEnd",
     "subcategory": "Library-Report consumption to authoring",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5 on a normal object-prompted grid, open the Edit dropdown, choose Edit with current selections, confirm the editor retrieves data without re-prompting, then Save and reopen consumption",
@@ -20,6 +32,18 @@
     "category": "EndToEnd",
     "subcategory": "Library-Report consumption to authoring",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "BCED-1804 analog: QA Summary unsaved-close fallback in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -38,6 +62,18 @@
     "category": "EndToEnd",
     "subcategory": "Library-Report consumption to authoring",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5, choose Edit with current selections, then let the session expire",
@@ -52,6 +88,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Report Edit entry",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1, expand the report shortcut Edit control",
@@ -66,6 +110,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Report Edit entry",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1, expand the report shortcut Edit dropdown",
@@ -80,6 +132,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Report Edit entry",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, append /edit to the Library report URL without choosing Edit with current selections",
@@ -94,6 +158,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Report Edit entry",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "[ANALOG-GATE] BCED-6531 closed high-severity analog from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -112,6 +188,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Report Edit entry",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "[ANALOG-GATE] BCED-6531 closed high-severity analog from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -130,6 +214,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Report Edit entry",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, choose Edit with current selections and watch the editor become ready on the same running instance",
@@ -144,6 +236,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, choose Edit with current selections",
@@ -158,6 +262,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "[ANALOG-GATE] BCED-6521 leftover To Do from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -176,6 +292,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, choose Edit with current selections",
@@ -190,6 +318,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on a grid with at least two distinct sort values, choose Edit with current selections",
@@ -204,6 +344,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on a subtotaled grid with Show totals on, choose Edit with current selections",
@@ -218,6 +370,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on a with-page-by grid, choose Edit with current selections",
@@ -232,6 +396,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "[ANALOG-GATE] BCED-6528 leftover To Do from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -250,6 +426,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, sort the grid in consumption until Undo is enabled, then choose Edit with current selections",
@@ -264,6 +452,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1 on RPT_DisplayForms, change the displayed attribute forms in consumption, then choose Edit with current selections",
@@ -278,6 +478,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1 on RPT_AdvancedSort, apply Advanced Sort on Columns against the chosen criteria in consumption, then choose Edit with current selections",
@@ -292,6 +504,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, update an existing view filter in consumption, then choose Edit with current selections",
@@ -306,6 +530,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, move an object to columns or to rows in consumption, then choose Edit with current selections",
@@ -320,6 +556,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, change a metric number format in consumption, then choose Edit with current selections",
@@ -334,6 +582,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Persist list in the report editor",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, remove an object from the grid in consumption, then choose Edit with current selections",
@@ -348,6 +608,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on an object-prompted report, choose Edit with current selections",
@@ -362,6 +634,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on an element-prompted report, choose Edit with current selections",
@@ -376,6 +660,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-4, continue editing after execute",
@@ -390,6 +682,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1 on an unprompted report, choose Edit with current selections",
@@ -404,6 +708,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on RPT_AttrQualPrompt, answer the required Attribute Qualification prompt, then choose Edit with current selections",
@@ -418,6 +734,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on RPT_MetricQualPrompt, answer the required Metric Qualification prompt, then choose Edit with current selections",
@@ -432,6 +760,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on RPT_HierarchyAttrPrompt, answer the required Attribute in a Hierarchy prompt, then choose Edit with current selections",
@@ -446,6 +786,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on RPT_ValuePrompt, answer the required Value prompt, then choose Edit with current selections",
@@ -460,6 +812,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on RPT_LevelPrompt, answer the required Level prompt, then choose Edit with current selections",
@@ -474,6 +838,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Prompt kinds",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on RPT_NestedPrompt, answer the required nested prompts, then choose Edit with current selections",
@@ -488,6 +864,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Template Prompt",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-4, save with save-with-prompt flags set",
@@ -502,6 +886,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Template Prompt",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-4 using a report with template prompt absent, or with save-with-prompt flags off, save the report",
@@ -531,6 +923,18 @@
         ]
       }
     ],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5 on RPT_NormalObjectPrompt, choose Edit with current selections, apply exactly one declared manipulation, then Save (overwrite the same report and stay in the editor)",
@@ -560,6 +964,18 @@
         ]
       }
     ],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5 on RPT_NormalObjectPrompt, choose Edit with current selections, apply exactly one declared manipulation, then Save and View",
@@ -589,6 +1005,18 @@
         ]
       }
     ],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5 on RPT_NormalObjectPrompt, choose Edit with current selections, apply exactly one declared manipulation, then Save as a new report with a name that does not already exist",
@@ -603,6 +1031,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on RPT_NotInUserLibrary, do not click Add to Library, choose Edit with current selections, change the object-prompt answer to Category Electronics, then Save as a new report with a name that does not already exist",
@@ -632,6 +1072,18 @@
         ]
       }
     ],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5 on RPT_NormalObjectPrompt, choose Edit with current selections, apply exactly one declared manipulation, Save As using the exact name of RPT_OverwriteTarget, and confirm overwrite",
@@ -646,6 +1098,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Open the report editor without coming from consumption, create derived metric DM_Profit, then Save",
@@ -660,6 +1120,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "BCED-1804 analog: QA Summary Pause fallback in context/supporting_issue_summary_BCED-1804_BCIN-9446.md; report Pause-then-save remains required",
@@ -678,6 +1150,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5, choose Edit with current selections, change the object-prompt answer to Category Electronics, then Save with Keep this report prompted checked and use current answers as default selected",
@@ -692,6 +1176,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "RPT_OptionalPrompt aliases RPT_Static. Before this scenario is executed, verify a conversion/setup path that genuinely contains an optional prompt; the supplied static report cannot attest to an optional-to-required transition.",
@@ -706,6 +1202,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5, choose Edit with current selections, change the object-prompt answer to Category Electronics, then Save with Keep this report prompted checked and discard current answers selected",
@@ -720,6 +1228,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5, choose Edit with current selections, update theme to Dark, then Save with Set as template",
@@ -734,6 +1254,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5, choose Edit with current selections, update theme to Dark, then Save as a new report with Set as template",
@@ -748,6 +1276,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5, choose Edit with current selections, update report limits to Max rows 10, then Save with certify report",
@@ -762,6 +1302,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5, choose Edit with current selections, update report limits to Max rows 10, then Save as a new report with certify report",
@@ -776,6 +1324,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-6, choose Edit with current selections, change the view filter to Revenue greater than 5000, then Save and View",
@@ -790,6 +1350,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-6, choose Edit with current selections, create derived metric DM_Profit equal to Revenue minus Cost, then Save as a new report with a name that does not already exist",
@@ -804,6 +1376,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-6, choose Edit with current selections, update theme to Dark, Save As using the exact name of RPT_SqlViewOverwriteTarget, and confirm overwrite",
@@ -818,6 +1402,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Save outcomes",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-5, choose Edit with current selections",
@@ -832,6 +1428,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Drill, link, dossier menu, and report types",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1, drill into the report",
@@ -846,6 +1450,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Drill, link, dossier menu, and report types",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1, follow a link to another report",
@@ -860,6 +1472,14 @@
     "category": "Core Functional Flows",
     "subcategory": "Drill, link, dossier menu, and report types",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Dashboard",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-3, expand the dossier Edit control",
@@ -874,6 +1494,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Drill, link, dossier menu, and report types",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on a subset report, choose Edit with current selections",
@@ -888,6 +1520,18 @@
     "category": "Core Functional Flows",
     "subcategory": "Drill, link, dossier menu, and report types",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on an MDX report, choose Edit with current selections",
@@ -902,6 +1546,14 @@
     "category": "Error Handling / Recovery",
     "subcategory": "Discard and cleanup faults",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "BCED-1804 analog: QA Summary unsaved-close fallback in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -920,6 +1572,18 @@
     "category": "Error Handling / Recovery",
     "subcategory": "Discard and cleanup faults",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, choose Edit with current selections, make no save, then click the authoring x control",
@@ -934,6 +1598,14 @@
     "category": "Error Handling / Recovery",
     "subcategory": "Discard and cleanup faults",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "After USR_Author save-over, sign in as the other consumer and open the same report shortcut",
@@ -948,6 +1620,14 @@
     "category": "Regression / Known Risks",
     "subcategory": "Mutation effectiveness",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Repeat Edit with current selections and ordinary Edit on the same prompted report",
@@ -962,6 +1642,18 @@
     "category": "Regression / Known Risks",
     "subcategory": "Mutation effectiveness",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Dashboard",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Compare the report shortcut Edit dropdown with the dossier Edit dropdown",
@@ -976,6 +1668,14 @@
     "category": "Regression / Known Risks",
     "subcategory": "Template Prompt",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Save a template-prompt report with flags on, then save a flags-off or prompt-absent report",
@@ -990,6 +1690,14 @@
     "category": "Regression / Known Risks",
     "subcategory": "Mutation effectiveness",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Treat a green Library save-over as incomplete until I-Server detach and save-cleanup from BCFR-6242 is merged",
@@ -1004,6 +1712,14 @@
     "category": "Regression / Known Risks",
     "subcategory": "Mutation effectiveness",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Before sign-off, record BCIN-9446 In Progress / 26.10 / due 2026-09-24 / Wei (Irene) Jiang, customer Golden Goose S.p.A. CS1040068 showstopper, BCIN-9777 In Progress with merged PR-1715 and PR-24769, BCFR-6240/6241 To Do with merged PR-13932, BCFR-6242/6243 To Do with no merged I-Server pull request, BCIN-9439 To Do, empty customer and internal defect inventory, and remaining blocking [ANALOG-GATE] items BCED-6528, BCED-6521, BCED-6448, BCED-6531, and BCED-6429 from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -1018,6 +1734,18 @@
     "category": "Regression / Known Risks",
     "subcategory": "BCED-1804 analog regressions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "[ANALOG-GATE] BCED-6448 leftover To Do from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -1036,6 +1764,18 @@
     "category": "Regression / Known Risks",
     "subcategory": "BCED-1804 analog regressions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "[ANALOG-GATE] BCED-6531 closed high-severity analog from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -1054,6 +1794,18 @@
     "category": "Regression / Known Risks",
     "subcategory": "BCED-1804 analog regressions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "[ANALOG-GATE] BCED-6429 closed high-severity analog from BCED-1804 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -1072,6 +1824,14 @@
     "category": "Compatibility",
     "subcategory": "Clients, empty history, and metadata",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Open and save a report from a client that never sends detach 231",
@@ -1086,6 +1846,14 @@
     "category": "Compatibility",
     "subcategory": "Clients, empty history, and metadata",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Use a client that omits detach 231",
@@ -1100,6 +1868,14 @@
     "category": "Security",
     "subcategory": "Shortcut ownership",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, save over the same report after Edit with current selections",
@@ -1114,6 +1890,14 @@
     "category": "i18n",
     "subcategory": "Unfilled locale contract",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "BCED-1804 analog: dashboard localized new Seamless Edit / Edit Without Data strings; this report change reuses the existing Edit with current selections label (context/supporting_issue_summary_BCED-1804_BCIN-9446.md)",
@@ -1132,6 +1916,14 @@
     "category": "Accessibility",
     "subcategory": "Unfilled accessibility contract",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "analog-id exclusion: BCED-1804 Edit-menu Tab/Enter/Space/Arrows re-ask; no new numeric keyboard-budget or contrast oracles (context/supporting_issue_summary_BCED-1804_BCIN-9446.md)",
@@ -1150,6 +1942,18 @@
     "category": "Performance / Resilience",
     "subcategory": "In-memory switch",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "BCED-1804 analog: instance reuse / no extra job BCFR-5843, BCED-4384, BCFR-4566 in context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -1168,6 +1972,14 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "After save-over with incomplete prompt-save flags, reopen the Library report shortcut in consumption.",
@@ -1182,6 +1994,18 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1, drill or follow a link, then choose Edit with current selections when that control is present.",
@@ -1196,6 +2020,18 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2 on a prompted report, choose Edit with current selections.",
@@ -1210,6 +2046,14 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "there are two ways, is modify url to append with /edit 2. directly click the edit button (do not expand the dropdown)",
@@ -1224,6 +2068,14 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-4, edit, execute, further edit, and save a report that already has a template prompt.",
@@ -1238,6 +2090,18 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, choose Edit with current selections and save over the original report shortcut.",
@@ -1252,6 +2116,14 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Dashboard",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-3, open the Library dossier consumption Edit control.",
@@ -1266,6 +2138,14 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-1, open the Library report consumption Edit control.",
@@ -1280,6 +2160,18 @@
     "category": "Clarification covering",
     "subcategory": "Publication expected projection",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "From Common Setup CS-2, open the Edit dropdown and choose Edit with current selections.",
@@ -1294,6 +2186,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Save and View reattach",
@@ -1316,6 +2216,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: attach 1",
@@ -1334,6 +2242,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Execution round and editInLibraryWeb versus editInMstrWeb",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Workstation",
@@ -1360,6 +2276,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: iOS",
@@ -1382,6 +2306,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Android",
@@ -1404,6 +2336,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Developer",
@@ -1422,6 +2362,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: BI Web",
@@ -1440,6 +2388,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Execution round and Embedding SDK",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: embedded-application host",
@@ -1458,6 +2414,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Operator overlay: History List",
@@ -1476,6 +2440,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Pendo",
@@ -1494,6 +2466,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: feature flag",
@@ -1512,6 +2492,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Operator overlay: incremental fetch",
@@ -1534,6 +2522,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Operator overlay: maximize",
@@ -1556,6 +2552,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Operator overlay: info-window",
@@ -1578,6 +2582,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "analog-id exclusion: leftover To Do BCED-6522, BCED-6427; closed high-severity BCED-6533, BCED-6597, BCED-6596, BCED-6582, BCED-6524, BCED-6506, BCED-6497, BCED-6432, BCED-6426, BCED-6425 from context/supporting_issue_summary_BCED-1804_BCIN-9446.md",
@@ -1596,6 +2608,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Operator overlay: localized menu labels",
@@ -1614,6 +2634,14 @@
     "category": "Out of Scope / Assumptions",
     "subcategory": "Named coordinates and 26.10 exclusions",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: data-type",
@@ -1632,6 +2660,14 @@
     "category": "Platform",
     "subcategory": "Workstation",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Workstation",
@@ -1654,6 +2690,18 @@
     "category": "Upgrade",
     "subcategory": "26.10 Library web",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      },
+      {
+        "surface": "Library-Report",
+        "mode": "authoring"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Execute on 26.10 Library web with merged PR-1715, PR-24769, and PR-13932",
@@ -1668,6 +2716,14 @@
     "category": "UI Responsive",
     "subcategory": "Mobile View",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Mobile View",
@@ -1686,6 +2742,14 @@
     "category": "UI Responsive",
     "subcategory": "Tablet View",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Tablet View",
@@ -1704,6 +2768,14 @@
     "category": "Pendo",
     "subcategory": "Analytics Tracking Verification",
     "iterates": [],
+    "matrix": [
+      {
+        "surface": "Library-Report",
+        "mode": "consumption"
+      }
+    ],
+    "requires_capabilities": [],
+    "fixture_isolation": null,
     "steps": [
       {
         "action": "Exclusion: Pendo",

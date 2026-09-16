@@ -4,8 +4,10 @@
 // joins, and the current/target/evidence projections of one aggregate entry.
 // Split out so the builder stays under the 200-line module limit; covered
 // through testObjectManifest.test.mjs.
+import { deriveAccessMode, deriveIsolation } from './accessMode.mjs'
 import { entryIdentity } from './inventoryReuseDecision.mjs'
 
+export const KNOWN_KINDS = Object.freeze(['strategy_object', 'standalone_file', 'missing', 'clone'])
 const KIND_BY_COLLECTION = Object.freeze({ standalone_files: 'standalone_file', strategy_objects: 'strategy_object' })
 const BINDING_COLLECTIONS = Object.freeze({ iteration_fixture_bindings: 'iteration', acceptance_fixture_bindings: 'acceptance' })
 const OPTIONAL_UNIT_FIELDS = Object.freeze(['dimension', 'value', 'surface'])
@@ -109,4 +111,62 @@ export function evidenceStatusFor(entry) {
   if (!entry) return 'none'
   if (listOf(entry, 'components').some(hasVerification)) return 'live'
   return entry.object_id ? 'advisory' : 'none'
+}
+
+/** Pure: clone entries live in strategy_objects but the row kind is 'clone'. */
+export function rowKind(owned) {
+  if (!owned) return 'missing'
+  if (owned.entry?.source === 'clone') return 'clone'
+  return owned.kind
+}
+
+/** Pure: exclusive+source for clone rows; shared+null for every base. */
+export function isolationFields({ kind, entry, scenariosById }) {
+  if (kind !== 'clone') return { isolation: 'shared', isolation_source: null }
+  const owner = scenariosById.get(entry?.clone_owner?.scenario_id)
+  return { isolation: 'exclusive', isolation_source: deriveIsolation({ scenario: owner }).source }
+}
+
+/** Pure: stamp each base row with the number of clone rows that name it. */
+export function applyCloneCounts(rows) {
+  const counts = rows.reduce((acc, row) => (
+    row.kind === 'clone' && row.clone_of
+      ? { ...acc, [row.clone_of]: (acc[row.clone_of] ?? 0) + 1 }
+      : acc
+  ), {})
+  return rows.map((row) => ({ ...row, clone_count: counts[row.alias] ?? 0 }))
+}
+
+const distinctIds = (values) => [...new Set(values.filter(Boolean))]
+
+function binderKind(scenario) {
+  const { isolation } = deriveIsolation({ scenario })
+  if (isolation === 'exclusive') return 'exclusive'
+  return deriveAccessMode({ scenario }) === 'mutate' ? 'forced' : 'reader'
+}
+
+function countBinders(row, scenariosById, kind) {
+  return distinctIds((row.bound_units ?? []).map((unit) => unit.source_scenario_id))
+    .filter((id) => binderKind(scenariosById.get(id)) === kind).length
+}
+
+/** Pure: digest-visible diversity counts from rows (forced_shared_mutators is a count). */
+export function buildDiversity({ rows, scenariosById }) {
+  const mutating = distinctIds(rows.flatMap((row) => (row.bound_units ?? [])
+    .map((unit) => unit.source_scenario_id)
+    .filter((id) => deriveAccessMode({ scenario: scenariosById.get(id) }) === 'mutate')))
+  const bases = rows
+    .filter((row) => row.kind !== 'clone')
+    .map((row) => ({
+      alias: row.alias,
+      clone_count: row.clone_count ?? 0,
+      shared_reader_count: countBinders(row, scenariosById, 'reader'),
+      forced_shared_mutators: countBinders(row, scenariosById, 'forced'),
+    }))
+    .filter((base) => base.clone_count > 0 || base.forced_shared_mutators > 0)
+  return {
+    clone_count: rows.filter((row) => row.kind === 'clone').length,
+    mutating_scenario_count: mutating.length,
+    bases,
+  }
 }

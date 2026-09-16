@@ -13,6 +13,7 @@
 // alone: it owns the phase ORDER and nothing else.
 import { readObjectsManifest } from './objectsManifest.mjs'
 import { applyDecisionsOnce } from './testObjectDecisions.mjs'
+import { resolveCloneRoutesOnce } from './cloneRecipe.mjs'
 import { readEvents } from '../unit-commit/eventsLogger.mjs'
 import { dispatchMatrixObjectCreation } from './objectMatrixDispatch.mjs'
 import { applyProfileSnapshotMerge } from './objectProfileMerge.mjs'
@@ -117,7 +118,7 @@ function advanceStartedLifecycles(opts) {
 }
 
 async function runStartedObjectCreation(state, opts) {
-  const manifest = await applyDecisionsOnce(opts.runDir, await readObjectsManifest(opts.runDir))
+  const manifest = await resolveCloneRoutesOnce(opts.runDir, await applyDecisionsOnce(opts.runDir, await readObjectsManifest(opts.runDir)))
   if (!manifest) return finishObjectCreation(state, {
     runDir: opts.runDir, anyCreated: false, skippedReason: 'objects_to_create.json not found',
   })

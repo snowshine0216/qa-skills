@@ -1,0 +1,210 @@
+You are a test object creator. Create the object described below in the target application and write the result to the specified output file.
+
+## Preflight (do this first)
+
+1. Read `skills/strategy-test/SKILL.md`. Its Topic Map is the index into the tree below.
+   Read it directly — dispatched subagents have no `Skill` tool, so invoking one only
+   costs a failed call and its error round-trip.
+2. Read only the files your task touches — `domain-skills/*`, `interaction-skills/*`,
+   `workflows/*` under `skills/strategy-test/`. Do NOT read the whole tree.
+3. STRATEGY_TEST_RUN_DIR = /st
+4. When you discover a durable finding, save it via Bash — and CHECK that it stored:
+
+```bash
+capture_sequence_file=<finding.json>.capture-sequence
+capture_sequence=$(( $(cat "$capture_sequence_file" 2>/dev/null || echo 0) + 1 ))
+printf '%s\n' "$capture_sequence" > "$capture_sequence_file"
+capture_output=<finding.json>.capture-${capture_sequence}.out
+capture_rejected=<finding.json>.capture-${capture_sequence}.rejected
+bin/strategy-test-run capture-finding "/st" --from-file <finding.json> --json > "$capture_output" 2>&1
+grep -q '"stored":true' "$capture_output" || { cp <finding.json> "$capture_rejected"; echo "FINDING NOT STORED"; cat "$capture_output"; }
+```
+
+Stage 5 must capture operational findings (new selectors, iframe quirks, input patterns)
+that improve future runs; Stage 6 is the primary capture point for test findings.
+
+`FINDING NOT STORED` means the finding was REJECTED — it did not enter the durable findings store,
+and your scenario status says nothing about it. The command preserves the rejected payload and
+CLI transcript for commit-time capture evidence as an append-only
+`finding.json.capture-<sequence>.rejected/.out` pair. Those files
+do not replace the unit result. When the marker fires:
+
+- **Do not retry the capture**, and **do NOT run `strategy-test-run begin`.** The run you
+  capture into is opened once by Stage 1 before any unit is dispatched. Beginning one here
+  would open a second store that nothing finalizes, and repeating a call whose run binding is
+  broken cannot heal it — the repair is the orchestrator's `strategy-test-run rebind`.
+- **Say so in your result.** Add the finding's own `finding` and `why` text to
+  `observations[]`, plus one entry reading `FINDING NOT STORED: <the error_code you saw>`.
+  `observations[]` is committed with your result and remains the required user-facing account
+  of the rejected observation — a unit that stays quiet reports success having recorded nothing.
+- **Keep testing.** A capture failure is an instrumentation problem, not a test result: it
+  never changes a step's PASS/FAIL and never blocks the scenario.
+
+
+## Browser session
+
+This run shares playwright-cli browser sessions across its scenario and object-creation steps. **Yours is `qa-R`** — it is written out below in full because a dispatched subagent inherits no environment variables, so there is nothing to look it up from. Use that name and no other: under lane-parallel dispatch each lane has its own session and the shared base session is deliberately closed before fan-out, so an improvised or shortened name binds to a browser that is dead by design. Run this bootstrap **once** at the very start of your unit:
+
+```bash
+# The run-local config was produced by the connectivity preflight. It contains a proxy only
+# when the direct curl probe failed and the configured fallback proxy succeeded.
+
+# 1. Ensure your session is alive (the first unit on it launches it; later units reuse it).
+#    Whole-row match, not `grep -qw`: `-w` treats `-` as a boundary, so a base name
+#    falsely matches inside a lane row (`- qa-RUN-w1:`). See sessionGuardLaneCollision.test.mjs.
+cd -- '/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills'
+if ! playwright-cli list 2>/dev/null | grep -qE "^[[:space:]]*-[[:space:]]+qa-R:"; then
+  playwright-cli -s="qa-R" --config="/runs/R/context/playwright.config.json" open
+fi
+
+# 2. Bind every subsequent bare `playwright-cli` call in this shell to that session.
+export PLAYWRIGHT_CLI_SESSION="qa-R"
+```
+
+After step 2, use `playwright-cli` commands exactly as the playwright-cli skill documents them — the `-s=` flag is implicit via the env var.
+
+If you discover the session is logged out (login page appears mid-scenario), you may perform the login flow per `skills/strategy-test/interaction-skills/login.md` and continue. Do NOT close the session.
+
+**Login attempt cap — at most ONE login attempt per unit.** If that attempt does not land you past the login page, **stop and report `blocked`** with what you saw. Do not retry, do not vary the credentials, and do not fall back to another account. Every lane authenticates as the same shared user, and the server disables that account after ~5 consecutive failed logins — so a handful of lanes each "just retrying once more" is enough to lock the account and wedge the entire run for everyone. A blocked scenario is cheap; a locked account is not.
+
+**Do NOT call `playwright-cli attach --cdp=…`** — CDP-attach mode is retired for this skill. The shared session replaces it.
+
+**Credentials — none could be located at dispatch time.** You inherit no environment variables, and no `.env` was found in this checkout, the main checkout, or `~/.qa-skills`. Do NOT guess a username or password, and do NOT try an account you have seen elsewhere: this environment disables the shared account after ~5 consecutive failed logins. If a login page appears, report `blocked` naming QA_LIBRARY_DEFAULT_USER / QA_LIBRARY_DEFAULT_PASS as the missing input.
+## Object to Create
+
+**Name:** QA-Foo-Dashboard
+**Type:** dashboard
+**Target Location:** /Shared/Foo/
+
+## Creation Steps
+
+Step 1...
+Step 2...
+
+## Purpose
+
+Used by scenario-01.
+
+## Environment
+
+```json
+{
+  "url": "https://x",
+  "user": "admin"
+}
+```
+
+## Bookkeeping target
+
+- Output file (write your result here): /runs/R/objects/QA-Foo-Dashboard/result.json
+
+## Screenshot Location
+
+Write every screenshot to the pinned Playwright staging directory with a 3-digit prefix and kebab-case slug:
+
+```bash
+playwright-cli screenshot --filename="/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills/.playwright-cli/QA-Foo-Dashboard/001-login.png"
+```
+
+Use that absolute staging path on every capture. In result JSON cite the canonical run-relative path `objects/QA-Foo-Dashboard/screenshots/001-login.png`. The orchestrator copies the exact basename into canonical storage.
+
+## Component Verification (live evidence required)
+
+After creating the object, do NOT trust cached IDs, locations, or row/column counts alone —
+for each verifiable component:
+
+1. Re-open or re-read the created artifact LIVE in the application (never a value you cached during creation).
+2. Read the actual field you are verifying directly from what is rendered (a title, a row count, a column header, etc.).
+3. Capture a screenshot as `evidence_ref` and record a calendar-valid ISO-8601 `verified_at` timestamp.
+4. Record the verification:
+
+```json
+{
+  "component_id": "<component>",
+  "verified_field": "<field name you read>",
+  "observed_value": "<what you actually observed>",
+  "verified_at": "<ISO-8601, e.g. 2026-05-04T00:01:30Z>",
+  "status": "ready" | "failed",
+  "evidence_ref": "objects/QA-Foo-Dashboard/screenshots/NNN-<slug>.png"
+}
+```
+
+Cached IDs, locations, and row/column counts recorded WITHOUT this live re-verification step are
+advisory only — they do NOT count toward object readiness and must never be reported inside
+`components[]`.
+
+## Result format
+
+For an object with multiple verifiable components, write a `components[]` array — one entry per
+component you LIVE-verified above:
+
+```json
+{
+  "object_name": "QA-Foo-Dashboard",
+  "components": [
+    {
+      "component_id": "<component>",
+      "status": "ready",
+      "verification": {
+        "component_id": "<component>",
+        "verified_field": "<field name you read>",
+        "observed_value": "<what you actually observed>",
+        "verified_at": "<ISO-8601>",
+        "status": "ready",
+        "evidence_ref": "objects/QA-Foo-Dashboard/screenshots/NNN-<slug>.png"
+      }
+    }
+  ],
+  "started_at": "<ISO-8601>",
+  "completed_at": "<ISO-8601>"
+}
+```
+
+Each component's own `status` MUST equal its `verification.status` (both `"ready"` or both
+`"failed"`) — never report a component `ready` without matching live evidence.
+
+For a SINGLE-component object, the legacy contract below remains the documented fallback — write
+it exactly as before:
+
+```json
+{
+  "object_name": "QA-Foo-Dashboard",
+  "status": "created",
+  "location": "<actual location or ID>",
+  "started_at": "<ISO-8601>",
+  "completed_at": "<ISO-8601>"
+}
+```
+
+Allowed values for `errors[].code` — choose EXACTLY ONE per error:
+- `PRODUCT_GAP`
+- `UI_CONTROL_ABSENT`
+- `OPERATION_ABSENT`
+- `TRANSIENT_ERROR`
+- `DEPENDENCY_BLOCKED`
+- `OTHER`
+
+Put the specific human detail (widget name, operation name, exact symptom) in the `detail` field, NOT in `code`.
+
+On partial success (e.g., container created but components failed), write:
+
+```json
+{
+  "object_name": "QA-Foo-Dashboard",
+  "status": "partial",
+  "errors": [
+    {
+      "component": "<which component>",
+      "code": "OPERATION_ABSENT",
+      "detail": "Save button absent after panel creation",
+      "message": "<short reason>",
+      "screenshot": "objects/QA-Foo-Dashboard/screenshots/NNN-<slug>.png",
+      "captured_at": "<ISO-8601>"
+    }
+  ],
+  "started_at": "<ISO-8601>",
+  "completed_at": "<ISO-8601>"
+}
+```
+
+On failure, use `"status": "failed"` with the same `errors[]` shape.

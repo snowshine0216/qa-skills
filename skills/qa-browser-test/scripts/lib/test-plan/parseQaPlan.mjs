@@ -38,7 +38,11 @@ import {
   isCapabilityAnnotationLine,
   parseFixtureLine, parseProvidesLine, parseRequiresLine,
 } from '../../../../../lib/fixture-capabilities.mjs'
-import { indentLevel, stripBullet, liftLeadingDeclarations } from './leadingDeclarations.mjs'
+import { FIXTURE_ISOLATION_RE } from './planGrammar.mjs'
+import {
+  indentLevel, stripBullet, liftLeadingDeclarations,
+  collectStrayFixtureIsolation, resolveFixtureIsolation,
+} from './leadingDeclarations.mjs'
 
 // Position-agnostic: matches a <P#> tag (any digit count, so <P0> is included) either
 // LEADING or TRAILING the text, capturing the digits in whichever alternative matched.
@@ -104,7 +108,7 @@ function parseSteps(lines, startIdx) {
     // ordinary prose — a step's expected-result text may legitimately read
     // "Fixture: Setup" — and position is what disambiguates the two, exactly as
     // it does for the preamble scan (see parseFixtureCapabilities).
-    if (level === STEP_MIN_LEVEL && isCapabilityAnnotationLine(text)) continue
+    if (level === STEP_MIN_LEVEL && (isCapabilityAnnotationLine(text) || FIXTURE_ISOLATION_RE.test(text))) continue
     region.push({ level, text })
   }
 
@@ -287,7 +291,7 @@ export function parseQaPlan(markdownText) {
       // Iterates / Requires fixture capabilities / Risk refs. A malformed
       // Iterates leaf (parses to null) stops the run and is handed to parseSteps
       // as an ordinary step (lenient, ADR 0012).
-      const { stepStart, matrix, iterates, requiresCapabilities } =
+      const { stepStart, matrix, iterates, requiresCapabilities, fixtureIsolationValues } =
         liftLeadingDeclarations(lines, i + 1)
       const steps = parseSteps(lines, stepStart)
 
@@ -307,8 +311,9 @@ export function parseQaPlan(markdownText) {
         .flatMap((rawLine) => parseRequiresLine(stripBullet(rawLine))?.requirements ?? [])
         .filter((requirement) => !requiresCapabilities.some((known) => known.token === requirement.token && known.value === requirement.value))
 
+      const id = `scenario-${String(scenarioCount).padStart(2, '0')}`
       scenarios.push({
-        id: `scenario-${String(scenarioCount).padStart(2, '0')}`,
+        id,
         title,
         category: currentCategory,
         subcategory: currentSubcategory,
@@ -317,6 +322,11 @@ export function parseQaPlan(markdownText) {
         matrix,
         iterates,
         requires_capabilities: [...requiresCapabilities, ...strayRequires],
+        fixture_isolation: resolveFixtureIsolation({
+          leadingValues: fixtureIsolationValues,
+          strayValues: collectStrayFixtureIsolation(rawLines),
+          scenarioId: id,
+        }),
         rawText: rawLines.map((l) => l.trimStart()).join('\n'),
       })
     }

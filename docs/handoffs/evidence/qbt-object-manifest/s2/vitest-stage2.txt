@@ -1,0 +1,748 @@
+
+ RUN  v4.1.10 /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills
+
+ ❯ skills/qa-browser-test/scripts/test/runStageKnowledgeSave.test.mjs (4 tests | 1 failed) 4639ms
+     × removes assigned fixture roots while skipping unassigned paths 2379ms
+ ❯ skills/qa-browser-test/scripts/test/runStageInitStrategyTest.test.mjs (5 tests | 1 failed) 4841ms
+     × writes strategy_test_run_dir to run.json and creates the runs root dir 2279ms
+ ❯ skills/qa-browser-test/scripts/test/testHelpers.test.mjs (8 tests | 2 failed) 3992ms
+     × gives every caller a distinct tree that still contains the whole base recipe 903ms
+     × folds a recipe into the same single commit, and keeps recipes apart 1221ms
+ ❯ skills/qa-browser-test/scripts/test/initEnvsSchema.test.mjs (2 tests | 1 failed) 1294ms
+     × writes envs structure (without passwords) when QA_BROWSER_ENVS_JSON is provided 869ms
+ ❯ skills/qa-browser-test/scripts/test/runStageRetrySkipped.test.mjs (1 test | 1 failed) 851ms
+     × re-runs knowledge_save when previously skipped 851ms
+(node:24052) [DEP0187] DeprecationWarning: Passing invalid argument types to fs.existsSync is deprecated
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Reset dependency_classification to pending for /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-jauM5v
+/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-jauM5v/objects_to_create is left in place — re-running Stage 2 will refuse to overwrite it (OBJECTS_ALREADY_EXISTS) with a newly-classified aggregate unless it is removed first; remove /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-jauM5v/objects_to_create before re-running dependency_classification.
+Reset dependency_classification to pending for /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-2Qg5bi
+/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-2Qg5bi/objects_to_create is left in place — re-running Stage 2 will refuse to overwrite it (OBJECTS_ALREADY_EXISTS) with a newly-classified aggregate unless it is removed first; remove /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-2Qg5bi/objects_to_create before re-running dependency_classification.
+Reset dependency_classification to pending for /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-2Qg5bi
+/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-2Qg5bi/objects_to_create is left in place — re-running Stage 2 will refuse to overwrite it (OBJECTS_ALREADY_EXISTS) with a newly-classified aggregate unless it is removed first; remove /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/reset-depcls-2Qg5bi/objects_to_create before re-running dependency_classification.
+(node:26057) [DEP0187] DeprecationWarning: Passing invalid argument types to fs.existsSync is deprecated
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  skills/qa-browser-test/scripts/test/initEnvsSchema.test.mjs > Stage 1 init — multi-env environment.json > writes envs structure (without passwords) when QA_BROWSER_ENVS_JSON is provided
+Error: cp -Rpc /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/. /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi exited 1: cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/00: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/00: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/00: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/37: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/01: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/06: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/0f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/a6: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/a6: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/a6: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/c5: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/c2: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/cb: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/ce: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/e0: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/46: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/2c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/79: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/2d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/41: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/1b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/77: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/48: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/70: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/1e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/84: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/4a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/24: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/23: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/4f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/8d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/15: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/85: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/1d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/71: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/76: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/1c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/82: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/49: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/40: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/2e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/2b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/47: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/78: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/8b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/13: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/7f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/14: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/8e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/25: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-XkFXBi/./.git/objects/25: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-405jky/./.git/objects/25: No such file or directory
+ ❯ mustSpawn skills/qa-browser-test/scripts/test/testHelpers.mjs:70:11
+     68|   if (result.status !== 0) {
+     69|     const stderr = result.stderr?.toString().trim() || ''
+     70|     throw new Error(`${cmd} ${args.join(' ')} exited ${result.status}$…
+       |           ^
+     71|   }
+     72|   return result
+ ❯ createStrategyTestRepoFixture skills/qa-browser-test/scripts/test/testHelpers.mjs:152:3
+ ❯ skills/qa-browser-test/scripts/test/initEnvsSchema.test.mjs:52:36
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  skills/qa-browser-test/scripts/test/runStageInitStrategyTest.test.mjs > runStage init — strategy-test-run begin integration > writes strategy_test_run_dir to run.json and creates the runs root dir
+Error: cp -Rpc /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/. /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm exited 1: cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/00: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/00: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/00: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/09: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/30: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/37: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/08: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/08: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/08: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/01: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/06: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/39: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/39: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/39: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/0f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/0a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/0a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/0a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/a1: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/a1: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/a1: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/c5: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/c2: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/cb: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/ce: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/e0: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/46: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/2c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/79: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/2d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/41: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/83: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/83: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/83: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/1b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/77: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/48: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/70: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/1e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/84: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/4a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/24: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/23: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/4f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/8d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/15: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/12: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/12: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/12: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/8c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/8c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/8c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/85: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/1d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/71: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/76: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/1c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/82: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/49: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/40: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/2e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/2b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/47: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/78: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/8b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/13: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/7f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/7a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/7a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/7a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/14: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/8e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/22: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/22: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/22: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/25: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-yQzcDm/./.git/objects/25: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-If3z9r/./.git/objects/25: No such file or directory
+ ❯ mustSpawn skills/qa-browser-test/scripts/test/testHelpers.mjs:70:11
+     68|   if (result.status !== 0) {
+     69|     const stderr = result.stderr?.toString().trim() || ''
+     70|     throw new Error(`${cmd} ${args.join(' ')} exited ${result.status}$…
+       |           ^
+     71|   }
+     72|   return result
+ ❯ createStrategyTestRepoFixture skills/qa-browser-test/scripts/test/testHelpers.mjs:152:3
+ ❯ skills/qa-browser-test/scripts/test/runStageInitStrategyTest.test.mjs:45:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  skills/qa-browser-test/scripts/test/runStageInitStrategyTest.test.mjs > runStage init — strategy-test-run begin integration > writes strategy_test_run_dir to run.json and creates the runs root dir
+TypeError: The "path" argument must be of type string or an instance of Buffer or URL. Received undefined
+ ❯ skills/qa-browser-test/scripts/test/runStageInitStrategyTest.test.mjs:56:5
+     54|   })
+     55|   afterEach(() => {
+     56|     rmSync(repoRoot, { recursive: true, force: true })
+       |     ^
+     57|     rmSync(runDir, { recursive: true, force: true })
+     58|     rmSync(runsRoot, { recursive: true, force: true })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  skills/qa-browser-test/scripts/test/runStageKnowledgeSave.test.mjs > runStage knowledge_save — finalize integration > removes assigned fixture roots while skipping unassigned paths
+Error: cp -Rpc /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/. /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n exited 1: cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/00: failed to copy ACLs: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/09: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/30/be8da33ae1d72f01bc855441cebc5047e2d059: clonefile failed: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/30/3794584ff21cd218c28994fbebea9142d49be8: clonefile failed: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/30: failed to copy ACLs: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/37: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/08: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/08: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/08: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/01: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/06: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/39: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/39: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/39: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/0f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/0a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/0a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/0a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/a1: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/a1: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/a1: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/c5: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/c2: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/cb: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/ce: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/e0: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/46: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/2c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/79: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/2d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/41: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/83: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/83: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/83: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/1b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/77: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/48: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/70: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/1e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/84: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/4a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/24: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/23: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/4f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/8d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/15: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/12: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/12: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/12: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/8c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/8c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/8c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/85: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/1d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/71: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/76: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/1c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/82: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/49: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/40: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/2e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/2b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/47: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/78: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/8b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/13: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/7f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/7a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/7a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/7a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/14: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/8e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/22: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/22: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/22: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/25: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-tvFf3n/./.git/objects/25: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-49nff8/./.git/objects/25: No such file or directory
+ ❯ mustSpawn skills/qa-browser-test/scripts/test/testHelpers.mjs:70:11
+     68|   if (result.status !== 0) {
+     69|     const stderr = result.stderr?.toString().trim() || ''
+     70|     throw new Error(`${cmd} ${args.join(' ')} exited ${result.status}$…
+       |           ^
+     71|   }
+     72|   return result
+ ❯ createStrategyTestRepoFixture skills/qa-browser-test/scripts/test/testHelpers.mjs:152:3
+ ❯ skills/qa-browser-test/scripts/test/runStageKnowledgeSave.test.mjs:88:32
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  skills/qa-browser-test/scripts/test/runStageRetrySkipped.test.mjs > runStage — RECONCILE_PROGRESS lifts skipped → pending > re-runs knowledge_save when previously skipped
+Error: cp -Rpc /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/. /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc exited 1: cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/00: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/00: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/00: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/09: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/37: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/01: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/06: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/0f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/a6: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/a6: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/a6: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/c5: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/c2: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/e7/580fee47da1d3ff8878e5af888277522eda3f9: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/e7/836b1c3b339d692627c4e0353172a63357a736: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/e7: failed to copy ACLs: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/cb: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/ce: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/e0: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/46: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/2c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/79: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/2d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/41: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/1b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/77: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/48: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/70: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/1e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/84: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/4a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/24: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/23: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/4f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/8d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/15: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/85: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/1d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/71: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/76: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/1c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/82: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/49: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/40: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/2e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/2b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/47: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/78: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/8b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/13: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/7f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/14: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/8e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/25: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-9aGWHc/./.git/objects/25: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-Q7QOrQ/./.git/objects/25: No such file or directory
+ ❯ mustSpawn skills/qa-browser-test/scripts/test/testHelpers.mjs:70:11
+     68|   if (result.status !== 0) {
+     69|     const stderr = result.stderr?.toString().trim() || ''
+     70|     throw new Error(`${cmd} ${args.join(' ')} exited ${result.status}$…
+       |           ^
+     71|   }
+     72|   return result
+ ❯ createStrategyTestRepoFixture skills/qa-browser-test/scripts/test/testHelpers.mjs:152:3
+ ❯ skills/qa-browser-test/scripts/test/runStageRetrySkipped.test.mjs:19:36
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  skills/qa-browser-test/scripts/test/testHelpers.test.mjs > createStrategyTestRepoFixture — isolation > gives every caller a distinct tree that still contains the whole base recipe
+Error: cp -Rpc /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/. /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa exited 1: cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/01: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/06: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/0f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/c5: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/c2: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/cb: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/ce: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/46: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/2c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/79: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/2d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/41: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/1b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/77: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/48: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/70: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/1e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/84: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/4a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/24: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/23: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/4f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/8d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/15: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/85: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/1d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/71: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/76: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/1c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/82: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/49: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/40: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/2e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/2b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/47: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/78: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/8b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/13: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/7f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/14: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/8e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/25: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-8MTDEa/./.git/objects/25: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-SzdYkD/./.git/objects/25: No such file or directory
+ ❯ mustSpawn skills/qa-browser-test/scripts/test/testHelpers.mjs:70:11
+     68|   if (result.status !== 0) {
+     69|     const stderr = result.stderr?.toString().trim() || ''
+     70|     throw new Error(`${cmd} ${args.join(' ')} exited ${result.status}$…
+       |           ^
+     71|   }
+     72|   return result
+ ❯ createStrategyTestRepoFixture skills/qa-browser-test/scripts/test/testHelpers.mjs:152:3
+ ❯ fixture skills/qa-browser-test/scripts/test/testHelpers.test.mjs:43:16
+ ❯ skills/qa-browser-test/scripts/test/testHelpers.test.mjs:66:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  skills/qa-browser-test/scripts/test/testHelpers.test.mjs > createStrategyTestRepoFixture — isolation > folds a recipe into the same single commit, and keeps recipes apart
+Error: cp -Rpc /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/. /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG exited 1: cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/07: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/07: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/07: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/00: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/00: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/00: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/09: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/09: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/31: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/31: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/31: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/3a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/3a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/3a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/3f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/3f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/3f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/37: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/37: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/08: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/08: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/08: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/01: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/01: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/06: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/06: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/55: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/55: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/55: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/63/8648fc83f8768ef86965c520c0c7737ee53637: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/63: failed to copy ACLs: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/0f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/0f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/64: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/64: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/64: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/a8/7f8a8fa10438e014157158f43f9d15b642ba4a: clonefile failed: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/a8: failed to copy ACLs: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/b0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/a6: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/a6: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/a6: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/a1: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/a1: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/a1: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/c5: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/c5: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/c2: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/c2: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/e7/580fee47da1d3ff8878e5af888277522eda3f9: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/e7/836b1c3b339d692627c4e0353172a63357a736: clonefile failed: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/e7: failed to copy ACLs: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/cb: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/cb: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/ce: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/ce: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/e0: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/e0: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/46: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/46: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/2c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/2c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/79: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/79: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/2d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/2d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/41: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/41: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/83: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/83: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/83: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/1b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/1b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/77: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/77: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/48: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/48: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/70: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/70: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/1e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/1e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/84: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/84: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/4a: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/4a: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/24: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/24: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/23: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/23: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/4f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/4f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/8d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/8d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/15: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/15: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/12: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/12: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/12: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/8c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/8c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/8c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/85: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/85: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/1d: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/1d: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/71: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/71: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/76: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/76: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/1c: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/1c: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/82: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/82: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/49: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/49: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/40: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/40: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/2e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/2e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/2b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/2b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/47: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/47: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/78: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/78: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/8b: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/8b: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/13: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/13: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/7f: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/7f: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/14: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/14: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/8e: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/8e: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/22: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/22: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/22: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/25: unable to copy extended attributes to /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-repo-LUH7qG/./.git/objects/25: No such file or directory
+cp: /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/st-template-LGBW3K/./.git/objects/25: No such file or directory
+ ❯ mustSpawn skills/qa-browser-test/scripts/test/testHelpers.mjs:70:11
+     68|   if (result.status !== 0) {
+     69|     const stderr = result.stderr?.toString().trim() || ''
+     70|     throw new Error(`${cmd} ${args.join(' ')} exited ${result.status}$…
+       |           ^
+     71|   }
+     72|   return result
+ ❯ createStrategyTestRepoFixture skills/qa-browser-test/scripts/test/testHelpers.mjs:152:3
+ ❯ fixture skills/qa-browser-test/scripts/test/testHelpers.test.mjs:43:16
+ ❯ skills/qa-browser-test/scripts/test/testHelpers.test.mjs:133:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+
+ Test Files  5 failed | 424 passed | 1 skipped (430)
+      Tests  6 failed | 6252 passed | 11 skipped (6271)
+   Start at  15:46:26
+   Duration  504.38s (transform 3.01s, setup 28.89s, import 12.39s, tests 435.22s, environment 19ms)
+

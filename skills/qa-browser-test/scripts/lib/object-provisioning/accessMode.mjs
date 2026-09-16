@@ -17,3 +17,15 @@ export function deriveAccessMode({ scenario }) {
   const steps = Array.isArray(scenario?.steps) ? scenario.steps : []
   return steps.some(stepMutates) ? 'mutate' : 'read'
 }
+
+export const ISOLATION_MODES = ['exclusive', 'shared']
+
+/** Pure: declared fixture_isolation wins; else exclusive iff mutate, else shared. */
+export function deriveIsolation({ scenario }) {
+  const declared = scenario?.fixture_isolation
+  if (ISOLATION_MODES.includes(declared)) return { isolation: declared, source: 'declared' }
+  return {
+    isolation: deriveAccessMode({ scenario }) === 'mutate' ? 'exclusive' : 'shared',
+    source: 'derived',
+  }
+}

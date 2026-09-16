@@ -105,6 +105,26 @@ describe('partitionObjectsAggregate / assembleObjectsAggregate — legacy schema
     expect(layout.collectionOrder).toEqual(['strategy_objects', 'standalone_files', 'iteration_fixture_bindings'])
     expect(assembleObjectsAggregate(layout)).toEqual(aggregate)
   })
+
+  it('a clone entry round-trips partition→assemble with clone_of, clone_owner and source_object_id intact', () => {
+    const clone = {
+      name: 'RPT_NormalObjectPrompt__x36',
+      object_type: 'report',
+      source: 'clone',
+      clone_of: 'RPT_NormalObjectPrompt',
+      clone_owner: { scenario_id: 'scenario-36', surface: null },
+      source_object_id: '0C8EF0EE9F4988A505BC08B2A2E1D2DD',
+      depends_on: ['RPT_NormalObjectPrompt'],
+      physical_base: 'RPT_NormalObjectPrompt__x36',
+      aliases: [],
+    }
+    const aggregate = { standalone_files: [], strategy_objects: [clone], iteration_fixture_bindings: [] }
+    const assembled = assembleObjectsAggregate(partitionObjectsAggregate(aggregate, DEFAULT_OBJECTS_POLICY))
+    expect(assembled).toEqual(aggregate)
+    expect(assembled.strategy_objects[0].clone_of).toBe('RPT_NormalObjectPrompt')
+    expect(assembled.strategy_objects[0].clone_owner).toEqual({ scenario_id: 'scenario-36', surface: null })
+    expect(assembled.strategy_objects[0].source_object_id).toBe('0C8EF0EE9F4988A505BC08B2A2E1D2DD')
+  })
 })
 
 // --- Step 2: sub-object-v1 schema (objects[] and chapters[] chunked independently) ---

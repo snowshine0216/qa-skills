@@ -296,3 +296,14 @@ describe('buildDepClassifierPrompt — acceptance_fixture_bindings (Task 7)', ()
     expect(prompt).toMatch(/NEVER.*Iterates/is)
   })
 })
+
+describe('buildDepClassifierPrompt — exclusive-clone binding rule (S2.1)', () => {
+  it('classifier prompt tells the classifier to bind by base alias and never mint __x aliases', () => {
+    const sentence = 'Bind by base alias only; never emit per-scenario copies or aliases containing `__x` — Stage 2.7 mints exclusive clones for mutating scenarios automatically.'
+    const fromScratch = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' })
+    const seed = { strategy_objects: [{ name: 'Seeded', object_type: 'report', source: 'seed' }], standalone_files: [], typed_index: {}, seed_metadata: {} }
+    const audit = buildDepClassifierPrompt(QA_PLAN_TEXT, 'BCED-4945', '/run/dir', { strategyTestRunDir: '/runs/strategy/x' }, null, seed)
+    expect(fromScratch).toContain(sentence)
+    expect(audit).toContain(sentence)
+  })
+})

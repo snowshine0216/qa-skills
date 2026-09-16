@@ -82,10 +82,25 @@ Each entry: `{ component, code, message, screenshot, captured_at }`. The `screen
   (`reused_from_inventory: true`).
 - `operator` — entry state was set by an operator test-object decision (`operator_provided`,
   or `create_new` that replaced an inventory-sourced reuse).
+- `clone` — exclusive Save-As copy of another strategy object, minted for one mutating
+  `(scenario, surface)` owner.
 
 `operator_decision` is `{ decision, decided_at }` recorded when Stage 5 applies a test-object
 decision. `creation_steps_before_decision` preserves the original `creation_steps` when
 `create_new` prefixes a fresh-create instruction.
+
+## Clone entries
+
+A `source: clone` strategy_object is an exclusive Save-As copy of a base entry. Fields
+(qbt-objects-clone-entry/v1, additive on the existing entry shape):
+
+- `clone_of` — base entry name the clone is copied from
+- `clone_owner` — `{ scenario_id, surface|null }`, the one owner whose bindings were rewritten
+- `source_object_id` — base object id at mint time, or null
+- `depends_on` — `[base.name]` so Stage 5 orders base-before-clone
+- `physical_base` — the clone alias itself (alias-collapse key; never the base)
+- `aliases` — `[]`
+- `source` — `clone`
 
 ## typed_payload (optional)
 
