@@ -1,3 +1,24 @@
+## [0.18.0.2] - 2026-09-16
+
+### Added
+
+- **QBT harvests planner and reviewer Usage at promotion settle.** Sidecars are written before `promoteProgressShard` strips `## Usage`, so cost reports no longer invent zeros for those stages.
+- **Catalogued product-gap controls can be `expected_absent`.** Absence is a pass; presence is `GAP_UNEXPECTEDLY_PRESENT`; paired consumption is skipped with `producer_expected_absent`.
+- **Executor Recovery Budget** caps Pause+Resume at one attempt after an admitted `product_assertion` on the same fixture family (prompt contract; callers must pass prior assertions).
+- **Scenario results require executor clocks and `instance_state.savedOid`.** `saved_object` consume refuses when both instance digests are present and differ.
+
+### Fixed
+
+- **Parent `cost_report` rows use orchestrator usage labels**, and non-LLM parents are `n/a` instead of estimated zeros.
+- **Cost snapshot is rewritten after `final_report`** and after later stages that mutate usage.
+- **`profile_collection` always begins** before skip or auto-complete.
+- **Admit-stamped object clocks are `orchestrator_admit`**, not `executor_span`.
+- **v2 dispatch pool persists `parent_idle_after_spawn`** when eligible work sat idle after spawn.
+
+### Docs
+
+- **Serial-lane spawn protocol:** `mark-dispatched` before spawn, then `--resume` immediately after each child. `parent_idle_after_spawn` means that contract broke.
+
 ## [0.18.0.1] - 2026-09-15
 
 ### Fixed
