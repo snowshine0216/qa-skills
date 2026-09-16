@@ -6,6 +6,8 @@ import { describe, it, expect } from 'vitest'
 import {
   isUnresumableRun,
   isCompletedShortCircuit,
+  isInvalidatedRun,
+  invalidatedRunMessage,
   POST_COMPLETION_STAGES,
   UNRESUMABLE_RUN_MESSAGE,
 } from '../../lib/pipeline/stageResumeGuards.mjs'
@@ -77,5 +79,23 @@ describe('isCompletedShortCircuit', () => {
     for (const stage of ['final_report', 'knowledge_save', 'review']) {
       expect(isCompletedShortCircuit(completed, stage)).toBe(true)
     }
+  })
+})
+
+describe('isInvalidatedRun', () => {
+  it('isInvalidatedRun answers true for invalidated and legacy classifications and invalidatedRunMessage names source_invalidated, the run dir, the source and the do-not-resume sentence', () => {
+    expect(isInvalidatedRun({ state: 'invalidated' })).toBe(true)
+    expect(isInvalidatedRun({ state: 'invalidated_legacy' })).toBe(true)
+    expect(isInvalidatedRun({ state: 'active' })).toBe(false)
+    expect(isInvalidatedRun(null)).toBe(false)
+    const runDir = '/tmp/runs/strategy-test'
+    const message = invalidatedRunMessage({
+      runDir,
+      classification: { state: 'invalidated_legacy', source: 'renamed_run_dir', detail: 'renamed from 20260910T023603Z-b2889212' },
+    })
+    expect(message).toContain('RUN_REFUSED (source_invalidated)')
+    expect(message).toContain(runDir)
+    expect(message).toContain('renamed_run_dir')
+    expect(message).toContain('Do not resume, continue, or reuse this run')
   })
 })

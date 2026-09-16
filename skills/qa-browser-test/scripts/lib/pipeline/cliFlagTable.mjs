@@ -67,6 +67,7 @@ const VALUE_FLAGS = {
   // thing entirely, and two meanings for one flag name across one CLI is a trap.
   '--verdict': { key: 'verdict', coerce: raw },
   '--evidence-file': { key: 'evidenceFile', coerce: raw },
+  '--reason-file': { key: 'reasonFile', coerce: raw },
 }
 
 // The one flag that takes no value. It must not consume the following token, or
@@ -74,6 +75,7 @@ const VALUE_FLAGS = {
 const VALUELESS_FLAGS = {
   '--profiles-list': 'profilesListMode',
   '--legacy-plan': 'legacyPlan',
+  '--check': 'checkOnly',
 }
 
 /**

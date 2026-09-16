@@ -3,6 +3,7 @@
 
 import { createHash } from 'node:crypto'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
+import { classifyRunInvalidation } from '../run-context/runInvalidation.mjs'
 
 const PAYLOAD_KEYS = Object.freeze([
   'coverage_contract_version',
@@ -17,10 +18,6 @@ const PAYLOAD_KEYS = Object.freeze([
 export function normalizeScopeExpression(value) {
   const text = typeof value === 'string' ? value.trim() : ''
   return text === '' ? 'all' : text
-}
-
-function presentText(value) {
-  return typeof value === 'string' && value.trim() !== ''
 }
 
 export function hashPlanBytes(planBytes) {
@@ -53,12 +50,14 @@ export function fingerprintSha256(payload) {
   return createHash('sha256').update(canonicalLeanJson(canonical)).digest('hex')
 }
 
-export function sourceIsInvalidated({ run, task, extraMarkerNames } = {}) {
-  if (run?.invalidated === true || task?.invalidated === true) return true
-  if (presentText(run?.invalidated_reason)) return true
-  if (/invalid/i.test(String(task?.status_note ?? ''))) return true
-  return (Array.isArray(extraMarkerNames) ? extraMarkerNames : [])
-    .some((name) => typeof name === 'string' && name.startsWith('invalidated-review-'))
+export function sourceIsInvalidated({ run, task, extraMarkerNames, layout } = {}) {
+  return classifyRunInvalidation({
+    run,
+    task,
+    entryNames: extraMarkerNames ?? [],
+    dirName: layout?.dirName ?? null,
+    underRuns: layout?.underRuns === true,
+  }).state !== 'active'
 }
 
 export function decidePlanReuse({

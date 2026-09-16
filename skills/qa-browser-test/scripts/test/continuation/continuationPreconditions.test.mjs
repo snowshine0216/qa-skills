@@ -188,4 +188,52 @@ describe('decideContinuation', () => {
     const addsNothing = decideContinuation(baseContext(), { expression: 'priority:P0', now: NOW })
     expect(addsNothing).toMatchObject({ ok: false, reason: 'continuation_adds_nothing' })
   })
+
+  it('decideContinuation refuses source_invalidated for the Stage 4 object marker, task.status invalidated, an INVALIDATED.md marker and a hand-renamed minted run, naming the source, and accepts a runs/run-1 fixture', () => {
+    const marker = decideContinuation({
+      ...baseContext(),
+      run: {
+        ...baseContext().run,
+        invalidated: { at: '2026-09-16T10:00:00.000Z', reason: 'fixture revised', sha256: 'ab'.repeat(32) },
+      },
+    }, { expression: NEW_P1_UNIT, now: NOW })
+    expect(marker).toMatchObject({ ok: false, reason: 'source_invalidated' })
+    expect(marker.detail).toMatch(/invalidated and cannot be continued \((marker|task_status|invalidated_md|renamed_run_dir)\)/)
+
+    const taskStatus = decideContinuation({
+      ...baseContext(),
+      task: completedTask({ status: 'invalidated' }),
+    }, { expression: NEW_P1_UNIT, now: NOW })
+    expect(taskStatus).toMatchObject({ ok: false, reason: 'source_invalidated' })
+    expect(taskStatus.detail).toMatch(/invalidated and cannot be continued \((marker|task_status|invalidated_md|renamed_run_dir)\)/)
+
+    const invalidatedMd = decideContinuation({
+      ...baseContext(),
+      extraMarkerNames: ['INVALIDATED.md'],
+    }, { expression: NEW_P1_UNIT, now: NOW })
+    expect(invalidatedMd).toMatchObject({ ok: false, reason: 'source_invalidated' })
+    expect(invalidatedMd.detail).toMatch(/invalidated and cannot be continued \((marker|task_status|invalidated_md|renamed_run_dir)\)/)
+
+    const renamed = decideContinuation({
+      ...baseContext(),
+      run: {
+        ...baseContext().run,
+        strategy_test_run_dir: '/x/runs/20260910T023603Z-b2889212/strategy-test/K',
+      },
+      layout: { dirName: 'strategy-test', underRuns: true },
+    }, { expression: NEW_P1_UNIT, now: NOW })
+    expect(renamed).toMatchObject({ ok: false, reason: 'source_invalidated' })
+    expect(renamed.detail).toMatch(/invalidated and cannot be continued \((marker|task_status|invalidated_md|renamed_run_dir)\)/)
+
+    const fixture = decideContinuation({
+      ...baseContext(),
+      run: {
+        ...baseContext().run,
+        strategy_test_run_dir: '/f/runs/run-1/strategy-test/BCIN-9446',
+      },
+      layout: { dirName: 'run-1', underRuns: true },
+    }, { expression: NEW_P1_UNIT, now: NOW })
+    expect(fixture.ok).toBe(true)
+    expect(fixture.reason).not.toBe('source_invalidated')
+  })
 })

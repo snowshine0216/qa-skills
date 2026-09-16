@@ -6,6 +6,8 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { readJson } from '../../../../../lib/json-io.mjs'
+import { runsLayoutOf } from '../run-context/runInvalidation.mjs'
+import { listInvalidationMarkerNames } from '../run-context/runInvalidationIo.mjs'
 import { parseQaPlan } from './parseQaPlan.mjs'
 import {
   fingerprintPayload,
@@ -33,12 +35,6 @@ function scopeExpressionFrom(scope, task) {
 async function hashIfPresent(path) {
   if (!existsSync(path)) return hashPlanBytes('')
   return hashPlanBytes(await readFile(path))
-}
-
-async function extraMarkerNames(runDir) {
-  if (!existsSync(runDir)) return []
-  const names = await readdir(runDir)
-  return names.filter((name) => name.startsWith('invalidated-review-'))
 }
 
 async function operatorAmendmentDigest(runDir) {
@@ -112,6 +108,7 @@ export async function collectPlanReuseContext(runDir) {
     fingerprint: fingerprintSha256(payload),
     run,
     task,
-    extraMarkerNames: await extraMarkerNames(runDir),
+    extraMarkerNames: await listInvalidationMarkerNames(runDir),
+    layout: runsLayoutOf(runDir),
   }
 }

@@ -6,8 +6,10 @@ artifacts and wants no secret-guard work. Stages 1–5 proceed. Per-stage `imple
 packets and readiness reviews live under `docs/plans/qbt-object-manifest-continuation/`.
 
 **Progress (2026-09-16):** Stage 1 closed (PR #877, merge `1de8eeaa8`). Stage 2 closed (PR #879,
-merge `6a7e3b61f`). Stage 3 S3.1–S3.4 implemented; plan-text amendments applied at stage close
-(XS-20, XS-5, XS-10, XS-13, XS-18). Stage 4 is next.
+merge `6a7e3b61f`). Stage 3 closed (PR #882, merge `18e36514a`). Stage 4 S4.1–S4.2 implemented on
+`fix/qbt-object-manifest-continuation-s4` (packet rev 3; operator confirmed OD-S4-3 / OD-S4-6);
+plan-text amendments applied at implementation. Awaiting PR into
+`fix/qbt-object-manifest-continuation`. Stage 5 is next.
 
 **Source:** full review of `output/qa-browser-test/BCIN-9446/` (primary checkout) on 2026-09-16.
 Sibling plan `docs/plans/2026-09-11-qbt-9446-followups.md` (cost snapshot, producer identity,
@@ -108,7 +110,7 @@ instead of a hand-written generator.
 | Clone provenance | `objects_to_create` clone entries carry `source: 'clone'`, `clone_of: <alias>`, `source_object_id`; Stage 5 executes the Save As recipe (`save-as-20260910/RECIPE.md` mechanics) in the browser and live-verifies title + oid (component readiness already exists). **S2 rev 1:** clone rows default `clone_from_inventory` (Save As from the base; by oid when known, else by name in the base folder) with `depends_on: [base]` so the existing dispatch gate orders base-before-clone; operator `create_new` on a clone row means independent creation from the base recipe; the verified `object_id` component is folded onto the entry. | REST clone | Low — provisioning verb is pluggable behind the entry |
 | Continuation verb | `--continue <KEY> --scenario <expr>` appends a **scope segment** to `execution_scope.json` (`segments[]`), keeps existing results, re-opens the manifest gate for the delta only, re-provisions only new clones, regenerates reports over the union. **OD-1:** Stage 2.7 stamps clones owned by out-of-scope scenarios `out_of_scope` / `EXECUTION_SCOPE_DEFERRED`; Stage 5 provisions only the frozen scope's clones; `--continue` un-defers the delta. **OD-2:** `run.finalized_at` is null while a continuation is live (prior stamp in `continuations[k].superseded_finalized_at`). **OD-5:** a fresh strategy-test run per segment under `strategy-test/segment-<kk>/`. `--resume` keeps today's meaning (interrupted run, same scope). Bare `--scenario` conflict still fails closed. | Loosen `--resume` to accept a new selector | Medium — `--resume` semantics are relied on by the reopen-on-resume logic (`cli-flags.md:209`) |
 | Continuation preconditions | `plan_sha256` and the `envs` block of `env_build_identity` (project/headless excluded) unchanged; source run not invalidated. A continuation binds a fresh strategy-test run per segment (OD-5). Anything else refuses with a named reason and points to `--reuse-plan-from`. | Allow plan drift inside a run | High — frozen check ids would no longer match the plan |
-| Invalidate verb | `--invalidate <KEY> --reason-file <path>` writes `run.json.invalidated {at, reason, sha256}` + `INVALIDATED.md`, task `status: invalidated`. Dirs stay in place. Legacy hand-moved dirs (`invalidated-*/`, `MOVED.md`) are recognised read-only. `--resume`, `--continue`, `--reuse-plan-from` refuse invalidated sources. | Keep relocating dirs | Low |
+| Invalidate verb | `--invalidate <KEY> --reason-file <path>` writes `run.json.invalidated {at, reason, sha256}` + `INVALIDATED.md`, task `status: invalidated`. Dirs stay in place. `--check` is a read-only pre-flight used by `run.sh` before `--repro-report`'s delete and the `--resume` writes (OD-S4-6). Hand-renamed runs are recognised only with positive binding evidence (OD-S4-3). `finalized_at` + finalize provenance are stamped on unfinalized runs (OD-S4-1). Legacy hand-moved dirs (`invalidated-*/`, `MOVED.md`, and minted runs renamed under `runs/`) are recognised read-only; migrated `legacy-*` runs stay active. `--resume`, `--continue`, `--reuse-plan-from` refuse invalidated sources. | Keep relocating dirs | Low |
 | Out-of-scope rendering | Final report renders selected units in full; excluded units collapse to one line per scenario family with a count and a pointer to `execution_scope.json`. Tallies keep `out_of_scope` counts. | Drop excluded units from the report entirely | Low |
 | `uses` resolution | Resolve from manifest bindings (`checks[].fixture_name` → `test_objects_manifest` row) first, then legacy `**Uses:**` tokens. Inventory-reused and cloned objects both resolve. | Keep `**Uses:**` only | Medium — reverification "Test objects" table stays empty on reuse runs |
 | Campaign rollup | `output/qa-browser-test/<KEY>/campaign_report.md` across runs and segments: latest status per scenario, provenance (run/segment), fixture used, invalidated runs listed separately. | Per-run reports only | Low |
@@ -417,17 +419,21 @@ fresh strategy-test run per segment under `strategy-test/segment-<kk>/` (OD-5).
 **Milestone:** `--invalidate <KEY> --reason-file <path>` marks a run invalidated in `run.json` and
 `INVALIDATED.md` without moving it; `--resume`, `--continue`, and `--reuse-plan-from` refuse it with
 `source_invalidated`; `show-status` lists invalidated runs separately and recognises legacy
-hand-moved dirs.
+hand-moved dirs (`invalidated-*`, `MOVED.md`, and minted runs renamed under `runs/`) and leaves
+migrated `legacy-*` runs active.
 
 **Branch:** `fix/qbt-object-manifest-continuation-s4`
 
 **Files touched:**
 - new `scripts/lib/run-context/runInvalidation.mjs` (pure marker build + legacy detection)
-- `scripts/lib/run-context/workflowState.mjs`, `showStatus` module
-- `scripts/lib/pipeline/stageDispatch.mjs` (refusals)
+- new `scripts/lib/run-context/runInvalidationIo.mjs`, `runInvalidationCli.mjs`, `showStatusInvalidation.mjs`
+- new `scripts/lib/pipeline/stageInvalidationGuard.mjs`
+- `scripts/lib/run-context/showStatus.mjs` (net-negative; helpers extracted)
+- `scripts/lib/pipeline/stageDispatch.mjs` (one-line `refuseIfInvalidated` before post-completion lifecycle)
 - `scripts/lib/test-plan/planReuseFingerprint.mjs` (S4.2 extends `sourceIsInvalidated`)
+- `lib/run-trace/runId.mjs` (read-only `parseRunId`)
 - `reference/cli-flags.md`, `SKILL.md`
-- tests under `scripts/test/run-context/`
+- tests under `scripts/test/run-context/`, `scripts/test/pipeline/stageDispatchInvalidated.test.mjs`
 
 **Work items:** S4.1–S4.2
 
@@ -436,7 +442,7 @@ hand-moved dirs.
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
 | A1 | Marker written, dir not moved | `npx vitest run skills/qa-browser-test/scripts/test/run-context/runInvalidation.test.mjs` | exit 0; `run.json.invalidated.sha256` equals reason-file sha; path unchanged |
-| A2 | Resume/continue/reuse refuse | same file + `scripts/test/pipeline/stageDispatch.test.mjs` + `scripts/test/continuation/continuationPreconditions.test.mjs` | `source_invalidated` for all three entries |
+| A2 | Resume/continue/reuse refuse | `scripts/test/pipeline/stageDispatchInvalidated.test.mjs` + `scripts/test/continuation/continuationPreconditions.test.mjs` + `scripts/test/continuation/continuationE2E.test.mjs` + `scripts/test/runShObjectsManifestOnly.test.mjs` + `test-support/tests/qbtRatchetGate.test.mjs` | `source_invalidated` for all three entries; E2E fixtures and ratchet stay green |
 | A3 | Legacy dirs recognised | same file with a fixture modelled on `invalidated-review-*/MOVED.md` and `runs/strategy-test/` | classified `invalidated (legacy)` |
 | A4 | show-status lists them apart | `npx vitest run skills/qa-browser-test/scripts/test/run-context/showStatus.test.mjs` | exit 0; section "Invalidated runs" present |
 
@@ -445,6 +451,7 @@ hand-moved dirs.
 | # | What to look at | How to get there | What "good" looks like | Evidence artifact |
 |---|---|---|---|---|
 | E1 | `INVALIDATED.md` | A1 temp run | Reason text, timestamp, sha, the sentence "do not resume, continue, or reuse this run" | `docs/handoffs/evidence/qbt-object-manifest/s4/INVALIDATED.md` |
+| E2 | Four refusal lines | A2 temp runs | runStage `RUN_REFUSED (source_invalidated)`, `invalidate --check` same line, `CONTINUATION_REFUSED (source_invalidated)`, `plan_reuse.json` `skipped_reason: source_invalidated` | `docs/handoffs/evidence/qbt-object-manifest/s4/refusals.txt` |
 
 **Coverage map**
 
@@ -507,3 +514,6 @@ cloned alike); `campaign_report.md` rolls up runs and segments under the key dir
 - Re-run the BCIN-9446 Save/Save As family through Stage 1–5 as a matched pilot against 409eed87
   (same arms, accounts, build) to confirm the default path reproduces the hand-built delta plan's
   blocked = 0 / out_of_scope = 0 shape.
+- A shared `invalidated` run status in `lib/run-trace` (`classifyRunStatus`, `resolveLatestRunDir`)
+  so dashboards and latest-run resolution skip invalidated runs (OD-S4-4 / XS-6).
+- Finalize the bound strategy-test run when a qa-browser-test run is invalidated (OD-S4-4).

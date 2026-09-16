@@ -9,8 +9,12 @@
 
 import { join } from 'node:path'
 import { readFileSync, existsSync, realpathSync } from 'node:fs'
-import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { STAGE_ORDER } from './workflowState.mjs'
+import { listInvalidatedRuns, readRunInvalidation } from './runInvalidationIo.mjs'
+import {
+  formatInvalidationBanner, formatInvalidatedRuns,
+  reconcileUnlessInvalidated, rewriteUsageUnlessInvalidated,
+} from './showStatusInvalidation.mjs'
 import { aggregateStatus } from '../coverage-contract/statusAggregate.mjs'
 import { parseTestProgress } from '../progress-tracking/parseTestProgress.mjs'
 import { readProgress } from '../progress-tracking/progressRepository.mjs'
@@ -131,7 +135,7 @@ export function buildCoverageSummary({ manifest, checkResults, setupSteps = null
 // scenarios[] array — and therefore its length — reflects the manifest's browser-unit
 // count rather than a possibly-truncated raw task.scenarios. Omitted (v1 callers, or a
 // v1 run with no manifest) is byte-identical to before this fix.
-export function buildStatusJson(task, run, metas, checkResultsById = {}, coverage = null, manifest = null) {
+export function buildStatusJson(task, run, metas, checkResultsById = {}, coverage = null, manifest = null, invalidation = { current: null, runs: [] }) {
   const stages = STAGE_ORDER.map((name) => ({
     name,
     ...(task.stages?.[name] ?? { status: 'pending' }),
@@ -165,6 +169,8 @@ export function buildStatusJson(task, run, metas, checkResultsById = {}, coverag
     stages,
     scenarios,
     coverage,
+    invalidation: invalidation.current,
+    invalidated_runs: invalidation.runs,
   }
 }
 
@@ -306,24 +312,8 @@ async function main() {
     process.exit(1)
   }
 
-  try {
-    const { reconcileFromDisk } = await import('../unit-commit/reconciler.mjs')
-    await reconcileFromDisk(runDir)
-  } catch (err) {
-    if (/^LEGACY_LAYOUT/.test(err.message)) {
-      console.error(err.message)
-      process.exit(2)
-    }
-    // Review follow-up (fix A2, Task 3 review): V2_MANIFEST_REQUIRED (a v2-shaped/
-    // marker-carrying run with no readable frozen manifest) used to vanish into this
-    // catch-all with zero trace — the operator had no signal reconcile was skipped.
-    // Print a clearly-visible warning and keep going read-only, exactly like every
-    // other non-fatal error here (Status still renders from whatever is on disk).
-    if (err.code === 'V2_MANIFEST_REQUIRED') {
-      console.error(`⚠ reconcile skipped: V2_MANIFEST_REQUIRED — ${err.message}`)
-    }
-    // non-fatal — continue with stale state
-  }
+  const current = await readRunInvalidation(runDir)
+  await reconcileUnlessInvalidated({ runDir, classification: current.classification })
 
   const taskPath = join(runDir, 'task.json')
   const task = readJsonSync(taskPath)
@@ -351,8 +341,13 @@ async function main() {
   const coverageManifestPath = join(runDir, 'coverage_execution_manifest.json')
   const coverageManifestForTotals = existsSync(coverageManifestPath) ? readJsonSync(coverageManifestPath) : null
 
+  const rows = current.layout.featureRoot
+    ? await listInvalidatedRuns(current.layout.featureRoot)
+    : null
   if (jsonMode) {
-    console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById, coverage, coverageManifestForTotals), null, 2))
+    console.log(JSON.stringify(buildStatusJson(task, run, metas, checkResultsById, coverage, coverageManifestForTotals, {
+      current: current.classification, runs: rows ?? [],
+    }), null, 2))
     return
   }
 
@@ -360,6 +355,8 @@ async function main() {
 
   console.log(`\nRun: ${task.run_id}`)
   console.log(`Status: ${task.status}`)
+  const banner = formatInvalidationBanner(current.classification)
+  if (banner) console.log(banner)
   console.log(`Scenarios: ${totals.total} total  ${totals.pass} pass  ${totals.fail} fail  ${totals.degraded} degraded\n`)
   if (totals.missing.length > 0 || totals.extra.length > 0) {
     console.log(
@@ -373,6 +370,8 @@ async function main() {
     console.log('\nScenarios:')
     console.log(formatScenarioTable(task, metas, coverageManifestForTotals))
   }
+  const invalidatedSection = formatInvalidatedRuns(rows)
+  if (invalidatedSection) console.log(`\n${invalidatedSection}`)
 
   printCoverageSummary(coverage)
 
@@ -392,13 +391,7 @@ async function main() {
     console.log('\nObjects:')
     console.log(formatObjectsTable(manifest, objectMetas))
   }
-  try {
-    const { aggregateRunUsage } = await import('../run-reporting/runUsageAggregator.mjs')
-    const fresh = await aggregateRunUsage({ runDir })
-    if (fresh.canonical.coverage_status !== 'not_reported') {
-      await writeJsonAtomic(join(runDir, 'run_usage.json'), fresh.canonical)
-    }
-  } catch (_) {}
+  await rewriteUsageUnlessInvalidated({ runDir, classification: current.classification })
   const usage = readJsonSync(join(runDir, 'run_usage.json'))
   printUsage(usage)
 

@@ -76,6 +76,9 @@ Optional:
                                    (--run-id above names the FEATURE, not the run)
   --continue <ISSUE_KEY>           Continue a completed run with a new --scenario.
                                    Mutually exclusive with --resume and --qa-plan.
+  --invalidate <ISSUE_KEY>         Mark the latest finalized run invalidated in place.
+                                   Mutually exclusive with --qa-plan, --resume and --continue.
+  --reason-file <path>             Required with --invalidate. SHA-256 is of the file's exact bytes.
   --scenario <selector>            Freeze execution to comma-separated IDs or priority:P0.
                                    Resumes inherit the scope and reject conflicting selectors.
   --status <RUN_ID>                Print run status and exit
@@ -254,6 +257,7 @@ if [[ "${1:-}" == "--repro-report" ]]; then
     log_error "No run found at ${REPRO_DIR}"
     exit 1
   fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" invalidate "${REPRO_DIR}" --check || exit $?
   rm -f "${REPRO_DIR}/reverification_report.md"
   log_info "=== Re-verification report backfill: ${REPRO_RUN_ID} ==="
   export RUN_ID="${REPRO_RUN_ID}"
@@ -473,6 +477,8 @@ SCENARIO_TIMEOUT="10"
 BATCH_SIZE="8"
 RESUME_KEY=""
 CONTINUE_KEY=""
+INVALIDATE_KEY=""
+REASON_FILE=""
 # Names one specific run directory. Only needed when a feature has TWO
 # unfinalized runs, where --resume alone cannot say which and refuses.
 RUN_ID_OVERRIDE=""
@@ -611,6 +617,24 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
+    --invalidate)
+      shift
+      INVALIDATE_KEY="${1:-}"
+      if [[ -z "${INVALIDATE_KEY}" ]]; then
+        printf 'Error: --invalidate requires an ISSUE_KEY\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
+    --reason-file)
+      shift
+      REASON_FILE="${1:-}"
+      if [[ -z "${REASON_FILE}" ]]; then
+        printf 'Error: --reason-file requires a path\n\n' >&2
+        usage >&2
+        exit 1
+      fi
+      ;;
     --resume-run-id)
       shift
       RUN_ID_OVERRIDE="${1:-}"
@@ -696,6 +720,29 @@ if [[ -n "${CONTINUE_KEY}" && -z "${SCENARIO_FILTER}" ]]; then
   exit 1
 fi
 
+if [[ -n "${INVALIDATE_KEY}" ]]; then
+  if [[ -n "${QA_PLAN}" || -n "${RESUME_KEY}" || -n "${CONTINUE_KEY}" ]]; then
+    printf 'Error: --invalidate cannot be combined with --qa-plan, --resume or --continue\n\n' >&2
+    usage >&2
+    exit 1
+  fi
+  if [[ -z "${REASON_FILE}" ]]; then
+    printf 'Error: --invalidate requires --reason-file\n' >&2
+    exit 1
+  fi
+  if [[ ! -f "${REASON_FILE}" ]]; then
+    printf 'Error: --reason-file not found: %s\n' "${REASON_FILE}" >&2
+    exit 1
+  fi
+  if [[ -n "${RUN_ID_OVERRIDE}" ]]; then
+    RUN_DIR="$(resolve_run_dir "${INVALIDATE_KEY}" --run-id "${RUN_ID_OVERRIDE}")" || exit $?
+  else
+    RUN_DIR="$(latest_run_dir "${INVALIDATE_KEY}")" || exit $?
+  fi
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" invalidate "${RUN_DIR}" --reason-file "${REASON_FILE}"
+  exit $?
+fi
+
 # Handle resume mode — env args are still required so we can re-export passwords for subagents.
 if [[ -n "${RESUME_KEY}" ]]; then
   RUN_ID="${RESUME_KEY}"
@@ -734,6 +781,10 @@ else
   # left six hand-made backup directories on disk.
   RUN_DIR="$(resolve_run_dir "${RUN_ID}")" || exit $?
   log_info "=== qa-browser-test: ${RUN_ID} (${RUN_DIR##*/}) ==="
+fi
+
+if [[ -n "${RESUME_KEY}" ]]; then
+  node "${SCRIPT_DIR}/lib/pipeline/runStage.mjs" invalidate "${RUN_DIR}" --check || exit $?
 fi
 
 # Reconcile progress: replay step-tick + status-summary writes against existing

@@ -84,6 +84,54 @@ describe('sourceIsInvalidated', () => {
       run: { invalidated: false }, task: { status_note: 'Stage 8 complete' }, extraMarkerNames: ['notes.md'],
     })).toBe(false)
   })
+
+  it('sourceIsInvalidated is true for the Stage 4 object marker, task.status invalidated, INVALIDATED.md / MOVED.md markers, an invalidated- dir name and a hand-renamed minted run, and false for migrated legacy-* and fixture names', () => {
+    const marker = {
+      at: '2026-09-16T10:00:00.000Z',
+      reason: 'fixture revised',
+      sha256: 'ab'.repeat(32),
+      reason_file: 'reason.md',
+    }
+    expect(sourceIsInvalidated({
+      run: { invalidated: marker }, task: { status: 'completed' }, extraMarkerNames: [],
+    })).toBe(true)
+    expect(sourceIsInvalidated({
+      run: {}, task: { status: 'invalidated' }, extraMarkerNames: [],
+    })).toBe(true)
+    expect(sourceIsInvalidated({
+      run: {}, task: {}, extraMarkerNames: ['INVALIDATED.md'],
+    })).toBe(true)
+    expect(sourceIsInvalidated({
+      run: null, task: null, extraMarkerNames: ['MOVED.md', 'context'],
+    })).toBe(true)
+    expect(sourceIsInvalidated({
+      run: {}, task: {}, extraMarkerNames: [],
+      layout: { dirName: 'invalidated-review-20260910T004319Z-395414fb', underRuns: false },
+    })).toBe(true)
+    expect(sourceIsInvalidated({
+      run: { strategy_test_run_dir: '/x/runs/20260910T023603Z-b2889212/strategy-test/BCIN-9446' },
+      task: { status: 'completed' }, extraMarkerNames: [],
+      layout: { dirName: 'strategy-test', underRuns: true },
+    })).toBe(true)
+    expect(sourceIsInvalidated({
+      run: {}, task: { status: 'completed' }, extraMarkerNames: ['task.json'],
+      layout: { dirName: '20260910T104540Z-3bf060bd', underRuns: true },
+    })).toBe(false)
+    expect(sourceIsInvalidated({
+      run: {}, task: {}, extraMarkerNames: [],
+      layout: { dirName: 'plan-reuse-Ab12', underRuns: false },
+    })).toBe(false)
+    expect(sourceIsInvalidated({
+      run: { strategy_test_run_dir: 'output/strategy-test/runs/BCDA-8653' },
+      task: { status: 'completed' }, extraMarkerNames: [],
+      layout: { dirName: 'legacy-BCDA-8653', underRuns: true },
+    })).toBe(false)
+    expect(sourceIsInvalidated({
+      run: { strategy_test_run_dir: '/f/runs/run-1/strategy-test/BCIN-9446' },
+      task: { status: 'completed' }, extraMarkerNames: [],
+      layout: { dirName: 'run-1', underRuns: true },
+    })).toBe(false)
+  })
 })
 
 describe('decidePlanReuse', () => {
