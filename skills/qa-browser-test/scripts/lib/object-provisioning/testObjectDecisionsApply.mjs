@@ -1,5 +1,5 @@
 // Pure apply of qbt-test-objects-decisions/v1 onto an objects_to_create aggregate.
-import { TEST_OBJECTS_DECISION_INVALID } from './testObjectManifestMd.mjs'
+import { TEST_OBJECTS_DECISION_INVALID } from './testObjectDecisionsMd.mjs'
 import { testObjectManifestDigest } from './testObjectManifest.mjs'
 import { resolveCloneRoute } from './cloneRecipe.mjs'
 

@@ -128,9 +128,7 @@ export async function dispatchMatrixObjectCreation(state, opts, objectsToCreate)
   await writeJson(manifestPath, manifest)
   const stageDetails = objectCreationMode({ creatorCalls: matrixCreatorCalls(requests) })
   const { task: t, run: r } = await beginStageWithEvent(task, run, 'object_creation', {
-    runDir: opts.runDir,
-    stageDetails,
-    attempt: stageAttemptFor(task, 'object_creation'),
+    runDir: opts.runDir, stageDetails, attempt: stageAttemptFor(task, 'object_creation'),
   })
   await saveState({ ...state, task: t, run: r })
   throw spawnSignal(manifestPath)

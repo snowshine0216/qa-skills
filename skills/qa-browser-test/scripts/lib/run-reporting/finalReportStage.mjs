@@ -115,8 +115,7 @@ export async function runFinalReport(state, opts) {
     await writeReconciledFindingsSummary(opts.runDir)
     await recordReportArtifacts(opts.runDir)
     const { task: completedTask, run: completedRun } = await finishStageWithEvent(task, run, 'final_report', {
-      runDir: opts.runDir,
-      attempt: stageAttemptFor(task, 'final_report'),
+      runDir: opts.runDir, attempt: stageAttemptFor(task, 'final_report'),
     })
     await maybeWriteDerivedRunUsage(opts.runDir)
     return await closeOnceIfNeeded({ ...state, task: completedTask, run: completedRun }, opts)

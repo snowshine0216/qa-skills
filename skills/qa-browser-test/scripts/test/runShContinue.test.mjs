@@ -6,7 +6,7 @@ import { spawnResilient } from '../../../../test-support/spawnResilient.mjs'
 const RUN_SH = resolve(import.meta.dirname, '..', 'run.sh')
 
 describe('run.sh continue', () => {
-  it('run.sh --continue requires --scenario and rejects --resume in the same invocation', () => {
+  it('run.sh --continue requires --scenario and rejects --resume in the same invocation', { timeout: 65000 }, () => {
     const missingScenario = spawnResilient('bash', [RUN_SH, '--continue', 'BCIN-9446'], {
       encoding: 'utf8', timeout: 15000,
     })

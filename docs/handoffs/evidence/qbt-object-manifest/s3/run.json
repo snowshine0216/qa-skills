@@ -1,9 +1,9 @@
 {
   "run_id": "QBT-S34",
-  "run_key": "9aeb1052-ae06-44c8-ba3c-b1dea23e0db5",
-  "strategy_test_run_dir": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qbt-s34-e2e-sIuIeA/output/qa-browser-test/QBT-S34/runs/run-1/strategy-test/segment-02/QBT-S34",
-  "started_at": "2026-09-16T11:40:50.157Z",
-  "finalized_at": "2026-09-16T11:40:50.962Z",
+  "run_key": "1c1c5b3c-6140-41ec-a014-a1c4452a6775",
+  "strategy_test_run_dir": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qbt-s34-e2e-ll8IqJ/output/qa-browser-test/QBT-S34/runs/run-1/strategy-test/segment-02/QBT-S34",
+  "started_at": "2026-09-16T11:49:34.636Z",
+  "finalized_at": "2026-09-16T11:49:35.531Z",
   "strategy_test_run_checkout": "/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills",
   "capture": {
     "c3Enabled": false,
@@ -27,7 +27,7 @@
     "excluded_ids": [],
     "selected_priorities": [],
     "source_digest": "7fad71563275cf990420c7d284086a7e19bca84cc4b52d8d84b3ef7189e98581",
-    "created_at": "2026-09-16T11:40:50.328Z",
+    "created_at": "2026-09-16T11:49:34.833Z",
     "segments": [
       {
         "index": 1,
@@ -47,7 +47,7 @@
         "added_scenario_ids": [
           "scenario-01"
         ],
-        "created_at": "2026-09-16T11:40:50.328Z",
+        "created_at": "2026-09-16T11:49:34.833Z",
         "request_sha256": "45e5ee67ec11cbd609d7d74bb9fad20310027c88c5c2b8f6639541ae53f2dcb5",
         "source_digest": "7fad71563275cf990420c7d284086a7e19bca84cc4b52d8d84b3ef7189e98581"
       },
@@ -69,7 +69,7 @@
         "added_scenario_ids": [
           "scenario-02"
         ],
-        "created_at": "2026-09-16T11:40:50.577Z",
+        "created_at": "2026-09-16T11:49:35.096Z",
         "request_sha256": "4377223c94f130e303f73e06df6b9e346029b6c833f9710aa1f2ddc0af4a4f5c",
         "source_digest": "7fad71563275cf990420c7d284086a7e19bca84cc4b52d8d84b3ef7189e98581"
       }
@@ -77,11 +77,11 @@
   },
   "version_at_finalize": "0.18.0.2",
   "version_drifted": false,
-  "pw_session_closed_at": "2026-09-16T11:40:50.555Z",
+  "pw_session_closed_at": "2026-09-16T11:49:35.073Z",
   "continuations": [
     {
       "segment": 2,
-      "requested_at": "2026-09-16T11:40:50.577Z",
+      "requested_at": "2026-09-16T11:49:35.096Z",
       "expression": "scenario-02--Library-Report--authoring",
       "added_ids": [
         "scenario-02--Library-Report--authoring"
@@ -97,15 +97,15 @@
       ],
       "plan_sha256": "1f1961d03cda3cefc22d5eda16c080e54bc71a2da418930ca41e764edd27f40f",
       "env_identity_sha256": "7db60ea90ef69f2a7027915ab4d316563131c18957dd07247bc4b58e90d99575",
-      "superseded_finalized_at": "2026-09-16T11:40:50.510Z",
+      "superseded_finalized_at": "2026-09-16T11:49:35.030Z",
       "reopened_stages": [
         "object_creation",
         "execution",
         "knowledge_save",
         "final_report"
       ],
-      "previous_strategy_test_run_dir": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qbt-s34-e2e-sIuIeA/output/qa-browser-test/QBT-S34/runs/run-1/strategy-test/QBT-S34",
-      "strategy_test_run_dir": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qbt-s34-e2e-sIuIeA/output/qa-browser-test/QBT-S34/runs/run-1/strategy-test/segment-02/QBT-S34",
+      "previous_strategy_test_run_dir": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qbt-s34-e2e-ll8IqJ/output/qa-browser-test/QBT-S34/runs/run-1/strategy-test/QBT-S34",
+      "strategy_test_run_dir": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qbt-s34-e2e-ll8IqJ/output/qa-browser-test/QBT-S34/runs/run-1/strategy-test/segment-02/QBT-S34",
       "archived": [
         "continuation/segment-01/final_report.md",
         "continuation/segment-01/reverification_report.md",

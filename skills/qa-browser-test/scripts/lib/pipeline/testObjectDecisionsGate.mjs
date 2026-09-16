@@ -10,7 +10,7 @@ import {
   TEST_OBJECTS_DECISION_INVALID,
   decisionsDifferFromDefaults,
   parseTestObjectDecisions,
-} from '../object-provisioning/testObjectManifestMd.mjs'
+} from '../object-provisioning/testObjectDecisionsMd.mjs'
 import { spawnSignal } from './spawnSignal.mjs'
 
 const MANIFEST_JSON = 'test_objects_manifest.json'

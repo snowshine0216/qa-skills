@@ -142,8 +142,7 @@ async function runStartedObjectCreation(state, opts) {
     const calls = [...dispatchable.standaloneFiles, ...dispatchable.strategyObjects]
       .map((item) => ({ object_name: item.name, attempt: generationFor(item.name, item.kind) }))
     const staged = await beginStageWithEvent(state.task, state.run, 'object_creation', {
-      runDir: opts.runDir, stageDetails: objectCreationMode({ creatorCalls: calls }),
-      attempt: stageAttemptFor(state.task, 'object_creation'),
+      runDir: opts.runDir, stageDetails: objectCreationMode({ creatorCalls: calls }), attempt: stageAttemptFor(state.task, 'object_creation'),
     })
     return dispatchObjectCreationRequests({ ...state, task: staged.task, run: staged.run }, opts, {
       ...dispatchable, generationFor,

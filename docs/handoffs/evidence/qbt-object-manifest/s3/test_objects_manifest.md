@@ -1,8 +1,8 @@
 # Test object manifest — QBT-S34
 
-- generated_at: 2026-09-16T11:40:50.172Z
+- generated_at: 2026-09-16T11:49:34.651Z
 - summary: rows: 2 · reuse_inventory: 1 · create_new: 0 · unresolved: 0 · mutating: 1
-- objects_sha256: ca3cd008c14e4e79a4ab6416aa0ba813613ce6413ee482b61bd14ee4e2204de6
+- objects_sha256: 0c5a1631abb8d7495d75f7c51291f28963e7043747ed0899d65b622ea8f7b396
 - inventory_reuse_sha256: 538f122dc6fe4be1d7f1009e2a122e2856c75308521036019ad44b15d37497bd
 - scenarios_sha256: 6f1384d787bd5c461fa5f1d16e7e294e777c691079681c468973abdad87be354
 

@@ -166,9 +166,7 @@ export async function dispatchObjectCreationRequests(state, opts, { standaloneFi
     await writeJson(standaloneManifestPath, { requests: standaloneRequests })
   }
 
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'object_creation', {
-    runDir: opts.runDir, attempt: stageAttemptFor(task, 'object_creation'),
-  })
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir, attempt: stageAttemptFor(task, 'object_creation') })
   await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }
