@@ -1,0 +1,52 @@
+{
+  "to": [
+    {
+      "id": "557058:b64c7bdb-467c-45c2-b768-25e219dec3cc",
+      "name": "Mengya Peng"
+    }
+  ],
+  "cc": [
+    {
+      "id": "557058:1bb6163b-b0ba-4dfc-8892-544386c08519",
+      "name": "Wei (Irene) Jiang"
+    }
+  ],
+  "opening": "validation complete.",
+  "verdict": {
+    "tone": "success",
+    "status": {
+      "text": "Pass",
+      "color": "green"
+    },
+    "summary": "on a real served Library bundle (not an injected wrapper)."
+  },
+  "contextParagraphs": [
+    [
+      { "type": "strong", "text": "Env / build:" },
+      { "type": "text", "text": " in-house Library " },
+      { "type": "code", "text": "tec-l-1183620" },
+      { "type": "text", "text": " from " },
+      { "type": "smartLink", "href": "https://github.com/mstr-kiai/mojojs/pull/10173" }
+    ]
+  ],
+  "tables": [
+    {
+      "heading": "Primary bug",
+      "headers": ["Step", "Result"],
+      "rows": [
+        [
+          "Single-click Skoda",
+          { "status": { "text": "Pass", "color": "green" } }
+        ]
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "id": "a7c0bdd8-21e4-4eb5-89d2-b7f25cc999c3",
+      "collection": "upload-user-collection--958473222",
+      "alt": "002-single-click-skoda.png",
+      "caption": "Single-click Skoda — info window scoped to Skoda"
+    }
+  ]
+}
