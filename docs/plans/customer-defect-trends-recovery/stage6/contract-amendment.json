@@ -1,6 +1,6 @@
 {
   "schemaVersion": "cdt-stage6-contract-amendment-proposal/v1",
-  "status": "proposed-awaiting-user-approval",
+  "status": "applied",
   "baseRevision": 15,
   "baseContractSha256": "27e0980c8ad133bb2755befcf0abcc32dc7ec6aada0c857f140b88eef464ce36",
   "stageId": "6",
@@ -685,11 +685,11 @@
   },
   "proofSearchProposal": {
     "path": "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json",
-    "sha256": null,
-    "note": "sha256 is bound by the parent after user approval of D6-PROOF."
+    "sha256": "26d89317a5949cc91c0c5c08d71fd217de1ad6f7d94fa65c5bd60bf35a8b6c97",
+    "note": "Bound after user approval of D6-PROOF (first read-only pass)."
   },
-  "appliedRevision": null,
-  "appliedContractSha256": null,
-  "approvalRef": null,
-  "appliedAt": null
+  "appliedRevision": 16,
+  "appliedContractSha256": "d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083",
+  "approvalRef": "user-message:2026-09-16-accept-the-proposed-decisions",
+  "appliedAt": "2026-09-16T06:21:11.557Z"
 }

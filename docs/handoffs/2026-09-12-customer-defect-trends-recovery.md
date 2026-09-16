@@ -3,28 +3,29 @@
 - Handoff path: `docs/handoffs/2026-09-12-customer-defect-trends-recovery.md`
 - Machine transition state: `active`
 - Human handoff Status: `open`
-- Updated: `2026-09-16T06:10:00.000Z`
+- Updated: `2026-09-16T06:40:00.000Z`
 
 ## Goal
 
 Plan and then execute **Stage 6 only**. Milestone (verbatim): "Supported findings lead into case investigations and reviewed action proposals, with proof, action application and later effectiveness kept distinct."
 
-Current state: **Stage 6 planning revision 2 (revision 1 plus reconciled independent reviews) is complete and awaiting user review.** No plan approval reference exists, the execution contract is still revision 15, no dispatch packet has been built and no implementer has been spawned. Nothing below claims Stage 6 product work.
+Current state: **Stage 6 approved and dispatched; implementation starting.** `user-message:2026-09-16-accept-the-proposed-decisions` accepted the planning revision 2 plan and decisions D6-DEST, D6-PROOF, D6-SKIPS; the r16 contract amendment is applied; `startStage` allowed and built dispatch packet `244bb5a1…3abee`. No RED/GREEN receipt exists yet; nothing below claims Stage 6 product work.
 
-Authoritative plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md` SHA-256 `cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db`. Active execution contract: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision 15 SHA-256 `27e0980c8ad133bb2755befcf0abcc32dc7ec6aada0c857f140b88eef464ce36`. Focused Stage 6 plan: `docs/plans/customer-defect-trends-recovery/stage6-plan.md`. Canonical index: `docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json`. Preserve Statistics, Customer origins, independent Feature inventories, restored investigation C, and all protected QPO/CQT work. Do not merge `main`. Do not start Stage 7.
+Authoritative plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md` SHA-256 `cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db`. Active execution contract: `docs/plans/customer-defect-trends-recovery/execution-contract.json` revision 16 SHA-256 `d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083` (r15 base `27e0980c…ce36`). Focused Stage 6 plan: `docs/plans/customer-defect-trends-recovery/stage6-plan.md`. Canonical index: `docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json`. Preserve Statistics, Customer origins, independent Feature inventories, restored investigation C, and all protected QPO/CQT work. Do not merge `main`. Do not start Stage 7.
 
 ## Stage status
 
-- Plan/revision: execution contract revision 15, SHA-256 `27e0980c8ad133bb2755befcf0abcc32dc7ec6aada0c857f140b88eef464ce36`; proposed r16 amendment `docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json` is **unapplied**
-- Dispatch packet: none (blocked on plan approval and the three material decisions)
-- Readiness (`check-readiness.mjs`, planning-only): `ready:false` with exactly three `OPEN_MATERIAL_DECISION` issues (D6-DEST, D6-PROOF, D6-SKIPS) and zero structural issues; `docs/plans/customer-defect-trends-recovery/stage6/readiness.json`
-- Active: **Stage 6 — Deliver findings, causal dossiers and preventive-action tracking** (planning)
+- Plan/revision: execution contract revision 16, SHA-256 `d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083`; amendment `docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json` **applied** (`appliedRevision:16`, `approvalRef` recorded)
+- Plan approval: `user-message:2026-09-16-accept-the-proposed-decisions` (recorded in index `stageBinding.approvalRef`, `readiness.json`, both review files, amendment, packet `planApproval`)
+- Dispatch packet: `docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json`, `packetDigest` `244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee`, raw SHA-256 `294627c13763d70d443726d575bc1465b48c91a5215cc173ace75342ca31afd2`; `implementationPlanSha256` (canonical) `eaef9b5f05f78c824f00c5b9895564c20452297596a349aace9a07ba0e5b4266`; 73 owned paths, 21 metadata-only
+- Readiness (`check-readiness.mjs`): `ready:true`, zero issues; `docs/plans/customer-defect-trends-recovery/stage6/readiness.json`
+- Active: **Stage 6 — Deliver findings, causal dossiers and preventive-action tracking** (implementation, S6.1 next)
 - Work-item IDs: `S6.1`, `S6.2`, `S6.3`, `S6.4`, `S6.5`
 - Requirement IDs: `R03`, `R04`, `R10`, `R11`, `R14`, `R15`
 - Root session ID: `null`
 - Session identity assurance: `operator-attested`
 - Fresh-session reference: `user-message:2026-09-16-continue-handoff-plan-stage6-then-stop` (this session; user asked to finish the plan, refresh the handoff and stop for review)
-- Session observability limit: Host does not expose root session ID or child runtime-resolution telemetry. This Stage 6 root is a fresh session distinct from the Stage 5 closure session; no implementer has been resolved or spawned.
+- Session observability limit: Host does not expose root session ID or child runtime-resolution telemetry. This Stage 6 root is a fresh session distinct from the Stage 5 closure session; configured/loaded implementer identity is GPT-5.6 Sol/high per contract `modelPolicy`; runtime resolution unavailable; no fallback used.
 - Transition receipt path: `docs/handoffs/evidence/customer-defect-trends-recovery/s6/transition-receipt.json` (not yet written)
 - Integration branch: `codex/cdt-recovery`
 - Kept worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills` (fresh, created from `codex/cdt-recovery` at `bb3572308`; `node_modules` symlinked from the Stage 5 worktree)
@@ -34,24 +35,25 @@ Authoritative plan: `docs/plans/2026-09-12-customer-defect-trends-recovery.md` S
 
 ## Branch + PR
 
-- Branch: `codex/cdt-recovery-s6` from `bb3572308` (Stage 5 closed-handoff commit on `codex/cdt-recovery`). Commits on this branch so far contain planning metadata only.
+- Branch: `codex/cdt-recovery-s6` from `bb3572308` (Stage 5 closed-handoff commit on `codex/cdt-recovery`). Commits on this branch so far contain planning metadata, the applied r16 contract and the dispatch binding only.
 - PR/ref: none
 
 ## Evidence receipts
 
-Planning artifacts (tracked, this branch). Digests are for planning revision 2; any later revision must update this table and the digest table in `stage6-plan.md`.
+Planning artifacts (tracked, this branch). Digests are for the dispatched r16 binding; any later revision must update this table and the digest table in `stage6-plan.md`.
 
 | Evidence | Artifact path | SHA-256 | Producing command/review | Result | Acceptance ref |
 |---|---|---|---|---|---|
-| Focused plan | `docs/plans/customer-defect-trends-recovery/stage6-plan.md` | see `git show HEAD` | parent orchestrator, from three read-only inspection reports | decisions table, A6.1–A6.8, E6.1, coverage map | pending user review |
-| Canonical index | `docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json` | `6ae5dcfc7e3728543e881251de23552968bddafe083fbb766556da884101c326` | generator run from `/tmp` (not committed) | `implementation-plan/v1`; 5 work items; 110 indexed paths; 73 touched paths in `proposedOwnershipAmendment` | pending user review |
-| Readiness | `docs/plans/customer-defect-trends-recovery/stage6/readiness.json` | `54ba44efa1b31b9901572e9d098d49c727548eece88b8f0b406324427e3576b4` | `node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs stage6/implementation-plan.json --root <worktree>` | `ready:false`; exactly 3 `OPEN_MATERIAL_DECISION`; 0 structural | not approval |
-| Contract amendment r15→r16 | `docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json` | `040aad45c162550c008915a14b6fa9d4b30f39c9f4f25830335475d78da60c9c` | generator; `validateContract` over contract with stage "6" replaced → `valid:true, issues:[]` | 73 owned paths, 21 metadata-only, A6.1–A6.8, corrected E6.1, two capture runs | pending user approval; unapplied |
-| Proof-search proposal (D6-PROOF) | `docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json` | `26d89317a5949cc91c0c5c08d71fd217de1ad6f7d94fa65c5bd60bf35a8b6c97` | parent, from primary output-root survey (file counts verified) | 15 exact roots/file lists = 352 files, budget 400, node:fs only, zero remote reads, six pilot cases | pending user approval |
-| Cold implementer review | `docs/plans/customer-defect-trends-recovery/stage6/cold-implementer-review.json` | `b046c9d63f69730caac802c246273af45776fd0dc1cbb7c58ae628455a96e190` | independent read-only subagent against index r1 `6605497d…` | 9 findings, 4 material → all reconciled in r2 | — |
-| Cross-stage contract review | `docs/plans/customer-defect-trends-recovery/stage6/cross-stage-contract-review.json` | `bd99d66dddff34b68b6eb7841ac0182493e1d67fff3e2f2c4975638396b4eb92` | independent read-only subagent against index r1; `validateContract` valid | 11 findings, 2 material → reconciled in r2 | — |
+| Focused plan | `docs/plans/customer-defect-trends-recovery/stage6-plan.md` | see `git show HEAD` | parent orchestrator, from three read-only inspection reports | decisions table, A6.1–A6.8, E6.1, coverage map | `user-message:2026-09-16-accept-the-proposed-decisions` |
+| Canonical index | `docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json` | `3c99f263bc068a54ca5d6d5191ca01270ab18c0b31d4b141e111769a51207bc0` (canonical `eaef9b5f…b4266`) | generator run from `/tmp` (not committed), bound by `bind-stage6.mjs` | `implementation-plan/v1`; 5 work items; 110 indexed paths; 73 touched paths; `status:approved-for-stage6-dispatch-r16` | `user-message:2026-09-16-accept-the-proposed-decisions` |
+| Readiness | `docs/plans/customer-defect-trends-recovery/stage6/readiness.json` | `f45e6f80434407cb674ac693281e2923509c124ce5b63194a5436109f8120253` | `node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs stage6/implementation-plan.json --root <worktree>` | `ready:true`; 0 issues | approval recorded as `approvalRef` |
+| Contract amendment r15→r16 | `docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json` | `edf8337ada5164379f999900e815910e7d0a88d9fda1981aceea1c5fd20c6610` | `bind-stage6.mjs`; `validateContract` → `valid:true` on the written r16 | 73 owned paths, 21 metadata-only, A6.1–A6.8, corrected E6.1, two capture runs; `status:applied` | `user-message:2026-09-16-accept-the-proposed-decisions` |
+| Proof-search proposal (D6-PROOF) | `docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json` | `26d89317a5949cc91c0c5c08d71fd217de1ad6f7d94fa65c5bd60bf35a8b6c97` | parent, from primary output-root survey (file counts verified) | 15 exact roots/file lists = 352 files, budget 400, node:fs only, zero remote reads, six pilot cases | D6-PROOF accepted (first read-only pass) |
+| Cold implementer review | `docs/plans/customer-defect-trends-recovery/stage6/cold-implementer-review.json` | `58c53d8e8e5a37c7385250ce77f3856c1550168b799653bd7ce0ec5c7112fcb9` | independent read-only subagent against index r1 `6605497d…`; dispositions normalised + `CI6-RECONCILED-R2` by parent | 9 r1 findings (4 material → resolved in r2) + reconciliation finding | bound to `planSha256` |
+| Cross-stage contract review | `docs/plans/customer-defect-trends-recovery/stage6/cross-stage-contract-review.json` | `f6f7bdf6e906a95ec01bbbc627c598c6696e8d4c4ede3991d859564727934d46` | independent read-only subagent against index r1; dispositions normalised + `S6-XC-12` by parent | 11 r1 findings (3 material → resolved in r2) + reconciliation finding | bound to `planSha256` |
+| Dispatch packet | `docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json` | `294627c13763d70d443726d575bc1465b48c91a5215cc173ace75342ca31afd2` | `startStage` via `<s6 evidence root>/dispatch/bind-stage6.mjs` → `allowed:true`, `start-stage-result-r16.json` | packetDigest `244bb5a1…3abee`; predecessor Stage 5 handoff `bb3572308` digest verified | operator-attested fresh session |
 
-Stage 6 evidence root for execution (not yet created): `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6`.
+Stage 6 evidence root: `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6` (`dispatch/` holds `bind-stage6.mjs`, r15 lineage copies, `start-stage-result-r16.json`, `binding-summary-r16.json`, `S6.n-work-item.json`).
 
 ## Review reconciliation
 
@@ -71,7 +73,7 @@ Both reviews ran read-only against index revision 1 (`6605497d…`). Revision 2 
 | S6-XC-11 | non-material | Ownership narrowed to the 73 touched paths (greenChange ∪ RED tests ∪ bound test files); read-only reference files are not owned. |
 | CI6-VIEW-ORIGINS-URL, CI6-HYPOTHESIS-TABLES-FIELD, CI6-STRUCTURAL-VERIFIED, S6-XC-01/03/05/07 | non-material | Verified facts; no change. |
 
-Reviewers did not re-run against revision 2; `readiness.json` records the reviewed and reconciled digests. The parent re-ran `check-readiness.mjs` (three `OPEN_MATERIAL_DECISION`, zero structural) and `validateContract` (valid) on revision 2.
+Reviewers did not re-run against revision 2; the parent normalised their reviewer-local dispositions into the dispatch vocabulary (material → `resolved` with r2 files, non-material → `non-material`) and appended one reconciliation finding per review under the approval reference. The parent re-ran `check-readiness.mjs` (`ready:true`) and `validateContract` (valid) on the bound r16 bytes.
 
 ## Merge receipt
 
@@ -84,7 +86,7 @@ Reviewers did not re-run against revision 2; `readiness.json` records the review
 - Mutable captures remain below the primary checkout `output/` tree. Do not recrawl. Do not write `CURRENT.json`. Do not restart production `:4320`.
 - E6.1 target is the actual `http://127.0.0.1:4320/?view=origins` (D6-DEST); a failed live attempt remains evidence and candidate-isolated capture is never relabelled production acceptance.
 - Stage 6 worktree: `/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills` on `codex/cdt-recovery-s6`. Stage 5 worktree `/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills` and integration worktree `/Users/xuyin/.codex/worktrees/cdt-recovery/qa-skills` are kept untouched.
-- Nine frozen planning-input copies remain uncommitted in this worktree (same policy as prior stages).
+- Nine frozen planning-input copies and the 14 `.scratch/customer-defect-enhancements/` reference sources (digest-verified against `recovery-reference/manifest.json`, required by `startStage`) remain uncommitted in this worktree (same policy as prior stages).
 
 ## Done (with evidence)
 
@@ -92,12 +94,13 @@ Reviewers did not re-run against revision 2; `readiness.json` records the review
 - [x] Three parallel read-only inspections of the Stage 6 owners (findings/observations/projection/HTTP/UI; prevention lifecycle; restored C, persisted server, capture/closure tooling) folded into `currentBehaviorEvidence`.
 - [x] `stage6-plan.md`, `stage6/implementation-plan.json`, `stage6/contract-amendment.json`, `stage6/proof-search-proposal.json` written; readiness checker shows only the four intended material decisions; amended contract validates.
 - [x] Independent cold-implementer and cross-stage reviews recorded against index r1 and reconciled into r2 (see Review reconciliation).
+- [x] User accepted plan and D6-DEST/D6-PROOF/D6-SKIPS (`user-message:2026-09-16-accept-the-proposed-decisions`); r16 amendment applied and validated; readiness `ready:true`; dispatch packet built via `startStage` (`allowed:true`) and archived in-repo and under the s6 evidence root.
 
 ## Remaining (ordered)
 
-1. [ ] **User review** of `stage6-plan.md` and decisions D6-DEST, D6-PROOF (first read-only pass), D6-SKIPS. Approval must arrive as a user message; record it as `approvalRef` in the index `stageBinding`, `readiness.json` and here.
-2. [ ] Parent applies the r16 amendment (bind `proofSearchProposal.sha256`, set `appliedRevision`, `appliedContractSha256`, `approvalRef`, `appliedAt`), re-runs `validateContract`, rehashes.
-3. [ ] Parent builds the dispatch packet via `startStage` with the approved plan, readiness, both reviews, plan approval, owned/protected paths and closure hook; freezes `packetSha256`/`contractSha256` in `closureGateHook.expected`; archives under the s6 evidence root.
+1. [x] User review and approval (`user-message:2026-09-16-accept-the-proposed-decisions`).
+2. [x] r16 amendment applied, validated, rehashed.
+3. [x] Dispatch packet built via `startStage`; `closureGateHook.expected.contractSha256` frozen, `packetSha256` stays `null` in the plan (packet binds the plan digest, as in Stage 5).
 4. [ ] Spawn implementers per work item in order S6.1 → S6.2 → S6.3 (S6.3 may run parallel to S6.2) → S6.4 → S6.5; RED before GREEN; record `S6.n-red-green.json` receipts.
 5. [ ] S6.5: bounded proof search (dry-run then real), capture `--stage 6` (live attempt first), fulfillment, closure gate `ready`, user acceptance, `/stage-done` into `codex/cdt-recovery` only.
 
@@ -112,10 +115,8 @@ Reviewers did not re-run against revision 2; `readiness.json` records the review
 
 ## Awaiting human confirmation
 
-- Stage 6 focused plan and canonical index (planning revision 2).
-- D6-DEST: findings inside Customer origins (`?view=origins`) vs a fifth destination.
-- D6-PROOF: read-only retained-evidence proof search with zero remote reads vs a separately bounded Jira/GitHub read before closure.
-- D6-SKIPS: reuse the exact Stage 4/5 approved 20-row skip census for the Stage 6 `npm test` row.
+- None for dispatch: plan, D6-DEST (`?view=origins`), D6-PROOF (first read-only pass, zero remote reads) and D6-SKIPS (reuse the 20-row census) were accepted by `user-message:2026-09-16-accept-the-proposed-decisions`.
+- Later: E6.1 visual acceptance and `/stage-done` closure require a fresh user message.
 
 ## Transition repair
 
@@ -123,7 +124,7 @@ Reviewers did not re-run against revision 2; `readiness.json` records the review
 
 ## Gotchas & landmines
 
-- Do not spawn an implementer before the user approval reference exists and the dispatch packet is built; `closureGateHook.expected.packetSha256/contractSha256` null is a preparation blocker, not a wildcard.
+- Implementers must work only inside the 73 owned paths in packet `ownedPaths`; `closureGateHook.expected.contractSha256` is frozen to r16 `d6617abb…9083`; any ownership growth needs a further amendment (Stage 5 r15 precedent).
 - The implementation-plan generator lived in `/tmp/s6plan/build.mjs` and is not part of the repository; edit the JSON directly or regenerate and rehash all three digest tables together.
 - Six purposive pilot cases are never a population denominator; accepted lineage is never CDA proof; a later test run is never historical proof; a checked implemented flag without locator/revision is not implementation.
 - Restored C `NODE_IDS` order, slots and `recovery-reference/manifest.json` hashes must not change; `restored-C-layout-remains-unchanged` and `six nodes are present and ordered for every ticket` guard this.
@@ -133,5 +134,5 @@ Reviewers did not re-run against revision 2; `readiness.json` records the review
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills && git status --short docs/plans/customer-defect-trends-recovery/stage6 docs/plans/customer-defect-trends-recovery/stage6-plan.md docs/handoffs/2026-09-12-customer-defect-trends-recovery.md && node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root "$PWD" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("ready", d["ready"], [i["code"] for i in d["issues"]])'
+cd /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills && shasum -a 256 docs/plans/customer-defect-trends-recovery/execution-contract.json docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json && python3 -c 'import json; p=json.load(open("docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json")); print(json.dumps(p["workItems"][0]["redTest"], indent=1))'
 ```

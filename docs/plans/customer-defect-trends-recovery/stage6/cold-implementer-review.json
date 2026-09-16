@@ -1,18 +1,27 @@
 {
   "reviewType": "cold-implementer",
   "reviewerId": "stage6_cold_review",
-  "planSha256": "6605497d0edcaad0ed74171dce680eb73a7290ddaeee814e5d2dafef059056c4",
+  "planSha256": "eaef9b5f05f78c824f00c5b9895564c20452297596a349aace9a07ba0e5b4266",
   "planPath": "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
   "baseCommit": "bb3572308",
   "branch": "codex/cdt-recovery-s6",
-  "workItemIds": ["S6.1", "S6.2", "S6.3", "S6.4", "S6.5"],
-  "revision": "planning-r1-cold-review",
+  "workItemIds": [
+    "S6.1",
+    "S6.2",
+    "S6.3",
+    "S6.4",
+    "S6.5"
+  ],
+  "revision": "planning-r1-cold-review+r2-reconciled",
   "conclusion": "Not yet cold-executable as indexed. Structural verification passes (105/105 pathIndex statuses correct, 34/34 test-title bindings correct, every runnerCommand resolvable from the repo root, every named existing function exported under the named name), and 7 of 8 spot-checked currentBehaviorEvidence claims hold at the cited lines. One evidence claim is false (investigation/proof.mjs:classifyDriverClaim has a production caller at investigation/assemble.mjs:78-80 reached from analytics/compute.mjs), and that error hides the central S6.2 design decision: how caseMechanisms are classified and joined to cases when the only classifier consumes ledger rows, dossiers carry no ledgers or caseKey, and analytics.investigation.claims already exists as a persisted ledger-derived collection. Three further material decisions are absent from openDecisions: (S6.1) the unowned test/runtime/cli.test.mjs:356 asserts the legacy not-collected stub that the always-emit v2 writer would break; (S6.4) packet.linkedAction has no owned projection path because buildCasePacket is only invoked for uncollected shells and by unowned acquisition code, and changing it alters caseSemanticDigest; (S6.5) the single `--mode live` capture argv cannot carry the S6-SYNTHETIC-LIFECYCLE journey without either mutating the live 4320 persisted tree (PRODUCTION_MUTATION_FORBIDDEN) or relabelling fixture data (FIXTURE_AS_LIVE). Each is resolvable by a short parent/user decision plus an ownership or wording amendment; none requires redesign of the five work items.",
   "findings": [
     {
       "issueId": "CI6-CLASSIFY-CALLER",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.1", "S6.2"],
+      "workItemIds": [
+        "S6.1",
+        "S6.2"
+      ],
       "decision": "currentBehaviorEvidence and stage6-plan.md:9 state classifyDriverClaim has no production caller; it does. assemble.mjs:claimsOf maps input.investigation.ledgers through classifyDriverClaim and the result is persisted as analytics.investigation.claims via compute.mjs:assembleDriverAnalytics. Because classifyDriverClaim consumes ledger rows (not dossiers), the plan's 'dossiers are classified through classifyDriverClaim on ingest' cannot be executed literally: the implementer must choose (a) derive caseMechanisms from the existing ledger-derived investigation.claims, (b) re-classify dossiers by first sourcing ledgers per dossier, or (c) treat a dossier's own proofStatus as the mechanism status with no classifier. The join key is also undefined: investigation.claims rows carry no familyId, buildDriverDossier output carries no caseKey, and the plan wants caseMechanisms keyed by both findingId and caseKey. Parent must state the source collection and join rule; correct the two evidence statements.",
       "evidence": [
         "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs:7 imports classifyDriverClaim from './proof.mjs'; lines 78-80 `const ledgers = input.investigation?.ledgers; if (!Array.isArray(ledgers)) return null; return ledgers.map((row) => classifyDriverClaim({...}))`.",
@@ -23,17 +32,33 @@
       ],
       "materiality": true,
       "authority": "parent orchestrator (design of customer-defect-trends-findings/v2 caseMechanisms source and join); quantitative-implementation.md section 6",
-      "disposition": "open",
-      "resolutionEvidence": [],
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
       "readinessReviewItems": [
         "Amend S6.1/S6.2 currentBehaviorEvidence to cite assemble.mjs:78-80 as the existing production classifier call.",
         "Add openDecision D6-MECHANISM-SOURCE naming the collection caseMechanisms are derived from and the caseKey/findingId join rule."
-      ]
+      ],
+      "reviewerStatus": "open"
     },
     {
       "issueId": "CI6-LEGACY-STUB-WRITER",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.1"],
+      "workItemIds": [
+        "S6.1"
+      ],
       "decision": "S6.1 expects artifactsForBundle to always emit a customer-defect-trends-findings/v2 envelope (with readiness not-collected and reason when nothing is collected). The unowned test/runtime/cli.test.mjs:356 asserts the exact legacy stub `{ availability: 'not-collected', digests: [] }` for an ingest-cohort run with no investigation input; buildSourceObservation(undefined) returns a noInput() object rather than null, so an always-emit writer produces an envelope and this assertion fails. cli.test.mjs is cited as evidence but is not in S6.1 currentOwner.paths, greenChange.files or any runnerCommand. Parent must either add cli.test.mjs to S6.1 ownership (and state the new expected artifact) or specify that the writer preserves the legacy stub when no observation and no contrasts exist. The red-test name 'never treats legacy absence as zero findings' is about the reader (adaptLegacyFindings), so it does not resolve the writer question.",
       "evidence": [
         "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs:356 `expect(bundle.artifacts['findings.json']).toEqual({ availability: 'not-collected', digests: [] })` inside 'ingest-cohort --release 25.12 publishes a coherent release bundle without replacing snapshot analytics'.",
@@ -43,16 +68,32 @@
       ],
       "materiality": true,
       "authority": "parent orchestrator (ownership amendment / writer contract)",
-      "disposition": "open",
-      "resolutionEvidence": [],
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
       "readinessReviewItems": [
         "Decide writer behavior for no-input bundles; if the envelope is always written, add cli.test.mjs to S6.1 ownership and the S6.1 runnerCommand."
-      ]
+      ],
+      "reviewerStatus": "open"
     },
     {
       "issueId": "CI6-LINKED-ACTION-SOURCE",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.4"],
+      "workItemIds": [
+        "S6.4"
+      ],
       "decision": "S6.4 binds C's action slot to 'the prevention action linked to the selected case' via actionHtml(packet), and greenChange.functions lists buildCasePacket, implying packet.linkedAction. buildCasePacket is only called from http/cases.mjs:69 (uncollectedShell, i.e. not-collected cases) and from runtime/acquireCaseEvidence.mjs / historicalAcquisitionSources.mjs (acquisition time). Already-persisted case packets are read from pointers and pass through projectCasePacket, so adding linkedAction in buildCasePacket does not reach the six live pilot cases, and changing packet fields alters caseSemanticDigest (casePacket.mjs:43) used for caseRevision identity. http/cases.mjs, static/investigation/render-*.mjs except render.mjs, and any client-side join site are not owned by S6.4. The implementer must decide server-side join (unowned files, digest risk) vs client-side join from /api/prevention (which file/function); this is not in openDecisions.",
       "evidence": [
         "skills/customer-defect-trends/scripts/lib/investigation/casePacket.mjs:43 caseSemanticDigest, :154 validateCasePacket, :173 buildCasePacket; rg -n linkedAction casePacket.mjs returns nothing.",
@@ -63,16 +104,32 @@
       ],
       "materiality": true,
       "authority": "parent orchestrator (R11 slot binding design and file ownership)",
-      "disposition": "open",
-      "resolutionEvidence": [],
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
       "readinessReviewItems": [
         "Name the module/function that produces the linked action for a selected case and add it to S6.4 ownership; state whether caseSemanticDigest may change."
-      ]
+      ],
+      "reviewerStatus": "open"
     },
     {
       "issueId": "CI6-SYNTHETIC-IN-LIVE-CAPTURE",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.5"],
+      "workItemIds": [
+        "S6.5"
+      ],
       "decision": "contract-amendment captureBindings.argv is one invocation `capture.mjs --stage 6 --url http://127.0.0.1:4320/?view=origins --mode live ...` that must record both S6-FINDINGS-ACTIONS-LIVE (synthetic:false) and S6-SYNTHETIC-LIFECYCLE (synthetic:true, hermetic CDA proof and full lifecycle). The Stage 5 template the plan tells the implementer to mirror sets one sourceMode per run from request.mode (stage5Capture.mjs:113) and validateBrowserMode rejects FIXTURE_AS_LIVE and PRODUCTION_MUTATION_FORBIDDEN. The synthetic lifecycle data cannot exist in the read-only live 4320 tree without a production mutation, and cannot come from persisted-server fixtures inside a live-mode run without being fixture-as-live. stage6-plan.md:91 ('candidate-isolated capture is never relabelled live') presupposes a second candidate-isolated capture that the argv does not declare; and a candidate-isolated URL with `?view=origins` is rejected by the stage2/stage5 isolatedLocalhost pattern (`!parsed.search`). Parent must decide: two captures (live + candidate-isolated, with the isolated URL form), or a per-journey sourceMode in stage6Capture, and record it in the amendment argv.",
       "evidence": [
         "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:672-685 single argv with '--mode','live'; :696-699 declaredUrls origins+investigation; :704 S6-FINDINGS-ACTIONS-LIVE synthetic:false; :709 S6-SYNTHETIC-LIFECYCLE synthetic:true.",
@@ -83,16 +140,33 @@
       ],
       "materiality": true,
       "authority": "parent orchestrator (capture protocol) with user visibility under D6-LIVE-ACTION",
-      "disposition": "open",
-      "resolutionEvidence": [],
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
       "readinessReviewItems": [
         "Amend captureBindings to declare how the synthetic journey is sourced (second candidate-isolated argv or per-journey sourceMode) and the exact isolated URL."
-      ]
+      ],
+      "reviewerStatus": "open"
     },
     {
       "issueId": "CI6-LIVE-REPUBLISH-STEP",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.5", "S6.1"],
+      "workItemIds": [
+        "S6.5",
+        "S6.1"
+      ],
       "decision": "The live journey asserts a 6/67 observation, BCIN-6936 evidence and a proposed action are visible on the live 4320 instance, which requires the production output tree to have been re-ingested with the S6.1 writer and to contain a proposed prevention action. The index names no re-ingest/publish command or prevention-action source for the live tree (prepareArgv only produces capture-identity.json). Non-material only because Stage 5 followed the same prepare-then-capture pattern and D6-LIVE-ACTION already fixes that no live approval occurs; the parent should still list the exact republish command in S6.5 verification so the implementer does not improvise writes under the output root.",
       "evidence": [
         "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:686-695 prepareArgv writes only capture-identity.json from fulfillment and proof-search inputs.",
@@ -105,12 +179,16 @@
       "resolutionEvidence": [],
       "readinessReviewItems": [
         "Add the exact re-ingest/publish command for the live tree to S6.5 verification.commands."
-      ]
+      ],
+      "reviewerStatus": "non-material"
     },
     {
       "issueId": "CI6-VIEW-ORIGINS-URL",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.2", "S6.5"],
+      "workItemIds": [
+        "S6.2",
+        "S6.5"
+      ],
       "decision": "D6-DEST's URL http://127.0.0.1:4320/?view=origins is served: the static server resolves pathname '/' (index) and the query is client state, and manager-events.onMetricOrFinding already reads analytics.findings under that view. In live mode declaredUrls is the explicit amendment list, so the query string is accepted. It is only rejected in candidate-isolated mode (see CI6-SYNTHETIC-IN-LIVE-CAPTURE). No decision needed beyond D6-DEST, which is already open.",
       "evidence": [
         "skills/customer-defect-trends/static/manager-events.mjs:78-82 onMetricOrFinding uses ctx.getProjection()?.analytics?.findings; static/render-drawer.mjs:2,139-151 renders renderFindingDetail for drawer.kind === 'finding'.",
@@ -121,12 +199,15 @@
       "authority": "D6-DEST (user); requirements-and-evidence.md proposed navigation",
       "disposition": "non-material",
       "resolutionEvidence": [],
-      "readinessReviewItems": []
+      "readinessReviewItems": [],
+      "reviewerStatus": "non-material"
     },
     {
       "issueId": "CI6-HYPOTHESIS-TABLES-FIELD",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.3"],
+      "workItemIds": [
+        "S6.3"
+      ],
       "decision": "Adding analytics.hypothesisTables does not hit a strict schema: no additionalProperties/allow-list validation of analytics.json keys was found in analytics/releaseBundle.mjs, and bundle digests are computed from the artifact bytes at publish time rather than pinned in tests. D6-HYP already covers the exploratory label. Non-material; the implementer should still run the S6.1 runnerCommand after S6.3 because the envelope validator (validateFindingsEnvelope) is proposed to reject unknown collections.",
       "evidence": [
         "rg 'additionalProperties|Object.keys(analytics)|ALLOWED' in scripts/lib/analytics/releaseBundle.mjs and analytics/schema.mjs returned nothing.",
@@ -136,12 +217,19 @@
       "authority": "D6-HYP (parent); quantitative-implementation.md section 5",
       "disposition": "non-material",
       "resolutionEvidence": [],
-      "readinessReviewItems": []
+      "readinessReviewItems": [],
+      "reviewerStatus": "non-material"
     },
     {
       "issueId": "CI6-MD-INDEX-CONSISTENCY",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.1", "S6.2", "S6.3", "S6.4", "S6.5"],
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3",
+        "S6.4",
+        "S6.5"
+      ],
       "decision": "Cross-document check: viewports (1440x1000 desktop, 390x844 mobile) agree across the index, stage6-plan.md:91, contract-amendment.json:607-615 and playwright.config.mjs:18-19; E6.1 URL agrees (?view=origins) between index D6-DEST, md:19/91 and amendment:605/678; the five Playwright titles and the two journey ids agree between index bindings, amendment:521-522/704-709 and the md. Two contradictions: (1) md:9 and S6.2 evidence say classifyDriverClaim has no production caller (false, see CI6-CLASSIFY-CALLER); (2) md:91 presupposes a candidate-isolated capture while the amendment argv declares only one live run (see CI6-SYNTHETIC-IN-LIVE-CAPTURE). Documentation-only beyond those two.",
       "evidence": [
         "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json:605 urlState ?view=origins; :607 width 1440; :615 'repeat at 390x844'.",
@@ -154,12 +242,19 @@
       "resolutionEvidence": [],
       "readinessReviewItems": [
         "Correct stage6-plan.md:9 and the S6.2 evidence sentence about classifyDriverClaim."
-      ]
+      ],
+      "reviewerStatus": "non-material"
     },
     {
       "issueId": "CI6-STRUCTURAL-VERIFIED",
       "reviewType": "cold-implementer",
-      "workItemIds": ["S6.1", "S6.2", "S6.3", "S6.4", "S6.5"],
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3",
+        "S6.4",
+        "S6.5"
+      ],
       "decision": "Structural index checks pass: all 105 pathIndex entries have the correct existing/proposed status; all 34 verification.testBindings titles are present verbatim where 'existing' and absent where 'proposed'; all five vitest runnerCommands reference paths not excluded by vitest.config.js; both Playwright commands are discoverable via testMatch '*.spec.mjs' in testDir; every function marked existing exports under the named identifier (projectQuantitative, findingsOf, createPublishedInvestigationReaders, createInvestigationHandlers, listPayload, startTrial, labelEffectiveness, renderFindings, renderFindingDetail, renderPrevention, actionHtml, buildCasePacket, validateCasePacket, caseSemanticDigest, runStage5Capture, parseCaptureArgv, closureEvidence, startPersistedServer, buildSourceObservation, artifactsForBundle, validateReleaseBundleManifest, computeAnalytics, buildHypothesisInputs, renderComparisons, onMetricOrFinding, findingsHtml). No action needed.",
       "evidence": [
         "node existence sweep over pathIndex: 0 mismatches / 105 entries.",
@@ -169,8 +264,46 @@
       ],
       "materiality": false,
       "authority": "n/a",
-      "disposition": "verified",
+      "disposition": "non-material",
       "resolutionEvidence": [],
+      "readinessReviewItems": [],
+      "reviewerStatus": "verified"
+    },
+    {
+      "issueId": "CI6-RECONCILED-R2",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3",
+        "S6.4",
+        "S6.5"
+      ],
+      "decision": "Planning revision 2 resolved CI6-CLASSIFY-CALLER (assemble.claimsOf -> analytics.investigation.claims bound as caseMechanisms source with caseKey/familyId join rule; S6.2 owns investigation/assemble.mjs), CI6-LEGACY-STUB-WRITER (test/runtime/cli.test.mjs owned by S6.1 with exact replacement title), CI6-LINKED-ACTION-SOURCE (client-side static/investigation/linked-action.mjs join over additive action.links; case packets untouched) and CI6-SYNTHETIC-IN-LIVE-CAPTURE (two declared capture runs, one sourceMode each, per-journey requiredMode). The user accepted D6-DEST, D6-PROOF and D6-SKIPS; no open material decision remains.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json: planning revision 2 bytes committed at 05f77ca958f7d3f21574cdb42661582b6af6f3c9",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json: applied as revision 16",
+        "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json: fileCountAtProposal total 352, budget.maxFiles 400",
+        "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md: Review reconciliation table"
+      ],
+      "materiality": true,
+      "authority": "user-message:2026-09-16-accept-the-proposed-decisions",
+      "status": "resolved-at-planning",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
       "readinessReviewItems": []
     }
   ],

@@ -1,26 +1,7 @@
 {
-  "ready": false,
+  "ready": true,
   "semanticReviewRequired": true,
-  "issues": [
-    {
-      "itemId": "S6.2",
-      "code": "OPEN_MATERIAL_DECISION",
-      "field": "openDecisions[0].material",
-      "message": "Findings render in the existing Customer origins destination (http://127.0.0.1:4320/?view=origins) composed with prevention, and link into C's existing action/investigation slots; the contract E6.1 urlState http://127.0.0.1:4320/findings (not a served route under the approved D-NAV-01 four-destination navigation) is amended to the origins URL. Alternative: add a fifth 'Findings' destination, which changes approved navigation."
-    },
-    {
-      "itemId": "S6.5",
-      "code": "OPEN_MATERIAL_DECISION",
-      "field": "openDecisions[0].material",
-      "message": "Case proof search is bounded to retained hash-verified Stage 3/4/5 bytes with zero new remote reads in Stage 6; an unavailable-after-search disposition needs the user to accept the typed limitation at closure. Alternative: authorize a separately bounded Jira/GitHub read for BCIN-9122 fix artifacts before closure."
-    },
-    {
-      "itemId": "S6.5",
-      "code": "OPEN_MATERIAL_DECISION",
-      "field": "openDecisions[1].material",
-      "message": "Reuse only the Stage 4/5 approved exact 20 unrelated hash-bound skips (skip-policy-proposal.json SHA-256 19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992) for the Stage 6 npm test row, subject to unchanged digests; every Stage 6 mandatory title executes with zero skips. Alternative: execute the skipped corpus under its required environments."
-    }
-  ],
+  "issues": [],
   "reviewItems": [],
   "command": [
     "node",
@@ -31,26 +12,27 @@
   ],
   "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
   "verificationKind": "planning-only",
-  "approvalRef": null,
-  "contractRevision": 15,
+  "approvalRef": "user-message:2026-09-16-accept-the-proposed-decisions",
+  "contractRevision": 16,
   "planningRevision": 2,
-  "openMaterialDecisions": [
-    "D6-DEST",
-    "D6-PROOF",
-    "D6-SKIPS"
-  ],
+  "openMaterialDecisions": [],
   "reviews": {
     "cold-implementer": "docs/plans/customer-defect-trends-recovery/stage6/cold-implementer-review.json",
     "cross-stage": "docs/plans/customer-defect-trends-recovery/stage6/cross-stage-contract-review.json",
     "reviewedPlanSha256": "6605497d0edcaad0ed74171dce680eb73a7290ddaeee814e5d2dafef059056c4",
     "reconciledInPlanSha256": "6ae5dcfc7e3728543e881251de23552968bddafe083fbb766556da884101c326"
   },
-  "planSha256": "6ae5dcfc7e3728543e881251de23552968bddafe083fbb766556da884101c326",
+  "planSha256": "eaef9b5f05f78c824f00c5b9895564c20452297596a349aace9a07ba0e5b4266",
   "workItemIds": [
     "S6.1",
     "S6.2",
     "S6.3",
     "S6.4",
     "S6.5"
+  ],
+  "approvedDecisions": [
+    "D6-DEST",
+    "D6-PROOF",
+    "D6-SKIPS"
   ]
 }

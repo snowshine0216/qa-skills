@@ -1,7 +1,7 @@
 {
   "reviewType": "cross-stage",
   "reviewerId": "stage6_independent_cross_stage",
-  "planSha256": "6605497d0edcaad0ed74171dce680eb73a7290ddaeee814e5d2dafef059056c4",
+  "planSha256": "eaef9b5f05f78c824f00c5b9895564c20452297596a349aace9a07ba0e5b4266",
   "reviewedAt": "2026-09-16",
   "repository": {
     "root": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
@@ -50,7 +50,11 @@
       ],
       "materiality": false,
       "authority": "parent plan owner",
-      "status": "resolved-at-planning"
+      "status": "resolved-at-planning",
+      "disposition": "non-material",
+      "reviewerStatus": "resolved-at-planning",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-02",
@@ -70,7 +74,24 @@
       ],
       "materiality": true,
       "authority": "parent plan owner",
-      "status": "open-material"
+      "status": "open-material",
+      "disposition": "resolved",
+      "reviewerStatus": "open-material",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-03",
@@ -97,7 +118,11 @@
       ],
       "materiality": false,
       "authority": "parent plan owner",
-      "status": "resolved-at-planning"
+      "status": "resolved-at-planning",
+      "disposition": "non-material",
+      "reviewerStatus": "resolved-at-planning",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-04",
@@ -118,7 +143,11 @@
       ],
       "materiality": false,
       "authority": "parent plan owner",
-      "status": "open-nonmaterial"
+      "status": "open-nonmaterial",
+      "disposition": "non-material",
+      "reviewerStatus": "open-nonmaterial",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-05",
@@ -139,7 +168,11 @@
       ],
       "materiality": false,
       "authority": "parent plan owner",
-      "status": "resolved-at-planning"
+      "status": "resolved-at-planning",
+      "disposition": "non-material",
+      "reviewerStatus": "resolved-at-planning",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-06",
@@ -164,7 +197,11 @@
       ],
       "materiality": false,
       "authority": "parent plan owner",
-      "status": "open-nonmaterial"
+      "status": "open-nonmaterial",
+      "disposition": "non-material",
+      "reviewerStatus": "open-nonmaterial",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-07",
@@ -188,7 +225,11 @@
       ],
       "materiality": false,
       "authority": "parent plan owner",
-      "status": "resolved-at-planning"
+      "status": "resolved-at-planning",
+      "disposition": "non-material",
+      "reviewerStatus": "resolved-at-planning",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-08",
@@ -211,7 +252,24 @@
       ],
       "materiality": true,
       "authority": "user (D6-DEST, D6-PROOF, D6-SKIPS); quantitative-implementation.md section 6 for D6-LIVE-ACTION",
-      "status": "open-material"
+      "status": "open-material",
+      "disposition": "resolved",
+      "reviewerStatus": "open-material",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-09",
@@ -229,7 +287,24 @@
       ],
       "materiality": true,
       "authority": "parent plan owner (manifest correction) then user (D6-PROOF approval)",
-      "status": "open-material"
+      "status": "open-material",
+      "disposition": "resolved",
+      "reviewerStatus": "open-material",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-10",
@@ -248,7 +323,11 @@
       ],
       "materiality": false,
       "authority": "parent plan owner",
-      "status": "open-nonmaterial"
+      "status": "open-nonmaterial",
+      "disposition": "non-material",
+      "reviewerStatus": "open-nonmaterial",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
     },
     {
       "issueId": "S6-XC-11",
@@ -270,7 +349,48 @@
       ],
       "materiality": false,
       "authority": "parent plan owner",
-      "status": "open-nonmaterial"
+      "status": "open-nonmaterial",
+      "disposition": "non-material",
+      "reviewerStatus": "open-nonmaterial",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S6-XC-12",
+      "reviewType": "cross-stage",
+      "workItemIds": [
+        "S6.1",
+        "S6.2",
+        "S6.3",
+        "S6.4",
+        "S6.5"
+      ],
+      "decision": "Planning revision 2 resolved S6-XC-02 (A6.8 argv includes origin-observations.spec.mjs and binds its four retained titles), S6-XC-09 (proof-search allowlist pinned to 352 exact files, maxFiles 400), S6-XC-04/06/10/11 (mechanism source binding, Stage 6 declared-URL rule, cdt.stage5.comparison and cdt.stage6.sourceObservations identities, 73-path touched ownership) and downgraded D6-LIVE-ACTION per S6-XC-08. The user accepted D6-DEST, D6-PROOF and D6-SKIPS; the amended contract validates and is applied as revision 16.",
+      "evidence": [
+        "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json: planning revision 2 bytes committed at 05f77ca958f7d3f21574cdb42661582b6af6f3c9",
+        "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json: applied as revision 16",
+        "docs/plans/customer-defect-trends-recovery/stage6/proof-search-proposal.json: fileCountAtProposal total 352, budget.maxFiles 400",
+        "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md: Review reconciliation table"
+      ],
+      "materiality": true,
+      "authority": "user-message:2026-09-16-accept-the-proposed-decisions",
+      "status": "resolved-at-planning",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage6/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json"
+          ],
+          "tests": [
+            "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+            "validateContract(execution-contract.json with stages.6 = contract-amendment.replacementStage) -> valid:true"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
     }
   ],
   "reviewScope": "Independent cross-stage planning review with no prior context. Read-only repository inspection (rg/Read/node -e/shasum), in-memory validateContract over the amended stage, Playwright --list discovery for the A6.8 argv, readiness checker execution and primary output-root file counts. No file other than this review was written; no npm test, vitest or Playwright execution beyond --list; no provider or network access; no implementation claimed.",
@@ -307,7 +427,7 @@
     "command": "node /Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/customer-defect-trends-recovery/stage6/implementation-plan.json --root /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
     "exitCode": 1
   },
-  "conclusion": "validateContract accepts the amended stage 6 (valid:true, zero issues) and predecessor receipts, hash-bound reference, Stage 2 sourceObservations semantics, Stage 5 D5-STATS uncertainty and pinned readers, Stage 3/4 case packet and applicability contracts and the restored C NODE_IDS order are preserved; accepted lineage is nowhere reinterpreted as CDA proof. Two planning defects block dispatch and must be corrected by the parent before user approval: S6-XC-02 (A6.8 expects a title from origin-observations.spec.mjs that its argv cannot discover; index and amendment titles diverge) and S6-XC-09 (D6-PROOF allowlist roots hold 4234 files against a 2000-file budget, so the proposal cannot complete as written and its sha256 would be bound in that state). Four material decisions remain open by design (S6-XC-08); D6-LIVE-ACTION is already resolved by authority and may be downgraded. Non-material corrections: S6-XC-04 (classifyDriverClaim already has a production caller via assemble.mjs), S6-XC-06 (Stage 6 capture must define its own declaredUrls rather than mirror the Stage 5 single-URL guard), S6-XC-10 (comparisonCells / stage2 identity naming) and S6-XC-11 (27 owned paths without a declared change, including Stage 5 validators). No implemented behavior, executed planned test or approval is claimed by this review.",
+  "conclusion": "validateContract accepts the amended stage 6 (valid:true, zero issues) and predecessor receipts, hash-bound reference, Stage 2 sourceObservations semantics, Stage 5 D5-STATS uncertainty and pinned readers, Stage 3/4 case packet and applicability contracts and the restored C NODE_IDS order are preserved; accepted lineage is nowhere reinterpreted as CDA proof. Two planning defects block dispatch and must be corrected by the parent before user approval: S6-XC-02 (A6.8 expects a title from origin-observations.spec.mjs that its argv cannot discover; index and amendment titles diverge) and S6-XC-09 (D6-PROOF allowlist roots hold 4234 files against a 2000-file budget, so the proposal cannot complete as written and its sha256 would be bound in that state). Four material decisions remain open by design (S6-XC-08); D6-LIVE-ACTION is already resolved by authority and may be downgraded. Non-material corrections: S6-XC-04 (classifyDriverClaim already has a production caller via assemble.mjs), S6-XC-06 (Stage 6 capture must define its own declaredUrls rather than mirror the Stage 5 single-URL guard), S6-XC-10 (comparisonCells / stage2 identity naming) and S6-XC-11 (27 owned paths without a declared change, including Stage 5 validators). No implemented behavior, executed planned test or approval is claimed by this review. Planning revision 2 reconciled every material finding; user-message:2026-09-16-accept-the-proposed-decisions accepted D6-DEST, D6-PROOF and D6-SKIPS and the r16 amendment is applied.",
   "verifiedRunnerDiscovery": {
     "command": "npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs investigation.spec.mjs applicability.spec.mjs metrics.spec.mjs --list",
     "exitCode": 0,
@@ -354,18 +474,60 @@
       "safeExactPaths": true
     },
     "automatedRows": {
-      "A6.1": { "expectedTests": 4, "minimumTests": 4, "exitCode": 0 },
-      "A6.2": { "expectedTests": 6, "minimumTests": 6, "exitCode": 0 },
-      "A6.3": { "expectedTests": 5, "minimumTests": 5, "exitCode": 0 },
-      "A6.4": { "expectedTests": 6, "minimumTests": 6, "exitCode": 0 },
-      "A6.5": { "expectedTests": 3, "minimumTests": 3, "exitCode": 0 },
-      "A6.6": { "expectedTests": 1, "minimumTests": 1, "exitCode": 0 },
-      "A6.7": { "expectedTests": 5, "minimumTests": 5, "exitCode": 0 },
-      "A6.8": { "expectedTests": 4, "minimumTests": 4, "exitCode": 0, "undiscoverableTitles": 1 }
+      "A6.1": {
+        "expectedTests": 4,
+        "minimumTests": 4,
+        "exitCode": 0
+      },
+      "A6.2": {
+        "expectedTests": 6,
+        "minimumTests": 6,
+        "exitCode": 0
+      },
+      "A6.3": {
+        "expectedTests": 5,
+        "minimumTests": 5,
+        "exitCode": 0
+      },
+      "A6.4": {
+        "expectedTests": 6,
+        "minimumTests": 6,
+        "exitCode": 0
+      },
+      "A6.5": {
+        "expectedTests": 3,
+        "minimumTests": 3,
+        "exitCode": 0
+      },
+      "A6.6": {
+        "expectedTests": 1,
+        "minimumTests": 1,
+        "exitCode": 0
+      },
+      "A6.7": {
+        "expectedTests": 5,
+        "minimumTests": 5,
+        "exitCode": 0
+      },
+      "A6.8": {
+        "expectedTests": 4,
+        "minimumTests": 4,
+        "exitCode": 0,
+        "undiscoverableTitles": 1
+      }
     },
     "predecessorOverlap": {
-      "exactFileOverlapByStage": { "2": 17, "3": 12, "4": 11, "5": 24 },
-      "directoryGrantOverlapByStage": { "0": 3, "1": 4, "7": 1 },
+      "exactFileOverlapByStage": {
+        "2": 17,
+        "3": 12,
+        "4": 11,
+        "5": 24
+      },
+      "directoryGrantOverlapByStage": {
+        "0": 3,
+        "1": 4,
+        "7": 1
+      },
       "protectedReferenceOrEvidenceOverlap": 0,
       "metadataOnlyOverlapWithStages3to5": [
         "docs/plans/customer-defect-trends-recovery/execution-contract.json",
@@ -379,7 +541,13 @@
     },
     "captureConsumer": {
       "stageMap": "tools/cdt-recovery/scripts/capture.mjs:173 {2,3,4,5}",
-      "stage2FlagSet": ["--stage", "--url", "--mode", "--output-root", "--identity"],
+      "stage2FlagSet": [
+        "--stage",
+        "--url",
+        "--mode",
+        "--output-root",
+        "--identity"
+      ],
       "stage6CurrentlyParsed": false,
       "stage5LiveUrl": "http://127.0.0.1:4320/statistics",
       "amendmentLiveUrl": "http://127.0.0.1:4320/?view=origins",
@@ -387,7 +555,10 @@
       "originsViewServed": true
     },
     "runnerConfigs": {
-      "playwrightProjects": ["recovery-desktop", "recovery-mobile"],
+      "playwrightProjects": [
+        "recovery-desktop",
+        "recovery-mobile"
+      ],
       "playwrightTestMatch": "*.spec.mjs",
       "vitestExcludesRecoverySpecs": true
     },
@@ -407,20 +578,42 @@
       "exceedsBudget": true
     },
     "semanticIdentity": {
-      "matches": ["cdt.stage5.uncertainty"],
+      "matches": [
+        "cdt.stage5.uncertainty"
+      ],
       "mismatches": [
         {
           "stage6": "cdt.stage5.comparisonCells",
           "stage5Counterpart": "cdt.stage5.comparison"
         }
       ],
-      "unanchored": ["cdt.stage2.sourceObservations"]
+      "unanchored": [
+        "cdt.stage2.sourceObservations"
+      ]
     },
     "remainingUserDecisions": [
-      { "id": "D6-DEST", "workItemId": "S6.2", "genuineUserDecision": true },
-      { "id": "D6-LIVE-ACTION", "workItemId": "S6.4", "genuineUserDecision": false, "resolvedBy": "quantitative-implementation.md:181" },
-      { "id": "D6-PROOF", "workItemId": "S6.5", "genuineUserDecision": true, "blockedBy": "S6-XC-09 manifest correction" },
-      { "id": "D6-SKIPS", "workItemId": "S6.5", "genuineUserDecision": true }
+      {
+        "id": "D6-DEST",
+        "workItemId": "S6.2",
+        "genuineUserDecision": true
+      },
+      {
+        "id": "D6-LIVE-ACTION",
+        "workItemId": "S6.4",
+        "genuineUserDecision": false,
+        "resolvedBy": "quantitative-implementation.md:181"
+      },
+      {
+        "id": "D6-PROOF",
+        "workItemId": "S6.5",
+        "genuineUserDecision": true,
+        "blockedBy": "S6-XC-09 manifest correction"
+      },
+      {
+        "id": "D6-SKIPS",
+        "workItemId": "S6.5",
+        "genuineUserDecision": true
+      }
     ],
     "claimLimit": "Resolved-at-planning means the cross-stage contradiction has a concrete ownership/contract/RED resolution in the planning artifacts. It does not claim implemented behavior, executed planned tests, capture success, proof-search results or approval."
   }

@@ -1,6 +1,6 @@
 # Plan: Customer Defect Trends recovery — Stage 6
 
-Status: **planning revision 2 (revision 1 plus reconciled independent reviews), awaiting user review.** No approval reference exists; the execution contract remains revision 15; no dispatch packet has been built; no implementer has been spawned. This document and the [canonical work-item index](stage6/implementation-plan.json) are preparation only, not a fulfillment receipt.
+Status: **approved and dispatched (planning revision 2, contract revision 16).** Approval reference `user-message:2026-09-16-accept-the-proposed-decisions` accepted D6-DEST, D6-PROOF and D6-SKIPS; the r15 → r16 amendment is applied to the execution contract; `startStage` built dispatch packet `244bb5a1…3abee` (`docs/handoffs/evidence/customer-defect-trends-recovery/s6/dispatch-packet.json`). This document and the [canonical work-item index](stage6/implementation-plan.json) are the approved plan, not a fulfillment receipt; fulfillment is claimed only by `check.mjs --stage 6`.
 
 ## Context (required)
 
@@ -22,11 +22,11 @@ Authority: main recovery plan Stage 6; `quantitative-implementation.md` section 
 | D6-SKIPS: root regression (material, user) | Reuse only the Stage 4/5 approved exact 20 unrelated hash-bound skips (`skip-policy-proposal.json` SHA-256 `19dcf812…6992`) for the Stage 6 `npm test` row, subject to unchanged digests. Every Stage 6 mandatory title executes with zero skips. | Execute the skipped corpus under its required environments. | Evidence recapture only. |
 | D6-HYP: exploratory labelling (non-material, resolved by section 5 / D5-STATS) | All live Stage 6 hypothesis tables are labelled exploratory because prior outcomes were inspected; the confirmatory four-hypothesis family (per-arm alpha .00625) is exercised only in hermetic fixtures. No implementer resets `inspectedOutcomes` to manufacture preregistration. | — | — |
 | D6-AUTH: trial authority guard (non-material, resolved by section 6 transition table) | `startTrial` refuses with `authority-unavailable` when `candidate.access` is absent; existing trial fixtures declare access explicitly. | — | — |
-| Contract ownership/checks | Replace Stage 6's two directory-only owners with the index's exact 73 touched code/test/capture paths (greenChange union plus RED tests and bound test files; read-only reference files are not owned); bind A6.1–A6.8 and the corrected E6.1 below via [contract-amendment.json](stage6/contract-amendment.json) (r15 → r16, unapplied). | Keep r15, which cannot dispatch runtime/projection/browser/capture/closure work and points E6.1 at an unserved URL. | Prospective revision and packet rehash; predecessor evidence unchanged. |
+| Contract ownership/checks | Replace Stage 6's two directory-only owners with the index's exact 73 touched code/test/capture paths (greenChange union plus RED tests and bound test files; read-only reference files are not owned); bind A6.1–A6.8 and the corrected E6.1 below via [contract-amendment.json](stage6/contract-amendment.json) (r15 → r16, applied 2026-09-16 under `user-message:2026-09-16-accept-the-proposed-decisions`). | Keep r15, which cannot dispatch runtime/projection/browser/capture/closure work and points E6.1 at an unserved URL. | Prospective revision and packet rehash; predecessor evidence unchanged. |
 
 ## Assumptions & open questions (required)
 
-The three material decisions (D6-DEST, D6-PROOF, D6-SKIPS) block dispatch; `check-readiness.mjs` reports exactly those three `OPEN_MATERIAL_DECISION` issues and nothing else. Six purposive pilot cases never become a population denominator. Accepted source lineage is never reinterpreted as CDA proof; a `proven` mechanism requires a CDA receipt digest with faulty-fail/corrected-pass replay. A later test run (26.09 against 25.11) is later evidence, never historical proof. A checked `implemented` flag without a locator/revision is not implementation; completion is not verification; verification is not effectiveness. Proposed new test identities are authored and discovered during RED; none is claimed as an existing pass. `customer-first-discovery-share` stays the only deferred exception.
+The three material decisions (D6-DEST, D6-PROOF, D6-SKIPS) were accepted by `user-message:2026-09-16-accept-the-proposed-decisions`; `check-readiness.mjs` now reports `ready:true` with zero issues. Six purposive pilot cases never become a population denominator. Accepted source lineage is never reinterpreted as CDA proof; a `proven` mechanism requires a CDA receipt digest with faulty-fail/corrected-pass replay. A later test run (26.09 against 25.11) is later evidence, never historical proof. A checked `implemented` flag without a locator/revision is not implementation; completion is not verification; verification is not effectiveness. Proposed new test identities are authored and discovered during RED; none is claimed as an existing pass. `customer-first-discovery-share` stays the only deferred exception.
 
 ## Out of scope (required)
 
@@ -106,16 +106,18 @@ A failed 4320 attempt remains evidence. The live instance serves the production 
 
 The findings envelope is additive: `analytics.json` keeps `investigation.sourceObservation/findings/dossiers` for existing readers; legacy `findings.json` adapts to completeness `unknown`; bundle version derives from content so envelope introduction publishes a new immutable version and a failed validation leaves the prior pointer intact. API fields are additive; the removed dossier precedence in `analytics.findings` is the Stage 2 deferred decision now owned by Stage 6. Prevention vocabularies are unchanged; the implementation record is additive and absent records read as not implemented. Rollback reverts Stage 6 presentation, adapters, capture and closure handlers while preserving review, proposal and trial event history, proof-search receipts, bundle pointers and human decisions. Stage 7 receives the selected version's exact evidence.
 
-## Planning artifacts — revision 2 digests (after review reconciliation)
+## Planning artifacts — dispatched revision digests (r16 bound)
 
 | Artifact | SHA-256 |
 |---|---|
-| `stage6/implementation-plan.json` | `6ae5dcfc7e3728543e881251de23552968bddafe083fbb766556da884101c326` |
-| `stage6/contract-amendment.json` (r15 → r16, unapplied) | `040aad45c162550c008915a14b6fa9d4b30f39c9f4f25830335475d78da60c9c` |
-| `stage6/proof-search-proposal.json` (D6-PROOF scope) | `26d89317a5949cc91c0c5c08d71fd217de1ad6f7d94fa65c5bd60bf35a8b6c97` |
-| `stage6/cold-implementer-review.json` (against r1 `6605497d…`) | `b046c9d63f69730caac802c246273af45776fd0dc1cbb7c58ae628455a96e190` |
-| `stage6/cross-stage-contract-review.json` (against r1 `6605497d…`) | `bd99d66dddff34b68b6eb7841ac0182493e1d67fff3e2f2c4975638396b4eb92` |
-| `stage6/readiness.json` (planning-only; 3 open material) | `54ba44efa1b31b9901572e9d098d49c727548eece88b8f0b406324427e3576b4` |
+| `stage6/implementation-plan.json` (file bytes; canonical `planSha256` `eaef9b5f05f78c824f00c5b9895564c20452297596a349aace9a07ba0e5b4266`) | `3c99f263bc068a54ca5d6d5191ca01270ab18c0b31d4b141e111769a51207bc0` |
+| `stage6/contract-amendment.json` (r15 → r16, applied) | `edf8337ada5164379f999900e815910e7d0a88d9fda1981aceea1c5fd20c6610` |
+| `stage6/proof-search-proposal.json` (D6-PROOF scope, approved) | `26d89317a5949cc91c0c5c08d71fd217de1ad6f7d94fa65c5bd60bf35a8b6c97` |
+| `stage6/cold-implementer-review.json` (r1 findings normalised + `CI6-RECONCILED-R2`) | `58c53d8e8e5a37c7385250ce77f3856c1550168b799653bd7ce0ec5c7112fcb9` |
+| `stage6/cross-stage-contract-review.json` (r1 findings normalised + `S6-XC-12`) | `f6f7bdf6e906a95ec01bbbc627c598c6696e8d4c4ede3991d859564727934d46` |
+| `stage6/readiness.json` (`ready:true`, zero issues) | `f45e6f80434407cb674ac693281e2923509c124ce5b63194a5436109f8120253` |
 | Base contract r15 | `27e0980c8ad133bb2755befcf0abcc32dc7ec6aada0c857f140b88eef464ce36` |
+| Applied contract r16 | `d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083` |
+| Dispatch packet (`packetDigest` / raw bytes) | `244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee` / `294627c13763d70d443726d575bc1465b48c91a5215cc173ace75342ca31afd2` |
 
-Digests above are for this revision; the readiness checker recomputes `planSha256` and any later revision must update this table.
+Activation script and lineage copies (r15 bytes, `start-stage-result-r16.json`, `binding-summary-r16.json`, per-work-item packets) live under `/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/dispatch/`. Any later revision must update this table.

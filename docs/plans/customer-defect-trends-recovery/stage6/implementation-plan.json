@@ -3,15 +3,20 @@
   "stageBinding": {
     "stageId": "6",
     "baseCommit": "bb3572308",
-    "contractRevision": 15,
-    "status": "planning-r1-awaiting-user-review",
+    "contractRevision": 16,
+    "status": "approved-for-stage6-dispatch-r16",
     "milestone": "Supported findings lead into case investigations and reviewed action proposals, with proof, action application and later effectiveness kept distinct.",
     "branch": "codex/cdt-recovery-s6",
     "integrationBranch": "codex/cdt-recovery",
     "keptWorktree": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
     "sourcePolicy": "Read-only over retained hash-verified Stage 3/4/5 evidence; zero new remote reads in Stage 6 unless a later exact bounded proposal is separately approved (D6-PROOF). Six pilot cases never become a population denominator. No live approval, implementation or trial (D6-LIVE-ACTION).",
     "referenceSpecification": "docs/plans/customer-defect-trends-recovery/quantitative-implementation.md#6-stage-6-findings-cda-and-prevention-flow",
-    "approvalRef": null
+    "approvalRef": "user-message:2026-09-16-accept-the-proposed-decisions",
+    "approvedDecisions": [
+      "D6-DEST",
+      "D6-PROOF",
+      "D6-SKIPS"
+    ]
   },
   "pathIndex": [
     {
@@ -1149,7 +1154,10 @@
           "id": "D6-DEST",
           "owner": "user",
           "question": "Findings render in the existing Customer origins destination (http://127.0.0.1:4320/?view=origins) composed with prevention, and link into C's existing action/investigation slots; the contract E6.1 urlState http://127.0.0.1:4320/findings (not a served route under the approved D-NAV-01 four-destination navigation) is amended to the origins URL. Alternative: add a fifth 'Findings' destination, which changes approved navigation.",
-          "material": true
+          "material": false,
+          "disposition": "approved",
+          "approvalRef": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "resolvedAt": "2026-09-16T06:17:00.000Z"
         }
       ]
     },
@@ -2529,13 +2537,19 @@
           "id": "D6-PROOF",
           "owner": "user",
           "question": "Case proof search is bounded to retained hash-verified Stage 3/4/5 bytes with zero new remote reads in Stage 6; an unavailable-after-search disposition needs the user to accept the typed limitation at closure. Alternative: authorize a separately bounded Jira/GitHub read for BCIN-9122 fix artifacts before closure.",
-          "material": true
+          "material": false,
+          "disposition": "approved",
+          "approvalRef": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "resolvedAt": "2026-09-16T06:17:00.000Z"
         },
         {
           "id": "D6-SKIPS",
           "owner": "user",
           "question": "Reuse only the Stage 4/5 approved exact 20 unrelated hash-bound skips (skip-policy-proposal.json SHA-256 19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992) for the Stage 6 npm test row, subject to unchanged digests; every Stage 6 mandatory title executes with zero skips. Alternative: execute the skipped corpus under its required environments.",
-          "material": true
+          "material": false,
+          "disposition": "approved",
+          "approvalRef": "user-message:2026-09-16-accept-the-proposed-decisions",
+          "resolvedAt": "2026-09-16T06:17:00.000Z"
         }
       ]
     }
@@ -2564,7 +2578,7 @@
       "gate": "stage-evidence",
       "planSha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
       "packetSha256": null,
-      "contractSha256": null,
+      "contractSha256": "d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083",
       "issues": []
     },
     "preparationState": "packetSha256 and contractSha256 are frozen by the parent only after the user approves this plan and the Stage 6 contract amendment (r15 -> r16) and the dispatch packet is built; null is an intentional preparation blocker, never a wildcard."
