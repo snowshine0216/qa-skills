@@ -133,6 +133,7 @@ import { projectPlaywrightResults } from './lib/evidence/playwrightReport.mjs'
 import { parseCaptureArgv, runStage2Capture, sameIdentityValue } from './lib/evidence/stage2Capture.mjs'
 import { runStage3Capture } from './lib/evidence/stage3Capture.mjs'
 import { runStage4Capture } from './lib/evidence/stage4Capture.mjs'
+import { runStage5Capture } from './lib/evidence/stage5Capture.mjs'
 const MODES = new Set(['live', 'candidate-isolated']); const HASH = /^[a-f0-9]{64}$/
 const PNG_KINDS = { 'png-recovery-desktop': 'png-desktop', 'png-recovery-mobile': 'png-mobile' }
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..'); const CONFIG = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs'); const STAGE0_SPEC = resolve(ROOT, 'skills/customer-defect-trends/scripts/test/browser/recovery/stage0.spec.mjs')
@@ -169,7 +170,7 @@ const runPlaywright = (outputRoot, requestedUrl, expectedJourneyIds) => {
     bundleVersion: manager.bundleVersion, reviewRevision: manager.reviewRevision } }
 }
 export const executeProductionCapture = async (request, runtime = {}) => {
-  const runStage = { 2: runStage2Capture, 3: runStage3Capture, 4: runStage4Capture }[String(request.stage)]
+  const runStage = { 2: runStage2Capture, 3: runStage3Capture, 4: runStage4Capture, 5: runStage5Capture }[String(request.stage)]
   if (runStage) return runStage(request, { ...runtime, captureEvidence })
   const registry = runtime.registry ?? { 0: { evidenceId: 'E0.2', declaredUrls: [request.url], journeyIds: STAGE0_JOURNEYS } }
   if (!registry[request.stage]) return { valid: false, issues: [issue('UNDECLARED_BROWSER_STAGE', Object.keys(registry), request.stage)] }

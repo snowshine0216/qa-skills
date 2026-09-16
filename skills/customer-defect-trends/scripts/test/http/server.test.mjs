@@ -140,7 +140,7 @@ describe('trends HTTP server', () => {
     const { body } = await json(base, '/api/manager?release=25.11')
     expect(calls).toEqual([{ release: '25.11', current: { snapshotId: 'snap-25.11' } }])
     expect(body).toMatchObject({ snapshotId: 'snap-25.11', featureRelease: '25.11' })
-    expect(body.analytics.metrics).toEqual([{ value: 11 }])
+    expect(body.analytics.metrics[0]).toMatchObject({ value: 11 })
   })
 
   it('serves GET /overlay as clerk HTML, not JSON 404', async () => {

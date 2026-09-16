@@ -1,0 +1,333 @@
+{
+  "reviewType": "cold-implementer",
+  "reviewerId": "stage5_cold_review",
+  "planSha256": "1b13e3f5648c73637c0cb67cf7619eb982dde1cdef240c89b9b8a8aa8f640979",
+  "workItemIds": [
+    "S5.1",
+    "S5.2",
+    "S5.3",
+    "S5.4",
+    "S5.5"
+  ],
+  "findings": [
+    {
+      "issueId": "CI5-INPUT-TRACE",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.1"
+      ],
+      "decision": "No additional material execution decision found in typed input/readiness scope. Preserve metadata through the owned assembly boundary after the fixed-field metric constructor.",
+      "evidence": [
+        "inputContract/evidenceInput/acquisitionReadiness are explicitly proposed pure functions; runtime/ingestBundle.analyticsForBundle is the S5.3 caller.",
+        "compute.mjs:windowOf currently sets mature:true; evidence/coverageAnalytics.mjs already owns scoped historical coverage. Plan preserves that adapter and canonical v1 receipt identity.",
+        "analytics/metric.mjs:buildMetricRecord copies fixed fields and would drop readiness/scopeDigest if passed directly. S5.2 owns compute.mjs and assemble.mjs, so metadata stamping can implement the declared flow without requiring an unnecessary metric.mjs owner.",
+        "vitest.config.js does not exclude the proposed analytics tests; testBindings truthfully marks new titles proposed."
+      ],
+      "materiality": false,
+      "authority": "Parent orchestrator / approved plan requirements",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-STATS-AUTHORITY",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.2"
+      ],
+      "decision": "D5-STATS approved: conservative simultaneous exact-binomial bounds only for a justified predeclared independent Bernoulli design; global alpha .05 over two arms (per-arm .025) or eight arms for four confirmatory hypotheses (per-arm .00625); ineligible tables remain descriptive with inference-not-eligible.",
+      "evidence": [
+        "implementation-plan.json S5.2.openDecisions[0] is material=true; readiness.json reports OPEN_MATERIAL_DECISION.",
+        "Current analytics/findings.mjs owner is replaced under explicit functions exactBinomialInterval/simultaneousRiskBounds with numeric fixtures, while comparisonPolicy/uncertainty consumers are S5.3 and S5.4.",
+        "Canonical denominator, CDA family join, and exact-cell tests are proposed under discoverable analytics paths. No additional redesign is requested."
+      ],
+      "materiality": true,
+      "authority": "User / statistical interpretation authority",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-approve-and-implement-stage5",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage5-plan.md",
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json"
+          ],
+          "tests": [
+            "Authority recorded from user approval of the focused Stage 5 plan; product RED/GREEN not executed in this binding step."
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-PERSISTENCE-TRACE",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.3"
+      ],
+      "decision": "No additional material execution decision found in persisted result flow; actual disk publication and read APIs must be used by the declared tests.",
+      "evidence": [
+        "Runtime buildReleaseBundleCandidate writes analytics.json and metric-reconciliation.json; S5.3 owns this function, summarizeMetrics, projectQuantitative, projectReleaseBundle and createPublishedAnalyticsReaders.",
+        "refresh/releaseBundle.mjs:publishReleaseBundle validates before writing the selected pointer and readReleaseBundle verifies artifact digests. Existing boundary can be exercised from owned tests without automatically granting writer changes.",
+        "Contract fields metricId/readiness/scopeDigest/membershipRefs/comparison/exclusions each have named projection/detail/UI consumers and regression assertions; test/runtime/ingestBundle.test.mjs is correctly proposed."
+      ],
+      "materiality": false,
+      "authority": "Parent orchestrator / approved plan requirements",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-UI-TRACE",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.4"
+      ],
+      "decision": "No additional material execution decision found in request state and metric/comparison UI flow.",
+      "evidence": [
+        "Action→request generation/pinned release→matching response→drawer and release-switch invalidation are explicit, including the stale request RED case.",
+        "Existing recovery/playwright.config.mjs testMatch=*.spec.mjs and projects recovery-desktop/recovery-mobile discover metrics.spec.mjs; vitest.config.js excludes recovery specs from Vitest.",
+        "All 24 rows, exact members beyond 16/21, mobile reasons, and comparison cells/uncertainty have explicit proposed journey names and assertions."
+      ],
+      "materiality": false,
+      "authority": "Parent orchestrator / approved plan requirements",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-FULFILLMENT-GATE",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.5"
+      ],
+      "decision": "Resolved as a planning gap: actual closureEvidence owner now loads the same hash-bound fulfillment artifact from effective E5.1/E5.2, validates original source/member/API bytes, and propagates failure into evidenceValid and closure outcomes. No implementation pass is claimed.",
+      "evidence": [
+        "S5.5.greenChange only owns capture.mjs, new stage5 capture/fulfillment/identity modules, preparation script, acquisition modules and tests. It names stage-evidence gate as a consumer but owns no existing gate caller.",
+        "check.mjs:runCheck delegates evaluateClosure; gateClosure.mjs delegates closureOutcomes.mjs. closureOutcomes:closureEvidence currently invokes only generic validateReceipts and closure digest construction. No Stage5 fulfillment validator is imported or invoked.",
+        "A5.5 currently specifies unit rejection tests for the new validator; that alone does not establish that actual stage closure consumes fulfillmentRows/sourceAttempts/limitations.",
+        "Revision2 implementation-plan.json S5.5 contract and verification bind the repair; contract-amendment.json replacementStage ownedChanges includes all GREEN and test paths. Existing closure caller/parser and runner discovery inspected."
+      ],
+      "materiality": true,
+      "authority": "Parent orchestrator / approved plan requirements",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "planning-r2 canonical 1e7d7d9559c2a8f85d145543ae9c1a8a2a72a3378ae356c5ac3c4904ba71ac44",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/contract-amendment.json",
+            "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs",
+            "tools/cdt-recovery/test/evidence/gateClosure.test.mjs"
+          ],
+          "tests": [
+            "PROPOSED, not executed: Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-ACQUISITION-ENTRY",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.5"
+      ],
+      "decision": "Resolved as a planning gap: executable entry, existing adapters, output-to-assembly handoff and bounded checkpoint are explicit; required cutoff manifest is now in the exact36-file hashed read allowlist. No source completion or user budget approval is claimed.",
+      "evidence": [
+        "S5.5 now binds acquire-metric-evidence.mjs:runMetricAcquisitionCli, exact argv, verified existing listPageVersions/getPageVersionContent fetchImpl boundaries, receipt/input outputs, S5.3 assembly consumer and CLI test.",
+        "source-attempt-proposal.json remoteQueries[0..2].versionSelection.cutoffInput requires historical-source-manifest-r13.json and its original digest to select per-case versions. That file is absent from localReplay.",
+        "localReplay contains exactly35 files; localLimits.maxFiles=35, maxDirectoryEntries=0 and policy says Read listed files only. acquisitionEntry permits node:fs readFile on manifest exact allowlist only. Cold implementation currently must violate that constraint to read cutoffInput.",
+        "Known pass is explicitly6 nominal/12 maximum requests,180seconds, no continuation. RP5-SOURCE-CHECKPOINT correctly keeps subsequent artifact/instrumentation/exposure sources as prerequisites and mandatory not-attempted fields open.",
+        "Parent proposal correction verified: source-attempt-proposal.json SHA256 5f47d6dc72c25616f35db86fab990d106c092367a7c69cd7ecf49248596f1609; all36 localReplay files fit maxFiles36. Required cutoff manifest is listed with SHA256 7fabeb826c5afb50e91d9d39efc4bba4e3e3b78fbf4bbe3f9d82dfd2c9e1acd1 and matches actual retained bytes."
+      ],
+      "materiality": true,
+      "authority": "Parent source inventory and adapter binding; user owns D5-BUDGET authorization",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "planning-r2 plus source-attempt-proposal SHA256 5f47d6dc72c25616f35db86fab990d106c092367a7c69cd7ecf49248596f1609",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json"
+          ],
+          "tests": [
+            "EXECUTED review check: source proposal file digest, localReplay count36/maxFiles36, required cutoff manifest allowlist row and actual retained source SHA256 all match.",
+            "PROPOSED, not executed: metric acquisition CLI reads exact manifest through existing adapters and never publishes"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-CAPTURE-BINDING",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.5"
+      ],
+      "decision": "Resolved as a planning gap: capture argv, preparation argv, exact two journey names in both projects, E5.1/E5.2 mapping, parser ownership and dispatcher chain are now explicit. Tests remain proposed.",
+      "evidence": [
+        "S5.5 owns proposed metrics-capture.spec.mjs and stage5-capture-helpers.mjs but verification contains no Playwright/capture invocation and no testBindings for that spec.",
+        "S5.4 metrics.spec.mjs journeys exercise a persisted fixture; they do not substitute for the independently observed production/candidate capture required in S5.5.",
+        "capture.mjs:executeProductionCapture currently dispatches only stages 2,3,4; a new Stage5 handler is declared but its concrete required journey registry and capture command remain unspecified.",
+        "Revision2 implementation-plan.json S5.5 contract and verification bind the repair; contract-amendment.json replacementStage ownedChanges includes all GREEN and test paths. Existing closure caller/parser and runner discovery inspected."
+      ],
+      "materiality": true,
+      "authority": "Parent orchestrator / approved plan requirements",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "planning-r2 canonical 1e7d7d9559c2a8f85d145543ae9c1a8a2a72a3378ae356c5ac3c4904ba71ac44",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/contract-amendment.json",
+            "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/stage5Journeys.mjs",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/metrics-capture.spec.mjs"
+          ],
+          "tests": [
+            "PROPOSED, not executed: S5-METRIC-FULFILLMENT@recovery-desktop",
+            "PROPOSED, not executed: S5-METRIC-FULFILLMENT@recovery-mobile",
+            "PROPOSED, not executed: S5-COMPARISON-POPULATIONS@recovery-desktop",
+            "PROPOSED, not executed: S5-COMPARISON-POPULATIONS@recovery-mobile"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-REGRESSION-AUTHORITY",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.5"
+      ],
+      "decision": "D5-SKIPS approved: reuse only the exact 20 Stage 4 unrelated hash-bound skipped test rows when file/fullName/source digest and guard reason remain unchanged; all Stage 5 mandatory tests execute with zero skips and npm test exits 0.",
+      "evidence": [
+        "implementation-plan.json S5.5.openDecisions[1] and readiness.json both retain the material skip decision.",
+        "A5.7 requires npm test exit0 with exact hash-bound approved skip census and zero mandatory Stage5 skips. Review does not convert the proposal to approval."
+      ],
+      "materiality": true,
+      "authority": "User / root regression authority",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-approve-and-implement-stage5",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage5-plan.md",
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json"
+          ],
+          "tests": [
+            "Authority recorded from user approval of the focused Stage 5 plan; product RED/GREEN not executed in this binding step."
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-BUDGET-AUTHORITY",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.5"
+      ],
+      "decision": "D5-BUDGET approved for the first bounded discovery pass only: exact retained 36-file replay plus three known Confluence candidates, 6 nominal / 12 maximum requests, 180 seconds, concurrency 1, no continuation/redirect. Later scopes require a new exact proposal.",
+      "evidence": [
+        "S5.5.openDecisions retains material D5-BUDGET; source-attempt-proposal.json explicitly limits first pass to36 listed local files plus3 Confluence pages,6 nominal/12 maximum requests and180seconds."
+      ],
+      "materiality": true,
+      "authority": "User / source-scope and acquisition-budget authority",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-approve-and-implement-stage5",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage5-plan.md",
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json",
+            "docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json"
+          ],
+          "tests": [
+            "Authority recorded from user approval of the focused Stage 5 plan; product RED/GREEN not executed in this binding step."
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI5-OWNERSHIP-R15",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S5.1",
+        "S5.2",
+        "S5.3",
+        "S5.4",
+        "S5.5"
+      ],
+      "decision": "Ownership amendment r15 adds 14 load-bearing paths plus S5-parent-verification.json. Independent cold review (r15_cold_ownership_review) verdict: safe-to-own; every new module has an owned importer; modified hunks are Stage 5 consumer updates; no style-rule violations material to closure.",
+      "evidence": [
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionLocal.mjs: new, 50 lines, dependents=skills/customer-defect-trends/scripts/lib/runtime/metricAcquisition.mjs; Bounded local-file replay: charges budget per file, enforces byte ceiling, verifies sha256, emits typed receipts via metricAcquisitionReceipts; I/O only through injected readFile.",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionOutput.mjs: new, 69 lines, dependents=skills/customer-defect-trends/scripts/lib/runtime/metricAcquisition.mjs; Writes receipts.json, source-index.json, discovery-checkpoint.json, evidence-input.json under outputRoot with secret-key redaction; fs writes live at the runtime boundary (lib/runtime), not in analytics/evidence.",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionReceipts.mjs: new, 63 lines, dependents=skills/customer-defect-trends/scripts/lib/runtime/metricAcquisition.mjs (transitively via Local/Remote/Output); Pure receipt builders wrapping owned lib/evidence/acquisitionReceipt.mjs buildAcquisitionReceipt, plus typedMissing mapping of receipt statuses to missing-requirement rows.",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionRemote.mjs: new, 100 lines, dependents=skills/customer-defect-trends/scripts/lib/runtime/metricAcquisition.mjs; Per-page Confluence history listing (maxPages 1/maxRequests 1) then exact-version body fetch through existing lib/confluence/version-content.mjs adapters with injected fetchImpl; maps HTTP outcomes to typed receipt statuses.",
+        "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionSelect.mjs: new, 45 lines, dependents=skills/customer-defect-trends/scripts/lib/runtime/metricAcquisition.mjs (transitively via Remote)|skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionConfig.mjs (imports HISTORICAL_MANIFEST_SHA from it); Pure version-selection: verifies r13 historical manifest digest, extracts matched cutoffs, selects the lowest version at-or-before cutoff with pending continuations.",
+        "skills/customer-defect-trends/scripts/test/runtime/metricAcquisitionHarness.mjs: new, 128 lines, dependents=skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs; Test-only harness: seeds a proposal manifest and local files under os.tmpdir(), scripted fetch returning 200/403/404/429/302 per page id, synthetic secret for redaction assertions.",
+        "skills/customer-defect-trends/scripts/lib/evidence/inlineReviewedHtml.mjs: new, 83 lines, dependents=skills/customer-defect-trends/scripts/test/browser/recovery/stage5-capture-helpers.mjs (calls buildReviewedHtml at line 47); Pure string transforms (no fs/network): inlines <link rel=stylesheet> as <style>, rewrites /fonts/*.woff2 url() to base64 data URIs from a caller-supplied asset map; returns frozen lists.",
+        "skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs: new, 113 lines, dependents=mirrors lib/evidence/inlineReviewedHtml.mjs (test-tree mirror satisfied); 7 vitest cases covering href listing, url listing, data-URI encoding, url rewriting, stylesheet inlining, end-to-end build, unresolved-link passthrough; asserts inputs are not mutated.",
+        "tools/cdt-recovery/scripts/lib/evidence/stage5FulfillmentFixture.mjs: new, 96 lines, dependents=tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs|tools/cdt-recovery/test/evidence/gateClosure.test.mjs; In-memory (no I/O) fixture builder producing a complete stage5-fulfillment/v1 document plus sha256'd artifact map for METRIC_IDS x 3 releases, and a not-attempted variant; imported only by owned tests.",
+        "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs: modified, 176 lines, dependents=skills/customer-defect-trends/scripts/test/analytics/coverage.test.mjs (lines 259-283 exercise requirementCensus); Adds censusIds/cellsForInventory so partitionCoverage projects requirementCells onto an optional requirementCensus.ids inventory (unknown-status placeholder for uncovered ids); pure, no I/O.",
+        "skills/customer-defect-trends/scripts/lib/analytics/ratios.mjs: modified, 161 lines, dependents=skills/customer-defect-trends/scripts/lib/analytics/compute.mjs (line 124 passes tScope/cScope)|skills/customer-defect-trends/scripts/test/analytics/ratios.test.mjs (lines 181-205); Adds canonicalJson-based scope comparison; when T and C population scopes differ, ratioEligibility becomes { status: 'unsupported', reason: 'incompatible-population-scope' }; pure, no I/O.",
+        "skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs: modified, 69 lines, dependents=skills/customer-defect-trends/scripts/lib/analytics/schema.mjs (owned; now exports metric/v3 and calculation/v2); Pins METRIC_DEFINITION_VERSION to customer-defect-trends-metric/v3 and CALCULATION_VERSION to customer-defect-trends-calculation/v2, matching the owned schema.mjs bump.",
+        "skills/customer-defect-trends/scripts/test/http/server.test.mjs: modified, 445 lines, dependents=skills/customer-defect-trends/scripts/lib/analytics/compatibility.mjs (owned; stampMetricDelivery/sanitizeMetric now decorate metrics with readiness); One-line loosening from toEqual([{ value: 11 }]) to metrics[0] toMatchObject({ value: 11 }) because the manager projection reader now stamps additional delivery fields onto metrics.",
+        "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs: modified, 667 lines, dependents=skills/customer-defect-trends/scripts/lib/analytics/deliveryChurn.mjs (owned; emits 'missing-delivery-evidence' at line 45)|skills/customer-defect-trends/scripts/lib/analytics/compute.mjs (owned; routes churn via buildDeliveryChurnMetrics); One-line expectation update: withheld delivered-code-churn reason changes from 'minority-prs-captured' to 'missing-delivery-evidence' as emitted by owned deliveryChurn.mjs.",
+        "testRun: npx vitest run skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs skills/customer-defect-trends/scripts/test/http/server.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs exit=0 passed=59 failed=0",
+        "git diff --check: clean",
+        "note: Contract currently at revision 14; stages['5'].ownedChanges has 97 entries; none of the 14 reviewed paths is in it, and all 14 sit under skills/customer-defect-trends/ or tools/cdt-recovery/ (pathCatalog owners for this workstream). No path touches lib/confluence, other skills, .github, or other foreign areas; non-owned imports (lib/confluence/version-content.mjs, lib/evidence/identity.mjs, lib/classification/digest.mjs) are read-only and unmodified per git status.",
+        "note: All 9 new files have at least one importer; 8 of 9 are imported by already-owned Stage 5 files (metricAcquisition.mjs, metricAcquisition.test.mjs, stage5-capture-helpers.mjs, stage5Fulfillment.test.mjs, gateClosure.test.mjs); inlineReviewedHtml.test.mjs is the mirrored test for the new lib module.",
+        "note: Line/function limits: largest module 128 lines (harness); longest function replayLocalFiles ~45 lines; no `class` declarations in any new file.",
+        "note: metricAcquisitionOutput.mjs embeds fixture-like constants in a production writer (default productScope digest 'aa'*32, features [{ key: 'T12-FEAT' }], declared: 6). Not an ownership blocker, but evidence-input.json produced by the real CLI will carry synthetic policy unless a follow-up threads manifest-derived policy/nominalRequests through.",
+        "note: metricAcquisitionRemote.mjs has an unused `sha256Hex` import; inlineReviewedHtml.toFontDataUri has an unused `path` parameter.",
+        "note: metricAcquisitionLocal/Remote mutate the caller-supplied `sources` accumulator via push (AGENTS 'never mutate function arguments' guideline); owned metricAcquisition.mjs depends on this contract, so changing it would ripple into owned code.",
+        "note: stage5FulfillmentFixture.mjs is test-only but lives in scripts/lib/evidence/; sibling stage2/3/4 fixtures live in tools/cdt-recovery/test/evidence/fixtures/. Layout-consistency note only.",
+        "note: coverage.mjs requirementCensus support has no production producer found in the tree; it is exercised only by owned coverage.test.mjs. Confirm a Stage 5/6 producer is planned or treat the hunk as forward-looking.",
+        "note: metricAcquisitionLocal/Output/Receipts/Remote/Select have no dedicated mirrored *.test.mjs; they are covered indirectly by owned metricAcquisition.test.mjs (2 tests, both passing)."
+      ],
+      "materiality": true,
+      "authority": "user-message:2026-09-16-continue-handoff-make-stage-done-successful",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "user-message:2026-09-16-continue-handoff-make-stage-done-successful",
+          "files": [
+            "skills/customer-defect-trends/scripts/lib/analytics/coverage.mjs",
+            "skills/customer-defect-trends/scripts/lib/analytics/ratios.mjs",
+            "skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs",
+            "skills/customer-defect-trends/scripts/test/http/server.test.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionLocal.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionOutput.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionReceipts.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionRemote.mjs",
+            "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionSelect.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/metricAcquisitionHarness.mjs",
+            "skills/customer-defect-trends/scripts/lib/evidence/inlineReviewedHtml.mjs",
+            "skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/stage5FulfillmentFixture.mjs",
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s5/S5-parent-verification.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "docs/plans/customer-defect-trends-recovery/stage5/implementation-plan.json"
+          ],
+          "tests": [
+            "npx vitest run skills/customer-defect-trends/scripts/test/evidence/inlineReviewedHtml.test.mjs skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs skills/customer-defect-trends/scripts/test/analytics/schema.test.mjs skills/customer-defect-trends/scripts/test/http/server.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    }
+  ],
+  "revision": "planning-r2+r15-ownership"
+}

@@ -1,3 +1,4 @@
+import { canonicalJson } from '../classification/digest.mjs'
 import { buildMetricRecord } from './metric.mjs'
 
 const uniqueSorted = (ids) => [...new Set(ids)].sort()
@@ -126,7 +127,19 @@ const deferredCustomerFirst = (context, unionIds) => familyMetric({
   },
 })
 
-export function buildRatioMetrics({ T, C, O, snapshotId, cohortId, sourceDigests, window, eligibility } = {}) {
+const scopesCompatible = (tScope, cScope) => (
+  tScope == null || cScope == null || canonicalJson(tScope) === canonicalJson(cScope)
+)
+
+const mixedScopeEligibility = (tScope, cScope, eligibility) => (
+  scopesCompatible(tScope, cScope)
+    ? eligibility
+    : { status: 'unsupported', reason: 'incompatible-population-scope' }
+)
+
+export function buildRatioMetrics({
+  T, C, O, snapshotId, cohortId, sourceDigests, window, eligibility, tScope, cScope,
+} = {}) {
   const tIds = asIds(T)
   const cIds = asIds(C)
   const oIds = asIds(O)
@@ -137,7 +150,7 @@ export function buildRatioMetrics({ T, C, O, snapshotId, cohortId, sourceDigests
     cohortId,
     sourceDigests: { ...(sourceDigests ?? {}) },
     window,
-    ratioEligibility: eligibility,
+    ratioEligibility: mixedScopeEligibility(tScope, cScope, eligibility),
   }
   return [
     ratioMetric(context, summary, tIds, cIds),

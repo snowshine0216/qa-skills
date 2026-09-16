@@ -166,3 +166,45 @@ describe('ratio missingness QNT-03', () => {
     expect(rows['observed-escape-share'].value).toBeNull()
   })
 })
+
+describe('canonical overlap and mixed scope', () => {
+  it('canonical overlap members produce union five without mixed scope pooling', () => {
+    const T = ['f1', 'f2', 'f3', 'f4']
+    const C = ['f3', 'f4', 'f5']
+    const O = ['f3', 'f4']
+    const compatibleScope = { artifact: 'A', windowDays: 90, release: '25.12' }
+    const compatible = byMetricId(buildRatioMetrics({
+      ...ratioContext,
+      T,
+      C,
+      O,
+      tScope: compatibleScope,
+      cScope: compatibleScope,
+    }))
+    expect(compatible['observed-escape-share'].denominator.ids).toEqual(['f1', 'f2', 'f3', 'f4', 'f5'])
+    expect(compatible['observed-escape-share'].denominator.count).toBe(5)
+    expect(compatible['observed-escape-share'].value).toBe(3 / 5)
+    expect(compatible['known-before-release-escape-share'].value).toBe(2 / 3)
+    expect(compatible['test-customer-defect-ratio'].value).toBe(4 / 3)
+    expect(compatible['observed-escape-share'].status).toBe('computed')
+
+    const mixed = byMetricId(buildRatioMetrics({
+      ...ratioContext,
+      T,
+      C,
+      O,
+      tScope: { artifact: 'A', windowDays: 90, release: '25.12' },
+      cScope: { artifact: 'B', windowDays: 30, release: '25.12' },
+    }))
+    for (const id of [
+      'test-customer-defect-ratio',
+      'observed-escape-share',
+      'known-before-release-escape-share',
+    ]) {
+      expect(mixed[id].status).toBe('withheld')
+      expect(mixed[id].reason).toBe('incompatible-population-scope')
+      expect(mixed[id].value).toBeNull()
+    }
+    expect(mixed['observed-escape-share'].denominator.ids).toEqual(['f1', 'f2', 'f3', 'f4', 'f5'])
+  })
+})

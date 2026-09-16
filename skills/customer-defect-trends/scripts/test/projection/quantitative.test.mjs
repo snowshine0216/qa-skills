@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeAnalytics } from '../../lib/analytics/compute.mjs'
 import { summarizeMetrics, summarizeOverlapForExport } from '../../lib/analytics/summarize.mjs'
+import { simultaneousRiskBounds } from '../../lib/analytics/uncertainty.mjs'
 import { GOLDEN_CUTOFF_AT, freezeFindings, goldenFamilies } from '../analytics/fixtures/families.mjs'
 import { goldenTwoByTwoRows } from '../analytics/fixtures/contrasts.mjs'
 import { describeTwoByTwo } from '../../lib/analytics/findings.mjs'
@@ -93,5 +94,76 @@ describe('projectQuantitative', () => {
       backlogIds: [action.actionId],
     })
     expect(snapshot(filled)).not.toMatch(LEAKAGE)
+  })
+
+  it('comparison projection preserves exact cells exclusions and interval endpoint kinds', () => {
+    const cells = Object.freeze({
+      n11: Object.freeze({ ids: Object.freeze(['n11']), count: 1 }),
+      n10: Object.freeze({ ids: Object.freeze(['n10']), count: 1 }),
+      n01: Object.freeze({ ids: Object.freeze([]), count: 0 }),
+      n00: Object.freeze({ ids: Object.freeze(['n00a', 'n00b']), count: 2 }),
+    })
+    const exclusions = Object.freeze([
+      Object.freeze({ id: 'immature-1', reason: 'immature' }),
+      Object.freeze({ id: 'unresolved-1', reason: 'unresolved' }),
+    ])
+    const missingness = Object.freeze({ ids: Object.freeze(['m1']), count: 1, reason: 'unknown-factor' })
+    const scopeDigest = 'ab'.repeat(32)
+    const eligibility = Object.freeze({ status: 'not-evaluable', reason: 'inference-not-eligible' })
+    const bounds = simultaneousRiskBounds({ n11: 1, n10: 1, n01: 0, n00: 2 }, {
+      familywiseAlpha: 0.05,
+      armCount: 2,
+    })
+    const sourceObservation = {
+      scope: { kind: 'report-build', reportBuild: '25.12', origin: 'earlier-release' },
+      context: {
+        snapshotId: 'snap-q-compare', reviewRevision: 1, lineageRevision: 'origin-q',
+        featureRelease: '25.12', bundleVersion: 'bundle-a', caseRevision: null,
+        definitionVersion: 'customer-origins/v1',
+      },
+      populationIds: ['n11'], contributors: ['n11'], unknownIds: [],
+      knownOrigin: 1, reviewed: 1, total: 1,
+      limitations: ['accepted source linkage is not CDA proof'],
+      supportingEvidence: ['sha256:containment'], contradictingEvidence: [],
+    }
+    const batch = {
+      selected: freeze([{ familyId: 'fam-compare' }]),
+      cases: freeze([{ familyId: 'fam-compare', status: 'inconclusive', mechanism: 'missing-contract' }]),
+    }
+    const before = snapshot({ sourceObservation, batch })
+    const projected = projectQuantitative({
+      findings: [{
+        familyId: 'fam-compare',
+        hypothesisId: 'missing-contract-validation',
+        claimKind: 'association',
+        nEligible: 4,
+        table: { n11: 1, n10: 1, n01: 0, n00: 2, riskDifference: 50, riskRatio: null, status: 'computed' },
+        comparison: {
+          cells,
+          exclusions,
+          missingness,
+          scopeDigest,
+          eligibility,
+          uncertainty: { ...bounds, eligibility },
+        },
+      }],
+      investigation: { batch, sourceObservation },
+    })
+    const finding = projected.findings.find((row) => row.familyId === 'fam-compare')
+    expect(finding.comparison.cells).toEqual(cells)
+    expect(finding.comparison.exclusions).toEqual(exclusions)
+    expect(finding.exclusions).toEqual(exclusions)
+    expect(finding.comparison.missingness).toEqual(missingness)
+    expect(finding.comparison.scopeDigest).toBe(scopeDigest)
+    expect(finding.comparison.uncertainty.riskRatio.hiKind).toBe('unbounded')
+    expect(finding.comparison.uncertainty.riskRatio.loKind).toBe('finite')
+    expect(finding.comparison.uncertainty.eligibility).toEqual(eligibility)
+    expect(finding.comparison.uncertainty.familywiseAlpha).toBe(0.05)
+    expect(finding.comparison.uncertainty.method).toBe(bounds.method)
+    expect(projected.sourceObservations.length).toBeGreaterThan(0)
+    expect(projected.sourceObservations.every((row) => row.claimKind === 'source-observation')).toBe(true)
+    expect(projected.investigation).toMatchObject(summarizeBatch(batch))
+    expect(snapshot({ sourceObservation, batch })).toBe(before)
+    expect(snapshot(projected)).not.toMatch(CAUSAL)
   })
 })

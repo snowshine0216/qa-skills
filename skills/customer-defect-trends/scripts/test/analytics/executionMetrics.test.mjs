@@ -133,4 +133,45 @@ describe('S4 execution metrics', () => {
       value: null,
     })
   })
+
+  it('infrastructure denominator includes actual blocked attempts while detection uses applicable completed attempts', () => {
+    const attempts = Object.freeze([
+      Object.freeze({ id: 'a1', result: 'passed', applicable: true }),
+      Object.freeze({ id: 'a2', result: 'failed', applicable: true, confirmedFamilyId: 'f1' }),
+      Object.freeze({ id: 'a3', result: 'passed', applicable: true }),
+      Object.freeze({ id: 'a4', result: 'started', failureKind: 'infrastructure' }),
+      Object.freeze({ id: 'a-skip', result: 'skipped', failureKind: 'infrastructure' }),
+      Object.freeze({ id: 'a-never', result: 'never-attempted' }),
+    ])
+    const before = JSON.stringify(attempts)
+    const metrics = byId(buildExecutionMetrics({
+      ...context,
+      attempts,
+      inventory: { status: 'complete' },
+    }))
+    expect(metrics['test-infrastructure-failure-share']).toMatchObject({
+      status: 'computed',
+      value: 1 / 4,
+      numerator: { ids: ['a4'], count: 1 },
+      denominator: { ids: ['a1', 'a2', 'a3', 'a4'], count: 4 },
+    })
+    expect(metrics['confirmed-test-detection-yield']).toMatchObject({
+      status: 'computed',
+      value: 1 / 3,
+      numerator: { ids: ['f1'], count: 1 },
+      denominator: { ids: ['a1', 'a2', 'a3'], count: 3 },
+    })
+    const retried = byId(buildExecutionMetrics({
+      ...context,
+      attempts: [
+        ...attempts,
+        { id: 'a2-retry', result: 'failed', applicable: true, confirmedFamilyId: 'f1' },
+      ],
+      inventory: { status: 'complete' },
+    }))
+    expect(retried['confirmed-test-detection-yield'].denominator.ids).toEqual(['a1', 'a2', 'a2-retry', 'a3'])
+    expect(retried['confirmed-test-detection-yield'].numerator).toEqual({ ids: ['f1'], count: 1 })
+    expect(retried['test-infrastructure-failure-share'].denominator.ids).toEqual(['a1', 'a2', 'a2-retry', 'a3', 'a4'])
+    expect(JSON.stringify(attempts)).toBe(before)
+  })
 })

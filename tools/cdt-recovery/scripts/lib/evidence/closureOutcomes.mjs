@@ -3,6 +3,7 @@ import { validateDispatchBindings } from './receipts.mjs'
 import { validatePersonalInstallationReceipt } from './installation.mjs'
 import { validateEvidenceLineage as validateLineage } from './evidenceLineage.mjs'
 import { readEvidenceLineageState as readRuntimeLineageState } from './runtime.mjs'
+import { evaluateStage5FulfillmentEvidence } from './stage5Fulfillment.mjs'
 
 async function loadInstallation({ contract, receipts, readArtifact, installationReaders, validators }) {
   if (!contract.personalRepository) return { valid: true, digest: null, issues: [] }
@@ -80,15 +81,17 @@ function closureEvidence(context) {
     currentInventoryDigest: bindings.currentInventoryDigest,
     ownershipDigest: bindings.ownershipDigest,
   }, ...(lineage ? { lineage: lineage.lineage } : {}) })
-  return { effectiveReceipts, receiptValidation, evidence }
+  const fulfillment = evaluateStage5FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact })
+  return { effectiveReceipts, receiptValidation, evidence, fulfillment }
 }
 
 export function closureValidationOutcomes(context) {
   const { contract, stage, receipts, sourceOutcome, validators, captured, lineage, inventoryRead, repositoryRead,
     modelRead, lineageRuntimeRead, installation, repository, ownership, dispatch, packet, model, repositoryState } = context
-  const { receiptValidation, evidence } = closureEvidence(context)
+  const { receiptValidation, evidence, fulfillment } = closureEvidence(context)
   const evidenceValid = evidence.valid && receiptValidation.valid && captured.issues.length === 0
     && (!lineage || lineage.valid) && repository.valid && ownership.valid && installation.valid && sourceOutcome.valid
+    && fulfillment.valid
   return [validators.validateContract(contract), sourceOutcome,
     validators.assessReadiness({ contract, stage: stage.id, sourceInventory: receipts.sourceInventory }),
     repository, dispatch, packet, { valid: captured.issues.length === 0, issues: captured.issues },
@@ -98,7 +101,7 @@ export function closureValidationOutcomes(context) {
       loaded: model.loaded, resolved: model.resolved, fallback: contract.modelPolicy?.fallback, retry: model.retry }),
     validators.validateTopology({ expected: { ...context.bindings.topology,
       defaultBranch: repositoryState.defaultBranch, protectedBranches: repositoryState.protectedBranches }, actual: repositoryState.actual }),
-    evidence,
+    evidence, fulfillment,
     validators.validateApproval({ approval: receipts.approval, evidenceDigest: evidence.digest, evidenceValid, stage }),
     { valid: inventoryRead.issues.length === 0, issues: inventoryRead.issues },
     { valid: repositoryRead.issues.length === 0, issues: repositoryRead.issues },

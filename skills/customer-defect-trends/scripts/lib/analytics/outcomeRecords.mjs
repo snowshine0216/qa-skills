@@ -15,6 +15,12 @@ const provenShareFields = (context, numeratorIds, denominatorIds, missingness) =
   missingness,
 })
 
+function proofMissingness(missingness, unprovenIds) {
+  if (unprovenIds.length === 0) return missingness
+  const ids = uniqueSorted([...(missingness?.ids ?? []), ...unprovenIds])
+  return { ids, count: ids.length, reason: 'not-cda-proof' }
+}
+
 export function provenShareMetric({
   customerFamilies, introducingIds, proofCoverage, isProven, context, missingness,
 }) {
@@ -22,7 +28,8 @@ export function provenShareMetric({
   const provenIds = customerFamilies
     .filter((family) => isProven(family, introducingIds))
     .map((family) => family.familyId)
-  const fields = provenShareFields(context, provenIds, customerIds, missingness)
+  const unprovenIds = customerIds.filter((id) => !provenIds.includes(id))
+  const fields = provenShareFields(context, provenIds, customerIds, proofMissingness(missingness, unprovenIds))
   if (customerIds.length === 0) return withholdMetric({ ...fields, reason: 'zero-customer-denominator' })
   if ((proofCoverage ?? 'selected-only') === 'selected-only') {
     return withholdMetric({ ...fields, reason: 'not-cda-proof', eligibility: 'not-evaluable' })

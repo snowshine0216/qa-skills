@@ -37,19 +37,12 @@ export function lateChanges({ changes, ancestry } = {}) {
 
 const sortedIds = (rows) => rows.map((row) => row.changeId).sort()
 
-export function measureLateChangeShare({
-  changes,
-  validationCutoff,
-  ancestry,
-  snapshotId,
-  sourceDigests,
-  cohortId,
-} = {}) {
-  const list = Array.isArray(changes) ? changes : []
-  const eligible = list.filter((change) => revisionOf(change) != null)
-  const late = lateChanges({ changes: eligible, validationCutoff, ancestry })
-  const missingIds = sortedIds(list.filter((change) => revisionOf(change) == null))
-  const context = {
+function ancestryComplete(ancestry, validationCutoff) {
+  return Array.isArray(ancestry?.revisionsBeforeCutoff) && validationCutoff != null && String(validationCutoff).length > 0
+}
+
+function lateShareContext({ snapshotId, sourceDigests, cohortId, missingIds }) {
+  return {
     snapshotId,
     cohortId,
     sourceDigests: { ...(sourceDigests ?? {}) },
@@ -64,6 +57,28 @@ export function measureLateChangeShare({
       reason: missingIds.length ? 'absent-revision' : null,
     },
   }
+}
+
+export function measureLateChangeShare({
+  changes,
+  validationCutoff,
+  ancestry,
+  snapshotId,
+  sourceDigests,
+  cohortId,
+} = {}) {
+  const list = Array.isArray(changes) ? changes : []
+  const eligible = list.filter((change) => revisionOf(change) != null)
+  const missingIds = sortedIds(list.filter((change) => revisionOf(change) == null))
+  const context = lateShareContext({ snapshotId, sourceDigests, cohortId, missingIds })
+  if (!ancestryComplete(ancestry, validationCutoff)) {
+    return withholdMetric({
+      ...context,
+      reason: 'missing-ancestry',
+      numerator: { ids: [], count: 0 },
+      denominator: null,
+    })
+  }
   if (eligible.length === 0) {
     return withholdMetric({
       ...context,
@@ -72,7 +87,7 @@ export function measureLateChangeShare({
       denominator: null,
     })
   }
-  const lateIds = sortedIds(late)
+  const lateIds = sortedIds(lateChanges({ changes: eligible, validationCutoff, ancestry }))
   const eligibleIds = sortedIds(eligible)
   return buildMetricRecord({
     ...context,

@@ -1,18 +1,25 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { writeJsonAtomic } from '../../../../../lib/json-io.mjs'
 import { computeAnalytics } from '../../lib/analytics/compute.mjs'
 import { analyticsMetricsPath } from '../../lib/analytics/paths.mjs'
+import { METRIC_DEFINITION_VERSION } from '../../lib/analytics/schema.mjs'
 import { summarizeMetrics, summarizeOverlapForExport } from '../../lib/analytics/summarize.mjs'
 import { writeAnalyticsSnapshot } from '../../lib/analytics/write.mjs'
+import { digestOf } from '../../lib/delivery/digest.mjs'
+import { buildAcquisitionReceipt } from '../../lib/evidence/acquisitionReceipt.mjs'
 import { exportTestPlanning } from '../../lib/export/testPlanning.mjs'
 import { createTrendsHttpOptions } from '../../lib/http/serve.mjs'
 import { managerProjectionPath } from '../../lib/projection/write.mjs'
 import { createMetricsHandlers, dispatchMetricsRead } from '../../lib/http/metrics.mjs'
 import { createTrendsServer } from '../../lib/http/server.mjs'
 import { runRefresh } from '../../lib/refresh/coordinator.mjs'
-import { readCurrent } from '../../lib/refresh/pointer.mjs'
+import { readCurrent, writeCurrent } from '../../lib/refresh/pointer.mjs'
+import { publishReleaseBundle, readReleaseBundle } from '../../lib/refresh/releaseBundle.mjs'
 import { snapshotDir } from '../../lib/refresh/store.mjs'
-import { GOLDEN_CUTOFF_AT, freezeFindings, goldenFamilies } from '../analytics/fixtures/families.mjs'
+import { buildReleaseBundleCandidate } from '../../lib/runtime/ingestBundle.mjs'
+import { GOLDEN_CUTOFF_AT, finding, freezeFindings, goldenFamilies } from '../analytics/fixtures/families.mjs'
 import {
   AS_OF,
   WINDOW_DAYS,
@@ -317,10 +324,14 @@ describe('GET /api/metrics same-snapshot pin', () => {
       ...v1Metric('customer-defect-burden-per-100-changes'),
       definitionVersion: 'customer-defect-trends-metric/v2', value: 100,
     }
-    const legacyMetrics = [...ids.map(v1Metric), v2Metric]
+    const v3Metric = {
+      ...v1Metric('direct-rework'),
+      definitionVersion: METRIC_DEFINITION_VERSION, value: 25,
+    }
+    const legacyMetrics = [...ids.map(v1Metric), v2Metric, v3Metric]
     const legacyProjection = {
       strip: { population: 0 },
-      analytics: { metrics: [...ids.map(v1Metric), v2Metric] },
+      analytics: { metrics: [...ids.map(v1Metric), v2Metric, v3Metric] },
     }
     writeFileSync(analyticsMetricsPath(root), `${JSON.stringify(legacyMetrics)}\n`)
     writeFileSync(managerProjectionPath(root), `${JSON.stringify(legacyProjection)}\n`)
@@ -342,6 +353,116 @@ describe('GET /api/metrics same-snapshot pin', () => {
         metricId: 'customer-defect-burden-per-100-changes', definitionVersion: 'customer-defect-trends-metric/v2',
         status: 'computed', value: 100,
       }))
+      expect(rows).toContainEqual(expect.objectContaining({
+        metricId: 'direct-rework', definitionVersion: METRIC_DEFINITION_VERSION,
+        status: 'computed', value: 25,
+      }))
     }
+  })
+
+  it('pinned metric detail and manager summary retain identical readiness scope and member hashes', async () => {
+    const outputRoot = tempRoot(dirs)
+    const snapshotId = 'snap-s5-3-pin'
+    const root = snapshotDir(outputRoot, snapshotId)
+    const packedFindings = (prefix) => freezeFindings([
+      ...Array.from({ length: 21 }, (_, index) => finding({
+        id: `${prefix}-${String(index + 1).padStart(2, '0')}`,
+        channel: 'test',
+      })),
+      finding({ id: `${prefix}-C01`, channel: 'customer' }),
+    ])
+    const captured = buildAcquisitionReceipt({
+      sourceKind: 'github-pr',
+      sourceLocator: { kind: 'github-pr', key: 'github-pr:mstr-kiai/web-dossier#42' },
+      scope: { caseKeys: ['BCIN-9446'], sourceKeys: ['SRC-1000'], complete: true, missingDimensions: [] },
+      query: { owner: 'mstr-kiai', repo: 'web-dossier', number: 42 },
+      status: 'captured', reason: null, pageCount: 1, itemCount: 1, serverHasMore: false,
+      truncated: false, continuation: null, nextAction: null, requestCount: 1,
+      startedAt: '2026-09-14T00:00:00.000Z', finishedAt: '2026-09-14T00:00:01.000Z',
+      contentDigests: [{
+        representation: 'canonical-provider-json/v1', contentDigest: 'ab'.repeat(32),
+        byteLength: 24, wireBytesDigest: null, sanitizedDerivativeDigest: null,
+      }],
+      resultingFields: ['candidatePrLinks'],
+    })
+    const publishPacked = async (release, prefix) => {
+      const candidate = buildReleaseBundleCandidate({
+        snapshotId, release, config: { reportBuildScope: 'Library' }, lineage: [], introductions: [],
+        prs: {
+          acquisition: {
+            status: 'complete',
+            receipts: [
+              { source: 'jira-release-search', query: 'feature', pageCount: 1, itemCount: 1, status: 'complete' },
+              { source: 'github-pr-search', query: `${prefix}@mstr-kiai`, pageCount: 1, itemCount: 1, status: 'complete' },
+            ],
+          },
+          features: [{
+            key: `${prefix}-FEAT`, storyKeys: [],
+            prs: [{ owner: 'mstr-kiai', repo: 'web-dossier', number: 42, loc: 12 }],
+          }],
+          evidenceReceipts: [{
+            pr: { owner: 'mstr-kiai', repo: 'web-dossier', number: 42 },
+            capture: { status: 'captured', additions: 12, deletions: 0 },
+            completeness: { status: 'complete' }, revisions: { status: 'complete' },
+            role: { role: 'candidate' }, predecessor: { status: 'available' },
+          }],
+        },
+        sources: {
+          input: {
+            findings: packedFindings(prefix), census: freezeCensus(outcomeCensus()),
+            snapshotId, cutoffAt: GOLDEN_CUTOFF_AT, asOf: AS_OF, windowDays: WINDOW_DAYS,
+            sourceDigests: { findings: prefix },
+          },
+          policy: {
+            populationPolicy: 'released-change-census',
+            productScope: { product: 'Library', component: 'dossier', artifact: { id: release, digest: 'aa'.repeat(32) } },
+            surfacePolicy: { kind: 'explicit-membership' }, surfaceMemberships: [],
+            window: { days: WINDOW_DAYS, asOf: AS_OF, timeAnchor: 'artifact-delivery' },
+          },
+          captures: {
+            receipts: [captured],
+            prCaptures: [{
+              sourceId: 'github-pr:mstr-kiai/web-dossier#42', sourceKind: 'github-pr',
+              digest: 'ab'.repeat(32), receiptIds: [captured.receiptId], complete: true,
+              body: { owner: 'mstr-kiai', repo: 'web-dossier', number: 42 },
+            }],
+            features: [{ key: `${prefix}-FEAT` }],
+          },
+        },
+      })
+      await publishReleaseBundle({ snapshotRoot: root, release, ...candidate })
+      return readReleaseBundle(root, release)
+    }
+    await writeCurrent(outputRoot, { snapshotId, reviewRevision: 3 })
+    await writeJsonAtomic(join(root, 'refresh-manifest.json'), {
+      snapshotId, reviewRevision: 3, digest: `digest-${snapshotId}`, refreshStatus: 'published',
+      assessmentIntegrated: true, assessmentStatus: 'complete', fullRefreshComplete: true,
+    })
+    await writeJsonAtomic(managerProjectionPath(root), {
+      featureRelease: '25.12', snapshotId, reviewRevision: 3, strip: { population: 1 },
+      analytics: { metrics: [] }, features: { release: '25.12', rows: [], releases: ['25.12', '25.11'] },
+    })
+    const currentBundle = await publishPacked('25.12', 'T12')
+    await publishPacked('25.11', 'T11')
+    const { base } = await listen(createTrendsHttpOptions({ outputRoot }))
+    const metricId = 'test-customer-defect-ratio'
+    const query = `release=25.12&bundleVersion=${currentBundle.version}`
+    const manager = await json(base, `/api/manager?${query}`)
+    const detail = await json(base, `/api/metrics/${metricId}?${query}`)
+    const summary = manager.body.analytics.metrics.find((row) => row.metricId === metricId)
+    expect(detail.response.status).toBe(200)
+    expect(summary.status).toBe(detail.body.status)
+    expect(summary.readiness).toEqual(detail.body.readiness)
+    expect(summary.scopeDigest).toBe(detail.body.scopeDigest)
+    expect(summary.sourceIds).toEqual(detail.body.sourceIds)
+    expect(detail.body.membership.numeratorIds).toHaveLength(21)
+    expect(digestOf([...detail.body.membership.numeratorIds].sort())).toBe(detail.body.numerator.membershipDigest)
+    expect(summary.numeratorDigest).toBe(detail.body.numerator.membershipDigest)
+    expect(detail.body.membership.numeratorIds.every((id) => id.startsWith('T12-'))).toBe(true)
+    const stale = await json(base, `/api/metrics/${metricId}?release=25.12&bundleVersion=missing&context=${encodeURIComponent(JSON.stringify({
+      ...manager.body.context, bundleVersion: 'missing',
+    }))}`)
+    expect(stale.response.status).toBe(409)
+    expect(stale.body.error).toBe('stale_context')
   })
 })

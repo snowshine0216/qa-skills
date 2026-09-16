@@ -1,0 +1,172 @@
+{
+  "workItemId": "S5.5",
+  "packetDigest": "8ce96954f38b4efeb89959707d2f9cb58ce0a9294204b06ba63eead670f0fb7d",
+  "stageId": "5",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+  "branch": "codex/cdt-recovery-s5",
+  "head": "b7edd0db2435bdb69081882e24219f6774d3f513",
+  "committed": false,
+  "stageAccepted": false,
+  "status": "GREEN",
+  "command": {
+    "vitest": "npx vitest run tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs tools/cdt-recovery/test/evidence/stage5Capture.test.mjs skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs --reporter=verbose",
+    "dryRun": "node skills/customer-defect-trends/scripts/acquire-metric-evidence.mjs --manifest docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json --output-root /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/first-pass --dry-run",
+    "diffCheck": "git diff --check"
+  },
+  "vitest": {
+    "command": "npx vitest run tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs tools/cdt-recovery/test/evidence/stage5Capture.test.mjs skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs --reporter=verbose",
+    "exit": 0,
+    "testFilesPassed": 4,
+    "testsPassed": 10,
+    "stdoutExcerpt": "Test Files  4 passed (4)\n      Tests  10 passed (10)"
+  },
+  "dryRun": {
+    "command": "node skills/customer-defect-trends/scripts/acquire-metric-evidence.mjs --manifest docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json --output-root /Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/first-pass --dry-run",
+    "exit": 0,
+    "stdout": "{\"exitCode\":0,\"dryRun\":true,\"issues\":[]}",
+    "outputRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/first-pass",
+    "wrote": ["receipts.json", "source-index.json", "discovery-checkpoint.json", "evidence-input.json"],
+    "plannedAttempts": 42,
+    "remoteIo": false,
+    "publishedCurrentJson": false
+  },
+  "gitDiffCheck": { "command": "git diff --check", "exit": 0 },
+  "skipPolicySha256": "19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992",
+  "skipPolicyUnchanged": true,
+  "playwright": {
+    "status": "written-not-run",
+    "spec": "skills/customer-defect-trends/scripts/test/browser/recovery/metrics-capture.spec.mjs",
+    "titles": ["S5-METRIC-FULFILLMENT", "S5-COMPARISON-POPULATIONS"],
+    "projects": ["recovery-desktop", "recovery-mobile"],
+    "note": "Spec uses recovery playwright.config.mjs. Isolated fixture server is labelled candidate-isolated. Live 4320/statistics was not started. Parent should run capture against isolated or live as appropriate."
+  },
+  "requiredTitles": [
+    {
+      "name": "Stage5 fulfillment rejects missing metric source attempt and mismatched population",
+      "path": "tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "Cannot find module '../../scripts/lib/evidence/stage5Fulfillment.mjs'"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "stage 5 fulfillment > Stage5 fulfillment rejects missing metric source attempt and mismatched population",
+        "pass": true
+      }
+    },
+    {
+      "name": "Stage5 capture rejects expected identity as observation and fixture as live",
+      "path": "tools/cdt-recovery/test/evidence/stage5Capture.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage5Capture.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "parseCaptureArgv returned null for stage 5 before stage2Capture accepted stage 5"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage5Capture.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "stage 5 capture > Stage5 capture rejects expected identity as observation and fixture as live",
+        "pass": true
+      }
+    },
+    {
+      "name": "supplemental metric reads charge actual bounded attempts and preserve typed missing sources",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "Cannot find module '../../lib/runtime/metricAcquisition.mjs'"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "stage 5 metric acquisition > supplemental metric reads charge actual bounded attempts and preserve typed missing sources",
+        "pass": true
+      }
+    },
+    {
+      "name": "Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts",
+      "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/gateClosure.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "expected [] to include 'MISSING_STAGE5_FULFILLMENT'"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/gateClosure.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "closure dispatch binding > Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts",
+        "pass": true
+      }
+    },
+    {
+      "name": "metric acquisition CLI reads exact manifest through existing adapters and never publishes",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "Cannot find module '../../lib/runtime/metricAcquisition.mjs'"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "stage 5 metric acquisition > metric acquisition CLI reads exact manifest through existing adapters and never publishes",
+        "pass": true
+      }
+    }
+  ],
+  "functionsExported": [
+    "executeProductionCapture",
+    "runStage5Capture",
+    "validateStage5Fulfillment",
+    "evaluateStage5FulfillmentEvidence",
+    "prepareStage5Identity",
+    "runMetricAcquisition",
+    "runMetricAcquisitionCli",
+    "validateMetricAcquisitionConfig",
+    "chargeMetricAcquisitionBudget",
+    "parseCaptureArgv",
+    "runStage5Playwright",
+    "readStage5CaptureEvidence",
+    "closureValidationOutcomes",
+    "parsePrepareStage5Argv",
+    "runPrepareStage5CaptureCli"
+  ],
+  "filesChanged": [
+    { "path": "tools/cdt-recovery/scripts/capture.mjs", "status": "changed", "sha256": "ead9409da3aa579520af976d882a73fff97cb7474ac9275943b7ffc1c1c5d656", "lines": 199 },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs", "status": "changed", "sha256": "78bb942e853e4ea4f64a7676c1d973e33c16644df37eeb5c09c78cf7f5ea2f14", "lines": 169 },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs", "status": "changed", "sha256": "47169e5466e4bdd1489c34c1b961f33dd10cd2e99d1f9f51e0d48af10e7a19c3", "lines": 110 },
+    { "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs", "status": "changed", "sha256": "a289f8b994f66331fc4a5d6de61c8918cec0f756a6e3eb0e519bec47b838d823", "lines": 197 },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/stage5Capture.mjs", "status": "new", "sha256": "b307df6f434d3b0ad883838542a332cb1dce19dab99601dabffd9d6b0c7c8d2a", "lines": 125 },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/stage5Fulfillment.mjs", "status": "new", "sha256": "8311efd1bd192c2372e46381b871fef1694f735e5b30234cc843a62706a71394", "lines": 155 },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/stage5FulfillmentFixture.mjs", "status": "new", "sha256": "5dea9cf4307349db0ab525e6d971f27bfb4690f93082320213abdfa5099af081", "lines": 96 },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/stage5Identity.mjs", "status": "new", "sha256": "a13fe2bacf91860073a6655834306e79bca430b466775f19d5ef0545fcac7685", "lines": 80 },
+    { "path": "tools/cdt-recovery/scripts/lib/evidence/stage5Journeys.mjs", "status": "new", "sha256": "ccbe21d851fa53647773fb371b33deefbc09ff759cce72d8ae91d65e41c7f6cb", "lines": 67 },
+    { "path": "tools/cdt-recovery/scripts/prepare-stage5-capture.mjs", "status": "new", "sha256": "a2405704f0a56920442e76da9461dd0cf446e280835399212945229faf7c8992", "lines": 35 },
+    { "path": "tools/cdt-recovery/test/evidence/stage5Fulfillment.test.mjs", "status": "new", "sha256": "55559295c15f2787688b52b6fc19f978fb84bae917d09275d5d3975bce4bac72", "lines": 68 },
+    { "path": "tools/cdt-recovery/test/evidence/stage5Capture.test.mjs", "status": "new", "sha256": "48791fce341e34c55871495ee0247e985e9af433e4d2d7c87ae791e7e23bca54", "lines": 169 },
+    { "path": "skills/customer-defect-trends/scripts/acquire-metric-evidence.mjs", "status": "new", "sha256": "cdb0c590e3e0b96e4628e4d699afea094c7487e9d868e5e0fc256543c8325930", "lines": 11 },
+    { "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisition.mjs", "status": "new", "sha256": "0568e7bd914784a76dac9cdd47b320f92cd33f279d36ccb7c8d6638973d3fe90", "lines": 78 },
+    { "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionConfig.mjs", "status": "new", "sha256": "45d172336394012b890c24ace8aa09f96ffe341bc8b4ef8911d6345dd47a930c", "lines": 83 },
+    { "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionBudget.mjs", "status": "new", "sha256": "2ff25e7f66a693f1e66bd1f046035422803d6765a4a89b10abc3b8d5b108ed64", "lines": 84 },
+    { "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionSelect.mjs", "status": "new", "sha256": "148c8807fc202e0309f02882547a49b44eaccc63c53cb13f1fd0f15e526c26c9", "lines": 45 },
+    { "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionReceipts.mjs", "status": "new", "sha256": "da1bf378f32864b3507006dd5e32b2f425f9007827b5d0fead4ca4c381956bd1", "lines": 63 },
+    { "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionLocal.mjs", "status": "new", "sha256": "6711c9aa89d3a4091046bb292c4e35d5d92c3a81cfba27a6601051f36a4458fd", "lines": 50 },
+    { "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionRemote.mjs", "status": "new", "sha256": "954d2777f68ff60fce10c582a9d0452180f540ba8673bdbda5e98aa4af61f914", "lines": 100 },
+    { "path": "skills/customer-defect-trends/scripts/lib/runtime/metricAcquisitionOutput.mjs", "status": "new", "sha256": "59617bc6c50eb18dd5eacf4c2feac54ac04b1c44d6aa2ec6f28ded3df280ec31", "lines": 69 },
+    { "path": "skills/customer-defect-trends/scripts/test/runtime/metricAcquisition.test.mjs", "status": "new", "sha256": "f120fc285dc6c5f9c797c8ef81f7439b13e64ab5fb224f2380433c5109f0b7d0", "lines": 115 },
+    { "path": "skills/customer-defect-trends/scripts/test/runtime/metricAcquisitionHarness.mjs", "status": "new", "sha256": "f79906377da840204b63dbe211aacf8a912b032522df975beb3c77ba5f695a06", "lines": 128 },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/metrics-capture.spec.mjs", "status": "new", "sha256": "d094cdbb7fb6a992da3b0954c03909b6c6ae6bad0137835665f0d1898a342704", "lines": 188 },
+    { "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage5-capture-helpers.mjs", "status": "new", "sha256": "46ec6e8284dcc23a1631420a0ec13957f5e1ae24642f4cdb744e7ce07bdc5c11", "lines": 105 }
+  ],
+  "lineCountsAllUnder200": true,
+  "leftForParent": [
+    "Live Confluence first-pass acquisition without --dry-run (this child did not hit live Confluence).",
+    "Prepare capture identity and run live capture against http://127.0.0.1:4320/statistics.",
+    "Candidate-isolated Playwright capture of metrics-capture.spec.mjs (S5-METRIC-FULFILLMENT, S5-COMPARISON-POPULATIONS) on recovery-desktop and recovery-mobile.",
+    "npm test with D5-SKIPS / skip-policy SHA 19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992.",
+    "E5.1/E5.2 eyeball review. Do not start S5.6 or Stage 6. Do not write CURRENT.json. Do not claim Stage 5 acceptance."
+  ]
+}

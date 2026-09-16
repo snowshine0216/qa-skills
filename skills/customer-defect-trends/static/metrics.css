@@ -25,7 +25,8 @@
 }
 
 [data-metrics] button,
-[data-findings] button {
+[data-findings] button,
+[data-comparisons] button {
   color: var(--brass);
   background: transparent;
   border: 0;
@@ -33,6 +34,19 @@
   text-align: left;
   text-decoration: underline;
   text-underline-offset: 0.16em;
+}
+
+[data-metrics-scroll] {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+[data-metrics] td[data-label="Reason"],
+[data-metrics] td[data-label="Next"],
+[data-metrics] td[data-label="Scope"],
+[data-member-meta] dd {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 [data-members] h3,
@@ -43,8 +57,66 @@
   padding-left: 1.1rem;
   font-family: var(--mono);
   font-size: 0.78rem;
+  max-height: min(42vh, 22rem);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
+
+[data-inventory-fact] {
+  background: rgba(135, 90, 26, 0.08);
+}
+[data-comparisons] [data-comparison] {
+  margin: 0.8rem 0 1rem;
+  padding: 0.65rem 0.75rem 0.8rem;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+}
+[data-comparison-kind="hermetic-demonstration"] {
+  border-left: 3px solid var(--reg);
+}
+[data-comparison-kind="release-evidence"] {
+  border-left: 3px solid var(--brass-dim);
+}
+[data-comparison-cells] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.9rem;
+  margin: 0.45rem 0 0.6rem;
+}
+[data-page="manager"][data-view="changes"] { overflow-x: hidden; }
 
 @media (max-width: 620px) {
   [data-health] dl { grid-template-columns: 1fr 1fr; }
+  [data-metrics] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  [data-metrics] tr {
+    display: block;
+    margin: 0 0 0.85rem;
+    padding: 0.55rem 0.65rem 0.75rem;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--brass-dim);
+  }
+  [data-metrics] td {
+    display: grid;
+    grid-template-columns: 7.2rem minmax(0, 1fr);
+    gap: 0.3rem 0.55rem;
+    padding: 0.28rem 0;
+    border: 0;
+    border-bottom: 1px dotted var(--rule);
+  }
+  [data-metrics] td::before {
+    content: attr(data-label);
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+    color: var(--steel);
+    text-transform: uppercase;
+  }
+  [data-members] { max-width: 100%; }
 }

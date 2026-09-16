@@ -1,0 +1,138 @@
+{
+  "workItemId": "S5.4",
+  "packetDigest": "8ce96954f38b4efeb89959707d2f9cb58ce0a9294204b06ba63eead670f0fb7d",
+  "stageId": "5",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+  "branch": "codex/cdt-recovery-s5",
+  "head": "b7edd0db2435bdb69081882e24219f6774d3f513",
+  "committed": false,
+  "stageAccepted": false,
+  "command": {
+    "vitest": "npx vitest run skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs",
+    "playwright": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s5/metrics npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs metrics.spec.mjs --reporter=list"
+  },
+  "filesChanged": [
+    {
+      "path": "skills/customer-defect-trends/static/render-metrics.mjs",
+      "status": "changed",
+      "sha256": "daa136735f82a8dad57e45c9defe8ba14ed47b2f1b5edeb18bed7b2bb85c28fb"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-members.mjs",
+      "status": "changed",
+      "sha256": "6ee05c5fbd8fa2b9aeb7f730350c23899bacf171fc373d3a4e61b57e03be521a"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/manager-events.mjs",
+      "status": "changed",
+      "sha256": "b4cff3626b47719ea2d80ded5e151e9c9a7ee95f9514f1f752af713115a372de"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/app.js",
+      "status": "changed",
+      "sha256": "1c8eb57b5327871ccc472195c076f97de497643ba1a175fd5e5b81b668b562a7"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/metrics.css",
+      "status": "changed",
+      "sha256": "9ffa924e79b7e0dfed262e8b35810834c2ed93a97aa41463f4bfffee627b71ef"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/metrics/detail-state.mjs",
+      "status": "new",
+      "sha256": "4601902caf994209de7650717d4846a7299b9708b9d382647d2635bfccf53283"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/metrics/comparisons.mjs",
+      "status": "new",
+      "sha256": "4ad8c23b438333ee1c29f235228085e5745d7732aeb0cfab3959f2238f72c2f8"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/metrics/presentation.mjs",
+      "status": "new",
+      "sha256": "e0546881cbd089892329b26ea2a813ce9333d23d20bd2c66ea1af5e65658f2d9"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs",
+      "status": "new",
+      "sha256": "6716f3c7265eac0dfb30d0565e1a9b210679d95bed315c1c5519221fb9149c59"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs",
+      "status": "new",
+      "sha256": "f6dfb1262931602583ea793b6c4cde0ef8257523c20f69188fbd4ea839f67900"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs",
+      "status": "changed",
+      "sha256": "9445c0158192d0ddb6feea23263412160b1de5ee7dde33767905f0f7d0a4759b"
+    }
+  ],
+  "uneditedOwnedFiles": [
+    "skills/customer-defect-trends/static/state.mjs",
+    "skills/customer-defect-trends/static/api.js"
+  ],
+  "titles": [
+    {
+      "name": "late metric response cannot replace the selected release drawer",
+      "path": "skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs -t \"late metric response cannot replace the selected release drawer\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills/skills/customer-defect-trends/static/metrics/detail-state.mjs' imported from skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "metric request generations > late metric response cannot replace the selected release drawer",
+        "pass": true
+      }
+    },
+    {
+      "name": "24 metric presentation separates canonical delivery and acquisition readiness",
+      "path": "skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs -t \"24 metric presentation separates canonical delivery and acquisition readiness\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected html not to match /data-inventory-fact=\"captured-pr-sum\"/ \u2014 current renderMetrics lacked acquisition readiness, nextAction, scope, and separately named captured-pr-sum inventory fact"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "renderMetrics > 24 metric presentation separates canonical delivery and acquisition readiness",
+        "pass": true
+      }
+    }
+  ],
+  "vitest": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/browser/metric-state.test.mjs skills/customer-defect-trends/scripts/test/browser/render-metrics.test.mjs",
+    "exit": 0,
+    "stdout": "\n RUN  v4.1.10 /Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills\n\n Test Files  2 passed (2)\n      Tests  9 passed (9)\n   Start at  07:36:54\n   Duration  204ms (transform 40ms, setup 24ms, import 41ms, tests 6ms, environment 0ms)\n"
+  },
+  "playwright": {
+    "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s5/metrics npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs metrics.spec.mjs --reporter=list",
+    "exit": 0,
+    "projects": [
+      "recovery-desktop",
+      "recovery-mobile"
+    ],
+    "discoveredTitles": [
+      "renders-all-24-metric-dispositions",
+      "drawer-members-reconcile-to-persisted-bundle",
+      "release-switch-invalidates-old-metric-detail",
+      "mobile-metric-reasons-remain-readable",
+      "comparison-members-and-uncertainty-reconcile-with-selected-scope"
+    ],
+    "failures": 0,
+    "skips": 0,
+    "listOutput": "Running 10 tests using 1 worker\n\n  \u2713   1 [recovery-desktop] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:157:1 \u203a renders-all-24-metric-dispositions (588ms)\n  \u2713   2 [recovery-desktop] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:172:1 \u203a drawer-members-reconcile-to-persisted-bundle (349ms)\n  \u2713   3 [recovery-desktop] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:194:1 \u203a release-switch-invalidates-old-metric-detail (426ms)\n  \u2713   4 [recovery-desktop] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:221:1 \u203a mobile-metric-reasons-remain-readable (246ms)\n  \u2713   5 [recovery-desktop] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:242:1 \u203a comparison-members-and-uncertainty-reconcile-with-selected-scope (240ms)\n  \u2713   6 [recovery-mobile] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:157:1 \u203a renders-all-24-metric-dispositions (345ms)\n  \u2713   7 [recovery-mobile] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:172:1 \u203a drawer-members-reconcile-to-persisted-bundle (341ms)\n  \u2713   8 [recovery-mobile] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:194:1 \u203a release-switch-invalidates-old-metric-detail (380ms)\n  \u2713   9 [recovery-mobile] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:221:1 \u203a mobile-metric-reasons-remain-readable (239ms)\n  \u2713  10 [recovery-mobile] \u203a skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs:242:1 \u203a comparison-members-and-uncertainty-reconcile-with-selected-scope (209ms)\n\n  10 passed (6.1s)\n"
+  },
+  "unresolvedClaims": [
+    "S5.4 implementer completion is not Stage 5 acceptance; S5.5 was not started.",
+    "Production dashboard on port 4320 was not restarted; Playwright used a candidate-isolated persisted server with S5.3 ingest onto temp disk.",
+    "customer-first-discovery-share remains deferred.",
+    "Manager projection still omits inventoryFacts from projectQuantitative; the captured-pr-sum row is covered by the vitest presentation test, while Playwright asserts canonical delivered-code-churn is not labelled as Feature/PR sum.",
+    "On recovery-mobile the existing full-width drawer overlay intercepts pointer events on Feature-release and comparison-surface chips; journeys dispatch element.click() so generation/pin invalidation still runs.",
+    "static/state.mjs and static/api.js were not edited; pin query params already existed and openMembers remains the existing state helper."
+  ]
+}

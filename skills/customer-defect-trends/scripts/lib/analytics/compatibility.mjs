@@ -10,6 +10,44 @@ const LEGACY_OUTCOME_METRICS = new Set([
 import { METRIC_DEFINITION_VERSION } from './schema.mjs'
 
 const MISSING_LEGACY_CERTIFICATION = 'legacy-certification-metadata-missing'
+const DEFERRED_METRIC = 'customer-first-discovery-share'
+const CERTIFIED_DEFINITIONS = new Set([
+  'customer-defect-trends-metric/v2',
+  METRIC_DEFINITION_VERSION,
+])
+
+export function unknownReadiness(reason = 'legacy-metadata-missing') {
+  return {
+    status: 'not-attempted',
+    reason,
+    reasons: [reason],
+    receiptIds: [],
+    mappingVersion: null,
+    nextAction: null,
+    limiting: [],
+  }
+}
+
+const deferredReadiness = (readiness) => ({
+  ...readiness,
+  status: 'deferred',
+  reason: 'customer-first-discovery-deferred',
+})
+
+export function readinessForMetric(metric, readiness) {
+  const base = metric?.readiness ?? readiness ?? unknownReadiness()
+  if (metric?.metricId === DEFERRED_METRIC) return deferredReadiness(base)
+  return base
+}
+
+export function stampMetricDelivery(metric, { readiness, scopeDigest, sourceIds } = {}) {
+  return {
+    ...metric,
+    readiness: readinessForMetric(metric, readiness),
+    scopeDigest: metric.scopeDigest ?? scopeDigest ?? null,
+    sourceIds: metric.sourceIds ?? [...(sourceIds ?? [])],
+  }
+}
 
 const isCurrentMissingness = (missingness) => (
   missingness != null
@@ -18,21 +56,19 @@ const isCurrentMissingness = (missingness) => (
   && typeof missingness.reason !== 'undefined'
 )
 
-const hasCurrentCertification = (metric) => (
-  metric?.definitionVersion === METRIC_DEFINITION_VERSION
-  &&
-  metric?.eligibility != null
+const hasCertifiedNumericDefinition = (metric) => (
+  CERTIFIED_DEFINITIONS.has(metric?.definitionVersion)
+  && metric?.eligibility != null
   && isCurrentMissingness(metric.missingness)
 )
 
-const hasCurrentProjectionCertification = (metric) => (
-  metric?.definitionVersion === METRIC_DEFINITION_VERSION
-)
+const hasCurrentProjectionCertification = (metric) => CERTIFIED_DEFINITIONS.has(metric?.definitionVersion)
 
 const sanitizeMetric = (metric) => {
-  if (!LEGACY_OUTCOME_METRICS.has(metric?.metricId) || hasCurrentCertification(metric)) return metric
+  const stamped = stampMetricDelivery(metric, { readiness: metric?.readiness ?? unknownReadiness() })
+  if (!LEGACY_OUTCOME_METRICS.has(metric?.metricId) || hasCertifiedNumericDefinition(metric)) return stamped
   return {
-    ...metric,
+    ...stamped,
     status: 'withheld',
     value: null,
     reason: MISSING_LEGACY_CERTIFICATION,

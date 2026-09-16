@@ -90,4 +90,32 @@ describe('measureLateChangeShare', () => {
     expect(withheld.value).toBeNull()
     expect(withheld.reason).toBe('no-eligible-delivered')
   })
+
+  it('late change share withholds without complete ancestry and applicable cutoff', () => {
+    const relevant = Object.freeze([
+      Object.freeze({ changeId: 'chg-r1', revision: 'rev-1' }),
+      Object.freeze({ changeId: 'chg-r2', revision: 'rev-2' }),
+    ])
+    const missing = measureLateChangeShare({
+      changes: relevant,
+      snapshotId: 'snap-analytics-1',
+      sourceDigests: { census: 'abc' },
+    })
+    expect(missing.status).toBe('withheld')
+    expect(missing.value).toBeNull()
+    expect(missing.reason).toBe('missing-ancestry')
+    expect(missing.denominator).toBeNull()
+
+    const complete = measureLateChangeShare({
+      changes: relevant,
+      validationCutoff: CUTOFF,
+      ancestry: Object.freeze({ revisionsBeforeCutoff: Object.freeze(['rev-1']) }),
+      snapshotId: 'snap-analytics-1',
+      sourceDigests: { census: 'abc' },
+    })
+    expect(complete.status).toBe('computed')
+    expect(complete.value).toBe(1 / 2)
+    expect(complete.numerator).toEqual({ ids: ['chg-r2'], count: 1 })
+    expect(complete.denominator).toEqual({ ids: ['chg-r1', 'chg-r2'], count: 2 })
+  })
 })

@@ -298,4 +298,63 @@ describe('canonical acquisition receipts', () => {
     expect(comments.itemCount).toBe(300)
     expect(comments.requestCount).toBe(3)
   })
+
+  it('instrumentation and exposure receipts preserve canonical v1 history', () => {
+    const comments = validateAcquisitionReceipt(buildAcquisitionReceipt(base()))
+    expect(comments.receiptId).toBe('b6c8827966735a842e2d0eb1c2515d7e61153d6a423e3c58a765049466e80f3a')
+    const kinds = ['coverage-instrumentation', 'exposure-source']
+    for (const sourceKind of kinds) {
+      const measured = validateAcquisitionReceipt(buildAcquisitionReceipt(base({
+        sourceKind,
+        status: 'captured',
+        reason: null,
+        query: { family: sourceKind },
+        pageCount: 2,
+        itemCount: 8,
+        requestCount: 2,
+        serverHasMore: false,
+        truncated: false,
+        continuation: null,
+        nextAction: null,
+        scope: {
+          caseKeys: ['TEST-0001'],
+          sourceKeys: ['SRC-1000'],
+          complete: true,
+          missingDimensions: [],
+        },
+      })))
+      expect(measured.sourceKind).toBe(sourceKind)
+      expect(measured.pageCount).toBe(2)
+      expect(measured.itemCount).toBe(8)
+      expect(measured.requestCount).toBe(2)
+      expect(measured.receiptId).toMatch(/^[a-f0-9]{64}$/)
+      expect(measured.receiptId).not.toBe(comments.receiptId)
+      const missingAdapter = validateAcquisitionReceipt(buildAcquisitionReceipt(base({
+        sourceKind,
+        status: 'not-attempted',
+        reason: 'adapter-unavailable',
+        query: null,
+        requestCount: 0,
+        pageCount: 0,
+        itemCount: 0,
+        serverHasMore: null,
+        truncated: false,
+        continuation: null,
+        nextAction: `supply-${sourceKind}-adapter`,
+        contentDigests: [],
+        resultingFields: [],
+        scope: {
+          caseKeys: ['TEST-0001'],
+          sourceKeys: ['SRC-1000'],
+          complete: false,
+          missingDimensions: [sourceKind],
+        },
+      })))
+      expect(missingAdapter.status).toBe('not-attempted')
+      expect(missingAdapter.requestCount).toBe(0)
+      expect(missingAdapter.query).toBeNull()
+    }
+    expect(validateAcquisitionReceipt(buildAcquisitionReceipt(base())).receiptId)
+      .toBe(comments.receiptId)
+  })
 })

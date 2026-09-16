@@ -362,7 +362,7 @@ describe('cli', () => {
     expect(projection.features).toBeNull()
     const churn = metrics.find((metric) => metric.metricId === 'delivered-code-churn')
     expect(churn.status).toBe('withheld')
-    expect(churn.reason).toBe('minority-prs-captured')
+    expect(churn.reason).toBe('missing-delivery-evidence')
     expect(churn.value).toBeNull()
     expect(churn.value).not.toBe(0)
     const stdout = logs.join('')

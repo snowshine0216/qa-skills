@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { selectEligibleContrastUnits } from '../../lib/analytics/eligibility.mjs'
+import { eligibleContrastRows } from '../../lib/investigation/assemble.mjs'
 import {
   AFTER_CUTOFF,
   AS_OF,
@@ -179,5 +180,42 @@ describe('selectEligibleContrastUnits', () => {
     expect(JSON.stringify(factors)).toBe(beforeFactors)
     expect(units[0].id).toBe('keep-1')
     expect(factors[0].id).toBe('keep-1')
+  })
+
+  it('unknown factor outcome or scope never becomes a nonescape control', () => {
+    const units = freezeUnits([
+      matureUnit({ id: 'valid-exposed', factor: true, outcome: 'escape', surface: 'Library', artifact: 'A' }),
+      matureUnit({ id: 'valid-control', factor: false, outcome: 'no-known-escape', surface: 'Library', artifact: 'A' }),
+      matureUnit({ id: 'null-factor', factor: null, outcome: 'no-known-escape', surface: 'Library', artifact: 'A' }),
+      matureUnit({ id: 'unknown-outcome', factor: false, outcome: 'unknown', surface: 'Library', artifact: 'A' }),
+      matureUnit({ id: 'mixed-surface', factor: false, outcome: 'no-known-escape', surface: 'Web', artifact: 'B' }),
+    ])
+    const factors = freezeFactors([
+      factorMeasure({ id: 'valid-exposed', factor: true }),
+      factorMeasure({ id: 'valid-control', factor: false }),
+      factorMeasure({ id: 'null-factor', factor: null }),
+      factorMeasure({ id: 'unknown-outcome', factor: false }),
+      factorMeasure({ id: 'mixed-surface', factor: false }),
+    ])
+    const beforeUnits = JSON.stringify(units)
+    const result = selectEligibleContrastUnits(censusArgs({
+      units,
+      factors,
+      scope: { surface: 'Library', artifact: 'A' },
+    }))
+    expect(idsOf(result.eligible).sort()).toEqual(['valid-control', 'valid-exposed'])
+    expect(result.excluded).toEqual(expect.arrayContaining([
+      { id: 'null-factor', reason: 'unknown-factor' },
+      { id: 'unknown-outcome', reason: 'unknown-outcome' },
+      { id: 'mixed-surface', reason: 'incompatible-scope' },
+    ]))
+    const rows = eligibleContrastRows(result)
+    expect(rows.map((row) => row.id).sort()).toEqual(['valid-control', 'valid-exposed'])
+    expect(rows).toEqual(expect.arrayContaining([
+      { id: 'valid-exposed', factor: true, outcome: true },
+      { id: 'valid-control', factor: false, outcome: false },
+    ]))
+    expect(rows).toHaveLength(2)
+    expect(JSON.stringify(units)).toBe(beforeUnits)
   })
 })

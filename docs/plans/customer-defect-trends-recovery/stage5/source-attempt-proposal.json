@@ -1,0 +1,509 @@
+{
+  "schemaVersion": "cdt-stage5-source-attempt-proposal/v1",
+  "status": "proposed-not-executed",
+  "audit": {
+    "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/preparation/source-inventory-audit.json",
+    "sha256": "0da5ae4c448fa791953cd473f1b3e87a6c19860ac502c0217d5d1c22699b428e"
+  },
+  "purpose": "First bounded discovery pass only; does not complete Stage5 acquisition, certify Q, or authorize unknown later scopes.",
+  "localReplay": [
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-issue/45aae3864983aac687ed9a7afb259e98d2cf3caffe8800acfbe7ee7f20990d7d",
+      "sha256": "45aae3864983aac687ed9a7afb259e98d2cf3caffe8800acfbe7ee7f20990d7d",
+      "sourceKind": "jira-issue",
+      "sourceIdentity": "BCIN-6936",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-comments/3fac69f5095ef66cf5b062b7853215e0b8db93033330215edb82c819bbdad915",
+      "sha256": "3fac69f5095ef66cf5b062b7853215e0b8db93033330215edb82c819bbdad915",
+      "sourceKind": "jira-comments",
+      "sourceIdentity": "BCIN-6936",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-issue/82ef61f9d4777473020bba7c610d47dc830ace75e6ecf77b847a9763d429a360",
+      "sha256": "82ef61f9d4777473020bba7c610d47dc830ace75e6ecf77b847a9763d429a360",
+      "sourceKind": "jira-issue",
+      "sourceIdentity": "BCIN-6968",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-comments/75663a6127a864addd26e4d0bea72a6205647e38e0c4816e24cd37035080a78c",
+      "sha256": "75663a6127a864addd26e4d0bea72a6205647e38e0c4816e24cd37035080a78c",
+      "sourceKind": "jira-comments",
+      "sourceIdentity": "BCIN-6968",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-issue/771417b657cb9b1f6ed602f95a0218929dc71ae36498fa011bc21739e9c3f168",
+      "sha256": "771417b657cb9b1f6ed602f95a0218929dc71ae36498fa011bc21739e9c3f168",
+      "sourceKind": "jira-issue",
+      "sourceIdentity": "BCDA-9507",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-comments/17a47259fa569daafadf4a9ad81457745aaca77b326b50a6a7faed308c2d3292",
+      "sha256": "17a47259fa569daafadf4a9ad81457745aaca77b326b50a6a7faed308c2d3292",
+      "sourceKind": "jira-comments",
+      "sourceIdentity": "BCDA-9507",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-issue/568b958bb90b947f2a29aad7a03b5d01f2e81f7bf8bc6c85ff1a442684d22ab6",
+      "sha256": "568b958bb90b947f2a29aad7a03b5d01f2e81f7bf8bc6c85ff1a442684d22ab6",
+      "sourceKind": "jira-issue",
+      "sourceIdentity": "BCDA-8065",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-comments/e77af4962ab3ba4f3a5c64d79ace1aab326101def352213098ff23df3aa20d0f",
+      "sha256": "e77af4962ab3ba4f3a5c64d79ace1aab326101def352213098ff23df3aa20d0f",
+      "sourceKind": "jira-comments",
+      "sourceIdentity": "BCDA-8065",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-issue/dbe44327b3ad0e7bea6d24d6f4f87706ab59a847e1651fdbeb2ca9726ff2b2e7",
+      "sha256": "dbe44327b3ad0e7bea6d24d6f4f87706ab59a847e1651fdbeb2ca9726ff2b2e7",
+      "sourceKind": "jira-issue",
+      "sourceIdentity": "BCFR-4871",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-comments/a3641db3dc555fd6649783ed82ef84f2dfc9f8c5a41fd6f4f85428aeb1240a4e",
+      "sha256": "a3641db3dc555fd6649783ed82ef84f2dfc9f8c5a41fd6f4f85428aeb1240a4e",
+      "sourceKind": "jira-comments",
+      "sourceIdentity": "BCFR-4871",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-issue/e347e3da6f250e03a88570815d4049b6acb2e42da2a2e0940f3aa4ec4df908ba",
+      "sha256": "e347e3da6f250e03a88570815d4049b6acb2e42da2a2e0940f3aa4ec4df908ba",
+      "sourceKind": "jira-issue",
+      "sourceIdentity": "BCED-4942",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-comments/67332b4a2cd9ed8f8a4f5c9d2f64f01cb82a6e0b00ef20e74baa905c8de1e504",
+      "sha256": "67332b4a2cd9ed8f8a4f5c9d2f64f01cb82a6e0b00ef20e74baa905c8de1e504",
+      "sourceKind": "jira-comments",
+      "sourceIdentity": "BCED-4942",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-issue/66cbd4ab8c8bebd6bf8d0f47ac2982514d10ae1f9b9dc141dfeab389f0e66833",
+      "sha256": "66cbd4ab8c8bebd6bf8d0f47ac2982514d10ae1f9b9dc141dfeab389f0e66833",
+      "sourceKind": "jira-issue",
+      "sourceIdentity": "BCDA-6766",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-comments/0238041412e282bc22caa9b095883e979a60fcb76f95c7c9c27d8ee871181176",
+      "sha256": "0238041412e282bc22caa9b095883e979a60fcb76f95c7c9c27d8ee871181176",
+      "sourceKind": "jira-comments",
+      "sourceIdentity": "BCDA-6766",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-issue/4286eb107c86cea6ed43e8d6c4aa4ed0f100d6b3c0b641075924f2e4e609276d",
+      "sha256": "4286eb107c86cea6ed43e8d6c4aa4ed0f100d6b3c0b641075924f2e4e609276d",
+      "sourceKind": "jira-issue",
+      "sourceIdentity": "BCIN-9122",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/jira-comments/4fe0981ec7e5a9677a88441c3a4fcccfdea91c95f526acc77acd7cd7971c3914",
+      "sha256": "4fe0981ec7e5a9677a88441c3a4fcccfdea91c95f526acc77acd7cd7971c3914",
+      "sourceKind": "jira-comments",
+      "sourceIdentity": "BCIN-9122",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-search/c95b7e0ae4377f8c1eed402b3c9fd0505b06dad628022e80646e9c0c1fffe6dc",
+      "sha256": "c95b7e0ae4377f8c1eed402b3c9fd0505b06dad628022e80646e9c0c1fffe6dc",
+      "sourceKind": "github-search",
+      "sourceIdentity": "BCDA-6766",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-search/9a448fc914994181f53e6f6766826ec032257bb96e057b0e3fba48011bfa07c7",
+      "sha256": "9a448fc914994181f53e6f6766826ec032257bb96e057b0e3fba48011bfa07c7",
+      "sourceKind": "github-search",
+      "sourceIdentity": "BCIN-9122",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/0941690a891f45dbb6cc1973c8e709e3f8169cbc7108af735cdec8ffc2ebd7a1",
+      "sha256": "0941690a891f45dbb6cc1973c8e709e3f8169cbc7108af735cdec8ffc2ebd7a1",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-modules/react-report-editor#1484",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/8484fdf6f2dffd1353aacae151a2b0e0c8a1c3bc758237edc412bf655e3af600",
+      "sha256": "8484fdf6f2dffd1353aacae151a2b0e0c8a1c3bc758237edc412bf655e3af600",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/web-dossier#21991",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/f3c1726641c7f7e86d9cacf18cb15c94823bcb4807d3c08a53122928beb62bf3",
+      "sha256": "f3c1726641c7f7e86d9cacf18cb15c94823bcb4807d3c08a53122928beb62bf3",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/mojojs#8609",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/bbdf1aebc5ee905d1806e54d8d5b85d48e8ddb67a681a694c38c828d88b98d51",
+      "sha256": "bbdf1aebc5ee905d1806e54d8d5b85d48e8ddb67a681a694c38c828d88b98d51",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/mojojs#9003",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/c8706a6ce427f810a4429c7d5744d8745f794f8313a82c2c16a0f302e782bc95",
+      "sha256": "c8706a6ce427f810a4429c7d5744d8745f794f8313a82c2c16a0f302e782bc95",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-modules/react-scope-filter-editor#57",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/ba9f426e13d80606a415e35a22d04e698046f96d6b6f145600c5aa87b64c0430",
+      "sha256": "ba9f426e13d80606a415e35a22d04e698046f96d6b6f145600c5aa87b64c0430",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/workstation-global-filter-editor#47",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/22a0f8fac477d2ee3e3a6aae47531ff0f1de929c90753ad3e8071cf18219fbc0",
+      "sha256": "22a0f8fac477d2ee3e3a6aae47531ff0f1de929c90753ad3e8071cf18219fbc0",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/mojojs#10032",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/25b5780713a95203c3077d32d4f9c6f05e8a61d2959c48c331764da3de362f06",
+      "sha256": "25b5780713a95203c3077d32d4f9c6f05e8a61d2959c48c331764da3de362f06",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/productstrings#16580",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/02520a67670d6a8dc7bf703f14bb426386be0eee685fa3d2d7d98b787526a5c9",
+      "sha256": "02520a67670d6a8dc7bf703f14bb426386be0eee685fa3d2d7d98b787526a5c9",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/web-dossier#24621",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/6d8485058debb3e4f23873a0876fcc13c9e5cf36b87d110a9320b18732b6941c",
+      "sha256": "6d8485058debb3e4f23873a0876fcc13c9e5cf36b87d110a9320b18732b6941c",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/web-dossier#11027",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/e335ca239307f406a868e0a59aa44b4114ad34b460b496e791abff4587edd5b6",
+      "sha256": "e335ca239307f406a868e0a59aa44b4114ad34b460b496e791abff4587edd5b6",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/web-dossier#10987",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/runs/acq-2026-09-14-s3/evidence-acquisition/source/github-pr/461a3e980d40d02c2ec7827a8f74c3e53d8d02de84be59b41921e8a22dc7d08e",
+      "sha256": "461a3e980d40d02c2ec7827a8f74c3e53d8d02de84be59b41921e8a22dc7d08e",
+      "sourceKind": "github-pr",
+      "sourceIdentity": "mstr-kiai/web-dossier#24383",
+      "readMode": "exact retained bytes; no recursive search"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/data/original-execution-source-index.json",
+      "sha256": "7994415c551bf182c2cd42ff9ff4ce4b5f83e125b057b1c6cc00a75b6705d789",
+      "readMode": "exact retained bytes; later26.09 only unless independent artifact/cutoff evidence establishes applicability"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9122/runs/20260817T050707Z-24a6b8f8/run.json",
+      "sha256": "df0c608325cec85e986220cb7804b37c8384c8b9f6f593e9df36dfdcd30261e2",
+      "readMode": "exact retained bytes; later26.09 only unless independent artifact/cutoff evidence establishes applicability"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9122/runs/20260817T050707Z-24a6b8f8/coverage_execution_manifest.json",
+      "sha256": "26ca22f91b57dc358a4b82812c6082f7f4fd25ff59258d4d53dbe061b310b201",
+      "readMode": "exact retained bytes; later26.09 only unless independent artifact/cutoff evidence establishes applicability"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9122/runs/20260817T050707Z-24a6b8f8/coverage_v3_unit_journal.json",
+      "sha256": "c63f9a09201b8900357c3a067b8bfbc41a9618d94e3be4e1e3e73999ef1551fd",
+      "readMode": "exact retained bytes; later26.09 only unless independent artifact/cutoff evidence establishes applicability"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/qa-browser-test/BCIN-9122/runs/20260821T040200Z-1157f3eb/run.json",
+      "sha256": "1596d3c215f885708a32358699bc5267cd74ccf2cbffd5e3825ab3712100386d",
+      "readMode": "exact retained bytes; later26.09 only unless independent artifact/cutoff evidence establishes applicability"
+    },
+    {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/preparation/historical-source-manifest-r13.json",
+      "sha256": "7fabeb826c5afb50e91d9d39efc4bba4e3e3b78fbf4bbe3f9d82dfd2c9e1acd1",
+      "sourceKind": "historical-source-manifest",
+      "sourceIdentity": "stage4-r13-per-case-cutoffs",
+      "readMode": "exact retained bytes; no recursive search; select cases by source.id and retain each case cutoff kind and receipt identity"
+    }
+  ],
+  "localLimits": {
+    "maxFiles": 36,
+    "maxFileBytes": 8388608,
+    "maxTotalBytes": 134217728,
+    "maxDirectoryEntries": 0,
+    "maxConversions": 0,
+    "policy": "Read listed files only; verify hash before consuming. Stop on limit and record pending rows. No provider calls during replay."
+  },
+  "remoteEstimate": {
+    "nominalRequests": 6,
+    "nominalRequestsExplanation": "For each of3 retained Confluence page IDs: one first history page plus one selected exact body. No body if no version identity is established.",
+    "maxRequests": 12,
+    "requestReservation": "Six nominal slots plus one transient retry per nominal request. No pagination continuation in this first pass. Unused slots do not authorize another page or provider.",
+    "maxRequestsPerProvider": {
+      "confluence": 12
+    },
+    "maxElapsedMs": 180000,
+    "singleRequestTimeoutMs": 15000,
+    "concurrency": 1,
+    "transientRetriesPerRequest": 1,
+    "retryEligible": [
+      "HTTP429",
+      "HTTP5xx"
+    ],
+    "nonRetry": [
+      "permission-denied",
+      "not-found",
+      "unsupported-provider",
+      "identity-unresolved",
+      "transport-exception"
+    ],
+    "retryAfterPolicy": "Honor Retry-After only within overall180000ms; otherwise record truncated/retry-budget-exhausted. Every retry charges before I/O.",
+    "maxRedirects": 0,
+    "historyPageSize": null,
+    "maxHistoryPagesPerPageId": 1,
+    "stopPolicy": "First applicable request/time boundary ends pass; continuation remains captured-partial; cannot claim exhaustive historical search.",
+    "historyPageSizeReason": "Existing listPageVersions uses provider default; maxPages1 and returned count are recorded. No claimed50-row bound.",
+    "transportPolicy": "Both existing Confluence methods accept fetchImpl. Inject charged native-fetch boundary: permit at most2 attempts per original method/path/query, block any redirected path and any third library retry before I/O; caller AbortSignal enforces15s/overall180s. Preserve actual transport counts separately from adapter method counts; do not trust default retry telemetry. No separate retry loop outside the existing adapter."
+  },
+  "remoteQueries": [
+    {
+      "pageId": "5466423374",
+      "sourceKey": "BCDA-6766",
+      "candidateKind": "QA-plan candidate",
+      "history": {
+        "method": "GET",
+        "path": "/wiki/api/v2/pages/5466423374/versions",
+        "query": {},
+        "continuation": "Retain next cursor but do not follow in first pass.",
+        "adapter": {
+          "function": "listPageVersions",
+          "file": "lib/confluence/version-content.mjs",
+          "budget": {
+            "maxPages": 1,
+            "maxRequests": 1
+          }
+        }
+      },
+      "versionSelection": {
+        "cutoffInput": {
+          "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/preparation/historical-source-manifest-r13.json",
+          "selector": {
+            "array": "cases",
+            "filterField": "source.id",
+            "equals": "BCDA-6766"
+          },
+          "caseIdentityField": "caseKey",
+          "cutoffField": "cutoff.at",
+          "cutoffKindField": "cutoff.kind",
+          "binding": "Verify original manifest SHA2567fabeb826c5afb50e91d9d39efc4bba4e3e3b78fbf4bbe3f9d82dfd2c9e1acd1 and retain each matched caseKey/source/cutoff with source receipt digest separately. Complaint cutoff is only a source-availability boundary, not pre-release validation cutoff.",
+          "sharedPagePolicy": "Capture selected source page/version bytes once when version agrees, preserve per-case applicability independently. If distinct case cutoffs select different versions, first pass captures only earliest selected qualifying version and marks other version requests pending for next bounded proposal; no extra body requests."
+        },
+        "rule": "For each matched case preserve source-availability cutoff.at and kind. Select greatest returned version with version.createdAt<=that cutoff, with partial-history caveat. One body per page in this pass: if cases select distinct versions, choose earliest selected qualifying version and retain other cases/version requirements pending. Historical assertions still require independent pre-release validation cutoff; complaint availability does not establish it. No matching case/cutoff => highest returned version for locator discovery only, historical applicability unknown.",
+        "noSelection": "No body call; identity-unresolved or captured-partial with nextAction to resolve cutoff/history."
+      },
+      "body": {
+        "method": "GET",
+        "path": "/wiki/api/v2/pages/5466423374",
+        "query": {
+          "version": "exact integer chosen by the preceding version-selection rule",
+          "body-format": "storage"
+        },
+        "assertions": [
+          "Resolved pageId/version equal request",
+          "Retain content digest and availability timestamp",
+          "QA plan/scenario text alone cannot certify independent Q; design obligations require source-located independent requirement admission",
+          "Captured body may reveal locators but authorizes no new fetch"
+        ],
+        "adapter": {
+          "function": "getPageVersionContent",
+          "file": "lib/confluence/version-content.mjs"
+        }
+      }
+    },
+    {
+      "pageId": "6619136038",
+      "sourceKey": "BCIN-9122",
+      "candidateKind": "CQT QA-plan candidate",
+      "history": {
+        "method": "GET",
+        "path": "/wiki/api/v2/pages/6619136038/versions",
+        "query": {},
+        "continuation": "Retain next cursor but do not follow in first pass.",
+        "adapter": {
+          "function": "listPageVersions",
+          "file": "lib/confluence/version-content.mjs",
+          "budget": {
+            "maxPages": 1,
+            "maxRequests": 1
+          }
+        }
+      },
+      "versionSelection": {
+        "cutoffInput": {
+          "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/preparation/historical-source-manifest-r13.json",
+          "selector": {
+            "array": "cases",
+            "filterField": "source.id",
+            "equals": "BCIN-9122"
+          },
+          "caseIdentityField": "caseKey",
+          "cutoffField": "cutoff.at",
+          "cutoffKindField": "cutoff.kind",
+          "binding": "Verify original manifest SHA2567fabeb826c5afb50e91d9d39efc4bba4e3e3b78fbf4bbe3f9d82dfd2c9e1acd1 and retain each matched caseKey/source/cutoff with source receipt digest separately. Complaint cutoff is only a source-availability boundary, not pre-release validation cutoff.",
+          "sharedPagePolicy": "Capture selected source page/version bytes once when version agrees, preserve per-case applicability independently. If distinct case cutoffs select different versions, first pass captures only earliest selected qualifying version and marks other version requests pending for next bounded proposal; no extra body requests."
+        },
+        "rule": "For each matched case preserve source-availability cutoff.at and kind. Select greatest returned version with version.createdAt<=that cutoff, with partial-history caveat. One body per page in this pass: if cases select distinct versions, choose earliest selected qualifying version and retain other cases/version requirements pending. Historical assertions still require independent pre-release validation cutoff; complaint availability does not establish it. No matching case/cutoff => highest returned version for locator discovery only, historical applicability unknown.",
+        "noSelection": "No body call; identity-unresolved or captured-partial with nextAction to resolve cutoff/history."
+      },
+      "body": {
+        "method": "GET",
+        "path": "/wiki/api/v2/pages/6619136038",
+        "query": {
+          "version": "exact integer chosen by the preceding version-selection rule",
+          "body-format": "storage"
+        },
+        "assertions": [
+          "Resolved pageId/version equal request",
+          "Retain content digest and availability timestamp",
+          "QA plan/scenario text alone cannot certify independent Q; design obligations require source-located independent requirement admission",
+          "Captured body may reveal locators but authorizes no new fetch"
+        ],
+        "adapter": {
+          "function": "getPageVersionContent",
+          "file": "lib/confluence/version-content.mjs"
+        }
+      }
+    },
+    {
+      "pageId": "6564085774",
+      "sourceKey": "BCIN-9122",
+      "candidateKind": "TPAC design requirement candidate",
+      "history": {
+        "method": "GET",
+        "path": "/wiki/api/v2/pages/6564085774/versions",
+        "query": {},
+        "continuation": "Retain next cursor but do not follow in first pass.",
+        "adapter": {
+          "function": "listPageVersions",
+          "file": "lib/confluence/version-content.mjs",
+          "budget": {
+            "maxPages": 1,
+            "maxRequests": 1
+          }
+        }
+      },
+      "versionSelection": {
+        "cutoffInput": {
+          "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage4/s4/preparation/historical-source-manifest-r13.json",
+          "selector": {
+            "array": "cases",
+            "filterField": "source.id",
+            "equals": "BCIN-9122"
+          },
+          "caseIdentityField": "caseKey",
+          "cutoffField": "cutoff.at",
+          "cutoffKindField": "cutoff.kind",
+          "binding": "Verify original manifest SHA2567fabeb826c5afb50e91d9d39efc4bba4e3e3b78fbf4bbe3f9d82dfd2c9e1acd1 and retain each matched caseKey/source/cutoff with source receipt digest separately. Complaint cutoff is only a source-availability boundary, not pre-release validation cutoff.",
+          "sharedPagePolicy": "Capture selected source page/version bytes once when version agrees, preserve per-case applicability independently. If distinct case cutoffs select different versions, first pass captures only earliest selected qualifying version and marks other version requests pending for next bounded proposal; no extra body requests."
+        },
+        "rule": "For each matched case preserve source-availability cutoff.at and kind. Select greatest returned version with version.createdAt<=that cutoff, with partial-history caveat. One body per page in this pass: if cases select distinct versions, choose earliest selected qualifying version and retain other cases/version requirements pending. Historical assertions still require independent pre-release validation cutoff; complaint availability does not establish it. No matching case/cutoff => highest returned version for locator discovery only, historical applicability unknown.",
+        "noSelection": "No body call; identity-unresolved or captured-partial with nextAction to resolve cutoff/history."
+      },
+      "body": {
+        "method": "GET",
+        "path": "/wiki/api/v2/pages/6564085774",
+        "query": {
+          "version": "exact integer chosen by the preceding version-selection rule",
+          "body-format": "storage"
+        },
+        "assertions": [
+          "Resolved pageId/version equal request",
+          "Retain content digest and availability timestamp",
+          "QA plan/scenario text alone cannot certify independent Q; design obligations require source-located independent requirement admission",
+          "Captured body may reveal locators but authorizes no new fetch"
+        ],
+        "adapter": {
+          "function": "getPageVersionContent",
+          "file": "lib/confluence/version-content.mjs"
+        }
+      }
+    }
+  ],
+  "checkpoint": {
+    "id": "CP5-SOURCES-1",
+    "after": "Exact local replay and three bounded Confluence candidates",
+    "artifact": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/discovery-checkpoint.json",
+    "requiredFields": [
+      "declaredAndActualRequests",
+      "originalCanonicalReceipts",
+      "requestedResolvedVersions",
+      "rawDigests",
+      "retainedSourceLocators",
+      "scopeCutoffApplicability",
+      "remainingContinuations",
+      "independentQAdmission",
+      "artifactRegistryCandidates",
+      "instrumentationStoreCandidates",
+      "exposureFeedCandidates",
+      "missingAuthority",
+      "nextProposedBound"
+    ],
+    "decision": "Inspect retained source text and exact captured bodies for candidate locators only. No automatic remote follow-up to links, parent pages, artifact registry, Jenkins, instrumentation or exposure feeds. Parent writes another exact bounded proposal from observed locators. Missing mapped source remains not-attempted; ask user for authoritative locator only after this bounded discovery cannot establish it.",
+    "closureEffect": "This checkpoint cannot close any still unattempted mandatory source field; accepted historical limitations require separate underlying source attempts and user evidence acceptance."
+  },
+  "executionEntry": {
+    "argv": [
+      "node",
+      "skills/customer-defect-trends/scripts/acquire-metric-evidence.mjs",
+      "--manifest",
+      "docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json",
+      "--output-root",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/first-pass"
+    ],
+    "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+    "dryRunArgv": [
+      "node",
+      "skills/customer-defect-trends/scripts/acquire-metric-evidence.mjs",
+      "--manifest",
+      "docs/plans/customer-defect-trends-recovery/stage5/source-attempt-proposal.json",
+      "--output-root",
+      "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-15-stage5/s5/acquisition/first-pass",
+      "--dry-run"
+    ],
+    "configSchema": "cdt-stage5-source-attempt-proposal/v1",
+    "env": "loadDotenv/mergeConfig from lib/env.mjs and resolveConfluenceReadConfig from lib/confluence/read-config.mjs. No credentials serialized into manifest, receipt or output.",
+    "adapters": [
+      "lib/confluence/version-content.mjs:listPageVersions with budget.maxPages1/maxRequests1",
+      "lib/confluence/version-content.mjs:getPageVersionContent with exact selected version",
+      "node:fs/promises readFile on the manifest exact allowlist only"
+    ],
+    "transport": "Both existing Confluence methods accept fetchImpl. Inject charged native-fetch boundary: permit at most2 attempts per original method/path/query, block any redirected path and any third library retry before I/O; caller AbortSignal enforces15s/overall180s. Preserve actual transport counts separately from adapter method counts; do not trust default retry telemetry. No separate retry loop outside the existing adapter.",
+    "output": "Write canonical receipts.json, source-index.json with immutable raw captured bodies, discovery-checkpoint.json, and evidence-input.json. The latter carries schemaVersion customer-defect-trends-evidence-captures/v1, captures, policy, receiptRefs and missingRequirements; S5.3 loads captures/policy as sources.captures and calls assembleEvidenceAnalyticsInput. No new publication or production CURRENT writes from acquisition CLI.",
+    "exit": "0 completed first pass with typed outcomes;2 invalid manifest/config before I/O;3 interrupted/cap/provider failure while retaining partial checkpoint. Exit0 is not source completeness.",
+    "afterCheckpoint": "No further remote reads until exact observed provider/locator/policy/cost proposal is bound. Missing later authority stays explicit research prerequisite and blocks affected real closure, not unit implementation."
+  }
+}

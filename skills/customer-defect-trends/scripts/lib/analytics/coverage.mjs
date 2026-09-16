@@ -143,10 +143,23 @@ function changedCodeMetric(context, classified) {
   })
 }
 
+function censusIds(input) {
+  const listed = Array.isArray(input.requirementCensus?.ids) ? input.requirementCensus.ids : []
+  return [...new Set(listed.filter(Boolean))]
+}
+
+function cellsForInventory(input) {
+  const cells = Array.isArray(input.requirementCells) ? input.requirementCells : []
+  if (input.requirementCensus == null) return cells
+  const byId = new Map(cells.map((cell, index) => [cellId(cell, index), cell]))
+  return censusIds(input).map((id) => byId.get(id) ?? { id, status: 'unknown' })
+}
+
 export function partitionCoverage(input = {}) {
-  const classified = classifyCoverage(input)
+  const requirementCells = cellsForInventory(input)
+  const classified = classifyCoverage({ ...input, requirementCells })
   const shares = behavioralShares(classified.behavioral)
-  const partitioned = partitionCells(input.requirementCells, input.executedChecks, input.cutoffAt)
+  const partitioned = partitionCells(requirementCells, input.executedChecks, input.cutoffAt)
   const context = metricContext(input)
   return {
     behavioral: shares,

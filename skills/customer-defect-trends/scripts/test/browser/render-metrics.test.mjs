@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { METRIC_IDS } from '../../lib/analytics/schema.mjs'
+import { renderMembers } from '../../../static/render-members.mjs'
 import { renderMetrics } from '../../../static/render-metrics.mjs'
 import { renderRca } from '../../../static/render-rca.mjs'
 import { renderShell } from '../../../static/render-shell.mjs'
@@ -120,7 +121,7 @@ describe('renderMetrics', () => {
     for (const metricId of METRIC_IDS) {
       expect(html).toContain(`data-metric-id="${metricId}"`)
     }
-    const tableRows = html.match(/<tr>[\s\S]*?<\/tr>/g) ?? []
+    const tableRows = html.match(/<tr[\s\S]*?<\/tr>/g) ?? []
     const withheldRows = tableRows.filter((row) => /data-metric-id="[^"]+"/.test(row) && row.includes('>withheld<'))
     expect(withheldRows.length).toBeGreaterThan(0)
     for (const row of withheldRows) {
@@ -142,5 +143,53 @@ describe('renderMetrics', () => {
       },
     })
     expect(html).toMatch(/Metrics — Jira Release 25\.12 · 2 features · 0\/2 features with diffs/)
+  })
+
+  it('24 metric presentation separates canonical delivery and acquisition readiness', () => {
+    const hostile = '<script>alert(1)</script> missing-source'
+    const numeratorIds = Array.from({ length: 21 }, (_, index) => `fam-t${index + 1}`)
+    const rows = METRIC_IDS.map((metricId, index) => {
+      const deferred = metricId === 'customer-first-discovery-share'
+      const status = deferred ? 'deferred' : (index % 4 === 0 ? 'computed' : 'withheld')
+      return {
+        metricId, status, unit: metricId === 'delivered-code-churn' ? 'loc' : 'share',
+        value: status === 'computed' ? (metricId === 'delivered-code-churn' ? 15 : index + 1) : null,
+        reason: status === 'computed' ? null : hostile, eligibility: status === 'computed' ? 'eligible' : 'not-evaluable',
+        numeratorCount: 21, denominatorCount: 21,
+        measurementKind: metricId === 'delivered-code-churn' ? 'eligible-delivered-delta' : null,
+        readiness: {
+          status: deferred ? 'deferred' : (index % 3 === 0 ? 'captured-complete' : 'not-attempted'),
+          nextAction: 'supply-feature-inventory',
+        },
+        scopeDigest: 'ab'.repeat(32),
+      }
+    })
+    const html = renderMetrics(rows, {
+      inventoryFacts: [{ factId: 'captured-pr-sum', metricId: null, status: 'computed', value: 999, measurementKind: 'captured-pr-sum', unit: 'loc' }],
+    })
+    expect(html.match(/data-metric-id="/g)).toHaveLength(24)
+    for (const metricId of METRIC_IDS) expect(html).toContain(`data-metric-id="${metricId}"`)
+    expect(html).toMatch(/data-inventory-fact="captured-pr-sum"/)
+    expect(html).toMatch(/data-measurement-kind="captured-pr-sum"/)
+    expect(html).not.toMatch(/data-metric-id="delivered-code-churn"[^>]*>[^<]*(PR sum|Feature-linked PR)/i)
+    expect(html).toMatch(/Eligible delivered/)
+    expect(html).toContain('&lt;script&gt;')
+    expect(html).not.toContain('<script>alert(1)')
+    expect(html).toMatch(/data-acquisition-status="captured-complete"/)
+    expect(html).toMatch(/data-acquisition-status="not-attempted"/)
+    expect(html).toMatch(/data-acquisition-status="deferred"/)
+    expect(html).toMatch(/data-next-action="supply-feature-inventory"/)
+    expect(html).toMatch(/>loc</)
+    expect(html).toMatch(/data-metric-id="customer-first-discovery-share"[\s\S]*deferred/)
+    const members = renderMembers({
+      metricId: 'test-customer-defect-ratio', status: 'computed',
+      readiness: { status: 'captured-complete', nextAction: 'supply-feature-inventory' },
+      scopeDigest: 'ab'.repeat(32), membership: { numeratorIds, denominatorIds: ['fam-c1'] },
+    })
+    expect(members).toMatch(/data-acquisition-status="captured-complete"/)
+    expect(members).toMatch(/data-next-action="supply-feature-inventory"/)
+    expect(members).toMatch(/data-scope-digest="ab/)
+    for (const id of numeratorIds) expect(members).toContain(id)
+    expect(members.match(/data-member-id="/g)?.length).toBe(22)
   })
 })

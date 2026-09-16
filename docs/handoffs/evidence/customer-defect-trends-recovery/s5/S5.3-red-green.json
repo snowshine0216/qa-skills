@@ -1,0 +1,141 @@
+{
+  "workItemId": "S5.3",
+  "packetDigest": "8ce96954f38b4efeb89959707d2f9cb58ce0a9294204b06ba63eead670f0fb7d",
+  "stageId": "5",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s4/qa-skills",
+  "branch": "codex/cdt-recovery-s5",
+  "head": "b7edd0db2435bdb69081882e24219f6774d3f513",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+  "twentyFourDistinctIdsAsserted": true,
+  "filesChanged": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/ingestBundle.mjs",
+      "status": "changed",
+      "sha256": "aacc7f537651fe3c5a1dcca9eaf0ba0c277b11807f6216b6c26c3307fec64fcd"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/reconciliation.mjs",
+      "status": "changed",
+      "sha256": "94b365017f2ce691f9a42cd0cbba25c60693ebc1edfd58776e1d57ea59bfd50c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/summarize.mjs",
+      "status": "changed",
+      "sha256": "22960e934d253a4c671d2b7ad8ba008a4df6dde450afc817f1e9422d5c300d7e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/compatibility.mjs",
+      "status": "changed",
+      "sha256": "db006fe9b388fdb72dcc227209c8e7b92610a28e169abdd38adc5633193a6578"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+      "status": "changed",
+      "sha256": "2c4f37053b44647be4683e340d452eb4b533705b8d8677cd3a6a6bb985bbebcd"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/releaseBundle.mjs",
+      "status": "changed",
+      "sha256": "d71e4879bebb7b9cefdde2ad9494f9e059eaf3ee08f7b7ccb9cb3c54a956739e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs",
+      "status": "new",
+      "sha256": "862e5abed27dd90ef4e4c40ea2e62d15a311cb2126ec7d2fcff3469386098bd5"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+      "status": "changed",
+      "sha256": "f9714d9bba65b68a8121c6c7818a16affd299764ff8a5bfacd64f66a80372514"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+      "status": "changed",
+      "sha256": "e7a85a3f877151a11af0aa950738834204bc8100f760ff3b4bfc736196736a97"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+      "status": "changed",
+      "sha256": "0e6dd99f43d2ccc65b8dc81c8f617ea12e38d3b704d2ee6faf726e4957b7ebde"
+    }
+  ],
+  "titles": [
+    {
+      "name": "persisted source evidence publishes all 24 canonical metrics with exact source dispositions",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs -t \"persisted source evidence publishes all 24 canonical metrics with exact source dispositions\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "TypeError: actual value must be number or bigint, received \"undefined\"\n ❯ skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs:216:48\n    expect(analytics.sourceFieldMap?.length).toBeGreaterThan(0)"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "persisted source evidence > persisted source evidence publishes all 24 canonical metrics with exact source dispositions",
+        "pass": true
+      }
+    },
+    {
+      "name": "pinned metric detail and manager summary retain identical readiness scope and member hashes",
+      "path": "skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/http/metrics.test.mjs -t \"pinned metric detail and manager summary retain identical readiness scope and member hashes\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected undefined to deeply equal { status: 'not-attempted', …(6) }\n ❯ skills/customer-defect-trends/scripts/test/http/metrics.test.mjs:446:31\n    expect(summary.readiness).toEqual(detail.body.readiness)"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "GET /api/metrics same-snapshot pin > pinned metric detail and manager summary retain identical readiness scope and member hashes",
+        "pass": true
+      }
+    },
+    {
+      "name": "comparison projection preserves exact cells exclusions and interval endpoint kinds",
+      "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs -t \"comparison projection preserves exact cells exclusions and interval endpoint kinds\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "TypeError: Cannot read properties of undefined (reading 'cells')\n ❯ skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs:153:31\n    expect(finding.comparison.cells).toEqual(cells)"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "projectQuantitative > comparison projection preserves exact cells exclusions and interval endpoint kinds",
+        "pass": true
+      }
+    },
+    {
+      "name": "legacy metric readiness remains unknown and current publication failure retains prior version",
+      "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs -t \"legacy metric readiness remains unknown and current publication failure retains prior version\"",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected 'withheld' to be 'computed' // Object.is equality\nExpected: \"computed\"\nReceived: \"withheld\"\n ❯ skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs:208:36\n    expect(sanitizedMetric.status).toBe('computed')"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "projectReleaseBundle > legacy metric readiness remains unknown and current publication failure retains prior version",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/metrics.test.mjs",
+    "exit": 0,
+    "testFiles": 4,
+    "tests": 21,
+    "failed": 0,
+    "skipped": 0,
+    "allFourTitlesPass": true,
+    "twentyFourDistinctIdsAsserted": true,
+    "stdoutExcerpt": "Test Files  4 passed (4)\n      Tests  21 passed (21)"
+  },
+  "unresolvedClaims": [
+    "skills/customer-defect-trends/scripts/lib/http/metrics.mjs pinned release contexts were already implemented; no edit was required for the disk-backed manager/detail pin test.",
+    "Synthetic fixtures only; real source attempts and UI identity remain S5.5. Subagent completion is not Stage 5 acceptance. S5.4–S5.5 were not started. No commit."
+  ]
+}
