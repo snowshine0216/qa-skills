@@ -1,0 +1,9 @@
+RUN_REFUSED (source_invalidated): /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qbt-s4-dispatch-xvrtDV/BCIN-S4/runs/20260916T100000Z-abcdef12 is invalidated (marker: fixture revised). Do not resume, continue, or reuse this run; start a fresh run with --qa-plan.
+RUN_REFUSED (source_invalidated): /var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/qbt-s4-dispatch-xvrtDV/BCIN-S4/runs/20260916T100000Z-abcdef12 is invalidated (marker: fixture revised). Do not resume, continue, or reuse this run; start a fresh run with --qa-plan.
+CONTINUATION_REFUSED (source_invalidated): source run is invalidated and cannot be continued (marker)
+{
+  "source_run_dir": "/var/folders/q8/l671j9ws635cvgzy3svvtgmcx2crw6/T/plan-reuse-src-VqtiEZ",
+  "fingerprint": "65ac9ac2e5d17946d89724b53b43e93718df39191b155e1630071e15ee344a1d",
+  "copied": [],
+  "skipped_reason": "source_invalidated"
+}

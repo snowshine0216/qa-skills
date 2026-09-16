@@ -13,6 +13,7 @@ import { installObjectsManifest } from '../../lib/object-provisioning/objectsRep
 import { buildTestObjectManifest, testObjectManifestDigest } from '../../lib/object-provisioning/testObjectManifest.mjs'
 import { applyScopeToManifest } from '../../lib/object-provisioning/scopeDeferral.mjs'
 import { runContinueCli } from '../../lib/continuation/continuationCli.mjs'
+import { runInvalidateCli } from '../../lib/run-context/runInvalidationCli.mjs'
 
 const FEATURE = 'CONT-CLI'
 const NOW_STAMP = '2026-09-16T00:00:00Z'
@@ -155,6 +156,19 @@ async function seedCliRun(runDir) {
   return { planSha, previousManifest }
 }
 
+function recordS4Refusal(part, body) {
+  const dest = process.env.QBT_S4_EVIDENCE_DIR
+  if (!dest) return
+  mkdirSync(dest, { recursive: true })
+  const text = String(body).endsWith('\n') ? String(body) : `${body}\n`
+  writeFileSync(join(dest, `refusals-${part}.txt`), text)
+  const chunks = ['runstage', 'check', 'continue', 'plan-reuse'].map((name) => {
+    const path = join(dest, `refusals-${name}.txt`)
+    return existsSync(path) ? readFileSync(path, 'utf8') : null
+  })
+  if (chunks.every(Boolean)) writeFileSync(join(dest, 'refusals.txt'), chunks.join(''))
+}
+
 function captureStdio() {
   const logs = []
   const errors = []
@@ -243,5 +257,22 @@ describe('runContinueCli', () => {
     const persisted = JSON.parse(readFileSync(join(runDir, 'test_objects_decisions.json'), 'utf8'))
     expect(persisted.decided_by).toBe('operator')
     expect(persisted.decisions.find((entry) => entry.alias === CLONE).decision).toBe('create_new')
+  })
+
+  it('runContinueCli refuses source_invalidated on a run invalidated by the Stage 4 verb and writes nothing', async () => {
+    await seedCliRun(runDir)
+    const reasonFile = join(runDir, 'seeded-reason.md')
+    writeFileSync(reasonFile, 'seeded\n')
+    await runInvalidateCli({ runDir, reasonFile })
+    const before = shaMap(runDir)
+    const io = captureStdio()
+    await runContinueCli({
+      runDir, scenarioFilter: 'scenario-02--Library-Report--consumption',
+    })
+    io.restore()
+    expect(process.exitCode).toBe(3)
+    expect(io.errors.some((line) => line.includes('CONTINUATION_REFUSED (source_invalidated)'))).toBe(true)
+    expect(shaMap(runDir)).toEqual(before)
+    recordS4Refusal('continue', io.errors.find((line) => line.includes('CONTINUATION_REFUSED (source_invalidated)')))
   })
 })

@@ -1,6 +1,6 @@
 import { canonicalLeanJson, sha256Bytes } from '../../../../../lib/canonical-json.mjs'
+import { classifyRunInvalidation } from '../run-context/runInvalidation.mjs'
 import { isRunCompleted } from '../run-context/workflowState.mjs'
-import { sourceIsInvalidated } from '../test-plan/planReuseFingerprint.mjs'
 import { validateExecutionScope } from '../scenario-execution/executionScope.mjs'
 import { resolveScopeContinuation } from '../scenario-execution/scopeSegments.mjs'
 import { scenarioIdsForExpression } from '../scenario-execution/scopeScenarioIds.mjs'
@@ -43,10 +43,18 @@ function earlyRefusals(context) {
   if (!isRunCompleted(context.task)) {
     return refuse('run_not_completed', 'run is not completed; use --resume to re-enter an unfinalized run')
   }
-  if (sourceIsInvalidated({
-    run: context.run, task: context.task, extraMarkerNames: context.extraMarkerNames,
-  })) {
-    return refuse('source_invalidated', 'source run is invalidated and cannot be continued')
+  const classification = classifyRunInvalidation({
+    run: context.run,
+    task: context.task,
+    entryNames: context.extraMarkerNames,
+    dirName: context.layout?.dirName ?? null,
+    underRuns: context.layout?.underRuns === true,
+  })
+  if (classification.state !== 'active') {
+    return refuse(
+      'source_invalidated',
+      `source run is invalidated and cannot be continued (${classification.source})`,
+    )
   }
   return null
 }

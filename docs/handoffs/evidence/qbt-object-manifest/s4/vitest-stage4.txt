@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills
+
+
+ Test Files  61 passed (61)
+      Tests  760 passed (760)
+   Start at  21:39:50
+   Duration  31.25s (transform 976ms, setup 267ms, import 2.21s, tests 25.43s, environment 2ms)
+

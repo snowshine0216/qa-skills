@@ -1,0 +1,13 @@
+{
+  "run_id": "BCIN-S4",
+  "run_key": "df5d6ca5-0b90-408f-9d7a-9e87416c8951",
+  "strategy_test_run_dir": "/st",
+  "started_at": "2026-09-16T13:40:11.742Z",
+  "finalized_at": "2026-09-16T09:00:00.000Z",
+  "invalidated": {
+    "at": "2026-09-16T13:40:11.825Z",
+    "reason": "Fixture RPT_Save_As was revised after Stage 4.5; results are not comparable.",
+    "sha256": "3ab5390a9132502c3cbe1f6564b42560eee459df00e17bcb30050663330ed0c1",
+    "reason_file": "reason.md"
+  }
+}

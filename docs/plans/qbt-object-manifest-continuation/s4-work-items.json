@@ -2,8 +2,8 @@
   "schemaVersion": "implementation-plan/v1",
   "plan": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md",
   "stage": "S4",
-  "revision": 2,
-  "revisionNote": "Revision 2, written 2026-09-16 on fix/qbt-object-manifest-continuation-s4 (branched from integration head fcc301bfb, which contains the PR #882 merge 18e36514a). Revision 1 was reviewed by an independent cold-implementer subagent and an independent cross-stage subagent; every finding was re-verified against source by the orchestrator and is dispositioned in s4-readiness-review.md. Rev 2 changes: (1) `renamed_run_dir` now needs POSITIVE binding evidence — the run's `strategy_test_run_dir` names a minted run id under `/runs/` that differs from the dir name — because the run-trace migration mints `legacy-<name>` ids by design (lib/run-trace/migrationPlan.mjs:61; 18 such dirs exist under `runs/` on the primary checkout) and two committed fixtures (`runs/run-1` in seedCompletedV2Run.mjs, `runs/20260916T000000Z-s13only01` in runShObjectsManifestOnly.test.mjs) sit under `runs/` with non-minted names (CI-1 / XS-1; OD-S4-3 re-flagged material). (2) The runStage guard moves BEFORE `preparePostCompletionLifecycle` (stageDispatch.mjs:122 appends a lifecycle `start` event) and lives in a one-line helper so `stageDispatch.main` stays under the 50-line ratchet (CI-2 / XS-2 / XS-4). (3) New read-only `invalidate <runDir> --check` mode, used by run.sh before `--repro-report`'s `rm -f reverification_report.md` (run.sh:257) and before the `--resume` path's reconcile / preflight / log writes, so an invalidated run is never mutated by bash before node refuses (CI-3 / XS-2 / XS-5; new material OD-S4-6). (4) State files are read with `readJsonOrFailure` — `readJson` throws on a parse error and only falls back on ENOENT — so a corrupt task.json keeps today's traced-failure path and the verb refuses `run_state_unreadable` (XS-3). (5) showStatus.mjs and its `main` are grandfathered at 412 / 108 lines by test-support/qbt-ratchet/baseline.json and may not grow; the reconcile and run_usage.json blocks move into the new helper module so the wiring is net-negative; the qbt ratchet gate joins both verification commands (XS-4). (6) `finalized_at` stamping also applies `stampRunFinalizeProvenance` at the I/O boundary; the completeness-gate consequence is recorded (XS-6). (7) Wording: events dedupe key includes `::id` (CI-6 / XS-7); Vitest missing-module text (CI-5); per-`it` spawn budgets (CI-7); `--invalidate` default target and exit-code pass-through documented (XS-8 / XS-9); `runShDryRun.test.mjs:38-43` usage() assertion preserved (XS-10). Probe finding kept: `latest_run_dir BCIN-9446` resolves TODAY to the hand-renamed `runs/strategy-test`, so `--continue BCIN-9446` and `--repro-report BCIN-9446` currently target an invalidated run without refusing.",
+  "revision": 3,
+  "revisionNote": "Revision 3 (2026-09-16): OD-S4-3 (positive binding evidence for renamed_run_dir) and OD-S4-6 (read-only invalidate --check pre-flight) APPROVED by the operator — recommendations adopted verbatim, material flags cleared; no other change. Revision 2, written 2026-09-16 on fix/qbt-object-manifest-continuation-s4 (branched from integration head fcc301bfb, which contains the PR #882 merge 18e36514a). Revision 1 was reviewed by an independent cold-implementer subagent and an independent cross-stage subagent; every finding was re-verified against source by the orchestrator and is dispositioned in s4-readiness-review.md. Rev 2 changes: (1) `renamed_run_dir` now needs POSITIVE binding evidence — the run's `strategy_test_run_dir` names a minted run id under `/runs/` that differs from the dir name — because the run-trace migration mints `legacy-<name>` ids by design (lib/run-trace/migrationPlan.mjs:61; 18 such dirs exist under `runs/` on the primary checkout) and two committed fixtures (`runs/run-1` in seedCompletedV2Run.mjs, `runs/20260916T000000Z-s13only01` in runShObjectsManifestOnly.test.mjs) sit under `runs/` with non-minted names (CI-1 / XS-1; OD-S4-3 re-flagged material). (2) The runStage guard moves BEFORE `preparePostCompletionLifecycle` (stageDispatch.mjs:122 appends a lifecycle `start` event) and lives in a one-line helper so `stageDispatch.main` stays under the 50-line ratchet (CI-2 / XS-2 / XS-4). (3) New read-only `invalidate <runDir> --check` mode, used by run.sh before `--repro-report`'s `rm -f reverification_report.md` (run.sh:257) and before the `--resume` path's reconcile / preflight / log writes, so an invalidated run is never mutated by bash before node refuses (CI-3 / XS-2 / XS-5; new material OD-S4-6). (4) State files are read with `readJsonOrFailure` — `readJson` throws on a parse error and only falls back on ENOENT — so a corrupt task.json keeps today's traced-failure path and the verb refuses `run_state_unreadable` (XS-3). (5) showStatus.mjs and its `main` are grandfathered at 412 / 108 lines by test-support/qbt-ratchet/baseline.json and may not grow; the reconcile and run_usage.json blocks move into the new helper module so the wiring is net-negative; the qbt ratchet gate joins both verification commands (XS-4). (6) `finalized_at` stamping also applies `stampRunFinalizeProvenance` at the I/O boundary; the completeness-gate consequence is recorded (XS-6). (7) Wording: events dedupe key includes `::id` (CI-6 / XS-7); Vitest missing-module text (CI-5); per-`it` spawn budgets (CI-7); `--invalidate` default target and exit-code pass-through documented (XS-8 / XS-9); `runShDryRun.test.mjs:38-43` usage() assertion preserved (XS-10). Probe finding kept: `latest_run_dir BCIN-9446` resolves TODAY to the hand-renamed `runs/strategy-test`, so `--continue BCIN-9446` and `--repro-report BCIN-9446` currently target an invalidated run without refusing.",
   "requirements": {
     "R1": "`bash run.sh --invalidate <ISSUE_KEY> --reason-file <path> [--resume-run-id <RUN_ID>]` marks exactly one existing run invalidated in place: run.json gains `invalidated { at, reason, sha256, reason_file }` where sha256 is the hex SHA-256 of the reason file's exact bytes, task.json gains `status: 'invalidated'` and `invalidated_at`, `<runDir>/INVALIDATED.md` is written with the timestamp, the sha, the reason text and the sentence \"Do not resume, continue, or reuse this run.\", one `run_invalidated` event is appended to events.jsonl, and the run directory keeps its path (nothing is moved, renamed or deleted). Re-running with the same reason bytes is a no-op exit 0; a different reason refuses `already_invalidated` (exit 3) and writes nothing; a dir missing run.json or task.json refuses `run_not_found`; a dir whose run.json or task.json exists but cannot be parsed refuses `run_state_unreadable`; a missing, unreadable or whitespace-only reason file refuses before any write. Without `--resume-run-id` the target is the feature's latest run as `latest_run_dir` resolves it (newest finalized run); the success line prints the resolved dir so the operator sees which run was stamped.",
     "R2": "An invalidated source is refused by all three entries with the reason `source_invalidated`: runStage refuses EVERY stage on an invalidated run dir (`RUN_REFUSED (source_invalidated): …`, exit 3, trace bracket open→fail, and no write to task.json, run.json, events.jsonl, context/, logs/ or progress shards) — which is how `--resume <KEY> --resume-run-id <id>`, a `QA_BROWSER_RUN_DIR` override and a direct `runStage.mjs <stage> <runDir>` are refused; run.sh additionally runs the read-only `invalidate <runDir> --check` before `--repro-report`'s `rm -f reverification_report.md` and before the `--resume` path's reconcile-progress, browser-preflight and `run_stage` log writes, so the bash driver itself never mutates or deletes anything in an invalidated run; `--continue` refuses `CONTINUATION_REFUSED (source_invalidated)` exactly as today for `run.invalidated === true`; `--reuse-plan-from` records `skipped_reason: 'source_invalidated'` and copies nothing. All three recognise the Stage 4 object marker, `task.status === 'invalidated'`, an `INVALIDATED.md` / `MOVED.md` entry, an `invalidated-*` dir name and a hand-renamed minted run under `runs/` (dir name not a minted id AND the run's strategy-test binding names a different minted id), in addition to every case the predicate accepts today.",
@@ -24,81 +24,288 @@
     "integrationNote": "S4.1 and S4.2 merge as one PR into fix/qbt-object-manifest-continuation (never main). S4.2 imports S4.1's classifier, so it cannot merge alone; S4.1 alone would leave `--continue` and `--reuse-plan-from` accepting a marker-invalidated run (today's predicate only recognises `run.invalidated === true`), which is S3's XS-5 gap — the packet therefore treats both items as one integration unit. Every new module under skills/qa-browser-test/scripts is ≤ 200 lines with every function ≤ 50 lines (a new oversized entry is an unassigned ratchet violation); stageDispatch.main is 49 lines today (103-151) and gains exactly one line. No coverage-contract, continuation-apply, or object-provisioning module changes; `coverage-contract/manifestBuilder.mjs`, `fixtureGroups.mjs`, `manifestFreeze.mjs`, `scheduler.mjs` are untouched (plan landmine). lib/run-trace is READ-ONLY for this stage (parseRunId imported; nothing edited). Plan-text amendments at stage close: A2's `scripts/test/pipeline/stageDispatch.test.mjs` does not exist — the proposed `stageDispatchInvalidated.test.mjs` supersedes it; Stage 4 'Files touched' adds `pipeline/stageInvalidationGuard.mjs`, `run-context/runInvalidationIo.mjs`, `run-context/runInvalidationCli.mjs`, `run-context/showStatusInvalidation.mjs`; the 'Invalidate verb' decision row gains the `--check` pre-flight and the positive-evidence renamed-run rule."
   },
   "pathIndex": [
-    { "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidation.mjs", "status": "proposed" },
-    { "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidationIo.mjs", "status": "proposed" },
-    { "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidationCli.mjs", "status": "proposed" },
-    { "path": "skills/qa-browser-test/scripts/lib/run-context/showStatusInvalidation.mjs", "status": "proposed" },
-    { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageInvalidationGuard.mjs", "status": "proposed" },
-    { "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/run-context/runIdentity.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/pipeline/cliArgs.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/run-reporting/postCompletionLifecycle.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/trace/stageTrace.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCopy.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCli.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/lib/common.sh", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
-    { "path": "lib/run-trace/runId.mjs", "status": "existing" },
-    { "path": "lib/run-trace/migrationPlan.mjs", "status": "existing" },
-    { "path": "lib/run-trace/runResolution.mjs", "status": "existing" },
-    { "path": "lib/run-trace/resolveRunDir.mjs", "status": "existing" },
-    { "path": "lib/run-trace/runRegistry.mjs", "status": "existing" },
-    { "path": "lib/run-trace/status.mjs", "status": "existing" },
-    { "path": "lib/canonical-json.mjs", "status": "existing" },
-    { "path": "lib/json-io.mjs", "status": "existing" },
-    { "path": "test-support/qbt-ratchet/baseline.json", "status": "existing" },
-    { "path": "test-support/tests/qbtRatchetGate.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/SKILL.md", "status": "existing" },
-    { "path": "skills/qa-browser-test/reference/cli-flags.md", "status": "existing" },
-    { "path": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md", "status": "existing" },
-    { "path": "docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/run-context/runInvalidation.test.mjs", "status": "proposed" },
-    { "path": "skills/qa-browser-test/scripts/test/run-context/showStatus.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/pipeline/cliArgs.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/pipeline/stageResumeGuards.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/pipeline/stageDispatchEarlyTrace.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/pipeline/stageDispatchInvalidated.test.mjs", "status": "proposed" },
-    { "path": "skills/qa-browser-test/scripts/test/runShInvalidate.test.mjs", "status": "proposed" },
-    { "path": "skills/qa-browser-test/scripts/test/runShContinue.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/runShDryRun.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/runShObjectsManifestOnly.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseFingerprint.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseCopy.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/continuation/continuationCli.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs", "status": "existing" },
-    { "path": "skills/qa-browser-test/scripts/test/continuation/helpers/seedCompletedV2Run.mjs", "status": "existing" },
-    { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/INVALIDATED.md", "status": "proposed" },
-    { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/run.json", "status": "proposed" },
-    { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/show-status.txt", "status": "proposed" },
-    { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/refusals.txt", "status": "proposed" },
-    { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/vitest-stage4.txt", "status": "proposed" }
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidation.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidationIo.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidationCli.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/showStatusInvalidation.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/stageInvalidationGuard.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-context/runIdentity.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/cliArgs.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/run-reporting/postCompletionLifecycle.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/trace/stageTrace.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCopy.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCli.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/lib/common.sh",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/run.sh",
+      "status": "existing"
+    },
+    {
+      "path": "lib/run-trace/runId.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/run-trace/migrationPlan.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/run-trace/runResolution.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/run-trace/resolveRunDir.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/run-trace/runRegistry.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/run-trace/status.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/canonical-json.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "lib/json-io.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "test-support/qbt-ratchet/baseline.json",
+      "status": "existing"
+    },
+    {
+      "path": "test-support/tests/qbtRatchetGate.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/SKILL.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/reference/cli-flags.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md",
+      "status": "existing"
+    },
+    {
+      "path": "docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/run-context/runInvalidation.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/run-context/showStatus.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/cliArgs.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/stageResumeGuards.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/stageDispatchEarlyTrace.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/pipeline/stageDispatchInvalidated.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/runShInvalidate.test.mjs",
+      "status": "proposed"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/runShContinue.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/runShDryRun.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/runShObjectsManifestOnly.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/skillMdLineCount.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseFingerprint.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseCopy.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/continuation/continuationCli.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "skills/qa-browser-test/scripts/test/continuation/helpers/seedCompletedV2Run.mjs",
+      "status": "existing"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s4/INVALIDATED.md",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s4/run.json",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s4/show-status.txt",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s4/refusals.txt",
+      "status": "proposed"
+    },
+    {
+      "path": "docs/handoffs/evidence/qbt-object-manifest/s4/vitest-stage4.txt",
+      "status": "proposed"
+    }
   ],
   "workItems": [
     {
       "id": "S4.1",
       "stage": "S4",
-      "requirementIds": ["R1", "R3", "R4", "R5", "R6"],
+      "requirementIds": [
+        "R1",
+        "R3",
+        "R4",
+        "R5",
+        "R6"
+      ],
       "currentOwner": {
         "paths": [
-          { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/run-context/runIdentity.mjs", "status": "existing" }
+          {
+            "path": "skills/qa-browser-test/scripts/run.sh",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/runIdentity.mjs",
+            "status": "existing"
+          }
         ],
         "functions": [
           "usage",
@@ -119,99 +326,156 @@
       },
       "currentBehaviorEvidence": [
         {
-          "source": { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/run.sh",
+            "status": "existing"
+          },
           "observation": "930 lines, `set -Eeuo pipefail` (:2). usage() (29-185) lists --resume / --resume-run-id / --continue / --scenario / --status / --repro-report and contains the sentence runShDryRun.test.mjs:38-43 asserts (`Invalidated runs are ineligible`); no --invalidate or --reason-file. `--status <RUN_ID>` (213-235) is an early-exit mode: STATUS_DIR=$(latest_run_dir KEY) with NO_RUN_FOUND mapped to exit 1 (225-232), then showStatus.mjs. `--repro-report <KEY>` (240-261): REPRO_DIR=$(latest_run_dir KEY) (:249), `rm -f \"${REPRO_DIR}/reverification_report.md\"` (:257) BEFORE `node … runStage.mjs repro_report \"${REPRO_DIR}\"` (:260). load_node_runtime runs unconditionally at :427. Variable block 467-492 (RESUME_KEY, CONTINUE_KEY, RUN_ID_OVERRIDE, RECONCILE_PROGRESS, …). Parse loop 502-680; --continue exclusivity 682-697; run-dir resolution 700-737 (`resolve_run_dir KEY --resume …` for resume, `latest_run_dir KEY` or `resolve_run_dir KEY --run-id ID` for continue); reconcile-progress step 742-748 (reconcileCli.mjs rewrites progress shards, opt-in); envParserCli 750-760; browser preflight 774-776 (writes context/browser_preflight.json unless DRY_RUN / OBJECTS_MANIFEST_ONLY); run_stage() (836-856) appends logs/<stage>-r<round>.log and exits on non-zero; `run_stage continue --scenario-filter …` at 870-873 is the only direct verb run.sh dispatches from the main flow. No verb writes an invalidation marker; nothing recognises MOVED.md or an invalidated-* dir; nothing checks invalidation before the `rm -f` or the resume-path writes.",
           "provenance": "Read on fix/qbt-object-manifest-continuation-s4 (head fcc301bfb) 2026-09-16; `bash -n` clean; line numbers re-confirmed after the CI/XS reviews."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/common.sh", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/common.sh",
+            "status": "existing"
+          },
           "observation": "resolve_run_dir (49-52) is the WRITE path (`node lib/run-trace/cli/resolveRunDir.mjs --skill qa-browser-test --feature KEY --override-env QA_BROWSER_RUN_DIR …`; `--run-id ID` names an existing run and never mints — runResolution.mjs:58-59 reuses the named run regardless of state); latest_run_dir (55-57) is the READ path (`--latest`; exit 3 NO_RUN_FOUND when the feature has no run, cli/resolveRunDir.mjs:48-56). RUNS_ROOT = <main root>/output/qa-browser-test; a run lives at `$(feature_dir KEY)/runs/<run-id>` (comment 39-41).",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "lib/run-trace/resolveRunDir.mjs", "status": "existing" },
+          "source": {
+            "path": "lib/run-trace/resolveRunDir.mjs",
+            "status": "existing"
+          },
           "observation": "resolveLatestRunDir (122-136): latest pointer if it names a listed run, else newestFinalized(runs) (77-80: the LAST finalized entry of listRuns' lexically sorted list), else the last run, else the flat feature root. Probe on the primary checkout: `QA_SKILLS_MAIN_ROOT=/Users/xuyin/Documents/Repository/qa-skills node lib/run-trace/cli/resolveRunDir.mjs --skill qa-browser-test --feature BCIN-9446 --latest` printed `…/BCIN-9446/runs/strategy-test` (exit 0) — the hand-renamed invalidated run sorts after every `2026…` id and is finalized. `runs/strategy-test/run.json` has run_id BCIN-9446, run_key 1092203a-…, finalized_at 2026-09-10T09:00:07Z, no `invalidated` key, strategy_test_run_dir `…/BCIN-9446/runs/20260910T023603Z-b2889212/strategy-test/BCIN-9446`; task.json status completed. `invalidated-review-20260910T004319Z-395414fb/` sits at FEATURE level (sibling of runs/), has MOVED.md and no task.json/run.json.",
           "provenance": "Read + read-only probe of output/qa-browser-test/BCIN-9446 on the primary checkout 2026-09-16 (historical evidence; nothing written)."
         },
         {
-          "source": { "path": "lib/run-trace/migrationPlan.mjs", "status": "existing" },
+          "source": {
+            "path": "lib/run-trace/migrationPlan.mjs",
+            "status": "existing"
+          },
           "observation": "identityOf(entry) (53-62) returns `{ runId: \\`legacy-${entry.name}\\`, idSource: 'directory_name' }` whenever run.json lacks run_key/started_at; expandGroup (101-114) moves such an entry to `<feature>/runs/legacy-<name>`. runId.mjs:13-16 notes qa-browser-test minted none of its pre-migration ids, so `legacy-*` names are the NORMAL shape of migrated runs. Read-only listing of the primary checkout's `output/qa-browser-test/*/runs/` found 18 non-minted names: 17 `legacy-*` (e.g. `BCDA-8653/runs/legacy-BCDA-8653`, `BCIN-8211/runs/legacy-BCIN-8211.descoped-discarded-20260626`) plus 9446's `strategy-test`. `legacy-BCDA-8653/run.json` has run_id BCDA-8653, NO run_key, strategy_test_run_dir `output/strategy-test/runs/BCDA-8653` — so originalRunIdFromBinding yields 'BCDA-8653', which does not parse as a minted id.",
           "provenance": "Read + read-only `ls` of output/qa-browser-test/*/runs on the primary checkout 2026-09-16 (CI-1 / XS-1 verification)."
         },
         {
-          "source": { "path": "lib/run-trace/runResolution.mjs", "status": "existing" },
+          "source": {
+            "path": "lib/run-trace/runResolution.mjs",
+            "status": "existing"
+          },
           "observation": "isUnfinalized(run) = !run.finalizedAt (29-31). decideRunResolution (48-69): an explicit --run-id reuses the named run regardless of state; with `resume` it reuses the unique unfinalized run or refuses NOTHING_TO_RESUME / AMBIGUOUS_RESUME; a fresh start refuses UNFINALIZED_RUN_EXISTS whenever any run has finalized_at null. formatRefusal (89) renders `RUN_REFUSED (<UPPER_CODE>) for <skill>/<feature>: …`. Nothing in the module knows an `invalidated` field.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "lib/run-trace/runRegistry.mjs", "status": "existing" },
+          "source": {
+            "path": "lib/run-trace/runRegistry.mjs",
+            "status": "existing"
+          },
           "observation": "listRuns (101-113) / listEntries (115-135) treat EVERY directory under runs/ as a run, sorted by name, reading run.json's run_key / started_at / finalized_at; a directory named `strategy-test` or `legacy-BCDA-8653` is therefore a listed run.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "lib/run-trace/runId.mjs", "status": "existing" },
+          "source": {
+            "path": "lib/run-trace/runId.mjs",
+            "status": "existing"
+          },
           "observation": "RUN_ID_RE (16) = /^(\\d{8}T\\d{6}Z)-([a-z0-9]{1,8})(?:-r([2-9]\\d*|1\\d+))?$/; parseRunId (61-71) returns null, never throws, for any name that is not a minted id — `strategy-test`, `legacy-BCDA-8653`, `run-1` and `20260916T000000Z-s13only01` (9-char key prefix) → null; `20260910T104540Z-3bf060bd` → { base, revision 1 }.",
           "provenance": "Read 2026-09-16; parseRunId behaviour on the 9-char prefix confirmed by the cross-stage reviewer."
         },
         {
-          "source": { "path": "lib/json-io.mjs", "status": "existing" },
+          "source": {
+            "path": "lib/json-io.mjs",
+            "status": "existing"
+          },
           "observation": "readJson(path, fallback) (148-157) returns fallback ONLY on ENOENT and otherwise `parseJsonNamed(content, path)` — a parse error THROWS. readJsonOrFailure(path, fallback) (176-182) never throws: `{ value, failure: null }` for a good or absent file, `{ value: fallback, failure: describeReadFailure(error) }` for a parse/EACCES/EISDIR failure.",
           "provenance": "Read 2026-09-16 (XS-3 verification)."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
           "observation": "412 lines. main (299-406): reconcileFromDisk(runDir) FIRST inside a try/catch (310-311; LEGACY_LAYOUT exits 2, V2_MANIFEST_REQUIRED warns), reads task.json (exit 1 when unreadable) and run.json, prints `Run:`, `Status: ${task.status}`, `Scenarios: …`, Stages table, Scenarios table, Coverage, Objects, then re-aggregates and WRITES run_usage.json (395-401) before printing Usage. buildStatusJson(task, run, metas, checkResultsById = {}, coverage = null, manifest = null) (134-168) emits { run_id, status, started_at, updated_at, stages, scenarios, coverage } — no invalidation field. Nothing lists sibling runs or the feature root.",
           "provenance": "Read 2026-09-16; `wc -l` 412; buildStatusJson line corrected to 134 per CI-9."
         },
         {
-          "source": { "path": "test-support/qbt-ratchet/baseline.json", "status": "existing" },
+          "source": {
+            "path": "test-support/qbt-ratchet/baseline.json",
+            "status": "existing"
+          },
           "observation": "oversizedModules grandfathers `run-context/showStatus.mjs` at 412 lines and `run-context/workflowState.mjs` at 301; oversizedFunctions grandfathers `showStatus.mjs main` at 108 lines and `workflowState.mjs defaultTask` at 57. test-support/tests/qbtRatchetGate.test.mjs (47-60) runs compareToBaseline against the real tree and fails on `grownModules` / `grownFunctions` (test-support/qpo-ratchet/ratchet.mjs:62-64); OVERSIZED_FUNCTION_LINES = 50 (qpo-ratchet/inventory.mjs:22); QBT_SCOPE.productionRoot = skills/qa-browser-test/scripts (qpo-ratchet/scopes.mjs:31-37). A new module > 200 lines or function > 50 lines under that root is an unassigned violation. stageDispatch.main is 49 lines (stageDispatch.mjs:103-151).",
           "provenance": "Read 2026-09-16 (XS-4 verification)."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/test/run-context/showStatus.test.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/run-context/showStatus.test.mjs",
+            "status": "existing"
+          },
           "observation": "690 lines. Every CLI case spawns showStatus.mjs on a mkdtempSync dir directly under os.tmpdir() (`show-status-*`, `ss-*`), so basename(dirname(runDir)) is never 'runs'; buildStatusJson unit cases assert specific keys and `not.toHaveProperty('last_active_stage')` (:177) only. No case mentions invalidation.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
           "observation": "LAZY_VERBS (33-114) holds thirteen verbs incl. `continue` (110-113, dynamic import of continuationCli); DIRECT_VERB_STAGES (129-131) is the sorted union with SUB_COMMAND_VERBS (7 + 13 = 20); directVerbs.test.mjs 66-90 pins 'is exactly the twenty verbs both tables serve'; `invalidate` sorts between `ensure-lanes-authed` and `mark-object-dispatched`. dispatchDirectVerb (155-169) runs before loadState and STAGE_HANDLERS.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+            "status": "existing"
+          },
           "observation": "VALUE_FLAGS (15-70) has `--reason`, `--approved-by`, `--evidence-file`, `--unit-id` for the operator verbs; no `--reason-file`. VALUELESS_FLAGS (73-76) = { '--profiles-list': 'profilesListMode', '--legacy-plan': 'legacyPlan' }; valuelessFlagFor (98-100). cliArgs.parseArgs (30-46) sets `opts[valueless] = true` for valueless flags and `opts[spec.key] = spec.coerce(rest[++i])` for value flags; unknown flags are ignored. cliArgs.test.mjs (235 lines) asserts individual flags, never a table count.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/workflowState.mjs",
+            "status": "existing"
+          },
           "observation": "301 lines (grandfathered; must not grow). loadState (231-260) creates the run dir and a default task when task.json is absent (unsuitable for a verb that must refuse run_not_found); saveState({ taskPath, runPath, task, run }) (262-271) writes task.json (updated_at restamped, :264) then run.json through mergeTraceWriteFailures(run, onDisk sticky flag) with writeJsonAtomic. finishStageWithEvent (288-296) applies stampRunFinalizeProvenance to run when stageKey === 'final_report'. task.status is only ever 'pending' | 'in_progress' | 'completed' (beginStage 183, finishStage 206, updateStageStatus 135-140). No 'invalidated' status exists; isRunCompleted (165-168) reads stages.final_report only. defaultTask('BCIN-S4', '/qa_plan.md', 'https://example.test', 'qa') is the accepted legacy 4-arg form (65-86).",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/run-context/runIdentity.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/runIdentity.mjs",
+            "status": "existing"
+          },
           "observation": "defaultRun (30-38) = { run_id, run_key, strategy_test_run_dir: null, started_at, finalized_at: null }. stampFinalization (50-53) sets finalized_at only when taskStatus === 'completed' and the stamp is absent, and 'never moves an existing stamp'. stampRunFinalizeProvenance(run, { mainRoot = resolveRepoRoot() }) (62-64) is the I/O-boundary wrapper that stamps the shared finalize provenance (`version_at_finalize`) without mutating `run`.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/unit-commit/eventsLogger.mjs",
+            "status": "existing"
+          },
           "observation": "appendEvent(runDir, event, { locked = false }) (65-68) appends under the commit lock and dedupes on idempotencyKey = `kind::stage::attempt[::id][::unit_kind]` (14-18); S3's `continuation_opened` event with stage 'continue' shows arbitrary kinds/stages are accepted.",
           "provenance": "Read 2026-09-16; key corrected per CI-6 / XS-7."
         },
         {
-          "source": { "path": "skills/qa-browser-test/SKILL.md", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/SKILL.md",
+            "status": "existing"
+          },
           "observation": "615 lines against skillMdLineCount.test.mjs's ≤ 620 cap (:18). 'Operator Recovery Verbs' section (569-576): heading names five verbs; four numbered items; text says 'The four below are served by run.sh <verb> <runDir> …'. cli-flags.md (240 lines) has General Flags rows for --resume / --continue / --status (81-89) and the 'Operator Recovery Verbs' table (125-137); `source_invalidated` is already listed at :230.",
           "provenance": "Read 2026-09-16; `wc -l` 615 / 240."
         },
         {
-          "source": { "path": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md", "status": "existing" },
+          "source": {
+            "path": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md",
+            "status": "existing"
+          },
           "observation": "F6 (64-66): both 9446 invalidations were `mv` operations; no verb, no marker, show-status does not know the difference. Stage 4 section (416-457): milestone, files touched (adds `test-plan/planReuseFingerprint.mjs` per S3 XS-5), A1-A4 / E1 / coverage map; A2 names `scripts/test/pipeline/stageDispatch.test.mjs`, which does not exist (only stageDispatchEarlyTrace / stageDispatchTable). 'Invalidate verb' decision row (112): `run.json.invalidated {at, reason, sha256}` + INVALIDATED.md + task status invalidated; dirs stay in place; legacy dirs recognised read-only. S5.3 (~484) consumes 'invalidated runs listed separately'.",
           "provenance": "Read 2026-09-16."
         }
       ],
       "expectedBehavior": "(a) New pure module run-context/runInvalidation.mjs (≤ 200 lines, no I/O) exports INVALIDATION_STATES, INVALIDATION_SOURCES, buildInvalidationMarker({ reasonBytes, reasonFile, at }) (per sharedContracts.marker; throws REASON_EMPTY when the trimmed text is ''), applyInvalidation({ run, task, marker }) (per sharedContracts.finalizedAtStamp; returns stampedFinalizedAt), renderInvalidatedMd(marker), invalidationMarkerNames(entries), runsLayoutOf(runDir), originalRunIdFromBinding(strategyTestRunDir) and classifyRunInvalidation({ run, task, entryNames, dirName, underRuns }) (per sharedContracts.legacyRecognition). (b) New I/O module run-context/runInvalidationIo.mjs exports listInvalidationMarkerNames(runDir) (readdir → invalidationMarkerNames; ENOENT → []), readRunInvalidation(runDir) (per sharedContracts.stateRead; readJsonOrFailure, never throws on a missing or corrupt file) and listInvalidatedRuns(featureRoot) (per sharedContracts.showStatus). (c) New I/O verb module run-context/runInvalidationCli.mjs exports runInvalidateCli(opts): with opts.checkOnly → read-only: print `RUN_ACTIVE <runDir>` exit 0 or invalidatedRunMessage exit 3, write nothing; otherwise usage error exit 1 without opts.reasonFile; read the reason bytes (refuse reason_file_unreadable / reason_empty), readRunInvalidation (refuse run_state_unreadable when failures is non-empty; refuse run_not_found when run or task is null), classify (same-sha marker → RUN_ALREADY_INVALIDATED exit 0; marker with a different or missing sha → refuse already_invalidated; legacy or active → proceed), build the marker with at = nowIso(), write INVALIDATED.md, apply applyInvalidation and — when stampedFinalizedAt — stampRunFinalizeProvenance, saveState({ taskPath, runPath, task, run }), appendEvent run_invalidated, print RUN_INVALIDATED. Refusals print `INVALIDATE_REFUSED (<reason>): <detail>` and set exitCode 3 with NOTHING written. (d) directVerbs.mjs LAZY_VERBS gains `invalidate` (dynamic import of runInvalidationCli.mjs); cliFlagTable gains `--reason-file` (VALUE_FLAGS) and `--check` → checkOnly (VALUELESS_FLAGS). (e) run.sh per sharedContracts.cliShape: variables, usage() lines (preserving the `Invalidated runs are ineligible` sentence), parse arms, exclusivity + reason-file checks, run-dir resolution, node invocation, exit — all before the reconcile / env-parse / preflight steps; the two `--check` pre-checks (before `rm -f` in --repro-report; after RUN_DIR resolution when RESUME_KEY is set); `bash -n` clean. (f) showStatus.mjs + new run-context/showStatusInvalidation.mjs per sharedContracts.showStatus: reconcile and run_usage blocks extracted into the helper, three calls added, so showStatus.mjs ≤ 412 lines and main ≤ 108 lines after the change; buildStatusJson gains the 7th optional parameter and two additive keys; a run dir outside a runs/ layout renders byte-identical apart from those keys. (g) Docs: cli-flags.md General Flags rows for `--invalidate <KEY>` and `--reason-file <path>` (default target = latest finalized run; `--resume-run-id` reaches an unfinalized one; NO_RUN_FOUND exit 3), `--status` row gains 'lists invalidated runs separately', `--repro-report` and `--resume` rows gain 'refused with RUN_REFUSED (source_invalidated), exit 3, before anything is deleted or written', Operator Recovery Verbs table gains the `invalidate <runDir> --reason-file <path> | --check` row (refusals, idempotency, legacy note, 'never moves the dir', message grammar); SKILL.md heading 569 adds `invalidate`, 'The four below' → 'The five below', one new numbered item (≤ 3 added lines, total ≤ 618). (h) Evidence: runInvalidation.test.mjs's CLI case writes INVALIDATED.md, run.json and the plain-text show-status output to $QBT_S4_EVIDENCE_DIR when that env var is set (the QBT_S3_EVIDENCE_DIR pattern, continuationE2E.test.mjs:141 / seedCompletedV2Run.mjs:122), producing docs/handoffs/evidence/qbt-object-manifest/s4/{INVALIDATED.md,run.json,show-status.txt}. (i) Spawn budgets: every `it` that spawns declares `{ timeout }` ≥ spawns × 20000 (NODE_TIMEOUT_MS, childTimeouts.mjs:105) × 2 (spawnResilient MAX_ATTEMPTS) + 5000 (SETUP_HEADROOM_MS, lib/spawnBudget/rule.mjs:27-29); CLI cases are split so no `it` exceeds two spawns (timeout 85000), matching runShContinue.test.mjs:9.",
       "redTest": {
-        "path": { "path": "skills/qa-browser-test/scripts/test/run-context/runInvalidation.test.mjs", "status": "proposed" },
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/run-context/runInvalidation.test.mjs",
+          "status": "proposed"
+        },
         "name": "invalidate writes run.json.invalidated with the reason-file sha256 and INVALIDATED.md without moving the run dir",
         "input": "A temp feature root `<tmp>/BCIN-S4/runs/20260916T100000Z-abcdef12/` seeded with task.json = defaultTask('BCIN-S4', '/qa_plan.md', 'https://example.test', 'qa') with stages.final_report completed and status 'completed', run.json = { ...defaultRun('BCIN-S4'), strategy_test_run_dir: '/st', finalized_at: '2026-09-16T09:00:00.000Z' }, and a reason file `<tmp>/reason.md` containing 'Fixture RPT_Save_As was revised after Stage 4.5; results are not comparable.\\n'. Spawn `node scripts/lib/pipeline/runStage.mjs invalidate <runDir> --reason-file <tmp>/reason.md` with spawnResilient (timeout NODE_TIMEOUT_MS; the `it` declares { timeout: 45000 } for its single spawn).",
         "assertion": "exit 0; stdout matches /^RUN_INVALIDATED .* sha256=[0-9a-f]{64} finalized_at=kept$/m; run.json.invalidated deep-equals { at: <ISO string>, reason: 'Fixture RPT_Save_As was revised after Stage 4.5; results are not comparable.', sha256: createHash('sha256').update(readFileSync(reasonPath)).digest('hex'), reason_file: 'reason.md' }; run.json.finalized_at === '2026-09-16T09:00:00.000Z' (unchanged) and run.json has no version_at_finalize added (nothing was stamped); task.json.status === 'invalidated' and task.json.invalidated_at === run.json.invalidated.at; task.json.stages deep-equal the seeded stages; `<runDir>/INVALIDATED.md` exists, contains the sha, the reason text and 'Do not resume, continue, or reuse this run.'; existsSync(runDir) and readdirSync(`<tmp>/BCIN-S4/runs`) deep-equals ['20260916T100000Z-abcdef12'] (nothing moved or minted); events.jsonl's last line parses to { kind: 'run_invalidated', stage: 'invalidate', attempt: 1, id: <sha> }; classifyRunInvalidation over the re-read files reports { state: 'invalidated', source: 'marker' }.",
@@ -221,21 +485,66 @@
       },
       "greenChange": {
         "files": [
-          { "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidation.mjs", "status": "proposed" },
-          { "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidationIo.mjs", "status": "proposed" },
-          { "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidationCli.mjs", "status": "proposed" },
-          { "path": "skills/qa-browser-test/scripts/lib/run-context/showStatusInvalidation.mjs", "status": "proposed" },
-          { "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
-          { "path": "skills/qa-browser-test/SKILL.md", "status": "existing" },
-          { "path": "skills/qa-browser-test/reference/cli-flags.md", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/run-context/runInvalidation.test.mjs", "status": "proposed" },
-          { "path": "skills/qa-browser-test/scripts/test/run-context/showStatus.test.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/pipeline/cliArgs.test.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/runShInvalidate.test.mjs", "status": "proposed" }
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidation.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidationIo.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/runInvalidationCli.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatusInvalidation.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/run-context/showStatus.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/directVerbs.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/cliFlagTable.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/run.sh",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/SKILL.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/reference/cli-flags.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/run-context/runInvalidation.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/run-context/showStatus.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/directVerbs.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/cliArgs.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/runShInvalidate.test.mjs",
+            "status": "proposed"
+          }
         ],
         "functions": [
           "buildInvalidationMarker",
@@ -281,73 +590,124 @@
             "name": "run.invalidated.at",
             "semanticIdentity": "qbt.run.invalidated.at",
             "definition": "ISO-8601 UTC timestamp at which the invalidate verb ran (nowIso()).",
-            "consumers": ["classifyRunInvalidation (invalidated_at)", "renderInvalidatedMd", "applyInvalidation (finalized_at fallback)", "showStatus banner / rows", "S5.3 campaign rollup"]
+            "consumers": [
+              "classifyRunInvalidation (invalidated_at)",
+              "renderInvalidatedMd",
+              "applyInvalidation (finalized_at fallback)",
+              "showStatus banner / rows",
+              "S5.3 campaign rollup"
+            ]
           },
           {
             "name": "run.invalidated.reason",
             "semanticIdentity": "qbt.run.invalidated.reason",
             "definition": "The operator's reason-file text, UTF-8, trimmed; verbatim otherwise.",
-            "consumers": ["renderInvalidatedMd", "showStatus banner detail (first line)", "operator"]
+            "consumers": [
+              "renderInvalidatedMd",
+              "showStatus banner detail (first line)",
+              "operator"
+            ]
           },
           {
             "name": "run.invalidated.sha256",
             "semanticIdentity": "qbt.run.invalidated.reason-sha256",
             "definition": "Hex SHA-256 of the reason file's exact bytes (createHash('sha256').update(bytes), the hashPlanBytes dialect); the identity of the invalidation. Not a canonicalLeanJson digest.",
-            "consumers": ["runInvalidateCli idempotency (same sha → no-op; different or missing → already_invalidated)", "events.jsonl run_invalidated.id (part of the dedupe key)", "renderInvalidatedMd", "A1 pass criterion"]
+            "consumers": [
+              "runInvalidateCli idempotency (same sha → no-op; different or missing → already_invalidated)",
+              "events.jsonl run_invalidated.id (part of the dedupe key)",
+              "renderInvalidatedMd",
+              "A1 pass criterion"
+            ]
           },
           {
             "name": "run.invalidated.reason_file",
             "semanticIdentity": "qbt.run.invalidated.reason-file",
             "definition": "basename of the --reason-file path (never the absolute path).",
-            "consumers": ["renderInvalidatedMd", "events.jsonl run_invalidated.reason_file"]
+            "consumers": [
+              "renderInvalidatedMd",
+              "events.jsonl run_invalidated.reason_file"
+            ]
           },
           {
             "name": "task.status",
             "semanticIdentity": "qbt.task.status.invalidated",
             "definition": "task.json status enum gains the terminal value 'invalidated' (alongside pending / in_progress / completed); stages keep their historical statuses. Distinct from coverage-contract v3's check-journal status 'invalidated' (checkJournal.mjs:18), which is a per-check entity.",
-            "consumers": ["classifyRunInvalidation (task_status)", "S4.2 sourceIsInvalidated", "showStatus `Status:` line and --json status"]
+            "consumers": [
+              "classifyRunInvalidation (task_status)",
+              "S4.2 sourceIsInvalidated",
+              "showStatus `Status:` line and --json status"
+            ]
           },
           {
             "name": "task.invalidated_at",
             "semanticIdentity": "qbt.task.invalidated-at",
             "definition": "Copy of run.invalidated.at on task.json for readers that only open task.json.",
-            "consumers": ["runInvalidation.test.mjs", "task.json-only readers (documented)"]
+            "consumers": [
+              "runInvalidation.test.mjs",
+              "task.json-only readers (documented)"
+            ]
           },
           {
             "name": "run.finalized_at / run.version_at_finalize",
             "semanticIdentity": "qbt.run.finalized-at.invalidation-stamp",
             "definition": "finalized_at stamped with run.invalidated.at when it was null at invalidation time, together with the shared finalize provenance via stampRunFinalizeProvenance; an existing stamp is never changed (OD-S4-1).",
-            "consumers": ["lib/run-trace/runResolution.isUnfinalized (fresh --qa-plan mints)", "lib/run-trace/status.classifyRunStatus (finalized; completeness gate evaluable)", "run-trace provenance readers (version_at_finalize)", "runInvalidateCli stdout finalized_at=stamped|kept"]
+            "consumers": [
+              "lib/run-trace/runResolution.isUnfinalized (fresh --qa-plan mints)",
+              "lib/run-trace/status.classifyRunStatus (finalized; completeness gate evaluable)",
+              "run-trace provenance readers (version_at_finalize)",
+              "runInvalidateCli stdout finalized_at=stamped|kept"
+            ]
           },
           {
             "name": "INVALIDATED.md",
             "semanticIdentity": "qbt.run.invalidated-md",
             "definition": "Human-readable marker at the run root rendered by renderInvalidatedMd; its presence alone classifies the run invalidated (source invalidated_md).",
-            "consumers": ["classifyRunInvalidation", "invalidationMarkerNames", "operator (E1 evidence)"]
+            "consumers": [
+              "classifyRunInvalidation",
+              "invalidationMarkerNames",
+              "operator (E1 evidence)"
+            ]
           },
           {
             "name": "events.jsonl run_invalidated",
             "semanticIdentity": "qbt.events.run-invalidated",
             "definition": "{ kind:'run_invalidated', stage:'invalidate', attempt:1, id: sha256, timestamp: at, reason_file, sha256 } appended once via appendEvent after the state write; dedupe key run_invalidated::invalidate::1::<sha>.",
-            "consumers": ["trace/event readers (ordinary row)", "runInvalidation.test.mjs"]
+            "consumers": [
+              "trace/event readers (ordinary row)",
+              "runInvalidation.test.mjs"
+            ]
           },
           {
             "name": "classification { state, source, detail, invalidated_at, original_run_id }",
             "semanticIdentity": "qbt.run.invalidation-classification",
             "definition": "classifyRunInvalidation's result per sharedContracts.legacyRecognition; state ∈ active | invalidated | invalidated_legacy, source ∈ the nine named sources or null; renamed_run_dir requires positive binding evidence.",
-            "consumers": ["S4.2 sourceIsInvalidated (state !== 'active')", "stageResumeGuards.isInvalidatedRun / invalidatedRunMessage", "continuationPreconditions detail", "runInvalidateCli --check", "showStatus banner, rows and --json invalidation"]
+            "consumers": [
+              "S4.2 sourceIsInvalidated (state !== 'active')",
+              "stageResumeGuards.isInvalidatedRun / invalidatedRunMessage",
+              "continuationPreconditions detail",
+              "runInvalidateCli --check",
+              "showStatus banner, rows and --json invalidation"
+            ]
           },
           {
             "name": "readRunInvalidation.failures[]",
             "semanticIdentity": "qbt.run.invalidation-read-failures",
             "definition": "Attributed read failures (json-io.describeReadFailure) for a present-but-unreadable task.json / run.json; empty for good or absent files. Never a refusal reason in the stage guard; `run_state_unreadable` in the verb.",
-            "consumers": ["runInvalidateCli (run_state_unreadable)", "stageInvalidationGuard (ignored; existing traced failure path owns it)", "listInvalidatedRuns (candidate omitted when active)"]
+            "consumers": [
+              "runInvalidateCli (run_state_unreadable)",
+              "stageInvalidationGuard (ignored; existing traced failure path owns it)",
+              "listInvalidatedRuns (candidate omitted when active)"
+            ]
           },
           {
             "name": "showStatus --json invalidation / invalidated_runs[]",
             "semanticIdentity": "qbt.show-status.invalidation",
             "definition": "Additive keys: `invalidation` = the shown run's classification; `invalidated_runs` = listInvalidatedRuns rows { dir_name, location, state, source, detail, invalidated_at, original_run_id } sorted by dir_name ([] when the run is outside a runs/ layout).",
-            "consumers": ["operator / dashboards", "S5.3 campaign rollup", "showStatus.test.mjs"]
+            "consumers": [
+              "operator / dashboards",
+              "S5.3 campaign rollup",
+              "showStatus.test.mjs"
+            ]
           }
         ],
         "identity": "An invalidation is identified by (runDir, invalidated.sha256). A run dir is identified by its path; the verb never changes it. Classification identity is the (state, source) pair, first matching source in the fixed order marker → task_status → invalidated_md → run_flag → task_flag → status_note → moved_md → dir_name → renamed_run_dir. Legacy dirs are never rewritten by classification; only the verb writes, and only to run.json, task.json, INVALIDATED.md and events.jsonl (plus the commit lock file) of the named run.",
@@ -387,9 +747,18 @@
           "compareToBaseline reports ok:true, naming any regression concretely on failure"
         ],
         "evidence": [
-          { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/INVALIDATED.md", "status": "proposed" },
-          { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/run.json", "status": "proposed" },
-          { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/show-status.txt", "status": "proposed" }
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s4/INVALIDATED.md",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s4/run.json",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s4/show-status.txt",
+            "status": "proposed"
+          }
         ],
         "dataEvidence": "E1 (plan): INVALIDATED.md from the A1 temp run shows reason text, timestamp, sha and the sentence 'Do not resume, continue, or reuse this run.'; run.json shows the marker beside an unchanged finalized_at; show-status.txt shows the 'Invalidated runs:' section with one first-class row and two legacy rows (strategy-test renamed, invalidated-review-* moved) and no row for the seeded legacy-* run. No host, user or password appears in any of the three (the fixture uses example.test)."
       },
@@ -406,7 +775,7 @@
         {
           "id": "OD-S4-3",
           "owner": "operator (xuyin)",
-          "material": true,
+          "material": false,
           "question": "Which directories under `<feature>/runs/` with a non-minted name should classify as `invalidated (legacy)` (renamed_run_dir) — for show-status AND for the shared predicate that refuses `--continue`, `--reuse-plan-from` and `runStage`? Rev 1's name-shape-only rule was wrong: the run-trace migration mints `legacy-<name>` ids by design (18 such dirs exist on the primary checkout) and two committed fixtures (`runs/run-1`, `runs/20260916T000000Z-s13only01`) would have been refused, breaking S3's A5 E2E and S1's `--objects-manifest-only` test.",
           "recommendation": "Positive binding evidence only (sharedContracts.legacyRecognition): underRuns AND parseRunId(dirName) === null AND the run's strategy_test_run_dir names a minted run id under `/runs/` that differs from dirName. This still catches 9446's `runs/strategy-test` (bound under `20260910T023603Z-b2889212`) and never fires on migrated `legacy-*` runs, `run-1`, the 9-char-key fixture, or any dir the operator has not renamed away from a minted id. Alternatives considered: drop renamed_run_dir entirely (then `--continue BCIN-9446` keeps targeting the renamed invalidated run until the operator stamps it with `--invalidate`); keep name-shape-only and rename both fixtures (breaks every migrated legacy run). Reversal cost: low (one predicate branch)."
         },
@@ -429,17 +798,44 @@
     {
       "id": "S4.2",
       "stage": "S4",
-      "requirementIds": ["R2", "R6"],
+      "requirementIds": [
+        "R2",
+        "R6"
+      ],
       "currentOwner": {
         "paths": [
-          { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCopy.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" }
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCopy.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/run.sh",
+            "status": "existing"
+          }
         ],
         "functions": [
           "sourceIsInvalidated",
@@ -460,64 +856,100 @@
       },
       "currentBehaviorEvidence": [
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs",
+            "status": "existing"
+          },
           "observation": "76 lines, pure. hashPlanBytes (26-28) = createHash('sha256').update(bytes ?? ''). sourceIsInvalidated({ run, task, extraMarkerNames }) (56-62): true for run.invalidated === true, task.invalidated === true, a non-empty run.invalidated_reason, /invalid/i on task.status_note, or any extraMarkerNames entry starting with 'invalidated-review-'. It does NOT recognise an object-valued run.invalidated, task.status === 'invalidated', INVALIDATED.md, MOVED.md, a dir name or a binding. decidePlanReuse (64-76) returns { reuse:false, skipped_reason:'source_invalidated' } when sourceInvalidated is true, before the fingerprint compare.",
           "provenance": "Read 2026-09-16; planReuseFingerprint.test.mjs 69-87 pins the seven current cases."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs",
+            "status": "existing"
+          },
           "observation": "extraMarkerNames(runDir) (38-42) = readdir(runDir) names starting with 'invalidated-review-' ([] when the dir is missing). collectPlanReuseContext (90-117) returns { payload, fingerprint, run, task, extraMarkerNames } — no dir name / layout. planReuseCopy.runPlanReuseAttempt (71-89) passes that context whole to sourceIsInvalidated(source) and records the decision in context/plan_reuse.json via applyPlanReuseCopy.",
           "provenance": "Read 2026-09-16; planReuseCopy.test.mjs 33-45 seeds `invalidated: true` + a marker FILE named 'invalidated-review-…' inside the source run dir (A3, 116-128); its fixtures are mkdtemp dirs, not runs/ layouts."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs",
+            "status": "existing"
+          },
           "observation": "75 lines. extraMarkerNames(runDir) (26-29) duplicates planReuseCollect's 'invalidated-review-' filter; collectContinuationContext (42-75) returns { task, run, scope, …, extraMarkerNames: markers, contractVersion } with no dir name / layout.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/test/continuation/helpers/seedCompletedV2Run.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/test/continuation/helpers/seedCompletedV2Run.mjs",
+            "status": "existing"
+          },
           "observation": "seedCompletedV2Run(featureRoot) (130-132) creates `join(featureRoot, 'runs', 'run-1')` — a NON-minted name under a real `runs/` parent — with run.strategy_test_run_dir = `<runDir>/strategy-test/<FEATURE>` (147, 154-156); continuationE2E.test.mjs:260 runs runContinueCli on it and expects success (S3 A5, evidence-bound in the S3 handoff). runShObjectsManifestOnly.test.mjs:43,71 plants `output/qa-browser-test/<feature>/runs/20260916T000000Z-s13only01` (9-char key prefix → parseRunId null) with strategy_test_run_dir under the same dir (:51) and spawns run.sh --resume → stageDispatch. Both must stay green under R6; the rev 2 positive-evidence rule leaves both active.",
           "provenance": "Read 2026-09-16 (XS-1 verification)."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs",
+            "status": "existing"
+          },
           "observation": "116 lines. earlyRefusals (36-52): run_not_found → unsupported_coverage_contract_version → run_not_completed → source_invalidated (sourceIsInvalidated({ run, task, extraMarkerNames }) with detail 'source run is invalidated and cannot be continued'). continuationPreconditions.test.mjs 118-122 and 161-180 assert `run: { invalidated: true }` → source_invalidated and its position in the order. continuationCli.runContinueCli (137 lines) prints `CONTINUATION_REFUSED (<reason>): <detail>` and sets exitCode 3 on decided.ok === false (continuationCli.mjs:26-29, 108).",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs",
+            "status": "existing"
+          },
           "observation": "151 lines. main (103-151, 49 lines): parseArgs → profile verbs → usage check → dispatchDirectVerb (returns before any state read) → stageHandlerFor with `Unknown stage` exit 1 (117-120) → `await preparePostCompletionLifecycle(opts.runDir, opts.stage)` (:122 — for repro_report / suggestion_generation / github_issues this APPENDS a lifecycle `start` event to events.jsonl under the commit lock, run-reporting/postCompletionLifecycle.mjs:52-61) → parseEnvsJson → openStageTrace (:131; writes trace.jsonl open row and an artifact-baseline snapshot, lib/run-trace/artifactCapture.mjs:81-89) → loadTracedStageState (:132; 69-85 wraps loadState / saveState / reconcileBeforeStage in try/catch → endStageTrace(error) + rethrow — this is where a corrupt task.json becomes the ['open','fail'] bracket stageDispatchEarlyTrace.test.mjs:30-44 pins) → stateForRetryPolicy → describeStageTrace → stopBeforeHandler (88-98: isUnresumableRun → endStageTrace(error) + stderr + exit 2; isCompletedShortCircuit → 'already completed' exit 0) → runStageTraced. Nothing reads an invalidation marker; an invalidated run reached through `--resume KEY --resume-run-id <id>`, a QA_BROWSER_RUN_DIR override or a direct runStage invocation runs its next stage handler (or, for a post-completion stage, appends a `start` event and regenerates a report).",
           "provenance": "Read 2026-09-16; seam and lifecycle write re-verified after CI-2 / XS-2 / XS-3."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/trace/stageTrace.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/trace/stageTrace.mjs",
+            "status": "existing"
+          },
           "observation": "openStageTrace(runDir, stage, { resolveIo } = {}) (96) and endStageTrace(ctx, { paused = false, manifestPath = null, error = null } = {}) (123) — the pair the UNRESUMABLE path and loadTracedStageState use; the new guard reuses both.",
           "provenance": "Read 2026-09-16 (CI-10)."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs",
+            "status": "existing"
+          },
           "observation": "52 lines, pure predicates: isUnresumableRun(state, stage) (31-35, strategy_test_run_dir absent → true; init / write-meta exempt), POST_COMPLETION_STAGES (43), isCompletedShortCircuit(task, stage) (50-52). UNRESUMABLE_RUN_MESSAGE (10-12) is the operator-facing message the driver prints. stageResumeGuards.test.mjs (81 lines) covers both predicates.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
+          "source": {
+            "path": "skills/qa-browser-test/scripts/run.sh",
+            "status": "existing"
+          },
           "observation": "`--repro-report <KEY>` (240-261) deletes `${REPRO_DIR}/reverification_report.md` (:257) BEFORE invoking runStage repro_report (:260), and REPRO_DIR is `latest_run_dir` (:249) — which resolves to the invalidated `runs/strategy-test` for BCIN-9446 today. The `--resume` path writes before node runs: reconcileCli.mjs progress-shard rewrite under --reconcile-progress (742-748), `context/browser_preflight.json` via prepareBrowserConnectivityCli (774-776), and `logs/init-r<N>.log` via run_stage (836-856). A node-side guard alone therefore cannot satisfy 'nothing deleted or written' for these two entry points.",
           "provenance": "Read 2026-09-16 (CI-3 / XS-2 / XS-5 verification)."
         },
         {
-          "source": { "path": "docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md", "status": "existing" },
+          "source": {
+            "path": "docs/plans/qbt-object-manifest-continuation/s3-readiness-review.md",
+            "status": "existing"
+          },
           "observation": "XS-5 (material, Stage 4 obligation): 'The shared predicate recognises neither Stage 4's planned object marker nor task.status: invalidated; until S4.2 extends it, neither --continue nor --reuse-plan-from refuses a run invalidated by S4.1. Reason name and evaluation order are right.' Plan amendment applied: Stage 4 Files touched adds test-plan/planReuseFingerprint.mjs; A2 also runs continuationPreconditions.test.mjs.",
           "provenance": "Read 2026-09-16."
         },
         {
-          "source": { "path": "lib/run-trace/resolveRunDir.mjs", "status": "existing" },
+          "source": {
+            "path": "lib/run-trace/resolveRunDir.mjs",
+            "status": "existing"
+          },
           "observation": "Probe (see S4.1 evidence): `latest_run_dir BCIN-9446` → `runs/strategy-test`, the hand-renamed invalidated run, which carries no marker of any kind — so today `--continue BCIN-9446 --scenario …` collects that dir and sourceIsInvalidated answers false, and `--repro-report BCIN-9446` would delete and regenerate its report. With S4.1's classifier and continuationCollect passing layout { dirName:'strategy-test', underRuns:true } plus the run's binding under `20260910T023603Z-b2889212`, the same commands refuse source_invalidated (renamed_run_dir) without the operator stamping anything.",
           "provenance": "Read-only probe on the primary checkout 2026-09-16."
         }
       ],
       "expectedBehavior": "(a) planReuseFingerprint.sourceIsInvalidated({ run, task, extraMarkerNames, layout }) is re-implemented as the projection of S4.1's classifyRunInvalidation per sharedContracts.predicate (import from '../run-context/runInvalidation.mjs'; no cycle — run-context imports nothing from test-plan); the seven pre-Stage-4 cases keep their answers; new true cases: object marker, task.status 'invalidated', extraMarkerNames containing 'INVALIDATED.md' or 'MOVED.md', layout.dirName starting with 'invalidated-', layout { underRuns:true, dirName:'strategy-test' } with a binding under another minted id; new false cases: layout { underRuns:false, dirName:'plan-reuse-Ab12' } (temp fixture), layout { underRuns:true, dirName:'legacy-BCDA-8653' } with binding 'output/strategy-test/runs/BCDA-8653', layout { underRuns:true, dirName:'run-1' } with binding '/f/runs/run-1/strategy-test/X'. (b) planReuseCollect: extraMarkerNames(runDir) becomes listInvalidationMarkerNames(runDir) (from runInvalidationIo) and collectPlanReuseContext returns layout: runsLayoutOf(runDir) alongside extraMarkerNames; runPlanReuseAttempt is unchanged in code and now records skipped_reason 'source_invalidated' for a marker-invalidated source. (c) continuationCollect: same two changes (delete the local extraMarkerNames duplicate; return layout); continuationPreconditions.earlyRefusals calls classifyRunInvalidation({ run, task, entryNames: extraMarkerNames, dirName: layout?.dirName ?? null, underRuns: layout?.underRuns === true }) and refuses source_invalidated when state !== 'active' with detail `source run is invalidated and cannot be continued (<source>)`; order unchanged. (d) stageResumeGuards gains isInvalidatedRun(classification) (pure: classification?.state is 'invalidated' or 'invalidated_legacy') and invalidatedRunMessage({ runDir, classification }) per sharedContracts.refusals (module stays ≤ 200 lines). New pipeline/stageInvalidationGuard.mjs (I/O, ≤ 40 lines) exports refuseIfInvalidated(opts) per sharedContracts.refusals (1); stageDispatch.main gains exactly the line `await refuseIfInvalidated(opts)` immediately after the `Unknown stage` block (:120) and before `preparePostCompletionLifecycle` (:122) — main stays ≤ 50 lines; a corrupt task.json (failures non-empty, classification active) falls through to the existing loadTracedStageState path unchanged. (e) run.sh gains the two `--check` pre-checks per sharedContracts.cliShape (S4.1 owns the verb and the --check flag; S4.2 owns these two call sites and their static-source test lines in runShInvalidate.test.mjs). (f) reference/cli-flags.md `--continue` refusal list and the Operator Recovery Verbs `invalidate` row (S4.1) state that the three entries refuse `source_invalidated` for marker, task.status, INVALIDATED.md / MOVED.md, invalidated-* names and hand-renamed minted runs under runs/; the `--resume` and `--repro-report` rows gain 'an invalidated run is refused with RUN_REFUSED (source_invalidated), exit 3, before anything is written or deleted'. (g) Evidence: refusals.txt captures the four refusal lines (runStage RUN_REFUSED, `--check` RUN_REFUSED, CONTINUATION_REFUSED, plan_reuse.json skipped_reason) from the A2 temp runs; vitest-stage4.txt captures the full Stage 4 command output.",
       "redTest": {
-        "path": { "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseFingerprint.test.mjs", "status": "existing" },
+        "path": {
+          "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseFingerprint.test.mjs",
+          "status": "existing"
+        },
         "name": "sourceIsInvalidated is true for the Stage 4 object marker, task.status invalidated, INVALIDATED.md / MOVED.md markers, an invalidated- dir name and a hand-renamed minted run, and false for migrated legacy-* and fixture names",
         "input": "Literal inputs: { run: { invalidated: { at: '2026-09-16T10:00:00.000Z', reason: 'fixture revised', sha256: 'ab'.repeat(32), reason_file: 'reason.md' } }, task: { status: 'completed' }, extraMarkerNames: [] }; { run: {}, task: { status: 'invalidated' }, extraMarkerNames: [] }; { run: {}, task: {}, extraMarkerNames: ['INVALIDATED.md'] }; { run: null, task: null, extraMarkerNames: ['MOVED.md', 'context'] }; { run: {}, task: {}, extraMarkerNames: [], layout: { dirName: 'invalidated-review-20260910T004319Z-395414fb', underRuns: false } }; { run: { strategy_test_run_dir: '/x/runs/20260910T023603Z-b2889212/strategy-test/BCIN-9446' }, task: { status: 'completed' }, extraMarkerNames: [], layout: { dirName: 'strategy-test', underRuns: true } }; and the false controls { run: {}, task: { status: 'completed' }, extraMarkerNames: ['task.json'], layout: { dirName: '20260910T104540Z-3bf060bd', underRuns: true } }, { run: {}, task: {}, extraMarkerNames: [], layout: { dirName: 'plan-reuse-Ab12', underRuns: false } }, { run: { strategy_test_run_dir: 'output/strategy-test/runs/BCDA-8653' }, task: { status: 'completed' }, extraMarkerNames: [], layout: { dirName: 'legacy-BCDA-8653', underRuns: true } }, { run: { strategy_test_run_dir: '/f/runs/run-1/strategy-test/BCIN-9446' }, task: { status: 'completed' }, extraMarkerNames: [], layout: { dirName: 'run-1', underRuns: true } }.",
         "assertion": "The first six inputs → true; the four controls → false; every assertion in the pre-existing case 'is true when run.invalidated, task.invalidated, notes, or invalidated-review markers are present' still holds.",
@@ -527,22 +959,70 @@
       },
       "greenChange": {
         "files": [
-          { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/lib/pipeline/stageInvalidationGuard.mjs", "status": "proposed" },
-          { "path": "skills/qa-browser-test/scripts/run.sh", "status": "existing" },
-          { "path": "skills/qa-browser-test/reference/cli-flags.md", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseFingerprint.test.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseCopy.test.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/continuation/continuationCli.test.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/pipeline/stageResumeGuards.test.mjs", "status": "existing" },
-          { "path": "skills/qa-browser-test/scripts/test/pipeline/stageDispatchInvalidated.test.mjs", "status": "proposed" },
-          { "path": "skills/qa-browser-test/scripts/test/runShInvalidate.test.mjs", "status": "proposed" }
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseFingerprint.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/test-plan/planReuseCollect.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/continuation/continuationCollect.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/continuation/continuationPreconditions.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/stageDispatch.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/stageResumeGuards.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/lib/pipeline/stageInvalidationGuard.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/run.sh",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/reference/cli-flags.md",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseFingerprint.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/test-plan/planReuseCopy.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/continuation/continuationCli.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/stageResumeGuards.test.mjs",
+            "status": "existing"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/pipeline/stageDispatchInvalidated.test.mjs",
+            "status": "proposed"
+          },
+          {
+            "path": "skills/qa-browser-test/scripts/test/runShInvalidate.test.mjs",
+            "status": "proposed"
+          }
         ],
         "functions": [
           "sourceIsInvalidated",
@@ -574,37 +1054,61 @@
             "name": "sourceIsInvalidated.layout",
             "semanticIdentity": "qbt.predicate.layout",
             "definition": "Optional { dirName, underRuns } from runsLayoutOf(runDir); absent → dirName null / underRuns false (pre-Stage-4 behaviour plus the marker cases).",
-            "consumers": ["planReuseCopy.runPlanReuseAttempt (via collectPlanReuseContext)", "continuationPreconditions.earlyRefusals (via collectContinuationContext)", "planReuseFingerprint.test.mjs"]
+            "consumers": [
+              "planReuseCopy.runPlanReuseAttempt (via collectPlanReuseContext)",
+              "continuationPreconditions.earlyRefusals (via collectContinuationContext)",
+              "planReuseFingerprint.test.mjs"
+            ]
           },
           {
             "name": "sourceIsInvalidated.extraMarkerNames",
             "semanticIdentity": "qbt.predicate.marker-names",
             "definition": "readdir names of the run dir filtered by invalidationMarkerNames (INVALIDATED.md, MOVED.md, invalidated-*); superset of today's 'invalidated-review-' filter.",
-            "consumers": ["classifyRunInvalidation (entryNames)", "planReuseCollect / continuationCollect"]
+            "consumers": [
+              "classifyRunInvalidation (entryNames)",
+              "planReuseCollect / continuationCollect"
+            ]
           },
           {
             "name": "refusal reason source_invalidated",
             "semanticIdentity": "qbt.refusal.source-invalidated",
             "definition": "The one reason name all entries use for an invalidated source: plan_reuse.json skipped_reason, CONTINUATION_REFUSED (source_invalidated), RUN_REFUSED (source_invalidated) from both the stage guard and the bash --check pre-flight.",
-            "consumers": ["operator", "cli-flags.md refusal lists", "A2 pass criterion", "S5.3 campaign rollup (invalidated runs listed apart)"]
+            "consumers": [
+              "operator",
+              "cli-flags.md refusal lists",
+              "A2 pass criterion",
+              "S5.3 campaign rollup (invalidated runs listed apart)"
+            ]
           },
           {
             "name": "RUN_REFUSED (source_invalidated) message",
             "semanticIdentity": "qbt.refusal.run-refused-message",
             "definition": "invalidatedRunMessage({ runDir, classification }) = `RUN_REFUSED (source_invalidated): <runDir> is invalidated (<source>: <detail>). Do not resume, continue, or reuse this run; start a fresh run with --qa-plan.` printed to stderr with exit 3 before preparePostCompletionLifecycle and before any state read that could write; the --check pre-flight prints the identical line without a trace bracket.",
-            "consumers": ["stageInvalidationGuard.refuseIfInvalidated", "runInvalidateCli --check", "trace.jsonl fail row error text", "stageDispatchInvalidated.test.mjs", "operator"]
+            "consumers": [
+              "stageInvalidationGuard.refuseIfInvalidated",
+              "runInvalidateCli --check",
+              "trace.jsonl fail row error text",
+              "stageDispatchInvalidated.test.mjs",
+              "operator"
+            ]
           },
           {
             "name": "continuation refusal detail",
             "semanticIdentity": "qbt.continuation.source-invalidated-detail",
             "definition": "`source run is invalidated and cannot be continued (<source>)` — the existing sentence plus the classification source.",
-            "consumers": ["continuationCli stderr", "continuationPreconditions.test.mjs"]
+            "consumers": [
+              "continuationCli stderr",
+              "continuationPreconditions.test.mjs"
+            ]
           },
           {
             "name": "collectContinuationContext.layout / collectPlanReuseContext.layout",
             "semanticIdentity": "qbt.collector.layout",
             "definition": "runsLayoutOf(runDir) result carried on both collector contexts so the classifier can apply dir-name and renamed-run rules.",
-            "consumers": ["sourceIsInvalidated", "continuationPreconditions.earlyRefusals"]
+            "consumers": [
+              "sourceIsInvalidated",
+              "continuationPreconditions.earlyRefusals"
+            ]
           }
         ],
         "identity": "One authority: classifyRunInvalidation; sourceIsInvalidated is its boolean projection (state !== 'active'). The surfaces differ only in how they collect { run, task, entryNames, layout } from the same run dir and in the message they print; the reason name is fixed. Evaluation order inside continuation is unchanged (run_not_found → unsupported_coverage_contract_version → run_not_completed → source_invalidated → identity → scope). The runStage guard runs before preparePostCompletionLifecycle and before loadState, so it precedes isUnresumableRun / isCompletedShortCircuit and any lifecycle write.",
@@ -634,14 +1138,23 @@
           "compareToBaseline reports ok:true, naming any regression concretely on failure"
         ],
         "evidence": [
-          { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/refusals.txt", "status": "proposed" },
-          { "path": "docs/handoffs/evidence/qbt-object-manifest/s4/vitest-stage4.txt", "status": "proposed" }
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s4/refusals.txt",
+            "status": "proposed"
+          },
+          {
+            "path": "docs/handoffs/evidence/qbt-object-manifest/s4/vitest-stage4.txt",
+            "status": "proposed"
+          }
         ],
         "dataEvidence": "refusals.txt holds the four literal refusal lines captured from the A2 temp runs: the runStage `RUN_REFUSED (source_invalidated): …` stderr line, the `invalidate --check` line (identical text, no trace), the `CONTINUATION_REFUSED (source_invalidated): source run is invalidated and cannot be continued (marker)` line, and the context/plan_reuse.json body with skipped_reason 'source_invalidated' and copied []. vitest-stage4.txt is the second command's full output (file / test counts, exit 0). Neither contains a host, user or password."
       },
       "rollback": "Revert the S4.2 commit(s): planReuseFingerprint.sourceIsInvalidated returns to its five-case body, both collectors return to the 'invalidated-review-' filter without layout, continuationPreconditions drops the classifier call and the detail suffix, stageDispatch.main loses its one guard line and stageInvalidationGuard.mjs is deleted, stageResumeGuards loses the two helpers, run.sh loses the two --check call sites, cli-flags.md text returns, stageDispatchInvalidated.test.mjs is deleted and the five extended test files return to the integration head. S4.1's marker stays on disk and remains human-readable; the refusal gap reopens exactly as S3's XS-5 described, which is why both items ship in one PR.",
       "dependencies": [
-        { "type": "work-item", "itemId": "S4.1" }
+        {
+          "type": "work-item",
+          "itemId": "S4.1"
+        }
       ],
       "openDecisions": [
         {
@@ -654,7 +1167,7 @@
         {
           "id": "OD-S4-6",
           "owner": "operator (xuyin)",
-          "material": true,
+          "material": false,
           "question": "`run.sh --repro-report <KEY>` deletes `reverification_report.md` (run.sh:257) before node runs, and the `--resume` path rewrites progress shards, writes `context/browser_preflight.json` and appends `logs/init-r<N>.log` before node runs; with a node-only guard an invalidated run's report would be destroyed and then its regeneration refused, and `--resume` would mutate an invalidated run before refusing. How should the bash driver be guarded — (a) a read-only `invalidate <runDir> --check` pre-flight before the `rm -f` and before the resume-path writes; (b) exempt post-completion stages from the guard (reverses OD-S4-2) and accept the resume-path writes; or (c) accept the loss?",
           "recommendation": "(a): one valueless `--check` flag on the S4.1 verb (read-only; prints RUN_ACTIVE exit 0 or the same RUN_REFUSED line exit 3, no trace bracket) and two one-line call sites in run.sh (sharedContracts.cliShape), pinned by static source checks. It is the only option under which `bash run.sh --repro-report BCIN-9446` today — which resolves to the invalidated `runs/strategy-test` — does not destroy that run's report. Reversal cost: low (delete two lines and one flag)."
         }

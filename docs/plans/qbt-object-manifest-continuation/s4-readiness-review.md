@@ -1,17 +1,19 @@
 # Stage 4 readiness review — first-class run invalidation
 
 Packet: `s4-work-items.json` (revision 1 reviewed 2026-09-16; revision 2 incorporates every
-disposition below). Checker: `check-readiness.mjs --root .` on rev 2 reports **`ready: false` with
-exactly two issues, both `OPEN_MATERIAL_DECISION`** (OD-S4-3, OD-S4-6) — the operator's `confirm`
-turns them `material: false` in rev 3, at which point the checker reports `ready: true`, `issues: []`
-(the S3 rev 2 → rev 3 pattern). The cold implementer review was produced by an independent subagent
+disposition below; revision 3 records operator `confirm` of OD-S4-3 and OD-S4-6 as recommended).
+Checker: `check-readiness.mjs --root .` on rev 2 reported **`ready: false` with exactly two issues,
+both `OPEN_MATERIAL_DECISION`** (OD-S4-3, OD-S4-6). Operator confirm (user message 2026-09-16:
+"confirm and implement") adopted both recommendations verbatim, cleared the material flags in rev 3,
+and authorized implementation. The checker on rev 3 reports `ready: true`, `issues: []` (the S3
+rev 2 → rev 3 pattern). The cold implementer review was produced by an independent subagent
 given only the packet, the plan and the source checkout at `fcc301bfb` (S3 merged); the cross-stage
 contract review was produced by a second independent subagent against the same checkout plus the
 S1/S2/S3 packets and reviews; every finding below was re-verified against the source by the
 orchestrator before its disposition was written. Nothing under any `output/` tree was written; the
 primary checkout's `output/qa-browser-test/*/runs/` was listed read-only to verify CI-1.
 
-## Material decisions (awaiting operator `confirm`)
+## Material decisions (operator `confirm` 2026-09-16 — recommendations adopted)
 
 | Id | Item | Question | Recommendation |
 |---|---|---|---|

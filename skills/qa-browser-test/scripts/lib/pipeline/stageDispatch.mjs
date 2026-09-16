@@ -32,6 +32,7 @@ import { buildStageOpts } from './stageOptsBuilder.mjs'
 import { describeStageTrace, endStageTrace, openStageTrace, runStageTraced } from '../trace/stageTrace.mjs'
 import { completePostCompletionLifecycle, preparePostCompletionLifecycle } from '../run-reporting/postCompletionLifecycle.mjs'
 import { resolveFrozenScenarioExpression } from '../scenario-execution/executionScope.mjs'
+import { refuseIfInvalidated } from './stageInvalidationGuard.mjs'
 
 export const STAGE_HANDLERS = {
   init: runInit,
@@ -118,6 +119,7 @@ export async function main() {
     console.error(`Unknown stage: ${opts.stage}`)
     process.exit(1)
   }
+  await refuseIfInvalidated(opts)
 
   await preparePostCompletionLifecycle(opts.runDir, opts.stage)
 

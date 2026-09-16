@@ -1,0 +1,24 @@
+
+Run: BCIN-S4
+Status: invalidated
+Invalidated: yes — marker: Fixture RPT_Save_As was revised after Stage 4.5; results are not comparable.
+Scenarios: 0 total  0 pass  0 fail  0 degraded
+
+Stages:
+  · init                           pending
+  · dependency_classification      pending
+  · profile_collection             pending
+  · test_objects_manifest          pending
+  · test_plan                      pending
+  · review                         pending
+  · user_plan_approval             pending
+  · object_creation                pending
+  · execution                      pending
+  · knowledge_save                 pending
+  ✓ final_report                   completed
+
+Invalidated runs:
+  ✗ 20260916T100000Z-abcdef12  invalidated  marker  Fixture RPT_Save_As was revised after Stage 4.5; results are not comparable.
+  ✗ invalidated-review-20260910T004319Z-395414fb  invalidated (legacy)  moved_md  MOVED.md
+  ✗ strategy-test  invalidated (legacy)  renamed_run_dir  renamed from 20260910T023603Z-b2889212
+

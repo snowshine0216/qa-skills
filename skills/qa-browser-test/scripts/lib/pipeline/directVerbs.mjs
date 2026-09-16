@@ -46,6 +46,13 @@ const LAZY_VERBS = Object.freeze({
     const { runEnsureLanesAuthedCli } = await import('../browser-session/ensureLanesAuthed.mjs')
     await runEnsureLanesAuthedCli(opts)
   },
+  // First-class run invalidation (Stage 4). Bypasses STAGE_HANDLERS so it can
+  // refuse a missing run without loadState creating defaults, and so --check
+  // writes nothing (no trace bracket).
+  invalidate: async (opts) => {
+    const { runInvalidateCli } = await import('../run-context/runInvalidationCli.mjs')
+    await runInvalidateCli(opts)
+  },
   // Deterministic batch-preparation verb (Task 6, checklist 3, A5/A8) — bypasses the
   // task.json/run.json stage-handler dance entirely (like reconcile/ensure-lanes-authed
   // above): prepBatch.mjs does its own read-only-except-prepared_batch.json I/O and never

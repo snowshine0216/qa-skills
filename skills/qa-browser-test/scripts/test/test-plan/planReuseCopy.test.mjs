@@ -30,6 +30,19 @@ function writeJson(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`)
 }
 
+function recordS4Refusal(part, body) {
+  const dest = process.env.QBT_S4_EVIDENCE_DIR
+  if (!dest) return
+  mkdirSync(dest, { recursive: true })
+  const text = String(body).endsWith('\n') ? String(body) : `${body}\n`
+  writeFileSync(join(dest, `refusals-${part}.txt`), text)
+  const chunks = ['runstage', 'check', 'continue', 'plan-reuse'].map((name) => {
+    const path = join(dest, `refusals-${name}.txt`)
+    return existsSync(path) ? readFileSync(path, 'utf8') : null
+  })
+  if (chunks.every(Boolean)) writeFileSync(join(dest, 'refusals.txt'), chunks.join(''))
+}
+
 function seedRun(dir, { plan = PLAN, invalidated = false, marker = false, destEvents = null } = {}) {
   mkdirSync(join(dir, 'context'), { recursive: true })
   writeFileSync(join(dir, 'context', 'qa_plan_input.md'), plan)
@@ -125,6 +138,23 @@ describe('plan reuse copy', () => {
       skipped_reason: 'source_invalidated',
       copied: [],
     })
+  })
+
+  it('A3b: a predecessor invalidated by the Stage 4 verb refuses with source_invalidated and copies nothing', async () => {
+    writeJson(join(sourceDir, 'run.json'), {
+      invalidated: {
+        at: '2026-09-16T10:00:00.000Z',
+        reason: 'fixture revised',
+        sha256: 'ab'.repeat(32),
+        reason_file: 'reason.md',
+      },
+    })
+    writeJson(join(sourceDir, 'task.json'), { status: 'invalidated', flags: {} })
+    const result = await runPlanReuseAttempt({ destRunDir: destDir, sourceRunDir: sourceDir, flagPresent: true })
+    expect(result.decision).toEqual({ reuse: false, skipped_reason: 'source_invalidated' })
+    expect(result.copied).toEqual([])
+    expect(existsSync(join(destDir, 'coverage_execution_manifest.json'))).toBe(false)
+    recordS4Refusal('plan-reuse', readFileSync(join(destDir, 'context', 'plan_reuse.json'), 'utf8'))
   })
 
   it('A2: a plan-byte mismatch refuses and copies nothing', async () => {
