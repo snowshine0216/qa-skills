@@ -68,6 +68,27 @@ describe('fixture prevention bundle', () => {
 })
 
 describe('renderPrevention', () => {
+  it('cards show action state verification trial and effectiveness as separate labels', () => {
+    const html = renderPrevention(payload)
+    const approved = cardOf(html, 'prev-waiting')
+    const implemented = cardOf(html, 'prev-exposure')
+    const withdrawn = cardOf(html, 'prev-withdrawn')
+
+    expect(approved).toMatch(/data-action-state="approved"/)
+    expect(approved).toMatch(/data-verification-status="unverified"/)
+    expect(approved).toMatch(/data-trial-status="backlog"/)
+    expect(approved).toMatch(/data-effectiveness="not-evaluable"/)
+    expect(implemented).toMatch(/data-action-state="implemented"/)
+    expect(implemented).toMatch(/data-verification-status="verified"/)
+    expect(implemented).toMatch(/data-trial-status="backlog"/)
+    expect(implemented).toMatch(/data-effectiveness="inconclusive"/)
+    expect(withdrawn).toMatch(/data-action-state="withdrawn"/)
+    expect(withdrawn).toMatch(/data-verification-status="unverified"/)
+    expect(withdrawn).toMatch(/data-trial-status="backlog"/)
+    expect(withdrawn).toMatch(/data-effectiveness="not-evaluable"/)
+    expect(html).not.toMatch(/\bproven\b|\beffective\b/i)
+  })
+
   it('QNT-14 sole-user self-review is not independent audit and never auto-clears a release', () => {
     const html = renderPrevention(payload)
     expect(html).toMatch(/data-prevention/)

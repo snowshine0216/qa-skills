@@ -192,6 +192,30 @@ function candidateFor(release) {
   })
 }
 
+function sourceObservationInput() {
+  const contributors = ['BCDA-8111', 'BCDA-8112', 'BCDA-9507', 'BCED-4705', 'BCIN-6936', 'BCIN-6968']
+  const otherKnown = ['BCDA-8065', 'BCDA-8120', 'BCED-4942']
+  const unknownIds = [
+    'BCFR-4871',
+    ...Array.from({ length: 57 }, (_, index) => `BCFR-P${String(index + 1).padStart(3, '0')}`),
+  ]
+  return {
+    scope: {
+      kind: 'report-build', reportBuild: '25.12', origin: 'earlier-release',
+      bucketDefinition: 'accepted earlier-release source',
+    },
+    populationIds: [...contributors, ...otherKnown, ...unknownIds],
+    contributorIds: contributors,
+    unknownIds,
+    knownOrigin: 9,
+    reviewed: 10,
+    total: 67,
+    sourceDigests: ['sha256:source-observation'],
+    limitations: ['accepted source linkage is not CDA proof'],
+    nextCheck: 'capture artifact containment',
+  }
+}
+
 function idsOf(part, packed = []) {
   if (Array.isArray(part?.ids) && part.ids.length > 0) return [...part.ids]
   return [...packed]
@@ -255,5 +279,41 @@ describe('persisted source evidence', () => {
       expect(analytics.metrics.every((metric) => typeof metric.scopeDigest === 'string' && metric.scopeDigest.length === 64)).toBe(true)
       expect(analytics.metrics.every((metric) => Array.isArray(metric.sourceIds))).toBe(true)
     }
+  })
+
+  it('release bundle persists a findings v2 envelope whose digest and observation survive the persisted reader round-trip', async () => {
+    const snapshotRoot = tempRoot()
+    const sources = sourcesFor('25.12')
+    const candidate = buildReleaseBundleCandidate({
+      snapshotId: SNAPSHOT_ID,
+      release: '25.12',
+      config: { reportBuildScope: 'Library' },
+      sources: {
+        ...sources,
+        input: {
+          ...sources.input,
+          investigation: { sourceObservation: sourceObservationInput() },
+        },
+      },
+      prs: completePrs(),
+      lineage: [],
+      introductions: [],
+    })
+
+    await publishReleaseBundle({ snapshotRoot, release: '25.12', ...candidate })
+    const bundle = await readReleaseBundle(snapshotRoot, '25.12')
+    const envelope = bundle.artifacts['findings.json']
+
+    expect(bundle.availability).toBe(candidate.availability)
+    expect(bundle.manifest.artifacts['findings.json']).toBe(digestOf(envelope))
+    expect(envelope.sourceObservations[0]).toMatchObject({
+      supportedCount: 6,
+      unknownCount: 58,
+      total: 67,
+    })
+    expect(envelope.associations).toEqual([])
+    expect(envelope.caseMechanisms).toEqual([])
+    expect(envelope.readiness.associations.status).toBe('not-collected')
+    expect(envelope.readiness.caseMechanisms.status).toBe('not-collected')
   })
 })

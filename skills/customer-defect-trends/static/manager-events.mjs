@@ -7,9 +7,8 @@ import { loadFeatureRelease } from './release-load.mjs'
 import { selectedReleaseBundle } from './release-selection.mjs'
 import { trendRowsFor } from './render-release.mjs'
 import {
-  clickFromMark, clickFromTrend, closeDrawer, openBucket, openFinding, openIssue,
-  openPrevention, trendFocusTarget, withDrawerView, withExpanded, withFeatureRelease, withSplit,
-  withTooltip,
+  clickFromMark, clickFromTrend, closeDrawer, openBucket, openFinding, openIssue, openPrevention,
+  trendFocusTarget, withDrawerView, withExpanded, withFeatureRelease, withSplit, withTooltip,
 } from './state.mjs'
 
 const pointerPosition = (event) => {
@@ -147,6 +146,8 @@ const onClick = async (ctx, event) => {
   }
   const view = event.target.closest('[data-drawer-view-choice]')
   if (view) return commit(ctx, withDrawerView(ctx.getState(), view.getAttribute('data-drawer-view-choice')))
+  const caseLink = event.target.closest('[data-open-case]')
+  if (caseLink) return ctx.goTo({ view: 'investigation', selectedCase: caseLink.getAttribute('data-open-case') })
   const key = event.target.closest('[data-issue-key]')
   if (key) {
     const { body } = await loadIssue(key.getAttribute('data-issue-key'))

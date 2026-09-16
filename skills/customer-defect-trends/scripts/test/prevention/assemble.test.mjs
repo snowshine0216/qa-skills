@@ -57,7 +57,7 @@ describe('assemblePrevention', () => {
     const verification = verifyDetection({ action, replay: detectionReplay() })
     const started = startTrial({
       actions: freeze([action]),
-      candidate: action,
+      candidate: freeze({ ...action, access: { available: true } }),
       budget: BUDGET,
     })
     const spec = freeze({

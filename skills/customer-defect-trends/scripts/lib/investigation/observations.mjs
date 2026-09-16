@@ -57,10 +57,11 @@ function observationFields(input, contributorIds, unknownIds, populationIds) {
     populationIds,
     knownOrigin: input.knownOrigin ?? null,
     reviewed: input.reviewed ?? null,
-    scope: input.scope ?? null,
+    scope: input.scope != null && typeof input.scope === 'object' ? { ...input.scope } : (input.scope ?? null),
     context: input.context ?? null,
     limitations: [...(input.limitations ?? [])],
     nextCheck: input.nextCheck ?? null,
+    ...(Array.isArray(input.sourceDigests) ? { sourceDigests: evidenceOf(input, 'sourceDigests') } : {}),
     supportingEvidence: evidenceOf(input, 'supportingEvidence'),
     contradictingEvidence: evidenceOf(input, 'contradictingEvidence'),
   }

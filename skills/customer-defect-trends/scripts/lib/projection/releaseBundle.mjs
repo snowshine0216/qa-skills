@@ -48,7 +48,12 @@ export function projectReleaseBundle(projection, release, bundle) {
     featureRelease: release,
     availability: bundle?.availability ?? 'not-collected',
     bundleVersion: bundle?.version ?? null,
-    analytics: metricsAvailable ? projectQuantitative(sanitizeAnalyticsBundle(artifacts['analytics.json'] ?? {})) : emptyAnalytics(),
+    analytics: artifacts['findings.json'] == null && !metricsAvailable
+      ? emptyAnalytics()
+      : projectQuantitative(
+        metricsAvailable ? sanitizeAnalyticsBundle(artifacts['analytics.json'] ?? {}) : {},
+        artifacts['findings.json'],
+      ),
     features: features ? withSourceMetadata(features, bundle) : unavailableFeatures(projection.features, release, bundle?.availability ?? 'not-collected'),
     evidence: scopedEvidence(artifacts, inventoryAvailable),
     evidenceAvailability: bundle?.evidenceAvailability ?? null,

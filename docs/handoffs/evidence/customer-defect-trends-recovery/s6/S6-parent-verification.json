@@ -1,0 +1,222 @@
+{
+  "schemaVersion": "cdt-stage6-parent-verification/v1",
+  "stageId": "6",
+  "stageAccepted": false,
+  "committed": false,
+  "branch": "codex/cdt-recovery-s6",
+  "head": "981bcd1f991feda87cd4e573bba663c9bb6bfd76",
+  "packetDigest": "244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee",
+  "contractSha256": "d6617abbca5dfc1e5cad7b516a843c1fc65d2b3a30afffe2280ce58fd0c89083",
+  "skipPolicySha256": "19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992",
+  "skipVerificationPath": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/skip-verification.json",
+  "skipVerificationSha256": "4b4beba6aafe45ff1254fc8aafdcae25f1a203884c008179e438d68f31d99c91",
+  "productionCurrentJsonPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/CURRENT.json",
+  "productionCurrentJsonMtime": "2026-09-08T16:08:04",
+  "productionCurrentJsonUnchanged": true,
+  "evidenceRoot": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6",
+  "workItemReceipts": {
+    "S6.1": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.1-red-green.json",
+      "sha256": "6c3f60cd8afcdcff1f62531ca263a2919df2f45693e2199deb206c0185214a1d"
+    },
+    "S6.2": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.2-red-green.json",
+      "sha256": "936721d1b2d753bbfb3ae471bc596c78a05eb269fc7f6c41465dadac2d86783f"
+    },
+    "S6.3": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.3-red-green.json",
+      "sha256": "6a70eea05aa6bf3294a6ca8933cd3d67a921dada85a9e03e0c63ecd4066c063d"
+    },
+    "S6.4": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.4-red-green.json",
+      "sha256": "8c8e26da6679712c401c82b46f3793b026069ace320457480610a700d6d7d591"
+    },
+    "S6.5": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/S6.5-red-green.json",
+      "sha256": "38978af7be3ad1416812f3408ef949f8afce24536382c33513fede8c8fcb8a98"
+    }
+  },
+  "automated": {
+    "A6_1": {
+      "result": "pass",
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs --reporter=verbose",
+      "exit": 0,
+      "files": 5,
+      "tests": 37,
+      "requiredTitles": 5,
+      "parentReverifiedAt": "2026-09-16T09:15:18.000Z"
+    },
+    "A6_2": {
+      "result": "pass",
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+      "exit": 0,
+      "files": 6,
+      "tests": 37,
+      "requiredTitles": 6,
+      "parentReverifiedAt": "2026-09-16T09:15:39.000Z",
+      "notes": "Count is 37 after restoring the Stage 2 origins-API observation widget outside [data-findings]; S6.2 receipt finalVerification recorded 35 before that restore."
+    },
+    "A6_3": {
+      "result": "pass",
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test/analytics/hypothesisTables.test.mjs skills/customer-defect-trends/scripts/test/analytics/hypothesisInputs.test.mjs skills/customer-defect-trends/scripts/test/investigation/hypotheses.test.mjs skills/customer-defect-trends/scripts/test/analytics/uncertainty.test.mjs skills/customer-defect-trends/scripts/test/browser/metrics/comparisons.test.mjs --reporter=verbose",
+      "exit": 0,
+      "files": 5,
+      "tests": 13,
+      "requiredTitles": 5,
+      "source": "S6.3-red-green.json finalVerification; parent re-ran the receipt command before S6.4"
+    },
+    "A6_4": {
+      "result": "pass",
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test/prevention skills/customer-defect-trends/scripts/test/browser/render-prevention.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/render.test.mjs skills/customer-defect-trends/scripts/test/browser/investigation/linked-action.test.mjs skills/customer-defect-trends/scripts/test/http/prevention.test.mjs --reporter=verbose",
+      "exit": 0,
+      "files": 20,
+      "tests": 92,
+      "requiredTitles": 7,
+      "source": "S6.4-red-green.json finalVerification; parent re-ran the receipt command before S6.5"
+    },
+    "A6_5": {
+      "result": "pass",
+      "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+      "exit": 0,
+      "files": 4,
+      "tests": 19,
+      "requiredTitles": 3,
+      "source": "S6.5-red-green.json finalVerification; parent re-ran after origin-widget restore",
+      "parentReverifiedAt": "2026-09-16T09:40:00.000Z",
+      "notes": "Parent re-ran packet argv after acceptedLimitation for missing-release rows; 19 tests including not-collected release claim gaps."
+    },
+    "A6_6": {
+      "result": "pass",
+      "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/caseProofSearch.test.mjs --reporter=verbose",
+      "exit": 0,
+      "requiredTitles": 1,
+      "source": "S6.5-red-green.json titles.case proof search",
+      "parentReverifiedAt": "2026-09-16T09:40:00.000Z"
+    },
+    "A6_7": {
+      "result": "pass",
+      "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+      "exit": 0,
+      "tests": 10,
+      "skips": 0,
+      "projects": [
+        "recovery-desktop",
+        "recovery-mobile"
+      ],
+      "requiredTitles": 5,
+      "terminal": "690029",
+      "parentReverifiedAt": "2026-09-16T09:40:00.000Z",
+      "stamp": "2026-09-16T09-40-00-000Z"
+    },
+    "A6_8": {
+      "result": "pass",
+      "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/regression npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs origins.spec.mjs origin-observations.spec.mjs investigation.spec.mjs applicability.spec.mjs metrics.spec.mjs --reporter=list",
+      "exit": 0,
+      "tests": 56,
+      "skips": 0,
+      "requiredTitles": 4,
+      "terminal": "690028",
+      "notes": "Includes selected report-build observations use the pinned origin population and source-only observation is visible after restoring renderSourceObservations outside [data-findings].",
+      "parentReverifiedAt": "2026-09-16T09:40:00.000Z",
+      "stamp": "2026-09-16T09-40-00-000Z"
+    },
+    "supplementalNpmTest": {
+      "result": "fail",
+      "command": "CLARIFICATION_RECALL_CORPUS_GATE=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=maintenance.auto GIT_CONFIG_VALUE_0=false VITEST_MAX_WORKERS=4 npm test",
+      "exit": 1,
+      "skipCensus": "20 skipped tests; remainingCount 20; skip-policy file/guard SHA unchanged",
+      "foreignLoadFlakesIsolated": {
+        "exit": 0,
+        "tests": 31
+      }
+    }
+  },
+  "proofSearch": {
+    "receiptsPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/proof-search/receipts.json",
+    "receiptsSha256": "d662f5b479edd06c13b5d91c2bc328b80b81afca8dd4087f0c0046471660ea37",
+    "dispositionsPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/proof-search/case-dispositions.json",
+    "dispositionsSha256": "a3d5924598350eedac42baabf3069a0e7af317125d500cd8412aeecff6c3bfcf",
+    "fileCount": 352,
+    "budget": 400,
+    "remoteReads": 0,
+    "publication": false,
+    "dispositions": {
+      "total": 18,
+      "capturedPartial": 14,
+      "unavailableAfterSearch": 4
+    },
+    "unavailableAfterSearch": [
+      {
+        "caseKey": "BCIN-6936",
+        "attemptKind": "case proof search",
+        "reason": "no-matching-retained-evidence",
+        "acceptedLimitationRef": null
+      },
+      {
+        "caseKey": "BCIN-6968",
+        "attemptKind": "case proof search",
+        "reason": "no-matching-retained-evidence",
+        "acceptedLimitationRef": null
+      },
+      {
+        "caseKey": "BCFR-4871",
+        "attemptKind": "case proof search",
+        "reason": "no-matching-retained-evidence",
+        "acceptedLimitationRef": null
+      },
+      {
+        "caseKey": "BCED-4942",
+        "attemptKind": "case proof search",
+        "reason": "no-matching-retained-evidence",
+        "acceptedLimitationRef": null
+      }
+    ]
+  },
+  "capture": {
+    "live": {
+      "url": "http://127.0.0.1:4320/?view=origins",
+      "mode": "live",
+      "sourceMode": "live",
+      "liveInstanceStatus": "unavailable",
+      "unresolvedLimits": [
+        "live-instance-unavailable"
+      ],
+      "realInstanceAcceptance": false,
+      "receiptSha256": "cef80a386cbbf84237d2722b8cb025a3771c38275053e598feee239b2729bdf0",
+      "code": "LIVE_INSTANCE_UNAVAILABLE"
+    },
+    "isolated": {
+      "url": "http://127.0.0.1:4326/?view=origins",
+      "mode": "candidate-isolated",
+      "sourceMode": "persisted-fixture",
+      "journeys": 4,
+      "realInstanceAcceptance": false,
+      "receiptSha256": "c960adf7fcb294fcc0f9fdd97470a8906309710cbafb76359176f8bf97e1cd30",
+      "servedIdentityInReceipt": "identity stub (inspect shallow-copy); Playwright attachments serve bundleVersion s6-findings-complete snapshotId 2026-09-12T00-00-01-000Z",
+      "desktopLiveAndSyntheticPngSha256": "c94b6d7eeb623fed8b7164205a18163e27e946f6e250cd131672bec342a88811",
+      "desktopReviewedHtmlSha256": "8e9daffd7ebe6af6f31beb3b063e0f1f79faeb9f8c962530b90f26f117aea5e9"
+    }
+  },
+  "fulfillment": {
+    "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/fulfillment/stage6-fulfillment.json",
+    "sha256": "24a26b6b155b0e6ca49088e46d1298887bb86bab5855d32d185ca93f1a7d9fee",
+    "valid": true,
+    "acceptedLimitationRef": "user-message:2026-09-16-confirm-and-stage-done"
+  },
+  "eyeball": {
+    "E6_1": {
+      "status": "pending-human",
+      "liveLabel": "live instance unavailable; not production-instance acceptance",
+      "isolatedLabel": "candidate-isolated only",
+      "desktopReviewedHtml": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage6/s6/isolated-capture/playwright/artifacts/findings-actions-capture-S6-FINDINGS-ACTIONS-LIVE-recovery-desktop/attachments/reviewed-html-c71912d67a5a217f2c88d7e26fd04cfbe6dc093e.html"
+    }
+  },
+  "gitDiffCheck": {
+    "command": "git diff --check",
+    "exit": 0
+  },
+  "closureGate": {
+    "status": "not-run",
+    "reason": "fulfillment valid:false; E6.1 visual and four unavailable-after-search limits are unaccepted"
+  }
+}

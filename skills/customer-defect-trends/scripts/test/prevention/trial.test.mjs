@@ -15,17 +15,41 @@ const BUDGET = freeze({
   checkpoint: '2026-10-15T00:00:00.000Z',
 })
 
-const approvedAction = ({ access, trialStatus, ...proposalOverrides } = {}) => {
+const approvedAction = ({ access = { available: true }, trialStatus, ...proposalOverrides } = {}) => {
   const proposal = trendsProposal(proposalOverrides)
   const result = approveAction({ proposal, approval: approvalInput(proposal) })
   return freeze({
     ...result.action,
-    ...(access !== undefined ? { access } : {}),
+    access,
     ...(trialStatus !== undefined ? { trialStatus } : {}),
   })
 }
 
 describe('trial lifecycle', () => {
+  it('approved candidate without declared execution authority cannot start a trial', () => {
+    const approved = approvedAction()
+    const { access: _access, ...withoutAccess } = approved
+    const candidate = freeze(withoutAccess)
+    const before = snapshot(candidate)
+
+    expect(startTrial({
+      actions: freeze([candidate]),
+      candidate,
+      budget: BUDGET,
+    })).toEqual({
+      started: false,
+      reason: 'authority-unavailable',
+      recommendation: true,
+      queue: { active: null, backlog: [candidate] },
+    })
+    expect(startTrial({
+      actions: freeze([approved]),
+      candidate: approved,
+      budget: BUDGET,
+    }).started).toBe(true)
+    expect(snapshot(candidate)).toBe(before)
+  })
+
   it('QNT-15 One-active-trial guard, effort/checkpoint prerequisites, renewed approval for material scope changes, and history-preserving claim withdrawal', () => {
     const detection = approvedAction({ proposalId: 'prev-proposal-1' })
     const second = approvedAction({

@@ -102,6 +102,8 @@ function dossierFields({ action, verification, trial, adoption, evaluation, outc
     actionId: action?.actionId ?? null,
     actionType: action?.actionType ?? null,
     state: action?.state ?? null,
+    implementation: action?.implementation ?? null,
+    links: action?.links ?? { caseKeys: [], findingIds: [] },
     approval: approvalBinding(action),
     reviewKind: 'self-review',
     independentAudit: action?.independentAudit ?? {

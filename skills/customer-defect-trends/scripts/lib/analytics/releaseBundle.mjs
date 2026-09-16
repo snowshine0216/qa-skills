@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { digestOf } from '../delivery/digest.mjs'
+import { validateFindingsArtifact } from '../investigation/findingsEnvelope.mjs'
 import { isReleaseToken } from './releaseJql.mjs'
-
 export const RELEASE_BUNDLE_SCHEMA_VERSION = 'customer-defect-trends-release-bundle/v2'
 export const LEGACY_RELEASE_BUNDLE_SCHEMA_VERSION = 'customer-defect-trends-release-bundle/v1'
 export const RELEASE_BUNDLE_V3_SCHEMA_VERSION = 'customer-defect-trends-release-bundle/v3'
@@ -25,7 +25,6 @@ const release = (value) => {
 }
 const normalizedAvailability = (value) => String(value ?? 'not-collected')
   .trim().toLowerCase().replaceAll(/[_\s]+/g, '-')
-
 const object = (value) => value != null && typeof value === 'object' && !Array.isArray(value)
 const keys = (value) => object(value) ? Object.keys(value).sort() : []
 const expectedDigest = (artifacts, name) => digestOf(artifacts[name])
@@ -133,7 +132,6 @@ const sourceDigestValues = (manifest) => Object.values(manifest.migration?.sourc
 const validSourceDigest = (manifest, role, value) => SHA256.test(value ?? '')
   && Object.entries(manifest.migration?.sourceDigests ?? {}).some(([path, digest]) =>
     (path === `${role}.json` || path.endsWith(`/${role}.json`)) && digest === value)
-
 function featureInventoryErrors(manifest, artifacts) {
   const inventory = manifest.inventory?.features
   const members = featureMembers(artifacts)
@@ -193,7 +191,10 @@ function digestErrors(manifest, artifacts, missingArtifactNames) {
   return [...missingValues, ...missing, ...mismatches, ...unexpected]
 }
 export function validateReleaseBundleManifest(manifest, artifacts, { missingArtifactNames } = {}) {
+  const findingsErrors = !object(artifacts) || !('findings.json' in artifacts) ? [] : validateFindingsArtifact(
+    artifacts['findings.json'],
+  ).errors.map((error) => `findings.json: ${error}`)
   const errors = [...shapeErrors(manifest), ...digestErrors(manifest, artifacts, missingArtifactNames),
-    ...v3MetadataErrors(manifest, artifacts)]
+    ...findingsErrors, ...v3MetadataErrors(manifest, artifacts)]
   return { valid: errors.length === 0, errors }
 }

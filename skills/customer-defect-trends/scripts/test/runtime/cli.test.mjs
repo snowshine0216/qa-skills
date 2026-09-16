@@ -353,7 +353,17 @@ describe('cli', () => {
       capturedPrChurn: expect.objectContaining({ receiptCount: 0, churn: 0 }),
       metrics: expect.arrayContaining([expect.objectContaining({ metricId: 'delivered-code-churn' })]),
     })
-    expect(bundle.artifacts['findings.json']).toEqual({ availability: 'not-collected', digests: [] })
+    expect(bundle.artifacts['findings.json']).toEqual({
+      schemaVersion: 'customer-defect-trends-findings/v2',
+      readiness: {
+        sourceObservations: { status: 'not-collected', reason: 'no-input', sourceDigests: [] },
+        associations: { status: 'not-collected', reason: 'no-contrast-input', sourceDigests: [] },
+        caseMechanisms: { status: 'not-collected', reason: 'no-classified-mechanisms', sourceDigests: [] },
+      },
+      sourceObservations: [],
+      associations: [],
+      caseMechanisms: [],
+    })
     expect(JSON.stringify(bundle.artifacts['findings.json'])).not.toContain('DHIN-1638')
     expect(bundle.artifacts['prevention.json']).toEqual({ availability: 'not-collected', digests: [] })
     const projection = JSON.parse(readFileSync(join(snapshotRoot, 'projections', 'manager.json'), 'utf8'))
@@ -368,6 +378,43 @@ describe('cli', () => {
     const stdout = logs.join('')
     expect(stdout).toContain('ingested cohort jira-release-25.12 (2 features, 3 test, 2 customer)\n')
     expect(stdout).toContain(`wrote ${join(snapshotRoot, 'projections', 'manager.json')}`)
+  })
+
+  it('refresh publishes a not-collected findings envelope without customer text when no contrast or observation input exists', async () => {
+    const outputRoot = tempRoot()
+    expect(await main(
+      ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE],
+      { stdout: () => {} },
+    )).toBe(0)
+    const current = currentOf(outputRoot)
+    expect(await main(
+      [
+        'ingest-cohort',
+        '--release',
+        '25.12',
+        '--output-dir',
+        outputRoot,
+        '--jira-fixture',
+        RELEASE_COHORT_FIXTURE,
+      ],
+      { stdout: () => {} },
+    )).toBe(0)
+    const bundle = await readReleaseBundle(snapshotDir(outputRoot, current.snapshotId), '25.12')
+    const findings = bundle.artifacts['findings.json']
+
+    expect(findings).toEqual({
+      schemaVersion: 'customer-defect-trends-findings/v2',
+      readiness: {
+        sourceObservations: { status: 'not-collected', reason: 'no-input', sourceDigests: [] },
+        associations: { status: 'not-collected', reason: 'no-contrast-input', sourceDigests: [] },
+        caseMechanisms: { status: 'not-collected', reason: 'no-classified-mechanisms', sourceDigests: [] },
+      },
+      sourceObservations: [],
+      associations: [],
+      caseMechanisms: [],
+    })
+    expect(JSON.stringify(findings)).not.toContain('DHIN-1638')
+    expect(bundle.artifacts['prevention.json']).toEqual({ availability: 'not-collected', digests: [] })
   })
 
   it('ingest-cohort without --release exits 2', async () => {

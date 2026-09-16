@@ -1,0 +1,298 @@
+{
+  "workItemId": "S6.5",
+  "packetDigest": "244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee",
+  "stageId": "6",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+  "branch": "codex/cdt-recovery-s6",
+  "head": "981bcd1f991feda87cd4e573bba663c9bb6bfd76",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+  "filesChanged": [
+    {
+      "path": "tools/cdt-recovery/scripts/capture.mjs",
+      "status": "changed",
+      "sha256": "3fb117bda1aec5822090c03f58cdd3dc0ec948c9e77e8c037b270e59bcc894c5"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/app.js",
+      "status": "changed",
+      "sha256": "7c20af0f41023ad4835ed83dd2c29a5ea2d77423ec082f426a3e582a6251cf01"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-findings.mjs",
+      "status": "changed",
+      "sha256": "576e5438833fa51a1b40301400e662534967fc44195e252eef3179e24d721284"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/manager-events.mjs",
+      "status": "changed",
+      "sha256": "cbf5b027a0c4fb7a46461397dee63b0db574781e1a885bfddc464ea73e3eabc7"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-prevention.mjs",
+      "status": "changed",
+      "sha256": "0218b72b14c083259ac45201dd1173a26ee6f1b6396cc2c3393e60d5f4dd5ec1"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "status": "changed",
+      "sha256": "4e3b50cfee52e8e485bd8e07e50db8ba84e43b38d9b4bf43cb74c976aca34001"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Capture.mjs",
+      "status": "new",
+      "sha256": "affddaca51b679fdf667e60030ad6223125d72bb719f8d5bdc2237a8b4885ea1"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Journeys.mjs",
+      "status": "new",
+      "sha256": "d78439a4bd4a2067f5cf46991fbfe52291fb06e7b799e9c7c2b5ffbe45318689"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Identity.mjs",
+      "status": "new",
+      "sha256": "1c8a31dd5747f0a37e6bda14d565d525d54fa9d5ec3360ba74aaf9b2462058e5"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Fulfillment.mjs",
+      "status": "new",
+      "sha256": "e565a31009f1691e7fcffcf37c463b00ab73da226e9f001960929caa2f6bc3a8"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/prepare-stage6-capture.mjs",
+      "status": "new",
+      "sha256": "fd352da2685ec22a44591d50176ae92323fce05730f90ca153edcd1ec64f072c"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs",
+      "status": "changed",
+      "sha256": "5986650debaad6bc8a2a498f58f48539167f77db4f60afe5d328b5f290007e16"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs",
+      "status": "new",
+      "sha256": "56405c1b836505411df9225d285a3f3e81bfea9005d8ab8b04ca86f0f6d5046a"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage6Capture.test.mjs",
+      "status": "new",
+      "sha256": "b01f965b05eae2adc45b9d06599f1c802a2e1e4b8db3058dbf09e393ba592e7a"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+      "status": "changed",
+      "sha256": "08b6071027522487d74122e641a622f7ed2833a7b2ac0ca64c7c86d75dc1d745"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions.spec.mjs",
+      "status": "new",
+      "sha256": "eb967ec30484759e5f57c5719b87f2c71daf2b20fef6d00b40f27edfa876d505"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions-capture.spec.mjs",
+      "status": "new",
+      "sha256": "b3ade47c21e3361bf590507ccac0bc62662ee376c644e31cf1cb0889eb6220e4"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage6-capture-helpers.mjs",
+      "status": "new",
+      "sha256": "1b1974c0104c0cbf0f1d53f3fd0ed6cce235bf2dad0add8170c6d64693cec310"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/findings.mjs",
+      "status": "new",
+      "sha256": "cdd4228d7e4c3b40d2d33e3fd52dcbac70c5a30b017e6e954407dd566891d0cc"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+      "status": "changed",
+      "sha256": "25af7a894db27460c5414e9181bfe567f10e9742b6f5ebeecf5e9cac2a3b4c5a"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/search-case-proof.mjs",
+      "status": "new",
+      "sha256": "80d9e93ba8fa80cb54096141851aaa449022113ede2ab0b2bf1fc7e88ed5c639"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/caseProofSearch.mjs",
+      "status": "new",
+      "sha256": "4c94fda5a72ca60f41009b1c745bdc7d4ab5b4ef6381dc3b90696c75a7455ea7"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/caseProofSearchConfig.mjs",
+      "status": "new",
+      "sha256": "c5664be03e60c2596fd43039cd46dc1ec22cdca49994e07fc4d6497ad4a05976"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/caseProofSearch.test.mjs",
+      "status": "new",
+      "sha256": "d33c560d75a9a100377e5f55dba038d553326eeeb2bc215d76ec4c9e0dac9f00"
+    }
+  ],
+  "titles": [
+    {
+      "name": "Stage6 fulfillment rejects unattempted proof search unlabelled synthetic lifecycle and claim rows missing from the served API",
+      "path": "tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '/tools/cdt-recovery/scripts/lib/evidence/stage6Fulfillment.mjs' imported from stage6Fulfillment.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "Stage6 fulfillment rejects unattempted proof search unlabelled synthetic lifecycle and claim rows missing from the served API",
+        "pass": true
+      }
+    },
+    {
+      "name": "Stage6 capture rejects expected identity as observation synthetic journey as live and fixture as live",
+      "path": "tools/cdt-recovery/test/evidence/stage6Capture.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected null to match object { stage: '6', mode: 'live', url: 'http://127.0.0.1:4320/?view=origins' }"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "Stage6 capture rejects expected identity as observation synthetic journey as live and fixture as live",
+        "pass": true
+      }
+    },
+    {
+      "name": "Stage6 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts",
+      "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected [] to include 'MISSING_STAGE6_FULFILLMENT'"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "closure dispatch binding > Stage6 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts",
+        "pass": true
+      }
+    },
+    {
+      "name": "case proof search reads only the manifest allowlist through node fs records typed dispositions and never publishes",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/caseProofSearch.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/runtime/caseProofSearch.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "case proof search reads only the manifest allowlist through node fs records typed dispositions and never publishes",
+        "pass": true
+      }
+    },
+    {
+      "name": "source-observation-survives-empty-contrast",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions.spec.mjs",
+      "red": null,
+      "green": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 0,
+        "discoveredFullName": "source-observation-survives-empty-contrast",
+        "pass": true
+      }
+    },
+    {
+      "name": "all-claim-kinds-retain-member-links",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions.spec.mjs",
+      "red": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 1,
+        "failingAssertionExcerpt": "Locator: [data-claim-kind=\"association\"] [data-comparison-cell]; Expected: 4; Received: 0"
+      },
+      "green": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 0,
+        "discoveredFullName": "all-claim-kinds-retain-member-links",
+        "pass": true
+      }
+    },
+    {
+      "name": "later-test-is-not-historical-proof",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions.spec.mjs",
+      "red": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: invalid node action while seeding the complete persisted fixture"
+      },
+      "green": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 0,
+        "discoveredFullName": "later-test-is-not-historical-proof",
+        "pass": true
+      }
+    },
+    {
+      "name": "proposed-action-is-not-approved",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions.spec.mjs",
+      "red": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 1,
+        "failingAssertionExcerpt": "Locator: [data-proposed-action]; Expected data-action-state: proposed; Received: null"
+      },
+      "green": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 0,
+        "discoveredFullName": "proposed-action-is-not-approved",
+        "pass": true
+      }
+    },
+    {
+      "name": "restored-C-layout-remains-unchanged",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions.spec.mjs",
+      "red": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: invalid node action while seeding the complete persisted fixture"
+      },
+      "green": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/findings-actions npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions.spec.mjs --reporter=list",
+        "exit": 0,
+        "discoveredFullName": "restored-C-layout-remains-unchanged",
+        "pass": true
+      }
+    },
+    {
+      "name": "S6-FINDINGS-ACTIONS-LIVE",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions-capture.spec.mjs",
+      "red": null,
+      "green": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/capture-tests npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions-capture.spec.mjs --reporter=list",
+        "exit": 0,
+        "discoveredFullName": "S6-FINDINGS-ACTIONS-LIVE",
+        "pass": true
+      }
+    },
+    {
+      "name": "S6-SYNTHETIC-LIFECYCLE",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/findings-actions-capture.spec.mjs",
+      "red": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/capture-tests npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions-capture.spec.mjs --reporter=list",
+        "exit": 1,
+        "failingAssertionExcerpt": "Strict mode violation: [data-claim-kind=case-mechanism] resolved to live and synthetic rows"
+      },
+      "green": {
+        "command": "env CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/playwright/customer-defect-trends-recovery/s6/capture-tests npx playwright test --config skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs findings-actions-capture.spec.mjs --reporter=list",
+        "exit": 0,
+        "discoveredFullName": "S6-SYNTHETIC-LIFECYCLE",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run tools/cdt-recovery/test/evidence/stage6Capture.test.mjs tools/cdt-recovery/test/evidence/stage6Fulfillment.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs",
+    "exit": 0,
+    "testFiles": 4,
+    "tests": 18,
+    "failed": 0,
+    "skipped": 0,
+    "stdoutExcerpt": "Test Files 4 passed (4); Tests 18 passed (18)"
+  },
+  "unresolvedClaims": []
+}

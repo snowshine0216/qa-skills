@@ -49,12 +49,12 @@ const releaseStatusHtml = (status) => {
   return `<p class="caption" data-release-load-error role="alert">${escapeHtml(status.message)}</p>`
 }
 
-const findingsHtml = () => `
-  <section data-origin-findings data-findings-release="${escapeHtml(state.featureRelease ?? projection?.features?.release ?? '')}">
-    ${renderFindings(projection.analytics?.findings, sourceObservations)}
-    ${renderPrevention(projection.analytics?.prevention)}
-  </section>
-`
+const findingsHtml = () => `<section data-origin-findings data-findings-release="${escapeHtml(state.featureRelease ?? projection?.features?.release ?? '')}">
+  ${renderFindings({
+    sourceObservations: projection.analytics?.sourceObservations ?? [], findings: projection.analytics?.findings,
+    caseMechanisms: projection.analytics?.caseMechanisms, claimReadiness: projection.analytics?.claimReadiness,
+  }, sourceObservations)}${renderPrevention(projection.analytics?.prevention)}
+</section>`
 
 const viewMain = () => {
   if (state.view === 'changes') {
@@ -68,7 +68,7 @@ const viewMain = () => {
       origins, state, releases: projection.features?.releases ?? [],
     }) + findingsHtml()
   }
-  if (state.view === 'investigation') return renderInvestigation(state)
+  if (state.view === 'investigation') return renderInvestigation({ ...state, projection })
   return [
     renderRank('deliverySurface', 'Delivery surface', projection.rankings.deliverySurface, state),
     renderRank('capability', 'Capability', projection.rankings.capability, state),

@@ -1,6 +1,7 @@
 import { escapeHtml } from '../escape.mjs'
 import { renderTestMatrix } from '../test-evidence/matrix.mjs'
 import { renderCaseDetail } from './detail.mjs'
+import { linkedActionFor } from './linked-action.mjs'
 import { renderInvestigationNodes } from './node.mjs'
 import { renderCaseQueue } from './queue.mjs'
 import { initialInvestigationState, NODE_IDS } from './state.mjs'
@@ -25,7 +26,35 @@ function supportHtml(packet) {
     </div>`
 }
 
-function actionHtml(packet) {
+function linkedActionHtml(linked) {
+  if (linked.ambiguous === true) {
+    return `
+    <div class="learning" data-proposed-action data-action-ambiguous="true">
+      <p class="eyebrow">PROPOSED LEARNING</p>
+      <b>ambiguous linked actions</b>
+      <span>${escapeHtml(linked.actionIds.join(' · '))}</span>
+    </div>`
+  }
+  return `
+    <div class="learning" data-proposed-action data-action-state="${escapeHtml(linked.state)}"
+      data-verification-status="${escapeHtml(linked.verificationStatus)}"
+      data-trial-status="${escapeHtml(linked.trialStatus)}"
+      data-effectiveness="${escapeHtml(linked.effectiveness)}">
+      <p class="eyebrow">PROPOSED LEARNING</p>
+      <b data-action-state-label>${escapeHtml(linked.state)}</b>
+      <span data-verification-label>${escapeHtml(linked.verificationStatus)}</span>
+      <span data-trial-label>${escapeHtml(linked.trialStatus)}</span>
+      <span data-effectiveness-label>${escapeHtml(linked.effectiveness)}</span>
+    </div>`
+}
+
+function actionHtml(state, packet) {
+  const linked = linkedActionFor({
+    caseKey: packet?.caseKey,
+    caseMechanisms: state.projection?.analytics?.caseMechanisms,
+    prevention: state.projection?.analytics?.prevention,
+  })
+  if (linked != null) return linkedActionHtml(linked)
   const action = actionNode(packet)
   const attempted = action?.status && action.status !== 'not-attempted'
   return `
@@ -77,7 +106,7 @@ export function renderInvestigation(state = {}) {
         ${dossierHtml({ ...state, investigation }, packet)}
         <aside class="workspace-right">
           ${supportHtml(packet)}
-          ${actionHtml(packet)}
+          ${actionHtml(state, packet)}
         </aside>
       </div>
       <button type="button" data-back-to-origins>Back to origins</button>

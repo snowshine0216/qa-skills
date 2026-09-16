@@ -10,7 +10,7 @@ import { contentDerivedBundleVersion } from '../analytics/releaseBundle.mjs'
 import { releaseCohortId } from '../analytics/releaseCohort.mjs'
 import { releaseCohortSidecar } from '../analytics/releaseCohortRead.mjs'
 import { digestOf } from '../delivery/digest.mjs'
-
+import { buildAnalyticsFindingsEnvelope } from '../investigation/assemble.mjs'
 const notCollectedArtifact = Object.freeze({ availability: 'not-collected', digests: [] })
 
 const definitionFingerprint = (config) => digestOf({
@@ -24,7 +24,6 @@ const artifactOrNotCollected = (value) => (
     ? value
     : notCollectedArtifact
 )
-
 const failedDiffCount = (prs) => (prs?.evidenceReceipts ?? [])
   .filter((receipt) => receipt.capture?.status === 'failed').length
 
@@ -155,6 +154,7 @@ const versionForBundle = ({ sources, prs, lineage, introductions, config, analyt
 
 const artifactsForBundle = ({ sources, prs, analytics, features, release }) => {
   const prEvidence = prs.evidenceReceipts ?? []
+  const investigation = analytics.investigation ?? {}
   return {
     'analytics.json': analytics,
     'features.json': features,
@@ -165,7 +165,13 @@ const artifactsForBundle = ({ sources, prs, analytics, features, release }) => {
     }),
     'evidence-ledgers.json': sources.input.evidenceLedgers ?? notCollectedArtifact,
     'evidence-attempts.json': sources.input.evidenceAttempts ?? notCollectedArtifact,
-    'findings.json': artifactOrNotCollected(analytics.investigation?.findings),
+    'findings.json': buildAnalyticsFindingsEnvelope({
+      sourceObservation: investigation.sourceObservation,
+      findings: investigation.findings,
+      dossiers: investigation.dossiers,
+      hypothesisTables: analytics.hypothesisTables,
+      claims: investigation.claims,
+    }),
     'prevention.json': artifactOrNotCollected(analytics.prevention),
   }
 }

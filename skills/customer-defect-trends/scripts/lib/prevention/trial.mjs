@@ -60,15 +60,13 @@ export function startTrial({ actions, candidate, budget } = {}) {
   if (current.active != null) {
     return refused('one-active-trial', actions, { activeId: current.active.actionId })
   }
-  if (candidate.access != null) {
-    const authority = executionAuthority({ action: candidate, access: candidate.access })
-    if (!authority.allowed) {
-      return {
-        started: false,
-        reason: 'authority-unavailable',
-        recommendation: true,
-        queue: listQueue({ actions }),
-      }
+  const authority = executionAuthority({ action: candidate, access: candidate.access })
+  if (!authority.allowed) {
+    return {
+      started: false,
+      reason: 'authority-unavailable',
+      recommendation: true,
+      queue: listQueue({ actions }),
     }
   }
   const action = { ...candidate, trialStatus: 'active', budget }

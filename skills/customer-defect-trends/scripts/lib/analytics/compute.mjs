@@ -14,6 +14,7 @@ import { assembleDriverAnalytics } from '../investigation/assemble.mjs'
 import { assemblePrevention } from '../prevention/assemble.mjs'
 import { completeMetricSet, extractMemberships, placeholderCensus, stampMetric } from './assemble.mjs'
 import { buildHypothesisInputs } from './hypothesisInputs.mjs'
+import { buildHypothesisTables } from './hypothesisTables.mjs'
 
 function windowOf(input) {
   const asOf = input.asOf ?? input.window?.asOf ?? input.census?.window?.asOf ?? null
@@ -116,6 +117,19 @@ function hypothesisInputsOf(input, timing) {
   })
 }
 
+function hypothesisTablesOf(input, timing) {
+  if (input.sources == null && input.comparisonPolicy?.hypothesisIds == null) return null
+  return buildHypothesisTables({
+    ...input,
+    units: input.eligibility?.units ?? input.units,
+    windowDays: timing.windowDays,
+    asOf: timing.asOf,
+    cutoffAt: timing.cutoffAt,
+    proofCoverage: input.proofCoverage ?? input.eligibility?.proofCoverage,
+    scope: input.eligibility?.scope ?? input.scope,
+  })
+}
+
 function metricLayers(input, snapshotId, sourceDigests, timing, census, families, parts, extras) {
   return [
     splitCensusForWindow({ census, windowDays: timing.windowDays, asOf: timing.asOf }).volumeMetric,
@@ -152,6 +166,7 @@ export function computeAnalytics(input = {}) {
   const driver = assembleDriverAnalytics(input, timing)
   const prevention = assemblePrevention(input)
   const hypothesisInputs = hypothesisInputsOf(input, timing)
+  const hypothesisTables = hypothesisTablesOf(input, timing)
   return {
     metrics: packed.metrics,
     families,
@@ -165,6 +180,7 @@ export function computeAnalytics(input = {}) {
     investigation: driver.investigation,
     census: censusForWrite,
     ...(hypothesisInputs ? { hypothesisInputs } : {}),
+    ...(hypothesisTables ? { hypothesisTables } : {}),
     ...(prevention ? { prevention } : {}),
   }
 }

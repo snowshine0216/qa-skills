@@ -4,6 +4,7 @@ import { validatePersonalInstallationReceipt } from './installation.mjs'
 import { validateEvidenceLineage as validateLineage } from './evidenceLineage.mjs'
 import { readEvidenceLineageState as readRuntimeLineageState } from './runtime.mjs'
 import { evaluateStage5FulfillmentEvidence } from './stage5Fulfillment.mjs'
+import { evaluateStage6FulfillmentEvidence } from './stage6Fulfillment.mjs'
 
 async function loadInstallation({ contract, receipts, readArtifact, installationReaders, validators }) {
   if (!contract.personalRepository) return { valid: true, digest: null, issues: [] }
@@ -81,7 +82,9 @@ function closureEvidence(context) {
     currentInventoryDigest: bindings.currentInventoryDigest,
     ownershipDigest: bindings.ownershipDigest,
   }, ...(lineage ? { lineage: lineage.lineage } : {}) })
-  const fulfillment = evaluateStage5FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact })
+  const fulfillment = String(stage?.id) === '6'
+    ? evaluateStage6FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact })
+    : evaluateStage5FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact })
   return { effectiveReceipts, receiptValidation, evidence, fulfillment }
 }
 

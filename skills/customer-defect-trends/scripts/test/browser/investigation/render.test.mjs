@@ -55,6 +55,7 @@ const stateOf = (overrides = {}) => ({
   reportBuild: '25.12',
   selectedCase: overrides.selectedCase ?? 'BCIN-6936',
   origin: overrides.origin ?? null,
+  projection: overrides.projection ?? null,
   investigation: {
     queue: overrides.queue ?? [
       queueRow('BCIN-6936', { source: { kind: 'feature', id: 'BCIN-9122', release: '25.11' } }),
@@ -79,6 +80,42 @@ const stateOf = (overrides = {}) => ({
 const nodeOrder = (html) => [...html.matchAll(/data-node-id="([^"]+)"/g)].map((row) => row[1])
 
 describe('investigation workspace render', () => {
+  it('action slot shows linked proposal state without implying approval or implementation and keeps six node order', () => {
+    const linked = renderInvestigation(stateOf({
+      projection: {
+        analytics: {
+          caseMechanisms: [],
+          prevention: {
+            actions: [{
+              actionId: 'action-proposed',
+              state: 'proposed',
+              version: 'v1',
+              verification: { status: 'unverified' },
+              trialStatus: 'backlog',
+              effectiveness: { label: 'not-evaluable' },
+              links: { caseKeys: ['BCIN-6936'], findingIds: [] },
+            }],
+          },
+        },
+      },
+    }))
+    const action = linked.match(/<div class="learning" data-proposed-action[\s\S]*?<\/div>/)?.[0] ?? ''
+
+    expect(action).toMatch(/data-action-state="proposed"/)
+    expect(action).toMatch(/data-verification-status="unverified"/)
+    expect(action).toMatch(/data-trial-status="backlog"/)
+    expect(action).toMatch(/data-effectiveness="not-evaluable"/)
+    expect(action).toMatch(/proposed/)
+    expect(action).toMatch(/unverified/)
+    expect(action).toMatch(/backlog/)
+    expect(action).toMatch(/not-evaluable/)
+    expect(action).not.toMatch(/approved|implemented/)
+    expect(nodeOrder(linked)).toEqual([...NODE_IDS])
+
+    const unlinked = renderInvestigation(stateOf())
+    expect(unlinked.match(/data-proposed-action[\s\S]*?<\/div>/)?.[0]).toMatch(/not-attempted/)
+  })
+
   it('six nodes are present and ordered for every ticket', () => {
     for (const caseKey of ['BCIN-6936', 'BCIN-6968', 'BCDA-9507', 'BCDA-8065', 'BCFR-4871', 'BCED-4942']) {
       const html = renderInvestigation(stateOf({
