@@ -2,12 +2,12 @@
 
 Packet: `s2-work-items.json` (revision 1 reviewed 2026-09-16; revision 2 incorporates every
 disposition below). Checker: `check-readiness.mjs` on rev 2 reports **0 structural issues** and
-**2 open material decisions** (OD-1, OD-2) that block implementation until the operator decides.
+**0 open material decisions** — OD-1 and OD-2 were approved by the operator on 2026-09-16 (recommendations adopted).
 The cold implementer review was produced by an independent subagent given only the packet, the
 plan and the source checkout at `eb891f2a4` (S1 merged); the cross-stage review and OR-1 were
 produced by the orchestrator against the same checkout.
 
-## Open material decisions (operator)
+## Material decisions (approved by operator 2026-09-16)
 
 | Id | Item | Question | Recommendation |
 |---|---|---|---|
@@ -72,7 +72,6 @@ skips `source: 'clone'`; cleanup is Stage 4 / inventory follow-up).
 
 ## Verdict
 
-Rev 2 is implementation-ready **once OD-1 and OD-2 are approved** (or overridden, in which case
-S2.1/S2.2 are re-planned). No blocker remains; every RED test runs from a fresh clone given the
+Rev 2 is implementation-ready: OD-1 and OD-2 approved 2026-09-16, checker `ready: true`. No blocker remains; every RED test runs from a fresh clone given the
 committed sanitized plan text and `regenerate.mjs`. Manifest-builder, fixture-group, freeze and
 scheduler code stay untouched by design.

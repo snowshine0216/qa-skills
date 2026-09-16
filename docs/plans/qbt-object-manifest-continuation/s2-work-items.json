@@ -3,7 +3,7 @@
   "plan": "docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md",
   "stage": "S2",
   "revision": 2,
-  "revisionNote": "Revision 2 resolves cold-implementer findings CI-1..CI-28, cross-stage findings XS-1..XS-7 and orchestrator finding OR-1 recorded in s2-readiness-review.md. OD-1 and OD-2 remain material and open for operator approval; OD-3/OD-4 carry recommendations. Deviations from the plan's literal Stage 2 text: (OD-1) clones are minted at Stage 2.7 by rewriting objects_to_create bindings, not inside the freeze; (OD-2) the operator override is a plan-level `Fixture isolation:` declaration, not a `Requires fixture capabilities:` token. All counts were computed on 2026-09-16 by running the current builders over the sanitized bcin9446 fixture plus the 44cca384 plan text.",
+  "revisionNote": "Revision 2 resolves cold-implementer findings CI-1..CI-28, cross-stage findings XS-1..XS-7 and orchestrator finding OR-1 recorded in s2-readiness-review.md. OD-1 and OD-2 were approved by the operator on 2026-09-16 (recommendations adopted); OD-3/OD-4 carry recommendations. Deviations from the plan's literal Stage 2 text: (OD-1) clones are minted at Stage 2.7 by rewriting objects_to_create bindings, not inside the freeze; (OD-2) the operator override is a plan-level `Fixture isolation:` declaration, not a `Requires fixture capabilities:` token. All counts were computed on 2026-09-16 by running the current builders over the sanitized bcin9446 fixture plus the 44cca384 plan text.",
   "requirements": {
     "R1": "After Stage 2.7, no fixture alias is bound to checks of two different scenarios when at least one of those scenarios mutates it: every binding whose scenario derives 'mutate' (and is not declared shared) names a clone alias owned by exactly one (scenario, surface); the authoring and consumption units of that scenario share the clone (409eed87 shape, serialized by requires_artifact).",
     "R2": "The clones are visible and decidable at Stage 4.5: test_objects_manifest.{json,md} carries one row per clone alias (clone_of, isolation 'exclusive', owner scenario, default decision), a 'Fixture diversity' section, and zero SHARED_MUTABLE_FIXTURE warnings on the bcin9446 corpus.",
@@ -559,9 +559,10 @@
         {
           "id": "OD-2",
           "owner": "operator (xuyin)",
-          "material": true,
+          "material": false,
           "question": "Override channel: plan-level `Fixture isolation: shared|exclusive` declaration (this packet) vs the plan's `Requires fixture capabilities: isolated-clone` token.",
-          "recommendation": "Declaration. The capability token would be flagged by qa-plan-orchestrator's fixtureCompatibilityContract as unsatisfied by every fixture (evidence above) and QPO grammar is out of scope. Reversal cost is low: the declaration parser is one regex plus one leading-declaration branch."
+          "recommendation": "Declaration. The capability token would be flagged by qa-plan-orchestrator's fixtureCompatibilityContract as unsatisfied by every fixture (evidence above) and QPO grammar is out of scope. Reversal cost is low: the declaration parser is one regex plus one leading-declaration branch.",
+          "resolution": "Approved by operator 2026-09-16: recommendation adopted."
         }
       ]
     },
@@ -837,9 +838,10 @@
         {
           "id": "OD-1",
           "owner": "operator (xuyin)",
-          "material": true,
+          "material": false,
           "question": "Mint clones at Stage 2.7 by rewriting objects_to_create bindings (this packet) vs inside the freeze as the plan's S2.2 text says.",
-          "recommendation": "Stage 2.7. The manifest Stage 4.5 approves must show the clone rows, and the freeze runs after approval; minting at 2.7 also means manifestBuilder/fixtureGroups need zero edits, so A3 holds trivially. Consequence to accept: the plan's 'one fixture_group per mutating unit' becomes 'one group per clone-bound (surface, mode, clone)', and the 3 RPT_NormalObjectPrompt consumption checks that were conditional today become required canaries of their own clone groups (5 groups instead of 2; +3 required checks)."
+          "recommendation": "Stage 2.7. The manifest Stage 4.5 approves must show the clone rows, and the freeze runs after approval; minting at 2.7 also means manifestBuilder/fixtureGroups need zero edits, so A3 holds trivially. Consequence to accept: the plan's 'one fixture_group per mutating unit' becomes 'one group per clone-bound (surface, mode, clone)', and the 3 RPT_NormalObjectPrompt consumption checks that were conditional today become required canaries of their own clone groups (5 groups instead of 2; +3 required checks).",
+          "resolution": "Approved by operator 2026-09-16: recommendation adopted."
         },
         {
           "id": "OD-3",
