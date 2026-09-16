@@ -1,0 +1,181 @@
+{
+  "workItemId": "S6.2",
+  "packetDigest": "244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee",
+  "stageId": "6",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+  "branch": "codex/cdt-recovery-s6",
+  "head": "981bcd1f991feda87cd4e573bba663c9bb6bfd76",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs",
+  "filesChanged": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/findings.mjs",
+      "status": "new",
+      "sha256": "4693aaa91aa99228a59f388c2971595be0c5ae778af071446fca67eec0ff4c07"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/quantitative.mjs",
+      "status": "changed",
+      "sha256": "8ee3c96b367502b632d4c46e29c90ca23415339bc2b1d5fd122aec7b34657def"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/projection/releaseBundle.mjs",
+      "status": "changed",
+      "sha256": "97fdc9c063e3ece99f8dce37e43d67f157fcd217ddc41e2d1178bfa55a8c83d8"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/http/investigation.mjs",
+      "status": "changed",
+      "sha256": "8b72d2a44d9ac580e2837fc44b43e64b16c39a1994be6daf6ae23be14baebfa0"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/ingestBundle.mjs",
+      "status": "changed",
+      "sha256": "5336cd8051f4d16df41753ff941722fd0efa8332af03c94e8ffce35ddbb2265e"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/assemble.mjs",
+      "status": "changed",
+      "sha256": "b3bb8960fc398f875ef681b22b525aea5ffc69fb227e5e542093899d8f907ebc"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/render-findings.mjs",
+      "status": "changed",
+      "sha256": "185a8715d04f6c034f8caefe8a4fd69571d2a8e737bc5c7dc1d010bd48af8d2b"
+    },
+    {
+      "path": "skills/customer-defect-trends/static/app.js",
+      "status": "changed",
+      "sha256": "c717bdedbae981818f4066c97f834978610eea82caf961000ef98b8e057ee832"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/findings.test.mjs",
+      "status": "new",
+      "sha256": "5bad73e40064b3c29f411ad2405edc9f7c9dcf52d1347d08866f9eb03931526f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+      "status": "changed",
+      "sha256": "c1a5f425805e34c24ad7fd4464ed8bc0341534276a6fc2456071bc2877f824fe"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs",
+      "status": "changed",
+      "sha256": "218f97a0a557649d1a79786e5037002bec05a2a0d4ac94d9265e99d299c07d5a"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+      "status": "changed",
+      "sha256": "c74dc1594b52147e815dc23f97e355bd19e8616ee460766f909cb15e185b8c81"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs",
+      "status": "changed",
+      "sha256": "9889148fba8028c4f4b612f2b2e6cd28397c8e06ffa3bfe99c887d43ea0afd06"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs",
+      "status": "changed",
+      "sha256": "6b5de0e372d9616c3d826819c539b69f6906be7b63afa177507fe756c40e3877"
+    }
+  ],
+  "titles": [
+    {
+      "name": "one observation one association and one proven case coexist as separate typed collections with exact members",
+      "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected findings [FAM-1 introduction] to deeply equal one association containing the golden cells; caseMechanisms was not projected."
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "projectQuantitative > one observation one association and one proven case coexist as separate typed collections with exact members",
+        "pass": true
+      }
+    },
+    {
+      "name": "projectFindings adapts a legacy contrast-only artifact without inventing observations or mechanisms",
+      "path": "skills/customer-defect-trends/scripts/test/projection/findings.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '/skills/customer-defect-trends/scripts/lib/projection/findings.mjs' imported from projection/findings.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "projectFindings > projectFindings adapts a legacy contrast-only artifact without inventing observations or mechanisms",
+        "pass": true
+      }
+    },
+    {
+      "name": "selected release list and detail serve three claim collections from the persisted findings envelope",
+      "path": "skills/customer-defect-trends/scripts/test/http/investigation.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "Expected sourceObservations, associations, caseMechanisms and captured readiness; received no observations or mechanisms and findings contained the FAM-1 dossier."
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "GET /api/investigation same-snapshot pin > selected release list and detail serve three claim collections from the persisted findings envelope",
+        "pass": true
+      }
+    },
+    {
+      "name": "renders source observation descriptive association and case mechanism with distinct kind labels member links and named acquisition gaps",
+      "path": "skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected '' to match /data-claim-kind=\"source-observation\"[\\s\\S]*Source observation/"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "renderFindings > renders source observation descriptive association and case mechanism with distinct kind labels member links and named acquisition gaps",
+        "pass": true
+      }
+    },
+    {
+      "name": "finding drawer shows claim kind proof status and mechanism evidence refs without causal wording for associations",
+      "path": "skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected the finding drawer HTML to match /Claim kind/; received only Claim and Uncertainty fields."
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "renderDrawer > finding drawer shows claim kind proof status and mechanism evidence refs without causal wording for associations",
+        "pass": true
+      }
+    },
+    {
+      "name": "keeps findings claimKind association unless the input already has another kind and never upgrades to causal wording",
+      "path": "skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "projectQuantitative > keeps findings claimKind association unless the input already has another kind and never upgrades to causal wording",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/projection/findings.test.mjs skills/customer-defect-trends/scripts/test/projection/quantitative.test.mjs skills/customer-defect-trends/scripts/test/projection/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/http/investigation.test.mjs skills/customer-defect-trends/scripts/test/browser/render-findings.test.mjs skills/customer-defect-trends/scripts/test/browser/render-drawer.test.mjs --reporter=verbose",
+    "exit": 0,
+    "testFiles": 6,
+    "tests": 35,
+    "failed": 0,
+    "skipped": 0,
+    "stdoutExcerpt": "Test Files  6 passed (6)\nTests  35 passed (35)"
+  },
+  "unresolvedClaims": []
+}

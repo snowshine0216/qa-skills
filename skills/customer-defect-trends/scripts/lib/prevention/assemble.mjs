@@ -37,6 +37,29 @@ function actionVerification(action, spec) {
   return action.verification ?? spec.verifications?.[action.actionId] ?? null
 }
 
+const strings = (value) =>
+  (Array.isArray(value) ? value : []).filter((item) => typeof item === 'string')
+
+function actionLinks(action) {
+  return {
+    caseKeys: [...new Set([
+      ...strings(action?.links?.caseKeys),
+      ...strings(action?.supportedGap?.caseKeys),
+    ])],
+    findingIds: [...new Set([
+      ...strings(action?.links?.findingIds),
+      ...strings(action?.hypothesis?.findingIds),
+    ])],
+  }
+}
+
+function linkedAction(action) {
+  return {
+    ...action,
+    links: actionLinks(action),
+  }
+}
+
 function trialView(queue, action, spec) {
   return {
     ...queue,
@@ -51,15 +74,24 @@ function trialView(queue, action, spec) {
 }
 
 function recommendationsOf(spec, actions, queue, adoption) {
-  return actions.map((action) => recommendDecision({
-    action,
-    queue,
-    verification: actionVerification(action, spec),
-    adoption,
-    outcomes: spec.outcomes ?? action.outcomes ?? null,
-    costs: spec.costs ?? action.costs,
-    budget: action.budget ?? spec.budget,
-  }))
+  return actions.map((action) => {
+    const verification = actionVerification(action, spec)
+    const recommendation = recommendDecision({
+      action,
+      queue,
+      verification,
+      adoption,
+      outcomes: spec.outcomes ?? action.outcomes ?? null,
+      costs: spec.costs ?? action.costs,
+      budget: action.budget ?? spec.budget,
+    })
+    return {
+      ...recommendation,
+      actionState: action.state ?? 'proposed',
+      verificationStatus: verification?.status ?? 'unverified',
+      trialStatus: action.trialStatus ?? 'backlog',
+    }
+  })
 }
 
 function dossiersOf(spec, actions, queue, adoption, evaluation) {
@@ -78,7 +110,7 @@ function dossiersOf(spec, actions, queue, adoption, evaluation) {
 export function assemblePrevention(input = {}) {
   const spec = input.prevention
   if (spec == null) return null
-  const actions = spec.actions ?? []
+  const actions = (spec.actions ?? []).map(linkedAction)
   const queue = listQueue({ actions })
   const evaluation = resolveEvaluation(spec)
   const metrics = assemblePreventionMetrics({

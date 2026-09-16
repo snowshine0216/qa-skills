@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
-import { createServer } from 'node:http'
 import { mkdir, readFile, unlink } from 'node:fs/promises'
-import { dirname, extname, relative, resolve, sep } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadSourceConfig } from '../../../lib/source/jql.mjs'
 import { loadFixtureAdapter } from '../../../lib/source/fixture.mjs'
@@ -19,8 +18,10 @@ import { createTrendsServer } from '../../../lib/http/server.mjs'
 import { managerProjectionPath } from '../../../lib/projection/write.mjs'
 import { readJson as readStoredJson, writeJsonAtomic } from '../../../../../../lib/json-io.mjs'
 import { seedApplicabilityFixture } from './fixtures/applicability.mjs'
+import { createFindingsProjectionReader, seedFindingsFixture } from './fixtures/findings.mjs'
 import { seedInvestigationFixture } from './fixtures/investigation.mjs'
 import { seedOriginFixture } from './fixtures/origins.mjs'
+import { startReferenceServer } from './stage6-capture-helpers.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = resolve(here, '../../../../../..')
@@ -51,33 +52,6 @@ const listen = (server, { host = '127.0.0.1', port = 0 } = {}) => new Promise((r
 
 const close = server => new Promise((resolveClose, reject) =>
   server.close(error => error ? reject(error) : resolveClose()))
-
-const referenceResponse = async (root, request, response) => {
-  const pathname = new URL(request.url ?? '/', 'http://local').pathname
-  const path = resolve(root, pathname === '/' ? 'index.html' : pathname.slice(1))
-  const rel = relative(root, path)
-  if (rel.startsWith('..') || rel.startsWith(`..${sep}`)) {
-    response.writeHead(404).end()
-    return
-  }
-  const types = { '.html': 'text/html', '.css': 'text/css', '.mjs': 'text/javascript', '.woff2': 'font/woff2' }
-  try {
-    response.writeHead(200, { 'Content-Type': types[extname(path)] ?? 'application/octet-stream' })
-    response.end(await readFile(path))
-  } catch {
-    response.writeHead(404).end()
-  }
-}
-
-const startReferenceServer = async manifest => {
-  const index = manifest.derivatives.find(row => row.path.includes('recovery-reference/index.html'))
-  const root = dirname(resolve(repositoryRoot, index.path))
-  const server = createServer((request, response) => {
-    referenceResponse(root, request, response).catch(() => response.writeHead(500).end())
-  })
-  await listen(server)
-  return { server, url: `http://127.0.0.1:${server.address().port}` }
-}
 
 const publishFixtureBundle = async ({ manifest, snapshotRoot, snapshotId }) => {
   const artifactPath = resolve(repositoryRoot, manifest.derivatives[0].path)
@@ -147,7 +121,8 @@ export const inspectPersistedState = async paths => ({
 
 export const startPersistedServer = async ({
   outputRoot, host = '127.0.0.1', port = 0, stage1 = false, seedOrigins = false,
-  seedInvestigation = false, seedApplicability = false,
+  seedInvestigation = false, seedApplicability = false, seedFindings = false,
+  findingsVariant = 'complete',
 }) => {
   const manifest = await verifiedManifest()
   const published = await runRefresh({
@@ -161,24 +136,35 @@ export const startPersistedServer = async ({
   const bundle = stage1
     ? (await publishS1Fixtures({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId }), await readReleaseBundle(publishedRoot, '25.12'))
     : await publishFixtureBundle({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
-  if (seedOrigins || seedInvestigation || seedApplicability) {
+  if (seedOrigins || seedInvestigation || seedApplicability || seedFindings) {
     await seedOriginFixture({
       outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId,
     })
   }
-  const investigation = seedInvestigation
+  const investigation = (seedInvestigation || seedFindings)
     ? await seedInvestigationFixture({ outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
     : null
   const applicability = seedApplicability
     ? await seedApplicabilityFixture({ outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
     : null
-  const identityBundle = (seedOrigins || seedInvestigation)
+  const findings = seedFindings
+    ? await seedFindingsFixture({ outputRoot, variant: findingsVariant })
+    : null
+  const identityBundle = (seedOrigins || seedInvestigation || seedFindings)
     ? await readReleaseBundle(publishedRoot, '25.12')
     : bundle
-  const server = createTrendsServer(createTrendsHttpOptions({ outputRoot }))
+  const readProjection = findings
+    ? createFindingsProjectionReader({ outputRoot, findings })
+    : null
+  const server = createTrendsServer(createTrendsHttpOptions({
+    outputRoot,
+    runtime: readProjection ? { readProjection } : {},
+  }))
   await listen(server, { host, port })
   let reference
-  try { reference = await startReferenceServer(manifest) } catch (error) {
+  try {
+    reference = await startReferenceServer({ manifest, repositoryRoot, listen })
+  } catch (error) {
     await close(server); throw error
   }
   const paths = {
@@ -196,6 +182,7 @@ export const startPersistedServer = async ({
     },
     investigation,
     applicability,
+    findings,
     outputRoot,
     close: () => Promise.all([close(server), close(reference.server)]),
   }

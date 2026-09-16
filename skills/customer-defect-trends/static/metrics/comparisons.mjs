@@ -8,7 +8,7 @@ export function comparisonSurfaces(findings = []) {
 }
 
 const comparableOf = (findings = []) =>
-  (findings ?? []).filter((row) => row?.comparison?.cells)
+  (findings ?? []).filter((row) => row?.comparison?.cells || row?.cells || row?.gate)
 
 export function withComparisonSurface(state, surface) {
   if ((state.comparisonSurface ?? null) === surface) return state
@@ -25,11 +25,17 @@ const boundText = (bound) => {
 
 const cellButton = (finding, key, cell) => {
   const ids = Array.isArray(cell?.ids) ? cell.ids : []
-  return `<button type="button" data-comparison-cell="${escapeHtml(key)}" data-comparison-id="${escapeHtml(finding.familyId ?? '')}">${escapeHtml(key)} · ${ids.length}</button>`
+  return `<button type="button" data-comparison-cell="${escapeHtml(key)}" data-comparison-id="${escapeHtml(comparisonIdOf(finding))}">${escapeHtml(key)} · ${ids.length}</button>`
 }
 
 const kindOf = (finding) => finding.demonstrationKind ?? finding.comparison?.demonstrationKind ?? 'release-evidence'
 const surfaceOf = (finding) => finding.surface ?? finding.comparison?.surface ?? 'unspecified'
+const comparisonIdOf = (finding) => finding.familyId ?? finding.hypothesisId ?? finding.findingId ?? ''
+const comparisonOf = (finding) => finding.comparison ?? {
+  cells: finding.cells,
+  exclusions: finding.excludedRows,
+  uncertainty: finding.uncertainty,
+}
 
 const uncertaintyHtml = (comparison = {}) => {
   const uncertainty = comparison.uncertainty ?? {}
@@ -52,15 +58,28 @@ const exclusionList = (exclusions) => `
   </ul>
 `
 
-const findingCard = (finding) => {
-  const comparison = finding.comparison ?? {}
-  const cells = comparison.cells ?? {}
+const gateHtml = (finding) => {
+  if (finding.gate == null) return ''
+  const missing = (finding.gate.missing ?? []).join(', ')
   return `
-    <article data-comparison data-comparison-id="${escapeHtml(finding.familyId ?? '')}" data-comparison-kind="${escapeHtml(kindOf(finding))}" data-comparison-surface="${escapeHtml(surfaceOf(finding))}">
-      <h3>${escapeHtml(finding.familyId ?? 'Comparison')}</h3>
+    <p data-hypothesis-gate="${escapeHtml(finding.gate.status ?? 'not-evaluable')}">
+      ${escapeHtml(finding.gate.reason ?? finding.gate.status ?? '—')}${missing ? ` · ${escapeHtml(missing)}` : ''}
+    </p>
+    <p data-comparison-exploratory="${finding.exploratory === true}">${finding.exploratory === true ? 'Exploratory' : 'Confirmatory'}</p>
+  `
+}
+
+const findingCard = (finding) => {
+  const comparison = comparisonOf(finding)
+  const cells = comparison.cells ?? {}
+  const isEvaluable = finding.gate?.status !== 'not-evaluable'
+  return `
+    <article data-comparison data-comparison-id="${escapeHtml(comparisonIdOf(finding))}" data-comparison-kind="${escapeHtml(kindOf(finding))}" data-comparison-surface="${escapeHtml(surfaceOf(finding))}">
+      <h3>${escapeHtml(comparisonIdOf(finding) || 'Comparison')}</h3>
       <p class="caption">${kindOf(finding) === 'hermetic-demonstration' ? 'Hermetic eligible demonstration — not actual release evidence.' : 'Actual release comparison evidence.'}</p>
+      ${gateHtml(finding)}
       ${uncertaintyHtml(comparison)}
-      <div data-comparison-cells>${CELL_KEYS.map((key) => cellButton(finding, key, cells[key])).join('')}</div>
+      ${isEvaluable ? `<div data-comparison-cells>${CELL_KEYS.map((key) => cellButton(finding, key, cells[key])).join('')}</div>` : ''}
       ${exclusionList(comparison.exclusions)}
     </article>
   `
@@ -86,16 +105,17 @@ export function renderComparisons(findings, state = {}) {
 }
 
 export function comparisonCellMembers(findings, comparisonId, cellKey) {
-  const finding = comparableOf(findings).find((row) => row.familyId === comparisonId)
-  const cell = finding?.comparison?.cells?.[cellKey]
-  const exclusions = finding?.comparison?.exclusions ?? []
+  const finding = comparableOf(findings).find((row) => comparisonIdOf(row) === comparisonId)
+  const comparison = finding == null ? null : comparisonOf(finding)
+  const cell = comparison?.cells?.[cellKey]
+  const exclusions = comparison?.exclusions ?? []
   return {
     metricId: `${comparisonId}:${cellKey}`,
     membership: {
       numeratorIds: [...(cell?.ids ?? [])],
       denominatorIds: exclusions.map((row) => row.id).filter(Boolean),
     },
-    comparison: finding?.comparison ?? null,
+    comparison,
     demonstrationKind: finding?.demonstrationKind ?? null,
   }
 }

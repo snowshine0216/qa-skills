@@ -41,7 +41,7 @@ export function parseCaptureArgv(argv) {
     const url = new URL(values['--url'])
     if (!/^\d+$/.test(values['--stage'] ?? '') || !['http:', 'https:'].includes(url.protocol)) return null
     const stage = values['--stage']; const flags = Object.keys(values)
-    if (stage === '2' || stage === '3' || stage === '4' || stage === '5') {
+    if (stage === '2' || stage === '3' || stage === '4' || stage === '5' || stage === '6') {
       if (flags.some(flag => !STAGE2_FLAGS.has(flag))) return null
       return { stage, url: url.href, mode: values['--mode'], outputRoot: values['--output-root'], identityPath: values['--identity'] }
     }

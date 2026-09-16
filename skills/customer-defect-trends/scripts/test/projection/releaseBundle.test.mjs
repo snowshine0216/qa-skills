@@ -65,6 +65,36 @@ const completeBundle = () => {
 }
 
 describe('projectReleaseBundle', () => {
+  it('keeps a persisted findings envelope readable when metric certification is unavailable', () => {
+    const findings = {
+      schemaVersion: 'customer-defect-trends-findings/v2',
+      readiness: {
+        sourceObservations: { status: 'not-collected', reason: 'no-input', sourceDigests: [] },
+        associations: { status: 'captured', reason: null, sourceDigests: [] },
+        caseMechanisms: { status: 'not-collected', reason: 'no-classified-mechanisms', sourceDigests: [] },
+      },
+      sourceObservations: [],
+      associations: [{
+        findingId: 'association:partial-scope',
+        familyId: 'FAM-PARTIAL',
+        claimKind: 'association',
+        table: { riskDifference: null, riskRatio: null },
+      }],
+      caseMechanisms: [],
+    }
+    const result = projectReleaseBundle(base, '25.12', {
+      availability: 'partial',
+      version: 'partial-findings',
+      artifacts: { 'findings.json': findings },
+    })
+    expect(result.analytics).toMatchObject({
+      findings: [{ familyId: 'FAM-PARTIAL', claimKind: 'association' }],
+      caseMechanisms: [],
+      claimReadiness: { associations: { status: 'captured' } },
+    })
+    expect(result.analytics.metrics).toEqual([])
+  })
+
   it('replaces only release-scoped fields with one selected complete bundle', () => {
     const result = projectReleaseBundle(base, '25.11', completeBundle())
     expect(result.strip).toEqual(base.strip)

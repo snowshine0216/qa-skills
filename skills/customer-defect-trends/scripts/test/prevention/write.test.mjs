@@ -90,7 +90,7 @@ describe('writePreventionSnapshot same-snapshot pin', () => {
     })
     const started = startTrial({
       actions: freeze([detection, second]),
-      candidate: detection,
+      candidate: freeze({ ...detection, access: { available: true } }),
       budget: BUDGET,
     })
     const withdrawn = withdrawClaim({

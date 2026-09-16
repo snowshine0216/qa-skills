@@ -1,0 +1,141 @@
+{
+  "workItemId": "S6.1",
+  "packetDigest": "244bb5a11f131c89ca934752481aaa1b0a1f6992233b11ae4c6d0bdaff63abee",
+  "stageId": "6",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills",
+  "branch": "codex/cdt-recovery-s6",
+  "head": "981bcd1f991feda87cd4e573bba663c9bb6bfd76",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+  "filesChanged": [
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/findingsEnvelope.mjs",
+      "status": "new",
+      "sha256": "7fe2a5f26a6e49b25e531a3e14fa4dd2416143270893f86dacbb5d1a49519038"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/schema.mjs",
+      "status": "changed",
+      "sha256": "80c742b2b786974fbfac576cec6c1a26f4bbc4de9593d5a2f862ea6bc6b8766f"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/ingestBundle.mjs",
+      "status": "changed",
+      "sha256": "03ed69c00951d8e1d012a01133d14f5a31f23a506ccb1258c7b97efd32bfc32d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseBundle.mjs",
+      "status": "changed",
+      "sha256": "d1305efe25167238a11bba4cd16aa5446e51c02eae540e670ebef055233d60e1"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/investigation/observations.mjs",
+      "status": "changed",
+      "sha256": "6ed4995bcfc113b7e6b0d3748cab5ede5bc291be3c5758813578c69f9ba873ba"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs",
+      "status": "new",
+      "sha256": "75185f3ec48c26cd4b03bd9d499b2943784e88fc913be8ddc6ccc2053b3c189c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs",
+      "status": "changed",
+      "sha256": "b1c19953616fb21e49bfef098082d5cf6e00b66dafc9bfd0d17752c0465e100d"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "status": "changed",
+      "sha256": "5ee9cbe7fa9acc525c2de082698e948c47d6d72b7619b1af87e9042984497bfd"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs",
+      "status": "changed",
+      "sha256": "fead5dfa100d353ee52117cb2dd5b131861d081fd1c47d6e3b72d9afa53b51e9"
+    }
+  ],
+  "titles": [
+    {
+      "name": "findings envelope keeps a supported source observation when contrasts and dossiers are empty and never treats legacy absence as zero findings",
+      "path": "skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/investigation/findingsEnvelope.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s6/qa-skills/skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "findings envelope > findings envelope keeps a supported source observation when contrasts and dossiers are empty and never treats legacy absence as zero findings",
+        "pass": true
+      }
+    },
+    {
+      "name": "release bundle persists a findings v2 envelope whose digest and observation survive the persisted reader round-trip",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "TypeError: Cannot read properties of undefined (reading '0')"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "persisted source evidence > release bundle persists a findings v2 envelope whose digest and observation survive the persisted reader round-trip",
+        "pass": true
+      }
+    },
+    {
+      "name": "rejects a findings envelope with unknown schema version duplicate finding ids or non-array collections before publication",
+      "path": "skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected true to be false // Object.is equality; Expected false, Received true"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "release bundle manifest > rejects a findings envelope with unknown schema version duplicate finding ids or non-array collections before publication",
+        "pass": true
+      }
+    },
+    {
+      "name": "discloses 6 earlier sources, 58 unknown outcomes, scope, limits, and exact contributors",
+      "path": "skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "buildSourceObservation > discloses 6 earlier sources, 58 unknown outcomes, scope, limits, and exact contributors",
+        "pass": true
+      }
+    },
+    {
+      "name": "refresh publishes a not-collected findings envelope without customer text when no contrast or observation input exists",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected { availability: 'not-collected', …(1) } to deeply equal { …(5) }"
+      },
+      "green": {
+        "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "cli > refresh publishes a not-collected findings envelope without customer text when no contrast or observation input exists",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run skills/customer-defect-trends/scripts/test/investigation/findingsEnvelope.test.mjs skills/customer-defect-trends/scripts/test/runtime/ingestBundle.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs skills/customer-defect-trends/scripts/test/analytics/releaseBundle.test.mjs skills/customer-defect-trends/scripts/test/investigation/observations.test.mjs --reporter=verbose",
+    "exit": 0,
+    "testFiles": 5,
+    "tests": 37,
+    "failed": 0,
+    "skipped": 0,
+    "stdoutExcerpt": "Test Files  5 passed (5)\nTests  37 passed (37)"
+  },
+  "unresolvedClaims": []
+}

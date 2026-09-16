@@ -172,7 +172,7 @@ describe('QNT-15 completion is not labelled effective in the dossier', () => {
     })
     const started = startTrial({
       actions: freeze([detection, second]),
-      candidate: detection,
+      candidate: freeze({ ...detection, access: { available: true } }),
       budget: BUDGET,
     })
     const withdrawn = withdrawClaim({

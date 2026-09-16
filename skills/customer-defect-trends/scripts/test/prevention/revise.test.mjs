@@ -32,7 +32,7 @@ describe('reviseAction', () => {
     const original = approvedAction()
     const started = startTrial({
       actions: freeze([original]),
-      candidate: original,
+      candidate: freeze({ ...original, access: { available: true } }),
       budget: BUDGET,
     })
     const action = freeze(started.action)
