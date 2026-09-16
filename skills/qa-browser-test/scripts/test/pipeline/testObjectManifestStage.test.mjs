@@ -5,10 +5,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { canonicalLeanJson } from '../../../../../lib/canonical-json.mjs'
 import { runTestObjectManifest } from '../../lib/pipeline/testObjectManifestStage.mjs'
 import { defaultTask } from '../../lib/run-context/workflowState.mjs'
 import { defaultRun } from '../../lib/run-context/runIdentity.mjs'
 import { installObjectsManifest, readObjectsManifest, replaceObjectsManifest } from '../../lib/object-provisioning/objectsRepository.mjs'
+import { applyExclusiveClones } from '../../lib/object-provisioning/exclusiveCloneApply.mjs'
+import { buildCloneCreationSteps } from '../../lib/object-provisioning/cloneSteps.mjs'
+import { parseQaPlan } from '../../lib/test-plan/parseQaPlan.mjs'
 import { readEvents } from '../../lib/unit-commit/eventsLogger.mjs'
 
 const FIXTURE_DIR = new URL('../fixtures/bcin9446-shared-fixture/', import.meta.url)
@@ -196,5 +200,48 @@ describe('runTestObjectManifest', () => {
     expect(manifest.rows.filter((row) => row.kind === 'clone')).toEqual([])
     expect((await readObjectsManifest(runDir)).strategy_objects.some((entry) => entry.source === 'clone')).toBe(false)
     expect(await cloneMintEvents(runDir)).toEqual([])
+  })
+
+  it('runTestObjectManifest defers the clone owned by a scenario outside task.flags.scenario_filter and records it on the exclusive_clones_minted event', async () => {
+    await prepareRunDir(runDir)
+    const task = withCompleted(defaultTask('BCIN-9446', 'plan.md', null, {
+      scenario_filter: 'scenario-01--Library-Report--consumption',
+    }), PREPARED)
+
+    const result = await runTestObjectManifest(stateFor(runDir, task), { runDir })
+
+    const stored = await readObjectsManifest(runDir)
+    const clone = stored.strategy_objects.find((entry) => entry.name === 'RPT_NormalObjectPrompt__x36')
+    expect(clone.status).toBe('out_of_scope')
+    expect(clone.created).toBe(false)
+    expect(clone.status_reason).toMatchObject({ code: 'EXECUTION_SCOPE_DEFERRED' })
+    const manifest = JSON.parse(readFileSync(join(runDir, 'test_objects_manifest.json'), 'utf8'))
+    expect(manifest.rows.find((row) => row.alias === 'RPT_NormalObjectPrompt__x36').scope).toBe('deferred')
+    expect(manifest.scope.deferred_aliases).toEqual(['RPT_NormalObjectPrompt__x36'])
+    const minted = await cloneMintEvents(runDir)
+    expect(minted).toHaveLength(1)
+    expect(minted[0].deferred).toEqual(['RPT_NormalObjectPrompt__x36'])
+    expect(result.task.stages.test_objects_manifest.deferred).toBe(1)
+  })
+
+  it('runTestObjectManifest without a scenario_filter defers nothing and keeps the store byte-identical', async () => {
+    await prepareRunDir(runDir)
+    const cloneOnly = applyExclusiveClones({
+      aggregate: readFixture('objects_aggregate.json'),
+      scenarios: parseQaPlan(QA_PLAN).scenarios,
+      buildCreationSteps: buildCloneCreationSteps,
+    }).aggregate
+    const task = withCompleted(defaultTask('BCIN-9446', 'plan.md', null, {}), PREPARED)
+
+    await runTestObjectManifest(stateFor(runDir, task), { runDir })
+
+    expect(canonicalLeanJson(await readObjectsManifest(runDir))).toBe(canonicalLeanJson(cloneOnly))
+    const minted = await cloneMintEvents(runDir)
+    expect(minted).toHaveLength(1)
+    expect(minted[0].deferred).toEqual([])
+    const manifest = JSON.parse(readFileSync(join(runDir, 'test_objects_manifest.json'), 'utf8'))
+    expect(manifest.rows.every((row) => row.scope === 'selected')).toBe(true)
+    expect(manifest.scope.scenario_ids).toBeNull()
+    expect(manifest.scope.deferred_aliases).toEqual([])
   })
 })

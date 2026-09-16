@@ -185,6 +185,7 @@ bash skills/qa-browser-test/scripts/run.sh \
   --library-user mstr1:123456
 # Resume interrupted run
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-2681
+# Continue a completed run with an additional --scenario; see reference/continuation.md
 # P0 pilot. Stage 6 freezes this scope; resumes inherit it and reject conflicts. Comma-separated exact IDs also work.
 bash skills/qa-browser-test/scripts/run.sh --resume BCIN-8194 --scenario priority:P0
 # Backfill the re-verification report for a completed run (no tests re-run)

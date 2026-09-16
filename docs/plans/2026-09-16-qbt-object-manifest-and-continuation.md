@@ -5,10 +5,9 @@ descoped** — the operator accepts the plaintext password in the local-network 
 artifacts and wants no secret-guard work. Stages 1–5 proceed. Per-stage `implementation-plan/v1`
 packets and readiness reviews live under `docs/plans/qbt-object-manifest-continuation/`.
 
-**Progress (2026-09-16):** Stage 1 closed (PR #877, merge `1de8eeaa8`). Stage 2 packet rev 2
-(`s2-work-items.json`, `s2-readiness-review.md`) approved with OD-1/OD-2; **Stage 2 code not
-started** — resume from `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` on branch
-`fix/qbt-object-manifest-continuation-s2`.
+**Progress (2026-09-16):** Stage 1 closed (PR #877, merge `1de8eeaa8`). Stage 2 closed (PR #879,
+merge `6a7e3b61f`). Stage 3 S3.1–S3.4 implemented; plan-text amendments applied at stage close
+(XS-20, XS-5, XS-10, XS-13, XS-18). Stage 4 is next.
 
 **Source:** full review of `output/qa-browser-test/BCIN-9446/` (primary checkout) on 2026-09-16.
 Sibling plan `docs/plans/2026-09-11-qbt-9446-followups.md` (cost snapshot, producer identity,
@@ -107,8 +106,8 @@ instead of a hand-written generator.
 | How the operator edits decisions | The `.md` is the human view; operator edits the `decision` column (or passes `--object-decisions <json>`). A parse step writes `test_objects_decisions.json`; the JSON is what Stage 5 obeys. `unresolved` rows fail closed at 4.5. | Free-text amendment recorded in `run.json` only | Low |
 | Exclusivity default | Any binding whose check action/oracle is **mutating** (Save, Save As, overwrite, rename, delete, subscribe, "stays saved", "reopen shows") defaults to `access: mutate`, `isolation: exclusive`; freeze mints one clone alias per bound unit (`<alias>__<unit-short-id>`), one `fixture_group` per clone. Read-only bindings stay `shared`. Operator may override per row in the manifest. **Revised S2 rev 2 (OD-1/OD-2 approved 2026-09-16):** minted at Stage 2.7 by rewriting bindings, one clone per (scenario, surface) named `<alias>__x<NN>`, override via plan `Fixture isolation: shared\|exclusive`. | Exclusive only when the plan declares a capability token | High — the 44cca384 shape recurs on every plan that does not carry the token |
 | Clone provenance | `objects_to_create` clone entries carry `source: 'clone'`, `clone_of: <alias>`, `source_object_id`; Stage 5 executes the Save As recipe (`save-as-20260910/RECIPE.md` mechanics) in the browser and live-verifies title + oid (component readiness already exists). **S2 rev 1:** clone rows default `clone_from_inventory` (Save As from the base; by oid when known, else by name in the base folder) with `depends_on: [base]` so the existing dispatch gate orders base-before-clone; operator `create_new` on a clone row means independent creation from the base recipe; the verified `object_id` component is folded onto the entry. | REST clone | Low — provisioning verb is pluggable behind the entry |
-| Continuation verb | `--continue <KEY> --scenario <expr>` appends a **scope segment** to `execution_scope.json` (`segments[]`), keeps existing results, re-opens the manifest gate for the delta only, re-provisions only new clones, regenerates reports over the union. `--resume` keeps today's meaning (interrupted run, same scope). Bare `--scenario` conflict still fails closed. | Loosen `--resume` to accept a new selector | Medium — `--resume` semantics are relied on by the reopen-on-resume logic (`cli-flags.md:209`) |
-| Continuation preconditions | `plan_sha256` and `env_build_identity` unchanged; source run not invalidated. Anything else refuses with a reason and points to `--reuse-plan-from`. | Allow plan drift inside a run | High — frozen check ids would no longer match the plan |
+| Continuation verb | `--continue <KEY> --scenario <expr>` appends a **scope segment** to `execution_scope.json` (`segments[]`), keeps existing results, re-opens the manifest gate for the delta only, re-provisions only new clones, regenerates reports over the union. **OD-1:** Stage 2.7 stamps clones owned by out-of-scope scenarios `out_of_scope` / `EXECUTION_SCOPE_DEFERRED`; Stage 5 provisions only the frozen scope's clones; `--continue` un-defers the delta. **OD-2:** `run.finalized_at` is null while a continuation is live (prior stamp in `continuations[k].superseded_finalized_at`). **OD-5:** a fresh strategy-test run per segment under `strategy-test/segment-<kk>/`. `--resume` keeps today's meaning (interrupted run, same scope). Bare `--scenario` conflict still fails closed. | Loosen `--resume` to accept a new selector | Medium — `--resume` semantics are relied on by the reopen-on-resume logic (`cli-flags.md:209`) |
+| Continuation preconditions | `plan_sha256` and the `envs` block of `env_build_identity` (project/headless excluded) unchanged; source run not invalidated. A continuation binds a fresh strategy-test run per segment (OD-5). Anything else refuses with a named reason and points to `--reuse-plan-from`. | Allow plan drift inside a run | High — frozen check ids would no longer match the plan |
 | Invalidate verb | `--invalidate <KEY> --reason-file <path>` writes `run.json.invalidated {at, reason, sha256}` + `INVALIDATED.md`, task `status: invalidated`. Dirs stay in place. Legacy hand-moved dirs (`invalidated-*/`, `MOVED.md`) are recognised read-only. `--resume`, `--continue`, `--reuse-plan-from` refuse invalidated sources. | Keep relocating dirs | Low |
 | Out-of-scope rendering | Final report renders selected units in full; excluded units collapse to one line per scenario family with a count and a pointer to `execution_scope.json`. Tallies keep `out_of_scope` counts. | Drop excluded units from the report entirely | Low |
 | `uses` resolution | Resolve from manifest bindings (`checks[].fixture_name` → `test_objects_manifest` row) first, then legacy `**Uses:**` tokens. Inventory-reused and cloned objects both resolve. | Keep `**Uses:**` only | Medium — reverification "Test objects" table stays empty on reuse runs |
@@ -133,6 +132,8 @@ instead of a hand-written generator.
   mutating arm shares the arm's exclusive clone (409eed87 shape: authoring and consumption of
   `RPT_S36_AddRF` used one oid); `requires_artifact` already serialises them. Diversity warning fires
   when one *shared* fixture is bound to > 3 mutating units.
+- S1.1 named `source.objects_sha256` as a Stage 3 delta-detection consumer; S3 detects the delta via
+  `rows[].scope` previous-vs-current. `objects_sha256` remains a source digest only (XS-18).
 
 ## Out of scope (required)
 
@@ -184,15 +185,19 @@ under `docs/plans/qbt-object-manifest-continuation/s<N>-work-items.json` when th
     value was on the next line, not blank — a serializer follow-up, not a renderer defect) + E1
     before/after evidence — F2, F8
 11. **S3.1 — `execution_scope.json` `segments[]`** + `resolveScopeContinuation` (pure) — F3
-12. **S3.2 — `--continue` CLI + stage dispatch**: delta manifest gate, delta Stage 5, union reports —
-    F3
-13. **S4.1 — `--invalidate` verb + `run.json.invalidated`** + legacy-dir recognition +
+12. **S3.2 — scope-deferred clone provisioning** at Stages 2.7 / 4.5 / 5 (`out_of_scope` /
+    `EXECUTION_SCOPE_DEFERRED`, clones only) — F3
+13. **S3.3 — `--continue` verb** (`LAZY_VERBS`, `lib/continuation/*`, identity, refusals, archive,
+    OD-5/OD-2) — F3
+14. **S3.4 — union execution + reports + E2E** — F3
+15. **S4.1 — `--invalidate` verb + `run.json.invalidated`** + legacy-dir recognition +
     `show-status` listing — F6
-14. **S4.2 — `--resume` / `--continue` / `--reuse-plan-from` refuse invalidated sources** — F6
-15. **S5.1 — scope-filtered final report**: collapse excluded units; real titles in matrix rows — F4
-16. **S5.2 — native "Test objects" table** in final + reverification reports; `resolveUses` via
+16. **S4.2 — extend `sourceIsInvalidated`** to the object marker + `task.status === 'invalidated'`
+    so `--resume` / `--continue` / `--reuse-plan-from` refuse invalidated sources — F6
+17. **S5.1 — scope-filtered final report**: collapse excluded units; real titles in matrix rows — F4
+18. **S5.2 — native "Test objects" table** in final + reverification reports; `resolveUses` via
     manifest bindings — F5
-17. **S5.3 — `campaign_report.md` rollup** across runs/segments — F3, F4
+19. **S5.3 — `campaign_report.md` rollup** across runs/segments — F3, F4
 
 ## Planning readiness reviews (required)
 
@@ -207,7 +212,10 @@ Per stage, same file. Contracts that must reconcile across stages:
 `test_objects_manifest.json` row shape (S1.1) ⇄ `objects_to_create` clone entry (S2.2) ⇄ Stage 5
 consumer (S1.4, S2.3) ⇄ `resolveUses` (S5.2); `execution_scope.json` `segments[]` (S3.1) ⇄
 `projectScenariosToScope` (S5.1) ⇄ campaign rollup (S5.3); `run.json.invalidated` (S4.1) ⇄ 09-11 plan
-Stage 4 `source_invalidated`.
+Stage 4 `source_invalidated`; `sourceIsInvalidated` (S4.2) ⇄ `continuationPreconditions` (S3.3);
+`segments[].added_scenario_ids` (S3.1) ⇄ campaign rollup (S5.3); `rows[].scope` (S3.2) ⇄ Test
+objects table (S5.2). S1.1 named `source.objects_sha256` as a Stage 3 delta-detection consumer; S3
+detects the delta via `rows[].scope` previous-vs-current (XS-18).
 
 ## Stage closure gate hook (required for staged work)
 
@@ -361,36 +369,38 @@ line, Stage 5 provisions clones by Save As with the verified oid on the entry, a
 **Milestone:** `--continue <KEY> --scenario <expr>` on a completed run appends a segment to
 `execution_scope.json`, leaves prior results untouched, re-opens the manifest gate only for aliases
 new to the union, provisions only new clones, and regenerates `final_report.md` /
-`reverification_report.md` over the union; a differing `plan_sha256` or `env_build_identity`
-refuses with a named reason.
+`reverification_report.md` over the union; a differing `plan_sha256` or differing `envs` block of
+`env_build_identity` (project/headless excluded) refuses with a named reason. A continuation binds a
+fresh strategy-test run per segment under `strategy-test/segment-<kk>/` (OD-5).
 
 **Branch:** `fix/qbt-object-manifest-continuation-s3`
 
 **Files touched:**
-- `scripts/lib/scenario-execution/executionScope.mjs` (`segments[]`, `resolveScopeContinuation`)
-- `scripts/lib/pipeline/stageDispatch.mjs`, `executionStage.mjs` (continuation entry)
-- `scripts/lib/run-context/workflowState.mjs` (stage statuses re-opened for a delta)
-- `scripts/lib/pipeline/testObjectManifestStage.mjs` (delta mode)
-- `reference/cli-flags.md`, `SKILL.md`
-- tests mirrored under `scripts/test/scenario-execution/`, `scripts/test/pipeline/`
+- `scripts/lib/pipeline/directVerbs.mjs`, `scripts/run.sh`, `lib/continuation/*.mjs`, `run-context/continuationState.mjs`
+- `scripts/lib/scenario-execution/{executionScope,scopeSegments,scopeScenarioIds}.mjs`
+- `scripts/lib/object-provisioning/{scopeDeferral,testObjectManifestMd,testObjectDecisionsMd,testObjectDecisionsApply}.mjs`
+- `scripts/lib/pipeline/{testObjectManifestStage,testObjectDecisionsGate,knowledgeSaveStage,executionStage,executionStageLifecycle}.mjs`
+- `scripts/lib/run-reporting/{finalReportDispatch,finalReportStage,finalReportBuilder,expectedUsageKeys}.mjs`
+- `templates/objects_to_create.md`, `reference/{cli-flags,continuation}.md`, `SKILL.md`
+- tests under `scripts/test/{continuation,scenario-execution,object-provisioning,run-context,pipeline}/`
 
-**Work items:** S3.1–S3.2
+**Work items:** S3.1–S3.4
 
 **Verification — automated (blocking)**
 
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
-| A1 | Segment append keeps prior selection | `npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/executionScope.test.mjs` | exit 0; `segments.length === 2`; union `selected_ids` = A ∪ B; prior ids' results untouched |
-| A2 | Bare conflicting `--scenario` still fails closed | same file | throws the existing conflict message |
-| A3 | Plan/env drift refuses | same file | `reason: 'plan_sha256_mismatch'` / `'env_build_identity_mismatch'` |
-| A4 | Delta manifest gate only for new aliases | `npx vitest run skills/qa-browser-test/scripts/test/pipeline/testObjectManifestStage.test.mjs` | exit 0; rows whose decision is already resolved (not `unresolved`) are not re-asked; only delta aliases can block |
-| A5 | Continuation end-to-end on a temp run | `npx vitest run skills/qa-browser-test/scripts/test/coverageContractE2E.test.mjs` | exit 0; one run dir; report tallies cover the union |
+| A1 | Segment append keeps prior selection | `npx vitest run skills/qa-browser-test/scripts/test/scenario-execution/executionScope.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/scopeSegments.test.mjs skills/qa-browser-test/scripts/test/scenario-execution/scopeScenarioIds.test.mjs` | exit 0; `segments.length === 2`; union `selected_ids` = A ∪ B; prior ids' results untouched |
+| A2 | Bare conflicting `--scenario` still fails closed | same files | throws the existing conflict message |
+| A3 | Plan/env drift refuses | `npx vitest run skills/qa-browser-test/scripts/test/continuation/continuationPreconditions.test.mjs` | `reason: 'plan_sha256_mismatch'` / `'env_build_identity_mismatch'` (envs block only) |
+| A4 | Delta manifest gate only for new aliases | `npx vitest run skills/qa-browser-test/scripts/test/pipeline/testObjectDecisionsGate.test.mjs skills/qa-browser-test/scripts/test/continuation/continuationManifestDelta.test.mjs` | exit 0; rows whose decision is already resolved (not `unresolved`) are not re-asked; only delta aliases can block |
+| A5 | Continuation end-to-end on a temp run | `npx vitest run skills/qa-browser-test/scripts/test/continuation/continuationE2E.test.mjs` | exit 0; one run dir; report tallies cover the union |
 
 **Verification — eyeball (human, evidence pre-captured)**
 
 | # | What to look at | How to get there | What "good" looks like | Evidence artifact |
 |---|---|---|---|---|
-| E1 | `execution_scope.json` after continuation | A5 temp run | Two segments, each with expression, `selected_ids`, `created_at`, request sha; no `excluded_ids` from segment A reappearing as errors | `docs/handoffs/evidence/qbt-object-manifest/s3/execution_scope.json` |
+| E1 | Continuation artifacts after `--continue` | A5 temp run (`QBT_S3_EVIDENCE_DIR`) | Two segments, each with expression, `selected_ids`, `created_at`, request sha, `added_ids`, `added_scenario_ids`, `source_digest`; `run.json` records the continuation; `test_objects_manifest.md` shows Scope | `docs/handoffs/evidence/qbt-object-manifest/s3/execution_scope.json`, `run.json`, `test_objects_manifest.md` |
 
 **Coverage map**
 
@@ -415,6 +425,7 @@ hand-moved dirs.
 - new `scripts/lib/run-context/runInvalidation.mjs` (pure marker build + legacy detection)
 - `scripts/lib/run-context/workflowState.mjs`, `showStatus` module
 - `scripts/lib/pipeline/stageDispatch.mjs` (refusals)
+- `scripts/lib/test-plan/planReuseFingerprint.mjs` (S4.2 extends `sourceIsInvalidated`)
 - `reference/cli-flags.md`, `SKILL.md`
 - tests under `scripts/test/run-context/`
 
@@ -425,7 +436,7 @@ hand-moved dirs.
 | # | Check | Command | Pass criterion |
 |---|---|---|---|
 | A1 | Marker written, dir not moved | `npx vitest run skills/qa-browser-test/scripts/test/run-context/runInvalidation.test.mjs` | exit 0; `run.json.invalidated.sha256` equals reason-file sha; path unchanged |
-| A2 | Resume/continue/reuse refuse | same file + `scripts/test/pipeline/stageDispatch.test.mjs` | `source_invalidated` for all three entries |
+| A2 | Resume/continue/reuse refuse | same file + `scripts/test/pipeline/stageDispatch.test.mjs` + `scripts/test/continuation/continuationPreconditions.test.mjs` | `source_invalidated` for all three entries |
 | A3 | Legacy dirs recognised | same file with a fixture modelled on `invalidated-review-*/MOVED.md` and `runs/strategy-test/` | classified `invalidated (legacy)` |
 | A4 | show-status lists them apart | `npx vitest run skills/qa-browser-test/scripts/test/run-context/showStatus.test.mjs` | exit 0; section "Invalidated runs" present |
 

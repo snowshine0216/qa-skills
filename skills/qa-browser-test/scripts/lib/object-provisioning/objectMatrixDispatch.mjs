@@ -7,6 +7,7 @@
 import { join } from 'node:path'
 import { writeJson } from '../../../../../lib/json-io.mjs'
 import { saveState, beginStageWithEvent } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
@@ -129,6 +130,7 @@ export async function dispatchMatrixObjectCreation(state, opts, objectsToCreate)
   const { task: t, run: r } = await beginStageWithEvent(task, run, 'object_creation', {
     runDir: opts.runDir,
     stageDetails,
+    attempt: stageAttemptFor(task, 'object_creation'),
   })
   await saveState({ ...state, task: t, run: r })
   throw spawnSignal(manifestPath)

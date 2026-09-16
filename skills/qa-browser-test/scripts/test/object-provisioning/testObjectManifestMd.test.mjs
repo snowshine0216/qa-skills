@@ -15,7 +15,8 @@ import { buildCloneCreationSteps } from '../../lib/object-provisioning/cloneStep
 
 const FIXTURE_DIR = new URL('../fixtures/bcin9446-shared-fixture/', import.meta.url)
 const readFixture = (name) => JSON.parse(readFileSync(new URL(name, FIXTURE_DIR), 'utf8'))
-const HEADER = '| Alias | Kind | Type | Access | Isolation | Scenarios | Current | Candidates | Decision | Note |'
+const HEADER = '| Alias | Kind | Scope | Type | Access | Isolation | Scenarios | Current | Candidates | Decision | Note |'
+const PRE_S3_HEADER = '| Alias | Kind | Type | Access | Isolation | Scenarios | Current | Candidates | Decision | Note |'
 const OID = '0C8EF0EE9F4988A505BC08B2A2E1D2DD'
 const DECIDED_AT = '2026-09-16T01:00:00.000Z'
 
@@ -192,7 +193,7 @@ describe('renderTestObjectManifestMd / parseTestObjectDecisions', () => {
       ],
     }
     const markdown = [
-      HEADER,
+      PRE_S3_HEADER,
       `|${['Alias', 'Kind', 'Type', 'Access', 'Isolation', 'Scenarios', 'Current', 'Candidates', 'Decision', 'Note'].map(() => '---').join('|')}|`,
       '| RPT_A | strategy_object | report | read | shared | 0 scenarios (0 mutating) | — | none | `reuse_inventory` | |',
       '| RPT_A__x01 | clone | report | mutate | exclusive | 1 scenario (1 mutating): scenario-01 | — | none | `clone_from_inventory` | |',
@@ -205,5 +206,60 @@ describe('renderTestObjectManifestMd / parseTestObjectDecisions', () => {
       replaceRow(markdown, 'RPT_A', (line) => swapDecision(line, 'clone_from_inventory')),
       manifest,
     ), 'RPT_A')
+  })
+
+  it('renders a Scope column and round-trips a deferred row\'s decision', () => {
+    const manifest = {
+      schema_version: 1,
+      run_id: 'scoped',
+      generated_at: DECIDED_AT,
+      source: {},
+      summary: { rows: 2, reuse_inventory: 0, create_new: 1, unresolved: 0, mutating: 1 },
+      diversity: { clone_count: 1, mutating_scenario_count: 1, bases: [] },
+      warnings: [],
+      rows: [
+        {
+          alias: 'RPT_A', kind: 'strategy_object', object_type: 'report', access: 'read',
+          isolation: 'shared', bound_units: [], mutating_scenario_count: 0, current: null,
+          candidates: [], decision: 'create_new',
+        },
+        {
+          alias: 'RPT_A__x36', kind: 'clone', object_type: 'report', access: 'mutate',
+          isolation: 'exclusive', bound_units: [{ source_scenario_id: 'scenario-36' }],
+          mutating_scenario_count: 1, current: null, candidates: [],
+          decision: 'clone_from_inventory', scope: 'deferred',
+        },
+      ],
+    }
+    const markdown = renderTestObjectManifestMd(manifest)
+    expect(markdown).toContain('| Alias | Kind | Scope | Type |')
+    expect(rowLine(markdown, 'RPT_A')).toContain('| selected |')
+    expect(rowLine(markdown, 'RPT_A__x36')).toContain('| deferred |')
+    const parsed = parseTestObjectDecisions(markdown, manifest, { decidedAt: DECIDED_AT })
+    expect(parsed.decisions.find((entry) => entry.alias === 'RPT_A__x36')).toEqual({
+      alias: 'RPT_A__x36', decision: 'clone_from_inventory',
+    })
+    expect(parsed.decisions.find((entry) => entry.alias === 'RPT_A').decision).toBe('create_new')
+  })
+
+  it('parseTestObjectDecisions accepts a pre-S3 table without the Scope column', () => {
+    const manifest = {
+      schema_version: 1,
+      rows: [
+        { alias: 'RPT_A', kind: 'strategy_object', decision: 'reuse_inventory' },
+        { alias: 'RPT_B', kind: 'strategy_object', decision: 'create_new' },
+      ],
+    }
+    const markdown = [
+      '| Alias | Kind | Type | Access | Isolation | Scenarios | Current | Candidates | Decision | Note |',
+      '|---|---|---|---|---|---|---|---|---|---|',
+      '| RPT_A | strategy_object | report | read | shared | 0 scenarios (0 mutating) | — | none | `reuse_inventory` | |',
+      '| RPT_B | strategy_object | report | read | shared | 0 scenarios (0 mutating) | — | none | `create_new` | |',
+    ].join('\n')
+    const parsed = parseTestObjectDecisions(markdown, manifest, { decidedAt: DECIDED_AT })
+    expect(parsed.decisions).toEqual([
+      { alias: 'RPT_A', decision: 'reuse_inventory' },
+      { alias: 'RPT_B', decision: 'create_new' },
+    ])
   })
 })

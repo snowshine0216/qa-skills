@@ -38,6 +38,20 @@ describe('countFinalReportSpawns (pure)', () => {
   it('ignores a spawn event with no stage at all', () => {
     expect(countFinalReportSpawns([{ kind: 'spawn' }])).toBe(0)
   })
+
+  it('countFinalReportSpawns charges only spawns after the continuation boundary', () => {
+    const openedAt = '2026-09-16T18:00:00.000Z'
+    const events = [
+      { kind: 'spawn', stage: 'final_report', timestamp: '2026-09-16T17:00:00.000Z' },
+      { kind: 'spawn', stage: 'final_report', timestamp: '2026-09-16T17:30:00.000Z' },
+      { kind: 'continuation_opened', stage: 'continue', timestamp: openedAt },
+      { kind: 'spawn', stage: 'final_report', timestamp: openedAt },
+      { kind: 'spawn', stage: 'final_report', timestamp: '2026-09-16T18:01:00.000Z' },
+      { kind: 'spawn', stage: 'execution', timestamp: '2026-09-16T18:02:00.000Z' },
+    ]
+    expect(countFinalReportSpawns(events, { since: openedAt })).toBe(2)
+    expect(countFinalReportSpawns(events)).toBe(4)
+  })
 })
 
 describe('assertSpawnBudgetAvailable (pure)', () => {

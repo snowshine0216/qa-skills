@@ -54,17 +54,26 @@ function resolveDecisions({ manifest, decisionsJson, manifestMd }) {
   return { decisions: defaultsFromRows(manifest), persist: false }
 }
 
-const unresolvedAliases = (decisions) =>
-  (decisions?.decisions ?? []).filter((entry) => entry.decision === 'unresolved').map((entry) => entry.alias)
+const unresolvedAliases = (decisions, requiredAliases) => {
+  const aliases = (decisions?.decisions ?? [])
+    .filter((entry) => entry.decision === 'unresolved')
+    .map((entry) => entry.alias)
+  if (requiredAliases == null) return aliases
+  const required = new Set(requiredAliases)
+  return aliases.filter((alias) => required.has(alias))
+}
+
+const selectedAliases = (manifest) =>
+  (manifest.rows ?? []).filter((row) => row.scope !== 'deferred').map((row) => row.alias)
 
 /** Pure: absent / resolved / blocked for one manifest plus optional operator input. */
-export function evaluateDecisionsGate({ manifest, decisionsJson, manifestMd }) {
+export function evaluateDecisionsGate({ manifest, decisionsJson, manifestMd, requiredAliases = null }) {
   if (manifest == null) return { gate: 'absent' }
   const { decisions, persist } = resolveDecisions({ manifest, decisionsJson, manifestMd })
   if (decisions.manifest_sha256 !== testObjectManifestDigest(manifest)) {
     return { gate: 'blocked', code: 'TEST_OBJECTS_DECISIONS_STALE', unresolved: [], persist, decisions }
   }
-  const unresolved = unresolvedAliases(decisions)
+  const unresolved = unresolvedAliases(decisions, requiredAliases)
   if (unresolved.length > 0) {
     return { gate: 'blocked', code: 'TEST_OBJECTS_UNRESOLVED', unresolved, persist, decisions }
   }
@@ -109,16 +118,31 @@ async function persistIfNeeded(runDir, result) {
   await writeJsonAtomic(join(runDir, DECISIONS_JSON), { ...result.decisions, decided_by: 'operator' })
 }
 
-async function blockApproval({ state, runDir, saveState, code, unresolved }) {
+export async function writeTestObjectsSpawnManifest({
+  runDir, code, unresolved, manifestMdPath, manifestJsonPath, decisionsPath, extra = {},
+}) {
   const manifestPath = join(runDir, SPAWN_MANIFEST)
   await writeJsonAtomic(manifestPath, {
     type: 'test_objects_decision',
     code,
     unresolved_aliases: unresolved,
-    manifest_md_path: join(runDir, MANIFEST_MD),
-    manifest_json_path: join(runDir, MANIFEST_JSON),
-    decisions_path: join(runDir, DECISIONS_JSON),
-    iteration: state.task.user_plan_approval_iteration ?? 0,
+    manifest_md_path: manifestMdPath,
+    manifest_json_path: manifestJsonPath,
+    decisions_path: decisionsPath,
+    ...extra,
+  })
+  return manifestPath
+}
+
+async function blockApproval({ state, runDir, saveState, code, unresolved }) {
+  const manifestPath = await writeTestObjectsSpawnManifest({
+    runDir,
+    code,
+    unresolved,
+    manifestMdPath: join(runDir, MANIFEST_MD),
+    manifestJsonPath: join(runDir, MANIFEST_JSON),
+    decisionsPath: join(runDir, DECISIONS_JSON),
+    extra: { iteration: state.task.user_plan_approval_iteration ?? 0 },
   })
   await saveState(withBlockCode(state, code))
   throw spawnSignal(manifestPath)
@@ -142,6 +166,7 @@ export async function runTestObjectDecisionsGate({ state, runDir, saveState }) {
     manifest,
     decisionsJson: await readDecisionsJson(join(runDir, DECISIONS_JSON)),
     manifestMd: await readTextOrNull(join(runDir, MANIFEST_MD)),
+    requiredAliases: selectedAliases(manifest),
   })
   await persistIfNeeded(runDir, result)
   if (result.gate === 'blocked') {

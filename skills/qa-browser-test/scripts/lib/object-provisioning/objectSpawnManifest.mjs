@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { writeJson } from '../../../../../lib/json-io.mjs'
 import { saveState, beginStageWithEvent } from '../run-context/workflowState.mjs'
+import { stageAttemptFor } from '../run-context/continuationState.mjs'
 import { assertRequiredEnv } from '../browser-session/manifestPreflight.mjs'
 import { buildPreamble } from '../browser-session/strategyTestPreamble.mjs'
 import { resolveRepoRoot } from '../run-context/repoRoot.mjs'
@@ -165,7 +166,9 @@ export async function dispatchObjectCreationRequests(state, opts, { standaloneFi
     await writeJson(standaloneManifestPath, { requests: standaloneRequests })
   }
 
-  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'object_creation', { runDir: opts.runDir })
+  const { task: updatedTask, run: updatedRun } = await beginStageWithEvent(task, run, 'object_creation', {
+    runDir: opts.runDir, attempt: stageAttemptFor(task, 'object_creation'),
+  })
   await saveState({ ...state, task: updatedTask, run: updatedRun })
   throw spawnSignal(manifestPath)
 }

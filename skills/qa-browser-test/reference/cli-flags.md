@@ -68,7 +68,7 @@ bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-brows
 
 | Flag | Description | Required |
 |------|-------------|----------|
-| `--qa-plan <path>` | Path to `qa_plan_final.md` | Yes (unless `--resume`) |
+| `--qa-plan <path>` | Path to `qa_plan_final.md` | Yes (unless `--resume` or `--continue`) |
 | `--legacy-plan` | Permit absence of adjacent `qa_clarification_closure.json` (old plans). Present-invalid never falls back. Env: `QA_CLARIFICATION_LEGACY=1`. | No |
 | `--objects-to-create <path>` | Pre-existing `objects_to_create.json` to seed Stage 2 (accepts the rich qa-plan-orchestrator schema). Env-var equivalent: `QA_BROWSER_OBJECTS_TO_CREATE`. Flag wins on conflict. | No |
 | `--reuse-plan-from <runDir>` | Copy frozen Stage 3/4 artifacts (`coverage_execution_manifest.json`, canonical `test_progress/`, `reviews/test-plan/`) from a named prior run dir iff a complete fingerprint matches. Invalidated runs are ineligible. Omit for today's generate path. | No |
@@ -78,8 +78,9 @@ bash skills/qa-browser-test/scripts/run.sh migrate-run-artifacts output/qa-brows
 | `--scenario-timeout <min>` | Per-scenario timeout in minutes (default: 10) | No |
 | `--batch-size <n>` | Scenarios per execution batch (default: 8) | No |
 | `--browser-proxy <url>` | Configurable browser fallback proxy; overrides `QA_BROWSER_PROXY_SERVER`. The run first probes Library directly with proxy inheritance disabled and uses this proxy only after direct failure. The measured choice is persisted in `context/browser_preflight.json`. | No |
-| `--scenario <selector>` | Freeze Stage 6 to comma-separated scenario IDs or a priority selector such as `priority:P0`. Resumes inherit `execution_scope.json`; a conflicting selector fails closed. | No |
-| `--resume <KEY>` | Resume an interrupted run | No |
+| `--scenario <selector>` | Freeze Stage 6 to comma-separated scenario IDs or a priority selector such as `priority:P0`. Resumes inherit `execution_scope.json`; a conflicting selector fails closed. After a continuation the frozen expression is the union id list, so `--scenario` on `--resume` must repeat that union or be omitted. | No |
+| `--resume <KEY>` | Resume an interrupted run. After a continuation, `--resume KEY` without `--scenario` re-enters the live run; `--resume KEY --scenario <expr>` compares against the frozen union id list. | No |
+| `--continue <KEY>` | Append a scope segment to a completed run. Requires `--scenario`. Mutually exclusive with `--resume` and `--qa-plan`. See [continuation.md](continuation.md). | No |
 | `--debug` | Enable debug logging (`debug.md` in run dir) | No |
 | `--dry-run` | Run Stages 1–4 only; skip Stage 4.5 and execution | No |
 | `--objects-manifest-only` | Write Stage 2.7 `test_objects_manifest.{json,md}` and exit; works with a fresh run or `--resume`; implies no browser preflight (same as `--dry-run`) | No |
@@ -221,6 +222,16 @@ see SKILL.md's **Coverage Contract v2**).
   a prior plan revision, or an on-disk result whose id the manifest never declared) is never
   silently dropped — it is persisted to `quarantined_scenarios.json` at the run-dir root for a
   human to inspect, keyed by id, most-recent evidence wins.
+
+## `--continue`
+
+`--continue <ISSUE_KEY> --scenario <expr>` re-enters a **completed** run (the source is finalized, so this is not `--resume`) and appends one execution-scope segment. Env flags are still required so identity can be compared; `--qa-plan` is not used and a new run is never minted. `--resume-run-id` names a specific run; otherwise `latest_run_dir` is used.
+
+Refusals print `CONTINUATION_REFUSED (<reason>): <detail>` and exit 3 without writing. Named reasons: `run_not_found`, `unsupported_coverage_contract_version` (v3), `run_not_completed` (use `--resume`), `source_invalidated`, `plan_sha256_unavailable` / `plan_sha256_mismatch`, `env_build_identity_unavailable` / `env_build_identity_mismatch`, `execution_scope_missing` / `execution_scope_invalid`, `source_digest_mismatch`, `scenario_selector_invalid`, `continuation_adds_nothing`. Identity compares plan bytes and the `envs` block only (`project` / `headless` excluded). An unresolved delta alias is **not** a refusal: it writes `spawn_manifest_test_objects.json` plus `continuation/pending/` and prints `SPAWN_MANIFEST:`.
+
+Superseded `final_report.md` and `reverification_report.md` are archived under `continuation/segment-<k>/`. `suggestion_generation` and `github_issues` stay no-ops (their outputs remain, so segment-1 failures are not re-filed). Delete `improvement_suggestions.md` first if you want a fresh suggestions pass.
+
+See [continuation.md](continuation.md) for segment records, the pending gate-block flow, and the files the verb writes.
 
 ## Breaking Changes (v1 → v2)
 

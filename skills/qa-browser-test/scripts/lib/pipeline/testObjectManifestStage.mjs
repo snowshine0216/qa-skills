@@ -12,6 +12,12 @@ import { applyExclusiveClones } from '../object-provisioning/exclusiveCloneApply
 import { buildCloneCreationSteps } from '../object-provisioning/cloneSteps.mjs'
 import { buildTestObjectManifest } from '../object-provisioning/testObjectManifest.mjs'
 import { renderTestObjectManifestMd } from '../object-provisioning/testObjectManifestMd.mjs'
+import {
+  applyScopeToManifest,
+  deferOutOfScopeEntries,
+  deferredCloneAliases,
+} from '../object-provisioning/scopeDeferral.mjs'
+import { scenarioIdsForExpression } from '../scenario-execution/scopeScenarioIds.mjs'
 import { parseQaPlan } from '../test-plan/parseQaPlan.mjs'
 import { beginStageWithEvent, finishStageWithEvent } from '../run-context/workflowState.mjs'
 import { appendEvent } from '../unit-commit/eventsLogger.mjs'
@@ -61,22 +67,18 @@ function isLegacyOnlyStore(runDir) {
   return existsSync(legacyObjectsManifestFile(runDir)) && !existsSync(join(runDir, CANONICAL_DIRNAME))
 }
 
-async function applyClonesToStore({ runDir, aggregate, scenarios }) {
-  if (isLegacyOnlyStore(runDir)) {
-    return {
-      aggregate,
-      warning: {
-        code: 'CLONE_APPLY_SKIPPED_LEGACY_LAYOUT',
-        detail: 'clone application skipped because the objects store is a legacy objects_to_create.json',
-      },
-    }
+function applyClonesThenDefer(aggregate, scenarios, scenarioIds, deferredAt) {
+  const minted = applyExclusiveClones(cloneApplyArgs(aggregate, scenarios)).aggregate
+  const deferredAliases = deferredCloneAliases({ aggregate: minted, scenarioIds })
+  return {
+    aggregate: deferOutOfScopeEntries({ aggregate: minted, deferredAliases, deferredAt }),
+    deferredAliases,
   }
-  const { changes } = applyExclusiveClones(cloneApplyArgs(aggregate, scenarios))
-  if (changes.minted.length === 0 && changes.rewritten_bindings === 0) {
-    return { aggregate, warning: null }
-  }
-  const applied = await updateObjectsManifest(runDir, (current) =>
-    applyExclusiveClones(cloneApplyArgs(current, scenarios)).aggregate)
+}
+
+const skippedCloneApply = (aggregate, warning) => ({ aggregate, warning, deferredAliases: [] })
+
+async function emitClonesMinted(runDir, applied, changes, deferredAliases, deferredAt) {
   await appendEvent(runDir, {
     kind: 'exclusive_clones_minted',
     stage: STAGE,
@@ -84,9 +86,38 @@ async function applyClonesToStore({ runDir, aggregate, scenarios }) {
     id: sha256Bytes(canonicalLeanJson(applied)),
     minted: changes.minted,
     rewritten_bindings: changes.rewritten_bindings,
-    timestamp: nowIso(),
+    deferred: deferredAliases,
+    timestamp: deferredAt,
   })
-  return { aggregate: applied, warning: null }
+}
+
+async function applyClonesToStore({ runDir, aggregate, scenarios, scenarioIds, deferredAt }) {
+  if (isLegacyOnlyStore(runDir)) {
+    return skippedCloneApply(aggregate, {
+      code: 'CLONE_APPLY_SKIPPED_LEGACY_LAYOUT',
+      detail: 'clone application skipped because the objects store is a legacy objects_to_create.json',
+    })
+  }
+  const { changes } = applyExclusiveClones(cloneApplyArgs(aggregate, scenarios))
+  if (changes.minted.length === 0 && changes.rewritten_bindings === 0) {
+    return skippedCloneApply(aggregate, null)
+  }
+  const applied = await updateObjectsManifest(runDir, (current) =>
+    applyClonesThenDefer(current, scenarios, scenarioIds, deferredAt).aggregate)
+  const deferredAliases = deferredCloneAliases({ aggregate: applied, scenarioIds })
+  await emitClonesMinted(runDir, applied, changes, deferredAliases, deferredAt)
+  return { aggregate: applied, warning: null, deferredAliases }
+}
+
+function scopedManifest({ store, inventoryManifest, scenarios, runId, scenarioIds, expression, warning }) {
+  const manifest = applyScopeToManifest({
+    manifest: buildTestObjectManifest({
+      aggregate: store, inventoryManifest, scenarios, runId, generatedAt: new Date().toISOString(),
+    }),
+    scenarioIds,
+    expression,
+  })
+  return warning ? { ...manifest, warnings: [warning, ...manifest.warnings] } : manifest
 }
 
 export async function runTestObjectManifest(state, opts) {
@@ -102,19 +133,20 @@ export async function runTestObjectManifest(state, opts) {
   if (aggregate === null) return skipStage(next, opts, 'objects_to_create not found')
 
   const scenarios = await readPlanScenarios(opts.runDir)
-  const { aggregate: store, warning } = await applyClonesToStore({
-    runDir: opts.runDir, aggregate, scenarios,
+  const expression = next.task.flags?.scenario_filter ?? null
+  const scenarioIds = scenarioIdsForExpression({ expression, scenarios })
+  const deferredAt = nowIso()
+  const { aggregate: store, warning, deferredAliases } = await applyClonesToStore({
+    runDir: opts.runDir, aggregate, scenarios, scenarioIds, deferredAt,
   })
   const inventoryManifest = await readJson(join(opts.runDir, 'context', 'inventory_reuse_manifest.json'), null)
-  const manifest = buildTestObjectManifest({
-    aggregate: store,
-    inventoryManifest,
-    scenarios,
-    runId: next.task.run_id,
-    generatedAt: new Date().toISOString(),
+  const written = scopedManifest({
+    store, inventoryManifest, scenarios, runId: next.task.run_id, scenarioIds, expression, warning,
   })
-  const written = warning ? { ...manifest, warnings: [warning, ...manifest.warnings] } : manifest
   await writeManifestArtifacts(opts.runDir, written)
   const { rows, unresolved, mutating } = written.summary
-  return finish(next, opts, { status: 'completed', stageDetails: { rows, unresolved, mutating } })
+  return finish(next, opts, {
+    status: 'completed',
+    stageDetails: { rows, unresolved, mutating, deferred: deferredAliases.length },
+  })
 }

@@ -188,4 +188,43 @@ describe('test-object decisions gate at user_plan_approval', () => {
       manifest, manifestMd: renderTestObjectManifestMd(manifest),
     })).toMatchObject({ gate: 'resolved', persist: false })
   })
+
+  it('evaluateDecisionsGate ignores an unresolved deferred row and still blocks on an unresolved selected row', async () => {
+    const deferredAlias = 'RPT_DeferredClone'
+    const manifest = {
+      ...withUnresolvedPrompt(fixtureManifest()),
+      rows: [
+        ...withUnresolvedPrompt(fixtureManifest()).rows.map((row) => ({ ...row, scope: 'selected' })),
+        {
+          alias: deferredAlias, kind: 'clone', decision: 'unresolved', default_decision: 'unresolved',
+          scope: 'deferred', object_type: 'report', access: 'mutate', isolation: 'exclusive',
+          bound_units: [], candidates: [], current: null,
+        },
+      ],
+    }
+    writeJson(join(runDir, 'test_objects_manifest.json'), manifest)
+    writeFileSync(join(runDir, 'test_objects_manifest.md'), renderTestObjectManifestMd(manifest))
+    const state = persistState(runDir, approvalTask())
+
+    const err = await runUserPlanApprovalStage(state, { runDir }).then(() => null, (caught) => caught)
+
+    expect(isSpawnSignal(err)).toBe(true)
+    expect(JSON.parse(readFileSync(err.manifestPath, 'utf8'))).toMatchObject({
+      type: 'test_objects_decision',
+      code: 'TEST_OBJECTS_UNRESOLVED',
+      unresolved_aliases: [ALIAS],
+    })
+    const selectedAliases = manifest.rows.filter((row) => row.scope !== 'deferred').map((row) => row.alias)
+    expect(evaluateDecisionsGate({ manifest, requiredAliases: selectedAliases })).toMatchObject({
+      gate: 'blocked', code: 'TEST_OBJECTS_UNRESOLVED', unresolved: [ALIAS],
+    })
+    const deferredOnly = {
+      ...manifest,
+      rows: manifest.rows.map((row) => (row.alias === ALIAS ? { ...row, decision: 'reuse_inventory' } : row)),
+    }
+    expect(evaluateDecisionsGate({
+      manifest: deferredOnly,
+      requiredAliases: deferredOnly.rows.filter((row) => row.scope !== 'deferred').map((row) => row.alias),
+    })).toMatchObject({ gate: 'resolved' })
+  })
 })

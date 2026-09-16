@@ -53,8 +53,11 @@ function partitionUnitEntries(entries, keyOf, { reuseSelected, objectCreationSki
   for (const entry of entries) {
     if (!entry?.name) continue
     const key = keyOf(entry.name)
-    if (skipped || isConfirmedInventoryReuse(entry, reuseSelected)) notApplicableKeys.push(key)
-    else expectedKeys.push(key)
+    if (skipped || isConfirmedInventoryReuse(entry, reuseSelected) || entry.status === 'out_of_scope') {
+      notApplicableKeys.push(key)
+      continue
+    }
+    expectedKeys.push(key)
   }
   return { expectedKeys, notApplicableKeys }
 }

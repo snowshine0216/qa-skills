@@ -64,10 +64,11 @@ describe('table lookups do not see Object.prototype', () => {
 })
 
 describe('DIRECT_VERB_STAGES', () => {
-  it('is exactly the nineteen verbs both tables serve', () => {
+  it('is exactly the twenty verbs both tables serve', () => {
     expect(DIRECT_VERB_STAGES).toEqual([
       'advance-dispatch-pool',
       'commit-batch',
+      'continue',
       'dispatch-batch',
       'ensure-lanes-authed',
       'mark-object-dispatched',

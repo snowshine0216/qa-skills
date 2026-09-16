@@ -86,6 +86,14 @@ function formatCaptureFailureLines(count) {
   ].join('\n')
 }
 
+function formatScopeSegmentsLine(scope) {
+  const segments = scope.segments
+  if (!Array.isArray(segments) || segments.length <= 1) return []
+  const latest = segments[segments.length - 1]
+  const added = Array.isArray(latest?.added_ids) ? latest.added_ids.length : 0
+  return [`- Scope segments: ${segments.length} (latest added ${added} units on ${latest.created_at}); every segment is listed in execution_scope.json`]
+}
+
 function formatExecutionScopeSection(scope) {
   if (!scope) return ''
   return [
@@ -96,6 +104,7 @@ function formatExecutionScopeSection(scope) {
     `- Out of scope: ${(scope.excluded_ids ?? []).length}`,
     '- Preserve `out_of_scope` as a distinct non-failure outcome; never classify excluded cases as blocked.',
     '- Cite `execution_scope.json` as the authoritative frozen scope.',
+    ...formatScopeSegmentsLine(scope),
     '',
   ].join('\n')
 }
