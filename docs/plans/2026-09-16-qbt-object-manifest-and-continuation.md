@@ -5,6 +5,11 @@ descoped** — the operator accepts the plaintext password in the local-network 
 artifacts and wants no secret-guard work. Stages 1–5 proceed. Per-stage `implementation-plan/v1`
 packets and readiness reviews live under `docs/plans/qbt-object-manifest-continuation/`.
 
+**Progress (2026-09-16):** Stage 1 closed (PR #877, merge `1de8eeaa8`). Stage 2 packet rev 2
+(`s2-work-items.json`, `s2-readiness-review.md`) approved with OD-1/OD-2; **Stage 2 code not
+started** — resume from `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` on branch
+`fix/qbt-object-manifest-continuation-s2`.
+
 **Source:** full review of `output/qa-browser-test/BCIN-9446/` (primary checkout) on 2026-09-16.
 Sibling plan `docs/plans/2026-09-11-qbt-9446-followups.md` (cost snapshot, producer identity,
 wait reasons, fingerprint-gated plan reuse) is **not** duplicated here; cross-references are explicit.

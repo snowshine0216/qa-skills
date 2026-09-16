@@ -1,9 +1,9 @@
 # Handoff — qa-browser-test object manifest & same-run continuation
 
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
-- Machine transition state: `handoff-committed`
-- Human handoff Status: `closed`
-- Updated: `2026-09-16T05:13:25Z`
+- Machine transition state: `active`
+- Human handoff Status: `open`
+- Updated: `2026-09-16T06:22:34Z`
 
 ## Goal
 
@@ -13,82 +13,82 @@ silently and the first run had to be invalidated; (2) continuing a run for a sec
 (Save / Save As) forces a new run dir, shared mutable fixtures contaminate lanes, and the reports
 are unreadable. Authoritative plan:
 `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` (APPROVED by operator 2026-09-16,
-F7 secret-guard descoped). Five stages; **Stage 1 is closed**.
+F7 secret-guard descoped). Five stages; **Stage 1 is closed; Stage 2 is planned and approved,
+implementation NOT started.**
 
 ## Stage status
 
-- Plan/revision: `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md@97b21afb6f3fb1b75e0f4959956a39c105621bd9dfa721afff9a087943124362`
-- Approved packet: `docs/plans/qbt-object-manifest-continuation/s1-work-items.json@5e20a012bf1757141a5e45cdccb519a7b63e039495794ece7c398448334defae` (revision 2)
-- Active or just closed: **Stage 1 — Human-reviewable test-object manifest gate** (closed)
-- Work-item IDs: `S1.1, S1.2, S1.3, S1.4, S1.5`
-- Requirement IDs: `R1, R2, R3, R4, R5`
-- Root session ID: `none` (`operator-attested`; originating conversation `0a0bf8a6-a5fd-4989-baf0-9e75761deb62` is recorded only in `sessionObservabilityLimit`)
+- Plan/revision: `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md@017c3d915862dd603c64f98374f1f500e4ca42f62c3868f5f93250848f35fe18` (Stage 2 section rewritten to the S2 packet; OD-1/OD-2 approved)
+- Approved packet: `docs/plans/qbt-object-manifest-continuation/s2-work-items.json@b0cd87533f5069e066f77c61424427b2f97742770b5e97dc7391c40b2a4529be` (revision 2; `check-readiness.mjs` → `ready: true`, 0 issues)
+- Readiness review: `docs/plans/qbt-object-manifest-continuation/s2-readiness-review.md@f0117ac66809a52165247257f0fbf5fff29755f7c4f8f4437f0916a407e72300` (CI-1..28, OR-1, XS-1..7 dispositioned)
+- Active or just closed: **Stage 2 — Exclusive fixtures for mutating units** (active: planning complete, no work item implemented)
+- Work-item IDs: `S2.1, S2.2, S2.3, S2.4, S2.5` (dependency order: S2.1 → S2.2 → S2.3 → {S2.4, S2.5})
+- Requirement IDs: `R1, R2, R3, R4, R5, R6`
+- Root session ID: `none` (`operator-attested`; planning conversation `deca145c-d921-4f21-bd01-7dd29e313dab`)
 - Session identity assurance: `operator-attested`
-- Transition receipt path: `docs/handoffs/receipts/qbt-object-manifest-continuation-s1.json`
-- Integration branch: `fix/qbt-object-manifest-continuation`
+- Transition receipt path: `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json` (not yet written — Stage 2 is open)
+- Integration branch: `fix/qbt-object-manifest-continuation` (head `eb891f2a4`)
 - Kept worktree: `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`
-- Next stage: `Stage 2 — Exclusive fixtures for mutating units`
-- Next milestone (verbatim): "Freezing the 44cca384 plan yields one clone alias and one `fixture_group` per mutating unit (no `fixture_name` shared by two Save checks), `objects_to_create` carries the clone entries with `clone_of`, the `**Fixture:**` line in every unit fragment names the clone, and the manifest `.md` shows a diversity section; `buildManifestLegacy` output is byte-identical to today."
-- Protected foreign work: `codex/cdt-recovery-*` worktrees, `fix/qbt-9446-followups` (09-11 plan), `output/qa-browser-test/BCIN-9446/**` historical evidence — read-only, do not stack on or modify.
+- Next stage: `Stage 2 — Exclusive fixtures for mutating units` (implementation)
+- Next milestone (verbatim): "Running Stage 2.7 over the 44cca384 shape rewrites every mutating binding to an exclusive clone alias `<base>__x<NN>` (33 clones for the 33 bound mutating scenarios; 0 fixtures left mutated by two scenarios), `objects_to_create` carries the clone entries with `clone_of`, the manifest `.md` shows clone rows, a \"Fixture diversity\" section and 0 `SHARED_MUTABLE_FIXTURE` warnings, the unchanged freeze yields `checks[].fixture_name` = clone alias with units and `expected_counts` byte-identical, every bound unit fragment names its clone on one `**Fixture:**` line, Stage 5 provisions clones by Save As with the verified oid on the entry, and `buildManifestLegacy` output is byte-identical to today."
+- Protected foreign work: `codex/cdt-recovery-*` worktrees, `fix/qbt-9446-followups` (09-11 plan), `output/qa-browser-test/BCIN-9446/**` historical evidence — read-only, do not stack on or modify. Untracked `docs/handoffs/evidence/qbt-object-manifest/s1/stage-done-a-rows.txt` pre-exists in the worktree; leave it alone.
 
 ## Branch + PR
 
-- Branch: `fix/qbt-object-manifest-continuation-s1` (merged)
-- PR/ref: https://github.com/xuyin_mstr/qa-skills/pull/877
+- Branch: `fix/qbt-object-manifest-continuation-s2` (local only, **not pushed**; 5 commits ahead of integration `eb891f2a4` — 3 plan/review, 1 fixture input `8dd6fe2c9`, 1 this handoff; verify with `git log --oneline eb891f2a4..fix/qbt-object-manifest-continuation-s2`)
+- PR/ref: none (open against `fix/qbt-object-manifest-continuation` when Stage 2 code is done; never `main`)
 
 ## Evidence receipts
 
 | Evidence | Artifact path | SHA-256 | Producing command/review | Result | Acceptance ref |
 |---|---|---|---|---|---|
-| Packet readiness | `docs/plans/qbt-object-manifest-continuation/s1-work-items.json` | `5e20a012bf1757141a5e45cdccb519a7b63e039495794ece7c398448334defae` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s1-work-items.json --root .` | `ready: true`, exit 0, `issues: []` | operator "approve others" 2026-09-16; gate re-run after evidence commit 2026-09-16T05:06Z |
-| A1 (S1.1) | packet A1 three-file runner | in `855bcfb57` | `npx vitest run …testObjectManifest.test.mjs …accessMode.test.mjs …inventoryReuseDispatch.test.mjs` | 3 files / 17 tests, exit 0 (this-turn 2026-09-16T05:01Z) | `user-message:confirm and /stage-done` |
-| A2 (S1.2) | `testObjectManifestMd.test.mjs` | in `fbfadce20` | packet A2 command | 1 file / 8 tests, exit 0 | `user-message:confirm and /stage-done` |
-| A3 (S1.3) | twelve-file runner | in `ab9e1b5df` | packet S1.3 `verification.commands[0]` | 12 files / 184 tests, exit 0 | `user-message:confirm and /stage-done` |
-| A4 (S1.4) | four-file runner | in `6d02ad2f8` | packet A4 command | 4 files / 50 tests, exit 0 | `user-message:confirm and /stage-done` |
-| A5 (S1.5) | two-file runner | in `d4b73d3f0` | packet A5 command | 2 files / 8 tests, exit 0 | `user-message:confirm and /stage-done` |
-| A6 annotation fallout | BCIN-8194 gate + test | in `58f621ef9` | `npx vitest run …verifyBcin8194AnnotationExitGate.test.mjs` | 1 file / 29 tests, exit 0 | `user-message:confirm and /stage-done` |
-| A6 whole skill suite | `skills/qa-browser-test` | wiring log + `/tmp/qbt-s1-a6-stagedone.txt` | `npx vitest run skills/qa-browser-test` | exit 1: 6 `cp -Rpc` failures in `createStrategyTestRepoFixture`; 418 files passed | `user-message:confirm and /stage-done` (environment split accepted) |
-| E1 | `docs/handoffs/evidence/qbt-object-manifest/s1/test_objects_manifest.md` | `47f4d198cb4b852128a436e57531ecee68ccbf35a899ccc7f74cd2a66968d7e9` | render of sanitized 44cca384 fixture | 26 rows; `RPT_NormalObjectPrompt` mutate / 22 mutating; Decision column | `user-message:confirm and /stage-done` |
-| E2 | `docs/handoffs/evidence/qbt-object-manifest/s1/spawn_manifest_test_objects.json` | `57cfe1398fe417e35b3a4d2800d22af9c8ba0d2f2d68aa4315e50143c3d2754e` | Stage 4.5 SpawnSignal | `type: test_objects_decision`, unresolved `RPT_NormalObjectPrompt` | `user-message:confirm and /stage-done` |
-| Evidence tree | five packet artifacts under `docs/handoffs/evidence/qbt-object-manifest/s1/` | `b0a8c5d3be32f9adb4fce9bf02e49f60e1c15ad7cf916af5f0a6845e6b844c88` | sorted path+file SHA-256 | frozen through gate and merge | `user-message:confirm and /stage-done` |
-| Pre-merge checkpoint | `/Users/xuyin/Documents/Repository/qa-skills/output/qbt-object-manifest-continuation/s1/pre-merge-checkpoint.json` | `9bfb86a5e3d646fdacac89725e8ae37c5928324589381681a328e47765a6e091` | external; not committed | write/hash/readback matched | — |
+| Packet readiness | `docs/plans/qbt-object-manifest-continuation/s2-work-items.json` | `b0cd87533f5069e066f77c61424427b2f97742770b5e97dc7391c40b2a4529be` | `node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s2-work-items.json --root .` | `ready: true`, `issues: []` | operator "agree with the two decisions" 2026-09-16 |
+| Cold implementer review | `docs/plans/qbt-object-manifest-continuation/s2-readiness-review.md` | `f0117ac66809a52165247257f0fbf5fff29755f7c4f8f4437f0916a407e72300` | independent subagent over packet rev 1 + checkout `eb891f2a4` | 3 blockers + 25 findings, all dispositioned in rev 2 | recorded; operator approved OD-1/OD-2 |
+| S2.1 input | `skills/qa-browser-test/scripts/test/fixtures/bcin9446-shared-fixture/qa_plan_input.sanitized.md` | `d8cd2ab064b048db61d0aa2ecf6faa8dc3c172ed55c4aa0fb246a57be7a63f92` | `sed` redaction of the 44cca384 `context/qa_plan_input.md` (tec-l-1183620 → library.example.test; strategyagile.atlassian.net → jira.example.test; microstrategy.atlassian.net → wiki.example.test); `parseQaPlan` over it reproduces the committed `scenarios.json` ids/titles/steps with 0 diffs | committed `8dd6fe2c9` | packet `sharedContracts.fixtureInputs` |
+| Freeze simulation (planning) | none (numbers recorded in packet S2.2 `currentBehaviorEvidence`) | — | node session: rewrite the 65 mutating bindings, run unchanged `buildManifest` | units/`expected_counts` identical; 33 clone aliases; 0 shared mutated fixtures; 56 distinct `fixture_name`; groups 2 → 5 | informs RED assertions; to be reproduced by `exclusiveCloneFreeze.test.mjs` |
+| A1–A6, E1–E2 (Stage 2) | per packet | none | not run | `open` | pending implementation |
 
 ## Merge receipt
 
 | Source branch | Target branch | PR/ref | Merge SHA | Verified by |
 |---|---|---|---|---|
-| `fix/qbt-object-manifest-continuation-s1` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/877 | `1de8eeaa821f271488ce2d63cbc20cac5c32e91d` | `git merge-base --is-ancestor 1de8eeaa821f271488ce2d63cbc20cac5c32e91d origin/fix/qbt-object-manifest-continuation`; `gh pr view 877` state `MERGED` |
+| `fix/qbt-object-manifest-continuation-s1` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/877 | `1de8eeaa821f271488ce2d63cbc20cac5c32e91d` | `gh pr view 877` state `MERGED` (Stage 1) |
+| `fix/qbt-object-manifest-continuation-s2` | `fix/qbt-object-manifest-continuation` | none | `not-yet-merged` | pending |
 
 ## Environment & ports
 
-- Node ≥ 22.13 via nvm; vitest 4.1.10.
-- No live BCIN-9446 browser run. Campaign data root remains `/Users/xuyin/Documents/Repository/qa-skills/output/`.
-- `createStrategyTestRepoFixture` `cp -Rpc` still fails on this host; accepted as out of Stage 1 scope.
+- Node ≥ 22.13 via nvm (host has v25.8.1); vitest 4; run tests with `npx vitest run <paths>` from the repo root.
+- No live BCIN-9446 browser run is needed for Stage 2; proof is unit/integration tests over the sanitized fixture.
+- `createStrategyTestRepoFixture` `cp -Rpc` still fails on this host in the whole-skill suite (accepted in Stage 1 as environment).
 
 ## Done (with evidence)
 
-- [x] Stage 1 S1.1–S1.5 implemented and merged — PR #877, merge `1de8eeaa8`
-- [x] A1–A5 this-turn receipts exit 0
-- [x] E1/E2 captured and operator-accepted
-- [x] Packet gate `check-readiness.mjs` ready / exit 0
-- [x] External pre-merge checkpoint hashed and read back
-- [x] Stage PR merged to `fix/qbt-object-manifest-continuation` (not `main`)
+- [x] Stage 1 S1.1–S1.5 merged — PR #877, merge `1de8eeaa8`
+- [x] Branch `fix/qbt-object-manifest-continuation-s2` created from integration head `eb891f2a4`
+- [x] Stage 2 packet rev 2 written, cold-implementer + cross-stage reviewed, checker `ready: true` — commits `b1f6fbcca`, `b94905c7e`
+- [x] OD-1 (mint at Stage 2.7 by binding rewrite) and OD-2 (`Fixture isolation:` plan declaration) approved by operator 2026-09-16
+- [x] Parent plan Stage 2 section, index items 6–10 and decision rows aligned with the packet
+- [x] S2.1 orchestrator-supplied input `qa_plan_input.sanitized.md` committed — `8dd6fe2c9`
 
 ## Remaining (ordered)
 
-1. [ ] Fresh session: Stage 2 packet (`docs/plans/qbt-object-manifest-continuation/s2-work-items.json`) + readiness reviews before any Stage 2 code.
-2. [ ] Create branch `fix/qbt-object-manifest-continuation-s2` from integration `1de8eeaa8` (after this handoff commit is on integration).
+1. [ ] Fresh session: implement **S2.1** per packet (TDD; RED first). Includes `regenerate.mjs` + regenerated `scenarios.json` + README fix (CI-2).
+2. [ ] Implement **S2.2** (`exclusiveClones.mjs`, `cloneSteps.mjs`, `exclusiveCloneApply.mjs`; `exclusiveCloneFreeze.test.mjs` must reproduce 33 / 65 / 56 / 5 with `manifestBuilder.mjs` untouched).
+3. [ ] Implement **S2.3** (Stage 2.7 wiring under `updateObjectsManifest`, clone rows, diversity, `clone_from_inventory`, `reference/fixture-isolation.md`, SKILL.md lines 44 + 402 within 620 lines; `render-manifest.mjs` evidence).
+4. [ ] Implement **S2.4** (`cloneRecipe.mjs`, always-run `resolveCloneRoutesOnce` in `objectCreationStage.mjs`, `testObjectDecisionsApply.mjs` clone branch, oid fold + `CLONE_COMPONENT_MISSING` in `commitObjectManifestSync.mjs`, inventory-reuse guard).
+5. [ ] Implement **S2.5** (progressScaffold characterization pin; write `docs/handoffs/evidence/qbt-object-manifest/s2/{diversity-before-after.md,test_objects_manifest.md,objects_aggregate_after_clones.json,freeze-after-clones.json,vitest-stage2.txt}`).
+6. [ ] Run plan A1–A6, `npm test`, capture E1/E2; push branch; PR to `fix/qbt-object-manifest-continuation`; `/stage-done` with receipt `docs/handoffs/receipts/qbt-object-manifest-continuation-s2.json`.
 
 ## Deviations
 
-- `testObjectManifestRows.mjs` split to keep `testObjectManifest.mjs` under 200 lines.
-- Manifest has two `SHARED_MUTABLE_FIXTURE` warnings (Normal + Template); A1 filters to Normal.
-- A6 whole-suite exit 1 from `cp -Rpc` xattr/clonefile races; operator accepted.
-- Gate schema is `implementation-plan/v1-readiness` (`check-readiness.mjs`), not `cdt-stage-contract/v1`, per plan §"Stage closure gate hook".
+- Plan's literal Stage 2 text superseded by packet rev 2 (operator-approved): clones minted at Stage 2.7 by rewriting `objects_to_create` bindings (not in the freeze); override is `Fixture isolation: shared|exclusive` (not a capability token — QPO's `fixtureCompatibilityContract.mjs` would flag it); alias `<base>__x<NN>` per (scenario, surface) instead of `<alias>__<unit-short-id>` per unit; groups become one per iteration-bound (surface, mode, clone) triple (5 on the 9446 shape), promoting 3 formerly-conditional consumption checks to required canaries.
+- Stage 2 has five work items (S2.1–S2.5), not four; plan index renumbered (S3.1 is now item 11).
+- F8 re-characterised: the 44cca384 fragment fixture value was on the line after `**Fixture:**`, not blank — a serializer follow-up outside Stage 2; S2.5 only pins the clone alias on the line.
+- `SHARED_MUTATION_THRESHOLD` stays 3 (plan line 128); after minting it can fire only for forced-shared mutators.
 
 ## Awaiting human confirmation
 
-- none
+- none (OD-1/OD-2 approved; OD-3 clone sole-mutator bases and OD-4 orphan clones accumulate in `Shared Reports/<KEY>` carry adopted recommendations — override in the fresh session if disagreed).
 
 ## Transition repair
 
@@ -96,29 +96,37 @@ F7 secret-guard descoped). Five stages; **Stage 1 is closed**.
 
 ## Gotchas & landmines
 
-- Next PR target remains `fix/qbt-object-manifest-continuation`, never `main`.
-- Do not stack on `fix/qbt-9446-followups` or `codex/cdt-recovery-*`.
-- BCIN-8194 `passingEvidence()` STAGES must stay TRACE_PIPELINE order (14 entries).
-- Stage 2.7 never writes `test_objects_decisions.json`. Digest dialect remains `sha256Bytes(canonicalLeanJson(..))`.
-- `readObjectsManifest` from `objectsManifest.mjs` (null on `OBJECTS_MISSING`).
-- Source enum is `seed | audit_inferred | derived_from_plan | inventory | operator`.
+- Next PR target remains `fix/qbt-object-manifest-continuation`, never `main`. Branch `…-s2` is not pushed yet.
+- Do NOT edit `coverage-contract/manifestBuilder.mjs`, `fixtureGroups.mjs`, `manifestFreeze.mjs`, `scheduler.mjs`; R3 is proven by feeding the rewritten aggregate through the existing `buildManifest`, and `manifestSchemaCompat.test.mjs`'s pinned hash must stay green untouched.
+- `updateObjectsManifestLocked` requires the caller to hold `withCommitLock`; use `updateObjectsManifest` (mirrors `applyDecisionsOnce`). Both throw `OBJECTS_MIGRATION_REQUIRED` on a legacy `objects_to_create.json` → skip with `CLONE_APPLY_SKIPPED_LEGACY_LAYOUT`.
+- `applyDecisionsOnce` is a no-op when `test_objects_decisions.json` is absent (the default path); clone routing must run in the always-run `resolveCloneRoutesOnce` (CI-3).
+- `applyTestObjectDecisions` lives in `testObjectDecisionsApply.mjs`; `impliedDecisionOf` must return `clone_from_inventory` for `source: 'clone'`; `decisionStamp` silently returns null for unknown tokens.
+- Stage 5 already orders entries via `depends_on` (`objectDispatchPlan.mjs` `DEPENDENCY_UNMET`); clone entries carry `depends_on: [base]`.
+- Bindings use `source_scenario_id` (not `scenario_id`); one acceptance binding has `surface: 'Library-Dashboard'`.
+- Stage test plan in `testObjectManifestStage.test.mjs` has one mutator → expect 1 clone there; the 33-count lives in the pure tests.
+- `testObjectManifest.test.mjs:170` pins the four S1 decision tokens and SKILL.md:402 lists them — both must gain `clone_from_inventory`; SKILL.md budget 614/620.
+- Vitest 4 RED texts: missing named export → `TypeError: X is not a function`; missing module → `Cannot find module '<abs path>' imported from <abs test path>`.
+- Source enum becomes `seed | audit_inferred | derived_from_plan | inventory | operator | clone`.
+- Stage 2.7 still never writes `test_objects_decisions.json`.
 
 ## Next command to run
 
 ```bash
-cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git fetch origin fix/qbt-object-manifest-continuation && git switch -c fix/qbt-object-manifest-continuation-s2 origin/fix/qbt-object-manifest-continuation
+cd /Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills && git switch fix/qbt-object-manifest-continuation-s2 && node ~/.agents/skills/implementation-plan/scripts/check-readiness.mjs docs/plans/qbt-object-manifest-continuation/s2-work-items.json --root .
 ```
 
-Then write `docs/plans/qbt-object-manifest-continuation/s2-work-items.json` and run readiness reviews. Do not start Stage 2 code in the Stage 1 session.
+Then implement S2.1 per the packet (RED test first), on this branch.
 
 ## Fresh-session prompt (paste verbatim)
 
-> Stage 1 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is closed (PR #877,
-> merge `1de8eeaa821f271488ce2d63cbc20cac5c32e91d`). Read
-> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md` and
-> `docs/handoffs/receipts/qbt-object-manifest-continuation-s1.json`. Worktree
-> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`. Integration branch
-> `fix/qbt-object-manifest-continuation`. Create `fix/qbt-object-manifest-continuation-s2` from
-> that integration head, then write and review the Stage 2 packet
-> `docs/plans/qbt-object-manifest-continuation/s2-work-items.json` before any Stage 2 code.
-> Do not target `main`. Do not touch other worktrees or `output/qa-browser-test/BCIN-9446/**`.
+> Stage 2 of `docs/plans/2026-09-16-qbt-object-manifest-and-continuation.md` is planned and
+> approved but not implemented. Read
+> `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`,
+> `docs/plans/qbt-object-manifest-continuation/s2-work-items.json` (rev 2) and
+> `docs/plans/qbt-object-manifest-continuation/s2-readiness-review.md`. Worktree
+> `/Users/xuyin/.codex/worktrees/qbt-object-manifest/qa-skills`, branch
+> `fix/qbt-object-manifest-continuation-s2` (local, not pushed). Implement S2.1 → S2.5 in
+> dependency order with TDD, one implementer per work item, without editing
+> `coverage-contract/manifestBuilder.mjs`, `fixtureGroups.mjs`, `manifestFreeze.mjs` or
+> `scheduler.mjs`. PR target is `fix/qbt-object-manifest-continuation`, never `main`. Do not touch
+> other worktrees or `output/qa-browser-test/BCIN-9446/**`.
