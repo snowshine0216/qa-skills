@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest'
 import { canonicalValueDigest } from '../../scripts/lib/contract/dispatch.mjs'
 import { resolveEvidenceInputs } from '../../scripts/lib/evidence/inputManifest.mjs'
 import { validateEvidenceLineage } from '../../scripts/lib/evidence/evidenceLineage.mjs'
-import { attachReview, bytes, evidenceLineageFixture, env, input, manifest, oid, sha } from './fixtures/lineage.mjs'
+import { composeReceipts, readLineageArtifacts, validateLineageClosure } from '../../scripts/lib/evidence/gateClosure.mjs'
+import { validateReceipts } from '../../scripts/lib/evidence/receipts.mjs'
+import { artifact, attachReview, bytes, evidenceLineageFixture, env, input, manifest, oid, sha } from './fixtures/lineage.mjs'
 
 describe('evidence input identities', () => {
   test('builds a canonical manifest only from a complete authoritative snapshot', () => {
@@ -20,6 +22,17 @@ describe('evidence input identities', () => {
 })
 
 describe('evidence lineage', () => {
+  test('v2 composition preserves accepted limitation and its exact acceptance refs', () => {
+    const acceptedLimitation = { schema: 'cdt-stage-evidence-limitation/v1', evidenceId: 'A7.2' }
+    const acceptanceRefs = [artifact('decision.json', 'decision'), artifact('attempt.json', 'attempt')]
+    const wrapper = { schema: 'cdt-evidence-receipt/v2', evidenceId: 'A7.2',
+      evidence: { evidenceId: 'A7.2', technicalStatus: 'failed', acceptedLimitation } }
+    const wrapperBytes = bytes(JSON.stringify(wrapper)); const receipt = { path: 'receipts/a72.json', sha256: sha(wrapperBytes) }
+    const result = composeReceipts([{ evidenceId: 'A7.2', receipt, acceptanceRefs }],
+      new Map([[receipt.path, wrapperBytes]]), () => null, '7')
+    expect(result.testRuns).toEqual([{ ...wrapper.evidence, acceptanceRefs }])
+  })
+
   test('docs-only delta reuses unchanged evidence and rejects incomplete lineage', () => {
     const value = evidenceLineageFixture(); const result = validateEvidenceLineage(value)
     expect(result).toMatchObject({ valid: true, affectedIds: [], issues: [] })
@@ -46,8 +59,7 @@ describe('evidence lineage', () => {
   test('accepts a replacement receipt for an affected manifest and rejects forged reuse', () => {
     const value = evidenceLineageFixture(); const old = value.currentManifests[0]
     const current = manifest('automated', [input('src/agent.mjs', 'changed')]); value.currentManifests[0] = current
-    const change = { path: 'src/agent.mjs', oldPath: null, oldSha256: old.inputs[0].sha256,
-      newSha256: current.inputs[0].sha256, oldMode: '100644', newMode: '100644' }
+    const change = { path: 'src/agent.mjs', oldPath: null, oldSha256: old.inputs[0].sha256, newSha256: current.inputs[0].sha256, oldMode: '100644', newMode: '100644' }
     const delta = value.deltas[0]; delta.changes = [change]
     delta.dispositions = [{ path: change.path, evidenceIds: ['automated'], reason: 'agent dependency changed' }]
     delta.reused = delta.reused.filter(row => row.evidenceId !== 'automated')
@@ -63,6 +75,56 @@ describe('evidence lineage', () => {
       manifestDigest: old.digest, acceptanceRefs: [] })
     forged.deltas[0].digest = canonicalValueDigest(Object.fromEntries(Object.entries(forged.deltas[0]).filter(([key]) => key !== 'digest')))
     expect(validateEvidenceLineage(forged).valid).toBe(false)
+  })
+
+  test('validates loads and composes Stage7 rerun acceptance refs before receipt acceptance', () => {
+    const value = evidenceLineageFixture(); const old = value.currentManifests[0]
+    const current = manifest('automated', [input('src/agent.mjs', 'accepted-limit')]); value.currentManifests[0] = current
+    const change = { path: 'src/agent.mjs', oldPath: null, oldSha256: old.inputs[0].sha256,
+      newSha256: current.inputs[0].sha256, oldMode: '100644', newMode: '100644' }
+    const refs = [artifact('accepted/decision.json', 'decision'), artifact('accepted/attempt.json', 'attempt')]
+    const limitation = { schema: 'cdt-stage-evidence-limitation/v1', stageId: '7', evidenceId: 'automated', decisionArtifact: refs[0], sourceAttempts: [refs[1]], rawIssues: [{ code: 'FAILED' }] }
+    const receiptValue = { schema: 'cdt-evidence-receipt/v2', evidenceId: 'automated', manifestDigest: current.digest, evidence: { evidenceId: 'automated', acceptedLimitation: limitation } }
+    const receiptBytes = bytes(JSON.stringify(receiptValue)); const receipt = { path: 'receipts/accepted.json', sha256: sha(receiptBytes) }
+    const delta = value.deltas[0]; delta.changes = [change]
+    delta.dispositions = [{ path: change.path, evidenceIds: ['automated'], reason: 'accepted limitation rerun' }]
+    delta.reused = delta.reused.filter(row => row.evidenceId !== 'automated')
+    delta.reruns = [{ evidenceId: 'automated', receipt, manifestDigest: current.digest, acceptanceRefs: refs }]
+    delta.currentManifests = value.currentManifests; value.authoritativeTransitions[0].changes = delta.changes
+    value.artifactsByHash.set(receipt.sha256, receiptBytes)
+    refs.forEach((ref, index) => value.artifactsByHash.set(ref.sha256, bytes(index ? 'attempt' : 'decision')))
+    attachReview(value, delta)
+    const result = validateEvidenceLineage(value)
+    expect(result).toMatchObject({ valid: true, affectedIds: ['automated'], issues: [] })
+    expect(result.effectiveEvidence[0].acceptanceRefs).toEqual(refs)
+    const byPath = new Map([[receipt.path, receiptBytes]])
+    const packet = composeReceipts(result.effectiveEvidence, byPath, () => null, '7')
+    const accepted = { decisionId: 'A7.2', stageId: '7', evidenceId: 'automated', technicalStatus: 'failed' }
+    const validateLimitations = ({ rows }) => rows[0].acceptanceRefs.length === 2 ? { valid: true, acceptedLimitations: [accepted], issues: [] } : { valid: false, acceptedLimitations: [], issues: [{ code: 'MISSING_REFS' }] }
+    expect(validateReceipts({ stage: { id: '7', automated: [{ id: 'automated' }], visual: [] }, receipts: packet, readArtifact: () => null, validateLimitations })).toEqual({ valid: true, acceptedLimitations: [accepted], issues: [] })
+    const lineage = { baseline: value.baseline, deltas: [delta], manifestDeclarations: [{ evidenceId: 'automated', command: { argv: ['node'], cwd: '.' } }] }
+    const baselineBody = JSON.parse(value.artifactsByHash.get(value.baseline.artifact.sha256).toString('utf8'))
+    const allRefs = [value.baseline.artifact, ...value.baseline.acceptanceRefs, ...baselineBody.evidence.flatMap(row => [row.receipt, ...row.acceptanceRefs]),
+      delta.reviewer.report, ...delta.reruns.flatMap(row => [row.receipt, ...row.acceptanceRefs]), ...delta.reused.flatMap(row => [row.receipt, ...row.acceptanceRefs])]
+    const pathBytes = new Map(allRefs.map(item => [item.path, value.artifactsByHash.get(item.sha256)]))
+    const closure = validateLineageClosure({ evidenceLineage: lineage,
+      runtime: { authoritativeTransitions: value.authoritativeTransitions, currentManifests: value.currentManifests, issues: [] },
+      readArtifact: path => pathBytes.get(path), stage: { id: '7', automated: [{ id: 'automated', argv: ['node'], cwd: '.' }] } })
+    expect(closure).toMatchObject({ valid: true, issues: [] })
+    expect(closure.receipts.testRuns[0].acceptanceRefs).toEqual(refs)
+    expect(readLineageArtifacts(lineage, path => pathBytes.get(path)).byPath.has(refs[0].path)).toBe(true)
+    const copy = () => { const next = structuredClone({ ...value, artifactsByHash: undefined })
+      next.artifactsByHash = new Map(value.artifactsByHash); return next }
+    const missing = copy(); missing.deltas[0].acceptanceRefs = undefined; missing.deltas[0].reruns[0].acceptanceRefs = []
+    attachReview(missing, missing.deltas[0]); expect(validateEvidenceLineage(missing).valid).toBe(false)
+    const extra = copy(); extra.deltas[0].reruns[0].acceptanceRefs.push({ path: '../unsafe', sha256: sha('unsafe') })
+    attachReview(extra, extra.deltas[0]); expect(validateEvidenceLineage(extra).valid).toBe(false)
+    const tampered = copy(); tampered.artifactsByHash.set(refs[0].sha256, bytes('tampered'))
+    expect(validateEvidenceLineage(tampered).valid).toBe(false)
+    const arbitrary = copy(); const ordinary = structuredClone(receiptValue); delete ordinary.evidence.acceptedLimitation
+    const ordinaryBytes = bytes(JSON.stringify(ordinary)); const ordinaryRef = { path: receipt.path, sha256: sha(ordinaryBytes) }
+    arbitrary.deltas[0].reruns[0].receipt = ordinaryRef; arbitrary.artifactsByHash.set(ordinaryRef.sha256, ordinaryBytes)
+    attachReview(arbitrary, arbitrary.deltas[0]); expect(validateEvidenceLineage(arbitrary).valid).toBe(false)
   })
 
   test('rejects a hash-valid report whose actual decision and reviewer do not match the delta', () => {

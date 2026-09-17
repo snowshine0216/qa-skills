@@ -1,0 +1,170 @@
+{
+  "workItemId": "S7.4",
+  "packetDigest": "fe1109947db1bb91ba1b3f83ff293b58ffe49a763df846fd4de5ce62ef320737",
+  "stageId": "7",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills",
+  "branch": "codex/cdt-recovery-s7",
+  "head": "af151747b5c359477dadf5912953dec0f1036adc",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+  "filesChanged": [
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Capture.mjs",
+      "status": "new",
+      "sha256": "87b658e4b0e5b75b8e243cc8ede24be4b264abb7c0a574f5d7baa79c7548a803"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Journeys.mjs",
+      "status": "new",
+      "sha256": "dfb1cc4a49406ae4e0f3554da90d8e9c208a642f35897cf1c92f81dc574b120f"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Identity.mjs",
+      "status": "new",
+      "sha256": "325508da23817f81c6e5b474c96c638cc9bc91f28882314300241f02f8c47c6f"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/finalReview.mjs",
+      "status": "new",
+      "sha256": "dc1b8859c5f8a03e823cdaa2ced9a702ca491457e7dd0edc366c4f7b32e03f74"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/prepare-stage7-capture.mjs",
+      "status": "new",
+      "sha256": "3be5d15d8e7f37fbade11f5ca26a7a4b3b2d9acf36f6ebb2e2346211a56de6fc"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/stage7Capture.test.mjs",
+      "status": "new",
+      "sha256": "ddcf97823d09040ac636fee2caae743978f91d8c912266d0c4d561341082e1e5"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/finalReview.test.mjs",
+      "status": "new",
+      "sha256": "50cc54ec3de53ca8247e372d92ff5779fe3d8f052e94e8ede74ff8108aac58bd"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/capture.mjs",
+      "status": "changed",
+      "sha256": "e8fd6d8055da2bffffe2e8e5a6b0a3f598c000eda9d5a1747f1d1d1e875c24f5"
+    },
+    {
+      "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+      "status": "changed",
+      "sha256": "b0fe917c1f5066d3693476471f6393dbe2ef6fab7d00c0ba5b6bf15382f231f3"
+    },
+    {
+      "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+      "status": "changed",
+      "sha256": "ccfd3c63e3516fcda492fc41d2f5a16255a3c245eb12cfc7ced33c1fbfe15cac"
+    },
+    {
+      "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+      "status": "changed",
+      "sha256": "444c7346fd5d4df940d8bdd8481d50132564ee162a9e4bb566f462f1107f7b70"
+    }
+  ],
+  "titles": [
+    {
+      "name": "Stage7 capture rejects fixture-as-live stale identity and undeclared URLs",
+      "path": "tools/cdt-recovery/test/evidence/stage7Capture.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected null to match object { stage: '7', mode: 'live', …(1) } / Received: null ❯ tools/cdt-recovery/test/evidence/stage7Capture.test.mjs:95:7"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "tools/cdt-recovery/test/evidence/stage7Capture.test.mjs > Stage7 capture rejects fixture-as-live stale identity and undeclared URLs",
+        "pass": true
+      }
+    },
+    {
+      "name": "Stage7 closure rejects missing open ledger rows despite valid generic receipts",
+      "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs > closure dispatch binding > Stage7 closure rejects missing open ledger rows despite valid generic receipts",
+        "pass": true
+      }
+    },
+    {
+      "name": "final review renders R01-R15 dispositions from the ledger beside the frozen reference",
+      "path": "tools/cdt-recovery/test/evidence/finalReview.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '/tools/cdt-recovery/scripts/lib/evidence/finalReview.mjs' imported from /Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills/tools/cdt-recovery/test/evidence/finalReview.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "tools/cdt-recovery/test/evidence/finalReview.test.mjs > final review renders R01-R15 dispositions from the ledger beside the frozen reference",
+        "pass": true
+      }
+    },
+    {
+      "name": "parseCaptureArgv accepts stage 7 mode output-root identity flags",
+      "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected null to deeply equal { stage: '7', …(4) } / Received: null ❯ tools/cdt-recovery/test/cli/capture.test.mjs:192:20"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "tools/cdt-recovery/test/cli/capture.test.mjs > capture CLI > parseCaptureArgv accepts stage 7 mode output-root identity flags",
+        "pass": true
+      }
+    },
+    {
+      "name": "discovery lists EXPECTED_STAGE7_JOURNEY_IDS",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs > validateDiscovery > discovery lists EXPECTED_STAGE7_JOURNEY_IDS",
+        "pass": true
+      }
+    },
+    {
+      "name": "Stage7 ledger rejects open missing and unaccepted-limit rows",
+      "path": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs > Stage7 ledger rejects open missing and unaccepted-limit rows",
+        "pass": true
+      }
+    },
+    {
+      "name": "Stage7 ledger accepts fifteen rows with accepted-with-evidence-limit only when userDecisionRef and sourceLimitation cite a receipt",
+      "path": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs --reporter=verbose",
+        "exit": 0,
+        "discoveredFullName": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs > Stage7 ledger accepts fifteen rows with accepted-with-evidence-limit only when userDecisionRef and sourceLimitation cite a receipt",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs tools/cdt-recovery/test/evidence/stage7Capture.test.mjs tools/cdt-recovery/test/evidence/finalReview.test.mjs tools/cdt-recovery/test/cli/capture.test.mjs tools/cdt-recovery/test/evidence/gateClosure.test.mjs skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+    "exit": 0,
+    "testFiles": 6,
+    "tests": 28,
+    "failed": 0,
+    "skipped": 0,
+    "stdoutExcerpt": "Test Files  6 passed (6)\n      Tests  28 passed (28)"
+  },
+  "reproducedDefects": [],
+  "unresolvedClaims": []
+}

@@ -1,0 +1,60 @@
+{
+  "reviewType": "cross-stage",
+  "reviewerId": "stage7_r19_cross_stage_codex",
+  "reviewedAt": "2026-09-17T03:44:28Z",
+  "planSha256": "4154d46cba75d49aef840ba8e168f678a6be8d521bf1f4335e79bfca2ac063a2",
+  "planRawSha256": "c1ef66e1590b61fb7c71ae3fec7d2ec089c80ccf70e0393901b8fcaeb09d1b7a",
+  "contractSha256": "486b2198ce69d1cf05395f2a7756e23cebd58dae758cd7287d7365515b4ee4be",
+  "workItemIds": ["S7.1", "S7.2", "S7.3", "S7.4"],
+  "conclusion": "Revision 19 is semantically ready for fresh parent dispatch regeneration. S7.1-S7.4 retain their RED contracts; three repair substeps map to S7.3/S7.4 through 42 unique indexed and owned paths. Exact A7.2/A7.3/E7.1 policies validate against real retained attempts and final proof, and candidate-isolated A7.4 has 16 consistent journeys and 97 valid artifacts. The stale nested A7.2 proof found during review is corrected in this digest and is byte-equal to the contract policy. This is plan readiness only: npm remains failed under its approved limitation, live remains unavailable, all 15 ledger rows remain open, final acceptance and closure are pending, and main is not merged.",
+  "findings": [
+    {
+      "issueId": "S7R19-XC-01",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S7.1", "S7.2", "S7.3", "S7.4"],
+      "decision": "The canonical plan and revision-19 contract share S7.1-S7.4, preserve their original RED contracts, and bind S7.3-R1/S7.4-R1/S7.4-R2 to the correct parents and approved plan digests. Their usedPaths form a 42-row, 42-unique union; every path is indexed and Stage-7-owned, with no missing or symlinked existing path. Contract validation and Stage 7 decision-ref assessment both pass.",
+      "evidence": ["implementation plan canonical 4154d46cba75d49aef840ba8e168f678a6be8d521bf1f4335e79bfca2ac063a2", "execution contract revision 19 SHA-256 486b2198ce69d1cf05395f2a7756e23cebd58dae758cd7287d7365515b4ee4be", "independent checks: 42 repair paths, 42 unique, unindexed=[], unowned=[], missingExisting=[], symlinkExisting=[]", "validateContract -> valid:true; assessDecisionRefs(stage 7) -> ready:true"],
+      "materiality": false,
+      "authority": "revision-19 canonical plan and execution contract",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S7R19-XC-02",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S7.3", "S7.4"],
+      "decision": "The r18 limitation-consumer gap is resolved. Exact ordered source roles, hashes, raw issues and the A7.2 proof are validated; A7.4 and unknown claims are rejected. Recognized v2 rerun refs survive lineage and composition. Only validated closure projections flow through runCheck.gateContext and runGateHook to createGateResult, while blocking issues independently control status. Canonical real-policy validation accepts exactly A7.2, A7.3 and E7.1 with no issues and preserves failed/unavailable truth.",
+      "evidence": ["evidenceLimitationAttempts.mjs and evidenceLimitations.mjs validate real source roles and exact policies", "lineageAcceptance.mjs/evidenceLineage.mjs/lineageChain.mjs/gateClosure.mjs preserve exact recognized v2 refs", "closureOutcomes.mjs -> check.mjs -> gateResult.mjs is the validated-only output chain", "final-verification/real-policy-validation-canonical.json valid:true accepted A7.2/A7.3/E7.1 issues:[]", "review/findings-final.json verdict code-ready openFindings:[]"],
+      "materiality": true,
+      "authority": "approved exact limitation decisions and revision-19 gate contract",
+      "disposition": "resolved",
+      "resolutionEvidence": [{"revision":"r19-contract:486b2198ce69d1cf05395f2a7756e23cebd58dae758cd7287d7365515b4ee4be","files":["docs/plans/customer-defect-trends-recovery/execution-contract.json","tools/cdt-recovery/scripts/lib/evidence/evidenceLimitations.mjs","tools/cdt-recovery/scripts/lib/evidence/evidenceLimitationAttempts.mjs","tools/cdt-recovery/scripts/lib/evidence/lineageAcceptance.mjs","tools/cdt-recovery/scripts/check.mjs"],"tests":["typed evidence limitations bind exact stage decision attempts and raw issue digest","Stage7 closure accepts only exact A7.2 and served-open limitations without relabelling technical state","gate hook emits only validated canonical accepted limitations from runCheck context"]}],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S7R19-XC-03",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S7.4"],
+      "decision": "A7.4 provenance is resolved as technical candidate-isolated evidence. The child computes candidateRevision from its own confined frozen package before runtime import, serves packaged static bytes, and rechecks source/fixture trees. The retained capture has 16 unique journeys, 97 digest-valid artifacts and all five identity fields equal candidate eb461ab9960bd0eaf0e73c303391526b986cc22df29ac3a7d1b22e7fd09e6c06. realInstanceAcceptance and e71Accepted remain false. Independent provenance review is code-ready with no open finding.",
+      "evidence": ["execution-contract isolatedCandidateEvidence binds identity, manifests, fixture tree and capture", "final-verification/capture-integrity.json: 16 journeys, 97 artifacts, allFiveFieldsMatchEveryJourney=true, artifactMismatches=[]", "final-verification/isolated-capture/browser-capture.json is candidate-isolated with both acceptance flags false", "identity-implementation/review/findings.json verdict code-ready openFindings:[]", "identity-implementation/review/mode-guard-final-review.json preserves persisted-fixture and live behavior"],
+      "materiality": true,
+      "authority": "approved S7.4-R2 provenance contract",
+      "disposition": "resolved",
+      "resolutionEvidence": [{"revision":"S7.4-R2:35771bbaaa75f0150f9ba88607f5418db0844359991562e7984ef57d5a58d48b","files":["tools/cdt-recovery/scripts/lib/evidence/stage7SourceManifest.mjs","tools/cdt-recovery/scripts/lib/evidence/stage7FrozenPackage.mjs","skills/customer-defect-trends/scripts/test/browser/recovery/prepared-server-launcher.mjs","tools/cdt-recovery/scripts/lib/evidence/stage7Identity.mjs"],"tests":["Stage7 source package binds the explicit backend closure full static tree and shared served modules","launcher rejects a complete self-consistent external copied preparation before fork","isolated capture rejects wrong candidateRevision independently"]}],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "S7R19-XC-04",
+      "reviewType": "cross-stage",
+      "workItemIds": ["S7.1", "S7.2", "S7.3", "S7.4"],
+      "decision": "The initially frozen plan's nested A7.2 policy referenced the pre-mode-guard proof while the contract used rerun-1. That material conflict is resolved in this exact digest: the nested policy array is byte-equal to stages.7.evidenceLimitPolicies and both bind rerun-1 receipt ece66c2e… and report 899e07fe…, 51 current source files, 66 passed/0 failed/0 skipped and 14 exact titles. Final source-frozen receipts also report 502 tool and 104 browser passes with zero failures/skips. These targeted results do not satisfy the failed full npm row or live acceptance. All 15 ledger rows and human acceptance remain open; those are future closure inputs, not planning gaps.",
+      "evidence": ["r19-preparation/nested-policy-correction.json exactPolicyEquality=true, structural ready, contract unchanged", "independent nested-policy equality check returned true", "rerun-1 tools receipt: 502 passed/0 failed/0 skipped; mandatory receipt: 66/0/0 and all 14 titles; browser receipt: 104 expected/0 skipped/0 unexpected", "requirement-ledger.json contains exactly R01-R15 with disposition open and userDecisionRef null", "closure-gate.stdout.json is blocked by the absent future closure receipt"],
+      "materiality": true,
+      "authority": "revision-19 policy owner, final source-frozen proof and final evidence-acceptance user",
+      "disposition": "resolved",
+      "resolutionEvidence": [{"revision":"nested-policy-correction:4154d46cba75d49aef840ba8e168f678a6be8d521bf1f4335e79bfca2ac063a2","files":["docs/plans/customer-defect-trends-recovery/stage7/implementation-plan.json","docs/plans/customer-defect-trends-recovery/execution-contract.json","output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/r19-preparation/nested-policy-correction.json"],"tests":["exact nested/canonical policy equality","implementation-plan structural checker ready:true issues:[]"]}],
+      "readinessReviewItems": []
+    }
+  ]
+}

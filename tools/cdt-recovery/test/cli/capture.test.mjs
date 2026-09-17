@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { runCaptureCli } from '../../scripts/capture.mjs'
+import { parseCaptureArgv } from '../../scripts/lib/evidence/stage2Capture.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = resolve(here, '../../../..')
@@ -181,6 +182,20 @@ describe('capture CLI', () => {
       expect(result.issues.map(({ code }) => code)).toContain('FIXTURE_AS_LIVE')
       expect(result.receipt?.realInstanceAcceptance ?? false).toBe(false)
     } finally { await rm(prepared.mainRoot, { recursive: true, force: true }) }
+  })
+
+  test('parseCaptureArgv accepts stage 7 mode output-root identity flags', () => {
+    const parsed = parseCaptureArgv([
+      '--stage', '7', '--url', 'http://127.0.0.1:4320/?view=statistics',
+      '--mode', 'live', '--output-root', '/tmp/s7-output', '--identity', '/tmp/s7-identity.json',
+    ])
+    expect(parsed).toEqual({
+      stage: '7',
+      url: 'http://127.0.0.1:4320/?view=statistics',
+      mode: 'live',
+      outputRoot: '/tmp/s7-output',
+      identityPath: '/tmp/s7-identity.json',
+    })
   })
 })
 

@@ -1,0 +1,337 @@
+{
+  "workItemId": "S7.2",
+  "packetDigest": "fe1109947db1bb91ba1b3f83ff293b58ffe49a763df846fd4de5ce62ef320737",
+  "stageId": "7",
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills",
+  "branch": "codex/cdt-recovery-s7",
+  "head": "af151747b5c359477dadf5912953dec0f1036adc",
+  "committed": false,
+  "stageAccepted": false,
+  "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+  "filesChanged": [
+    {
+      "path": "tools/cdt-recovery/test/isolation/consumer.test.mjs",
+      "status": "new",
+      "sha256": "d5703208016c77dd583a772ac65b174b3bb21e0a6bfc0eb793d7db104977c415"
+    },
+    {
+      "path": "tools/cdt-recovery/test/isolation/readRecorder.mjs",
+      "status": "new",
+      "sha256": "ab077205423a721b27ccf3a216afe9338d37682763290c7cb4099a64dcdfdef9"
+    },
+    {
+      "path": "tools/cdt-recovery/test/isolation/temporaryCheckout.mjs",
+      "status": "new",
+      "sha256": "38ad4251c824970e2378bea63b227004127624ccad0ad4eae2771be982ff895c"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs",
+      "status": "new",
+      "sha256": "3c61ff3fa7585833704ba12d1537d09a12214cbd944b75b9eea61c020a5209c8"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/refresh/releaseBundleRollback.mjs",
+      "status": "new",
+      "sha256": "04da5753e43ae0a683479f123360e0d0755aff86509b45746677811bd1e5ea39"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+      "status": "changed",
+      "sha256": "1998b071a1f3770088fb82e3c936694290ddd3a181a78f1f97610fd97029e88a"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/cli.mjs",
+      "status": "changed",
+      "sha256": "0d350fc178e105423551c85d9024d3bdb28f880ec10ae04d23347a49efa5c7b8"
+    },
+    {
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "status": "changed",
+      "sha256": "9b2d81a03cad350d1d4f85e4b38f2c880226f9cf3319975f35aafa57cbc93cb6"
+    }
+  ],
+  "titles": [
+    {
+      "name": "isolation consumer from git archive ignores poisoned live output and undeclared roots",
+      "path": "tools/cdt-recovery/test/isolation/consumer.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: leaked reads expected [] received 76 paths under /var/folders/.../T/cdt-isolation-* (tmpdir vs /private/var realpath); first path cdt-isolation-home-gcsru3/.npmrc"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "isolation consumer > isolation consumer from git archive ignores poisoned live output and undeclared roots",
+        "pass": true
+      }
+    },
+    {
+      "name": "restoreReleaseBundlePointer restores reviewed A after crash-before-swap and crash-after-swap",
+      "path": "skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/refresh/releaseBundleRollback.mjs' imported from skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "release bundle pointer restore > restoreReleaseBundlePointer restores reviewed A after crash-before-swap and crash-after-swap",
+        "pass": true
+      }
+    },
+    {
+      "name": "restoreReleaseBundlePointer is idempotent and leaves A bytes unchanged",
+      "path": "skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "Error: Cannot find module '../../lib/refresh/releaseBundleRollback.mjs' imported from skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "release bundle pointer restore > restoreReleaseBundlePointer is idempotent and leaves A bytes unchanged",
+        "pass": true
+      }
+    },
+    {
+      "name": "CLI lists and dispatches release-bundle-rollback without rewriting CURRENT.json",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 1,
+        "failingAssertionExcerpt": "AssertionError: expected 'Usage: customer-defect-trends <verb> …' to match /release-bundle-rollback/"
+      },
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > CLI lists and dispatches release-bundle-rollback without rewriting CURRENT.json",
+        "pass": true
+      }
+    },
+    {
+      "name": "lists refresh in usage",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > lists refresh in usage",
+        "pass": true
+      }
+    },
+    {
+      "name": "refresh --jira-fixture writes one record per fixture key and skips live Jira",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > refresh --jira-fixture writes one record per fixture key and skips live Jira",
+        "pass": true
+      }
+    },
+    {
+      "name": "refresh --analytics-input publishes metrics that are not all analytics-input-absent",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > refresh --analytics-input publishes metrics that are not all analytics-input-absent",
+        "pass": true
+      }
+    },
+    {
+      "name": "lists project in usage",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > lists project in usage",
+        "pass": true
+      }
+    },
+    {
+      "name": "refresh then project writes manager.json for the fixture population",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > refresh then project writes manager.json for the fixture population",
+        "pass": true
+      }
+    },
+    {
+      "name": "project --analytics-input writes cohort metrics onto the published snapshot without a new snapshot",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > project --analytics-input writes cohort metrics onto the published snapshot without a new snapshot",
+        "pass": true
+      }
+    },
+    {
+      "name": "project --delivery-index-dir overlays CQT feature counts onto matching calendar buckets",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > project --delivery-index-dir overlays CQT feature counts onto matching calendar buckets",
+        "pass": true
+      }
+    },
+    {
+      "name": "lists ingest-cohort and --release in usage",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > lists ingest-cohort and --release in usage",
+        "pass": true
+      }
+    },
+    {
+      "name": "ingest-cohort --release 25.12 publishes a coherent release bundle without replacing snapshot analytics",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > ingest-cohort --release 25.12 publishes a coherent release bundle without replacing snapshot analytics",
+        "pass": true
+      }
+    },
+    {
+      "name": "refresh publishes a not-collected findings envelope without customer text when no contrast or observation input exists",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > refresh publishes a not-collected findings envelope without customer text when no contrast or observation input exists",
+        "pass": true
+      }
+    },
+    {
+      "name": "ingest-cohort without --release exits 2",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > ingest-cohort without --release exits 2",
+        "pass": true
+      }
+    },
+    {
+      "name": "ingest-cohort with an invalid --release token exits 2",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > ingest-cohort with an invalid --release token exits 2",
+        "pass": true
+      }
+    },
+    {
+      "name": "lists serve in usage and binds via serveOnce",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > lists serve in usage and binds via serveOnce",
+        "pass": true
+      }
+    },
+    {
+      "name": "lists draft-overlays and accept-overlay in usage",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > lists draft-overlays and accept-overlay in usage",
+        "pass": true
+      }
+    },
+    {
+      "name": "lists tag-introductions and accept-introduction in usage",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > lists tag-introductions and accept-introduction in usage",
+        "pass": true
+      }
+    },
+    {
+      "name": "accept-overlay persists a partial bundle via CLI",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > accept-overlay persists a partial bundle via CLI",
+        "pass": true
+      }
+    },
+    {
+      "name": "lists export-test-planning in usage and writes a clean export",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > lists export-test-planning in usage and writes a clean export",
+        "pass": true
+      }
+    },
+    {
+      "name": "lists shadow-migrate, cutover, and rollback in usage",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > lists shadow-migrate, cutover, and rollback in usage",
+        "pass": true
+      }
+    },
+    {
+      "name": "shadow-migrate --baseline-dir A --output-dir B writes a report without touching production",
+      "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+      "red": null,
+      "green": {
+        "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+        "exit": 0,
+        "discoveredFullName": "cli > shadow-migrate --baseline-dir A --output-dir B writes a report without touching production",
+        "pass": true
+      }
+    }
+  ],
+  "finalVerification": {
+    "command": "npx vitest run tools/cdt-recovery/test/isolation/consumer.test.mjs skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+    "exit": 0,
+    "testFiles": 3,
+    "tests": 23,
+    "failed": 0,
+    "skipped": 0,
+    "stdoutExcerpt": "Test Files  3 passed (3)\n      Tests  23 passed (23)"
+  },
+  "reproducedDefects": [],
+  "unresolvedClaims": [
+    "Packet specified `npx playwright test stage0.spec.mjs --project recovery-desktop`; GREEN invokes PATH `playwright` from node_modules/.bin because `npx` issued a non-loopback request to registry.npmjs.org."
+  ]
+}

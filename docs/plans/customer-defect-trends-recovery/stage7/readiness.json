@@ -1,0 +1,95 @@
+{
+  "ready": true,
+  "semanticReviewRequired": true,
+  "issues": [],
+  "reviewItems": [],
+  "command": [
+    "node",
+    "/Users/xuyin/.agents/skills/implementation-plan/scripts/check-readiness.mjs",
+    "docs/plans/customer-defect-trends-recovery/stage7/implementation-plan.json",
+    "--root",
+    "/Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills"
+  ],
+  "cwd": "/Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills",
+  "verificationKind": "planning-structure-and-independent-semantic-review",
+  "approvalRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
+  "contractRevision": 19,
+  "planningRevision": 3,
+  "openMaterialDecisions": [],
+  "structuralReady": true,
+  "structuralCheck": {
+    "ready": true,
+    "issues": []
+  },
+  "planSha256": "4154d46cba75d49aef840ba8e168f678a6be8d521bf1f4335e79bfca2ac063a2",
+  "planRawSha256": "c1ef66e1590b61fb7c71ae3fec7d2ec089c80ccf70e0393901b8fcaeb09d1b7a",
+  "contractSha256": "486b2198ce69d1cf05395f2a7756e23cebd58dae758cd7287d7365515b4ee4be",
+  "workItemIds": [
+    "S7.1",
+    "S7.2",
+    "S7.3",
+    "S7.4"
+  ],
+  "approvedDecisions": [
+    "D7-LIVE",
+    "D7-LIVE-DATA",
+    "D7-SKIPS",
+    "D7-A7.2-LIMIT",
+    "D7-SERVED-ACCEPTANCE-OPEN"
+  ],
+  "codeReviews": {
+    "gate": {
+      "report": {
+        "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/review/code-review-final.md",
+        "sha256": "d13b84974bc283ebcdb43808666589511bec1980cb9f3ac498a668dc6f226834"
+      },
+      "findings": {
+        "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/review/findings-final.json",
+        "sha256": "59bc63a0a2901534182e3eb3e7b6d3e0a2aead0107c1459902d9f9a0c25687de",
+        "verdict": "code-ready",
+        "openFindings": 0
+      }
+    },
+    "provenance": {
+      "report": {
+        "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/review/code-review.md",
+        "sha256": "0ad2b75d23eaeb247d37f2270ac403611d29804edfd1ee8056ee163c5cd76254"
+      },
+      "findings": {
+        "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/review/findings.json",
+        "sha256": "f25242a851a06c33b94e8a6c63104f32ec3429200d0189be7eb22e6a3523d478",
+        "verdict": "code-ready",
+        "openFindings": 0
+      },
+      "modeGuardDelta": {
+        "report": {
+          "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/review/mode-guard-final-review.md",
+          "sha256": "90bf7df94e17b30e6b7c32c2b809df8b7aa0eb560b8f8af43c5c59f9bfb88363"
+        },
+        "findings": {
+          "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/review/mode-guard-final-review.json",
+          "sha256": "dcab984425061af9c6588074b1ed6688544cd616da168e2cb018de694023e52a",
+          "verdict": "code-ready",
+          "openFindings": 0
+        }
+      }
+    }
+  },
+  "pending": [
+    "separate final R01-R15 evidence acceptance",
+    "actual closure receipt and successful stage gate",
+    "stage close only into codex/cdt-recovery; never merge main"
+  ],
+  "semanticReviews": [
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage7/cold-implementer-review.json",
+      "sha256": "c76da047169db1f62d71164b54dfbf129d66f9930eaa6ba6b50050fcf53147c7",
+      "reviewerId": "stage7_r19_final_cold_review_codex"
+    },
+    {
+      "path": "docs/plans/customer-defect-trends-recovery/stage7/cross-stage-contract-review.json",
+      "sha256": "c888c7d26bbe90fa53500f30bf4803bfe9b3d6b6089ed94268767f7d1d435d78",
+      "reviewerId": "stage7_r19_cross_stage_codex"
+    }
+  ]
+}

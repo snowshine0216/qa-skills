@@ -1,0 +1,197 @@
+{
+  "reviewType": "cold-implementer",
+  "reviewerId": "stage7_r19_final_cold_review_codex",
+  "planSha256": "4154d46cba75d49aef840ba8e168f678a6be8d521bf1f4335e79bfca2ac063a2",
+  "planPath": "docs/plans/customer-defect-trends-recovery/stage7/implementation-plan.json",
+  "baseCommit": "af151747b",
+  "branch": "codex/cdt-recovery-s7",
+  "workItemIds": [
+    "S7.1",
+    "S7.2",
+    "S7.3",
+    "S7.4"
+  ],
+  "revision": "planning-r3-r19-final-cold-review",
+  "conclusion": "No open-material plan decision remains. Canonical revision 19 preserves the original S7.1-S7.4 identities and RED objects, binds the implemented helper/function ownership and the 42-path dispatch union, and incorporates the exact gate-limitation and candidate-provenance repairs. The three allowed limitation policies validate against actual retained sources and final source-frozen proof; no fourth waiver exists. A7.4 is a valid 16-journey candidate-isolated technical capture with a measured package revision and false live-acceptance flags. The parent may regenerate the r19 dispatch packet after the separate cross-stage review. Dispatch readiness is not Stage 7 closure: personal installation, current Git/topology/ownership evidence, the final ledger and human R01-R15 evidence acceptance remain later gate inputs and are neither fabricated nor treated as plan blockers here.",
+  "findings": [
+    {
+      "issueId": "CI7-R19-S71-HERMETIC-JOURNEYS",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S7.1"
+      ],
+      "decision": "S7.1 remains cold-executable and its original RED is value-identical. The exact implemented helpers exist under the canonical names, all eight J-END journeys remain in persisted-fixture and candidate-isolated modes, J-END-07 retains the accepted-then-conflicting synthetic fixture, and the mode guard applies the candidateRevision assertion only to candidate-isolated. Persisted-fixture still executes J-END-07 in both projects and live alone skips it. No helper or test is relabelled live.",
+      "evidence": [
+        "r19-preparation/canonical-activation.json reports originalRedHistoryValueIdentical.S7.1=true and maps the approved S7.4-R2 provenance repair without changing the parent work-item ID.",
+        "skills/customer-defect-trends/scripts/test/browser/recovery/end-to-end.spec.mjs keeps J-END-01 through J-END-08 and the live-only J-END-07 skip; mode-guard-final-review.json records persisted-fixture 2/2 and candidate-isolated 2/2 J-END-07 passes.",
+        "S7.1 greenChange functions name collectStage7JourneyEvidence, attachStage7JourneyEvidence, createStage7Readers, journeySourceState, guardHistoricalCases and the exact live assertion helpers implemented in the recovery modules.",
+        "final-verification/rerun-1/browser-receipt.json records exit 0, 104 passed, zero skipped/unexpected/flaky and sourceStableDuringRun=true; its scope explicitly does not replace distinct A7.1/A7.5/A7.7 receipts."
+      ],
+      "materiality": false,
+      "authority": "canonical S7.1 contract, D7-MODES/D7-FIX-SCOPE, and current implemented recovery sources",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI7-R19-S72-ISOLATION-ROLLBACK",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S7.2"
+      ],
+      "decision": "S7.2 remains unchanged in behavior and its original RED is value-identical. The isolation consumer, release-bundle pointer restore, idempotence and CLI rollback paths remain explicitly owned and are present in the final 14-title proof. Snapshot CURRENT.json is not rewritten, target bundle bytes are hash-validated before the pointer swap, and rollback remains additive.",
+      "evidence": [
+        "r19-preparation/canonical-activation.json reports originalRedHistoryValueIdentical.S7.2=true.",
+        "skills/customer-defect-trends/scripts/lib/refresh/releaseBundleRollback.mjs verifies the target manifest/artifacts before writePointerIfChanged; cliDispatch.mjs owns the release-bundle-rollback verb.",
+        "final-verification/rerun-1/mandatory-receipt.json records one passed match for the isolation title, both restore titles and the CLI title, with exitCode 0 and allMandatoryPassed=true.",
+        "The canonical S7.2 dependency list remains empty and its rollback retains immutable bundle versions and temp-only isolation evidence."
+      ],
+      "materiality": false,
+      "authority": "canonical S7.2 contract and current release-bundle/CLI implementation",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI7-R19-EXACT-LIMITATION-GATE",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S7.3",
+        "S7.4"
+      ],
+      "decision": "The r18 closure-validator gap is resolved without turning failures into passes. Revision 19 declares exactly three policies: failed A7.2, unavailable A7.3 and live-unavailable E7.1. Each policy binds the exact user decision, two exact source attempts, ordered raw issues and canonical digest; A7.2 additionally binds the final rerun-1 14-title proof and current repository source hashes. Receipt and browser adapters carry one limitation or a normal report, never both; v2 lineage retains exact acceptanceRefs; closure and gate output expose only validator-produced canonical projections. A7.4, arbitrary issues, malformed/missing URLs, stale source proof, top-level spoofing and open ledger rows remain blocking.",
+      "evidence": [
+        "tools/cdt-recovery/scripts/lib/evidence/evidenceLimitations.mjs hard-codes the three decision/evidence/status identities, validates artifact bytes, decision values, attempt predicates, raw issue digests, required title proof and repository source hashes.",
+        "evidenceLimitationAttempts.mjs requires the retained A7.2 run-2/reconciliation facts, the exact Stage 7 live A7.3 command/capture, and the E7.1 unavailable capture/non-listening read-only probe on http://127.0.0.1:4320/?view=statistics.",
+        "final-verification/real-policy-validation-canonical.json validates the canonical revision-19 policies against actual retained evidence with acceptedLimitations=3 and issues=[].",
+        "The canonical plan S7.3-R1 acceptedLimitationPolicies array is value-identical to execution-contract.json stages.7.evidenceLimitPolicies and now binds rerun-1 receipt ece66c2e… and report 899e07fe….",
+        "final-verification/rerun-1/tools-receipt.json records 502 passed, zero failed/skipped and stable sources; mandatory-receipt.json records 66 passed and exact matches for all 14 required titles.",
+        "review/findings-final.json and code-review-final.md report code-ready with zero open findings after exact attempt, v2 acceptance-ref and URL-identity fixes."
+      ],
+      "materiality": true,
+      "authority": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet through D7-SKIPS/D7-LIVE, revision-19 execution contract, and scope-interpretation.md",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "execution-contract-r19:486b2198ce69d1cf05395f2a7756e23cebd58dae758cd7287d7365515b4ee4be",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+            "tools/cdt-recovery/scripts/lib/evidence/evidenceLimitations.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/evidenceLimitationAttempts.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/lineageAcceptance.mjs",
+            "tools/cdt-recovery/scripts/check.mjs"
+          ],
+          "tests": [
+            "rerun-1 recovery tooling: 502 passed, 0 failed, 0 skipped",
+            "rerun-1 mandatory proof: 66 passed, all 14 exact titles, 0 failed, 0 skipped",
+            "canonical real-policy validation: valid true, 3 accepted limitations, 0 issues"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI7-R19-A74-CANDIDATE-PROVENANCE",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S7.4"
+      ],
+      "decision": "A7.4's candidate-isolated provenance repair is resolved without a live claim. Preparation builds one deterministic eight-journey fixture and an immutable 275-entry source package containing the backend closure, complete static tree and shared modules. A confined child verifies and measures its own package before runtime import, serves packaged static bytes and revalidates the 340-entry fixture and source package after journeys. sourceIdentitySha256 retains the full source-identity JSON byte hash while manifest hashes stay distinct. All locators derive from the trusted Stage 7 preparation root and reject traversal, symlinks, primary/external roots. The actual manager exposes candidateRevision eb461… independently of expected/env/bundle/HEAD values.",
+      "evidence": [
+        "identity-implementation/review/findings.json reports code-ready, zero open findings, 275 source entries with zero worktree mismatches, full static/matrix.css/shared-module inclusion and 340 fixture entries reverified after journeys.",
+        "prepared-server-bootstrap.mjs verifies package/runtime/fixture before dynamically importing the packaged runtime and re-verifies package plus fixture at shutdown; prepared-server-launcher.mjs independently derives trusted paths and owns child timeout/termination cleanup.",
+        "final-verification/isolated-capture/browser-capture.json contains 16 unique journey rows, 97 artifacts, candidate-isolated source/mode, candidateRevision eb461ab9…, realInstanceAcceptance=false and e71Accepted=false.",
+        "mode-guard-final-review.json confirms candidate assertions remain strict, persisted-fixture J-END-07 is not skipped, conflict assertions are unchanged, and no live/final/stage acceptance is claimed.",
+        "S7.1-provenance-red-green.json is a new receipt; historical S7.1-red-green.json was not rewritten."
+      ],
+      "materiality": true,
+      "authority": "approved A7.4 candidate-isolated path, S7.4-R2 plan 35771bba…, D7-FIX-SCOPE",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "S7.4-R2:35771bbaaa75f0150f9ba88607f5418db0844359991562e7984ef57d5a58d48b",
+          "files": [
+            "tools/cdt-recovery/scripts/lib/evidence/stage7SourceManifest.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/stage7FrozenPackage.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/stage7FixturePublication.mjs",
+            "tools/cdt-recovery/scripts/prepare-stage7-isolated.mjs",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/prepared-server-bootstrap.mjs",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/prepared-server-runtime.mjs",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/prepared-server-launcher.mjs",
+            "tools/cdt-recovery/scripts/lib/evidence/stage7Identity.mjs"
+          ],
+          "tests": [
+            "provenance independent review: 45 focused tests passed",
+            "replacement candidate-isolated capture: 16 journeys, 97 artifacts, false live acceptance",
+            "final browser normalization: 104 passed, 0 skipped/unexpected/flaky"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI7-R19-CANONICAL-BINDING",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S7.1",
+        "S7.2",
+        "S7.3",
+        "S7.4"
+      ],
+      "decision": "The final canonical bindings are internally consistent. Stage binding now names revision 19, all five approved decisions, r19 pending-review/dispatch state and the revision-19 closure contract digest. The original four work-item IDs and RED values are preserved; repair IDs are substeps only. The canonical plan's nested S7.3-R1 policy array is exactly the contract policy array. The activation manifest reports 42 dispatch-owned paths and Stage 0-6 value identity. packetSha256 remains null by design until fresh reviews are reconciled and createDispatchPacket runs.",
+      "evidence": [
+        "Canonical plan digest 4154d46cba75d49aef840ba8e168f678a6be8d521bf1f4335e79bfca2ac063a2; raw SHA-256 c1ef66e1590b61fb7c71ae3fec7d2ec089c80ccf70e0393901b8fcaeb09d1b7a.",
+        "Execution contract revision 19 raw SHA-256 486b2198ce69d1cf05395f2a7756e23cebd58dae758cd7287d7365515b4ee4be; validateContract returns valid with no issues.",
+        "r19-preparation/nested-policy-correction.json records exact nested-policy equality and structural ready=true after replacing the stale pre-rerun proof copy.",
+        "stage7/readiness.json binds the same final plan/raw/contract hashes, workItemIds S7.1-S7.4, structuralReady=true, no issues/open decisions, and pending fresh semantic reviews.",
+        "r19-preparation/canonical-activation.json records usedPathCount=42, Stage 0-6 value identity and original RED history true for all four IDs."
+      ],
+      "materiality": true,
+      "authority": "canonical revision-19 plan and execution contract owners",
+      "disposition": "resolved",
+      "resolutionEvidence": [
+        {
+          "revision": "canonical-r19:4154d46cba75d49aef840ba8e168f678a6be8d521bf1f4335e79bfca2ac063a2",
+          "files": [
+            "docs/plans/customer-defect-trends-recovery/stage7/implementation-plan.json",
+            "docs/plans/customer-defect-trends-recovery/stage7/readiness.json",
+            "docs/plans/customer-defect-trends-recovery/stage7/contract-amendment.json",
+            "docs/plans/customer-defect-trends-recovery/execution-contract.json"
+          ],
+          "tests": [
+            "implementation-plan structural checker: ready true, 0 issues",
+            "execution contract validation: valid true, 0 issues",
+            "nested S7.3-R1 policy equality with stages.7.evidenceLimitPolicies: true"
+          ]
+        }
+      ],
+      "readinessReviewItems": []
+    },
+    {
+      "issueId": "CI7-R19-DISPATCH-VERSUS-CLOSURE",
+      "reviewType": "cold-implementer",
+      "workItemIds": [
+        "S7.1",
+        "S7.2",
+        "S7.3",
+        "S7.4"
+      ],
+      "decision": "The plan is semantically ready for dispatch packet regeneration, subject to reconciliation with the separate cross-stage review. This finding does not claim the closure hook can run ready today. The hook's packet digest is intentionally unresolved until dispatch. Personal-installation validation, a current Git inventory/topology/ownership packet, exact receipt/lineage construction, closed R01-R15 ledger rows, final human evidence review and its separately bound approval remain closure inputs. Their intentional future absence is not an implementation-plan decision gap. No main merge is authorized.",
+      "evidence": [
+        "stage7/readiness.json pending list separates fresh reviews, dispatch regeneration and final R01-R15 evidence acceptance/closure.",
+        "user-decision.json notAccepted includes final R01-R15 evidence packet, stage closure, live acceptance and passing full npm test; unchangedConstraints includes no main merge.",
+        "closureGateHook packetSha256 is null with an r19 preparationState stating it is filled only after review and parent createDispatchPacket.",
+        "final-verification/real-policy-validation-canonical.json labels itself canonical-policy validation against actual retained raw evidence, not closure or final acceptance.",
+        "GitHub issue 884 remains open; accepted A7.2 limitation does not claim the five foreign failures are fixed."
+      ],
+      "materiality": false,
+      "authority": "implementation-plan readiness-review contract, user decision boundary, and Stage 7 closure contract",
+      "disposition": "non-material",
+      "resolutionEvidence": [],
+      "readinessReviewItems": []
+    }
+  ]
+}

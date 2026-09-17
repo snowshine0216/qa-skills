@@ -17,6 +17,7 @@ import { resolveTrendsOutputRoot } from './outputRoot.mjs'
 import { dispatchIngestCohort } from './ingestCohort.mjs'
 import { dispatchAcceptIntroduction, dispatchTagIntroductions } from './introductions.mjs'
 import { dispatchAcquireCaseEvidence } from './acquireCaseEvidence.mjs'
+import { dispatchReleaseBundleRollback } from '../refresh/releaseBundleRollback.mjs'
 import { runMigrateRelease } from './migrateRelease.mjs'
 import { loadAnalyticsInput } from '../analytics/cqtCohortRead.mjs'
 import { loadFixtureAdapter } from '../source/fixture.mjs'
@@ -174,6 +175,7 @@ const VERBS = {
   'shadow-migrate': (args, io) => dispatchShadowMigrate(args, io),
   cutover: (args, io) => dispatchSnapshot(args, io, { needFrom: true }),
   rollback: (args, io) => dispatchSnapshot(args, io, { needFrom: false }),
+  'release-bundle-rollback': (args, io) => dispatchReleaseBundleRollback(args, io),
   'acquire-case-evidence': (args, io, argv, runtime) => dispatchAcquireCaseEvidence(args, io, argv, runtime),
 }
 export async function dispatchCli(args, io, argv, runtime) {

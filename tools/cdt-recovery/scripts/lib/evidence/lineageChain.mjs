@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'; import { posix } from 'node:path'
-import { canonicalValueDigest } from '../contract/dispatch.mjs'; import { changedInputProblems, evidenceIdsForChanges, validateInputManifest } from './inputManifest.mjs'
+import { canonicalValueDigest } from '../contract/dispatch.mjs'; import { changedInputProblems, evidenceIdsForChanges, validateInputManifest } from './inputManifest.mjs'; import { evidenceAcceptanceIssues, rerunAcceptanceIssues } from './lineageAcceptance.mjs'
 const HASH = /^[a-f0-9]{64}$/; const OID = /^[a-f0-9]{40}([a-f0-9]{24})?$/; const object = value => value !== null && typeof value === 'object' && !Array.isArray(value); const list = value => Array.isArray(value) ? value : []
 const safePath = value => typeof value === 'string' && value.length > 0 && !posix.isAbsolute(value) && !value.includes('\\') && !value.split('/').includes('..') && posix.normalize(value) === value
 const issue = (code, evidenceId, expected, actual) => ({ code, requirementId: 'R15', evidenceId: evidenceId ?? 'evidence-lineage', expected, actual })
@@ -107,7 +107,8 @@ const receiptBindingIssues = (rows, selected, artifacts, rerun) => rows.flatMap(
       && parsed.body.manifestDigest === row?.manifestDigest
     : same(row?.receipt, selected.get(row?.evidenceId)?.receipt)
   return [...parsed.issues, ...(bindingValid ? [] : [issue(rerun ? 'RERUN_RECEIPT_BINDING_MISMATCH'
-    : 'REUSED_RECEIPT_BINDING_MISMATCH', row?.evidenceId, selected.get(row?.evidenceId)?.receipt, row?.receipt)])]
+    : 'REUSED_RECEIPT_BINDING_MISMATCH', row?.evidenceId, selected.get(row?.evidenceId)?.receipt, row?.receipt)]),
+  ...(rerun ? rerunAcceptanceIssues({ row, receipt: parsed.body, artifacts, validateArtifact: artifactIssues }) : [])]
 })
 const receiptRowsIssues = (delta, expectedAffected, knownIds, artifacts, selected) => {
   const reruns = list(delta.reruns); const reused = list(delta.reused)
@@ -156,6 +157,7 @@ export function lineageShapeIssues(input) {
             { evidenceId: row?.evidenceId, manifestDigest: row?.manifestDigest }, parsed.body)]),
         ...(!Array.isArray(row?.acceptanceRefs) ? [issue('INVALID_BASELINE_EVIDENCE_ACCEPTANCE', row?.evidenceId, 'artifact array', row?.acceptanceRefs)]
           : row.acceptanceRefs.flatMap(ref => artifactIssues(ref, artifactsByHash, row?.evidenceId))),
+        ...evidenceAcceptanceIssues({ row, receipt: parsed.body, artifacts: artifactsByHash, validateArtifact: artifactIssues }),
       ] }) : [issue('INVALID_BASELINE_EVIDENCE_SET', null, [...knownIds].sort(), [...baselineEvidence.keys()].sort())]),
     ...(!Array.isArray(deltas) || !Array.isArray(authoritativeTransitions) || deltas.length !== authoritativeTransitions.length
       ? [issue('INVALID_LINEAGE_TRANSITIONS', null, 'equal delta and authoritative transition arrays', { deltas, authoritativeTransitions })] : []),
@@ -185,7 +187,8 @@ export function validateDeltaChain(args) {
       const expected = stepCurrent.get(row?.evidenceId)
       if (!expected || row?.manifestDigest !== expected.digest) issues.push(issue('RERUN_MANIFEST_MISMATCH', row?.evidenceId, expected?.digest, row?.manifestDigest))
       else { active.set(row.evidenceId, expected); selected.set(row.evidenceId,
-        { evidenceId: row.evidenceId, manifestDigest: row.manifestDigest, receipt: row.receipt, acceptanceRefs: [] }) }
+        { evidenceId: row.evidenceId, manifestDigest: row.manifestDigest, receipt: row.receipt,
+          acceptanceRefs: list(row.acceptanceRefs) }) }
     }
     for (const row of list(delta?.reused)) {
       const expected = active.get(row?.evidenceId)

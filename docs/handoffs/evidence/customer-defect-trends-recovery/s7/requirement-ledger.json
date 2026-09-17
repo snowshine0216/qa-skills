@@ -1,0 +1,1215 @@
+{
+  "schemaVersion": "cdt-stage7-requirement-ledger/v1",
+  "stageId": "7",
+  "status": "accepted-with-evidence-limits-release-authorized",
+  "verificationMdSha256": "153d2f3eb988a44b32cb05e0ecd27511d006faf3fcc6f80349bdcab26bf34970",
+  "implementation": {
+    "worktree": "/Users/xuyin/.codex/worktrees/cdt-recovery-s7/qa-skills",
+    "branch": "codex/cdt-recovery-s7",
+    "baseCommit": "af151747b5c359477dadf5912953dec0f1036adc",
+    "baseTree": "e65fc8dbcf3015b4605bb1b4c102ba66a1f14efd",
+    "dirty": true,
+    "stage7Committed": false,
+    "candidateCommit": null,
+    "candidateTree": null,
+    "identityLimitation": "Base commit/tree exclude dirty and untracked implementation changes; no exact tested full tree claimed."
+  },
+  "humanAcceptance": {
+    "status": "accepted-with-evidence-limit",
+    "e71Accepted": false,
+    "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+    "authorizationArtifact": "release-2026-09-17/authorization.json",
+    "scope": "Release of the disclosed reviewed packet; actual served acceptance remains open until independently observed."
+  },
+  "checks": [
+    {
+      "id": "A7.1",
+      "status": "passed",
+      "evidenceRef": "final-isolated-capture",
+      "exitCode": 0,
+      "scope": "technical only; no human acceptance"
+    },
+    {
+      "id": "A7.2",
+      "status": "accepted-with-evidence-limit",
+      "evidenceRef": "A7.2-npm-test",
+      "reason": "Exact failure/skip/history limitation approved; full npm remains failed; bug #884 open.",
+      "technicalStatus": "failed",
+      "exitCode": 1,
+      "userDecisionRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
+      "limitationRef": "A7.2"
+    },
+    {
+      "id": "A7.3",
+      "status": "accepted-with-evidence-limit",
+      "evidenceRef": "A7.3-current",
+      "reason": "served-acceptance-open approved; no actual live acceptance.",
+      "exitCode": 3,
+      "scope": "technical only; no human acceptance",
+      "technicalStatus": "unavailable",
+      "userDecisionRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
+      "limitationRef": "D7-LIVE"
+    },
+    {
+      "id": "A7.4",
+      "status": "passed",
+      "evidenceRef": "final-isolated-capture",
+      "reason": "Replacement candidate-isolated capture uses independent v2 source identity; 16 unique journeys, 97/97 artifacts, all five identity fields agree and source parity has zero mismatches. False live flags remain explicit.",
+      "exitCode": 0,
+      "scope": "technical candidate-isolated evidence only; no live or human acceptance"
+    },
+    {
+      "id": "A7.5",
+      "status": "passed",
+      "evidenceRef": "A7.5-current",
+      "exitCode": 0,
+      "scope": "technical only; no human acceptance"
+    },
+    {
+      "id": "A7.6",
+      "status": "passed",
+      "evidenceRef": "final-tools-rerun-1",
+      "exitCode": 0,
+      "scope": "technical only; no human acceptance"
+    },
+    {
+      "id": "A7.7",
+      "status": "passed",
+      "evidenceRef": "final-browser-green-rerun-1",
+      "exitCode": 0,
+      "scope": "technical only; no human acceptance"
+    }
+  ],
+  "independentSpecReview": {
+    "status": "original-open-material-code-findings-corrected-stage-open",
+    "evidenceRef": "independent-spec-review",
+    "findingIds": [
+      "S7-SPEC-01",
+      "S7-SPEC-02",
+      "S7-SPEC-03",
+      "S7-SPEC-04",
+      "S7-SPEC-05",
+      "S7-SPEC-06",
+      "S7-SPEC-07"
+    ],
+    "acceptance": false,
+    "codeFindingDisposition": {
+      "S7-SPEC-03": "fixed-and-independently-reviewed",
+      "S7-SPEC-04": "fixed-and-independently-reviewed",
+      "S7-SPEC-05": "fixed-and-independently-reviewed",
+      "S7-SPEC-06": "fixed-and-independently-reviewed"
+    }
+  },
+  "evidenceCatalog": {
+    "S1-closure": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s1/transition-receipt.json",
+      "sha256": "9b69206612410ca9adca36c4aede88aaf59cee2073a9d9014049f3df7cd45ce7",
+      "role": "retained predecessor closure; not current-stage acceptance"
+    },
+    "S2-closure": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s2/transition-receipt.json",
+      "sha256": "f02811889dd69f5248543322355b6ebdc639da3d7cea01eb454bd640f415a0cd",
+      "role": "retained predecessor closure; not current-stage acceptance"
+    },
+    "S3-closure": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s3/transition-receipt.json",
+      "sha256": "21abfbf4170d68fc752430877fa5521690ded797b0e43319d79df06f74be4222",
+      "role": "retained predecessor closure; not current-stage acceptance"
+    },
+    "S4-closure": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s4/transition-receipt.json",
+      "sha256": "20d670249d585e4f7410ecfd8e72fc37e98fd48f587644f2fbadaaeba75eabbc",
+      "role": "retained predecessor closure; not current-stage acceptance"
+    },
+    "S5-closure": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s5/transition-receipt.json",
+      "sha256": "e7fce2a8a1127db5d7930b9703379784413cde0dfbcb5fd6a9dfb6b9accd78f1",
+      "role": "retained predecessor closure; not current-stage acceptance"
+    },
+    "S6-closure": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s6/transition-receipt.json",
+      "sha256": "4ad00b5ca8b6faa55b05608ced4a9112032ddafbbffa8a7862c3bf6faa87584a",
+      "role": "retained predecessor closure; not current-stage acceptance"
+    },
+    "S7.1-red-green": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.1-red-green.json",
+      "sha256": "506d62c6eb9a81ae5be2b65a62dbf5dfbda1f3e5b9189ff7fb836003f68b0c14",
+      "role": "historical receipt; file pins may be superseded"
+    },
+    "S7.2-red-green": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.2-red-green.json",
+      "sha256": "9d2f58b9292eb44ab5d36c30ef90d5093dcc8d7f408ba8380d65d5f5d49a3e93",
+      "role": "historical receipt; file pins may be superseded"
+    },
+    "S7.3-red-green": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.3-red-green.json",
+      "sha256": "7ec4c3e6f8b23f97d427a345dc45043a7e979251af6c24544d8fdc5a645b09e3",
+      "role": "historical receipt; file pins may be superseded"
+    },
+    "S7.4-red-green": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.4-red-green.json",
+      "sha256": "d9ba6ea57ca1bafe51a43fa25583d3f9248e0063dd49035287b7f179ce69f5ab",
+      "role": "historical receipt; file pins may be superseded"
+    },
+    "S7.4-capture-evidence-fix": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.4-capture-evidence-fix.json",
+      "sha256": "c671048d91b949256cd0f950ed6c6b0fe89be5139dd5ccc3708503f36db88a53",
+      "role": "historical receipt; file pins may be superseded"
+    },
+    "S7.4-isolated-identity-fix": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.4-isolated-identity-fix.json",
+      "sha256": "d3d501a0c72487baded3d0f35b08da1891e90e9888453dd8eb8b9d0b5999a3f1",
+      "role": "historical receipt; file pins may be superseded"
+    },
+    "A7.2-npm-test": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/A7.2-npm-test.json",
+      "sha256": "684edf2d8df47d05835511fcc18b9013e9792f5c2ba1856bd8c30948dda14dc9",
+      "role": "historical receipt; file pins may be superseded"
+    },
+    "live-capture": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/live-capture/browser-capture.json",
+      "sha256": "eccf47aa08b95f79f77394b1e81bad53831185c8a8e9cd4bff9011c35164304a",
+      "role": "historical capture/identity; not acceptance"
+    },
+    "isolated-capture": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/isolated-capture/browser-capture.json",
+      "sha256": "58c1026acc0849deaf647ee52ee0937c0f25e5c80a7bd92c79dd615682e5b36a",
+      "role": "historical capture/identity; not acceptance"
+    },
+    "prepared-identity": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/identity/stage7-identity.json",
+      "sha256": "89d74a392f19379087b2cde4721ff591c04024a423a872b861dc06b910878c44",
+      "role": "historical capture/identity; not acceptance"
+    },
+    "A7.1-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/A7.1.json",
+      "sha256": "06d5d5a4c11d9c3170c7757411c12731ee67423c46f6847511ae2a087f37e8fd",
+      "role": "current-session executed check"
+    },
+    "A7.5-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/A7.5.json",
+      "sha256": "eb64780f516cf768adc902083dad65647e6fba36be23893e8e046257ba8ce0e3",
+      "role": "current-session executed check"
+    },
+    "A7.6-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/A7.6.json",
+      "sha256": "6a353a818cad9a490c0e59a5a03f7827ec46cca523d3e9a37efddc16e56af52a",
+      "role": "current-session executed check"
+    },
+    "A7.7-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/A7.7.json",
+      "sha256": "c3aad4e9e8663c527bb9efa8bc6ab47140ce926c6eb9d047e03e5450b870c541",
+      "role": "current-session executed check"
+    },
+    "A7.3-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/A7.3.json",
+      "sha256": "21b83e9762465fd2f69f6089ede4c0e9a60be5666b52b988342834d7d7fa1174",
+      "role": "current-session executed check"
+    },
+    "live-capture-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/live-capture/browser-capture.json",
+      "sha256": "eccf47aa08b95f79f77394b1e81bad53831185c8a8e9cd4bff9011c35164304a",
+      "role": "current unavailable live attempt; e71Accepted false"
+    },
+    "independent-spec-review": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/independent-spec-review.json",
+      "sha256": "c7932a4631c9184c996c9c44a255089f11fc06cf744cc7c7d802111ec2b0bd43",
+      "role": "independent specification review; open-material"
+    },
+    "model-dispatch-observation": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/model-dispatch-observation.json",
+      "sha256": "8c25b2734035e6f79df9ab6563aa48ff878d53dd37b16dbc1512032be2dc4464",
+      "role": "current parent observation; unresolved code/policy limitation"
+    },
+    "reproduced-capture-gaps": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/resume-2026-09-17/reproduced-capture-gaps.json",
+      "sha256": "dc3e524eec2fe199245af3e8cd5d8e2affe6bab10951cd402a4a9ae756929dc4",
+      "role": "current parent observation; unresolved code/policy limitation"
+    },
+    "configurable-dispatch": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/dispatch-decision.json",
+      "sha256": "297388ecd6e66e4618ae555ef6d3145becf007599be50de3d3aa24a9ae591347",
+      "role": "user-authorized configurable Sol/high dispatch request; runtime resolution unobservable"
+    },
+    "correction-ownership-supplement": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/ownership-supplement.json",
+      "sha256": "49c6db6be06a3aee4708c92c96c70d4ec5c755968c9f351c963346d82a3bdce5",
+      "role": "authorized correction ownership supplement; future canonical closure binding still required"
+    },
+    "identity-correction": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/identity/implementation-evidence.json",
+      "sha256": "fb566a96142fb3358da810e2109012ef41bba7ee9b917b0099165453ea40927e",
+      "role": "current identity correction receipt; explicit source v2 and strict observed identity"
+    },
+    "identity-integrated-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/identity/green-final-integrated-evidence-v2.json",
+      "sha256": "7c6743356e114dc29289bb32308978566245b1ec472c9623eec3a54f30c52e81",
+      "role": "current three-file identity/reader/capture verification; 29 passed"
+    },
+    "reader-correction": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/readiness-reader/receipt.json",
+      "sha256": "d8f487c4ed3554c7758e243c21ff3c99401021c34eedba59499af3e7673e9ef7",
+      "role": "current readiness reader correction receipt"
+    },
+    "reader-identity-followup": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/readiness-reader/receipt-identity-authority-followup.json",
+      "sha256": "e9ab87d7604b723b359e99ab070d46dff58ece4dede1a313e1197f971e31d4f8",
+      "role": "all five observed fields bound to raw Stage7 evidence; manager disagreement rejected"
+    },
+    "independent-correction-review": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/review/identity-reader-followup-review.md",
+      "sha256": "f3c2209d68ca8ee173e851b86dd8f6ed66809931aaf3ffa56d37abebdc119acd",
+      "role": "independent identity and reader follow-up review; no remaining finding in that slice"
+    },
+    "parent-integrated-unit": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/parent/integrated-unit.json",
+      "sha256": "5e69c85c292c3b1d422daeba6b24030f8a32d847ec34726f7c6a11b23b53d5b7",
+      "role": "current integrated unit verification; 8 files and 62 tests passed"
+    },
+    "model-policy-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/model-policy-check.json",
+      "sha256": "72de3275460438e52f1e6985b6e4741bca069b600fa653e6e97df9abc2e60068",
+      "role": "contract model policy, schema and entry-point verification; 3 files and 41 tests passed"
+    },
+    "live-listener-probe-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/live-listener-probe.json",
+      "sha256": "cbcbae32238f669420ae46e4a5852229f5628d4d53ae342af33f719c4427977d",
+      "role": "read-only probe; ECONNREFUSED, production not started"
+    },
+    "live-helper-source-hashes": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/live-journeys/source-hashes-followup-j06.sha256",
+      "sha256": "534c23302dc19ccccf5e0cbeeced0fe87fc1e3f1ac5be5e45b6d7c211317e83b",
+      "role": "final live-helper source hash catalog"
+    },
+    "live-helper-j06-red": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/live-journeys/followup-red-j06/stdout.txt",
+      "sha256": "d8a29b502169da4c597f3de48a5dd32f928f8eb4e7899da4c99162e7770b6b3b",
+      "role": "browser RED proving fixed action panel exists without a sourced prevention action"
+    },
+    "live-helper-j06-green": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/live-journeys/followup-green-j06/stdout.txt",
+      "sha256": "febd79637b2f8e2715d79a2a63c96c9fa20361a81fa558c31c3c7632ce95b4c0",
+      "role": "real temporary persisted-source browser GREEN; 10 passed across desktop/mobile"
+    },
+    "independent-live-review": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/review/live-helper-final-review.md",
+      "sha256": "f88b69e76c9a3a46de233f11a5787db7241c61100c8d736912d6a8af7670ce5b",
+      "role": "independent final live-helper review; no remaining code finding"
+    },
+    "parent-final-unit": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/parent/final-unit.json",
+      "sha256": "439644b7bde72d90df8d16377ae0112ecbe12b726230d3463f51614a769e1bd6",
+      "role": "final current-source unit verification; 8 files and 62 tests passed"
+    },
+    "parent-final-browser": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/parent/final-browser.json",
+      "sha256": "ba588100f5604409ab56587fe37cdcc6acb37ed05b86d71b9fa5a17850ef4044",
+      "role": "final current-source browser verification; 26 passed across desktop/mobile, zero skipped"
+    },
+    "parent-final-browser-report": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/parent/final-browser/report.json",
+      "sha256": "a44c45e7686454014e826662bf359d9e7d8bb1ab547feece43097a1b7a4458d3",
+      "role": "raw Playwright report for final 26-test browser verification"
+    },
+    "correction-review-report": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/sol-capture-fixes/report.md",
+      "sha256": "d0d303727bf3329e263950c6e9b4668303bc504122a7d1b6d729551a90c55b67",
+      "role": "consolidated technical correction review and open stage-readiness report"
+    },
+    "approved-preparation-decision": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/user-decision.json",
+      "role": "actual user acceptance of two precise limitations only; final evidence pending",
+      "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681"
+    },
+    "foreign-test-bug": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/github-issue-884.json",
+      "role": "GitHub issue 884 read-back; five failures remain unresolved",
+      "sha256": "f05977367373a339703d1f173b3640a3eaeb86b9b547f2e639b7d12efbcaf573"
+    },
+    "skip-reconciliation-current": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/continuation-2026-09-17/skip-reconciliation/evidence.json",
+      "role": "current exact20+1 reconciliation; historical attribution inferred",
+      "sha256": "0b331eadf33dd94b4ebe049fc02649cf0e6edda259d4cabf5f69b0bc36bfc90c"
+    },
+    "closure-binding-proposal": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/continuation-2026-09-17/closure-binding/proposed-amendment.json",
+      "role": "exact five-path amendment proposal; no closure readiness claim",
+      "sha256": "ceb687aecdf04c9d73773ea3de47320f78e8f1ee46c8695fdf34776d7351e1d4"
+    },
+    "approved-preparation-unit": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/verification/unit.json",
+      "sha256": "bc1291efa5b8d6a3614d68ca625be0c96df7c4ee3057d3e048a2b2ffa5d4ed2c",
+      "role": "fresh same-turn targeted unit verification; no full-suite or live acceptance"
+    },
+    "approved-preparation-browser": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/verification/browser.json",
+      "sha256": "ac9107597e4df9996c294609bbab2a2888bb7d4dc3294ee29577bb6ddad13b73",
+      "role": "fresh same-turn targeted browser verification; no full-suite or live acceptance"
+    },
+    "final-isolated-capture": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/isolated-capture/browser-capture.json",
+      "sha256": "6e10ad538958064a0acf9edb11abc4eaaa63f873a0d294210781a376be328b34",
+      "role": "current replacement candidate-isolated capture; 16 journeys; never live acceptance"
+    },
+    "final-capture-integrity": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/capture-integrity.json",
+      "sha256": "927d684559fe6be0bfbc334b9d18380064256d558ff7285db520e83c4a3e2c75",
+      "role": "97/97 artifacts, 16 unique journeys and all five identity fields verified"
+    },
+    "final-source-parity": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/source-worktree-parity.json",
+      "sha256": "114ab6555748280a72a3fe9f9fb4ccbbcdab83c61058a0e6df11e9ff52f000aa",
+      "role": "275 current source entries, zero mismatches, candidate eb461ab9..."
+    },
+    "final-browser-red": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/browser-receipt.json",
+      "sha256": "c098eda234a3191c010723315601257ddaf54f2c07f21e9a24d612055ac14be1",
+      "role": "retained RED; 102 passed and two J-END-07 fixture-mode identity assertion failures"
+    },
+    "mode-guard-fix": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/mode-guard-fix/receipt.json",
+      "sha256": "8331bed602a3d9b6ff196d7e8fd2eea7c803f571c3fa5a64fb097db2919926c4",
+      "role": "candidate-isolated-only assertion guard; conflict assertions retained; no skips"
+    },
+    "mode-guard-review": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/identity-implementation/review/mode-guard-final-review.json",
+      "sha256": "dcab984425061af9c6588074b1ed6688544cd616da168e2cb018de694023e52a",
+      "role": "independent code-ready review; no finding"
+    },
+    "final-tools-rerun-1": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-receipt.json",
+      "sha256": "f50820896ba1ae8c4edb2271dd84d36054a546ccafc63b51add2de39c9e04950",
+      "role": "current 502/502 recovery-tool verification; source stable"
+    },
+    "final-mandatory-rerun-1": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/mandatory-receipt.json",
+      "sha256": "ece66c2e772eeb07d1c5098adaad60b6c9077e2ea8d1e34dcbc8c6fdf5ddc0f1",
+      "role": "current 66/66 and all 14 mandatory titles; source stable"
+    },
+    "final-browser-green-rerun-1": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/browser-receipt.json",
+      "sha256": "6a49bf693c48b01f9a6fc3dba51ad0f2f45c0f3dd6ba95d8452aeaaefe512af2",
+      "role": "current superseding 104/104 desktop/mobile browser verification; zero skips"
+    },
+    "final-browser-green-report-rerun-1": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/browser-regression/report.json",
+      "sha256": "149d304d81d430bd6cb3db10a460d8c5986ce66ef2680bd37f5a3db678fcc096",
+      "role": "raw current 104/104 Playwright report"
+    },
+    "final-preservation": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/preservation.json",
+      "sha256": "51f34b025c6467577c256e9366519e24c94ab0b4c8224c61b221155cc26da1ae",
+      "role": "protected foreign paths unchanged, CURRENT unchanged, diff check clean"
+    },
+    "final-review-proposal": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-review/requirement-disposition-proposal.json",
+      "sha256": "cd3f056d4d71a82fe5ebd7c4f19f71176caeefd6daed11f4ecf3919dc96cb94e",
+      "role": "draft proposal only; not user acceptance or closure authority"
+    },
+    "r19-contract": {
+      "path": "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+      "sha256": "486b2198ce69d1cf05395f2a7756e23cebd58dae758cd7287d7365515b4ee4be",
+      "role": "current canonical execution contract"
+    },
+    "r19-plan": {
+      "path": "docs/plans/customer-defect-trends-recovery/stage7/implementation-plan.json",
+      "sha256": "c1ef66e1590b61fb7c71ae3fec7d2ec089c80ccf70e0393901b8fcaeb09d1b7a",
+      "role": "current canonical implementation plan; canonical digest differs from raw file hash"
+    },
+    "r19-cold-review": {
+      "path": "docs/plans/customer-defect-trends-recovery/stage7/cold-implementer-review.json",
+      "sha256": "c76da047169db1f62d71164b54dfbf129d66f9930eaa6ba6b50050fcf53147c7",
+      "role": "independent final cold review; no open material finding"
+    },
+    "r19-cross-review": {
+      "path": "docs/plans/customer-defect-trends-recovery/stage7/cross-stage-contract-review.json",
+      "sha256": "c888c7d26bbe90fa53500f30bf4803bfe9b3d6b6089ed94268767f7d1d435d78",
+      "role": "independent final cross-stage review; no open material finding"
+    },
+    "r19-dispatch": {
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/dispatch-packet.json",
+      "sha256": "55a943f7aaede621fd5df510a669b386418031510568e2039e6d286f63351862",
+      "role": "validated active-stage metadata rebind; not final evidence acceptance"
+    },
+    "r19-dispatch-validation": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/binding/r19-dispatch-validation.json",
+      "sha256": "fea742c1f23abf1794848ae37c912442ce971dfa26b9502a605887743fe7d74f",
+      "role": "actual createDispatchPacket and dispatchPacketIssues validation; zero issues"
+    },
+    "r19-policy-validation": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/real-policy-validation-canonical.json",
+      "sha256": "a1f4a07a0ba146f61c2ceb544ff2ff7e6fffa36fcdd8f02254aab550eb0160d7",
+      "role": "actual canonical exact limitation validation against retained raw sources; not full closure"
+    },
+    "release-authorization": {
+      "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/release-2026-09-17/authorization.json",
+      "sha256": "c7f1b05944f2bc2fd0513d389a12b9b221082f2b34b2ac7b6181034962300d7c",
+      "role": "Actual user merge-and-restart instruction after the informed final manifest"
+    }
+  },
+  "historicalFilePinMismatches": [
+    {
+      "receipt": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.4-capture-evidence-fix.json",
+      "path": "tools/cdt-recovery/test/evidence/stage7Capture.test.mjs",
+      "recordedSha256": "cac0cc69ebac2e4255a693964660b08c3a4b7140d22083f8d32a917d8ebefa67",
+      "currentSha256": "9e36129702a51dd3ac35f64cddd4cd2882692391c1503f9a55eec20ecd6f3f94"
+    },
+    {
+      "receipt": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.4-capture-evidence-fix.json",
+      "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.4-red-green.json",
+      "recordedSha256": "c2ed1bb478a8b9114543c49859ddbe3ce3165c21f4813eabe7ccdcda949b802a",
+      "currentSha256": "d9ba6ea57ca1bafe51a43fa25583d3f9248e0063dd49035287b7f179ce69f5ab"
+    },
+    {
+      "receipt": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.1-red-green.json",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/end-to-end.spec.mjs",
+      "recordedSha256": "d0f7890424381bd0638bee8d2f301234e69b45b54531485f54939d2a959fd273",
+      "currentSha256": "4deb24af5b2bad5295be53e95a92d8aed231346d163aaa2efeb0cef328e7d7fd"
+    },
+    {
+      "receipt": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.1-red-green.json",
+      "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-journeys.mjs",
+      "recordedSha256": "f14326da6218b8f87d8f8386c12f63cd323cbe068a150ff17572273f60f70f6c",
+      "currentSha256": "a77bb9f35b88eef800836b2894f3d8750387e2cb3a993390f301473e25644574"
+    }
+  ],
+  "rows": [
+    {
+      "requirementId": "R01",
+      "outcome": "Same-month calendar and separate release concepts",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.7"
+        ],
+        "journeyIds": [],
+        "summary": "Stage 1 closure retains calendar/migration reconciliation; retained Statistics navigation is regression support, not exhaustive renewed calendar acceptance."
+      },
+      "retainedEvidenceRefs": [
+        "S1-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R02",
+      "outcome": "Retrieve historical QA evidence before judging tests",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-02"
+        ],
+        "summary": "Artifact-applicability-unresolved remains distinct from untested; retained applicability suite covers later evidence and missing historical attempts."
+      },
+      "retainedEvidenceRefs": [
+        "S4-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R03",
+      "outcome": "Evidence-backed RCA and contradiction handling",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-02",
+          "J-END-07"
+        ],
+        "summary": "Synthetic conflict preserves prior/candidate RCA and excludes unresolved classifications from counted RCA; historical applicability remains explicit."
+      },
+      "retainedEvidenceRefs": [
+        "S4-closure",
+        "S6-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R04",
+      "outcome": "Human alignment and qualification gates",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-06",
+          "J-END-07"
+        ],
+        "summary": "Proposed action and reviewed-conflict journeys preserve proposal/review distinction; predecessor qualification evidence retained."
+      },
+      "retainedEvidenceRefs": [
+        "S6-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R05",
+      "outcome": "Complete resumable refresh and decision preservation",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.5"
+        ],
+        "journeyIds": [
+          "J-END-07"
+        ],
+        "summary": "Current isolation/rollback/CLI checks and seeded conflict support safe publication boundaries; predecessor full-population evidence retained."
+      },
+      "retainedEvidenceRefs": [
+        "S1-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.5-current",
+        "live-capture",
+        "independent-spec-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R06",
+      "outcome": "Durable contracts and exact source-to-UI traceability",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.4",
+          "A7.5",
+          "A7.6"
+        ],
+        "journeyIds": [
+          "J-END-02",
+          "J-END-05"
+        ],
+        "summary": "Isolation, rollback and capture/ledger tooling pass; primary output root is retained."
+      },
+      "retainedEvidenceRefs": [
+        "S1-closure",
+        "S3-closure",
+        "S4-closure",
+        "S5-closure",
+        "S6-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.5-current",
+        "A7.6-current",
+        "live-capture",
+        "independent-spec-review",
+        "reproduced-capture-gaps",
+        "identity-correction",
+        "identity-integrated-current",
+        "reader-correction",
+        "reader-identity-followup",
+        "independent-correction-review",
+        "final-isolated-capture",
+        "final-capture-integrity",
+        "final-source-parity",
+        "final-tools-rerun-1",
+        "final-mandatory-rerun-1"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [
+        "S7-SPEC-03",
+        "S7-SPEC-07"
+      ],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R07",
+      "outcome": "Customer origins starts from selected report-build population",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-01",
+          "J-END-04"
+        ],
+        "summary": "Earlier-label members, reviewed unknown and later-label exception are exercised; known source label is not introduction proof."
+      },
+      "retainedEvidenceRefs": [
+        "S2-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review",
+        "parent-final-unit",
+        "parent-final-browser",
+        "independent-live-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [
+        "S7-SPEC-04"
+      ],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R08",
+      "outcome": "Preserve Statistics and its useful analysis",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-01"
+        ],
+        "summary": "Initial Statistics destination and retained origins Statistics-survives-navigation journey support navigation preservation."
+      },
+      "retainedEvidenceRefs": [
+        "S2-closure",
+        "S5-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review",
+        "final-isolated-capture",
+        "final-browser-green-rerun-1"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R09",
+      "outcome": "Independent release inventories and lineage-only labels",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-03",
+          "J-END-04"
+        ],
+        "summary": "25.12/25.11/25.08 switches, stale response protection, back/forward and retained release-data states are exercised."
+      },
+      "retainedEvidenceRefs": [
+        "S1-closure",
+        "S2-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review",
+        "reproduced-capture-gaps",
+        "parent-final-unit",
+        "parent-final-browser",
+        "independent-live-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [
+        "S7-SPEC-05"
+      ],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R10",
+      "outcome": "Trace ticket through source, code, artifact, tests, dossier and action",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-01",
+          "J-END-02",
+          "J-END-04",
+          "J-END-06",
+          "J-END-08"
+        ],
+        "summary": "Persisted journeys connect ticket/source/PR and unresolved artifact/test nodes; independent release controls and six nodes retained."
+      },
+      "retainedEvidenceRefs": [
+        "S3-closure",
+        "S4-closure",
+        "S6-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review",
+        "reproduced-capture-gaps",
+        "reader-correction",
+        "reader-identity-followup",
+        "parent-final-unit",
+        "parent-final-browser",
+        "independent-live-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [
+        "S7-SPEC-04",
+        "S7-SPEC-05",
+        "S7-SPEC-06"
+      ],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R11",
+      "outcome": "Preserve restored investigation C layout",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-08"
+        ],
+        "summary": "Desktop/mobile hierarchy and six ordered nodes are checked; predecessor restored-C reference acceptance retained."
+      },
+      "retainedEvidenceRefs": [
+        "S3-closure",
+        "S4-closure",
+        "S6-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R12",
+      "outcome": "Account for all 24 metrics and real acquisition",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-05"
+        ],
+        "summary": "Retained metrics suite exercises all dispositions and member reconciliation; J-END-05 checks Q=A+G+U on seeded T12 members."
+      },
+      "retainedEvidenceRefs": [
+        "S5-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review",
+        "parent-final-unit",
+        "parent-final-browser",
+        "independent-live-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [
+        "S7-SPEC-04"
+      ],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R13",
+      "outcome": "Independent census and matched quantitative comparisons",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-03",
+          "J-END-05"
+        ],
+        "summary": "Independent inventory, metric scope and comparison-member regression support retained contracts."
+      },
+      "retainedEvidenceRefs": [
+        "S3-closure",
+        "S4-closure",
+        "S5-closure",
+        "S6-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R14",
+      "outcome": "Render supported findings and explicit gaps",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.1",
+          "A7.7"
+        ],
+        "journeyIds": [
+          "J-END-06"
+        ],
+        "summary": "Seeded source observation drills to member and proposed action without asserting approval; retained findings/action states exercised."
+      },
+      "retainedEvidenceRefs": [
+        "S2-closure",
+        "S6-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.1-current",
+        "A7.7-current",
+        "live-capture",
+        "independent-spec-review",
+        "reproduced-capture-gaps",
+        "reader-correction",
+        "parent-final-unit",
+        "parent-final-browser",
+        "independent-live-review",
+        "live-helper-j06-green"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [
+        "S7-SPEC-04",
+        "S7-SPEC-06"
+      ],
+      "acceptedLimitationRefs": [
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "D7-LIVE"
+        ]
+      }
+    },
+    {
+      "requirementId": "R15",
+      "outcome": "Stage evidence, explicit review, integration and handoff",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-merge-main-restart-installed-service",
+      "technicalVerification": {
+        "checkIds": [
+          "A7.2",
+          "A7.3",
+          "A7.6",
+          "A7.7"
+        ],
+        "journeyIds": [],
+        "summary": "Current verification and this requirement ledger make open outcomes reviewable; predecessor closures remain retained."
+      },
+      "retainedEvidenceRefs": [
+        "S1-closure",
+        "S2-closure",
+        "S3-closure",
+        "S4-closure",
+        "S5-closure",
+        "S6-closure"
+      ],
+      "currentEvidenceRefs": [
+        "A7.6-current",
+        "A7.7-current",
+        "A7.2-npm-test",
+        "live-capture",
+        "A7.3-current",
+        "independent-spec-review",
+        "reproduced-capture-gaps",
+        "model-dispatch-observation",
+        "configurable-dispatch",
+        "correction-ownership-supplement",
+        "identity-correction",
+        "identity-integrated-current",
+        "reader-correction",
+        "reader-identity-followup",
+        "independent-correction-review",
+        "parent-final-unit",
+        "parent-final-browser",
+        "parent-final-browser-report",
+        "live-helper-source-hashes",
+        "live-helper-j06-red",
+        "live-helper-j06-green",
+        "independent-live-review",
+        "model-policy-current",
+        "live-listener-probe-current",
+        "final-isolated-capture",
+        "final-capture-integrity",
+        "final-source-parity",
+        "final-browser-red",
+        "mode-guard-fix",
+        "mode-guard-review",
+        "final-tools-rerun-1",
+        "final-mandatory-rerun-1",
+        "final-browser-green-rerun-1",
+        "final-browser-green-report-rerun-1",
+        "final-preservation",
+        "final-review-proposal"
+      ],
+      "acceptanceRemaining": "Actual served acceptance remains open; execute the technical closure and authorized release steps.",
+      "humanAcceptance": "Release authorized for the proposed disposition with the retained limits; no live success inferred.",
+      "independentReviewFindingIds": [
+        "S7-SPEC-01",
+        "S7-SPEC-02",
+        "S7-SPEC-03",
+        "S7-SPEC-05",
+        "S7-SPEC-06",
+        "S7-SPEC-07"
+      ],
+      "acceptedLimitationRefs": [
+        "A7.2",
+        "D7-LIVE"
+      ],
+      "sourceLimitation": {
+        "code": "served-acceptance-open",
+        "receiptPath": "approved-preparation-2026-09-17/user-decision.json",
+        "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681",
+        "decisionIds": [
+          "A7.2",
+          "D7-LIVE"
+        ]
+      }
+    }
+  ],
+  "userAcceptedLimitations": [
+    {
+      "id": "A7.2",
+      "disposition": "accepted-with-evidence-limit",
+      "userDecisionRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
+      "technicalStatus": "failed",
+      "exitCode": 1,
+      "decisionEvidenceRef": "approved-preparation-decision",
+      "attemptEvidenceRef": "A7.2-npm-test",
+      "reconciliationEvidenceRef": "skip-reconciliation-current",
+      "bug": "https://github.com/xuyin_mstr/qa-skills/issues/884",
+      "scope": "five named foreign test failures plus extra conditional defectRecall skip and missing historical per-title/environment record"
+    },
+    {
+      "id": "D7-LIVE",
+      "disposition": "accepted-with-evidence-limit",
+      "code": "served-acceptance-open",
+      "userDecisionRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
+      "technicalStatus": "live-unavailable",
+      "decisionEvidenceRef": "approved-preparation-decision",
+      "attemptEvidenceRef": "A7.3-current",
+      "realInstanceAcceptance": false,
+      "e71Accepted": false
+    }
+  ],
+  "canonicalPreparation": {
+    "status": "reviewed-and-dispatch-validated",
+    "contractRevision": 19,
+    "planSha256": "4154d46cba75d49aef840ba8e168f678a6be8d521bf1f4335e79bfca2ac063a2",
+    "packetDigest": "1ae033aaba2436dd65a7649b00f954361e4b2a62430916ba626f1f986612490c",
+    "validationRef": "r19-dispatch-validation",
+    "finalAcceptanceRecorded": false
+  }
+}

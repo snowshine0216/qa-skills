@@ -77,7 +77,8 @@ describe('stage evidence gate hook', () => {
       evidenceSha256: 'c'.repeat(64),
       contractSha256: hash(contractBytes), personalInstallationDigest: 'd'.repeat(64), rootSessionId: 'root-A',
       sessionIdentityAssurance: 'host-provided', freshSessionUserRef: null, sessionObservabilityLimit: null,
-      handoffPath: 'docs/handoffs/recovery.md', transitionReceiptPath: 'evidence/transition.json', issues: [] } })
+      handoffPath: 'docs/handoffs/recovery.md', transitionReceiptPath: 'evidence/transition.json',
+      acceptedLimitations: [], issues: [] } })
     expect(write).toHaveBeenCalledWith(result.output)
   })
 
@@ -113,7 +114,29 @@ describe('stage evidence gate hook', () => {
           transitionReceiptPath: 'evidence/transition.json' } } })
     expect(output).toMatchObject({ status: 'ready', personalInstallationDigest: installationDigest,
       rootSessionId: null, sessionIdentityAssurance: 'operator-attested', freshSessionUserRef: 'user-message:fresh-root',
-      sessionObservabilityLimit: 'host root-session identity unavailable' })
+      sessionObservabilityLimit: 'host root-session identity unavailable', acceptedLimitations: [] })
+  })
+
+  test('gate hook emits only validated canonical accepted limitations from runCheck context', async () => {
+    const { runCheck, runGateHook } = await import('../../scripts/check.mjs')
+    const accepted = { decisionId: 'A7.2', stageId: '7', evidenceId: 'A7.2', technicalStatus: 'failed',
+      decisionSha256: 'd'.repeat(64), sourceAttemptSha256s: ['1'.repeat(64)],
+      requiredTestsProofSha256s: ['2'.repeat(64), '3'.repeat(64)], rawIssueDigest: '4'.repeat(64) }
+    const spoof = { ...accepted, evidenceId: 'A7.4' }
+    const contract = { approvedPlan: { sha256: 'a'.repeat(64) }, requirementBaseline: { sourcePath: 'requirements.md' },
+      stages: { 7: { id: '7' } } }
+    const receipt = { packetDigest: 'b'.repeat(64), acceptedLimitations: [spoof] }
+    const contractBytes = Buffer.from(JSON.stringify(contract)); const receiptBytes = Buffer.from(JSON.stringify(receipt))
+    const outcomes = [{ valid: false, issues: [{ code: 'OPEN_STAGE7_LEDGER', evidenceId: 'R15' }] }]
+    Object.defineProperty(outcomes, 'acceptedLimitations', { value: [accepted] })
+    const run = options => runCheck({ ...options,
+      readJson: async path => path === 'contract.json' ? contract : receipt,
+      readText: async () => 'requirements', evaluate: async () => outcomes, write: () => {} })
+    const result = await runGateHook({ argv: ['--stage', '7', '--contract', 'contract.json', '--receipt', 'receipt.json'],
+      run, readBytes: async path => path === 'contract.json' ? contractBytes : receiptBytes, write: () => {} })
+    expect(result.output).toMatchObject({ status: 'blocked', acceptedLimitations: [accepted],
+      issues: [expect.objectContaining({ code: 'OPEN_STAGE7_LEDGER' })] })
+    expect(result.output.acceptedLimitations).not.toContainEqual(spoof)
   })
 
   test('forwards the explicit evidence root into the read-only checker', async () => {

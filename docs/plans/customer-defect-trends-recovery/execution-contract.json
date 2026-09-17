@@ -1,7 +1,7 @@
 {
   "schema": "cdt-stage-contract/v1",
   "workstreamId": "customer-defect-trends-recovery",
-  "revision": 16,
+  "revision": 19,
   "approvedPlan": {
     "path": "docs/plans/2026-09-12-customer-defect-trends-recovery.md",
     "sha256": "cd597d33a25cc651d24e364cc70c78574698f357fb78fadd9e197d278ff8b2db",
@@ -361,6 +361,46 @@
       "status": "approved",
       "requiredBeforeStage": "2",
       "userDecisionRef": "user-message:2026-09-14-implement-stage2-plan",
+      "stage0ApprovalApplies": false
+    },
+    {
+      "id": "D7-LIVE",
+      "topic": "Operator starts actual :4320 from the integration checkout at the exact Stage 7 candidate before S7.4 live capture; this session never starts/restarts/repoints it. Until up, live capture records LIVE_INSTANCE_UNAVAILABLE; A7.4 supplies technical evidence; E7.1/A7.3 stay open. Isolated/synthetic never relabelled live.",
+      "status": "approved",
+      "requiredBeforeStage": "7",
+      "userDecisionRef": "user-message:2026-09-16-continue-handoff-and-implement-stage7",
+      "stage0ApprovalApplies": false
+    },
+    {
+      "id": "D7-LIVE-DATA",
+      "topic": "Live snapshot is not republished. Live not-collected collections are typed live-snapshot-not-collected limits, acceptable only as accepted-with-evidence-limit with a user ref at closure. Hermetic run proves behavior.",
+      "status": "approved",
+      "requiredBeforeStage": "7",
+      "userDecisionRef": "user-message:2026-09-16-continue-handoff-and-implement-stage7",
+      "stage0ApprovalApplies": false
+    },
+    {
+      "id": "D7-SKIPS",
+      "topic": "Reuse only Stage 4/5/6 approved exact 20 hash-bound skips (docs/plans/customer-defect-trends-recovery/stage4-closure-remediation/skip-policy-proposal.json SHA-256 19dcf812c79a48f87051173782fd5c3f725c37aae4342275296d034acdaa6992). A7.2 passes only on a genuine full npm test exit 0. One full rerun allowed if failure is only outside Stage 7 ownership; if still failing, A7.2 stays open.",
+      "status": "approved",
+      "requiredBeforeStage": "7",
+      "userDecisionRef": "user-message:2026-09-16-continue-handoff-and-implement-stage7",
+      "stage0ApprovalApplies": false
+    },
+    {
+      "id": "D7-A7.2-LIMIT",
+      "topic": "The two retained full npm test attempts exited 1 on five skills/qa-browser-test titles and reported 21 skips: the approved exact 20 plus the conditional QPO defectRecall corpus gate. The five failures and historical skip-provenance gap are outside Stage 7 ownership.",
+      "status": "approved",
+      "requiredBeforeStage": "7",
+      "userDecisionRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
+      "stage0ApprovalApplies": false
+    },
+    {
+      "id": "D7-SERVED-ACCEPTANCE-OPEN",
+      "topic": "The exact candidate was not served at 127.0.0.1:4320. Candidate-isolated and hermetic evidence may support preparation, but are not live acceptance.",
+      "status": "approved",
+      "requiredBeforeStage": "7",
+      "userDecisionRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
       "stage0ApprovalApplies": false
     }
   ],
@@ -5124,17 +5164,354 @@
       ],
       "ownedChanges": [
         {
-          "path": "skills/customer-defect-trends/",
+          "path": "skills/customer-defect-trends/scripts/cli.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/analytics/releaseBundle.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/migration/rollback.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/projection/write.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/refresh/releaseBundle.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/refresh/releaseBundleRollback.mjs",
           "disposition": "proposed"
         },
         {
-          "path": "tools/cdt-recovery/test/isolation/",
+          "path": "skills/customer-defect-trends/scripts/lib/runtime/cliDispatch.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/discovery.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/end-to-end.spec.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/conflict.mjs",
           "disposition": "proposed"
         },
         {
-          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/",
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/fixtures/metrics.mjs",
           "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/metrics.spec.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/origins-refresh.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/persisted-server.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-journeys.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/render-health.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/render-overlay-panels.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/capture.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/closureOutcomes.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/finalReview.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage2Capture.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Capture.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage6Fulfillment.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Capture.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Identity.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Journeys.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage7Ledger.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/prepare-stage7-capture.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/cli/capture.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/finalReview.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/gateClosure.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage7Capture.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage7Ledger.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/test/isolation/consumer.test.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/test/isolation/readRecorder.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/test/isolation/temporaryCheckout.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/lib/",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/static/",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage7Identity.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage7Journeys.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-journey-evidence.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-live-readiness.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-live-limits.spec.mjs",
+          "disposition": "proposed"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/contract/schema.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLimitations.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/receipts.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/browserCapture.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/closureEvidence.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/gateClosure.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/gateResult.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/check.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/gateInput.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/evidenceLimitations.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/contract/schema.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/receipts.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/browserCapture.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/closureEvidence.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/evidenceLineage.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/cli/gate-hook.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLineage.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/lineageChain.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/lineageAcceptance.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/evidenceLimitationAttempts.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/gateClosureFulfillment.cases.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/fixtures/limitations.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage7LimitationsIntegration.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage7SourceManifest.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage7FrozenPackage.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/lib/evidence/stage7FixturePublication.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/scripts/prepare-stage7-isolated.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/prepared-server-bootstrap.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/prepared-server-runtime.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "skills/customer-defect-trends/scripts/test/browser/recovery/prepared-server-launcher.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage7Provenance.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.1-provenance-red-green.json",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/stage7Launcher.test.mjs",
+          "disposition": "existing"
+        },
+        {
+          "path": "tools/cdt-recovery/test/evidence/fixtures/stage7Preparation.mjs",
+          "disposition": "existing"
         }
+      ],
+      "metadataOnlyChanges": [
+        "docs/plans/customer-defect-trends-recovery/stage7-plan.md",
+        "docs/plans/customer-defect-trends-recovery/stage7/implementation-plan.json",
+        "docs/plans/customer-defect-trends-recovery/stage7/contract-amendment.json",
+        "docs/plans/customer-defect-trends-recovery/stage7/cold-implementer-review.json",
+        "docs/plans/customer-defect-trends-recovery/stage7/cross-stage-contract-review.json",
+        "docs/plans/customer-defect-trends-recovery/stage7/readiness.json",
+        "docs/plans/customer-defect-trends-recovery/execution-contract.json",
+        "docs/handoffs/2026-09-12-customer-defect-trends-recovery.md",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/implementation-plan.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/readiness.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/cold-implementer-review.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/cross-stage-contract-review.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/dispatch-packet.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/transition-receipt.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.1-red-green.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.2-red-green.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.3-red-green.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.4-red-green.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7-parent-verification.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/requirement-ledger.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/verification.md",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/main-review/diff-inventory.json",
+        "docs/handoffs/evidence/customer-defect-trends-recovery/s7/S7.1-provenance-red-green.json"
       ],
       "automated": [
         {
@@ -5145,7 +5522,107 @@
             "test",
             "--config",
             "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
-            "skills/customer-defect-trends/scripts/test/browser/recovery/end-to-end.spec.mjs"
+            "skills/customer-defect-trends/scripts/test/browser/recovery/end-to-end.spec.mjs",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/stage7-live-limits.spec.mjs"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "J-END-01",
+            "J-END-02",
+            "J-END-03",
+            "J-END-04",
+            "J-END-05",
+            "J-END-06",
+            "J-END-07",
+            "J-END-08",
+            "LIMIT-J-END-01 reconciles live origin members to the source API",
+            "LIMIT-J-END-05 asserts a missing metric before opening a drawer",
+            "LIMIT-J-END-02 records a missing historical case",
+            "LIMIT-J-END-06 records an observed source without a matching prevention action",
+            "LIMIT-J-END-06 compares the rendered action state with the complete source"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 26
+          },
+          "passCriterion": "Exit 0; 26 passed and zero skipped across recovery-desktop and recovery-mobile: J-END-01–08 plus five LIMIT-J-END tests per project."
+        },
+        {
+          "id": "A7.2",
+          "argv": [
+            "npm",
+            "test"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "isolation consumer from git archive ignores poisoned live output and undeclared roots",
+            "restoreReleaseBundlePointer restores reviewed A after crash-before-swap and crash-after-swap",
+            "restoreReleaseBundlePointer is idempotent and leaves A bytes unchanged",
+            "CLI lists and dispatches release-bundle-rollback without rewriting CURRENT.json",
+            "Stage7 ledger rejects open missing and unaccepted-limit rows",
+            "Stage7 ledger accepts fifteen rows with accepted-with-evidence-limit only when userDecisionRef and sourceLimitation cite a receipt",
+            "Stage7 capture rejects fixture-as-live stale identity and undeclared URLs",
+            "Stage7 closure rejects missing open ledger rows despite valid generic receipts",
+            "final review renders R01-R15 dispositions from the ledger beside the frozen reference",
+            "parseCaptureArgv accepts stage 7 mode output-root identity flags",
+            "discovery lists EXPECTED_STAGE7_JOURNEY_IDS",
+            "mixed product window and duplicate identities cannot certify metric scope",
+            "comparison rows reconcile four cells and exclude purposive pilot controls",
+            "findings envelope keeps a supported source observation when contrasts and dossiers are empty and never treats legacy absence as zero findings"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 14
+          },
+          "passCriterion": "Genuine full npm test exit 0 under D7-SKIPS (exact 20 hash-bound skips only). One full rerun allowed if failure is only outside Stage 7 ownership; both outputs retained; if still failing, A7.2 stays open."
+        },
+        {
+          "id": "A7.3",
+          "argv": [
+            "node",
+            "tools/cdt-recovery/scripts/capture.mjs",
+            "--stage",
+            "7",
+            "--url",
+            "http://127.0.0.1:4320/?view=statistics",
+            "--mode",
+            "live",
+            "--output-root",
+            "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/live-capture",
+            "--identity",
+            "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/identity/stage7-identity.json"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "J-END-01",
+            "J-END-02",
+            "J-END-03",
+            "J-END-04",
+            "J-END-05",
+            "J-END-06",
+            "J-END-08"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 7
+          },
+          "passCriterion": "Exit 0 with served identity matching and J-END-01–06, 08 in both projects (14); or a typed LIVE_INSTANCE_UNAVAILABLE / predates-candidate receipt that leaves E7.1 open. Isolated/synthetic never relabelled live."
+        },
+        {
+          "id": "A7.4",
+          "argv": [
+            "node",
+            "tools/cdt-recovery/scripts/capture.mjs",
+            "--stage",
+            "7",
+            "--url",
+            "http://127.0.0.1:4327/?view=statistics",
+            "--mode",
+            "candidate-isolated",
+            "--output-root",
+            "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/isolated-capture",
+            "--identity",
+            "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/isolated-preparation/stage7-identity.json"
           ],
           "cwd": ".",
           "expectedTests": [
@@ -5161,62 +5638,325 @@
           "assertions": {
             "exitCode": 0,
             "minimumTests": 8
+          },
+          "passCriterion": "Exit 0; all 16 journeys; realInstanceAcceptance false; never relabelled live.",
+          "evidenceBinding": {
+            "commandReceipt": {
+              "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/capture-receipt.json",
+              "sha256": "3bddf6b257f13010ea817d3208be84340eb2038c160918f17c1b11050ae917e3"
+            },
+            "capture": {
+              "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/isolated-capture/browser-capture.json",
+              "sha256": "6e10ad538958064a0acf9edb11abc4eaaa63f873a0d294210781a376be328b34"
+            },
+            "sourceIdentity": {
+              "path": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/isolated-preparation/stage7-identity.json",
+              "sha256": "5e77cc6f52688668051a1a4d92f1e1845963ec38648d6098cf6fbf7e7b2a73a7"
+            },
+            "candidateRevision": "eb461ab9960bd0eaf0e73c303391526b986cc22df29ac3a7d1b22e7fd09e6c06",
+            "technicalState": "candidate-isolated; realInstanceAcceptance=false; e71Accepted=false; final evidence acceptance pending"
           }
         },
         {
-          "id": "A7.2",
+          "id": "A7.5",
           "argv": [
-            "npm",
-            "test"
+            "npx",
+            "vitest",
+            "run",
+            "tools/cdt-recovery/test/isolation/consumer.test.mjs",
+            "skills/customer-defect-trends/scripts/test/refresh/recoveryRollback.test.mjs",
+            "skills/customer-defect-trends/scripts/test/runtime/cli.test.mjs"
           ],
           "cwd": ".",
           "expectedTests": [
-            "repository regression"
+            "isolation consumer from git archive ignores poisoned live output and undeclared roots",
+            "restoreReleaseBundlePointer restores reviewed A after crash-before-swap and crash-after-swap",
+            "restoreReleaseBundlePointer is idempotent and leaves A bytes unchanged",
+            "CLI lists and dispatches release-bundle-rollback without rewriting CURRENT.json"
           ],
           "assertions": {
             "exitCode": 0,
-            "minimumTests": 1
+            "minimumTests": 4
           }
         },
         {
-          "id": "A7.3",
+          "id": "A7.6",
           "argv": [
-            "node",
-            "tools/cdt-recovery/scripts/capture.mjs",
-            "--stage",
-            "7",
-            "--url",
-            "http://127.0.0.1:4320/"
+            "npx",
+            "vitest",
+            "run",
+            "tools/cdt-recovery/test",
+            "--reporter=json",
+            "--outputFile=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-report.json"
           ],
           "cwd": ".",
           "expectedTests": [
-            "served identity and journey capture"
+            "rejects an empty invocation with typed nonempty JSON",
+            "runs an injected hermetic capture and returns its written receipt",
+            "returns a typed runtime failure without an empty success",
+            "runs the actual isolated CLI at the requested port and rejects a non-local URL",
+            "rejects missing Stage 2 flags without undeclared-stage leftover",
+            "rejects a Stage 2 URL that is not the declared live instance or isolated localhost",
+            "rejects Stage 2 with missing or mismatched identity",
+            "rejects missing Stage 3 flags without undeclared-stage leftover",
+            "rejects Stage 2 fixture-as-live claims",
+            "parseCaptureArgv accepts stage 7 mode output-root identity flags",
+            "final review renders R01-R15 dispositions from the ledger beside the frozen reference",
+            "supplies every consumer-required dispatch binding to packet validation",
+            "rejects dispatch omission, tamper, unsafe paths, and digest drift",
+            "returns dispatch issues before packet validation",
+            "blocks closure without a validated personal installation receipt",
+            "passes validated bindings through the real packet artifact validator",
+            "Stage5 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts",
+            "Stage6 closure rejects missing tampered and unattempted fulfillment despite valid generic receipts",
+            "Stage7 closure rejects missing open ledger rows despite valid generic receipts",
+            "Stage7 capture rejects fixture-as-live stale identity and undeclared URLs",
+            "isolated capture rejects stale persist-fixture identity and staticSha mismatch",
+            "isolated capture rejects wrong candidateRevision independently",
+            "isolated capture rejects wrong snapshotId independently",
+            "isolated capture rejects wrong bundleVersion independently",
+            "isolated capture rejects wrong reviewRevision independently",
+            "readStage7CaptureEvidence rejects a passed result with only trace.zip",
+            "prepare Stage7 identity rejects missing and incomplete source identity",
+            "prepare Stage7 identity preserves sourceIdentitySha256 and binds distinct source and fixture manifest hashes",
+            "readStage7Identity rejects the stale synthetic v1 identity schema",
+            "Stage7 capture rejects inconsistent per-journey identities",
+            "live capture keeps unknown source readiness unresolved",
+            "live capture keeps unrecognized source readiness unresolved",
+            "live capture keeps absent source readiness unresolved",
+            "live capture keeps measured-empty source readiness eligible",
+            "retains exact inline Stage7 readiness and file-backed fallback evidence",
+            "measured empty readiness stays captured and is not relabelled not-collected",
+            "missing or malformed Stage7 capture evidence is rejected without fabricating an artifact",
+            "rejects wrong schema Stage7 evidence",
+            "rejects wrong journey Stage7 evidence",
+            "rejects non-array observations Stage7 evidence",
+            "rejects invalid observation Stage7 evidence",
+            "rejects invalid identity observation Stage7 evidence",
+            "rejects missing raw manager Stage7 evidence",
+            "rejects raw manager disagreement for staticSha",
+            "rejects raw manager disagreement for snapshotId",
+            "rejects raw manager disagreement for bundleVersion",
+            "rejects raw manager disagreement for reviewRevision",
+            "rejects raw manager disagreement for candidateRevision",
+            "Stage7 ledger rejects open missing and unaccepted-limit rows",
+            "Stage7 ledger accepts fifteen rows with accepted-with-evidence-limit only when userDecisionRef and sourceLimitation cite a receipt"
           ],
           "assertions": {
             "exitCode": 0,
-            "minimumTests": 1
+            "minimumTests": 502
+          },
+          "passCriterion": "The shared source-frozen recovery-tool run exits 0 with 502 passed and zero failed/skipped. This targeted result does not satisfy A7.2.",
+          "evidenceReuse": {
+            "receiptPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-receipt.json",
+            "receiptSha256": "f50820896ba1ae8c4edb2271dd84d36054a546ccafc63b51add2de39c9e04950",
+            "reportPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-report.json",
+            "reportSha256": "2e38783dc5f11d74bab97f053b1c88b0171940c41f92fa4c3b1731c5b44eef4f",
+            "actual": {
+              "passed": 502,
+              "failed": 0,
+              "skipped": 0,
+              "sourceFiles": 51
+            },
+            "sourceStableDuringRun": true,
+            "scope": "One final source-frozen rerun-1 recovery-tool run is reused by A7.6, A7.8 and A7.9; it is not a full npm test and does not satisfy A7.2.",
+            "verificationIds": [
+              "A7.6",
+              "A7.8",
+              "A7.9"
+            ]
+          }
+        },
+        {
+          "id": "A7.7",
+          "argv": [
+            "env",
+            "CDT_RECOVERY_BROWSER_OUTPUT=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/regression",
+            "npx",
+            "playwright",
+            "test",
+            "--config",
+            "skills/customer-defect-trends/scripts/test/browser/recovery/playwright.config.mjs",
+            "origins.spec.mjs",
+            "origin-observations.spec.mjs",
+            "investigation.spec.mjs",
+            "applicability.spec.mjs",
+            "metrics.spec.mjs",
+            "release-data.spec.mjs",
+            "findings-actions.spec.mjs",
+            "--reporter=list"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "Statistics survives navigation",
+            "earlier bucket to matrix to ticket",
+            "selected report-build observations use the pinned origin population",
+            "six nodes are present and ordered for every ticket",
+            "case tests and Released changes open the same pinned auditable matrix",
+            "renders-all-24-metric-dispositions",
+            "default-and-explicit-release-have-identical-members",
+            "three-inventories-survive-reload",
+            "legacy-capture-shows-unknown-certification",
+            "optional-test-gap-does-not-hide-Features",
+            "corrupt-bundle-is-not-zero",
+            "known-zero-differs-from-uncollected",
+            "source-observation-survives-empty-contrast",
+            "all-claim-kinds-retain-member-links",
+            "later-test-is-not-historical-proof",
+            "proposed-action-is-not-approved",
+            "restored-C-layout-remains-unchanged"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 17
+          }
+        },
+        {
+          "id": "A7.8",
+          "argv": [
+            "npx",
+            "vitest",
+            "run",
+            "tools/cdt-recovery/test",
+            "--reporter=json",
+            "--outputFile=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-report.json"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "typed evidence limitations bind exact stage decision attempts and raw issue digest",
+            "Stage7 closure accepts only exact A7.2 and served-open limitations without relabelling technical state",
+            "gate hook emits only validated canonical accepted limitations from runCheck context"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 502
+          },
+          "passCriterion": "The shared source-frozen recovery-tool run exits 0 with all three literal repair assertions passed; raw A7.2/A7.3/E7.1 technical states remain unchanged.",
+          "evidenceReuse": {
+            "receiptPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-receipt.json",
+            "receiptSha256": "f50820896ba1ae8c4edb2271dd84d36054a546ccafc63b51add2de39c9e04950",
+            "reportPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-report.json",
+            "reportSha256": "2e38783dc5f11d74bab97f053b1c88b0171940c41f92fa4c3b1731c5b44eef4f",
+            "actual": {
+              "passed": 502,
+              "failed": 0,
+              "skipped": 0,
+              "sourceFiles": 51
+            },
+            "sourceStableDuringRun": true,
+            "scope": "One final source-frozen rerun-1 recovery-tool run is reused by A7.6, A7.8 and A7.9; it is not a full npm test and does not satisfy A7.2.",
+            "verificationIds": [
+              "A7.6",
+              "A7.8",
+              "A7.9"
+            ]
+          }
+        },
+        {
+          "id": "A7.9",
+          "argv": [
+            "npx",
+            "vitest",
+            "run",
+            "tools/cdt-recovery/test",
+            "--reporter=json",
+            "--outputFile=/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-report.json"
+          ],
+          "cwd": ".",
+          "expectedTests": [
+            "Stage7 capture rejects fixture-as-live stale identity and undeclared URLs",
+            "isolated capture rejects stale persist-fixture identity and staticSha mismatch",
+            "isolated capture rejects wrong candidateRevision independently",
+            "isolated capture rejects wrong snapshotId independently",
+            "isolated capture rejects wrong bundleVersion independently",
+            "isolated capture rejects wrong reviewRevision independently",
+            "readStage7CaptureEvidence rejects a passed result with only trace.zip",
+            "prepare Stage7 identity rejects missing and incomplete source identity",
+            "prepare Stage7 identity preserves sourceIdentitySha256 and binds distinct source and fixture manifest hashes",
+            "readStage7Identity rejects the stale synthetic v1 identity schema",
+            "readStage7Identity preserves complete legacy v2 compatibility for live capture",
+            "Stage7 capture rejects inconsistent per-journey identities",
+            "live capture keeps unknown source readiness unresolved",
+            "live capture keeps unrecognized source readiness unresolved",
+            "live capture keeps absent source readiness unresolved",
+            "live capture keeps measured-empty source readiness eligible",
+            "retains exact inline Stage7 readiness and file-backed fallback evidence",
+            "measured empty readiness stays captured and is not relabelled not-collected",
+            "missing or malformed Stage7 capture evidence is rejected without fabricating an artifact",
+            "rejects wrong schema Stage7 evidence",
+            "rejects wrong journey Stage7 evidence",
+            "rejects non-array observations Stage7 evidence",
+            "rejects invalid observation Stage7 evidence",
+            "rejects invalid identity observation Stage7 evidence",
+            "rejects missing raw manager Stage7 evidence",
+            "rejects raw manager disagreement for staticSha",
+            "rejects raw manager disagreement for snapshotId",
+            "rejects raw manager disagreement for bundleVersion",
+            "rejects raw manager disagreement for reviewRevision",
+            "rejects raw manager disagreement for candidateRevision",
+            "launcher rejects a complete self-consistent external copied preparation before fork",
+            "launcher rejects an existing root symlink before fork",
+            "launcher rejects an existing ancestor symlink before fork",
+            "flat source preparation stays live-compatible but isolated launch requires bound provenance",
+            "failed startup owns and reaps child: ready timeout",
+            "failed startup owns and reaps child: child error",
+            "failed startup owns and reaps child: early exit",
+            "ready timeout escalates from graceful termination and awaits forced exit",
+            "close timeout terminates and awaits the owned child without listeners",
+            "close send failure cancels waiters and reaps the owned child",
+            "successful close awaits owned child exit and removes listeners",
+            "Stage7 source package binds the explicit backend closure full static tree and shared served modules",
+            "Stage7 source package rejects missing extra tampered and drifted bytes",
+            "Stage7 fixture publication freezes the complete tree and rejects drift",
+            "Stage7 preparation rejects traversal symlink primary-root and external locators"
+          ],
+          "assertions": {
+            "exitCode": 0,
+            "minimumTests": 502
+          },
+          "passCriterion": "The shared source-frozen recovery-tool run exits 0 and every exact provenance, launcher, identity, capture and journey guard title passes.",
+          "evidenceReuse": {
+            "receiptPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-receipt.json",
+            "receiptSha256": "f50820896ba1ae8c4edb2271dd84d36054a546ccafc63b51add2de39c9e04950",
+            "reportPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/rerun-1/tools-report.json",
+            "reportSha256": "2e38783dc5f11d74bab97f053b1c88b0171940c41f92fa4c3b1731c5b44eef4f",
+            "actual": {
+              "passed": 502,
+              "failed": 0,
+              "skipped": 0,
+              "sourceFiles": 51
+            },
+            "sourceStableDuringRun": true,
+            "scope": "One final source-frozen rerun-1 recovery-tool run is reused by A7.6, A7.8 and A7.9; it is not a full npm test and does not satisfy A7.2.",
+            "verificationIds": [
+              "A7.6",
+              "A7.8",
+              "A7.9"
+            ]
           }
         }
       ],
       "visual": [
         {
           "id": "E7.1",
-          "urlState": "http://127.0.0.1:4320/",
+          "urlState": "http://127.0.0.1:4320/?view=statistics",
           "viewport": {
             "width": 1440,
-            "height": 900
+            "height": 1000
           },
           "actions": [
-            "open final review",
-            "run full desktop journey",
-            "run full mobile journey",
-            "compare frozen C"
+            "open actual http://127.0.0.1:4320/?view=statistics",
+            "open s7/final-review.html beside the frozen recovery-reference",
+            "run the full desktop journeys J-END-01–06 and J-END-08 at 1440x1000",
+            "run the full mobile journeys including J-END-08 at 390x844",
+            "inspect R01-R15 dispositions and every explicit limit"
           ],
           "expectedVisibleClaims": [
-            "R01-R15 disposition",
-            "restored C preserved",
-            "explicit evidence limits",
-            "integration to main review only"
+            "Statistics → origins → release inventory → ticket → code → artifact → tests → finding → action is understandable at 1440×1000 and 390×844",
+            "restored C preserved (queue → pinned six-node dossier → supporting evidence → proposed action, NODE_IDS order)",
+            "R01-R15 dispositions visible with every limit explicit",
+            "integration→main is review only",
+            "candidate-isolated and synthetic evidence never relabelled live"
           ],
           "artifactKinds": [
             "html",
@@ -5231,8 +5971,277 @@
         "actual 4320 served identity",
         "all unresolved required source attempts"
       ],
-      "decisionRefs": [],
-      "rollback": "Revert only reproduced integration fixes; preserve immutable evidence, review history and stage merge records."
+      "decisionRefs": [
+        "D7-LIVE",
+        "D7-LIVE-DATA",
+        "D7-SKIPS",
+        "D7-A7.2-LIMIT",
+        "D7-SERVED-ACCEPTANCE-OPEN"
+      ],
+      "rollback": "Revert Stage 7 tests, fixtures, tooling and any receipted D7-FIX-SCOPE production edit; preserve immutable bundles, review history, capture receipts, the ledger and stage merge records.",
+      "acceptedLimitations": [
+        {
+          "id": "A7.2-FOREIGN-FULL-SUITE",
+          "requirementIds": [
+            "R15"
+          ],
+          "status": "accepted-with-evidence-limit",
+          "userDecisionRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
+          "bugRef": "https://github.com/MicroStrategy/qa-skills/issues/884",
+          "scope": "The two retained full npm test attempts exited 1 on five skills/qa-browser-test titles and reported 21 skips: the approved exact 20 plus the conditional QPO defectRecall corpus gate. The five failures and historical skip-provenance gap are outside Stage 7 ownership.",
+          "evidence": [
+            "docs/handoffs/evidence/customer-defect-trends-recovery/s7/A7.2-npm-test.json",
+            "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/continuation-2026-09-17/skip-reconciliation/evidence.json"
+          ],
+          "testPassClaim": false,
+          "rule": "A7.2 passCriterion remains genuine npm test exit 0 with exactly 20 approved skips. This accepted limitation does not make A7.2 pass."
+        },
+        {
+          "id": "E7.1-SERVED-ACCEPTANCE-OPEN",
+          "requirementIds": [
+            "R06"
+          ],
+          "status": "served-acceptance-open",
+          "userDecisionRef": "user-message:2026-09-17-file-test-bug-approve-both-prepare-packet",
+          "scope": "The exact candidate was not served at 127.0.0.1:4320. Candidate-isolated and hermetic evidence may support preparation, but are not live acceptance.",
+          "evidence": [
+            "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/continuation-2026-09-17/live-source-readiness.json"
+          ],
+          "liveAcceptanceClaim": false,
+          "rule": "E7.1 and A7.3 remain open as served evidence; final R01-R15 evidence acceptance is separate."
+        }
+      ],
+      "evidenceLimitPolicies": [
+        {
+          "schema": "cdt-stage-evidence-limitation/v1",
+          "decisionId": "A7.2",
+          "stageId": "7",
+          "evidenceId": "A7.2",
+          "technicalStatus": "failed",
+          "exitCode": 1,
+          "decisionArtifact": {
+            "path": "approved-preparation-2026-09-17/user-decision.json",
+            "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681"
+          },
+          "sourceAttempts": [
+            {
+              "path": "receipts/A7.2-npm-test.json",
+              "sha256": "684edf2d8df47d05835511fcc18b9013e9792f5c2ba1856bd8c30948dda14dc9",
+              "schema": "Stage 7 A7.2 summary receipt; never cdt-test-report/v1"
+            },
+            {
+              "path": "continuation-2026-09-17/skip-reconciliation/evidence.json",
+              "sha256": "0b331eadf33dd94b4ebe049fc02649cf0e6edda259d4cabf5f69b0bc36bfc90c",
+              "schema": "cdt-stage7-skip-reconciliation/v1"
+            }
+          ],
+          "requiredTestsProof": {
+            "receipt": {
+              "path": "approved-preparation-2026-09-17/final-verification/rerun-1/mandatory-receipt.json",
+              "sha256": "3795da7c2069f3a9e829914cacece483e3e5539c18406b7bd5a721a256de3549"
+            },
+            "report": {
+              "path": "approved-preparation-2026-09-17/final-verification/rerun-1/mandatory-report.json",
+              "sha256": "899e07febca6c016e8e14801be34ca56607054b25c58433fe33bea6d2233f3b5"
+            },
+            "format": "Vitest JSON assertionResults plus bound receipt",
+            "expectedTests": [
+              "isolation consumer from git archive ignores poisoned live output and undeclared roots",
+              "restoreReleaseBundlePointer restores reviewed A after crash-before-swap and crash-after-swap",
+              "restoreReleaseBundlePointer is idempotent and leaves A bytes unchanged",
+              "CLI lists and dispatches release-bundle-rollback without rewriting CURRENT.json",
+              "Stage7 ledger rejects open missing and unaccepted-limit rows",
+              "Stage7 ledger accepts fifteen rows with accepted-with-evidence-limit only when userDecisionRef and sourceLimitation cite a receipt",
+              "Stage7 capture rejects fixture-as-live stale identity and undeclared URLs",
+              "Stage7 closure rejects missing open ledger rows despite valid generic receipts",
+              "final review renders R01-R15 dispositions from the ledger beside the frozen reference",
+              "parseCaptureArgv accepts stage 7 mode output-root identity flags",
+              "discovery lists EXPECTED_STAGE7_JOURNEY_IDS",
+              "mixed product window and duplicate identities cannot certify metric scope",
+              "comparison rows reconcile four cells and exclude purposive pilot controls",
+              "findings envelope keeps a supported source observation when contrasts and dossiers are empty and never treats legacy absence as zero findings"
+            ],
+            "observed": {
+              "sourceFiles": 51,
+              "assertionsPassed": 66,
+              "failed": 0,
+              "skipped": 0,
+              "exactMandatoryTitleMatches": 14
+            },
+            "refreshRule": "Final source-frozen rerun-1 proof after the J-END-07 mode guard. Any later bound source change invalidates these hashes and blocks closure."
+          },
+          "rawIssues": [
+            {
+              "code": "AUTOMATED_ATTEMPT_EXIT_NONZERO",
+              "requirementId": null,
+              "evidenceId": "A7.2",
+              "expected": 0,
+              "actual": 1
+            }
+          ],
+          "rawIssueDigest": "7a341800f26efd84096dd210527064192bacde7d07153018360eb54e41125f17"
+        },
+        {
+          "schema": "cdt-stage-evidence-limitation/v1",
+          "decisionId": "D7-LIVE",
+          "stageId": "7",
+          "evidenceId": "A7.3",
+          "technicalStatus": "unavailable",
+          "exitCode": 3,
+          "decisionArtifact": {
+            "path": "approved-preparation-2026-09-17/user-decision.json",
+            "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681"
+          },
+          "sourceAttempts": [
+            {
+              "path": "resume-2026-09-17/A7.3.json",
+              "sha256": "21b83e9762465fd2f69f6089ede4c0e9a60be5666b52b988342834d7d7fa1174",
+              "schema": "raw command attempt; never cdt-test-report/v1"
+            },
+            {
+              "path": "resume-2026-09-17/live-capture/browser-capture.json",
+              "sha256": "eccf47aa08b95f79f77394b1e81bad53831185c8a8e9cd4bff9011c35164304a",
+              "schema": "cdt-browser-capture/v1; E7.1 source fact"
+            }
+          ],
+          "rawIssues": [
+            {
+              "code": "AUTOMATED_ATTEMPT_EXIT_NONZERO",
+              "requirementId": null,
+              "evidenceId": "A7.3",
+              "expected": 0,
+              "actual": 3
+            }
+          ],
+          "rawIssueDigest": "72faa23a010f54f4db3ce71cca39af158df98f3ff8f9c6f5786ff4263f9d30d6"
+        },
+        {
+          "schema": "cdt-stage-evidence-limitation/v1",
+          "decisionId": "D7-LIVE",
+          "stageId": "7",
+          "evidenceId": "E7.1",
+          "technicalStatus": "live-unavailable",
+          "exitCode": 3,
+          "realInstanceAcceptance": false,
+          "e71Accepted": false,
+          "servedIdentity": null,
+          "decisionArtifact": {
+            "path": "approved-preparation-2026-09-17/user-decision.json",
+            "sha256": "bfc9ee667b1be153e79aea8f38fd0f1cd5e882d075d8a4bb15051777d8d3d681"
+          },
+          "sourceAttempts": [
+            {
+              "path": "resume-2026-09-17/live-capture/browser-capture.json",
+              "sha256": "eccf47aa08b95f79f77394b1e81bad53831185c8a8e9cd4bff9011c35164304a"
+            },
+            {
+              "path": "sol-capture-fixes/live-listener-probe.json",
+              "sha256": "cbcbae32238f669420ae46e4a5852229f5628d4d53ae342af33f719c4427977d"
+            }
+          ],
+          "rawIssues": [
+            {
+              "code": "FIXTURE_AS_LIVE",
+              "requirementId": null,
+              "evidenceId": "E7.1",
+              "expected": "observed live source without unresolved limits",
+              "actual": {
+                "schema": "cdt-browser-capture/v1",
+                "stageId": "7",
+                "evidenceId": "E7.1",
+                "url": "http://127.0.0.1:4320/?view=statistics",
+                "mode": "live",
+                "sourceMode": "live",
+                "realInstanceAcceptance": false,
+                "e71Accepted": false,
+                "liveInstance": {
+                  "status": "unavailable"
+                },
+                "unresolvedLimits": [
+                  "live-instance-unavailable"
+                ],
+                "primaryJourneyId": "J-END-01@recovery-desktop",
+                "testIds": [
+                  "J-END-01@recovery-desktop",
+                  "J-END-02@recovery-desktop",
+                  "J-END-03@recovery-desktop",
+                  "J-END-04@recovery-desktop",
+                  "J-END-05@recovery-desktop",
+                  "J-END-06@recovery-desktop",
+                  "J-END-08@recovery-desktop",
+                  "J-END-01@recovery-mobile",
+                  "J-END-02@recovery-mobile",
+                  "J-END-03@recovery-mobile",
+                  "J-END-04@recovery-mobile",
+                  "J-END-05@recovery-mobile",
+                  "J-END-06@recovery-mobile",
+                  "J-END-08@recovery-mobile"
+                ],
+                "journeys": [],
+                "servedIdentity": null,
+                "artifacts": [],
+                "observations": []
+              }
+            },
+            {
+              "code": "INVALID_BROWSER_JOURNEYS",
+              "requirementId": null,
+              "evidenceId": "E7.1",
+              "expected": "unique journey receipts",
+              "actual": []
+            },
+            {
+              "code": "PRIMARY_NAVIGATION_URL_MISSING",
+              "requirementId": null,
+              "evidenceId": "E7.1",
+              "expected": "http://127.0.0.1:4320/?view=statistics"
+            }
+          ],
+          "rawIssueDigest": "51c9f02fa79d33455b271653afe16a8cff5f0b3f9e9fb425879b115076e2fd55"
+        }
+      ],
+      "repairMappings": [
+        {
+          "repairId": "S7.3-R1",
+          "parentWorkItemId": "S7.3",
+          "requirementIds": [
+            "R15"
+          ],
+          "planSha256": "eed42fdceaa4f086aef14a0f76079317c1a33d9c777debacfcfd6ad5c14affd6"
+        },
+        {
+          "repairId": "S7.4-R1",
+          "parentWorkItemId": "S7.4",
+          "requirementIds": [
+            "R15"
+          ],
+          "planSha256": "eed42fdceaa4f086aef14a0f76079317c1a33d9c777debacfcfd6ad5c14affd6"
+        },
+        {
+          "repairId": "S7.4-R2",
+          "parentWorkItemId": "S7.4",
+          "requirementIds": [
+            "R15"
+          ],
+          "planSha256": "35771bbaaa75f0150f9ba88607f5418db0844359991562e7984ef57d5a58d48b"
+        }
+      ],
+      "isolatedCandidateEvidence": {
+        "identityPath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/isolated-preparation/stage7-identity.json",
+        "identitySha256": "5e77cc6f52688668051a1a4d92f1e1845963ec38648d6098cf6fbf7e7b2a73a7",
+        "sourceIdentitySha256": "c1d633eeb6e7240c31fdba58181b340d286852fea168dca3bda69295bd9163dd",
+        "sourceManifestSha256": "6a4ec10671fe08c7ea23ca5d24492fe96d027026a3aa5469e277fdc16c6b979c",
+        "fixturePublicationSha256": "9e859196f6a39b0f25cc146f263461aba119b918059df4352368fc5ca0917ac5",
+        "staticSha": "0b35fde506e5886767e87bd44805e3f9b8fcbd4d1dc5a8b968c055758fc15661",
+        "fixtureTreeRevision": "6ce9843aa91ee4290115810fec59fb1ea8bfa8cc53d39ffe1223e2dfc869cd02",
+        "snapshotId": "2026-09-07T12-00-02-000Z",
+        "bundleVersion": "s6-findings-complete",
+        "reviewRevision": 0,
+        "candidateRevision": "eb461ab9960bd0eaf0e73c303391526b986cc22df29ac3a7d1b22e7fd09e6c06",
+        "capturePath": "/Users/xuyin/Documents/Repository/qa-skills/output/customer-defect-trends/recovery/2026-09-16-stage7/s7/approved-preparation-2026-09-17/final-verification/isolated-capture/browser-capture.json",
+        "captureSha256": "6e10ad538958064a0acf9edb11abc4eaaa63f873a0d294210781a376be328b34",
+        "status": "technical-candidate-isolated-evidence; final R01-R15 acceptance pending"
+      }
     }
   },
   "amendments": [],

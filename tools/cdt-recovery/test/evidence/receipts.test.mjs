@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 const loadReceipts = () => import('../../scripts/lib/evidence/receipts.mjs')
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -51,7 +51,24 @@ const deletionFixture = () => {
 
 describe('validateReceipts', () => {
   test('accepts IDs, counts, exit and evidence parsed from hashed report bytes', async () => {
-    expect(await validate()).toEqual({ valid: true, issues: [] })
+    expect(await validate()).toEqual({ valid: true, acceptedLimitations: [], issues: [] })
+  })
+
+  test('dispatches an accepted automated attempt before report parsing and rejects both carriers', async () => {
+    const { validateReceipts } = await loadReceipts()
+    const accepted = { decisionId: 'A7.2', stageId: '7', evidenceId: 'A7.2', technicalStatus: 'failed' }
+    const limitation = { schema: 'cdt-stage-evidence-limitation/v1', evidenceId: 'A7.2' }
+    const receipts = { schema: 'cdt-stage-receipt/v1', stageId: '7', bindings: {},
+      testRuns: [{ evidenceId: 'A7.2', technicalStatus: 'failed', acceptedLimitation: limitation }], visualArtifacts: [] }
+    const evidenceStage = { id: '7', automated: [{ id: 'A7.2', expectedTests: ['mandatory'] }], visual: [] }
+    const validateLimitations = vi.fn(() => ({ valid: true, acceptedLimitations: [accepted], issues: [] }))
+    expect(validateReceipts({ stage: evidenceStage, receipts, readArtifact: () => null, validateLimitations }))
+      .toEqual({ valid: true, acceptedLimitations: [accepted], issues: [] })
+    expect(validateLimitations).toHaveBeenCalledWith(expect.objectContaining({ rows: receipts.testRuns }))
+    const both = structuredClone(receipts)
+    both.testRuns[0].reportArtifact = { path: 'arbitrary.json', sha256: 'a'.repeat(64) }
+    expect(validateReceipts({ stage: evidenceStage, receipts: both, readArtifact: () => null,
+      validateLimitations }).issues.map(row => row.code)).toContain('INVALID_EVIDENCE_LIMITATION_CARRIER')
   })
 
   test.each([

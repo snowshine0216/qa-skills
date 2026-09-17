@@ -6,7 +6,8 @@ const artifactRows = lineage => [lineage?.baseline?.artifact, lineage?.baseline?
   ...(lineage?.baseline?.acceptanceRefs ?? []),
   ...(lineage?.baseline?.evidence ?? []).flatMap(row => [row?.receipt, ...(row?.acceptanceRefs ?? [])]),
   ...(lineage?.deltas ?? []).flatMap(delta => [delta?.from?.inventoryArtifact, delta?.to?.inventoryArtifact, delta?.reviewer?.report,
-    ...(delta?.reruns ?? []).map(row => row?.receipt), ...(delta?.reused ?? []).flatMap(row => [row?.receipt, ...(row?.acceptanceRefs ?? [])])])]
+    ...(delta?.reruns ?? []).flatMap(row => [row?.receipt, ...(row?.acceptanceRefs ?? [])]),
+    ...(delta?.reused ?? []).flatMap(row => [row?.receipt, ...(row?.acceptanceRefs ?? [])])])]
   .filter(Boolean)
 export const readLineageArtifacts = (lineage, readArtifact) => {
   const artifacts = new Map(); const byPath = new Map(); const issues = []
@@ -60,14 +61,15 @@ export const lineageInventories = (lineage, loaded) => {
   ]
   return { inventoriesByDigest: new Map(parsed.flatMap((value, index) => valid[index] ? [[value.digest, value]] : [])), issues }
 }
-const composeReceipts = (effectiveEvidence, byPath, readArtifact, stageId) => {
+export const composeReceipts = (effectiveEvidence, byPath, readArtifact, stageId) => {
   const rows = effectiveEvidence.flatMap(row => {
     const value = receiptPayload(row.receipt, byPath, readArtifact)
     if (Array.isArray(value?.testRuns) || Array.isArray(value?.visualArtifacts)) {
       return [...(value.testRuns ?? []), ...(value.visualArtifacts ?? [])].filter(item => item?.evidenceId === row.evidenceId)
     }
     if (value?.schema === 'cdt-evidence-receipt/v2' && value.evidenceId === row.evidenceId) {
-      return value.evidence?.evidenceId === row.evidenceId ? [value.evidence] : []
+      return value.evidence?.evidenceId === row.evidenceId
+        ? [{ ...value.evidence, acceptanceRefs: row.acceptanceRefs ?? [] }] : []
     }
     return value?.evidenceId === row.evidenceId ? [value] : []
   })
@@ -98,7 +100,8 @@ export const adaptCaptures = ({ receipts, stage, bindings, adapter }) => {
   const outcomes = rows.map(row => {
     const capture = row?.capture ?? row; const evidenceId = capture?.evidenceId
     const requirement = (stage.visual ?? []).find(item => item.id === evidenceId)
-    return requirement ? adapter({ capture, requirement, stageId: stage.id, bindings })
+    return requirement ? adapter({ capture, acceptedLimitation: row?.acceptedLimitation,
+      requirement, stageId: stage.id, bindings })
       : { receipt: null, issues: [issue('EVIDENCE_ID_MISMATCH', (stage.visual ?? []).map(item => item.id), evidenceId)] }
   })
   const adapted = outcomes.flatMap(outcome => outcome.receipt ? [outcome.receipt] : [])

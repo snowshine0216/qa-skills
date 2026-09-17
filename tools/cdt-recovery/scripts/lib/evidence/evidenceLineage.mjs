@@ -19,7 +19,7 @@ function effectiveEvidenceFrom({ input, active, selected }) {
   const finalDelta = list(input.deltas).at(-1)
   const latest = new Map([
     ...list(finalDelta?.reused).map(row => [row.evidenceId, { ...row, provenance: 'reused' }]),
-    ...list(finalDelta?.reruns).map(row => [row.evidenceId, { ...row, acceptanceRefs: [], provenance: 'rerun' }]),
+    ...list(finalDelta?.reruns).map(row => [row.evidenceId, { ...row, acceptanceRefs: list(row.acceptanceRefs), provenance: 'rerun' }]),
   ])
   return knownIds.map(evidenceId => ({
     evidenceId,

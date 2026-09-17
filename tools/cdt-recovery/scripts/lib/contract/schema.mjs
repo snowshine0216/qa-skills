@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto'; import { validatePersonalRepositoryDeclaration } from '../evidence/installation.mjs';
-const HASH = /^[a-f0-9]{64}$/;
-const REQUIRED_REQUIREMENTS = Array.from({ length: 15 }, (_, index) => `R${String(index + 1).padStart(2, '0')}`);
+import { createHash } from 'node:crypto'; import { validatePersonalRepositoryDeclaration } from '../evidence/installation.mjs'; import { validateEvidenceLimitPolicies } from '../evidence/evidenceLimitations.mjs';
+const HASH = /^[a-f0-9]{64}$/; const REQUIRED_REQUIREMENTS = Array.from({ length: 15 }, (_, index) => `R${String(index + 1).padStart(2, '0')}`);
 const REQUIRED_STAGES = Array.from({ length: 8 }, (_, index) => String(index));
 const REQUIRED_PLAN_PATHS = ['docs/plans/2026-09-12-customer-defect-trends-recovery.md', ...['data-and-ui-implementation', 'fresh-session-start', 'plan-quality-review', 'quantitative-implementation', 'requirements-and-evidence', 'stage-delivery-implementation', 'workflow-hardening', 'worktree-disposition'].map((name) => `docs/plans/customer-defect-trends-recovery/${name}.md`)];
 const PATH_DISPOSITIONS = new Set(['existing', 'proposed', 'historical']);
@@ -70,6 +69,7 @@ const validateApprovedPlan = (approvedPlan) => {
     ...(!Array.isArray(stage.workItems) || stage.workItems.length === 0 ? [problem('MISSING_FIELD', `stages.${id}.workItems`, 'non-empty array', stage.workItems)] : []),
     ...(!Array.isArray(stage.ownedChanges) || stage.ownedChanges.length === 0 ? [problem('MISSING_FIELD', `stages.${id}.ownedChanges`, 'non-empty array', stage.ownedChanges)] : stage.ownedChanges.flatMap((row, index) => PATH_DISPOSITIONS.has(row?.disposition) && isText(row?.path) ? [] : [problem('INVALID_PATH_DISPOSITION', `stages.${id}.ownedChanges.${index}`, 'path plus existing/proposed/historical', row)])),
     ...validateAutomated(stage.automated, id),
+    ...validateEvidenceLimitPolicies(stage.evidenceLimitPolicies, id),
     ...validateVisual(stage.visual, id),
     ...(!Array.isArray(stage.mandatorySourceAttempts) ? [problem('MISSING_FIELD', `stages.${id}.mandatorySourceAttempts`, 'array', stage.mandatorySourceAttempts)] : []),
     ...(!Array.isArray(stage.decisionRefs) ? [problem('MISSING_FIELD', `stages.${id}.decisionRefs`, 'array', stage.decisionRefs)] : []),

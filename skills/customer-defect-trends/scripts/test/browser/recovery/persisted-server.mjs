@@ -18,8 +18,10 @@ import { createTrendsServer } from '../../../lib/http/server.mjs'
 import { managerProjectionPath } from '../../../lib/projection/write.mjs'
 import { readJson as readStoredJson, writeJsonAtomic } from '../../../../../../lib/json-io.mjs'
 import { seedApplicabilityFixture } from './fixtures/applicability.mjs'
+import { seedReviewedConflict } from './fixtures/conflict.mjs'
 import { createFindingsProjectionReader, seedFindingsFixture } from './fixtures/findings.mjs'
 import { seedInvestigationFixture } from './fixtures/investigation.mjs'
+import { seedMetricsFixture } from './fixtures/metrics.mjs'
 import { seedOriginFixture } from './fixtures/origins.mjs'
 import { startReferenceServer } from './stage6-capture-helpers.mjs'
 
@@ -119,10 +121,37 @@ export const inspectPersistedState = async paths => ({
   bundle: await readReleaseBundle(paths.snapshotRoot, paths.release),
 })
 
+const applyPersistedSeeds = async ({
+  outputRoot, published, publishedRoot, current, bundle, seedConflict, seedOrigins,
+  seedInvestigation, seedApplicability, seedFindings, seedMetrics, findingsVariant,
+}) => {
+  let nextRoot = publishedRoot
+  let nextCurrent = current
+  if (seedConflict) {
+    const conflicted = await seedReviewedConflict({ outputRoot })
+    nextCurrent = await readCurrent(outputRoot)
+    nextRoot = snapshotDir(outputRoot, conflicted.snapshotId)
+  }
+  if (seedOrigins || seedInvestigation || seedApplicability || seedFindings) {
+    await seedOriginFixture({ outputRoot, snapshotRoot: nextRoot, snapshotId: nextCurrent.snapshotId })
+  }
+  const investigation = (seedInvestigation || seedFindings)
+    ? await seedInvestigationFixture({ outputRoot, snapshotRoot: nextRoot, snapshotId: nextCurrent.snapshotId })
+    : null
+  const applicability = seedApplicability
+    ? await seedApplicabilityFixture({ outputRoot, snapshotRoot: nextRoot, snapshotId: nextCurrent.snapshotId })
+    : null
+  if (seedMetrics) await seedMetricsFixture({ snapshotRoot: nextRoot, snapshotId: nextCurrent.snapshotId })
+  const findings = seedFindings ? await seedFindingsFixture({ outputRoot, variant: findingsVariant }) : null
+  const identityBundle = (seedOrigins || seedInvestigation || seedFindings || seedMetrics)
+    ? await readReleaseBundle(nextRoot, '25.12') : bundle
+  return { publishedRoot: nextRoot, current: nextCurrent, identityBundle, investigation, applicability, findings }
+}
+
 export const startPersistedServer = async ({
   outputRoot, host = '127.0.0.1', port = 0, stage1 = false, seedOrigins = false,
   seedInvestigation = false, seedApplicability = false, seedFindings = false,
-  findingsVariant = 'complete',
+  seedConflict = false, seedMetrics = false, findingsVariant = 'complete',
 }) => {
   const manifest = await verifiedManifest()
   const published = await runRefresh({
@@ -130,60 +159,38 @@ export const startPersistedServer = async ({
     adapter: loadFixtureAdapter(resolve(repositoryRoot, manifest.sources[0].path)),
     config: loadSourceConfig(sourceConfigPath), now: fixtureNow(),
   })
-  const current = await readCurrent(outputRoot)
   const publishedRoot = snapshotDir(outputRoot, published.snapshotId)
   if (stage1) await selectStage1Default(publishedRoot)
   const bundle = stage1
     ? (await publishS1Fixtures({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId }), await readReleaseBundle(publishedRoot, '25.12'))
     : await publishFixtureBundle({ manifest, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
-  if (seedOrigins || seedInvestigation || seedApplicability || seedFindings) {
-    await seedOriginFixture({
-      outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId,
-    })
-  }
-  const investigation = (seedInvestigation || seedFindings)
-    ? await seedInvestigationFixture({ outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
-    : null
-  const applicability = seedApplicability
-    ? await seedApplicabilityFixture({ outputRoot, snapshotRoot: publishedRoot, snapshotId: published.snapshotId })
-    : null
-  const findings = seedFindings
-    ? await seedFindingsFixture({ outputRoot, variant: findingsVariant })
-    : null
-  const identityBundle = (seedOrigins || seedInvestigation || seedFindings)
-    ? await readReleaseBundle(publishedRoot, '25.12')
-    : bundle
-  const readProjection = findings
-    ? createFindingsProjectionReader({ outputRoot, findings })
-    : null
+  const seeded = await applyPersistedSeeds({
+    outputRoot, published, publishedRoot, current: await readCurrent(outputRoot), bundle,
+    seedConflict, seedOrigins, seedInvestigation, seedApplicability, seedFindings, seedMetrics, findingsVariant,
+  })
+  const readProjection = seeded.findings
+    ? createFindingsProjectionReader({ outputRoot, findings: seeded.findings }) : null
   const server = createTrendsServer(createTrendsHttpOptions({
-    outputRoot,
-    runtime: readProjection ? { readProjection } : {},
+    outputRoot, runtime: readProjection ? { readProjection } : {},
   }))
   await listen(server, { host, port })
   let reference
-  try {
-    reference = await startReferenceServer({ manifest, repositoryRoot, listen })
-  } catch (error) {
-    await close(server); throw error
-  }
-  const paths = {
-    outputRoot, snapshotRoot: publishedRoot, release: manifest.release.id,
-    current: currentPath(outputRoot),
-    bundleArtifact: resolve(releaseBundleVersionDir(publishedRoot, manifest.release.id, identityBundle.version), 'analytics.json'),
-  }
+  try { reference = await startReferenceServer({ manifest, repositoryRoot, listen }) }
+  catch (error) { await close(server); throw error }
   return {
-    url: `http://${host}:${server.address().port}`,
-    referenceUrl: reference.url,
-    mode: 'candidate-isolated', projectionSource: 'persisted-reader', manifest, paths,
-    identity: {
-      staticSha: manifest.derivatives[1].sha256, snapshotId: current.snapshotId,
-      bundleVersion: identityBundle.version, reviewRevision: current.reviewRevision,
+    url: `http://${host}:${server.address().port}`, referenceUrl: reference.url,
+    mode: 'candidate-isolated', projectionSource: 'persisted-reader', manifest,
+    paths: {
+      outputRoot, snapshotRoot: seeded.publishedRoot, release: manifest.release.id,
+      current: currentPath(outputRoot),
+      bundleArtifact: resolve(releaseBundleVersionDir(seeded.publishedRoot, manifest.release.id, seeded.identityBundle.version), 'analytics.json'),
     },
-    investigation,
-    applicability,
-    findings,
-    outputRoot,
-    close: () => Promise.all([close(server), close(reference.server)]),
+    identity: {
+      staticSha: manifest.derivatives[1].sha256, snapshotId: seeded.current.snapshotId,
+      bundleVersion: seeded.identityBundle.version, reviewRevision: seeded.current.reviewRevision,
+      candidateRevision: seeded.identityBundle.version,
+    },
+    investigation: seeded.investigation, applicability: seeded.applicability, findings: seeded.findings,
+    outputRoot, close: () => Promise.all([close(server), close(reference.server)]),
   }
 }

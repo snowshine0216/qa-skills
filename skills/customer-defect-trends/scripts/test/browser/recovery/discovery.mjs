@@ -3,6 +3,11 @@ export const EXPECTED_STAGE0_JOURNEY_IDS = Object.freeze([
   'S0-REFERENCE-PARITY',
 ])
 
+export const EXPECTED_STAGE7_JOURNEY_IDS = Object.freeze([
+  'J-END-01', 'J-END-02', 'J-END-03', 'J-END-04',
+  'J-END-05', 'J-END-06', 'J-END-07', 'J-END-08',
+])
+
 const issue = (code, expected, actual) => ({ code, expected, actual })
 
 const broadVitestExclusion = text => /browser\/recovery\/(?:\*\*|\*)['"]/.test(text)

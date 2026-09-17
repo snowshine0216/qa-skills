@@ -8,7 +8,7 @@ const safePath = value => typeof value === 'string' && value.length > 0 && !posi
 const issue = (code, evidenceId, expected, actual) => ({ code, requirementId: null, evidenceId, expected, actual })
 const sameUrl = (left, right) => { try { return new URL(left).href === new URL(right).href } catch { return false } }
 
-export const adaptBrowserCapture = ({ capture, requirement, stageId, bindings }) => {
+export const adaptBrowserCapture = ({ capture, acceptedLimitation, requirement, stageId, bindings }) => {
   if (!isObject(capture) || capture.schema !== 'cdt-browser-capture/v1') {
     return { valid: false, issues: [issue('INVALID_BROWSER_CAPTURE', requirement?.id, 'cdt-browser-capture/v1 object', capture)], receipt: null }
   }
@@ -32,12 +32,16 @@ export const adaptBrowserCapture = ({ capture, requirement, stageId, bindings })
     ...artifacts.flatMap((row, index) => isObject(row) && safePath(row.path) && HASH.test(row.sha256 ?? '') && typeof row.kind === 'string'
       ? [] : [issue(!safePath(row?.path) ? 'UNSAFE_ARTIFACT_PATH' : 'INVALID_ARTIFACT_ROW', requirement?.id, `valid artifacts.${index}`, row)]),
   ]
-  if (issues.length > 0) return { valid: false, issues, receipt: null }
+  const limited = acceptedLimitation !== undefined
+  if (issues.length > 0 && !limited) return { valid: false, issues, receipt: null }
   const receipt = {
     evidenceId: requirement.id, requirementIds: [...(requirement.requirementIds ?? [])],
     mode: capture.mode, sourceMode: capture.mode, testIds: journeyIds,
     observations: (capture.observations ?? []).map(row => ({ ...row })),
     artifacts: artifacts.map(row => ({ ...row })), bindings: { ...bindings },
+    ...(limited ? { technicalStatus: issues.length > 0 ? 'live-unavailable' : 'passed',
+      rawCapture: structuredClone(capture), rawIssues: issues.map(row => ({ ...row })),
+      acceptedLimitation: structuredClone(acceptedLimitation) } : {}),
   }
-  return { valid: true, issues: [], receipt }
+  return { valid: issues.length === 0, issues: [], receipt }
 }

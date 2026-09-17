@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url'
 import { main, parseArgs, usage } from '../../cli.mjs'
 import { buildCqtCohort } from '../../lib/analytics/cqtCohort.mjs'
 import { analyticsMetricsPath } from '../../lib/analytics/paths.mjs'
-import { readReleaseBundle } from '../../lib/refresh/releaseBundle.mjs'
+import { publishReleaseBundle, readReleaseBundle } from '../../lib/refresh/releaseBundle.mjs'
 import { writeCustomerIndex } from '../../lib/customer/index.mjs'
+import { publicationInput } from '../refresh/fixtures/releaseBundle.mjs'
 import { shadowReportPath } from '../../lib/migration/paths.mjs'
 import { MANAGER_SCHEMA_VERSION } from '../../lib/projection/project.mjs'
 import { snapshotDir } from '../../lib/refresh/store.mjs'
@@ -710,5 +711,40 @@ describe('cli', () => {
     expect(existsSync(path)).toBe(true)
     expect(logs.join('')).toContain(`wrote ${path}`)
     expect(JSON.parse(readFileSync(path, 'utf8')).canAutoAccept).toBe(false)
+  })
+
+  it('CLI lists and dispatches release-bundle-rollback without rewriting CURRENT.json', async () => {
+    expect(usage()).toMatch(/release-bundle-rollback/)
+    expect(usage()).toMatch(/--version/)
+    expect(parseArgs([
+      'release-bundle-rollback', '--output-dir', '/tmp/out', '--release', '25.12', '--version', 'r1',
+    ])).toMatchObject({
+      verb: 'release-bundle-rollback', outputDir: '/tmp/out', release: '25.12', version: 'r1',
+    })
+    const outputRoot = tempRoot()
+    expect(await main(
+      ['refresh', '--output-dir', outputRoot, '--jira-fixture', FIXTURE],
+      { stdout: () => {} },
+    )).toBe(0)
+    const currentPath = join(outputRoot, 'CURRENT.json')
+    const currentBytes = readFileSync(currentPath)
+    const snapshotRoot = snapshotDir(outputRoot, currentOf(outputRoot).snapshotId)
+    const first = publicationInput(snapshotRoot, '25.12', 'r1', 12)
+    await publishReleaseBundle(first)
+    await publishReleaseBundle({
+      ...first, version: 'r2',
+      artifacts: { ...first.artifacts, 'analytics.json': { metrics: [{ metricId: 'volume', value: 99 }] } },
+    })
+    const logs = []
+    const code = await main(
+      ['release-bundle-rollback', '--output-dir', outputRoot, '--release', '25.12', '--version', 'r1'],
+      { stdout: (text) => logs.push(text), stderr: (text) => logs.push(text) },
+    )
+    expect(code).toBe(0)
+    expect(readFileSync(currentPath).equals(currentBytes)).toBe(true)
+    await expect(readReleaseBundle(snapshotRoot, '25.12')).resolves.toMatchObject({
+      version: 'r1', artifacts: { 'analytics.json': { metrics: [{ value: 12 }] } },
+    })
+    expect(logs.join('')).toMatch(/r1/)
   })
 })

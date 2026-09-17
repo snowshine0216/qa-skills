@@ -67,7 +67,7 @@ describe('adaptBrowserCapture', () => {
     const packet = { schema: 'cdt-stage-receipt/v1', stageId: '0', bindings, testRuns: [], visualArtifacts: [visual.receipt] }
     const result = validateReceipts({ stage: { id: '0', automated: [], visual: [stage0E02] }, receipts: packet,
       readArtifact: value => bytes.get(`${root}/${value}`) })
-    expect(result).toEqual({ valid: true, issues: [] })
+    expect(result).toEqual({ valid: true, acceptedLimitations: [], issues: [] })
   })
 
   test('does not synthesize ordered-node proof from a passed journey title', async () => {
@@ -85,6 +85,24 @@ describe('adaptBrowserCapture', () => {
       digestArtifact: async () => ({ sha256: sha, bytes: 1 }),
     })
     expect(result.receipt.observations.some(row => row.claimId === 'six-node-order')).toBe(false)
+  })
+
+  test('carries a live-unavailable capture and its computed issues for exact limitation validation', async () => {
+    const { adaptBrowserCapture } = await loadAdapter()
+    const unavailable = { schema: 'cdt-browser-capture/v1', stageId: '7', evidenceId: 'E7.1',
+      url: 'http://127.0.0.1:4320/?view=statistics', mode: 'live', sourceMode: 'live',
+      realInstanceAcceptance: false, e71Accepted: false, liveInstance: { status: 'unavailable' },
+      unresolvedLimits: ['live-instance-unavailable'], primaryJourneyId: 'J-END-01', journeys: [],
+      servedIdentity: null, artifacts: [], observations: [] }
+    const acceptedLimitation = { schema: 'cdt-stage-evidence-limitation/v1', evidenceId: 'E7.1' }
+    const result = adaptBrowserCapture({ capture: unavailable, acceptedLimitation,
+      requirement: { id: 'E7.1', requirementIds: ['R06'] }, stageId: '7', bindings })
+    expect(result.issues).toEqual([])
+    expect(result.receipt).toMatchObject({ evidenceId: 'E7.1', technicalStatus: 'live-unavailable',
+      rawCapture: unavailable, acceptedLimitation })
+    expect(result.receipt.rawIssues.map(row => row.code)).toEqual([
+      'FIXTURE_AS_LIVE', 'INVALID_BROWSER_JOURNEYS', 'PRIMARY_NAVIGATION_URL_MISSING',
+    ])
   })
 
   test('maps DOM-order and reviewed-HTML Playwright attachments into journey evidence', async () => {

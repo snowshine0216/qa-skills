@@ -1,14 +1,9 @@
-import { createHash } from 'node:crypto'; import { posix } from 'node:path'; import { classifyOwnership } from '../git/inventory.mjs'
-const HASH = /^[a-f0-9]{64}$/; const BLOB = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
-const FILE_MODES = new Set(['100644', '100755', '120000', null]); const MODES = new Set(['live', 'candidate-isolated'])
-const NODE_LABELS = ['Customer issue', 'Introducing change', 'Affected artifact', 'Applicable tests', 'Investigation', 'Learning action']
-const DISPATCH_FIELDS = ['schema', 'workstreamId', 'contractRevision', 'stageId', 'milestone', 'branch', 'integration', 'rootSessionId', 'sessionIdentityAssurance', 'freshSessionUserRef', 'sessionObservabilityLimit', 'handoffPath', 'transitionReceiptPath', 'personalRepository', 'requirementIds', 'ownedChanges', 'automated', 'visual', 'approvedPlan', 'reference', 'model', 'modelStatus', 'bounded', 'nextStageAllowed', 'predecessor', 'workItemIds', 'workItems', 'redTests', 'greenChanges', 'requiredEvidence', 'rollbacks', 'dependencies', 'ownedPaths', 'protectedForeignPaths', 'nonGoals', 'implementationPlan', 'implementationPlanSha256', 'readinessResult', 'planReviews', 'planApproval', 'contractSha256', 'closureGateHook', 'packetDigest']
-const TRANSITION_FIELDS = new Set(['rootSessionId', 'sessionIdentityAssurance', 'freshSessionUserRef', 'sessionObservabilityLimit', 'handoffPath', 'transitionReceiptPath'])
-const digest = bytes => createHash('sha256').update(bytes).digest('hex'); const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
-const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
-const byPathBytes = (left, right) => Buffer.compare(Buffer.from(left.path), Buffer.from(right.path)); const canonicalRows = rows => [...rows].sort(byPathBytes)
-const nonEmpty = value => Array.isArray(value) && value.length > 0
-const uniqueText = value => Array.isArray(value) && value.every(item => typeof item === 'string' && item.length > 0) && new Set(value).size === value.length
+import { createHash } from 'node:crypto'; import { posix } from 'node:path'; import { classifyOwnership } from '../git/inventory.mjs'; import { validateAcceptedEvidenceLimitations } from './evidenceLimitations.mjs'
+const HASH = /^[a-f0-9]{64}$/; const BLOB = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/; const FILE_MODES = new Set(['100644', '100755', '120000', null]); const MODES = new Set(['live', 'candidate-isolated'])
+const NODE_LABELS = ['Customer issue', 'Introducing change', 'Affected artifact', 'Applicable tests', 'Investigation', 'Learning action']; const DISPATCH_FIELDS = ['schema', 'workstreamId', 'contractRevision', 'stageId', 'milestone', 'branch', 'integration', 'rootSessionId', 'sessionIdentityAssurance', 'freshSessionUserRef', 'sessionObservabilityLimit', 'handoffPath', 'transitionReceiptPath', 'personalRepository', 'requirementIds', 'ownedChanges', 'automated', 'visual', 'approvedPlan', 'reference', 'model', 'modelStatus', 'bounded', 'nextStageAllowed', 'predecessor', 'workItemIds', 'workItems', 'redTests', 'greenChanges', 'requiredEvidence', 'rollbacks', 'dependencies', 'ownedPaths', 'protectedForeignPaths', 'nonGoals', 'implementationPlan', 'implementationPlanSha256', 'readinessResult', 'planReviews', 'planApproval', 'contractSha256', 'closureGateHook', 'packetDigest']
+const TRANSITION_FIELDS = new Set(['rootSessionId', 'sessionIdentityAssurance', 'freshSessionUserRef', 'sessionObservabilityLimit', 'handoffPath', 'transitionReceiptPath']); const digest = bytes => createHash('sha256').update(bytes).digest('hex'); const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const same = (left, right) => JSON.stringify(left) === JSON.stringify(right); const byPathBytes = (left, right) => Buffer.compare(Buffer.from(left.path), Buffer.from(right.path)); const canonicalRows = rows => [...rows].sort(byPathBytes)
+const nonEmpty = value => Array.isArray(value) && value.length > 0; const uniqueText = value => Array.isArray(value) && value.every(item => typeof item === 'string' && item.length > 0) && new Set(value).size === value.length
 const safePath = value => typeof value === 'string' && value.length > 0 && !posix.isAbsolute(value) && !value.includes('\\') && !value.split('/').includes('..') && posix.normalize(value) === value
 const issue = (code, receipt, expected, actual) => ({ code, requirementId: receipt?.requirementIds?.[0] ?? null, evidenceId: receipt?.evidenceId ?? null, expected, actual })
 const bindingIssues = (expected, receipt, lineage) => lineage?.schema === 'cdt-evidence-lineage-result/v2' && lineage.valid
@@ -82,8 +77,11 @@ const reportShapeIssues = (receipt, report) => {
     || !subset('passedTestIds', 'executedTestIds') || !subset('skippedTestIds', 'discoveredTestIds')
     ? [issue('INVALID_TEST_REPORT', receipt, 'unique IDs and valid execution subsets', report)] : []
 }
-const testIssues = (requirement, receipt, bindings, readArtifact, lineage) => {
+const carrierIssues = (receipt, report, accepted) => report === accepted ? [issue('INVALID_EVIDENCE_LIMITATION_CARRIER', receipt, 'exactly one reportArtifact or validated acceptedLimitation', receipt)] : []
+const testIssues = (requirement, receipt, bindings, readArtifact, lineage, accepted) => {
   if (!isObject(receipt)) return [issue('INVALID_EVIDENCE_ROW', { evidenceId: requirement.id }, 'automated receipt object', receipt)]
+  const hasReport = receipt.reportArtifact !== undefined; const limitation = receipt.acceptedLimitation !== undefined; const carrier = carrierIssues(receipt, hasReport, limitation)
+  if (carrier.length > 0) return carrier; if (limitation) return accepted ? [] : []
   const parsed = parseReport(receipt, readArtifact)
   if (!parsed.report) return [...parsed.issues, ...bindingIssues(bindings, receipt, lineage)]
   const shape = reportShapeIssues(receipt, parsed.report)
@@ -102,8 +100,9 @@ const testIssues = (requirement, receipt, bindings, readArtifact, lineage) => {
 }
 const needsSixNodes = requirement => (requirement.expectedVisibleClaims ?? []).some(claim => /six ordered nodes/i.test(claim))
 const hasSixNodeProof = receipt => (receipt?.observations ?? []).some(row => row?.claimId === 'six-node-order' && same(row.nodeLabels, NODE_LABELS))
-const visualIssues = (requirement, receipt, bindings, readArtifact, lineage) => {
+const visualIssues = (requirement, receipt, bindings, readArtifact, lineage, accepted) => {
   if (!isObject(receipt)) return [issue('INVALID_EVIDENCE_ROW', { evidenceId: requirement.id }, 'visual receipt object', receipt)]
+  if (receipt.acceptedLimitation !== undefined) return accepted ? [] : []
   const artifacts = Array.isArray(receipt.artifacts) ? receipt.artifacts : []
   const kinds = new Set(artifacts.map(row => row?.kind)); const missingKinds = (requirement.artifactKinds ?? []).filter(kind => !kinds.has(kind))
   return [
@@ -124,17 +123,18 @@ const idIssues = (stage, receipts) => {
     ...(same([...actual].sort(), [...expected].sort()) ? [] : [issue('EVIDENCE_ID_MISMATCH', null, expected, actual)]),
   ]
 }
-export const validateReceipts = ({ stage, receipts, readArtifact, lineage }) => {
+export const validateReceipts = ({ stage, receipts, readArtifact, readRepositoryBytes, lineage, validateLimitations = validateAcceptedEvidenceLimitations }) => {
   if (!isObject(receipts) || receipts.schema !== 'cdt-stage-receipt/v1' || String(receipts.stageId) !== String(stage?.id)
     || !Array.isArray(receipts.testRuns) || !Array.isArray(receipts.visualArtifacts)) {
-    return { valid: false, issues: [issue('INVALID_RECEIPT_PACKET', null, { schema: 'cdt-stage-receipt/v1', stageId: stage?.id }, receipts)] }
+    return { valid: false, acceptedLimitations: [], issues: [issue('INVALID_RECEIPT_PACKET', null, { schema: 'cdt-stage-receipt/v1', stageId: stage?.id }, receipts)] }
   }
-  const tests = new Map(receipts.testRuns.filter(isObject).map(row => [row.evidenceId, row]))
-  const visuals = new Map(receipts.visualArtifacts.filter(isObject).map(row => [row.evidenceId, row]))
-  const issues = [...idIssues(stage, receipts),
-    ...(stage.automated ?? []).flatMap(row => testIssues(row, tests.get(row.id) ?? receipts.testRuns.find(item => !isObject(item)), receipts.bindings, readArtifact, lineage)),
-    ...(stage.visual ?? []).flatMap(row => visualIssues(row, visuals.get(row.id) ?? receipts.visualArtifacts.find(item => !isObject(item)), receipts.bindings, readArtifact, lineage))]
-  return { valid: issues.length === 0, issues }
+  const tests = new Map(receipts.testRuns.filter(isObject).map(row => [row.evidenceId, row])); const visuals = new Map(receipts.visualArtifacts.filter(isObject).map(row => [row.evidenceId, row]))
+  const rows = [...receipts.testRuns, ...receipts.visualArtifacts]; const limits = validateLimitations({ stage, rows, readArtifact, readRepositoryBytes })
+  const accepted = new Set(limits.acceptedLimitations.map(row => row.evidenceId))
+  const issues = [...idIssues(stage, receipts), ...limits.issues,
+    ...(stage.automated ?? []).flatMap(row => testIssues(row, tests.get(row.id) ?? receipts.testRuns.find(item => !isObject(item)), receipts.bindings, readArtifact, lineage, accepted.has(row.id))),
+    ...(stage.visual ?? []).flatMap(row => visualIssues(row, visuals.get(row.id) ?? receipts.visualArtifacts.find(item => !isObject(item)), receipts.bindings, readArtifact, lineage, accepted.has(row.id)))]
+  return { valid: issues.length === 0, acceptedLimitations: limits.acceptedLimitations, issues }
 }
 const within = (path, root) => path === root || (root.endsWith('/') && path.startsWith(root))
 const validEdge = edge => isObject(edge) && ['oldBlob', 'newBlob'].every(field => edge[field] === null || BLOB.test(edge[field] ?? ''))

@@ -5,6 +5,7 @@ import { validateEvidenceLineage as validateLineage } from './evidenceLineage.mj
 import { readEvidenceLineageState as readRuntimeLineageState } from './runtime.mjs'
 import { evaluateStage5FulfillmentEvidence } from './stage5Fulfillment.mjs'
 import { evaluateStage6FulfillmentEvidence } from './stage6Fulfillment.mjs'
+import { evaluateStage7LedgerEvidence } from './stage7Ledger.mjs'
 
 async function loadInstallation({ contract, receipts, readArtifact, installationReaders, validators }) {
   if (!contract.personalRepository) return { valid: true, digest: null, issues: [] }
@@ -59,17 +60,17 @@ export async function collectClosureContext({ contract, stage, receipts, sourceO
     preliminaryIssues: lineageRuntime.inventoryResult.issues,
     validateEvidenceLineage: validators.validateEvidenceLineage ?? validateLineage }) : null
   return {
-    contract, stage, receipts, sourceOutcome, validators, readArtifact, captured, lineage, bindings, packet,
+    contract, stage, receipts, sourceOutcome, validators, readArtifact, readRepositoryBytes, captured, lineage, bindings, packet,
     inventoryRead, repositoryRead, modelRead, lineageRuntimeRead: lineageRuntime.lineageRuntimeRead, installation,
     repository, ownership, dispatch, model: modelRead.value ?? {}, repositoryState: repositoryRead.value ?? {},
   }
 }
 
 function closureEvidence(context) {
-  const { stage, receipts, packet, bindings, lineage, captured, validators, readArtifact } = context
+  const { stage, receipts, packet, bindings, lineage, captured, validators, readArtifact, readRepositoryBytes } = context
   const effectiveReceipts = lineage?.receipts ?? captured.receipts
   const receiptValidation = validators.validateReceipts({ stage, receipts: effectiveReceipts, readArtifact,
-    lineage: lineage?.lineage })
+    readRepositoryBytes, lineage: lineage?.lineage })
   const evidence = createClosureEvidenceDigest({ stage, receipts: effectiveReceipts, identities: {
     dispatchPacketDigest: packet.packetDigest,
     candidateCommit: receipts.candidateCommit ?? bindings.topology?.acceptedHeadSha,
@@ -82,9 +83,11 @@ function closureEvidence(context) {
     currentInventoryDigest: bindings.currentInventoryDigest,
     ownershipDigest: bindings.ownershipDigest,
   }, ...(lineage ? { lineage: lineage.lineage } : {}) })
-  const fulfillment = String(stage?.id) === '6'
-    ? evaluateStage6FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact })
-    : evaluateStage5FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact })
+  const fulfillment = String(stage?.id) === '7'
+    ? evaluateStage7LedgerEvidence({ stage, receipts: effectiveReceipts, readArtifact })
+    : String(stage?.id) === '6'
+      ? evaluateStage6FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact })
+      : evaluateStage5FulfillmentEvidence({ stage, receipts: effectiveReceipts, readArtifact })
   return { effectiveReceipts, receiptValidation, evidence, fulfillment }
 }
 
@@ -95,7 +98,7 @@ export function closureValidationOutcomes(context) {
   const evidenceValid = evidence.valid && receiptValidation.valid && captured.issues.length === 0
     && (!lineage || lineage.valid) && repository.valid && ownership.valid && installation.valid && sourceOutcome.valid
     && fulfillment.valid
-  return [validators.validateContract(contract), sourceOutcome,
+  const outcomes = [validators.validateContract(contract), sourceOutcome,
     validators.assessReadiness({ contract, stage: stage.id, sourceInventory: receipts.sourceInventory }),
     repository, dispatch, packet, { valid: captured.issues.length === 0, issues: captured.issues },
     ...(lineage ? [lineage] : []),
@@ -110,4 +113,8 @@ export function closureValidationOutcomes(context) {
     { valid: repositoryRead.issues.length === 0, issues: repositoryRead.issues },
     ...(lineageRuntimeRead ? [{ valid: lineageRuntimeRead.issues.length === 0, issues: lineageRuntimeRead.issues }] : []),
     { valid: modelRead.issues.length === 0, issues: modelRead.issues }, installation]
+  Object.defineProperty(outcomes, 'acceptedLimitations', {
+    value: receiptValidation.acceptedLimitations ?? [], enumerable: false,
+  })
+  return outcomes
 }
