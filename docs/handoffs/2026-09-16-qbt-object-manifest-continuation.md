@@ -3,7 +3,7 @@
 - Handoff path: `docs/handoffs/2026-09-16-qbt-object-manifest-continuation.md`
 - Machine transition state: `active`
 - Human handoff Status: `open`
-- Updated: `2026-09-17T02:36:11Z`
+- Updated: `2026-09-17T02:38:41Z`
 
 ## Goal
 
@@ -38,7 +38,7 @@ implementation in progress.**
 ## Branch + PR
 
 - Branch: `fix/qbt-object-manifest-continuation-s5` (created from `fix/qbt-object-manifest-continuation` at `bee06e9a2`; docs-only commits so far)
-- PR/ref: none yet (target will be `fix/qbt-object-manifest-continuation`, never `main`)
+- PR/ref: https://github.com/xuyin_mstr/qa-skills/pull/885 (OPEN → `fix/qbt-object-manifest-continuation`, never `main`)
 - Previous stage: `fix/qbt-object-manifest-continuation-s4` → https://github.com/xuyin_mstr/qa-skills/pull/883 (MERGED)
 
 ## Evidence receipts
@@ -73,7 +73,7 @@ implementation in progress.**
 | `fix/qbt-object-manifest-continuation-s2` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/879 | `6a7e3b61f3124eaefcaea16c2e352edde95b5f50` | `git merge-base --is-ancestor` on integration |
 | `fix/qbt-object-manifest-continuation-s3` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/882 | `18e36514a442658ff9105e25670548df36dc6d18` | `git merge-base --is-ancestor 18e36514a fcc301bfb` → ancestor |
 | `fix/qbt-object-manifest-continuation-s4` | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/883 | `6a3cc3fb8beab97f9984ac1d0b62f232e2af2b93` | `git rev-parse HEAD` on integration after ff-pull equals merge SHA |
-| `fix/qbt-object-manifest-continuation-s5` (not-yet-merged) | `fix/qbt-object-manifest-continuation` | none | none | pending |
+| `fix/qbt-object-manifest-continuation-s5` (not-yet-merged) | `fix/qbt-object-manifest-continuation` | https://github.com/xuyin_mstr/qa-skills/pull/885 | none | pending (`gh pr view 885`) |
 
 ## Environment & ports
 
@@ -139,8 +139,9 @@ redact, so lab-host URLs render same as the final report -> shows a live link"):
 1. [x] Operator confirmed OD-S5-3 → packet rev 4, `check-readiness.mjs` `ready: true`, `issues: []`; committed (`77b04f797`).
 2. [x] S5.1 implemented + committed `9df875739`; S5.2 `25e6c94e5`; S5.3 `cf451289f` (implementer subagents, RED→GREEN per packet, ratchet gate green after each).
 3. [x] E1/E2/E-campaign evidence + umbrella `vitest-stage5.txt` captured under `docs/handoffs/evidence/qbt-object-manifest/s5/`.
-4. [ ] PR `fix/qbt-object-manifest-continuation-s5` → `fix/qbt-object-manifest-continuation` (never `main`); operator eyeball + merge; `/stage-done`.
-5. [ ] Follow-up (outside the S5 packet, pre-existing on integration since S4 `a88e29ddf`): `scripts/test/trace/silentFailureInventory.test.mjs` still lists `run-context/showStatus.mjs:EMPTY_OR_COMMENT_ONLY` although the catch moved to `showStatusInvalidation.mjs` — relocate the accepted entry (one-line test change) in its own PR.
+4. [x] PR https://github.com/xuyin_mstr/qa-skills/pull/885 opened → `fix/qbt-object-manifest-continuation` (never `main`).
+5. [ ] Operator eyeball E1/E2/E-campaign, review + merge PR #885; then `/stage-done` (Stage 5 is the last stage).
+6. [ ] Follow-up (outside the S5 packet, pre-existing on integration since S4 `a88e29ddf`): `scripts/test/trace/silentFailureInventory.test.mjs` still lists `run-context/showStatus.mjs:EMPTY_OR_COMMENT_ONLY` although the catch moved to `showStatusInvalidation.mjs` — relocate the accepted entry (one-line test change) in its own PR.
 
 ## Deviations
 
